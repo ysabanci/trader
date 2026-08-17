@@ -1,0 +1,572 @@
+package store
+
+import (
+	"database/sql"
+	"encoding/json"
+	"fmt"
+	"strings"
+	"time"
+)
+
+// terminalSchema holds the tables the three terminal pages need: the watchlist,
+// the news feed, chart drawings and saved chart snapshots.
+const terminalSchema = `
+CREATE TABLE IF NOT EXISTS watchlist (
+  symbol   TEXT PRIMARY KEY,
+  favorite INTEGER NOT NULL DEFAULT 0,
+  rank     INTEGER NOT NULL DEFAULT 0,
+  added    INTEGER NOT NULL
+);
+
+-- One row per headline. id is derived from the source and the item's own guid so
+-- refetching the same feed updates rather than duplicates, and a favourite the
+-- user set survives every later refresh.
+CREATE TABLE IF NOT EXISTS news (
+  id        TEXT PRIMARY KEY,
+  source    TEXT NOT NULL,
+  title     TEXT NOT NULL,
+  url       TEXT NOT NULL DEFAULT '',
+  summary   TEXT NOT NULL DEFAULT '',
+  symbols   TEXT NOT NULL DEFAULT '',
+  published INTEGER NOT NULL,
+  fetched   INTEGER NOT NULL,
+  favorite  INTEGER NOT NULL DEFAULT 0
+);
+CREATE INDEX IF NOT EXISTS news_published ON news (published DESC);
+CREATE INDEX IF NOT EXISTS news_favorite ON news (favorite, published DESC);
+
+-- A drawing belongs to a symbol. interval is empty when the drawing should show
+-- on every timeframe, which is what a trader expects from a support level; tools
+-- that describe a specific bar range pin themselves to the timeframe they were
+-- drawn on.
+CREATE TABLE IF NOT EXISTS drawings (
+  id       TEXT PRIMARY KEY,
+  symbol   TEXT NOT NULL,
+  interval TEXT NOT NULL DEFAULT '',
+  tool     TEXT NOT NULL,
+  data     TEXT NOT NULL,
+  updated  INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS drawings_symbol ON drawings (symbol, interval);
+
+-- A snapshot is the saved chart: the picture plus everything needed to reopen
+-- the same view live, so a review is never limited to looking at a flat image.
+CREATE TABLE IF NOT EXISTS snapshots (
+  id       INTEGER PRIMARY KEY AUTOINCREMENT,
+  name     TEXT NOT NULL,
+  symbol   TEXT NOT NULL,
+  interval TEXT NOT NULL,
+  note     TEXT NOT NULL DEFAULT '',
+  tags     TEXT NOT NULL DEFAULT '',
+  from_ts  INTEGER NOT NULL DEFAULT 0,
+  to_ts    INTEGER NOT NULL DEFAULT 0,
+  drawings TEXT NOT NULL DEFAULT '[]',
+  image    BLOB,
+  created  INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS snapshots_created ON snapshots (created DESC);
+`
+
+/* ── watchlist ──────────────────────────────────────────────────────────── */
+
+// WatchItem is one row of the watchlist.
+type WatchItem struct {
+	Symbol   string    `json:"symbol"`
+	Favorite bool      `json:"favorite"`
+	Rank     int       `json:"rank"`
+	Added    time.Time `json:"added"`
+}
+
+// Watchlist returns the tracked symbols, favourites first, then by rank.
+func (s *Store) Watchlist() ([]WatchItem, error) {
+	rows, err := s.db.Query(`SELECT symbol, favorite, rank, added FROM watchlist
+		ORDER BY favorite DESC, rank, symbol`)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := []WatchItem{}
+	for rows.Next() {
+		var w WatchItem
+		var fav int
+		var ms int64
+		if err := rows.Scan(&w.Symbol, &fav, &w.Rank, &ms); err != nil {
+			return nil, err
+		}
+		w.Favorite = fav != 0
+		w.Added = time.UnixMilli(ms).UTC()
+		out = append(out, w)
+	}
+	return out, rows.Err()
+}
+
+// AddWatch inserts a symbol, keeping its favourite flag if it is already there.
+func (s *Store) AddWatch(symbol string) error {
+	_, err := s.db.Exec(`INSERT INTO watchlist (symbol, favorite, rank, added)
+		VALUES (?, 0, (SELECT COALESCE(MAX(rank), 0) + 1 FROM watchlist), ?)
+		ON CONFLICT (symbol) DO NOTHING`, symbol, time.Now().UTC().UnixMilli())
+	return err
+}
+
+// RemoveWatch drops a symbol from the watchlist. Its drawings are left alone so
+// re-adding the symbol brings the analysis back.
+func (s *Store) RemoveWatch(symbol string) error {
+	res, err := s.db.Exec(`DELETE FROM watchlist WHERE symbol=?`, symbol)
+	if err != nil {
+		return err
+	}
+	if n, _ := res.RowsAffected(); n == 0 {
+		return fmt.Errorf("%q izleme listesinde değil", symbol)
+	}
+	return nil
+}
+
+// SetWatchFavorite pins or unpins a symbol.
+func (s *Store) SetWatchFavorite(symbol string, fav bool) error {
+	n := 0
+	if fav {
+		n = 1
+	}
+	res, err := s.db.Exec(`UPDATE watchlist SET favorite=? WHERE symbol=?`, n, symbol)
+	if err != nil {
+		return err
+	}
+	if c, _ := res.RowsAffected(); c == 0 {
+		return fmt.Errorf("%q izleme listesinde değil", symbol)
+	}
+	return nil
+}
+
+// ReorderWatch writes a new manual order, so a dragged watchlist stays put.
+func (s *Store) ReorderWatch(symbols []string) error {
+	tx, err := s.db.Begin()
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	stmt, err := tx.Prepare(`UPDATE watchlist SET rank=? WHERE symbol=?`)
+	if err != nil {
+		return err
+	}
+	defer stmt.Close()
+	for i, sym := range symbols {
+		if _, err := stmt.Exec(i, sym); err != nil {
+			return err
+		}
+	}
+	return tx.Commit()
+}
+
+/* ── news ───────────────────────────────────────────────────────────────── */
+
+// NewsItem is one headline.
+type NewsItem struct {
+	ID        string    `json:"id"`
+	Source    string    `json:"source"`
+	Title     string    `json:"title"`
+	URL       string    `json:"url"`
+	Summary   string    `json:"summary"`
+	Symbols   []string  `json:"symbols"`
+	Published time.Time `json:"published"`
+	Fetched   time.Time `json:"fetched"`
+	Favorite  bool      `json:"favorite"`
+}
+
+// PutNews upserts headlines. The favourite flag is deliberately not part of the
+// update: a refresh must never clear what the user starred.
+func (s *Store) PutNews(items []NewsItem) (added int, err error) {
+	if len(items) == 0 {
+		return 0, nil
+	}
+	tx, err := s.db.Begin()
+	if err != nil {
+		return 0, err
+	}
+	defer tx.Rollback()
+	stmt, err := tx.Prepare(`INSERT INTO news (id, source, title, url, summary, symbols, published, fetched, favorite)
+		VALUES (?,?,?,?,?,?,?,?,0)
+		ON CONFLICT (id) DO UPDATE SET
+		  title=excluded.title, url=excluded.url, summary=excluded.summary,
+		  symbols=excluded.symbols, published=excluded.published`)
+	if err != nil {
+		return 0, err
+	}
+	defer stmt.Close()
+	now := time.Now().UTC().UnixMilli()
+	for _, it := range items {
+		res, err := stmt.Exec(it.ID, it.Source, it.Title, it.URL, it.Summary,
+			strings.Join(it.Symbols, ","), it.Published.UTC().UnixMilli(), now)
+		if err != nil {
+			return 0, err
+		}
+		if n, _ := res.RowsAffected(); n > 0 {
+			added++
+		}
+	}
+	return added, tx.Commit()
+}
+
+// NewsQuery filters the headline list.
+type NewsQuery struct {
+	Sources       []string
+	Symbol        string
+	Search        string
+	OnlyFavorites bool
+	Since, Until  time.Time
+	Limit         int
+}
+
+// News returns headlines newest first.
+func (s *Store) News(q NewsQuery) ([]NewsItem, error) {
+	var where []string
+	var args []any
+	if len(q.Sources) > 0 {
+		where = append(where, "source IN ("+placeholders(len(q.Sources))+")")
+		for _, s := range q.Sources {
+			args = append(args, s)
+		}
+	}
+	if q.OnlyFavorites {
+		where = append(where, "favorite=1")
+	}
+	if q.Symbol != "" {
+		where = append(where, "(','||symbols||',') LIKE ?")
+		args = append(args, "%,"+q.Symbol+",%")
+	}
+	if q.Search != "" {
+		where = append(where, "(title LIKE ? OR summary LIKE ?)")
+		like := "%" + q.Search + "%"
+		args = append(args, like, like)
+	}
+	if !q.Since.IsZero() {
+		where = append(where, "published >= ?")
+		args = append(args, q.Since.UTC().UnixMilli())
+	}
+	if !q.Until.IsZero() {
+		where = append(where, "published < ?")
+		args = append(args, q.Until.UTC().UnixMilli())
+	}
+	sql := `SELECT id, source, title, url, summary, symbols, published, fetched, favorite FROM news`
+	if len(where) > 0 {
+		sql += " WHERE " + strings.Join(where, " AND ")
+	}
+	limit := q.Limit
+	if limit <= 0 || limit > 1000 {
+		limit = 200
+	}
+	sql += " ORDER BY published DESC LIMIT ?"
+	args = append(args, limit)
+
+	rows, err := s.db.Query(sql, args...)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := []NewsItem{}
+	for rows.Next() {
+		var it NewsItem
+		var syms string
+		var pub, fet int64
+		var fav int
+		if err := rows.Scan(&it.ID, &it.Source, &it.Title, &it.URL, &it.Summary, &syms, &pub, &fet, &fav); err != nil {
+			return nil, err
+		}
+		it.Published = time.UnixMilli(pub).UTC()
+		it.Fetched = time.UnixMilli(fet).UTC()
+		it.Favorite = fav != 0
+		if syms != "" {
+			it.Symbols = strings.Split(syms, ",")
+		}
+		out = append(out, it)
+	}
+	return out, rows.Err()
+}
+
+// NewsSources lists the sources present in the store with their headline counts.
+func (s *Store) NewsSources() (map[string]int, error) {
+	rows, err := s.db.Query(`SELECT source, COUNT(*) FROM news GROUP BY source ORDER BY source`)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := map[string]int{}
+	for rows.Next() {
+		var name string
+		var n int
+		if err := rows.Scan(&name, &n); err != nil {
+			return nil, err
+		}
+		out[name] = n
+	}
+	return out, rows.Err()
+}
+
+// SetNewsFavorite stars or unstars a headline.
+func (s *Store) SetNewsFavorite(id string, fav bool) error {
+	n := 0
+	if fav {
+		n = 1
+	}
+	res, err := s.db.Exec(`UPDATE news SET favorite=? WHERE id=?`, n, id)
+	if err != nil {
+		return err
+	}
+	if c, _ := res.RowsAffected(); c == 0 {
+		return fmt.Errorf("haber bulunamadı")
+	}
+	return nil
+}
+
+// PruneNews deletes read-through headlines older than keep, sparing favourites.
+func (s *Store) PruneNews(keep time.Duration) (int64, error) {
+	res, err := s.db.Exec(`DELETE FROM news WHERE favorite=0 AND published < ?`,
+		time.Now().UTC().Add(-keep).UnixMilli())
+	if err != nil {
+		return 0, err
+	}
+	n, _ := res.RowsAffected()
+	return n, nil
+}
+
+/* ── drawings ───────────────────────────────────────────────────────────── */
+
+// Drawing is one chart object: a trend line, a Fibonacci set, an order block.
+// Data carries the tool's own shape (points, style, text) as JSON, so adding a
+// tool never needs a migration.
+type Drawing struct {
+	ID       string          `json:"id"`
+	Symbol   string          `json:"symbol"`
+	Interval string          `json:"interval"`
+	Tool     string          `json:"tool"`
+	Data     json.RawMessage `json:"data"`
+	Updated  time.Time       `json:"updated"`
+}
+
+// Drawings returns everything drawn on a symbol that is visible on interval:
+// the timeframe's own objects plus the ones marked for all timeframes.
+func (s *Store) Drawings(symbol, interval string) ([]Drawing, error) {
+	rows, err := s.db.Query(
+		`SELECT id, symbol, interval, tool, data, updated FROM drawings
+		 WHERE symbol=? AND (interval='' OR interval=?) ORDER BY updated`,
+		symbol, interval)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := []Drawing{}
+	for rows.Next() {
+		var d Drawing
+		var raw string
+		var ms int64
+		if err := rows.Scan(&d.ID, &d.Symbol, &d.Interval, &d.Tool, &raw, &ms); err != nil {
+			return nil, err
+		}
+		d.Data = json.RawMessage(raw)
+		d.Updated = time.UnixMilli(ms).UTC()
+		out = append(out, d)
+	}
+	return out, rows.Err()
+}
+
+// PutDrawing inserts or updates one drawing.
+func (s *Store) PutDrawing(d Drawing) error {
+	if d.ID == "" || d.Symbol == "" || d.Tool == "" {
+		return fmt.Errorf("çizim id, symbol ve tool gerektirir")
+	}
+	if len(d.Data) == 0 {
+		d.Data = json.RawMessage("{}")
+	}
+	_, err := s.db.Exec(`INSERT INTO drawings (id, symbol, interval, tool, data, updated)
+		VALUES (?,?,?,?,?,?)
+		ON CONFLICT (id) DO UPDATE SET
+		  symbol=excluded.symbol, interval=excluded.interval,
+		  tool=excluded.tool, data=excluded.data, updated=excluded.updated`,
+		d.ID, d.Symbol, d.Interval, d.Tool, string(d.Data), time.Now().UTC().UnixMilli())
+	return err
+}
+
+// DeleteDrawing removes one object.
+func (s *Store) DeleteDrawing(id string) error {
+	res, err := s.db.Exec(`DELETE FROM drawings WHERE id=?`, id)
+	if err != nil {
+		return err
+	}
+	if n, _ := res.RowsAffected(); n == 0 {
+		return fmt.Errorf("çizim bulunamadı")
+	}
+	return nil
+}
+
+// ClearDrawings removes every object on a symbol's timeframe.
+func (s *Store) ClearDrawings(symbol, interval string) (int64, error) {
+	res, err := s.db.Exec(`DELETE FROM drawings WHERE symbol=? AND (interval='' OR interval=?)`, symbol, interval)
+	if err != nil {
+		return 0, err
+	}
+	n, _ := res.RowsAffected()
+	return n, nil
+}
+
+/* ── snapshots ──────────────────────────────────────────────────────────── */
+
+// Snapshot is a saved chart. Image holds the PNG; List omits it so the gallery
+// can be fetched without pulling every picture over the wire.
+type Snapshot struct {
+	ID       int64           `json:"id"`
+	Name     string          `json:"name"`
+	Symbol   string          `json:"symbol"`
+	Interval string          `json:"interval"`
+	Note     string          `json:"note"`
+	Tags     []string        `json:"tags"`
+	From     time.Time       `json:"from"`
+	To       time.Time       `json:"to"`
+	Drawings json.RawMessage `json:"drawings,omitempty"`
+	Created  time.Time       `json:"created"`
+	HasImage bool            `json:"hasImage"`
+}
+
+// AddSnapshot stores a saved chart and returns its id.
+func (s *Store) AddSnapshot(snap Snapshot, png []byte) (int64, error) {
+	if snap.Name == "" {
+		return 0, fmt.Errorf("kayda bir isim gerekiyor")
+	}
+	if len(snap.Drawings) == 0 {
+		snap.Drawings = json.RawMessage("[]")
+	}
+	res, err := s.db.Exec(
+		`INSERT INTO snapshots (name, symbol, interval, note, tags, from_ts, to_ts, drawings, image, created)
+		 VALUES (?,?,?,?,?,?,?,?,?,?)`,
+		snap.Name, snap.Symbol, snap.Interval, snap.Note, strings.Join(snap.Tags, ","),
+		snap.From.UTC().UnixMilli(), snap.To.UTC().UnixMilli(), string(snap.Drawings),
+		png, time.Now().UTC().UnixMilli())
+	if err != nil {
+		return 0, err
+	}
+	return res.LastInsertId()
+}
+
+// Snapshots lists saved charts newest first, without their images.
+func (s *Store) Snapshots(search string) ([]Snapshot, error) {
+	sql := `SELECT id, name, symbol, interval, note, tags, from_ts, to_ts, created,
+	          CASE WHEN image IS NULL THEN 0 ELSE 1 END
+	        FROM snapshots`
+	var args []any
+	if search != "" {
+		sql += ` WHERE name LIKE ? OR note LIKE ? OR tags LIKE ? OR symbol LIKE ?`
+		like := "%" + search + "%"
+		args = append(args, like, like, like, like)
+	}
+	sql += ` ORDER BY created DESC`
+	rows, err := s.db.Query(sql, args...)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := []Snapshot{}
+	for rows.Next() {
+		s, err := scanSnapshot(rows)
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, s)
+	}
+	return out, rows.Err()
+}
+
+// Snapshot returns one saved chart including the drawings needed to reopen it.
+func (s *Store) Snapshot(id int64) (Snapshot, error) {
+	row := s.db.QueryRow(
+		`SELECT id, name, symbol, interval, note, tags, from_ts, to_ts, created,
+		   CASE WHEN image IS NULL THEN 0 ELSE 1 END, drawings
+		 FROM snapshots WHERE id=?`, id)
+	var snap Snapshot
+	var tags string
+	var from, to, created int64
+	var hasImg int
+	var draw string
+	if err := row.Scan(&snap.ID, &snap.Name, &snap.Symbol, &snap.Interval, &snap.Note,
+		&tags, &from, &to, &created, &hasImg, &draw); err != nil {
+		if err == sql.ErrNoRows {
+			return snap, fmt.Errorf("kayıt bulunamadı")
+		}
+		return snap, err
+	}
+	fillSnapshot(&snap, tags, from, to, created, hasImg)
+	snap.Drawings = json.RawMessage(draw)
+	return snap, nil
+}
+
+// SnapshotImage returns the stored PNG.
+func (s *Store) SnapshotImage(id int64) ([]byte, error) {
+	var img []byte
+	err := s.db.QueryRow(`SELECT image FROM snapshots WHERE id=?`, id).Scan(&img)
+	if err == sql.ErrNoRows {
+		return nil, fmt.Errorf("kayıt bulunamadı")
+	}
+	if err != nil {
+		return nil, err
+	}
+	if len(img) == 0 {
+		return nil, fmt.Errorf("bu kaydın görüntüsü yok")
+	}
+	return img, nil
+}
+
+// UpdateSnapshot renames a saved chart and edits its note and tags.
+func (s *Store) UpdateSnapshot(id int64, name, note string, tags []string) error {
+	if name == "" {
+		return fmt.Errorf("kayda bir isim gerekiyor")
+	}
+	res, err := s.db.Exec(`UPDATE snapshots SET name=?, note=?, tags=? WHERE id=?`,
+		name, note, strings.Join(tags, ","), id)
+	if err != nil {
+		return err
+	}
+	if n, _ := res.RowsAffected(); n == 0 {
+		return fmt.Errorf("kayıt bulunamadı")
+	}
+	return nil
+}
+
+// DeleteSnapshot removes a saved chart.
+func (s *Store) DeleteSnapshot(id int64) error {
+	res, err := s.db.Exec(`DELETE FROM snapshots WHERE id=?`, id)
+	if err != nil {
+		return err
+	}
+	if n, _ := res.RowsAffected(); n == 0 {
+		return fmt.Errorf("kayıt bulunamadı")
+	}
+	return nil
+}
+
+type scanner interface{ Scan(...any) error }
+
+func scanSnapshot(rows scanner) (Snapshot, error) {
+	var snap Snapshot
+	var tags string
+	var from, to, created int64
+	var hasImg int
+	if err := rows.Scan(&snap.ID, &snap.Name, &snap.Symbol, &snap.Interval, &snap.Note,
+		&tags, &from, &to, &created, &hasImg); err != nil {
+		return snap, err
+	}
+	fillSnapshot(&snap, tags, from, to, created, hasImg)
+	return snap, nil
+}
+
+func fillSnapshot(snap *Snapshot, tags string, from, to, created int64, hasImg int) {
+	if tags != "" {
+		snap.Tags = strings.Split(tags, ",")
+	} else {
+		snap.Tags = []string{}
+	}
+	snap.From = time.UnixMilli(from).UTC()
+	snap.To = time.UnixMilli(to).UTC()
+	snap.Created = time.UnixMilli(created).UTC()
+	snap.HasImage = hasImg != 0
+}
+
+func placeholders(n int) string {
+	return strings.TrimSuffix(strings.Repeat("?,", n), ",")
+}

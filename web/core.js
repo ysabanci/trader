@@ -1,0 +1,263 @@
+// Shared plumbing: DOM helpers, the API client, number formatting, the theme,
+// and the live event bus every page listens on.
+
+export const $ = (sel, root = document) => root.querySelector(sel);
+export const $$ = (sel, root = document) => [...root.querySelectorAll(sel)];
+
+export function el(tag, attrs = {}, children = []) {
+  const node = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs)) {
+    if (v === null || v === undefined) continue;
+    if (k === "class") node.className = v;
+    else if (k === "text") node.textContent = v;
+    else if (k === "html") node.innerHTML = v;
+    else if (k.startsWith("on") && typeof v === "function") node.addEventListener(k.slice(2), v);
+    else node.setAttribute(k, v);
+  }
+  for (const c of [].concat(children)) if (c !== null && c !== undefined && c !== false) node.append(c);
+  return node;
+}
+
+// svg builds an icon from a path list; the rail and menus are all line art at
+// the same 24-unit scale.
+export function svg(paths, size = 24) {
+  const ns = "http://www.w3.org/2000/svg";
+  const s = document.createElementNS(ns, "svg");
+  s.setAttribute("viewBox", `0 0 ${size} ${size}`);
+  s.setAttribute("fill", "none");
+  s.setAttribute("stroke", "currentColor");
+  s.setAttribute("stroke-width", "1.5");
+  s.setAttribute("stroke-linecap", "round");
+  s.setAttribute("stroke-linejoin", "round");
+  for (const d of [].concat(paths)) {
+    const p = document.createElementNS(ns, "path");
+    p.setAttribute("d", d);
+    s.append(p);
+  }
+  return s;
+}
+
+/* ── api ─────────────────────────────────────────────────────────────── */
+
+export async function api(path, opts = {}) {
+  const res = await fetch(path, {
+    ...opts,
+    headers: opts.body ? { "Content-Type": "application/json", ...(opts.headers || {}) } : opts.headers,
+  });
+  if (res.status === 204) return null;
+  const text = await res.text();
+  let data = null;
+  try { data = text ? JSON.parse(text) : null; } catch { /* non-JSON error body */ }
+  if (!res.ok) throw new Error(data?.error || text || `HTTP ${res.status}`);
+  return data;
+}
+
+export const post = (p, body) => api(p, { method: "POST", body: JSON.stringify(body) });
+export const put = (p, body) => api(p, { method: "PUT", body: JSON.stringify(body) });
+export const patch = (p, body) => api(p, { method: "PATCH", body: JSON.stringify(body) });
+export const del = (p) => api(p, { method: "DELETE" });
+
+/* ── formatting ──────────────────────────────────────────────────────── */
+
+const nf = (min, max) => new Intl.NumberFormat("tr-TR", { minimumFractionDigits: min, maximumFractionDigits: max });
+const n0 = nf(0, 0), n1 = nf(0, 1), n2 = nf(2, 2);
+
+export const ok = (v) => v !== null && v !== undefined && isFinite(v);
+
+// price picks decimals by magnitude: BTC at 64000 and EURUSD at 1.0834 cannot
+// share a format.
+export function price(v) {
+  if (!ok(v)) return "—";
+  const a = Math.abs(v);
+  if (a === 0) return "0";
+  if (a >= 1000) return n2.format(v);
+  if (a >= 1) return nf(2, 5).format(v);
+  if (a >= 0.01) return nf(4, 6).format(v);
+  return nf(6, 8).format(v);
+}
+
+// digitsFor mirrors price() as a decimal count, for the chart's own formatter.
+export function digitsFor(v) {
+  const a = Math.abs(v || 0);
+  if (a >= 1000) return 2;
+  if (a >= 1) return 5;
+  if (a >= 0.01) return 6;
+  return 8;
+}
+
+export const money = (v) => (ok(v) ? n2.format(v) : "—");
+export const pct = (v) => (ok(v) ? `${v >= 0 ? "+" : ""}${n2.format(v)}%` : "—");
+export const num1 = (v) => (ok(v) ? n1.format(v) : "—");
+export const num0 = (v) => (ok(v) ? n0.format(v) : "—");
+export const signClass = (v) => (v > 0 ? "pos" : v < 0 ? "neg" : "");
+
+// compact renders volume the way a market screen does: 1.2M rather than 1200000.
+export function compact(v) {
+  if (!ok(v)) return "—";
+  const a = Math.abs(v);
+  if (a >= 1e12) return n1.format(v / 1e12) + "T";
+  if (a >= 1e9) return n1.format(v / 1e9) + "B";
+  if (a >= 1e6) return n1.format(v / 1e6) + "M";
+  if (a >= 1e3) return n1.format(v / 1e3) + "K";
+  return n1.format(v);
+}
+
+const dtDay = new Intl.DateTimeFormat("tr-TR", { day: "2-digit", month: "2-digit" });
+const dtFull = new Intl.DateTimeFormat("tr-TR", { dateStyle: "short", timeStyle: "short" });
+const dtTime = new Intl.DateTimeFormat("tr-TR", { hour: "2-digit", minute: "2-digit" });
+
+export const day = (t) => dtDay.format(new Date(t));
+export const stamp = (t) => dtFull.format(new Date(t));
+export const hhmm = (t) => dtTime.format(new Date(t));
+
+// ago renders a relative age, which is how a trader reads a news timestamp.
+export function ago(t) {
+  const s = (Date.now() - new Date(t).getTime()) / 1000;
+  if (s < 60) return "şimdi";
+  if (s < 3600) return `${Math.floor(s / 60)} dk`;
+  if (s < 86400) return `${Math.floor(s / 3600)} sa`;
+  const d = Math.floor(s / 86400);
+  return d < 7 ? `${d} gün` : day(t);
+}
+
+// Strips the provider prefix for display: "binance:BTCUSDT" reads as "BTCUSDT".
+export function ticker(ref) {
+  const i = (ref || "").indexOf(":");
+  return i < 0 ? ref : ref.slice(i + 1);
+}
+export function venue(ref) {
+  const i = (ref || "").indexOf(":");
+  return i < 0 ? "" : ref.slice(0, i);
+}
+
+/* ── css tokens ──────────────────────────────────────────────────────── */
+
+export function css(name) {
+  return getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+}
+
+/* ── theme ───────────────────────────────────────────────────────────── */
+
+const themeListeners = new Set();
+export const onTheme = (fn) => themeListeners.add(fn);
+
+export function initTheme() {
+  const saved = localStorage.getItem("terminal-theme");
+  if (saved) document.documentElement.dataset.theme = saved;
+  $("#theme-toggle")?.addEventListener("click", () => {
+    const dark = (document.documentElement.dataset.theme || "dark") === "dark";
+    const next = dark ? "light" : "dark";
+    document.documentElement.dataset.theme = next;
+    localStorage.setItem("terminal-theme", next);
+    themeListeners.forEach((fn) => fn(next));
+  });
+}
+
+/* ── toast ───────────────────────────────────────────────────────────── */
+
+let toastTimer;
+export function toast(msg, isError = false) {
+  const node = $("#toast");
+  if (!node) return;
+  node.textContent = msg;
+  node.className = "toast" + (isError ? " error" : "");
+  node.hidden = false;
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => { node.hidden = true; }, isError ? 6000 : 2600);
+}
+
+// guard runs an async action and surfaces failures instead of leaving the UI
+// silently stuck, which is what a bare unhandled rejection does.
+export function guard(fn) {
+  return (...args) => Promise.resolve(fn(...args)).catch((err) => toast(err.message, true));
+}
+
+/* ── live event bus ──────────────────────────────────────────────────── */
+
+const handlers = new Map(); // type -> Set<fn>
+
+export function onLive(type, fn) {
+  if (!handlers.has(type)) handlers.set(type, new Set());
+  handlers.get(type).add(fn);
+  return () => handlers.get(type).delete(fn);
+}
+
+function emit(type, data) {
+  handlers.get(type)?.forEach((fn) => {
+    try { fn(data); } catch (err) { console.error(err); }
+  });
+}
+
+// The latest quote per symbol, so a page that renders later still has prices.
+export const quotes = new Map();
+
+let source, retry = 1000;
+
+export function connectLive() {
+  const setState = (cls, text) => {
+    const box = $("#conn-state");
+    if (!box) return;
+    box.className = "conn " + cls;
+    $("#conn-text").textContent = text;
+  };
+
+  const open = () => {
+    source = new EventSource("/api/live");
+
+    source.onopen = () => { retry = 1000; setState("live", "canlı"); };
+
+    source.onmessage = (ev) => {
+      let msg;
+      try { msg = JSON.parse(ev.data); } catch { return; }
+      if (msg.type === "snapshot") {
+        for (const q of msg.data.quotes || []) quotes.set(q.symbol, q);
+        emit("snapshot", msg.data);
+        return;
+      }
+      if (msg.type === "quote") quotes.set(msg.data.symbol, msg.data);
+      emit(msg.type, msg.data);
+    };
+
+    source.onerror = () => {
+      setState("down", "yeniden bağlanıyor…");
+      source.close();
+      // EventSource retries on its own, but only for transport errors; an
+      // explicit backoff also covers the server being restarted.
+      setTimeout(open, retry);
+      retry = Math.min(retry * 2, 20000);
+    };
+  };
+
+  open();
+}
+
+/* ── clock ───────────────────────────────────────────────────────────── */
+
+export function startClock() {
+  const node = $("#utc-clock");
+  if (!node) return;
+  const tick = () => {
+    node.textContent = new Date().toISOString().slice(11, 19) + " UTC";
+  };
+  tick();
+  setInterval(tick, 1000);
+}
+
+/* ── misc ────────────────────────────────────────────────────────────── */
+
+export function uid() {
+  return Math.random().toString(36).slice(2, 10) + Date.now().toString(36).slice(-4);
+}
+
+// placeMenu keeps a floating panel inside the viewport near an anchor.
+export function placeMenu(node, anchor, gap = 4) {
+  node.hidden = false;
+  const a = anchor.getBoundingClientRect();
+  const m = node.getBoundingClientRect();
+  let left = a.right + gap;
+  if (left + m.width > innerWidth - 8) left = Math.max(8, a.left - m.width - gap);
+  let top = a.top;
+  if (top + m.height > innerHeight - 8) top = Math.max(8, innerHeight - m.height - 8);
+  node.style.left = `${left}px`;
+  node.style.top = `${top}px`;
+}

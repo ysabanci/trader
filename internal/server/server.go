@@ -16,7 +16,9 @@ import (
 
 	"trader/internal/backtest"
 	"trader/internal/feed"
+	"trader/internal/live"
 	"trader/internal/market"
+	"trader/internal/news"
 	"trader/internal/portfolio"
 	"trader/internal/store"
 )
@@ -27,6 +29,12 @@ type Server struct {
 	store *store.Store
 	web   fs.FS
 	host  string // hostname part of the listen address, for the Host guard
+
+	// Set by Attach. Nil when the server runs without live collectors, which is
+	// how the handler tests exercise the API.
+	hub     *live.Hub
+	manager *live.Manager
+	news    *news.Collector
 }
 
 // New returns a server serving the panel from webFS. addr is the listen address,
@@ -61,6 +69,7 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("DELETE /api/trades/{id}", s.deleteTrade)
 	mux.HandleFunc("GET /api/portfolio", s.portfolio)
 	mux.HandleFunc("GET /api/resolve", s.resolve)
+	s.routeTerminal(mux)
 	mux.Handle("/", http.FileServer(http.FS(s.web)))
 	return logging(s.guardHost(mux))
 }

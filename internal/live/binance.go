@@ -1,0 +1,276 @@
+package live
+
+import (
+	"context"
+	"encoding/json"
+	"fmt"
+	"log"
+	"strconv"
+	"strings"
+	"sync"
+	"time"
+
+	"github.com/coder/websocket"
+)
+
+// binanceWSBase is the public combined-stream endpoint. Market data streams need
+// no API key and this client never authenticates or sends orders.
+const binanceWSBase = "wss://stream.binance.com:9443/stream?streams="
+
+// Binance streams live tickers and candles over one combined WebSocket. The set
+// of streams changes as the user edits the watchlist or opens another chart, so
+// the connection is rebuilt on demand rather than one socket per symbol.
+type Binance struct {
+	hub *Hub
+
+	mu      sync.Mutex
+	streams []string
+	wake    chan struct{}
+}
+
+// NewBinance returns a collector publishing into hub.
+func NewBinance(hub *Hub) *Binance {
+	return &Binance{hub: hub, wake: make(chan struct{}, 1)}
+}
+
+// Name identifies the collector in status messages.
+func (b *Binance) Name() string { return "binance" }
+
+// SetStreams replaces the subscription set, e.g. ["btcusdt@ticker",
+// "btcusdt@kline_15m"]. It reconnects only when the set actually changed.
+func (b *Binance) SetStreams(streams []string) {
+	sorted := dedupeSorted(streams)
+	b.mu.Lock()
+	same := equal(b.streams, sorted)
+	if !same {
+		b.streams = sorted
+	}
+	b.mu.Unlock()
+	if same {
+		return
+	}
+	select {
+	case b.wake <- struct{}{}:
+	default:
+	}
+}
+
+func (b *Binance) current() []string {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	return append([]string(nil), b.streams...)
+}
+
+// Run maintains the connection until ctx is cancelled, reconnecting with
+// backoff. It returns only when ctx is done.
+func (b *Binance) Run(ctx context.Context) {
+	backoff := time.Second
+	for ctx.Err() == nil {
+		streams := b.current()
+		if len(streams) == 0 {
+			// Nothing to watch: wait for a stream set rather than busy-looping.
+			select {
+			case <-ctx.Done():
+				return
+			case <-b.wake:
+			}
+			continue
+		}
+		err := b.session(ctx, streams)
+		if ctx.Err() != nil {
+			return
+		}
+		if err != nil {
+			b.hub.PublishStatus(Status{Source: b.Name(), Connected: false, Detail: err.Error()})
+			log.Printf("live/binance: %v (yeniden bağlanılıyor %s)", err, backoff)
+			select {
+			case <-ctx.Done():
+				return
+			case <-time.After(backoff):
+			}
+			if backoff < 30*time.Second {
+				backoff *= 2
+			}
+			continue
+		}
+		backoff = time.Second // a clean exit means the stream set changed
+	}
+}
+
+// session holds one connection open until it fails or the stream set changes.
+func (b *Binance) session(ctx context.Context, streams []string) error {
+	ctx, cancel := context.WithCancel(ctx)
+	defer cancel()
+
+	url := binanceWSBase + strings.Join(streams, "/")
+	dialCtx, dialCancel := context.WithTimeout(ctx, 15*time.Second)
+	conn, _, err := websocket.Dial(dialCtx, url, nil)
+	dialCancel()
+	if err != nil {
+		return fmt.Errorf("bağlanılamadı: %w", err)
+	}
+	defer conn.CloseNow()
+	conn.SetReadLimit(4 << 20)
+
+	b.hub.PublishStatus(Status{
+		Source: b.Name(), Connected: true,
+		Detail: fmt.Sprintf("%d akış", len(streams)),
+	})
+	defer b.hub.PublishStatus(Status{Source: b.Name(), Connected: false, Detail: "bağlantı kapandı"})
+
+	// A stream-set change closes the socket so the outer loop can redial.
+	done := make(chan struct{})
+	defer close(done)
+	go func() {
+		select {
+		case <-b.wake:
+			cancel()
+		case <-done:
+		case <-ctx.Done():
+		}
+	}()
+
+	for {
+		// Binance sends a frame every second or two on a live pair; a longer
+		// silence means the connection is wedged, so give up and redial.
+		readCtx, readCancel := context.WithTimeout(ctx, 90*time.Second)
+		_, data, err := conn.Read(readCtx)
+		readCancel()
+		if err != nil {
+			if ctx.Err() != nil {
+				return nil // deliberate close: stream set changed or shutting down
+			}
+			return fmt.Errorf("okuma: %w", err)
+		}
+		b.handle(data)
+	}
+}
+
+type combined struct {
+	Stream string          `json:"stream"`
+	Data   json.RawMessage `json:"data"`
+}
+
+func (b *Binance) handle(raw []byte) {
+	var msg combined
+	if err := json.Unmarshal(raw, &msg); err != nil || len(msg.Data) == 0 {
+		return
+	}
+	switch {
+	case strings.HasSuffix(msg.Stream, "@ticker"):
+		b.handleTicker(msg.Data)
+	case strings.Contains(msg.Stream, "@kline_"):
+		b.handleKline(msg.Data)
+	}
+}
+
+type bnTicker struct {
+	Symbol      string `json:"s"`
+	Last        string `json:"c"`
+	Open        string `json:"o"`
+	High        string `json:"h"`
+	Low         string `json:"l"`
+	PrevClose   string `json:"x"`
+	Change      string `json:"p"`
+	ChangePct   string `json:"P"`
+	Volume      string `json:"v"`
+	QuoteVolume string `json:"q"`
+	Bid         string `json:"b"`
+	Ask         string `json:"a"`
+	EventTime   int64  `json:"E"`
+}
+
+func (b *Binance) handleTicker(data []byte) {
+	var t bnTicker
+	if err := json.Unmarshal(data, &t); err != nil {
+		return
+	}
+	b.hub.PublishQuote(Quote{
+		Symbol:      "binance:" + strings.ToUpper(t.Symbol),
+		Price:       f(t.Last),
+		Open:        f(t.Open),
+		High:        f(t.High),
+		Low:         f(t.Low),
+		PrevClose:   f(t.PrevClose),
+		Change:      f(t.Change),
+		ChangePct:   f(t.ChangePct),
+		Volume:      f(t.Volume),
+		QuoteVolume: f(t.QuoteVolume),
+		Bid:         f(t.Bid),
+		Ask:         f(t.Ask),
+		Time:        time.UnixMilli(t.EventTime).UTC(),
+	})
+}
+
+type bnKline struct {
+	Symbol string `json:"s"`
+	K      struct {
+		Start    int64  `json:"t"`
+		Interval string `json:"i"`
+		Open     string `json:"o"`
+		High     string `json:"h"`
+		Low      string `json:"l"`
+		Close    string `json:"c"`
+		Volume   string `json:"v"`
+		Closed   bool   `json:"x"`
+	} `json:"k"`
+}
+
+func (b *Binance) handleKline(data []byte) {
+	var k bnKline
+	if err := json.Unmarshal(data, &k); err != nil {
+		return
+	}
+	b.hub.PublishBar(Bar{
+		Symbol:   "binance:" + strings.ToUpper(k.Symbol),
+		Interval: k.K.Interval,
+		Time:     time.UnixMilli(k.K.Start).UTC(),
+		Open:     f(k.K.Open),
+		High:     f(k.K.High),
+		Low:      f(k.K.Low),
+		Close:    f(k.K.Close),
+		Volume:   f(k.K.Volume),
+		Closed:   k.K.Closed,
+	})
+}
+
+// f parses one of Binance's quoted numbers, yielding 0 for anything unusable.
+func f(s string) float64 {
+	v, err := strconv.ParseFloat(s, 64)
+	if err != nil {
+		return 0
+	}
+	return v
+}
+
+func dedupeSorted(in []string) []string {
+	seen := map[string]bool{}
+	out := make([]string, 0, len(in))
+	for _, s := range in {
+		s = strings.ToLower(strings.TrimSpace(s))
+		if s == "" || seen[s] {
+			continue
+		}
+		seen[s] = true
+		out = append(out, s)
+	}
+	// Sorting makes the "did the set change" comparison order-independent.
+	for i := 1; i < len(out); i++ {
+		for j := i; j > 0 && out[j] < out[j-1]; j-- {
+			out[j], out[j-1] = out[j-1], out[j]
+		}
+	}
+	return out
+}
+
+func equal(a, b []string) bool {
+	if len(a) != len(b) {
+		return false
+	}
+	for i := range a {
+		if a[i] != b[i] {
+			return false
+		}
+	}
+	return true
+}

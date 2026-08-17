@@ -1,0 +1,182 @@
+// Package live streams real-time quotes and bars to the panel.
+//
+// Collectors run as long-lived goroutines and push into a Hub; the Hub fans out
+// to whoever is watching. This is deliberately separate from the request-driven
+// candle feed: a terminal that only moves when someone clicks is not live.
+package live
+
+import (
+	"sync"
+	"time"
+)
+
+// Event is one message on the wire to the panel.
+type Event struct {
+	Type string `json:"type"` // "quote", "bar", "status", "news"
+	Data any    `json:"data"`
+}
+
+// Quote is the state of an instrument, carrying the columns a watchlist row is
+// expected to show.
+type Quote struct {
+	Symbol      string    `json:"symbol"`
+	Price       float64   `json:"price"`
+	Open        float64   `json:"open"`
+	High        float64   `json:"high"`
+	Low         float64   `json:"low"`
+	PrevClose   float64   `json:"prevClose"`
+	Change      float64   `json:"change"`
+	ChangePct   float64   `json:"changePct"`
+	Volume      float64   `json:"volume"`
+	QuoteVolume float64   `json:"quoteVolume"`
+	Bid         float64   `json:"bid"`
+	Ask         float64   `json:"ask"`
+	Spread      float64   `json:"spread"`
+	Time        time.Time `json:"time"`
+	Stale       bool      `json:"stale"`
+}
+
+// Bar is a live candle update for the chart. Closed marks the bar as final, so
+// the panel knows whether to replace the forming bar or append a new one.
+type Bar struct {
+	Symbol   string    `json:"symbol"`
+	Interval string    `json:"interval"`
+	Time     time.Time `json:"time"`
+	Open     float64   `json:"open"`
+	High     float64   `json:"high"`
+	Low      float64   `json:"low"`
+	Close    float64   `json:"close"`
+	Volume   float64   `json:"volume"`
+	Closed   bool      `json:"closed"`
+}
+
+// Status reports a collector's connection state so the panel can show honestly
+// whether what it displays is live or last-known.
+type Status struct {
+	Source    string    `json:"source"`
+	Connected bool      `json:"connected"`
+	Detail    string    `json:"detail,omitempty"`
+	Since     time.Time `json:"since"`
+}
+
+// Hub fans events out to subscribers and remembers the latest quote per symbol
+// so a page that opens mid-session is not blank until the next tick.
+type Hub struct {
+	mu     sync.RWMutex
+	subs   map[int]chan Event
+	nextID int
+
+	quotes map[string]Quote
+	status map[string]Status
+}
+
+// NewHub returns an empty hub.
+func NewHub() *Hub {
+	return &Hub{subs: map[int]chan Event{}, quotes: map[string]Quote{}, status: map[string]Status{}}
+}
+
+// Subscribe returns a channel of events and the function that closes it.
+func (h *Hub) Subscribe() (<-chan Event, func()) {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	id := h.nextID
+	h.nextID++
+	// Buffered: a subscriber that stalls drops messages instead of blocking the
+	// collector that produced them.
+	ch := make(chan Event, 256)
+	h.subs[id] = ch
+	return ch, func() {
+		h.mu.Lock()
+		defer h.mu.Unlock()
+		if c, ok := h.subs[id]; ok {
+			delete(h.subs, id)
+			close(c)
+		}
+	}
+}
+
+// Publish delivers an event to every subscriber, skipping any that is full.
+func (h *Hub) Publish(ev Event) {
+	h.mu.RLock()
+	defer h.mu.RUnlock()
+	for _, ch := range h.subs {
+		select {
+		case ch <- ev:
+		default: // slow consumer: drop rather than stall the market feed
+		}
+	}
+}
+
+// PublishQuote records the quote as the symbol's latest and broadcasts it.
+func (h *Hub) PublishQuote(q Quote) {
+	h.mu.Lock()
+	prev := h.quotes[q.Symbol]
+	// Collectors that only carry a price (a REST poll) keep the richer fields a
+	// full ticker already established, so the row does not flicker to zeroes.
+	if q.Open == 0 {
+		q.Open = prev.Open
+	}
+	if q.High == 0 {
+		q.High = prev.High
+	}
+	if q.Low == 0 {
+		q.Low = prev.Low
+	}
+	if q.PrevClose == 0 {
+		q.PrevClose = prev.PrevClose
+	}
+	if q.Volume == 0 {
+		q.Volume = prev.Volume
+	}
+	if q.ChangePct == 0 && q.PrevClose > 0 && q.Price > 0 {
+		q.Change = q.Price - q.PrevClose
+		q.ChangePct = q.Change / q.PrevClose * 100
+	}
+	if q.Bid > 0 && q.Ask > 0 {
+		q.Spread = q.Ask - q.Bid
+	}
+	h.quotes[q.Symbol] = q
+	h.mu.Unlock()
+	h.Publish(Event{Type: "quote", Data: q})
+}
+
+// PublishBar broadcasts a live candle update.
+func (h *Hub) PublishBar(b Bar) { h.Publish(Event{Type: "bar", Data: b}) }
+
+// PublishStatus records and broadcasts a collector's connection state.
+func (h *Hub) PublishStatus(s Status) {
+	s.Since = time.Now().UTC()
+	h.mu.Lock()
+	h.status[s.Source] = s
+	h.mu.Unlock()
+	h.Publish(Event{Type: "status", Data: s})
+}
+
+// Quotes returns the latest known quote for every symbol seen so far.
+func (h *Hub) Quotes() map[string]Quote {
+	h.mu.RLock()
+	defer h.mu.RUnlock()
+	out := make(map[string]Quote, len(h.quotes))
+	for k, v := range h.quotes {
+		out[k] = v
+	}
+	return out
+}
+
+// Statuses returns each collector's current connection state.
+func (h *Hub) Statuses() []Status {
+	h.mu.RLock()
+	defer h.mu.RUnlock()
+	out := make([]Status, 0, len(h.status))
+	for _, s := range h.status {
+		out = append(out, s)
+	}
+	return out
+}
+
+// Subscribers reports how many panels are currently listening.
+func (h *Hub) Subscribers() int {
+	h.mu.RLock()
+	defer h.mu.RUnlock()
+	return len(h.subs)
+}

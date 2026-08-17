@@ -4,7 +4,9 @@ package web
 
 import "embed"
 
-// Assets contains the panel's HTML, CSS and JavaScript.
+// Assets contains the panel's HTML, CSS, JavaScript and the vendored chart
+// library. The library ships with the binary rather than loading from a CDN, so
+// the panel keeps working offline and on a machine with no outbound access.
 //
-//go:embed index.html style.css app.js
+//go:embed index.html style.css *.js vendor/*.js
 var Assets embed.FS

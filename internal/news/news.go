@@ -1,0 +1,368 @@
+// Package news collects headlines from public RSS and Atom feeds.
+//
+// Every item keeps its source and its own timestamp, because the point of
+// reading several feeds at once is being able to see which one carried a story
+// first and to cross-check it against the others.
+package news
+
+import (
+	"context"
+	"crypto/sha1"
+	"encoding/hex"
+	"encoding/xml"
+	"fmt"
+	"html"
+	"io"
+	"log"
+	"net/http"
+	"regexp"
+	"sort"
+	"strings"
+	"sync"
+	"time"
+
+	"trader/internal/store"
+)
+
+// Source is one feed the collector polls.
+type Source struct {
+	Name     string `json:"name"`
+	URL      string `json:"url"`
+	Category string `json:"category"` // "kripto", "forex", "makro"
+	Enabled  bool   `json:"enabled"`
+}
+
+// DefaultSources are public, key-free feeds covering the markets this terminal
+// watches. They are a starting point, not a fixed list: the panel can turn any
+// of them off.
+func DefaultSources() []Source {
+	return []Source{
+		{Name: "CoinDesk", URL: "https://www.coindesk.com/arc/outboundfeeds/rss/", Category: "kripto", Enabled: true},
+		{Name: "Cointelegraph", URL: "https://cointelegraph.com/rss", Category: "kripto", Enabled: true},
+		{Name: "Bitcoin Magazine", URL: "https://bitcoinmagazine.com/feed", Category: "kripto", Enabled: true},
+		{Name: "Decrypt", URL: "https://decrypt.co/feed", Category: "kripto", Enabled: true},
+		{Name: "CryptoSlate", URL: "https://cryptoslate.com/feed/", Category: "kripto", Enabled: true},
+		{Name: "FXStreet", URL: "https://www.fxstreet.com/rss/news", Category: "forex", Enabled: true},
+		{Name: "Investing.com", URL: "https://www.investing.com/rss/news.rss", Category: "makro", Enabled: true},
+		{Name: "Investing Forex", URL: "https://www.investing.com/rss/news_1.rss", Category: "forex", Enabled: true},
+		{Name: "Reuters İş", URL: "https://feeds.reuters.com/reuters/businessNews", Category: "makro", Enabled: false},
+		{Name: "MarketWatch", URL: "https://feeds.content.dowjones.io/public/rss/mw_topstories", Category: "makro", Enabled: true},
+	}
+}
+
+// Collector polls feeds and writes what it finds into the store.
+type Collector struct {
+	store *store.Store
+	hc    *http.Client
+
+	mu      sync.RWMutex
+	sources []Source
+
+	// OnNew is called after a poll that produced fresh headlines, so the panel
+	// can be told without waiting for its next refresh.
+	OnNew func(added int)
+}
+
+// New returns a collector over the default source list.
+func New(st *store.Store) *Collector {
+	return &Collector{
+		store:   st,
+		hc:      &http.Client{Timeout: 20 * time.Second},
+		sources: DefaultSources(),
+	}
+}
+
+// Sources returns the configured feeds.
+func (c *Collector) Sources() []Source {
+	c.mu.RLock()
+	defer c.mu.RUnlock()
+	return append([]Source(nil), c.sources...)
+}
+
+// SetEnabled turns one feed on or off by name.
+func (c *Collector) SetEnabled(name string, on bool) error {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	for i := range c.sources {
+		if strings.EqualFold(c.sources[i].Name, name) {
+			c.sources[i].Enabled = on
+			return nil
+		}
+	}
+	return fmt.Errorf("kaynak bulunamadı: %q", name)
+}
+
+// Run polls every interval until ctx is cancelled, and prunes old headlines.
+func (c *Collector) Run(ctx context.Context, every time.Duration) {
+	if every <= 0 {
+		every = 5 * time.Minute
+	}
+	t := time.NewTicker(every)
+	defer t.Stop()
+	c.Poll(ctx)
+	prune := time.NewTicker(6 * time.Hour)
+	defer prune.Stop()
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case <-t.C:
+			c.Poll(ctx)
+		case <-prune.C:
+			if n, err := c.store.PruneNews(60 * 24 * time.Hour); err == nil && n > 0 {
+				log.Printf("news: %d eski başlık silindi (favoriler korundu)", n)
+			}
+		}
+	}
+}
+
+// Poll fetches every enabled feed once, in parallel, and stores the results.
+func (c *Collector) Poll(ctx context.Context) int {
+	sources := c.Sources()
+	type result struct {
+		items []store.NewsItem
+		err   error
+		name  string
+	}
+	ch := make(chan result, len(sources))
+	var live int
+	for _, s := range sources {
+		if !s.Enabled {
+			continue
+		}
+		live++
+		go func(s Source) {
+			items, err := c.fetch(ctx, s)
+			ch <- result{items, err, s.Name}
+		}(s)
+	}
+
+	var all []store.NewsItem
+	for i := 0; i < live; i++ {
+		r := <-ch
+		if r.err != nil {
+			// One dead feed must not silence the rest.
+			log.Printf("news: %s: %v", r.name, r.err)
+			continue
+		}
+		all = append(all, r.items...)
+	}
+	if len(all) == 0 {
+		return 0
+	}
+	added, err := c.store.PutNews(all)
+	if err != nil {
+		log.Printf("news: kayıt: %v", err)
+		return 0
+	}
+	if added > 0 && c.OnNew != nil {
+		c.OnNew(added)
+	}
+	return added
+}
+
+func (c *Collector) fetch(ctx context.Context, s Source) ([]store.NewsItem, error) {
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, s.URL, nil)
+	if err != nil {
+		return nil, err
+	}
+	// Several publishers answer 403 to a bare Go client.
+	req.Header.Set("User-Agent", "Mozilla/5.0 (compatible; trader-terminal/1.0)")
+	req.Header.Set("Accept", "application/rss+xml, application/atom+xml, application/xml;q=0.9, */*;q=0.8")
+	resp, err := c.hc.Do(req)
+	if err != nil {
+		return nil, err
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode != http.StatusOK {
+		return nil, fmt.Errorf("http %d", resp.StatusCode)
+	}
+	body, err := io.ReadAll(io.LimitReader(resp.Body, 8<<20))
+	if err != nil {
+		return nil, err
+	}
+	return parse(body, s.Name)
+}
+
+/* ── feed parsing ───────────────────────────────────────────────────────── */
+
+// feed covers RSS 2.0 and Atom in one shape; the fields that do not apply to a
+// given format simply stay empty.
+type feed struct {
+	Channel struct {
+		Items []rawItem `xml:"item"`
+	} `xml:"channel"`
+	Entries []rawItem `xml:"entry"`
+}
+
+type rawItem struct {
+	Title string `xml:"title"`
+	// RSS puts the URL in the element's text, Atom in an href attribute; one
+	// field has to capture both because they share the tag name.
+	Link        link   `xml:"link"`
+	GUID        string `xml:"guid"`
+	ID          string `xml:"id"`
+	Description string `xml:"description"`
+	Summary     string `xml:"summary"`
+	Content     string `xml:"encoded"`
+	PubDate     string `xml:"pubDate"`
+	Published   string `xml:"published"`
+	Updated     string `xml:"updated"`
+	Date        string `xml:"date"`
+}
+
+type link struct {
+	Href string `xml:"href,attr"`
+	Text string `xml:",chardata"`
+}
+
+// URL prefers RSS's element text and falls back to Atom's href.
+func (l link) URL() string { return firstNonEmpty(l.Text, l.Href) }
+
+func parse(body []byte, source string) ([]store.NewsItem, error) {
+	var f feed
+	dec := xml.NewDecoder(strings.NewReader(string(body)))
+	dec.Strict = false
+	// Feeds in the wild declare charsets Go does not know; the text is
+	// overwhelmingly UTF-8 anyway, so pass the bytes through unchanged.
+	dec.CharsetReader = func(_ string, r io.Reader) (io.Reader, error) { return r, nil }
+	if err := dec.Decode(&f); err != nil {
+		return nil, fmt.Errorf("çözümlenemedi: %w", err)
+	}
+
+	raw := f.Channel.Items
+	raw = append(raw, f.Entries...)
+	out := make([]store.NewsItem, 0, len(raw))
+	for _, r := range raw {
+		title := clean(r.Title)
+		if title == "" {
+			continue
+		}
+		url := r.Link.URL()
+		key := firstNonEmpty(r.GUID, r.ID, url, title)
+		published := parseTime(firstNonEmpty(r.PubDate, r.Published, r.Updated, r.Date))
+		if published.IsZero() {
+			published = time.Now().UTC()
+		}
+		summary := clean(firstNonEmpty(r.Description, r.Summary, r.Content))
+		out = append(out, store.NewsItem{
+			ID:        id(source, key),
+			Source:    source,
+			Title:     title,
+			URL:       url,
+			Summary:   truncate(summary, 400),
+			Symbols:   detectSymbols(title + " " + summary),
+			Published: published.UTC(),
+		})
+	}
+	sort.Slice(out, func(a, b int) bool { return out[a].Published.After(out[b].Published) })
+	return out, nil
+}
+
+func id(source, key string) string {
+	sum := sha1.Sum([]byte(source + "\x00" + key))
+	return hex.EncodeToString(sum[:12])
+}
+
+var timeLayouts = []string{
+	time.RFC1123Z, time.RFC1123, time.RFC3339, time.RFC822Z, time.RFC822,
+	"Mon, 2 Jan 2006 15:04:05 -0700",
+	"Mon, 2 Jan 2006 15:04:05 MST",
+	"2006-01-02T15:04:05Z0700",
+	"2006-01-02 15:04:05",
+	"2006-01-02",
+}
+
+func parseTime(s string) time.Time {
+	s = strings.TrimSpace(s)
+	if s == "" {
+		return time.Time{}
+	}
+	for _, l := range timeLayouts {
+		if t, err := time.Parse(l, s); err == nil {
+			return t
+		}
+	}
+	return time.Time{}
+}
+
+var tagRe = regexp.MustCompile(`<[^>]*>`)
+var spaceRe = regexp.MustCompile(`\s+`)
+
+// clean strips markup and collapses whitespace so a headline is one plain line.
+func clean(s string) string {
+	s = tagRe.ReplaceAllString(s, " ")
+	s = html.UnescapeString(s)
+	return strings.TrimSpace(spaceRe.ReplaceAllString(s, " "))
+}
+
+func truncate(s string, n int) string {
+	if len(s) <= n {
+		return s
+	}
+	// Cut on a rune boundary and prefer the last word break.
+	cut := s[:n]
+	if i := strings.LastIndex(cut, " "); i > n/2 {
+		cut = cut[:i]
+	}
+	return strings.ToValidUTF8(cut, "") + "…"
+}
+
+func firstNonEmpty(vals ...string) string {
+	for _, v := range vals {
+		if strings.TrimSpace(v) != "" {
+			return strings.TrimSpace(v)
+		}
+	}
+	return ""
+}
+
+// instruments maps the words a headline actually uses onto the canonical symbol
+// the rest of the app speaks, so a story can be filtered next to its chart.
+var instruments = []struct {
+	symbol string
+	words  []string
+}{
+	{"binance:BTCUSDT", []string{"bitcoin", "btc"}},
+	{"binance:ETHUSDT", []string{"ethereum", "ether", "eth"}},
+	{"binance:SOLUSDT", []string{"solana", "sol"}},
+	{"binance:XRPUSDT", []string{"xrp", "ripple"}},
+	{"binance:BNBUSDT", []string{"bnb", "binance coin"}},
+	{"binance:DOGEUSDT", []string{"dogecoin", "doge"}},
+	{"binance:ADAUSDT", []string{"cardano", "ada"}},
+	{"yahoo:EURUSD=X", []string{"eur/usd", "eurusd", "euro"}},
+	{"yahoo:GBPUSD=X", []string{"gbp/usd", "gbpusd", "sterling", "pound"}},
+	{"yahoo:USDJPY=X", []string{"usd/jpy", "usdjpy", "yen"}},
+	{"yahoo:USDTRY=X", []string{"usd/try", "usdtry", "lira", "türk lirası"}},
+	{"yahoo:GC=F", []string{"gold", "altın", "xau"}},
+	{"yahoo:SI=F", []string{"silver", "gümüş", "xag"}},
+	{"yahoo:CL=F", []string{"crude", "oil", "petrol", "wti"}},
+	{"yahoo:^GSPC", []string{"s&p 500", "s&p500", "sp500"}},
+}
+
+// wordRe matches a term as a whole word so "eth" does not fire on "ethics".
+var wordCache sync.Map // string -> *regexp.Regexp
+
+func wordRe(w string) *regexp.Regexp {
+	if v, ok := wordCache.Load(w); ok {
+		return v.(*regexp.Regexp)
+	}
+	re := regexp.MustCompile(`(?i)(^|[^\p{L}\p{N}])` + regexp.QuoteMeta(w) + `($|[^\p{L}\p{N}])`)
+	wordCache.Store(w, re)
+	return re
+}
+
+// detectSymbols tags a headline with the instruments it mentions. It is a
+// convenience for filtering, never a claim about what moved a market.
+func detectSymbols(text string) []string {
+	var out []string
+	for _, in := range instruments {
+		for _, w := range in.words {
+			if wordRe(w).MatchString(text) {
+				out = append(out, in.symbol)
+				break
+			}
+		}
+	}
+	return out
+}

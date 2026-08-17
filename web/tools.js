@@ -1,0 +1,589 @@
+// The drawing instrument catalogue.
+//
+// Every tool declares how many points it takes and how to paint itself. Points
+// arrive already converted to canvas pixels; the logical {time, price} anchors
+// stay with the engine so a drawing survives panning, zooming and reloading.
+//
+// Renderers share a small set of primitives (line, box, level ladder, label) so
+// a new instrument is usually a few lines rather than a new drawing routine.
+
+/* ── primitives ─────────────────────────────────────────────────────── */
+
+const EXT = 1e5; // far enough past any viewport to read as "infinite"
+
+function stroke(ctx, style, dash) {
+  ctx.strokeStyle = style.color;
+  ctx.lineWidth = style.width || 1.5;
+  ctx.setLineDash(dash || style.dash || []);
+}
+
+// segment draws a-b, optionally extended past either end along its own slope.
+function segment(ctx, a, b, style, { left = false, right = false, dash } = {}) {
+  const dx = b.x - a.x, dy = b.y - a.y;
+  const len = Math.hypot(dx, dy) || 1;
+  const ux = dx / len, uy = dy / len;
+  const p0 = left ? { x: a.x - ux * EXT, y: a.y - uy * EXT } : a;
+  const p1 = right ? { x: b.x + ux * EXT, y: b.y + uy * EXT } : b;
+  stroke(ctx, style, dash);
+  ctx.beginPath();
+  ctx.moveTo(p0.x, p0.y);
+  ctx.lineTo(p1.x, p1.y);
+  ctx.stroke();
+  ctx.setLineDash([]);
+}
+
+function hline(ctx, y, style, env, dash) {
+  stroke(ctx, style, dash);
+  ctx.beginPath();
+  ctx.moveTo(0, y);
+  ctx.lineTo(env.w, y);
+  ctx.stroke();
+  ctx.setLineDash([]);
+}
+
+function vline(ctx, x, style, env, dash) {
+  stroke(ctx, style, dash);
+  ctx.beginPath();
+  ctx.moveTo(x, 0);
+  ctx.lineTo(x, env.h);
+  ctx.stroke();
+  ctx.setLineDash([]);
+}
+
+function box(ctx, a, b, style, { fill = true, dash } = {}) {
+  const x = Math.min(a.x, b.x), y = Math.min(a.y, b.y);
+  const w = Math.abs(b.x - a.x), h = Math.abs(b.y - a.y);
+  if (fill) {
+    ctx.fillStyle = withAlpha(style.color, style.fill ?? 0.12);
+    ctx.fillRect(x, y, w, h);
+  }
+  stroke(ctx, style, dash);
+  ctx.strokeRect(x, y, w, h);
+  ctx.setLineDash([]);
+}
+
+function poly(ctx, pts, style, { close = false, fill = 0 } = {}) {
+  if (pts.length < 2) return;
+  ctx.beginPath();
+  ctx.moveTo(pts[0].x, pts[0].y);
+  for (let i = 1; i < pts.length; i++) ctx.lineTo(pts[i].x, pts[i].y);
+  if (close) ctx.closePath();
+  if (fill > 0) {
+    ctx.fillStyle = withAlpha(style.color, fill);
+    ctx.fill();
+  }
+  stroke(ctx, style);
+  ctx.stroke();
+}
+
+// label paints text on a chip so it stays readable over candles.
+function label(ctx, x, y, text, style, env, align = "left") {
+  if (!text) return;
+  ctx.font = `${style.fontSize || 11}px ui-monospace, SF Mono, Menlo, monospace`;
+  ctx.textBaseline = "middle";
+  const pad = 3;
+  const w = ctx.measureText(text).width + pad * 2;
+  const h = (style.fontSize || 11) + 5;
+  let bx = align === "right" ? x - w : align === "center" ? x - w / 2 : x;
+  bx = Math.max(1, Math.min(bx, env.w - w - 1));
+  const by = Math.max(1, Math.min(y - h / 2, env.h - h - 1));
+  ctx.fillStyle = env.chipBg;
+  ctx.fillRect(bx, by, w, h);
+  ctx.fillStyle = style.color;
+  ctx.textAlign = "left";
+  ctx.fillText(text, bx + pad, by + h / 2);
+}
+
+function withAlpha(hex, a) {
+  const c = hex.replace("#", "");
+  const n = c.length === 3 ? c.split("").map((x) => x + x).join("") : c;
+  const r = parseInt(n.slice(0, 2), 16), g = parseInt(n.slice(2, 4), 16), b = parseInt(n.slice(4, 6), 16);
+  return `rgba(${r},${g},${b},${a})`;
+}
+
+function arrowHead(ctx, from, to, style, size = 9) {
+  const ang = Math.atan2(to.y - from.y, to.x - from.x);
+  ctx.fillStyle = style.color;
+  ctx.beginPath();
+  ctx.moveTo(to.x, to.y);
+  ctx.lineTo(to.x - size * Math.cos(ang - 0.4), to.y - size * Math.sin(ang - 0.4));
+  ctx.lineTo(to.x - size * Math.cos(ang + 0.4), to.y - size * Math.sin(ang + 0.4));
+  ctx.closePath();
+  ctx.fill();
+}
+
+/* ── level ladders (Fibonacci and friends) ──────────────────────────── */
+
+// The 0.705 and 0.79 rungs are here because the ICT "optimal trade entry" band
+// is read off them; a plain Fibonacci set stops at 0.786.
+const FIB_RETRACE = [0, 0.236, 0.382, 0.5, 0.618, 0.705, 0.79, 1];
+const FIB_EXTEND = [0, 0.382, 0.618, 1, 1.272, 1.618, 2.618, 4.236];
+const GANN_RATIOS = [1 / 8, 2 / 8, 3 / 8, 4 / 8, 5 / 8, 6 / 8, 7 / 8, 1];
+
+// priceLadder paints horizontal rungs between two anchors, labelled with the
+// ratio and the price it lands on.
+function priceLadder(ctx, a, b, style, env, ratios, { extendRight = true } = {}) {
+  const x0 = Math.min(a.x, b.x), x1 = Math.max(a.x, b.x);
+  const right = extendRight ? env.w : x1;
+  for (const r of ratios) {
+    const y = a.y + (b.y - a.y) * r;
+    stroke(ctx, style, r === 0 || r === 1 ? [] : style.dash);
+    ctx.beginPath();
+    ctx.moveTo(x0, y);
+    ctx.lineTo(right, y);
+    ctx.stroke();
+    label(ctx, x0 + 2, y, `${(r * 100).toFixed(1)}  ${env.fmt(env.priceAt(y))}`, style, env);
+  }
+  ctx.setLineDash([]);
+  // A faint wash across the retracement body reads as one zone, not eight lines.
+  ctx.fillStyle = withAlpha(style.color, (style.fill ?? 0.06));
+  ctx.fillRect(x0, Math.min(a.y, b.y), right - x0, Math.abs(b.y - a.y));
+}
+
+/* ── tool definitions ───────────────────────────────────────────────── */
+
+// icon paths are drawn on a 24-unit grid.
+const I = {
+  trend: "M4 19L20 6",
+  ray: "M4 19l10-8M20 6l-3 1m3-1l-1 3",
+  ext: "M2 20L22 5",
+  hline: "M3 12h18",
+  hray: "M4 12h16m-3-2l3 2-3 2",
+  vline: "M12 3v18",
+  cross: "M3 12h18M12 3v18",
+  arrow: "M5 19L18 7m0 0h-5m5 0v5",
+  info: "M4 18L20 7M6 6h4M6 6v4",
+  channel: "M3 17L17 5M7 21L21 9",
+  regression: "M3 20l6-4 5 3 7-9M3 13l18-6",
+  pitchfork: "M4 4l8 8m0 0l8-8M12 12v9",
+  fib: "M3 6h18M3 10h18M3 14h18M3 18h18",
+  fibfan: "M4 20L20 4M4 20h17M4 20l14 10M4 20L16 3",
+  fibarc: "M4 20a16 16 0 0116-16M4 20a11 11 0 0111-11M4 20a6 6 0 016-6",
+  fibtime: "M4 4v16M9 4v16M17 4v16",
+  gann: "M3 21L21 3M3 21h18V3M3 12h9v9",
+  rect: "M4 6h16v12H4z",
+  ellipse: "M12 6c4.4 0 8 2.7 8 6s-3.6 6-8 6-8-2.7-8-6 3.6-6 8-6z",
+  triangle: "M12 5l8 14H4z",
+  polyline: "M3 18l5-7 4 4 4-8 5 5",
+  brush: "M4 20c3-1 4-3 6-6s5-6 8-9c1 3-1 6-4 9s-6 5-10 6z",
+  long: "M4 16h16M4 16V9m0 7v5m16-12v12M8 9h8",
+  short: "M4 8h16M4 8v7m0-7V3m16 12V3M8 15h8",
+  ruler: "M3 15L15 3l6 6L9 21z M7 11l2 2M10 8l2 2M13 5l2 2",
+  range: "M4 12h16m-4-4l4 4-4 4M8 8L4 12l4 4",
+  elliott: "M3 19l4-6 3 4 4-10 3 6 4-3",
+  cycle: "M4 12a4 4 0 018 0 4 4 0 008 0M4 20v-4M20 20v-4",
+  fvg: "M4 8h16v3H4zM4 14h16v3H4z",
+  ob: "M5 9h14v7H5z M5 9V6h14v3",
+  liquidity: "M3 9h18M3 15h18M6 9v6M18 9v6",
+  text: "M5 6h14M12 6v13",
+  note: "M5 4h14v12l-4 4H5z M15 20v-4h4",
+  flag: "M6 3v18M6 4h12l-3 4 3 4H6",
+  label: "M4 8h12l4 4-4 4H4z",
+};
+
+// tool(key, def) keeps the table readable.
+function t(name, group, points, icon, draw, extra = {}) {
+  return { name, group, points, icon, draw, ...extra };
+}
+
+export const TOOLS = {
+  /* ── lines ── */
+  trend: t("Trend çizgisi", "Çizgiler", 2, I.trend, (c, p, s) => segment(c, p[0], p[1], s), { key: "T" }),
+  ray: t("Işın", "Çizgiler", 2, I.ray, (c, p, s) => segment(c, p[0], p[1], s, { right: true })),
+  extended: t("Sonsuz çizgi", "Çizgiler", 2, I.ext, (c, p, s) => segment(c, p[0], p[1], s, { left: true, right: true })),
+  horizontal: t("Yatay çizgi", "Çizgiler", 1, I.hline, (c, p, s, e) => {
+    hline(c, p[0].y, s, e);
+    label(c, e.w - 2, p[0].y, e.fmt(e.priceAt(p[0].y)), s, e, "right");
+  }, { key: "H" }),
+  horizontalRay: t("Yatay ışın", "Çizgiler", 1, I.hray, (c, p, s, e) => {
+    stroke(c, s);
+    c.beginPath(); c.moveTo(p[0].x, p[0].y); c.lineTo(e.w, p[0].y); c.stroke();
+    label(c, e.w - 2, p[0].y, e.fmt(e.priceAt(p[0].y)), s, e, "right");
+  }),
+  vertical: t("Dikey çizgi", "Çizgiler", 1, I.vline, (c, p, s, e) => vline(c, p[0].x, s, e), { key: "V" }),
+  crossLine: t("Artı çizgi", "Çizgiler", 1, I.cross, (c, p, s, e) => { hline(c, p[0].y, s, e); vline(c, p[0].x, s, e); }),
+  arrow: t("Ok", "Çizgiler", 2, I.arrow, (c, p, s) => { segment(c, p[0], p[1], s); arrowHead(c, p[0], p[1], s); }),
+  infoLine: t("Bilgi çizgisi", "Çizgiler", 2, I.info, (c, p, s, e) => {
+    segment(c, p[0], p[1], s);
+    const d = e.priceAt(p[1].y) - e.priceAt(p[0].y);
+    const pc = e.priceAt(p[0].y) ? (d / e.priceAt(p[0].y)) * 100 : 0;
+    const bars = Math.abs(e.barsBetween(p[0].x, p[1].x));
+    label(c, (p[0].x + p[1].x) / 2, (p[0].y + p[1].y) / 2, `${e.fmt(d)} (${pc.toFixed(2)}%) · ${bars} bar`, s, e, "center");
+  }),
+
+  /* ── channels ── */
+  parallelChannel: t("Paralel kanal", "Kanallar", 3, I.channel, (c, p, s) => {
+    const off = { x: p[2].x - p[1].x, y: p[2].y - p[1].y };
+    const a2 = { x: p[0].x + off.x, y: p[0].y + off.y };
+    const b2 = { x: p[1].x + off.x, y: p[1].y + off.y };
+    poly(c, [p[0], p[1], b2, a2], s, { close: true, fill: s.fill ?? 0.08 });
+    segment(c, p[0], p[1], s);
+    segment(c, a2, b2, s);
+  }),
+  flatChannel: t("Düz kanal", "Kanallar", 3, I.channel, (c, p, s) => {
+    const top = Math.min(p[0].y, p[2].y), bot = Math.max(p[0].y, p[2].y);
+    box(c, { x: p[0].x, y: top }, { x: p[1].x, y: bot }, s);
+  }),
+  disjointChannel: t("Ayrık kanal", "Kanallar", 4, I.channel, (c, p, s) => {
+    poly(c, [p[0], p[1], p[3], p[2]], s, { close: true, fill: s.fill ?? 0.08 });
+  }),
+  regression: t("Regresyon kanalı", "Kanallar", 2, I.regression, (c, p, s, e) => {
+    const fit = e.regression(p[0].x, p[1].x);
+    if (!fit) return segment(c, p[0], p[1], s);
+    const { a, b, dev } = fit;
+    const x0 = Math.min(p[0].x, p[1].x), x1 = Math.max(p[0].x, p[1].x);
+    const line = (k) => [{ x: x0, y: a + b * x0 + k * dev }, { x: x1, y: a + b * x1 + k * dev }];
+    const [u0, u1] = line(-2), [l0, l1] = line(2);
+    poly(c, [u0, u1, l1, l0], s, { close: true, fill: s.fill ?? 0.07 });
+    const [m0, m1] = line(0);
+    segment(c, m0, m1, s);
+  }),
+
+  /* ── pitchfork ── */
+  pitchfork: t("Andrews çatalı", "Çatal", 3, I.pitchfork, (c, p, s) => pitchfork(c, p, s, "standard")),
+  schiff: t("Schiff çatalı", "Çatal", 3, I.pitchfork, (c, p, s) => pitchfork(c, p, s, "schiff")),
+  modifiedSchiff: t("Değiştirilmiş Schiff", "Çatal", 3, I.pitchfork, (c, p, s) => pitchfork(c, p, s, "modified")),
+  insidePitchfork: t("İç çatal", "Çatal", 3, I.pitchfork, (c, p, s) => pitchfork(c, p, s, "inside")),
+
+  /* ── fibonacci ── */
+  fibRetracement: t("Fib düzeltme", "Fibonacci", 2, I.fib, (c, p, s, e) =>
+    priceLadder(c, p[0], p[1], s, e, FIB_RETRACE), { key: "F" }),
+  fibExtension: t("Fib uzantı", "Fibonacci", 3, I.fib, (c, p, s, e) => {
+    const span = p[1].y - p[0].y;
+    for (const r of FIB_EXTEND) {
+      const y = p[2].y + span * r;
+      stroke(c, s, r === 0 ? [] : s.dash);
+      c.beginPath(); c.moveTo(Math.min(p[0].x, p[2].x), y); c.lineTo(e.w, y); c.stroke();
+      label(c, p[2].x + 2, y, `${(r * 100).toFixed(1)}  ${e.fmt(e.priceAt(y))}`, s, e);
+    }
+    c.setLineDash([]);
+    segment(c, p[0], p[1], { ...s, width: 1 }, { dash: [2, 3] });
+    segment(c, p[1], p[2], { ...s, width: 1 }, { dash: [2, 3] });
+  }),
+  fibProjection: t("Fib izdüşüm", "Fibonacci", 3, I.fib, (c, p, s, e) => {
+    const span = p[1].y - p[0].y;
+    for (const r of [0.618, 1, 1.618, 2.618]) {
+      const y = p[2].y + span * r;
+      stroke(c, s, s.dash);
+      c.beginPath(); c.moveTo(p[2].x, y); c.lineTo(e.w, y); c.stroke();
+      label(c, p[2].x + 2, y, `${(r * 100).toFixed(1)}`, s, e);
+    }
+    c.setLineDash([]);
+  }),
+  fibFan: t("Fib yelpaze", "Fibonacci", 2, I.fibfan, (c, p, s, e) => {
+    for (const r of [0.236, 0.382, 0.5, 0.618, 0.786]) {
+      const y = p[0].y + (p[1].y - p[0].y) * r;
+      segment(c, p[0], { x: p[1].x, y }, s, { right: true, dash: s.dash });
+    }
+    segment(c, p[0], p[1], s);
+  }),
+  fibArc: t("Fib yay", "Fibonacci", 2, I.fibarc, (c, p, s) => {
+    const r0 = Math.hypot(p[1].x - p[0].x, p[1].y - p[0].y);
+    for (const r of [0.382, 0.5, 0.618, 1]) {
+      stroke(c, s, r === 1 ? [] : s.dash);
+      c.beginPath();
+      c.arc(p[0].x, p[0].y, r0 * r, 0, Math.PI * 2);
+      c.stroke();
+    }
+    c.setLineDash([]);
+  }),
+  fibTimezone: t("Fib zaman dilimi", "Fibonacci", 2, I.fibtime, (c, p, s, e) => {
+    const unit = p[1].x - p[0].x;
+    if (!unit) return;
+    let a = 1, b = 1;
+    for (let i = 0; i < 12; i++) {
+      const x = p[0].x + unit * a;
+      if (x > e.w + 40) break;
+      vline(c, x, s, e, s.dash);
+      label(c, x + 2, 12, String(a), s, e);
+      [a, b] = [a + b, a];
+    }
+  }),
+  fibChannel: t("Fib kanal", "Fibonacci", 3, I.fib, (c, p, s) => {
+    const off = { x: p[2].x - p[1].x, y: p[2].y - p[1].y };
+    for (const r of FIB_RETRACE) {
+      const a = { x: p[0].x + off.x * r, y: p[0].y + off.y * r };
+      const b = { x: p[1].x + off.x * r, y: p[1].y + off.y * r };
+      segment(c, a, b, s, { right: true, dash: r === 0 || r === 1 ? [] : s.dash });
+    }
+  }),
+  fibSpeedResistance: t("Fib hız direnci", "Fibonacci", 2, I.fibfan, (c, p, s) => {
+    for (const r of [1 / 3, 0.5, 2 / 3]) {
+      const y = p[0].y + (p[1].y - p[0].y) * r;
+      segment(c, p[0], { x: p[1].x, y }, s, { right: true, dash: s.dash });
+      const x = p[0].x + (p[1].x - p[0].x) * r;
+      segment(c, p[0], { x, y: p[1].y }, s, { right: true, dash: s.dash });
+    }
+    box(c, p[0], p[1], { ...s, fill: 0.04 });
+  }),
+  fibCircle: t("Fib çember", "Fibonacci", 2, I.fibarc, (c, p, s) => {
+    const r0 = Math.hypot(p[1].x - p[0].x, p[1].y - p[0].y);
+    for (const r of [0.236, 0.382, 0.618, 1, 1.618]) {
+      stroke(c, s, s.dash);
+      c.beginPath(); c.arc(p[0].x, p[0].y, r0 * r, 0, Math.PI * 2); c.stroke();
+    }
+    c.setLineDash([]);
+  }),
+
+  /* ── gann ── */
+  gannBox: t("Gann kutusu", "Gann", 2, I.gann, (c, p, s, e) => {
+    box(c, p[0], p[1], { ...s, fill: 0.04 });
+    for (const r of GANN_RATIOS) {
+      const y = p[0].y + (p[1].y - p[0].y) * r;
+      const x = p[0].x + (p[1].x - p[0].x) * r;
+      stroke(c, s, s.dash);
+      c.beginPath(); c.moveTo(Math.min(p[0].x, p[1].x), y); c.lineTo(Math.max(p[0].x, p[1].x), y); c.stroke();
+      c.beginPath(); c.moveTo(x, Math.min(p[0].y, p[1].y)); c.lineTo(x, Math.max(p[0].y, p[1].y)); c.stroke();
+    }
+    c.setLineDash([]);
+  }),
+  gannFan: t("Gann yelpazesi", "Gann", 2, I.gann, (c, p, s) => {
+    const dx = p[1].x - p[0].x, dy = p[1].y - p[0].y;
+    for (const [a, b] of [[1, 8], [1, 4], [1, 3], [1, 2], [1, 1], [2, 1], [3, 1], [4, 1], [8, 1]]) {
+      const end = { x: p[0].x + dx * (a / Math.max(a, b)), y: p[0].y + dy * (b / Math.max(a, b)) };
+      segment(c, p[0], end, s, { right: true, dash: a === b ? [] : s.dash });
+    }
+  }),
+  gannSquare: t("Gann karesi", "Gann", 2, I.gann, (c, p, s) => {
+    const side = Math.min(Math.abs(p[1].x - p[0].x), Math.abs(p[1].y - p[0].y));
+    const sx = Math.sign(p[1].x - p[0].x) || 1, sy = Math.sign(p[1].y - p[0].y) || 1;
+    const b = { x: p[0].x + side * sx, y: p[0].y + side * sy };
+    box(c, p[0], b, { ...s, fill: 0.04 });
+    segment(c, p[0], b, s);
+    segment(c, { x: p[0].x, y: b.y }, { x: b.x, y: p[0].y }, s);
+  }),
+
+  /* ── shapes ── */
+  rectangle: t("Dikdörtgen", "Şekiller", 2, I.rect, (c, p, s) => box(c, p[0], p[1], s), { key: "R" }),
+  ellipse: t("Elips", "Şekiller", 2, I.ellipse, (c, p, s) => {
+    const cx = (p[0].x + p[1].x) / 2, cy = (p[0].y + p[1].y) / 2;
+    c.beginPath();
+    c.ellipse(cx, cy, Math.abs(p[1].x - p[0].x) / 2, Math.abs(p[1].y - p[0].y) / 2, 0, 0, Math.PI * 2);
+    c.fillStyle = withAlpha(s.color, s.fill ?? 0.1); c.fill();
+    stroke(c, s); c.stroke();
+  }),
+  triangle: t("Üçgen", "Şekiller", 3, I.triangle, (c, p, s) => poly(c, p, s, { close: true, fill: s.fill ?? 0.1 })),
+  polyline: t("Çoklu çizgi", "Şekiller", -1, I.polyline, (c, p, s) => poly(c, p, s)),
+  path: t("Kapalı alan", "Şekiller", -1, I.polyline, (c, p, s) => poly(c, p, s, { close: true, fill: s.fill ?? 0.1 })),
+  curve: t("Eğri", "Şekiller", 3, I.polyline, (c, p, s) => {
+    stroke(c, s);
+    c.beginPath();
+    c.moveTo(p[0].x, p[0].y);
+    c.quadraticCurveTo(p[1].x, p[1].y, p[2].x, p[2].y);
+    c.stroke();
+  }),
+
+  /* ── position & risk ── */
+  longPosition: t("Long pozisyon", "Pozisyon", 3, I.long, (c, p, s, e) => position(c, p, s, e, 1)),
+  shortPosition: t("Short pozisyon", "Pozisyon", 3, I.short, (c, p, s, e) => position(c, p, s, e, -1)),
+
+  /* ── measurement ── */
+  measure: t("Ölçüm", "Ölçüm", 2, I.ruler, (c, p, s, e) => {
+    box(c, p[0], p[1], { ...s, fill: 0.08 });
+    const from = e.priceAt(p[0].y), to = e.priceAt(p[1].y);
+    const d = to - from;
+    const bars = Math.abs(e.barsBetween(p[0].x, p[1].x));
+    const txt = `${e.fmt(d)}  ${from ? ((d / from) * 100).toFixed(2) : "0"}%  ·  ${bars} bar`;
+    label(c, (p[0].x + p[1].x) / 2, Math.min(p[0].y, p[1].y) - 10, txt, s, e, "center");
+  }, { key: "M" }),
+  priceRange: t("Fiyat aralığı", "Ölçüm", 2, I.range, (c, p, s, e) => {
+    const a = { x: Math.min(p[0].x, p[1].x), y: p[0].y }, b = { x: Math.max(p[0].x, p[1].x), y: p[1].y };
+    box(c, a, b, { ...s, fill: 0.08 });
+    const d = e.priceAt(p[1].y) - e.priceAt(p[0].y);
+    label(c, (a.x + b.x) / 2, (a.y + b.y) / 2, `${e.fmt(d)}  ${(d / (e.priceAt(p[0].y) || 1) * 100).toFixed(2)}%`, s, e, "center");
+  }),
+  dateRange: t("Tarih aralığı", "Ölçüm", 2, I.range, (c, p, s, e) => {
+    const a = { x: p[0].x, y: 8 }, b = { x: p[1].x, y: e.h - 8 };
+    box(c, a, b, { ...s, fill: 0.06 });
+    label(c, (p[0].x + p[1].x) / 2, 16, `${Math.abs(e.barsBetween(p[0].x, p[1].x))} bar`, s, e, "center");
+  }),
+  dataRange: t("Tarih + fiyat", "Ölçüm", 2, I.range, (c, p, s, e) => {
+    box(c, p[0], p[1], { ...s, fill: 0.08 });
+    const d = e.priceAt(p[1].y) - e.priceAt(p[0].y);
+    label(c, (p[0].x + p[1].x) / 2, (p[0].y + p[1].y) / 2,
+      `${e.fmt(d)} · ${Math.abs(e.barsBetween(p[0].x, p[1].x))} bar`, s, e, "center");
+  }),
+
+  /* ── elliott & cycles ── */
+  elliottImpulse: t("Elliott itki (1-5)", "Dalga", 6, I.elliott, (c, p, s, e) =>
+    waveLabels(c, p, s, e, ["0", "1", "2", "3", "4", "5"])),
+  elliottCorrection: t("Elliott düzeltme (ABC)", "Dalga", 4, I.elliott, (c, p, s, e) =>
+    waveLabels(c, p, s, e, ["0", "A", "B", "C"])),
+  elliottTriangle: t("Elliott üçgen (ABCDE)", "Dalga", 6, I.elliott, (c, p, s, e) =>
+    waveLabels(c, p, s, e, ["0", "A", "B", "C", "D", "E"])),
+  cycleLines: t("Döngü çizgileri", "Dalga", 2, I.cycle, (c, p, s, e) => {
+    const unit = p[1].x - p[0].x;
+    if (!unit) return;
+    for (let i = 0; i < 40; i++) {
+      const x = p[0].x + unit * i;
+      if (x > e.w) break;
+      if (x >= 0) vline(c, x, s, e, i ? s.dash : []);
+    }
+  }),
+  timeCycles: t("Zaman döngüsü", "Dalga", 2, I.cycle, (c, p, s, e) => {
+    const unit = Math.abs(p[1].x - p[0].x);
+    if (!unit) return;
+    stroke(c, s, s.dash);
+    for (let i = 0; i < 30; i++) {
+      const cx = p[0].x + unit * i;
+      if (cx - unit / 2 > e.w) break;
+      c.beginPath();
+      c.arc(cx + unit / 2, e.h, unit / 2, Math.PI, 0);
+      c.stroke();
+    }
+    c.setLineDash([]);
+  }),
+
+  /* ── ICT / smart money ── */
+  fvg: t("FVG (adil değer boşluğu)", "ICT / SMC", 2, I.fvg, (c, p, s, e) => {
+    const a = { x: Math.min(p[0].x, p[1].x), y: p[0].y };
+    const b = { x: e.w, y: p[1].y };
+    box(c, a, b, { ...s, fill: s.fill ?? 0.16 }, { dash: [] });
+    label(c, a.x + 3, (a.y + b.y) / 2, "FVG", s, e);
+  }),
+  orderBlock: t("Order block", "ICT / SMC", 2, I.ob, (c, p, s, e) => {
+    const a = { x: Math.min(p[0].x, p[1].x), y: p[0].y };
+    const b = { x: e.w, y: p[1].y };
+    box(c, a, b, { ...s, fill: s.fill ?? 0.18 });
+    label(c, a.x + 3, a.y + 8, "OB", s, e);
+  }),
+  breaker: t("Breaker block", "ICT / SMC", 2, I.ob, (c, p, s, e) => {
+    const a = { x: Math.min(p[0].x, p[1].x), y: p[0].y };
+    const b = { x: e.w, y: p[1].y };
+    box(c, a, b, { ...s, fill: s.fill ?? 0.14 }, { dash: [5, 3] });
+    label(c, a.x + 3, a.y + 8, "BRK", s, e);
+  }),
+  liquidity: t("Likidite (BSL/SSL)", "ICT / SMC", 1, I.liquidity, (c, p, s, e) => {
+    stroke(c, s, [6, 3]);
+    c.beginPath(); c.moveTo(p[0].x, p[0].y); c.lineTo(e.w, p[0].y); c.stroke();
+    c.setLineDash([]);
+    label(c, e.w - 2, p[0].y, `≡ ${e.fmt(e.priceAt(p[0].y))}`, s, e, "right");
+  }),
+  equalLevels: t("Eşit tepe/dip", "ICT / SMC", 2, I.liquidity, (c, p, s, e) => {
+    const y = (p[0].y + p[1].y) / 2;
+    stroke(c, s, [2, 2]);
+    c.beginPath(); c.moveTo(p[0].x, y); c.lineTo(e.w, y); c.stroke();
+    c.setLineDash([]);
+    for (const q of p) { c.fillStyle = s.color; c.beginPath(); c.arc(q.x, q.y, 3, 0, Math.PI * 2); c.fill(); }
+    label(c, e.w - 2, y, "EQ", s, e, "right");
+  }),
+  marketStructure: t("Yapı kırılımı (BOS/CHoCH)", "ICT / SMC", 2, I.trend, (c, p, s, e) => {
+    segment(c, { x: p[0].x, y: p[0].y }, { x: p[1].x, y: p[0].y }, s, { dash: [5, 3] });
+    arrowHead(c, { x: p[0].x, y: p[0].y }, { x: p[1].x, y: p[0].y }, s, 7);
+    label(c, p[1].x + 4, p[0].y, p[1].y < p[0].y ? "BOS ↑" : "BOS ↓", s, e);
+  }),
+
+  /* ── annotations ── */
+  text: t("Metin", "Not", 1, I.text, (c, p, s, e) => {
+    label(c, p[0].x, p[0].y, s.text || "metin", { ...s, fontSize: s.fontSize || 13 }, e);
+  }, { prompt: "Metin" }),
+  callout: t("Balon not", "Not", 2, I.note, (c, p, s, e) => {
+    segment(c, p[1], p[0], { ...s, width: 1 });
+    arrowHead(c, p[1], p[0], s, 7);
+    label(c, p[1].x, p[1].y, s.text || "not", { ...s, fontSize: s.fontSize || 12 }, e);
+  }, { prompt: "Not" }),
+  priceLabel: t("Fiyat etiketi", "Not", 1, I.label, (c, p, s, e) => {
+    c.fillStyle = s.color;
+    c.beginPath(); c.arc(p[0].x, p[0].y, 3.5, 0, Math.PI * 2); c.fill();
+    label(c, p[0].x + 6, p[0].y, s.text ? `${s.text} ${e.fmt(e.priceAt(p[0].y))}` : e.fmt(e.priceAt(p[0].y)), s, e);
+  }),
+  flag: t("Bayrak", "Not", 1, I.flag, (c, p, s, e) => {
+    stroke(c, s);
+    c.beginPath(); c.moveTo(p[0].x, p[0].y); c.lineTo(p[0].x, p[0].y - 22); c.stroke();
+    c.fillStyle = withAlpha(s.color, 0.85);
+    c.beginPath();
+    c.moveTo(p[0].x, p[0].y - 22); c.lineTo(p[0].x + 20, p[0].y - 17); c.lineTo(p[0].x, p[0].y - 12);
+    c.closePath(); c.fill();
+    if (s.text) label(c, p[0].x + 23, p[0].y - 17, s.text, s, e);
+  }, { prompt: "Etiket" }),
+  brush: t("Fırça", "Not", -1, I.brush, (c, p, s) => {
+    stroke(c, s);
+    c.lineJoin = "round"; c.lineCap = "round";
+    c.beginPath();
+    c.moveTo(p[0].x, p[0].y);
+    for (let i = 1; i < p.length; i++) c.lineTo(p[i].x, p[i].y);
+    c.stroke();
+  }, { freehand: true }),
+  highlighter: t("Fosforlu", "Not", -1, I.brush, (c, p, s) => {
+    c.strokeStyle = withAlpha(s.color, 0.35);
+    c.lineWidth = (s.width || 1.5) * 8;
+    c.lineJoin = "round"; c.lineCap = "round";
+    c.beginPath();
+    c.moveTo(p[0].x, p[0].y);
+    for (let i = 1; i < p.length; i++) c.lineTo(p[i].x, p[i].y);
+    c.stroke();
+  }, { freehand: true }),
+};
+
+/* ── composite renderers ────────────────────────────────────────────── */
+
+function pitchfork(ctx, p, style, mode) {
+  const [a, b, c] = p;
+  const mid = { x: (b.x + c.x) / 2, y: (b.y + c.y) / 2 };
+  let origin = a;
+  if (mode === "schiff") origin = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
+  if (mode === "modified") origin = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
+  if (mode === "inside") origin = { x: a.x, y: (a.y + b.y) / 2 };
+
+  const dir = { x: mid.x - origin.x, y: mid.y - origin.y };
+  const far = (from) => ({ x: from.x + dir.x * 8, y: from.y + dir.y * 8 });
+
+  poly(ctx, [b, far(b), far(c), c], style, { close: true, fill: style.fill ?? 0.06 });
+  segment(ctx, origin, far(origin), style);           // median
+  segment(ctx, b, far(b), style, { dash: style.dash });
+  segment(ctx, c, far(c), style, { dash: style.dash });
+  segment(ctx, b, c, { ...style, width: 1 }, { dash: [2, 3] });
+}
+
+// position paints the entry / stop / target box a trader sizes a trade with,
+// and reports the reward-to-risk the levels actually imply.
+function position(ctx, p, style, env, dir) {
+  const entry = p[0], stop = p[1], target = p[2];
+  const x0 = entry.x, x1 = Math.max(stop.x, target.x, entry.x + 60);
+  const pe = env.priceAt(entry.y), ps = env.priceAt(stop.y), pt = env.priceAt(target.y);
+
+  const green = env.up, red = env.down;
+  ctx.fillStyle = withAlpha(green, 0.14);
+  ctx.fillRect(x0, Math.min(entry.y, target.y), x1 - x0, Math.abs(target.y - entry.y));
+  ctx.fillStyle = withAlpha(red, 0.14);
+  ctx.fillRect(x0, Math.min(entry.y, stop.y), x1 - x0, Math.abs(stop.y - entry.y));
+
+  for (const [y, col] of [[entry.y, style.color], [stop.y, red], [target.y, green]]) {
+    ctx.strokeStyle = col;
+    ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.moveTo(x0, y); ctx.lineTo(x1, y); ctx.stroke();
+  }
+
+  const risk = Math.abs(pe - ps), reward = Math.abs(pt - pe);
+  const rr = risk > 0 ? (reward / risk) : 0;
+  label(ctx, x1 - 2, entry.y, `Giriş ${env.fmt(pe)}`, style, env, "right");
+  label(ctx, x1 - 2, stop.y, `Stop ${env.fmt(ps)}`, { ...style, color: red }, env, "right");
+  label(ctx, x1 - 2, target.y, `Hedef ${env.fmt(pt)}`, { ...style, color: green }, env, "right");
+  label(ctx, x0 + 2, (entry.y + target.y) / 2, `R:R ${rr.toFixed(2)}`, style, env);
+  void dir;
+}
+
+function waveLabels(ctx, p, style, env, names) {
+  poly(ctx, p, style);
+  p.forEach((q, i) => {
+    if (i < names.length) label(ctx, q.x, q.y - 10, names[i], style, env, "center");
+  });
+}
+
+/* ── grouping for the UI ────────────────────────────────────────────── */
+
+export const TOOL_GROUPS = (() => {
+  const groups = new Map();
+  for (const [key, def] of Object.entries(TOOLS)) {
+    if (!groups.has(def.group)) groups.set(def.group, []);
+    groups.get(def.group).push({ key, ...def });
+  }
+  return [...groups.entries()].map(([name, items]) => ({ name, items }));
+})();
+
+export const DEFAULT_STYLE = { color: "#4c8dff", width: 1.5, dash: [], fill: 0.12, fontSize: 11 };
+
+export const PALETTE = [
+  "#4c8dff", "#26a69a", "#ef5350", "#e0a93b", "#c77dff",
+  "#4dd0e1", "#a3be8c", "#e2e8f0", "#7d8b9d",
+];

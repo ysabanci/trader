@@ -1,0 +1,624 @@
+package server
+
+import (
+	"encoding/base64"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"net/http"
+	"strconv"
+	"strings"
+	"time"
+
+	"trader/internal/live"
+	"trader/internal/news"
+	"trader/internal/store"
+)
+
+// Attach wires the live collectors and the news feed into the server. It is
+// separate from New so the API tests can exercise the request handlers without
+// starting any background collector.
+func (s *Server) Attach(hub *live.Hub, mgr *live.Manager, nc *news.Collector) {
+	s.hub, s.manager, s.news = hub, mgr, nc
+}
+
+// defaultWatchlist seeds a first run so the terminal opens with something on
+// screen rather than an empty list the user has to fill before seeing anything.
+var defaultWatchlist = []string{
+	"binance:BTCUSDT", "binance:ETHUSDT", "binance:SOLUSDT",
+	"yahoo:EURUSD=X", "yahoo:GBPUSD=X", "yahoo:USDJPY=X",
+	"yahoo:USDTRY=X", "yahoo:GC=F",
+}
+
+// PrimeWatchlist seeds the watchlist on first run and subscribes the collectors
+// to whatever it holds.
+func (s *Server) PrimeWatchlist() {
+	items, err := s.store.Watchlist()
+	if err != nil {
+		return
+	}
+	if len(items) == 0 {
+		for _, sym := range defaultWatchlist {
+			if err := s.store.AddWatch(sym); err != nil {
+				return
+			}
+		}
+	}
+	s.resubscribe()
+}
+
+// routeTerminal registers the three pages' endpoints.
+func (s *Server) routeTerminal(mux *http.ServeMux) {
+	mux.HandleFunc("GET /api/live", s.live)
+
+	mux.HandleFunc("GET /api/watchlist", s.watchlist)
+	mux.HandleFunc("POST /api/watchlist", s.watchAdd)
+	mux.HandleFunc("DELETE /api/watchlist", s.watchRemove)
+	mux.HandleFunc("POST /api/watchlist/favorite", s.watchFavorite)
+	mux.HandleFunc("POST /api/watchlist/order", s.watchReorder)
+
+	mux.HandleFunc("GET /api/news", s.newsList)
+	mux.HandleFunc("GET /api/news/sources", s.newsSources)
+	mux.HandleFunc("POST /api/news/sources", s.newsToggleSource)
+	mux.HandleFunc("POST /api/news/refresh", s.newsRefresh)
+	mux.HandleFunc("POST /api/news/favorite", s.newsFavorite)
+
+	mux.HandleFunc("GET /api/drawings", s.drawingList)
+	mux.HandleFunc("PUT /api/drawings", s.drawingPut)
+	mux.HandleFunc("DELETE /api/drawings", s.drawingDelete)
+
+	mux.HandleFunc("GET /api/snapshots", s.snapshotList)
+	mux.HandleFunc("POST /api/snapshots", s.snapshotAdd)
+	mux.HandleFunc("GET /api/snapshots/{id}", s.snapshotGet)
+	mux.HandleFunc("GET /api/snapshots/{id}/image", s.snapshotImage)
+	mux.HandleFunc("PATCH /api/snapshots/{id}", s.snapshotUpdate)
+	mux.HandleFunc("DELETE /api/snapshots/{id}", s.snapshotDelete)
+
+	mux.HandleFunc("POST /api/chart/active", s.chartActive)
+}
+
+/* ── live stream ────────────────────────────────────────────────────────── */
+
+// live streams market events as Server-Sent Events. SSE rather than a WebSocket
+// because the flow is one-way and it reconnects on its own.
+func (s *Server) live(w http.ResponseWriter, r *http.Request) {
+	if s.hub == nil {
+		writeErr(w, http.StatusServiceUnavailable, errors.New("canlı akış kapalı"))
+		return
+	}
+	flusher, ok := w.(http.Flusher)
+	if !ok {
+		writeErr(w, http.StatusInternalServerError, errors.New("akış desteklenmiyor"))
+		return
+	}
+	h := w.Header()
+	h.Set("Content-Type", "text/event-stream; charset=utf-8")
+	h.Set("Cache-Control", "no-cache, no-transform")
+	h.Set("Connection", "keep-alive")
+	h.Set("X-Accel-Buffering", "no")
+	w.WriteHeader(http.StatusOK)
+
+	events, cancel := s.hub.Subscribe()
+	defer cancel()
+
+	send := func(ev live.Event) bool {
+		payload, err := json.Marshal(ev)
+		if err != nil {
+			return true
+		}
+		if _, err := fmt.Fprintf(w, "data: %s\n\n", payload); err != nil {
+			return false
+		}
+		flusher.Flush()
+		return true
+	}
+
+	// Open with everything already known so the page paints immediately instead
+	// of waiting for the next tick of every instrument.
+	quotes := s.hub.Quotes()
+	snapshot := make([]live.Quote, 0, len(quotes))
+	for _, q := range quotes {
+		snapshot = append(snapshot, q)
+	}
+	if !send(live.Event{Type: "snapshot", Data: map[string]any{
+		"quotes": snapshot, "status": s.hub.Statuses(),
+	}}) {
+		return
+	}
+
+	// Proxies and browsers drop a stream that goes quiet; a comment keeps it warm
+	// without looking like an event.
+	ping := time.NewTicker(25 * time.Second)
+	defer ping.Stop()
+
+	for {
+		select {
+		case <-r.Context().Done():
+			return
+		case ev, ok := <-events:
+			if !ok {
+				return
+			}
+			if !send(ev) {
+				return
+			}
+		case <-ping.C:
+			if _, err := fmt.Fprint(w, ": ping\n\n"); err != nil {
+				return
+			}
+			flusher.Flush()
+		}
+	}
+}
+
+// chartActive tells the collectors which chart is open so its candle stream is
+// subscribed and the others are dropped.
+func (s *Server) chartActive(w http.ResponseWriter, r *http.Request) {
+	var req struct {
+		Symbol   string `json:"symbol"`
+		Interval string `json:"interval"`
+	}
+	if err := decode(w, r, &req, 1<<14); err != nil {
+		writeErr(w, http.StatusBadRequest, err)
+		return
+	}
+	canon := ""
+	if req.Symbol != "" {
+		c, err := s.feed.Canonical(req.Symbol)
+		if err != nil {
+			writeErr(w, http.StatusBadRequest, err)
+			return
+		}
+		canon = c
+	}
+	if s.manager != nil {
+		s.manager.SetChart(canon, req.Interval)
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"symbol": canon, "interval": req.Interval})
+}
+
+/* ── watchlist ──────────────────────────────────────────────────────────── */
+
+// watchRow is a watchlist entry joined with its latest quote.
+type watchRow struct {
+	store.WatchItem
+	Quote *live.Quote `json:"quote,omitempty"`
+}
+
+func (s *Server) watchlist(w http.ResponseWriter, r *http.Request) {
+	items, err := s.store.Watchlist()
+	if err != nil {
+		writeErr(w, http.StatusInternalServerError, err)
+		return
+	}
+	var quotes map[string]live.Quote
+	if s.hub != nil {
+		quotes = s.hub.Quotes()
+	}
+	rows := make([]watchRow, 0, len(items))
+	for _, it := range items {
+		row := watchRow{WatchItem: it}
+		if q, ok := quotes[it.Symbol]; ok {
+			row.Quote = &q
+		}
+		rows = append(rows, row)
+	}
+	writeJSON(w, http.StatusOK, rows)
+}
+
+func (s *Server) watchAdd(w http.ResponseWriter, r *http.Request) {
+	var req struct {
+		Symbol string `json:"symbol"`
+	}
+	if err := decode(w, r, &req, 1<<14); err != nil {
+		writeErr(w, http.StatusBadRequest, err)
+		return
+	}
+	canon, err := s.feed.Canonical(req.Symbol)
+	if err != nil {
+		writeErr(w, http.StatusBadRequest, err)
+		return
+	}
+	if err := s.store.AddWatch(canon); err != nil {
+		writeErr(w, http.StatusInternalServerError, err)
+		return
+	}
+	s.resubscribe()
+	writeJSON(w, http.StatusCreated, map[string]string{"symbol": canon})
+}
+
+func (s *Server) watchRemove(w http.ResponseWriter, r *http.Request) {
+	symbol := r.URL.Query().Get("symbol")
+	if symbol == "" {
+		writeErr(w, http.StatusBadRequest, errors.New("symbol gerekli"))
+		return
+	}
+	if err := s.store.RemoveWatch(symbol); err != nil {
+		writeErr(w, http.StatusNotFound, err)
+		return
+	}
+	s.resubscribe()
+	w.WriteHeader(http.StatusNoContent)
+}
+
+func (s *Server) watchFavorite(w http.ResponseWriter, r *http.Request) {
+	var req struct {
+		Symbol   string `json:"symbol"`
+		Favorite bool   `json:"favorite"`
+	}
+	if err := decode(w, r, &req, 1<<14); err != nil {
+		writeErr(w, http.StatusBadRequest, err)
+		return
+	}
+	if err := s.store.SetWatchFavorite(req.Symbol, req.Favorite); err != nil {
+		writeErr(w, http.StatusNotFound, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"symbol": req.Symbol, "favorite": req.Favorite})
+}
+
+func (s *Server) watchReorder(w http.ResponseWriter, r *http.Request) {
+	var req struct {
+		Symbols []string `json:"symbols"`
+	}
+	if err := decode(w, r, &req, 1<<16); err != nil {
+		writeErr(w, http.StatusBadRequest, err)
+		return
+	}
+	if err := s.store.ReorderWatch(req.Symbols); err != nil {
+		writeErr(w, http.StatusInternalServerError, err)
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
+}
+
+// resubscribe pushes the current watchlist to the collectors.
+func (s *Server) resubscribe() {
+	if s.manager == nil {
+		return
+	}
+	items, err := s.store.Watchlist()
+	if err != nil {
+		return
+	}
+	symbols := make([]string, 0, len(items))
+	for _, it := range items {
+		symbols = append(symbols, it.Symbol)
+	}
+	s.manager.SetWatchlist(symbols)
+}
+
+/* ── news ───────────────────────────────────────────────────────────────── */
+
+func (s *Server) newsList(w http.ResponseWriter, r *http.Request) {
+	q := r.URL.Query()
+	query := store.NewsQuery{
+		Symbol:        strings.TrimSpace(q.Get("symbol")),
+		Search:        strings.TrimSpace(q.Get("q")),
+		OnlyFavorites: q.Get("favorites") == "1",
+	}
+	if v := q.Get("sources"); v != "" {
+		query.Sources = strings.Split(v, ",")
+	}
+	if v := q.Get("limit"); v != "" {
+		if n, err := strconv.Atoi(v); err == nil {
+			query.Limit = n
+		}
+	}
+	for _, f := range []struct {
+		key string
+		dst *time.Time
+	}{{"since", &query.Since}, {"until", &query.Until}} {
+		if v := q.Get(f.key); v != "" {
+			t, err := parseTime(v)
+			if err != nil {
+				writeErr(w, http.StatusBadRequest, fmt.Errorf("%s: %w", f.key, err))
+				return
+			}
+			*f.dst = t
+		}
+	}
+	items, err := s.store.News(query)
+	if err != nil {
+		writeErr(w, http.StatusInternalServerError, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, items)
+}
+
+func (s *Server) newsSources(w http.ResponseWriter, r *http.Request) {
+	counts, err := s.store.NewsSources()
+	if err != nil {
+		writeErr(w, http.StatusInternalServerError, err)
+		return
+	}
+	var configured []news.Source
+	if s.news != nil {
+		configured = s.news.Sources()
+	}
+	type row struct {
+		news.Source
+		Count int `json:"count"`
+	}
+	rows := make([]row, 0, len(configured))
+	for _, src := range configured {
+		rows = append(rows, row{Source: src, Count: counts[src.Name]})
+	}
+	writeJSON(w, http.StatusOK, rows)
+}
+
+func (s *Server) newsToggleSource(w http.ResponseWriter, r *http.Request) {
+	var req struct {
+		Name    string `json:"name"`
+		Enabled bool   `json:"enabled"`
+	}
+	if err := decode(w, r, &req, 1<<14); err != nil {
+		writeErr(w, http.StatusBadRequest, err)
+		return
+	}
+	if s.news == nil {
+		writeErr(w, http.StatusServiceUnavailable, errors.New("haber toplayıcı kapalı"))
+		return
+	}
+	if err := s.news.SetEnabled(req.Name, req.Enabled); err != nil {
+		writeErr(w, http.StatusNotFound, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"name": req.Name, "enabled": req.Enabled})
+}
+
+func (s *Server) newsRefresh(w http.ResponseWriter, r *http.Request) {
+	if s.news == nil {
+		writeErr(w, http.StatusServiceUnavailable, errors.New("haber toplayıcı kapalı"))
+		return
+	}
+	added := s.news.Poll(r.Context())
+	writeJSON(w, http.StatusOK, map[string]any{"added": added})
+}
+
+func (s *Server) newsFavorite(w http.ResponseWriter, r *http.Request) {
+	var req struct {
+		ID       string `json:"id"`
+		Favorite bool   `json:"favorite"`
+	}
+	if err := decode(w, r, &req, 1<<14); err != nil {
+		writeErr(w, http.StatusBadRequest, err)
+		return
+	}
+	if err := s.store.SetNewsFavorite(req.ID, req.Favorite); err != nil {
+		writeErr(w, http.StatusNotFound, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"id": req.ID, "favorite": req.Favorite})
+}
+
+/* ── drawings ───────────────────────────────────────────────────────────── */
+
+func (s *Server) drawingList(w http.ResponseWriter, r *http.Request) {
+	q := r.URL.Query()
+	symbol := q.Get("symbol")
+	if symbol == "" {
+		writeErr(w, http.StatusBadRequest, errors.New("symbol gerekli"))
+		return
+	}
+	items, err := s.store.Drawings(symbol, q.Get("interval"))
+	if err != nil {
+		writeErr(w, http.StatusInternalServerError, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, items)
+}
+
+func (s *Server) drawingPut(w http.ResponseWriter, r *http.Request) {
+	var d store.Drawing
+	if err := decode(w, r, &d, 1<<20); err != nil {
+		writeErr(w, http.StatusBadRequest, err)
+		return
+	}
+	if err := s.store.PutDrawing(d); err != nil {
+		writeErr(w, http.StatusBadRequest, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]string{"id": d.ID})
+}
+
+func (s *Server) drawingDelete(w http.ResponseWriter, r *http.Request) {
+	q := r.URL.Query()
+	if id := q.Get("id"); id != "" {
+		if err := s.store.DeleteDrawing(id); err != nil {
+			writeErr(w, http.StatusNotFound, err)
+			return
+		}
+		w.WriteHeader(http.StatusNoContent)
+		return
+	}
+	symbol := q.Get("symbol")
+	if symbol == "" {
+		writeErr(w, http.StatusBadRequest, errors.New("id veya symbol gerekli"))
+		return
+	}
+	n, err := s.store.ClearDrawings(symbol, q.Get("interval"))
+	if err != nil {
+		writeErr(w, http.StatusInternalServerError, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"deleted": n})
+}
+
+/* ── snapshots ──────────────────────────────────────────────────────────── */
+
+func (s *Server) snapshotList(w http.ResponseWriter, r *http.Request) {
+	items, err := s.store.Snapshots(strings.TrimSpace(r.URL.Query().Get("q")))
+	if err != nil {
+		writeErr(w, http.StatusInternalServerError, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, items)
+}
+
+type snapshotRequest struct {
+	Name     string          `json:"name"`
+	Symbol   string          `json:"symbol"`
+	Interval string          `json:"interval"`
+	Note     string          `json:"note"`
+	Tags     []string        `json:"tags"`
+	From     string          `json:"from"`
+	To       string          `json:"to"`
+	Drawings json.RawMessage `json:"drawings"`
+	Image    string          `json:"image"` // data: URL or bare base64 PNG
+}
+
+func (s *Server) snapshotAdd(w http.ResponseWriter, r *http.Request) {
+	var req snapshotRequest
+	// A chart picture is the biggest thing this API accepts; 24 MB covers a
+	// retina-width PNG with room to spare.
+	if err := decode(w, r, &req, 24<<20); err != nil {
+		writeErr(w, http.StatusBadRequest, err)
+		return
+	}
+	if strings.TrimSpace(req.Name) == "" {
+		writeErr(w, http.StatusBadRequest, errors.New("kayda bir isim gerekiyor"))
+		return
+	}
+	png, err := decodePNG(req.Image)
+	if err != nil {
+		writeErr(w, http.StatusBadRequest, err)
+		return
+	}
+	snap := store.Snapshot{
+		Name:     strings.TrimSpace(req.Name),
+		Symbol:   req.Symbol,
+		Interval: req.Interval,
+		Note:     req.Note,
+		Tags:     req.Tags,
+		Drawings: req.Drawings,
+	}
+	for _, f := range []struct {
+		v   string
+		dst *time.Time
+	}{{req.From, &snap.From}, {req.To, &snap.To}} {
+		if f.v == "" {
+			continue
+		}
+		t, err := parseTime(f.v)
+		if err != nil {
+			writeErr(w, http.StatusBadRequest, err)
+			return
+		}
+		*f.dst = t
+	}
+	id, err := s.store.AddSnapshot(snap, png)
+	if err != nil {
+		writeErr(w, http.StatusInternalServerError, err)
+		return
+	}
+	snap.ID = id
+	snap.HasImage = len(png) > 0
+	writeJSON(w, http.StatusCreated, snap)
+}
+
+func (s *Server) snapshotGet(w http.ResponseWriter, r *http.Request) {
+	id, err := pathID(r)
+	if err != nil {
+		writeErr(w, http.StatusBadRequest, err)
+		return
+	}
+	snap, err := s.store.Snapshot(id)
+	if err != nil {
+		writeErr(w, http.StatusNotFound, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, snap)
+}
+
+func (s *Server) snapshotImage(w http.ResponseWriter, r *http.Request) {
+	id, err := pathID(r)
+	if err != nil {
+		writeErr(w, http.StatusBadRequest, err)
+		return
+	}
+	png, err := s.store.SnapshotImage(id)
+	if err != nil {
+		writeErr(w, http.StatusNotFound, err)
+		return
+	}
+	w.Header().Set("Content-Type", "image/png")
+	w.Header().Set("Cache-Control", "private, max-age=86400")
+	w.Header().Set("Content-Length", strconv.Itoa(len(png)))
+	w.Write(png)
+}
+
+func (s *Server) snapshotUpdate(w http.ResponseWriter, r *http.Request) {
+	id, err := pathID(r)
+	if err != nil {
+		writeErr(w, http.StatusBadRequest, err)
+		return
+	}
+	var req struct {
+		Name string   `json:"name"`
+		Note string   `json:"note"`
+		Tags []string `json:"tags"`
+	}
+	if err := decode(w, r, &req, 1<<18); err != nil {
+		writeErr(w, http.StatusBadRequest, err)
+		return
+	}
+	if err := s.store.UpdateSnapshot(id, strings.TrimSpace(req.Name), req.Note, req.Tags); err != nil {
+		writeErr(w, http.StatusBadRequest, err)
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
+}
+
+func (s *Server) snapshotDelete(w http.ResponseWriter, r *http.Request) {
+	id, err := pathID(r)
+	if err != nil {
+		writeErr(w, http.StatusBadRequest, err)
+		return
+	}
+	if err := s.store.DeleteSnapshot(id); err != nil {
+		writeErr(w, http.StatusNotFound, err)
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
+}
+
+/* ── helpers ────────────────────────────────────────────────────────────── */
+
+func decode(w http.ResponseWriter, r *http.Request, dst any, max int64) error {
+	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, max)).Decode(dst); err != nil {
+		return fmt.Errorf("geçersiz istek: %w", err)
+	}
+	return nil
+}
+
+func pathID(r *http.Request) (int64, error) {
+	id, err := strconv.ParseInt(r.PathValue("id"), 10, 64)
+	if err != nil {
+		return 0, errors.New("geçersiz id")
+	}
+	return id, nil
+}
+
+// decodePNG accepts either a data: URL as produced by canvas.toDataURL or bare
+// base64, and refuses anything that is not actually a PNG.
+func decodePNG(s string) ([]byte, error) {
+	if s == "" {
+		return nil, nil
+	}
+	if i := strings.Index(s, ","); strings.HasPrefix(s, "data:") && i > 0 {
+		if !strings.Contains(s[:i], "image/png") {
+			return nil, errors.New("görüntü PNG olmalı")
+		}
+		s = s[i+1:]
+	}
+	raw, err := base64.StdEncoding.DecodeString(strings.TrimSpace(s))
+	if err != nil {
+		return nil, fmt.Errorf("görüntü çözümlenemedi: %w", err)
+	}
+	const sig = "\x89PNG\r\n\x1a\n"
+	if len(raw) < len(sig) || string(raw[:len(sig)]) != sig {
+		return nil, errors.New("görüntü PNG olmalı")
+	}
+	return raw, nil
+}

@@ -1,0 +1,1027 @@
+// The live chart page: watchlist, chart engine, indicators, drawing rail,
+// session shading, replay and snapshots.
+
+import {
+  $, $$, el, svg, api, post, del, css, toast, guard, onLive, quotes,
+  price, digitsFor, pct, compact, ticker, venue, signClass, hhmm, placeMenu,
+} from "./core.js";
+import { TOOLS, TOOL_GROUPS, PALETTE, DEFAULT_STYLE } from "./tools.js";
+import { DrawingLayer } from "./drawings.js";
+
+const LWC = window.LightweightCharts;
+
+const TF_SECONDS = { "1m": 60, "5m": 300, "15m": 900, "30m": 1800, "1h": 3600, "4h": 14400, "1d": 86400, "1w": 604800 };
+// How much history to pull per timeframe: enough to scroll back through without
+// asking for years of minute bars.
+const TF_DAYS = { "1m": 7, "5m": 30, "15m": 60, "30m": 90, "1h": 240, "4h": 500, "1d": 1500, "1w": 3000 };
+
+// ICT session windows in UTC. They are the reason a killzone toggle exists.
+const KILLZONES = [
+  { name: "Asya", from: 0, to: 6, color: "#4dd0e1" },
+  { name: "Londra", from: 7, to: 10, color: "#26a69a" },
+  { name: "NY AM", from: 12, to: 15, color: "#e0a93b" },
+  { name: "Londra kapanış", from: 15, to: 17, color: "#c77dff" },
+];
+
+const state = {
+  symbol: null,
+  interval: "15m",
+  type: "candles",
+  chart: null,
+  main: null,
+  volume: null,
+  layer: null,
+  candles: [],
+  indicators: new Map(), // key -> {def, series[]}
+  killzones: localStorage.getItem("kz") === "1",
+  log: false,
+  replay: null,
+  watch: [],
+  intervals: Object.keys(TF_SECONDS),
+  digits: 2,
+};
+
+/* ── theme-aware chart options ──────────────────────────────────────── */
+
+function chartOptions() {
+  return {
+    layout: {
+      background: { type: "solid", color: css("--surface-1") },
+      textColor: css("--text-muted"),
+      fontFamily: "ui-monospace, SF Mono, Menlo, monospace",
+      fontSize: 11,
+      attributionLogo: false,
+    },
+    grid: {
+      vertLines: { color: css("--grid") },
+      horzLines: { color: css("--grid") },
+    },
+    crosshair: {
+      mode: LWC.CrosshairMode.Normal,
+      vertLine: { color: css("--text-muted"), width: 1, style: 3, labelBackgroundColor: css("--surface-3") },
+      horzLine: { color: css("--text-muted"), width: 1, style: 3, labelBackgroundColor: css("--surface-3") },
+    },
+    rightPriceScale: { borderColor: css("--border"), scaleMargins: { top: 0.08, bottom: 0.24 } },
+    timeScale: {
+      borderColor: css("--border"),
+      timeVisible: true,
+      secondsVisible: false,
+      rightOffset: 6,
+      barSpacing: 8,
+    },
+    handleScroll: { mouseWheel: true, pressedMouseMove: true },
+    handleScale: { mouseWheel: true, pinch: true, axisPressedMouseMove: true },
+    localization: {
+      locale: "tr-TR",
+      priceFormatter: (v) => v.toFixed(state.digits),
+    },
+  };
+}
+
+function seriesColors() {
+  return {
+    up: css("--up"),
+    down: css("--down"),
+    accent: css("--accent"),
+  };
+}
+
+/* ── chart construction ─────────────────────────────────────────────── */
+
+export function initChart() {
+  const host = $("#chart-host");
+  state.chart = LWC.createChart(host, chartOptions());
+
+  buildMainSeries();
+
+  state.volume = state.chart.addHistogramSeries({
+    priceFormat: { type: "volume" },
+    priceScaleId: "vol",
+    priceLineVisible: false,
+    lastValueVisible: false,
+  });
+  state.chart.priceScale("vol").applyOptions({
+    scaleMargins: { top: 0.82, bottom: 0 },
+    borderVisible: false,
+  });
+
+  state.layer = new DrawingLayer({
+    canvas: $("#draw-layer"),
+    stage: $("#chart-stage"),
+    chart: state.chart,
+    series: state.main,
+    onCountChange: (n) => { $("#draw-count").textContent = n ? `${n} çizim` : ""; },
+    onToolDone: () => setActiveTool(null),
+  });
+  state.layer.background = paintKillzones;
+
+  const ro = new ResizeObserver(() => {
+    const r = $("#chart-stage").getBoundingClientRect();
+    state.chart.applyOptions({ width: r.width, height: r.height });
+    state.layer.resize();
+  });
+  ro.observe($("#chart-stage"));
+
+  state.chart.subscribeCrosshairMove(onCrosshair);
+
+  buildRail();
+  buildTimeframes();
+  bindToolbar();
+  bindKeys();
+  startBarTimer();
+
+  onLive("quote", onQuote);
+  onLive("bar", onBar);
+  onLive("snapshot", () => renderWatchlist());
+}
+
+function buildMainSeries() {
+  if (state.main) state.chart.removeSeries(state.main);
+  const c = seriesColors();
+  const common = { priceLineWidth: 1, priceLineStyle: 2 };
+  switch (state.type) {
+    case "line":
+      state.main = state.chart.addLineSeries({ ...common, color: c.accent, lineWidth: 2 });
+      break;
+    case "area":
+      state.main = state.chart.addAreaSeries({
+        ...common, lineColor: c.accent, topColor: c.accent + "55", bottomColor: c.accent + "05", lineWidth: 2,
+      });
+      break;
+    case "baseline":
+      state.main = state.chart.addBaselineSeries({
+        ...common, topLineColor: c.up, bottomLineColor: c.down,
+        topFillColor1: c.up + "44", topFillColor2: c.up + "05",
+        bottomFillColor1: c.down + "05", bottomFillColor2: c.down + "44",
+      });
+      break;
+    case "bars":
+      state.main = state.chart.addBarSeries({ ...common, upColor: c.up, downColor: c.down, thinBars: false });
+      break;
+    case "hollow":
+      state.main = state.chart.addCandlestickSeries({
+        ...common, upColor: "transparent", downColor: c.down,
+        borderUpColor: c.up, borderDownColor: c.down, wickUpColor: c.up, wickDownColor: c.down,
+      });
+      break;
+    default:
+      state.main = state.chart.addCandlestickSeries({
+        ...common, upColor: c.up, downColor: c.down, borderVisible: false,
+        wickUpColor: c.up, wickDownColor: c.down,
+      });
+  }
+  if (state.layer) state.layer.series = state.main;
+}
+
+/* ── data ───────────────────────────────────────────────────────────── */
+
+export const loadSymbol = guard(async (symbol, interval) => {
+  if (interval) state.interval = interval;
+  state.symbol = symbol;
+  state.replay = null;
+  $("#btn-replay").classList.remove("on");
+
+  await refreshIntervals(symbol);
+
+  const days = TF_DAYS[state.interval] || 365;
+  const q = new URLSearchParams({ symbol, interval: state.interval, days: String(days) });
+  const res = await api(`/api/candles?${q}`);
+  state.symbol = res.symbol;
+  state.candles = (res.candles || []).map(toBar);
+
+  if (state.candles.length) {
+    state.digits = digitsFor(state.candles[state.candles.length - 1].close);
+    state.main.applyOptions({
+      priceFormat: { type: "price", precision: state.digits, minMove: Math.pow(10, -state.digits) },
+    });
+  }
+
+  applySeriesData();
+  state.chart.timeScale().fitContent();
+
+  await state.layer.setContext(state.symbol, state.interval);
+  state.layer.setData(state.candles, TF_SECONDS[state.interval] || 60);
+  recomputeIndicators();
+
+  $("#chart-symbol").textContent = ticker(state.symbol);
+  renderWatchlist();
+  updateHeaderQuote();
+
+  // Tell the collectors which chart is open so its candle stream is live.
+  post("/api/chart/active", { symbol: state.symbol, interval: state.interval }).catch(() => {});
+  localStorage.setItem("last-symbol", state.symbol);
+  localStorage.setItem("last-interval", state.interval);
+});
+
+function toBar(c) {
+  return {
+    time: Math.floor(new Date(c.time).getTime() / 1000),
+    open: c.open, high: c.high, low: c.low, close: c.close, volume: c.volume,
+  };
+}
+
+// visibleCandles honours replay: everything after the cursor is hidden so the
+// past can be walked forward bar by bar without knowing what came next.
+function visibleCandles() {
+  if (state.replay === null) return state.candles;
+  return state.candles.slice(0, state.replay);
+}
+
+function applySeriesData() {
+  const bars = visibleCandles();
+  const c = seriesColors();
+  const src = state.type === "heikin" ? heikinAshi(bars) : bars;
+
+  if (["line", "area", "baseline"].includes(state.type)) {
+    state.main.setData(src.map((b) => ({ time: b.time, value: b.close })));
+  } else {
+    state.main.setData(src);
+  }
+  state.volume.setData(bars.map((b) => ({
+    time: b.time,
+    value: b.volume,
+    color: (b.close >= b.open ? c.up : c.down) + "40",
+  })));
+  if (state.layer) state.layer.setData(bars, TF_SECONDS[state.interval] || 60);
+}
+
+function heikinAshi(bars) {
+  const out = [];
+  let prev = null;
+  for (const b of bars) {
+    const close = (b.open + b.high + b.low + b.close) / 4;
+    const open = prev ? (prev.open + prev.close) / 2 : (b.open + b.close) / 2;
+    const ha = {
+      time: b.time, open, close,
+      high: Math.max(b.high, open, close),
+      low: Math.min(b.low, open, close),
+    };
+    out.push(ha);
+    prev = ha;
+  }
+  return out;
+}
+
+/* ── live updates ───────────────────────────────────────────────────── */
+
+function onBar(bar) {
+  if (bar.symbol !== state.symbol || bar.interval !== state.interval) return;
+  if (state.replay !== null) return; // replay owns the view
+
+  const t = Math.floor(new Date(bar.time).getTime() / 1000);
+  const b = { time: t, open: bar.open, high: bar.high, low: bar.low, close: bar.close, volume: bar.volume };
+  const last = state.candles[state.candles.length - 1];
+  if (last && last.time === t) state.candles[state.candles.length - 1] = b;
+  else if (!last || t > last.time) state.candles.push(b);
+  else return;
+
+  if (state.type === "heikin") {
+    applySeriesData();
+  } else if (["line", "area", "baseline"].includes(state.type)) {
+    state.main.update({ time: t, value: b.close });
+  } else {
+    state.main.update(b);
+  }
+  const c = seriesColors();
+  state.volume.update({ time: t, value: b.volume, color: (b.close >= b.open ? c.up : c.down) + "40" });
+  state.layer.setData(state.candles, TF_SECONDS[state.interval] || 60);
+  recomputeIndicators();
+}
+
+function onQuote(q) {
+  updateWatchRow(q);
+  if (q.symbol === state.symbol) updateHeaderQuote();
+}
+
+function updateHeaderQuote() {
+  const q = quotes.get(state.symbol);
+  const px = $("#chart-price"), ch = $("#chart-change");
+  if (!q) { px.textContent = "—"; ch.textContent = ""; return; }
+  px.textContent = price(q.price);
+  ch.textContent = `${price(q.change)} (${pct(q.changePct)})`;
+  ch.className = "sym-chg " + signClass(q.changePct);
+  px.className = "sym-price " + signClass(q.changePct);
+}
+
+/* ── watchlist ──────────────────────────────────────────────────────── */
+
+export const loadWatchlist = guard(async () => {
+  state.watch = await api("/api/watchlist");
+  renderWatchlist();
+  if (!state.symbol) {
+    const saved = localStorage.getItem("last-symbol");
+    const iv = localStorage.getItem("last-interval");
+    if (iv) state.interval = iv;
+    const first = state.watch.find((w) => w.symbol === saved) || state.watch[0];
+    if (first) await loadSymbol(first.symbol);
+  }
+});
+
+function renderWatchlist() {
+  const host = $("#watch-list");
+  if (!host) return;
+  host.replaceChildren();
+  const favs = state.watch.filter((w) => w.favorite);
+  const rest = state.watch.filter((w) => !w.favorite);
+
+  const section = (title, rows) => {
+    if (!rows.length) return;
+    if (title) host.append(el("div", { class: "watch-group", text: title }));
+    for (const w of rows) host.append(watchRow(w));
+  };
+  section(favs.length ? "Favoriler" : null, favs);
+  section(favs.length ? "Diğerleri" : null, rest);
+
+  if (!state.watch.length) {
+    host.append(el("p", { class: "empty", text: "İzleme listesi boş. + ile sembol ekle." }));
+  }
+  $("#watch-foot").textContent = `${state.watch.length} enstrüman`;
+}
+
+function watchRow(w) {
+  const q = quotes.get(w.symbol);
+  const row = el("div", {
+    class: "watch-row" + (w.symbol === state.symbol ? " active" : ""),
+    "data-symbol": w.symbol,
+    onclick: (ev) => {
+      if (ev.target.closest("button")) return;
+      loadSymbol(w.symbol);
+    },
+  }, [
+    el("button", {
+      class: "fav" + (w.favorite ? " on" : ""),
+      title: w.favorite ? "Favoriden çıkar" : "Favorile",
+      text: w.favorite ? "★" : "☆",
+      onclick: guard(async (ev) => {
+        ev.stopPropagation();
+        await post("/api/watchlist/favorite", { symbol: w.symbol, favorite: !w.favorite });
+        w.favorite = !w.favorite;
+        renderWatchlist();
+      }),
+    }),
+    el("div", { class: "name" }, [
+      el("span", { class: "tick", text: ticker(w.symbol), title: w.symbol }),
+      el("span", { class: "venue", text: venue(w.symbol) === "binance" ? "BIN" : "FX" }),
+    ]),
+    el("span", { class: "last", text: q ? price(q.price) : "—" }),
+    el("span", { class: "chg " + (q ? signClass(q.changePct) : ""), text: q ? pct(q.changePct) : "—" }),
+    el("button", {
+      class: "del", title: "Listeden çıkar", text: "✕",
+      onclick: guard(async (ev) => {
+        ev.stopPropagation();
+        await del(`/api/watchlist?symbol=${encodeURIComponent(w.symbol)}`);
+        state.watch = state.watch.filter((x) => x.symbol !== w.symbol);
+        renderWatchlist();
+      }),
+    }),
+  ]);
+  row.title = q
+    ? `${w.symbol}\nAçılış ${price(q.open)}  Yüksek ${price(q.high)}  Düşük ${price(q.low)}\nHacim ${compact(q.volume)}` +
+      (q.bid ? `\nAlış ${price(q.bid)}  Satış ${price(q.ask)}  Makas ${price(q.spread)}` : "")
+    : w.symbol;
+  return row;
+}
+
+// updateWatchRow repaints one row in place and flashes it, so a moving price is
+// noticed without redrawing the whole list on every tick.
+function updateWatchRow(q) {
+  const row = $(`.watch-row[data-symbol="${CSS.escape(q.symbol)}"]`);
+  if (!row) return;
+  const last = row.querySelector(".last");
+  const prev = parseFloat(last.dataset.v || "0");
+  last.textContent = price(q.price);
+  last.dataset.v = String(q.price);
+  const chg = row.querySelector(".chg");
+  chg.textContent = pct(q.changePct);
+  chg.className = "chg " + signClass(q.changePct);
+  if (prev && q.price !== prev) {
+    row.classList.remove("flash-up", "flash-down");
+    void row.offsetWidth; // restart the animation
+    row.classList.add(q.price > prev ? "flash-up" : "flash-down");
+  }
+}
+
+/* ── timeframes ─────────────────────────────────────────────────────── */
+
+async function refreshIntervals(symbol) {
+  try {
+    const res = await api(`/api/resolve?symbol=${encodeURIComponent(symbol)}`);
+    if (res?.intervals?.length) state.intervals = res.intervals;
+  } catch { /* fall back to the full list */ }
+  if (!state.intervals.includes(state.interval)) state.interval = state.intervals.includes("15m") ? "15m" : state.intervals[0];
+  buildTimeframes();
+}
+
+function buildTimeframes() {
+  const host = $("#tf-group");
+  host.replaceChildren(...state.intervals.map((iv) =>
+    el("button", {
+      class: "tf" + (iv === state.interval ? " on" : ""),
+      text: iv,
+      onclick: () => loadSymbol(state.symbol, iv),
+    })));
+}
+
+/* ── indicators ─────────────────────────────────────────────────────── */
+
+const INDICATORS = {
+  ema20: { name: "EMA 20", color: "--series-1", calc: (b) => ema(closes(b), 20) },
+  ema50: { name: "EMA 50", color: "--series-2", calc: (b) => ema(closes(b), 50) },
+  ema200: { name: "EMA 200", color: "--series-4", calc: (b) => ema(closes(b), 200) },
+  sma50: { name: "SMA 50", color: "--series-3", calc: (b) => sma(closes(b), 50) },
+  vwap: { name: "VWAP (gün)", color: "--series-6", calc: vwapDaily },
+  bb: { name: "Bollinger (20, 2)", color: "--series-8", calc: bollinger, multi: true },
+};
+
+function buildIndicatorMenu() {
+  const host = $("#indicator-list");
+  host.replaceChildren(...Object.entries(INDICATORS).map(([key, def]) =>
+    el("label", { class: "pop-row" }, [
+      el("input", {
+        type: "checkbox", checked: state.indicators.has(key) ? "checked" : null,
+        onchange: (ev) => toggleIndicator(key, ev.target.checked),
+      }),
+      el("span", { class: "sw", style: `background:${css(def.color)}` }),
+      el("span", { class: "nm", text: def.name }),
+    ])));
+}
+
+function toggleIndicator(key, on) {
+  const existing = state.indicators.get(key);
+  if (existing) {
+    existing.series.forEach((s) => state.chart.removeSeries(s));
+    state.indicators.delete(key);
+  }
+  if (!on) { persistIndicators(); return; }
+  const def = INDICATORS[key];
+  const count = def.multi ? 3 : 1;
+  const series = [];
+  for (let i = 0; i < count; i++) {
+    series.push(state.chart.addLineSeries({
+      color: css(def.color),
+      lineWidth: i === 0 ? 1.5 : 1,
+      lineStyle: def.multi && i > 0 ? 2 : 0,
+      priceLineVisible: false,
+      lastValueVisible: !def.multi,
+      crosshairMarkerVisible: false,
+    }));
+  }
+  state.indicators.set(key, { def, series });
+  recomputeIndicators();
+  persistIndicators();
+}
+
+function persistIndicators() {
+  localStorage.setItem("indicators", JSON.stringify([...state.indicators.keys()]));
+}
+
+function recomputeIndicators() {
+  const bars = visibleCandles();
+  for (const { def, series } of state.indicators.values()) {
+    const out = def.calc(bars);
+    const sets = def.multi ? out : [out];
+    sets.forEach((vals, i) => {
+      if (!series[i]) return;
+      series[i].setData(bars
+        .map((b, k) => ({ time: b.time, value: vals[k] }))
+        .filter((p) => isFinite(p.value)));
+    });
+  }
+}
+
+const closes = (b) => b.map((x) => x.close);
+
+function sma(xs, n) {
+  const out = new Array(xs.length).fill(NaN);
+  let sum = 0;
+  for (let i = 0; i < xs.length; i++) {
+    sum += xs[i];
+    if (i >= n) sum -= xs[i - n];
+    if (i >= n - 1) out[i] = sum / n;
+  }
+  return out;
+}
+
+function ema(xs, n) {
+  const out = new Array(xs.length).fill(NaN);
+  if (xs.length < n) return out;
+  const k = 2 / (n + 1);
+  let seed = 0;
+  for (let i = 0; i < n; i++) seed += xs[i];
+  out[n - 1] = seed / n;
+  for (let i = n; i < xs.length; i++) out[i] = (xs[i] - out[i - 1]) * k + out[i - 1];
+  return out;
+}
+
+function bollinger(bars) {
+  const xs = closes(bars), n = 20, k = 2;
+  const mid = sma(xs, n);
+  const up = new Array(xs.length).fill(NaN);
+  const low = new Array(xs.length).fill(NaN);
+  for (let i = n - 1; i < xs.length; i++) {
+    let ss = 0;
+    for (let j = i - n + 1; j <= i; j++) ss += (xs[j] - mid[i]) ** 2;
+    const sd = Math.sqrt(ss / n);
+    up[i] = mid[i] + k * sd;
+    low[i] = mid[i] - k * sd;
+  }
+  return [mid, up, low];
+}
+
+// vwapDaily restarts at each UTC day, which is how an intraday VWAP is read.
+function vwapDaily(bars) {
+  const out = new Array(bars.length).fill(NaN);
+  let pv = 0, vol = 0, dayKey = null;
+  bars.forEach((b, i) => {
+    const key = Math.floor(b.time / 86400);
+    if (key !== dayKey) { dayKey = key; pv = 0; vol = 0; }
+    const typical = (b.high + b.low + b.close) / 3;
+    pv += typical * (b.volume || 0);
+    vol += b.volume || 0;
+    out[i] = vol > 0 ? pv / vol : NaN;
+  });
+  return out;
+}
+
+/* ── killzones ──────────────────────────────────────────────────────── */
+
+function paintKillzones(ctx, env) {
+  if (!state.killzones || !state.candles.length) return;
+  const ts = state.chart.timeScale();
+  const range = ts.getVisibleLogicalRange();
+  if (!range) return;
+  const bars = visibleCandles();
+  const sec = TF_SECONDS[state.interval] || 60;
+  if (sec > 14400) return; // daily and up have no intraday sessions to shade
+
+  let i = Math.max(0, Math.floor(range.from));
+  const end = Math.min(bars.length - 1, Math.ceil(range.to));
+  while (i <= end) {
+    const b = bars[i];
+    if (!b) break;
+    const hour = new Date(b.time * 1000).getUTCHours();
+    const zone = KILLZONES.find((z) => hour >= z.from && hour < z.to);
+    if (zone) {
+      let j = i;
+      while (j <= end && bars[j] && (() => {
+        const h = new Date(bars[j].time * 1000).getUTCHours();
+        return h >= zone.from && h < zone.to;
+      })()) j++;
+      const x0 = ts.logicalToCoordinate(i - 0.5);
+      const x1 = ts.logicalToCoordinate(j - 0.5);
+      if (x0 !== null && x1 !== null) {
+        ctx.fillStyle = zone.color + "16";
+        ctx.fillRect(x0, 0, x1 - x0, env.h);
+        ctx.fillStyle = zone.color + "cc";
+        ctx.font = "10px ui-monospace, monospace";
+        ctx.textBaseline = "top";
+        ctx.fillText(zone.name, x0 + 3, 3);
+      }
+      i = j;
+      continue;
+    }
+    i++;
+  }
+}
+
+/* ── crosshair readout ──────────────────────────────────────────────── */
+
+function onCrosshair(param) {
+  const legend = $("#chart-legend");
+  const readout = $("#chart-hover");
+  if (!param.time || !param.seriesData) { legend.replaceChildren(); readout.textContent = ""; return; }
+
+  const bar = param.seriesData.get(state.main);
+  if (!bar) return;
+  const o = bar.open ?? bar.value, c = bar.close ?? bar.value;
+  const chg = o ? ((c - o) / o) * 100 : 0;
+  const cls = c >= o ? "pos" : "neg";
+
+  legend.replaceChildren(
+    el("div", { class: "row" }, [
+      el("b", { text: ticker(state.symbol) }),
+      el("span", { text: state.interval }),
+    ]),
+    el("div", { class: `row ${cls}` }, [
+      el("span", { text: `A ${fmt(bar.open)}` }),
+      el("span", { text: `Y ${fmt(bar.high)}` }),
+      el("span", { text: `D ${fmt(bar.low)}` }),
+      el("span", { text: `K ${fmt(bar.close ?? bar.value)}` }),
+      el("span", { text: `${chg >= 0 ? "+" : ""}${chg.toFixed(2)}%` }),
+    ]),
+    ...[...state.indicators.values()].map(({ def, series }) => {
+      const v = param.seriesData.get(series[0]);
+      return el("div", { class: "row" }, [
+        el("span", { style: `color:${css(def.color)}`, text: `${def.name} ${v ? fmt(v.value) : "—"}` }),
+      ]);
+    }),
+  );
+
+  const vol = param.seriesData.get(state.volume);
+  readout.innerHTML = "";
+  readout.append(
+    el("span", { text: new Date(param.time * 1000).toISOString().replace("T", " ").slice(0, 16) + " UTC" }),
+    el("span", { text: vol ? `  ·  hacim ${compact(vol.value)}` : "" }),
+  );
+}
+
+const fmt = (v) => (isFinite(v) ? Number(v).toFixed(state.digits) : "—");
+
+/* ── bar countdown ──────────────────────────────────────────────────── */
+
+// The seconds to the next bar close: traders time entries off it, and no chart
+// that calls itself live should make you compute it in your head.
+function startBarTimer() {
+  const node = $("#bar-timer");
+  setInterval(() => {
+    const sec = TF_SECONDS[state.interval];
+    if (!sec || !state.candles.length || state.replay !== null) { node.textContent = ""; return; }
+    const last = state.candles[state.candles.length - 1].time;
+    const closeAt = (last + sec) * 1000;
+    let left = Math.floor((closeAt - Date.now()) / 1000);
+    if (left < 0) left = 0;
+    const h = Math.floor(left / 3600), m = Math.floor((left % 3600) / 60), s = left % 60;
+    node.textContent = h ? `${h}:${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}`
+                         : `${m}:${String(s).padStart(2, "0")}`;
+  }, 1000);
+}
+
+/* ── drawing rail ───────────────────────────────────────────────────── */
+
+let activeTool = null;
+let openMenu = null;
+
+function buildRail() {
+  const rail = $("#draw-rail");
+  rail.replaceChildren();
+
+  rail.append(railButton({
+    key: null, name: "İmleç (Esc)", icon: "M5 3l14 8-6 1.5L10 19z",
+    onclick: () => setActiveTool(null),
+  }));
+  rail.append(el("div", { class: "rail-sep" }));
+
+  for (const group of TOOL_GROUPS) {
+    const first = group.items[0];
+    const btn = railButton({
+      key: first.key, name: group.name, icon: first.icon, menu: group,
+    });
+    btn.classList.add("has-menu");
+    btn.dataset.group = group.name;
+    rail.append(btn);
+  }
+
+  rail.append(el("div", { class: "rail-sep" }));
+  rail.append(railButton({
+    name: "Seçili çizimin ayarı", icon: "M12 15a3 3 0 100-6 3 3 0 000 6zM4 12h2m12 0h2M12 4v2m0 12v2",
+    onclick: (ev) => openStylePanel(ev.currentTarget),
+  }));
+  rail.append(railButton({
+    name: "Geri al (⌘Z)", icon: "M9 14L4 9l5-5M4 9h9a7 7 0 010 14H8",
+    onclick: () => state.layer.undo(),
+  }));
+  rail.append(railButton({
+    name: "Seçiliyi sil (Del)", icon: "M4 7h16M9 7V4h6v3M6 7l1 14h10l1-14",
+    onclick: () => state.layer.deleteSelected(),
+  }));
+}
+
+function railButton({ name, icon, onclick, menu }) {
+  const btn = el("button", { class: "rail-btn", title: name, type: "button" }, svg(icon));
+  btn.addEventListener("click", (ev) => {
+    if (menu) openRailMenu(btn, menu);
+    else onclick?.(ev);
+  });
+  return btn;
+}
+
+function openRailMenu(anchor, group) {
+  closeMenu();
+  const menu = el("div", { class: "rail-menu" }, [
+    el("div", { class: "grp", text: group.name }),
+    ...group.items.map((item) =>
+      el("button", {
+        class: activeTool === item.key ? "on" : "",
+        type: "button",
+        onclick: () => { setActiveTool(item.key); closeMenu(); },
+      }, [
+        svg(item.icon),
+        el("span", { text: item.name }),
+        item.key ? el("span", { class: "kbd", text: item.key }) : null,
+      ])),
+  ]);
+  document.body.append(menu);
+  placeMenu(menu, anchor);
+  openMenu = menu;
+  setTimeout(() => document.addEventListener("pointerdown", closeOnOutside, true), 0);
+}
+
+function closeOnOutside(ev) {
+  if (openMenu && !openMenu.contains(ev.target)) closeMenu();
+}
+
+function closeMenu() {
+  openMenu?.remove();
+  openMenu = null;
+  document.removeEventListener("pointerdown", closeOnOutside, true);
+}
+
+function setActiveTool(key) {
+  activeTool = key;
+  state.layer.setTool(key);
+  $$(".rail-btn").forEach((b) => b.classList.remove("on"));
+  const hint = $("#draw-hint");
+  if (!key) { hint.hidden = true; return; }
+  const def = TOOLS[key];
+  const btn = $$(".rail-btn").find((b) => b.dataset.group === def.group);
+  btn?.classList.add("on");
+  if (btn) btn.replaceChildren(svg(def.icon));
+  const n = def.points;
+  hint.hidden = false;
+  hint.textContent = def.freehand
+    ? `${def.name}: basılı tutup çiz`
+    : n === -1
+      ? `${def.name}: noktaları tıkla, bitirmek için çift tıkla`
+      : `${def.name}: ${n} nokta seç`;
+}
+
+/* ── style panel ────────────────────────────────────────────────────── */
+
+function openStylePanel(anchor) {
+  const item = state.layer.selectedItem();
+  const pop = $("#style-pop");
+  const body = $("#style-body");
+  if (!item) { toast("Önce bir çizim seç"); return; }
+
+  const apply = (patch) => {
+    state.layer.restyleSelected(patch);
+    Object.assign(item.style, patch);
+    openStylePanel(anchor);
+  };
+
+  body.replaceChildren(
+    el("div", { class: "style-grid" }, [
+      el("span", { text: "Renk" }),
+      el("div", { class: "swatches" }, PALETTE.map((c) =>
+        el("button", {
+          type: "button",
+          class: item.style.color === c ? "on" : "",
+          style: `background:${c}`,
+          title: c,
+          onclick: () => apply({ color: c }),
+        }))),
+      el("span", { text: "Kalınlık" }),
+      el("input", {
+        type: "range", min: "1", max: "5", step: "0.5", value: String(item.style.width || 1.5),
+        oninput: (ev) => state.layer.restyleSelected({ width: Number(ev.target.value) }),
+      }),
+      el("span", { text: "Çizgi" }),
+      el("div", { class: "swatches" }, [["düz", []], ["kesik", [6, 4]], ["nokta", [2, 3]]].map(([nm, d]) =>
+        el("button", {
+          type: "button", style: "width:auto;padding:0 6px",
+          class: JSON.stringify(item.style.dash || []) === JSON.stringify(d) ? "on" : "",
+          text: nm,
+          onclick: () => apply({ dash: d }),
+        }))),
+      el("span", { text: "Dolgu" }),
+      el("input", {
+        type: "range", min: "0", max: "0.5", step: "0.02", value: String(item.style.fill ?? 0.12),
+        oninput: (ev) => state.layer.restyleSelected({ fill: Number(ev.target.value) }),
+      }),
+    ]),
+    el("div", { class: "dlg-actions" }, [
+      el("button", { class: "ghost small", type: "button", text: "Kopyala", onclick: () => state.layer.cloneSelected() }),
+      el("button", { class: "ghost small", type: "button", text: "Sil", onclick: () => { state.layer.deleteSelected(); pop.hidden = true; } }),
+    ]),
+  );
+  placeMenu(pop, anchor);
+}
+
+$("#style-close")?.addEventListener("click", () => { $("#style-pop").hidden = true; });
+
+/* ── toolbar wiring ─────────────────────────────────────────────────── */
+
+function bindToolbar() {
+  $("#chart-type").addEventListener("change", (ev) => {
+    state.type = ev.target.value;
+    buildMainSeries();
+    applySeriesData();
+    recomputeIndicators();
+  });
+
+  $("#btn-indicators").addEventListener("click", (ev) => {
+    const pop = $("#indicator-pop");
+    if (!pop.hidden) { pop.hidden = true; return; }
+    buildIndicatorMenu();
+    placeMenu(pop, ev.currentTarget);
+  });
+
+  $("#btn-killzone").addEventListener("click", (ev) => {
+    state.killzones = !state.killzones;
+    localStorage.setItem("kz", state.killzones ? "1" : "0");
+    ev.currentTarget.classList.toggle("on", state.killzones);
+    state.layer.redraw();
+  });
+  $("#btn-killzone").classList.toggle("on", state.killzones);
+
+  $("#btn-magnet").addEventListener("click", (ev) => {
+    state.layer.magnet = !state.layer.magnet;
+    ev.currentTarget.classList.toggle("on", state.layer.magnet);
+  });
+
+  $("#btn-log").addEventListener("click", (ev) => {
+    state.log = !state.log;
+    state.chart.priceScale("right").applyOptions({
+      mode: state.log ? LWC.PriceScaleMode.Logarithmic : LWC.PriceScaleMode.Normal,
+    });
+    ev.currentTarget.classList.toggle("on", state.log);
+  });
+
+  $("#btn-replay").addEventListener("click", (ev) => toggleReplay(ev.currentTarget));
+  $("#btn-screenshot").addEventListener("click", guard(takeSnapshot));
+  $("#btn-clear-draw").addEventListener("click", guard(async () => {
+    if (!confirm("Bu semboldeki tüm çizimler silinsin mi?")) return;
+    await state.layer.clearAll();
+  }));
+
+  const addBtn = $("#watch-add-btn"), form = $("#watch-add-form");
+  addBtn.addEventListener("click", () => {
+    form.hidden = !form.hidden;
+    if (!form.hidden) $("#watch-add-input").focus();
+  });
+  form.addEventListener("submit", guard(async (ev) => {
+    ev.preventDefault();
+    const input = $("#watch-add-input");
+    const sym = input.value.trim();
+    if (!sym) return;
+    await post("/api/watchlist", { symbol: sym });
+    input.value = "";
+    form.hidden = true;
+    await loadWatchlist();
+    toast("Eklendi");
+  }));
+}
+
+/* ── replay ─────────────────────────────────────────────────────────── */
+
+// Replay hides the future and steps forward one bar at a time. It is the tool
+// that makes "kayıtlı chart" review honest: you re-read the setup without
+// already knowing how it resolved.
+function toggleReplay(btn) {
+  if (state.replay !== null) {
+    state.replay = null;
+    btn.classList.remove("on");
+    $("#draw-hint").hidden = true;
+    applySeriesData();
+    recomputeIndicators();
+    return;
+  }
+  const range = state.chart.timeScale().getVisibleLogicalRange();
+  state.replay = Math.max(10, Math.min(state.candles.length, Math.round(range ? range.to : state.candles.length)));
+  btn.classList.add("on");
+  const hint = $("#draw-hint");
+  hint.hidden = false;
+  hint.textContent = "Geri oynatma: → ileri, ← geri, Esc çık";
+  applySeriesData();
+  recomputeIndicators();
+}
+
+function stepReplay(delta) {
+  if (state.replay === null) return;
+  state.replay = Math.max(2, Math.min(state.candles.length, state.replay + delta));
+  applySeriesData();
+  recomputeIndicators();
+}
+
+/* ── snapshot ───────────────────────────────────────────────────────── */
+
+async function takeSnapshot() {
+  if (!state.symbol) return;
+  // The chart paints itself; the drawings live on our own canvas. Compose both
+  // so a saved picture shows the analysis, not a bare price series.
+  const base = state.chart.takeScreenshot();
+  const out = document.createElement("canvas");
+  out.width = base.width;
+  out.height = base.height;
+  const ctx = out.getContext("2d");
+  ctx.drawImage(base, 0, 0);
+  const overlay = $("#draw-layer");
+  ctx.drawImage(overlay, 0, 0, out.width, out.height);
+
+  // A stamp keeps the picture self-describing once it is out of context.
+  ctx.font = "600 13px ui-monospace, monospace";
+  ctx.fillStyle = css("--text");
+  ctx.textBaseline = "bottom";
+  const stampText = `${ticker(state.symbol)} · ${state.interval} · ${new Date().toISOString().slice(0, 16).replace("T", " ")} UTC`;
+  const w = ctx.measureText(stampText).width;
+  ctx.fillStyle = css("--surface-2");
+  ctx.fillRect(8, out.height - 26, w + 12, 20);
+  ctx.fillStyle = css("--text");
+  ctx.fillText(stampText, 14, out.height - 10);
+
+  const dataURL = out.toDataURL("image/png");
+  const range = state.chart.timeScale().getVisibleRange();
+
+  $("#save-preview").src = dataURL;
+  $("#save-name").value = `${ticker(state.symbol)} ${state.interval} ${new Date().toLocaleDateString("tr-TR")}`;
+  $("#save-note").value = "";
+  $("#save-tags").value = "";
+  const dlg = $("#save-dialog");
+  dlg.returnValue = "";
+  dlg.showModal();
+
+  $("#save-cancel").onclick = () => dlg.close("cancel");
+  $("#save-form").onsubmit = guard(async (ev) => {
+    ev.preventDefault();
+    await post("/api/snapshots", {
+      name: $("#save-name").value.trim(),
+      symbol: state.symbol,
+      interval: state.interval,
+      note: $("#save-note").value.trim(),
+      tags: $("#save-tags").value.split(",").map((s) => s.trim()).filter(Boolean),
+      from: range ? new Date(range.from * 1000).toISOString() : "",
+      to: range ? new Date(range.to * 1000).toISOString() : "",
+      drawings: JSON.stringify(state.layer.exportItems()),
+      image: dataURL,
+    });
+    dlg.close("saved");
+    toast("Chart kaydedildi");
+    document.dispatchEvent(new CustomEvent("snapshots-changed"));
+  });
+}
+
+/* ── keyboard ───────────────────────────────────────────────────────── */
+
+function bindKeys() {
+  document.addEventListener("keydown", (ev) => {
+    if ($("#view-chart").hidden) return;
+    const typing = /^(INPUT|TEXTAREA|SELECT)$/.test(ev.target.tagName);
+    if (typing) return;
+
+    if (ev.key === "Escape") {
+      if (state.replay !== null) return toggleReplay($("#btn-replay"));
+      setActiveTool(null);
+      closeMenu();
+      $("#style-pop").hidden = true;
+      $("#indicator-pop").hidden = true;
+      return;
+    }
+    if (state.replay !== null && (ev.key === "ArrowRight" || ev.key === "ArrowLeft")) {
+      ev.preventDefault();
+      stepReplay(ev.key === "ArrowRight" ? 1 : -1);
+      return;
+    }
+    if (ev.key === "Delete" || ev.key === "Backspace") {
+      state.layer.deleteSelected();
+      return;
+    }
+    if ((ev.metaKey || ev.ctrlKey) && ev.key.toLowerCase() === "z") {
+      ev.preventDefault();
+      state.layer.undo();
+      return;
+    }
+    if (ev.altKey || ev.metaKey || ev.ctrlKey) return;
+
+    // Single-letter shortcuts for the tools that get reached for constantly.
+    const key = ev.key.toUpperCase();
+    const hit = Object.entries(TOOLS).find(([, d]) => d.key === key);
+    if (hit) {
+      ev.preventDefault();
+      setActiveTool(hit[0]);
+    }
+  });
+}
+
+/* ── theme refresh ──────────────────────────────────────────────────── */
+
+export function refreshChartTheme() {
+  if (!state.chart) return;
+  state.chart.applyOptions(chartOptions());
+  buildMainSeries();
+  applySeriesData();
+  for (const [key, entry] of [...state.indicators]) {
+    entry.series.forEach((s) => state.chart.removeSeries(s));
+    state.indicators.delete(key);
+    toggleIndicator(key, true);
+  }
+  state.layer.redraw();
+}
+
+export function restoreIndicators() {
+  try {
+    const saved = JSON.parse(localStorage.getItem("indicators") || "[]");
+    for (const key of saved) if (INDICATORS[key]) toggleIndicator(key, true);
+  } catch { /* ignore malformed preference */ }
+}
+
+export function chartState() { return state; }
+
+// openSaved reopens a saved chart live: same symbol, timeframe and window.
+export const openSaved = guard(async (snap) => {
+  await loadSymbol(snap.symbol, snap.interval);
+  if (snap.from && snap.to) {
+    const from = Math.floor(new Date(snap.from).getTime() / 1000);
+    const to = Math.floor(new Date(snap.to).getTime() / 1000);
+    if (from && to && to > from) state.chart.timeScale().setVisibleRange({ from, to });
+  }
+});

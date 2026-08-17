@@ -3,29 +3,160 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Trader — Backtest &amp; Portföy</title>
+<title>Terminal</title>
 <link rel="stylesheet" href="/style.css">
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'><text y='13' font-size='13'>📈</text></svg>">
 </head>
 <body>
+
 <header class="topbar">
-  <div class="brand"><span class="mark">◪</span> Trader</div>
+  <div class="brand"><span class="mark">◪</span> Terminal</div>
   <nav class="tabs" role="tablist">
-    <button class="tab" role="tab" data-view="backtest" aria-selected="true">Backtest</button>
-    <button class="tab" role="tab" data-view="portfolio" aria-selected="false">Portföy</button>
+    <button class="tab" role="tab" data-view="news" aria-selected="false">Haberler</button>
+    <button class="tab" role="tab" data-view="chart" aria-selected="true">Canlı Chart</button>
+    <button class="tab" role="tab" data-view="saved" aria-selected="false">Kayıtlı Chartlar</button>
+    <button class="tab" role="tab" data-view="research" aria-selected="false">Araştırma</button>
   </nav>
-  <button id="theme-toggle" class="ghost" title="Tema değiştir" aria-label="Tema değiştir">◐</button>
+  <div class="topbar-right">
+    <span class="conn" id="conn-state" title="Canlı bağlantı durumu"><i class="dot"></i><span id="conn-text">bağlanıyor…</span></span>
+    <span class="clock" id="utc-clock" title="UTC saat">--:--:--</span>
+    <button id="theme-toggle" class="ghost" title="Tema değiştir" aria-label="Tema değiştir">◐</button>
+  </div>
 </header>
 
 <main>
-<!-- ────────────────────────────── BACKTEST ────────────────────────────── -->
-<section id="view-backtest" class="view">
+
+<!-- ═══════════════════════════ 1 · HABERLER ═══════════════════════════ -->
+<section id="view-news" class="view" hidden>
+  <div class="news-layout">
+    <aside class="news-side panel">
+      <div class="side-head">Kaynaklar <button class="ghost small" id="news-refresh" title="Şimdi yenile">↻</button></div>
+      <div id="news-sources" class="source-list"></div>
+      <div class="side-head">Filtre</div>
+      <div class="side-body">
+        <input type="search" id="news-search" placeholder="Başlıkta ara…" autocomplete="off">
+        <label class="check"><input type="checkbox" id="news-only-fav"> Yalnız favoriler</label>
+        <label class="field-inline">Enstrüman
+          <select id="news-symbol"><option value="">hepsi</option></select>
+        </label>
+      </div>
+    </aside>
+
+    <div class="news-main">
+      <div class="panel-head">
+        <h2>Haber akışı</h2>
+        <span class="muted" id="news-count"></span>
+      </div>
+      <div id="news-list" class="news-list"></div>
+    </div>
+  </div>
+</section>
+
+<!-- ═════════════════════════ 2 · CANLI CHART ═════════════════════════ -->
+<section id="view-chart" class="view">
+  <div class="chart-layout">
+
+    <!-- watchlist -->
+    <aside class="watch panel" id="watch-panel">
+      <div class="side-head">
+        İzleme listesi
+        <button class="ghost small" id="watch-add-btn" title="Sembol ekle">+</button>
+      </div>
+      <form id="watch-add-form" class="watch-add" hidden>
+        <input id="watch-add-input" list="symbol-list" placeholder="BTCUSDT / yahoo:EURUSD=X" autocomplete="off">
+        <datalist id="symbol-list"></datalist>
+        <button class="primary small" type="submit">Ekle</button>
+      </form>
+      <div class="watch-cols">
+        <span>Sembol</span><span class="r">Son</span><span class="r">Değ%</span>
+      </div>
+      <div id="watch-list" class="watch-list"></div>
+      <div class="watch-foot" id="watch-foot"></div>
+    </aside>
+
+    <!-- chart -->
+    <div class="chart-area">
+      <div class="chart-toolbar">
+        <div class="sym-block">
+          <span class="sym" id="chart-symbol">—</span>
+          <span class="sym-price" id="chart-price">—</span>
+          <span class="sym-chg" id="chart-change">—</span>
+        </div>
+        <div class="tf-group" id="tf-group" role="group" aria-label="Periyot"></div>
+        <div class="spacer"></div>
+        <div class="tool-group">
+          <select id="chart-type" title="Grafik tipi">
+            <option value="candles">Mum</option>
+            <option value="hollow">İçi boş mum</option>
+            <option value="heikin">Heikin Ashi</option>
+            <option value="bars">Bar (OHLC)</option>
+            <option value="line">Çizgi</option>
+            <option value="area">Alan</option>
+            <option value="baseline">Taban çizgisi</option>
+          </select>
+          <button class="ghost" id="btn-indicators" title="Göstergeler">ƒx</button>
+          <button class="ghost" id="btn-killzone" title="ICT Killzone bantları">KZ</button>
+          <button class="ghost" id="btn-magnet" title="Mıknatıs: çizimi OHLC'ye yapıştır">🧲</button>
+          <button class="ghost" id="btn-log" title="Logaritmik ölçek">log</button>
+          <button class="ghost" id="btn-replay" title="Geri oynatma">▶︎</button>
+          <button class="ghost" id="btn-screenshot" title="Chart'ı kaydet (screenshot)">⤓</button>
+        </div>
+      </div>
+
+      <div class="chart-body">
+        <!-- drawing toolbar -->
+        <div class="draw-rail" id="draw-rail"></div>
+
+        <div class="chart-stage" id="chart-stage">
+          <div id="chart-host" class="chart-host"></div>
+          <canvas id="draw-layer" class="draw-layer"></canvas>
+          <div id="chart-legend" class="chart-legend"></div>
+          <div id="bar-timer" class="bar-timer" title="Bar kapanışına kalan"></div>
+          <div id="draw-hint" class="draw-hint" hidden></div>
+        </div>
+      </div>
+
+      <div class="chart-status">
+        <span id="chart-hover" class="hover-readout"></span>
+        <span class="spacer"></span>
+        <span id="draw-count" class="muted"></span>
+        <button class="ghost small" id="btn-clear-draw" title="Bu grafikteki tüm çizimleri sil">Çizimleri temizle</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- indicator panel -->
+  <div id="indicator-pop" class="popover" hidden>
+    <div class="pop-head">Göstergeler</div>
+    <div id="indicator-list" class="pop-body"></div>
+  </div>
+
+  <!-- drawing style panel -->
+  <div id="style-pop" class="popover" hidden>
+    <div class="pop-head">Çizim ayarı <button class="ghost small" id="style-close">✕</button></div>
+    <div class="pop-body" id="style-body"></div>
+  </div>
+</section>
+
+<!-- ══════════════════════ 3 · KAYITLI CHARTLAR ══════════════════════ -->
+<section id="view-saved" class="view" hidden>
+  <div class="panel-head">
+    <h2>Kayıtlı chartlar</h2>
+    <div class="panel-tools">
+      <input type="search" id="saved-search" placeholder="İsim, not, etiket, sembol…" autocomplete="off">
+      <span class="muted" id="saved-count"></span>
+    </div>
+  </div>
+  <div id="saved-grid" class="saved-grid"></div>
+</section>
+
+<!-- ════════════════════════ 4 · ARAŞTIRMA ════════════════════════ -->
+<section id="view-research" class="view" hidden>
   <form id="bt-form" class="panel controls">
     <div class="field">
       <label for="bt-symbol">Sembol</label>
       <input id="bt-symbol" name="symbol" list="symbol-list" value="BTCUSDT" autocomplete="off" required>
-      <datalist id="symbol-list"></datalist>
-      <small class="hint" id="bt-symbol-hint">Kripto doğrudan (BTCUSDT), diğerleri <code>yahoo:</code> önekiyle</small>
+      <small class="hint">Kripto doğrudan (BTCUSDT), diğerleri <code>yahoo:</code> önekiyle</small>
     </div>
     <div class="field">
       <label for="bt-interval">Periyot</label>
@@ -46,8 +177,6 @@
       <div class="adv-grid">
         <div class="field">
           <label for="bt-cash">Başlangıç sermayesi</label>
-          <!-- step="any": a step grid anchored at min would make round amounts
-               like 10000 invalid and silently block the whole form. -->
           <input id="bt-cash" type="number" min="1" step="any" value="10000">
         </div>
         <div class="field">
@@ -68,97 +197,38 @@
       <span id="bt-status" class="status" role="status" aria-live="polite"></span>
     </div>
   </form>
-
-  <div id="bt-results" hidden>
-    <section class="panel">
-      <div class="panel-head">
-        <h2 id="eq-title">Sermaye eğrisi</h2>
-        <div class="panel-tools">
-          <div class="legend" id="eq-legend"></div>
-          <button class="ghost small" data-table-toggle="eq">Tablo</button>
-        </div>
-      </div>
-      <figure class="chart-figure">
-        <div class="chart-wrap"><canvas id="eq-chart"></canvas><div class="tooltip" id="eq-tip" hidden></div></div>
-        <figcaption id="eq-caption" class="caption"></figcaption>
-      </figure>
-      <div class="table-view" id="eq-table" hidden></div>
-    </section>
-
-    <section class="stats panel" id="bt-metrics" aria-label="Backtest metrikleri"></section>
-
-    <section class="panel">
-      <div class="panel-head">
-        <h2>Fiyat ve işlemler</h2>
-        <div class="panel-tools"><div class="legend" id="px-legend"></div></div>
-      </div>
-      <figure class="chart-figure">
-        <div class="chart-wrap"><canvas id="px-chart"></canvas><div class="tooltip" id="px-tip" hidden></div></div>
-        <figcaption class="caption" id="px-caption">Yükselen ve düşen barlar renkle <em>ve</em> gövde yönüyle ayrılır; üçgenler alım/satım anlarıdır.</figcaption>
-      </figure>
-    </section>
-
-    <section class="panel">
-      <div class="panel-head"><h2>İşlem listesi</h2><span class="muted" id="bt-trade-count"></span></div>
-      <div class="table-view" id="bt-trades"></div>
-    </section>
-  </div>
-</section>
-
-<!-- ────────────────────────────── PORTFÖY ────────────────────────────── -->
-<section id="view-portfolio" class="view" hidden>
-  <form id="pf-form" class="panel controls">
-    <div class="field">
-      <label for="pf-symbol">Sembol</label>
-      <input id="pf-symbol" list="symbol-list" value="BTCUSDT" autocomplete="off" required>
-    </div>
-    <div class="field">
-      <label for="pf-side">Yön</label>
-      <select id="pf-side"><option value="buy">Alım</option><option value="sell">Satım</option></select>
-    </div>
-    <div class="field"><label for="pf-qty">Miktar</label><input id="pf-qty" type="number" step="any" min="0" required></div>
-    <div class="field"><label for="pf-price">Fiyat</label><input id="pf-price" type="number" step="any" min="0" required></div>
-    <div class="field"><label for="pf-fee">Komisyon</label><input id="pf-fee" type="number" step="any" min="0" value="0"></div>
-    <div class="field"><label for="pf-time">Tarih</label><input id="pf-time" type="datetime-local"></div>
-    <div class="field wide"><label for="pf-note">Not</label><input id="pf-note" type="text" placeholder="isteğe bağlı"></div>
-    <div class="actions">
-      <button type="submit" class="primary">İşlem ekle</button>
-      <span id="pf-status" class="status" role="status" aria-live="polite"></span>
-    </div>
-  </form>
-
-  <section class="stats panel" id="pf-summary" aria-label="Portföy özeti"></section>
-  <div id="pf-warnings"></div>
-
-  <section class="panel">
-    <div class="panel-head"><h2>Açık pozisyonlar</h2></div>
-    <div class="table-view" id="pf-positions"></div>
-  </section>
-
-  <section class="panel" id="pf-alloc-panel">
-    <div class="panel-head">
-      <h2 id="alloc-title">Dağılım</h2>
-      <button class="ghost small" data-table-toggle="alloc">Tablo</button>
-    </div>
-    <figure class="chart-figure">
-      <div id="pf-alloc" class="alloc"></div>
-      <figcaption class="caption">Pozisyonların güncel piyasa değerine göre payı.</figcaption>
-    </figure>
-    <div class="table-view" id="alloc-table" hidden></div>
-  </section>
-
-  <section class="panel">
-    <div class="panel-head"><h2>Kapanmış pozisyonlar</h2></div>
-    <div class="table-view" id="pf-closed"></div>
-  </section>
-
-  <section class="panel">
-    <div class="panel-head"><h2>İşlem defteri</h2><span class="muted" id="pf-ledger-count"></span></div>
-    <div class="table-view" id="pf-ledger"></div>
+  <section class="stats panel" id="bt-metrics" aria-label="Backtest metrikleri" hidden></section>
+  <section class="panel" id="bt-trades-panel" hidden>
+    <div class="panel-head"><h2>İşlem listesi</h2><span class="muted" id="bt-trade-count"></span></div>
+    <div class="table-view" id="bt-trades"></div>
   </section>
 </section>
+
 </main>
 
+<!-- save-chart dialog -->
+<dialog id="save-dialog" class="dlg">
+  <form method="dialog" id="save-form">
+    <h3>Chart'ı kaydet</h3>
+    <img id="save-preview" class="save-preview" alt="Kaydedilecek grafiğin önizlemesi">
+    <label>İsim<input id="save-name" required maxlength="120" placeholder="ör. EURUSD Londra seansı FVG"></label>
+    <label>Not<textarea id="save-note" rows="3" placeholder="Ne gördün, tez neydi?"></textarea></label>
+    <label>Etiketler<input id="save-tags" placeholder="fvg, ob, killzone (virgülle)"></label>
+    <div class="dlg-actions">
+      <button type="button" class="ghost" id="save-cancel">Vazgeç</button>
+      <button type="submit" class="primary">Kaydet</button>
+    </div>
+  </form>
+</dialog>
+
+<!-- saved-chart detail dialog -->
+<dialog id="detail-dialog" class="dlg wide-dlg">
+  <div id="detail-body"></div>
+</dialog>
+
+<div id="toast" class="toast" hidden></div>
+
+<script src="/vendor/lightweight-charts.js"></script>
 <script src="/app.js" type="module"></script>
 </body>
 </html>

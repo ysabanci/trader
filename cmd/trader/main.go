@@ -20,7 +20,9 @@ import (
 	"time"
 
 	"trader/internal/feed"
+	"trader/internal/live"
 	"trader/internal/market"
+	"trader/internal/news"
 	"trader/internal/server"
 	"trader/internal/store"
 	"trader/web"
@@ -55,14 +57,33 @@ func main() {
 			"işlem defterine erişebilen herkes onu okuyabilir ve silebilir.", *addr)
 	}
 
-	srv := server.New(feed.New(reg, st), st, assets, *addr)
+	fd := feed.New(reg, st)
+	srv := server.New(fd, st, assets, *addr)
+
+	// Collectors run for the life of the process and stop with it.
+	ctx, stopCollectors := context.WithCancel(context.Background())
+	defer stopCollectors()
+
+	hub := live.NewHub()
+	manager := live.NewManager(hub, fd)
+	newsCollector := news.New(st)
+	newsCollector.OnNew = func(added int) {
+		hub.Publish(live.Event{Type: "news", Data: map[string]any{"added": added}})
+	}
+	srv.Attach(hub, manager, newsCollector)
+	srv.PrimeWatchlist()
+
+	go manager.Run(ctx)
+	go newsCollector.Run(ctx, 5*time.Minute)
 
 	hs := &http.Server{
 		Addr:              *addr,
 		Handler:           srv.Handler(),
 		ReadHeaderTimeout: 10 * time.Second,
-		WriteTimeout:      120 * time.Second, // long backtests download data first
-		IdleTimeout:       60 * time.Second,
+		// No WriteTimeout: it would cut the live event stream mid-session. Each
+		// handler bounds its own work with a request context instead, which also
+		// cancels the work rather than merely hanging up on it.
+		IdleTimeout: 120 * time.Second,
 	}
 
 	go func() {
