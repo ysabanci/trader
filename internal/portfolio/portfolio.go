@@ -25,6 +25,7 @@ type Position struct {
 	Fees          float64   `json:"fees"`
 	WeightPct     float64   `json:"weightPct"`
 	Trades        int       `json:"trades"`
+	Deployed      float64   `json:"deployed"` // capital ever put into this symbol
 }
 
 // Summary is the whole book.
@@ -38,6 +39,7 @@ type Summary struct {
 	TotalPnL      float64    `json:"totalPnl"`
 	Fees          float64    `json:"fees"`
 	NetInvested   float64    `json:"netInvested"` // cash paid in minus cash taken out
+	Deployed      float64    `json:"deployed"`    // capital ever put to work, open or since closed
 	TotalPnLPct   float64    `json:"totalPnlPct"`
 	Warnings      []string   `json:"warnings"`
 }
@@ -80,6 +82,7 @@ func Build(trades []store.Trade, prices map[string]Quote) Summary {
 
 		sum.RealizedPnL += p.RealizedPnL
 		sum.Fees += p.Fees
+		sum.Deployed += p.Deployed
 		if p.Qty == 0 {
 			p.UnrealizedPnL, p.UnrealizedPct, p.MarketValue = 0, 0, 0
 			sum.Closed = append(sum.Closed, p)
@@ -99,8 +102,11 @@ func Build(trades []store.Trade, prices map[string]Quote) Summary {
 		}
 	}
 	sum.TotalPnL = sum.RealizedPnL + sum.UnrealizedPnL
-	if base := math.Abs(sum.CostBasis); base > 0 {
-		sum.TotalPnLPct = sum.TotalPnL / base * 100
+	// Measure against every lira ever put to work, not just what is still open.
+	// Using the open cost basis alone makes a fully closed book show 0% while
+	// sitting on a real profit.
+	if sum.Deployed > 0 {
+		sum.TotalPnLPct = sum.TotalPnL / sum.Deployed * 100
 	}
 
 	for i := range sum.Positions {
@@ -167,6 +173,7 @@ func buildOne(symbol string, ts []store.Trade) Position {
 		}
 		if remaining != 0 {
 			lots = append(lots, lot{qty: remaining, price: price})
+			p.Deployed += math.Abs(remaining) * price
 		}
 	}
 

@@ -196,3 +196,96 @@ func TestEveryStrategyRuns(t *testing.T) {
 		})
 	}
 }
+
+// weekdaySeries builds daily candles that skip Saturdays and Sundays, the way a
+// forex or equity feed does.
+func weekdaySeries(n int, price func(i int) float64) []market.Candle {
+	day := time.Date(2024, 1, 1, 0, 0, 0, 0, time.UTC) // a Monday
+	cs := make([]market.Candle, 0, n)
+	for i := 0; len(cs) < n; i++ {
+		if wd := day.Weekday(); wd != time.Saturday && wd != time.Sunday {
+			p := price(len(cs))
+			cs = append(cs, market.Candle{Time: day, Open: p, High: p, Low: p, Close: p, Volume: 1})
+		}
+		day = day.AddDate(0, 0, 1)
+	}
+	return cs
+}
+
+// A calendar year has 365 days but a forex series only trades about 252 of
+// them. Annualizing at 365 inflated volatility and Sharpe by ~20%.
+func TestAnnualizationFollowsActualTradingDensity(t *testing.T) {
+	price := func(i int) float64 { return 100 + float64(i%7) }
+	cs := weekdaySeries(400, price)
+	res, err := Run(cs, baseCfg("buy_hold"))
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	bpy := barsPerYear(res.Equity, market.Day1)
+	if bpy < 230 || bpy > 275 {
+		t.Fatalf("a weekday-only series should measure ~252 bars/year, got %.1f", bpy)
+	}
+	naive := market.Day1.BarsPerYear()
+	if bpy >= naive {
+		t.Fatalf("measured density (%.1f) must be below the calendar rate (%.1f)", bpy, naive)
+	}
+}
+
+func TestAnnualizationFallsBackForShortSeries(t *testing.T) {
+	res, err := Run(series(100, 110), baseCfg("buy_hold"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := barsPerYear(res.Equity, market.Day1); got != market.Day1.BarsPerYear() {
+		t.Fatalf("a one-point curve must fall back to the nominal rate, got %v", got)
+	}
+}
+
+func TestCryptoKeepsTheCalendarRate(t *testing.T) {
+	// A 24/7 series really does have ~365 daily bars a year.
+	prices := make([]float64, 400)
+	for i := range prices {
+		prices[i] = 100 + float64(i%5)
+	}
+	res, err := Run(series(prices...), baseCfg("buy_hold"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := barsPerYear(res.Equity, market.Day1); got < 355 || got > 370 {
+		t.Fatalf("a 24/7 series should measure ~365 bars/year, got %.1f", got)
+	}
+}
+
+// Once the account is wiped out it must stay wiped out; leaving units and cash
+// in place let a later price move revive it and keep trading.
+func TestBankruptcyIsFinal(t *testing.T) {
+	// Short into a violent rally with no cash left to cover.
+	cs := series(100, 100, 100, 100, 100, 100, 1000, 100, 100, 100, 100, 100)
+	cfg := baseCfg("sma_cross")
+	cfg.Params = Params{"fast": 2, "slow": 3}
+	cfg.AllowShort = true
+	res, err := Run(cs, cfg)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	var busted bool
+	for _, p := range res.Equity {
+		if p.Equity <= 0 {
+			busted = true
+			continue
+		}
+		if busted {
+			t.Fatalf("equity recovered to %v after hitting zero", p.Equity)
+		}
+	}
+	if !busted {
+		t.Skip("this price path did not wipe the account out; nothing to assert")
+	}
+	for _, p := range res.Equity[len(res.Equity)-3:] {
+		if p.Position != 0 {
+			t.Fatalf("a wiped-out account must hold no position, got %v", p.Position)
+		}
+	}
+}

@@ -4,6 +4,7 @@ package store
 import (
 	"database/sql"
 	"fmt"
+	"sort"
 	"time"
 
 	"trader/internal/market"
@@ -19,6 +20,19 @@ CREATE TABLE IF NOT EXISTS candles (
   ts       INTEGER NOT NULL,
   o REAL NOT NULL, h REAL NOT NULL, l REAL NOT NULL, c REAL NOT NULL, v REAL NOT NULL,
   PRIMARY KEY (provider, symbol, interval, ts)
+) WITHOUT ROWID;
+
+-- Which windows have actually been downloaded, as merged half-open [start, end)
+-- spans. Without this the cache cannot tell "the provider has no bars here"
+-- apart from "we never asked", so a hole in the middle of a series would never
+-- be noticed or refilled.
+CREATE TABLE IF NOT EXISTS candle_ranges (
+  provider TEXT NOT NULL,
+  symbol   TEXT NOT NULL,
+  interval TEXT NOT NULL,
+  start_ts INTEGER NOT NULL,
+  end_ts   INTEGER NOT NULL,
+  PRIMARY KEY (provider, symbol, interval, start_ts)
 ) WITHOUT ROWID;
 
 CREATE TABLE IF NOT EXISTS trades (
@@ -105,6 +119,145 @@ func (s *Store) GetCandles(provider, symbol string, iv market.Interval, start, e
 		out = append(out, c)
 	}
 	return out, rows.Err()
+}
+
+// Span is a half-open time window [Start, End).
+type Span struct {
+	Start time.Time
+	End   time.Time
+}
+
+// MarkCovered records that [start, end) has been downloaded for a series,
+// merging it into the spans already stored. Touching spans are merged so the
+// table stays small no matter how many windows are requested.
+func (s *Store) MarkCovered(provider, symbol string, iv market.Interval, start, end time.Time) error {
+	if !start.Before(end) {
+		return nil
+	}
+	tx, err := s.db.Begin()
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+
+	spans, err := coveredTx(tx, provider, symbol, iv)
+	if err != nil {
+		return err
+	}
+	spans = mergeSpans(append(spans, Span{start, end}))
+
+	if _, err := tx.Exec(`DELETE FROM candle_ranges WHERE provider=? AND symbol=? AND interval=?`,
+		provider, symbol, string(iv)); err != nil {
+		return err
+	}
+	for _, sp := range spans {
+		if _, err := tx.Exec(
+			`INSERT INTO candle_ranges (provider,symbol,interval,start_ts,end_ts) VALUES (?,?,?,?,?)`,
+			provider, symbol, string(iv), sp.Start.UnixMilli(), sp.End.UnixMilli()); err != nil {
+			return err
+		}
+	}
+	return tx.Commit()
+}
+
+// Covered returns the merged downloaded spans for a series, oldest first.
+func (s *Store) Covered(provider, symbol string, iv market.Interval) ([]Span, error) {
+	rows, err := s.db.Query(
+		`SELECT start_ts,end_ts FROM candle_ranges
+		 WHERE provider=? AND symbol=? AND interval=? ORDER BY start_ts`,
+		provider, symbol, string(iv))
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	return scanSpans(rows)
+}
+
+// Missing returns the parts of [start, end) that have never been downloaded.
+func (s *Store) Missing(provider, symbol string, iv market.Interval, start, end time.Time) ([]Span, error) {
+	covered, err := s.Covered(provider, symbol, iv)
+	if err != nil {
+		return nil, err
+	}
+	return subtract(Span{start, end}, covered), nil
+}
+
+func coveredTx(tx *sql.Tx, provider, symbol string, iv market.Interval) ([]Span, error) {
+	rows, err := tx.Query(
+		`SELECT start_ts,end_ts FROM candle_ranges
+		 WHERE provider=? AND symbol=? AND interval=? ORDER BY start_ts`,
+		provider, symbol, string(iv))
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	return scanSpans(rows)
+}
+
+func scanSpans(rows *sql.Rows) ([]Span, error) {
+	var out []Span
+	for rows.Next() {
+		var a, b int64
+		if err := rows.Scan(&a, &b); err != nil {
+			return nil, err
+		}
+		out = append(out, Span{time.UnixMilli(a).UTC(), time.UnixMilli(b).UTC()})
+	}
+	return out, rows.Err()
+}
+
+// mergeSpans sorts spans and folds overlapping or touching ones together.
+func mergeSpans(spans []Span) []Span {
+	if len(spans) == 0 {
+		return nil
+	}
+	sort.Slice(spans, func(i, j int) bool { return spans[i].Start.Before(spans[j].Start) })
+	out := []Span{spans[0]}
+	for _, sp := range spans[1:] {
+		last := &out[len(out)-1]
+		if sp.Start.After(last.End) {
+			out = append(out, sp)
+			continue
+		}
+		if sp.End.After(last.End) {
+			last.End = sp.End
+		}
+	}
+	return out
+}
+
+// subtract returns the parts of want not covered by the (merged, sorted) spans.
+func subtract(want Span, covered []Span) []Span {
+	var out []Span
+	cursor := want.Start
+	for _, sp := range covered {
+		if !sp.End.After(cursor) {
+			continue
+		}
+		if !sp.Start.Before(want.End) {
+			break
+		}
+		if sp.Start.After(cursor) {
+			out = append(out, Span{cursor, minTime(sp.Start, want.End)})
+		}
+		if sp.End.After(cursor) {
+			cursor = sp.End
+		}
+		if !cursor.Before(want.End) {
+			return out
+		}
+	}
+	if cursor.Before(want.End) {
+		out = append(out, Span{cursor, want.End})
+	}
+	return out
+}
+
+func minTime(a, b time.Time) time.Time {
+	if a.Before(b) {
+		return a
+	}
+	return b
 }
 
 // CandleRange reports the cached time span for a series. ok is false when the

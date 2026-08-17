@@ -10,10 +10,12 @@ import (
 	"flag"
 	"io/fs"
 	"log"
+	"net"
 	"net/http"
 	"os"
 	"os/signal"
 	"path/filepath"
+	"strings"
 	"syscall"
 	"time"
 
@@ -42,7 +44,18 @@ func main() {
 	if err != nil {
 		log.Fatalf("panel varlıkları yüklenemedi: %v", err)
 	}
-	srv := server.New(feed.New(market.NewRegistry(), st), st, assets)
+
+	reg := market.NewRegistry()
+	warmCtx, cancelWarm := context.WithTimeout(context.Background(), 20*time.Second)
+	reg.Warm(warmCtx)
+	cancelWarm()
+
+	if !loopback(*addr) {
+		log.Printf("UYARI: %s yerel arayüz dışında dinleniyor. Bu serviste kimlik doğrulama yok; "+
+			"işlem defterine erişebilen herkes onu okuyabilir ve silebilir.", *addr)
+	}
+
+	srv := server.New(feed.New(reg, st), st, assets, *addr)
 
 	hs := &http.Server{
 		Addr:              *addr,
@@ -68,6 +81,22 @@ func main() {
 	if err := hs.Shutdown(ctx); err != nil {
 		log.Printf("kapatma hatası: %v", err)
 	}
+}
+
+// loopback reports whether addr is bound to the local interface only.
+func loopback(addr string) bool {
+	host, _, err := net.SplitHostPort(addr)
+	if err != nil {
+		host = addr
+	}
+	if host == "" {
+		return false // an empty host means every interface
+	}
+	if strings.EqualFold(host, "localhost") {
+		return true
+	}
+	ip := net.ParseIP(host)
+	return ip != nil && ip.IsLoopback()
 }
 
 func defaultDB() string {

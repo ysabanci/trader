@@ -108,20 +108,36 @@ func Run(cs []market.Candle, cfg Config) (*Result, error) {
 	equity := make([]EquityPoint, 0, len(cs))
 	buyHoldUnits := cfg.InitialCash / cs[0].Open
 	held := math.NaN() // exposure currently held; NaN forces the first fill
+	var bust bool      // set once equity hits zero; the account never trades again
 
 	for i := 1; i < len(cs); i++ {
 		bar := cs[i]
+		if bust {
+			equity = append(equity, EquityPoint{
+				Time: bar.Time, Equity: 0, Price: bar.Close,
+				BuyHold: buyHoldUnits * bar.Close,
+			})
+			continue
+		}
 		target := clampSignal(signals[i-1], cfg.AllowShort)
 
 		// Mark to market on the open before deciding size, so the target weight
 		// is a fraction of the equity actually available at fill time.
 		equityAtOpen := cash + units*bar.Open
 		if equityAtOpen <= 0 {
-			// Wiped out; stop trading and let the curve flatline.
+			// Wiped out. Zero the book so the curve genuinely flatlines: leaving
+			// units and cash in place let a later price move revive the account
+			// and carry on trading, which the comment promised it would not do.
+			if open != nil {
+				trades = append(trades, closeTrade(*open, bar.Open, 0, bar.Time, i))
+				open = nil
+			}
+			units, cash, held = 0, 0, 0
 			equity = append(equity, EquityPoint{
 				Time: bar.Time, Equity: 0, Price: bar.Close,
 				BuyHold: buyHoldUnits * bar.Close,
 			})
+			bust = true
 			continue
 		}
 

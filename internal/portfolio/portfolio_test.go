@@ -156,3 +156,37 @@ func TestEmptyLedger(t *testing.T) {
 	}
 	approx(t, s.TotalPnL, 0, 1e-9, "total P&L")
 }
+
+// With every position closed the open cost basis is zero; dividing by it
+// reported 0% while the book was sitting on a real profit.
+func TestFullyClosedBookStillReportsReturn(t *testing.T) {
+	s := Build([]store.Trade{
+		trade(0, "X", "buy", 1, 100, 0),
+		trade(1, "X", "sell", 1, 150, 0),
+	}, map[string]Quote{"X": {Price: 150}})
+
+	approx(t, s.TotalPnL, 50, 1e-9, "total P&L")
+	approx(t, s.Deployed, 100, 1e-9, "capital deployed")
+	approx(t, s.TotalPnLPct, 50, 1e-9, "return on the capital that was deployed")
+}
+
+func TestReturnCountsCapitalFromBothOpenAndClosedPositions(t *testing.T) {
+	s := Build([]store.Trade{
+		trade(0, "CLOSED", "buy", 1, 100, 0),
+		trade(1, "CLOSED", "sell", 1, 110, 0), // +10 on 100 deployed
+		trade(2, "OPEN", "buy", 1, 100, 0),
+	}, map[string]Quote{"OPEN": {Price: 130}}) // +30 on 100 deployed
+
+	approx(t, s.Deployed, 200, 1e-9, "deployed across both symbols")
+	approx(t, s.TotalPnL, 40, 1e-9, "total P&L")
+	approx(t, s.TotalPnLPct, 20, 1e-9, "40 on 200 deployed")
+}
+
+func TestDeployedCountsEachEntryOnce(t *testing.T) {
+	// Scaling out and back in redeploys capital; scaling out alone does not.
+	s := Build([]store.Trade{
+		trade(0, "X", "buy", 2, 100, 0),
+		trade(1, "X", "sell", 1, 120, 0),
+	}, map[string]Quote{"X": {Price: 120}})
+	approx(t, s.Deployed, 200, 1e-9, "only the entry deploys capital")
+}

@@ -4,6 +4,8 @@ import (
 	"encoding/json"
 	"math"
 	"time"
+
+	"trader/internal/market"
 )
 
 // Num is a float64 that serializes NaN and ±Inf as null. JSON cannot represent
@@ -78,7 +80,7 @@ func computeMetrics(r *Result, cfg Config) Metrics {
 	m.MaxDrawdownPct = Num(maxDD * 100)
 	m.ExposurePct = Num(float64(held) / float64(len(r.Equity)) * 100)
 
-	bpy := cfg.Interval.BarsPerYear()
+	bpy := barsPerYear(r.Equity, cfg.Interval)
 	mean, sd := meanStdev(rets)
 	m.VolatilityPct = Num(sd * math.Sqrt(bpy) * 100)
 	if sd > 0 {
@@ -127,6 +129,29 @@ func computeMetrics(r *Result, cfg Config) Metrics {
 
 	m.FeesPaid = Num(r.feesPaid())
 	return m
+}
+
+// barsPerYear measures how densely the series actually trades instead of
+// assuming a calendar year of bars. Crypto runs 24/7, but forex and equities
+// trade roughly 252 days a year; annualizing both at 365 daily bars inflates
+// their volatility and Sharpe by about 20%. Holidays and half-days fall out of
+// the measurement for free. The interval's nominal rate is only a fallback for
+// series too short to measure.
+func barsPerYear(eq []EquityPoint, iv market.Interval) float64 {
+	if len(eq) < 2 {
+		return iv.BarsPerYear()
+	}
+	years := eq[len(eq)-1].Time.Sub(eq[0].Time).Hours() / (365 * 24)
+	if years <= 0 {
+		return iv.BarsPerYear()
+	}
+	measured := float64(len(eq)-1) / years
+	// A window shorter than the bar size, or a single clustered burst, can
+	// produce nonsense; keep the measurement inside sane bounds.
+	if measured <= 0 || measured > iv.BarsPerYear()*1.5 {
+		return iv.BarsPerYear()
+	}
+	return measured
 }
 
 // feesPaid re-derives total commission from the gap between gross trade results

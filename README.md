@@ -5,6 +5,11 @@ servisi. Tek bir Go binary'si: HTTP API + gömülü web paneli, veriler yerel SQ
 
 > Bu uygulama **emir göndermez** ve hiçbir borsa API anahtarı tutmaz. Sadece
 > herkese açık piyasa verisini okur ve senin elle girdiğin işlem defterini tutar.
+>
+> **Kimlik doğrulama yoktur.** Varsayılan olarak yalnız `127.0.0.1` dinler ve
+> yabancı `Host` başlıklarını reddeder (DNS rebinding'e karşı). `-addr` ile dışa
+> açarsan işlem defterine ulaşan herkes onu okuyabilir ve silebilir; servis
+> açılışta bunu uyarır.
 
 ## Çalıştırma
 
@@ -36,6 +41,17 @@ istiyor (istemci bunu gönderiyor), Binance kısıtsız.
 
 Periyotlar: `1m 5m 15m 30m 1h 4h 1d 1w`. Yahoo'da `4h` yok ve geçmişi sınırlı
 (1 dakikalık ~7 gün, saatlik ~2 yıl); istemci istenen aralığı bu sınırlara kırpar.
+Panel periyot menüsünü sembolün sağlayıcısına göre kurar (`/api/resolve`), böylece
+çalışmayacağı baştan belli bir kombinasyon seçtirilmez.
+
+Öneksiz sembollerin hangi sağlayıcıya gideceği tahminle değil, Binance'in gerçek
+spot sembol listesiyle belirlenir (açılışta `exchangeInfo` bir kez çekilir).
+`USDTRY` bu yüzden Binance'e değil Yahoo'ya gider. Liste çekilemezse son ek
+sezgisine düşülür ve durum log'a yazılır.
+
+Bir istek en fazla **7300 gün** ve **200.000 bar** isteyebilir. Sınırı aşan istek
+sessizce kırpılmaz, açık bir hatayla reddedilir — kısaltılmış seri döndürmek
+ekrana yanlış sayı düşürmenin en sinsi yoludur.
 
 ## Stratejiler
 
@@ -63,6 +79,11 @@ olarak çıkar.
 - Sonda açık kalan pozisyon son kapanışa göre **değerlenir**, kapatılmış gibi
   ücret yazılmaz — böylece işlemlerin toplam K/Z'si sermaye eğrisiyle birebir
   tutar (`TestTradePnLMatchesEquityChange` bunu doğruluyor).
+- Sermaye sıfıra inerse hesap **kalıcı olarak kapanır**; sonraki fiyat hareketi
+  onu diriltemez.
+- Yıllıklandırma sabit 365 gün varsaymaz, **serinin gerçek bar yoğunluğunu ölçer**.
+  Kripto 7/24 işlem gördüğü için ~365, forex ve hisse ~252 bar/yıl çıkar; sabit
+  365 kullanmak FX tarafında oynaklığı ve Sharpe'ı ~%20 şişiriyordu.
 
 Metrikler: toplam getiri, al-tut karşılaştırması, CAGR, maksimum düşüş, Sharpe,
 Sortino, yıllık oynaklık, piyasada kalma oranı, kazanma oranı, kâr faktörü,
@@ -78,6 +99,10 @@ desteklenir, pozisyon eksi miktarla görünür.
 Güncel fiyat alınamayan sembol maliyetiyle değerlenir ve panelde uyarı çıkar;
 uydurma kâr/zarar gösterilmez.
 
+Toplam getiri yüzdesi, **o güne kadar işe koşulmuş tüm sermayeye** (`deployed`)
+göre hesaplanır — yalnız açık pozisyonların maliyetine değil. Aksi hâlde bütün
+pozisyonlar kapandığında payda sıfırlanıp kâr dururken getiri %0 görünür.
+
 ## API
 
 | Uç | Açıklama |
@@ -86,6 +111,7 @@ uydurma kâr/zarar gösterilmez.
 | `GET /api/candles?symbol=&interval=&days=` | Mumlar (`start`/`end` de kabul edilir) |
 | `GET /api/quote?symbol=` | Son fiyat |
 | `POST /api/backtest` | Simülasyon çalıştırır, sonuç + metrik + işlem listesi döner |
+| `GET /api/resolve?symbol=` | Sembolün sağlayıcısı ve o sağlayıcının periyotları |
 | `GET/POST /api/trades`, `DELETE /api/trades/{id}` | İşlem defteri |
 | `GET /api/portfolio` | Pozisyonlar, K/Z, dağılım |
 
@@ -99,17 +125,27 @@ curl -s localhost:8711/api/backtest -H 'Content-Type: application/json' -d '{
 
 ## Veri önbelleği
 
-İndirilen mumlar SQLite'a yazılır; sonraki isteklerde sadece eksik baş ve hâlâ
-oluşmakta olan son kısım ağdan çekilir. Ağ kesikse önbellekteki veri sunulur, bu
-durum log'a düşer.
+Önbellek yalnız mumları değil, **hangi pencerelerin indirildiğini** de tutar
+(`candle_ranges`). Böylece "sağlayıcıda bu aralıkta veri yok" ile "biz hiç
+sormadık" birbirinden ayrılır: serinin ortasında kalan bir boşluk fark edilip
+doldurulur, kapalı piyasa günleri ise boşuna tekrar tekrar sorulmaz. Yalnız
+oluşmakta olan son bar her seferinde tazelenir.
+
+Ağ kesikse ve önbellekte o pencereye ait veri varsa o sunulur, durum log'a düşer;
+başarısız indirme aralığı **kapsanmış olarak işaretlenmez**, yani bir sonraki
+istekte yeniden denenir.
 
 ## Geliştirme
 
 ```bash
-go test ./...   # gösterge, backtest motoru ve portföy testleri
+go test ./...          # yedi paketin tamamı
+go test ./... -cover
 go vet ./...
 gofmt -l .
 ```
+
+Ağ ile konuşan katmanlar sahte sağlayıcı ve `httptest` ile test edilir; hiçbir
+test gerçek borsaya çıkmaz.
 
 Panel `web/` altında, binary'ye gömülür (`web/embed.go`). Grafikler dış kütüphane
 olmadan canvas üzerine çizilir; renk paleti açık ve koyu tema için ayrı ayrı

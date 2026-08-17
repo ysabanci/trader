@@ -9,6 +9,7 @@ import (
 	"net/url"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 )
 
@@ -20,6 +21,9 @@ const binanceMaxLimit = 1000
 type Binance struct {
 	hc   *http.Client
 	base string
+
+	mu    sync.RWMutex
+	pairs map[string]bool // real spot symbols, loaded by Warm
 }
 
 // NewBinance returns a provider backed by api.binance.com.
@@ -30,13 +34,71 @@ func NewBinance(hc *http.Client) *Binance {
 // Name identifies the provider in symbol references.
 func (b *Binance) Name() string { return "binance" }
 
+// Intervals lists the bar sizes Binance serves.
+func (b *Binance) Intervals() []Interval {
+	return []Interval{Min1, Min5, Min15, Min30, Hour1, Hour4, Day1, Week1}
+}
+
+// Warm loads the real spot symbol list so routing is a lookup rather than a
+// guess. USDTRY, for one, ends in a quote asset Binance uses but is not a pair
+// it lists; only the real list can tell the two apart.
+func (b *Binance) Warm(ctx context.Context) error {
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet,
+		b.base+"/api/v3/exchangeInfo?permissions=SPOT", nil)
+	if err != nil {
+		return err
+	}
+	resp, err := b.hc.Do(req)
+	if err != nil {
+		return err
+	}
+	defer resp.Body.Close()
+	body, err := io.ReadAll(io.LimitReader(resp.Body, 32<<20))
+	if err != nil {
+		return err
+	}
+	if resp.StatusCode != http.StatusOK {
+		return fmt.Errorf("exchangeInfo: http %d: %s", resp.StatusCode, snippet(body))
+	}
+	var info struct {
+		Symbols []struct {
+			Symbol string `json:"symbol"`
+			Status string `json:"status"`
+		} `json:"symbols"`
+	}
+	if err := json.Unmarshal(body, &info); err != nil {
+		return fmt.Errorf("exchangeInfo: %w", err)
+	}
+	pairs := make(map[string]bool, len(info.Symbols))
+	for _, s := range info.Symbols {
+		if s.Status == "TRADING" {
+			pairs[strings.ToUpper(s.Symbol)] = true
+		}
+	}
+	if len(pairs) == 0 {
+		return fmt.Errorf("exchangeInfo: işlem gören sembol yok")
+	}
+	b.mu.Lock()
+	b.pairs = pairs
+	b.mu.Unlock()
+	return nil
+}
+
 var quoteAssets = []string{"USDT", "USDC", "FDUSD", "BTC", "ETH", "TRY", "EUR", "BNB"}
 
-// Supports claims bare symbols that look like spot pairs, e.g. BTCUSDT.
+// Supports reports whether a bare symbol is a Binance spot pair. Once Warm has
+// loaded the real list this is exact; before that, or if the load failed, it
+// falls back to the quote-asset suffix heuristic.
 func (b *Binance) Supports(symbol string) bool {
 	s := strings.ToUpper(symbol)
 	if strings.ContainsAny(s, "=-^./") {
 		return false
+	}
+	b.mu.RLock()
+	pairs := b.pairs
+	b.mu.RUnlock()
+	if pairs != nil {
+		return pairs[s]
 	}
 	for _, q := range quoteAssets {
 		if len(s) > len(q) && strings.HasSuffix(s, q) {
@@ -55,7 +117,7 @@ var binanceInterval = map[Interval]string{
 func (b *Binance) Candles(ctx context.Context, symbol string, interval Interval, start, end time.Time) ([]Candle, error) {
 	native, ok := binanceInterval[interval]
 	if !ok {
-		return nil, fmt.Errorf("interval %q not supported", interval)
+		return nil, fmt.Errorf("%q periyodu desteklenmiyor", interval)
 	}
 	var out []Candle
 	cursor := start

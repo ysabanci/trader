@@ -89,29 +89,6 @@ func rsiFrom(gain, loss float64) float64 {
 	return 100 - 100/(1+gain/loss)
 }
 
-// ATR returns Wilder's average true range over period bars.
-func ATR(high, low, close []float64, period int) []float64 {
-	n := min(len(high), min(len(low), len(close)))
-	out := fill(n)
-	if period <= 0 || n <= period {
-		return out
-	}
-	tr := make([]float64, n)
-	tr[0] = high[0] - low[0]
-	for i := 1; i < n; i++ {
-		tr[i] = max(high[i]-low[i], max(math.Abs(high[i]-close[i-1]), math.Abs(low[i]-close[i-1])))
-	}
-	var sum float64
-	for i := 1; i <= period; i++ {
-		sum += tr[i]
-	}
-	out[period] = sum / float64(period)
-	for i := period + 1; i < n; i++ {
-		out[i] = (out[i-1]*float64(period-1) + tr[i]) / float64(period)
-	}
-	return out
-}
-
 // Highest returns the rolling maximum of the previous period bars, excluding the
 // current one, so a breakout test never compares a bar against itself.
 func Highest(xs []float64, period int) []float64 {

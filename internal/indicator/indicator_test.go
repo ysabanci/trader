@@ -95,22 +95,11 @@ func TestStdev(t *testing.T) {
 	approx(t, got[7], 2, 1e-9, "population stdev")
 }
 
-func TestATR(t *testing.T) {
-	h := []float64{10, 11, 12, 13, 14, 15}
-	l := []float64{9, 10, 11, 12, 13, 14}
-	c := []float64{9.5, 10.5, 11.5, 12.5, 13.5, 14.5}
-	got := ATR(h, l, c, 3)
-	// Each bar's true range is 1.5 (high - previous close), so ATR settles there.
-	approx(t, got[3], 1.5, 1e-9, "ATR[3]")
-	approx(t, got[5], 1.5, 1e-9, "ATR[5]")
-}
-
 func TestAllReturnFullLengthSlices(t *testing.T) {
 	xs := []float64{1, 2, 3, 4, 5, 6, 7, 8}
 	for name, got := range map[string][]float64{
 		"SMA": SMA(xs, 3), "EMA": EMA(xs, 3), "RSI": RSI(xs, 3),
 		"Highest": Highest(xs, 3), "Lowest": Lowest(xs, 3), "Stdev": Stdev(xs, 3),
-		"ATR": ATR(xs, xs, xs, 3),
 	} {
 		if len(got) != len(xs) {
 			t.Errorf("%s returned %d values for %d inputs", name, len(got), len(xs))

@@ -324,7 +324,7 @@ $$(".tab").forEach((tab) => tab.addEventListener("click", () => {
   $$(".tab").forEach((t) => t.setAttribute("aria-selected", String(t === tab)));
   $("#view-backtest").hidden = tab.dataset.view !== "backtest";
   $("#view-portfolio").hidden = tab.dataset.view !== "portfolio";
-  if (tab.dataset.view === "portfolio") loadPortfolio();
+  if (tab.dataset.view === "portfolio") loadPortfolio().catch(showPortfolioError);
   charts.forEach((c) => c.draw());
 }));
 
@@ -361,15 +361,42 @@ async function loadMeta() {
   $("#symbol-list").replaceChildren(...state.meta.examples.map((e) =>
     el("option", { value: e.symbol, label: e.label })));
 
-  const ivSel = $("#bt-interval");
-  ivSel.replaceChildren(...state.meta.intervals.map((i) => el("option", { value: i, text: i })));
-  ivSel.value = "1d";
+  setIntervals(state.meta.intervals, "1d");
+  $("#bt-symbol").addEventListener("change", syncIntervals);
+  syncIntervals();
 
   const stSel = $("#bt-strategy");
   stSel.replaceChildren(...state.meta.strategies.map((s) => el("option", { value: s.key, text: s.label })));
   stSel.value = "sma_cross";
   stSel.addEventListener("change", renderParams);
   renderParams();
+}
+
+// setIntervals rebuilds the bar-size menu, keeping the current choice when the
+// new provider still offers it.
+function setIntervals(list, fallback) {
+  const sel = $("#bt-interval");
+  const wanted = sel.value || fallback;
+  sel.replaceChildren(...list.map((i) => el("option", { value: i, text: i })));
+  sel.value = list.includes(wanted) ? wanted : (list.includes(fallback) ? fallback : list[0]);
+}
+
+// syncIntervals asks the server which provider owns the typed symbol and offers
+// only the bar sizes that provider actually serves — Yahoo has no 4h bar, and
+// letting the menu offer one only produces a failed request.
+async function syncIntervals() {
+  const symbol = $("#bt-symbol").value.trim();
+  const hint = $("#bt-symbol-hint");
+  if (!symbol) return;
+  try {
+    const info = await api(`/api/resolve?symbol=${encodeURIComponent(symbol)}`);
+    setIntervals(info.intervals, "1d");
+    hint.textContent = `${info.symbol} · sağlayıcı: ${info.provider}`;
+  } catch {
+    // Half-typed symbols fail constantly; keep the full list and stay quiet.
+    setIntervals(state.meta.intervals, "1d");
+    hint.textContent = "Kripto doğrudan (BTCUSDT), diğerleri yahoo: önekiyle";
+  }
 }
 
 function currentStrategy() {
@@ -490,7 +517,8 @@ function renderMetrics(m, res) {
     stat("Toplam getiri", pct(m.totalReturnPct), `al-tut ${pct(m.buyHoldPct)}`, signClass(m.totalReturnPct)),
     stat("Son sermaye", money(m.finalEquity), `başlangıç ${money(res.config.initialCash)}`),
     stat("Yıllık (CAGR)", pct(m.cagrPct), null, signClass(m.cagrPct)),
-    stat("Maks. düşüş", `-${money(m.maxDrawdownPct)}%`, "zirveden dip", m.maxDrawdownPct > 0 ? "neg" : ""),
+    stat("Maks. düşüş", `${m.maxDrawdownPct > 0 ? "-" : ""}${money(m.maxDrawdownPct)}%`, "zirveden dip",
+      m.maxDrawdownPct > 0 ? "neg" : ""),
     stat("Sharpe", money(m.sharpe), `Sortino ${money(m.sortino)}`),
     stat("Yıllık oynaklık", `${money(m.volatilityPct)}%`, `piyasada %${num1(m.exposurePct)} süre`),
     stat("İşlem", num0.format(m.trades), `kazanan %${num1(m.winRatePct)}`),
@@ -506,6 +534,12 @@ function renderPriceChart(res) {
   const MAX = 260;
   const offset = Math.max(0, res.candles.length - MAX);
   const candles = res.candles.slice(offset);
+  // Trade markers outside this window are not drawn, so the caption has to say
+  // the chart is a tail view rather than the whole run.
+  $("#px-caption").textContent = offset > 0
+    ? `Son ${candles.length} bar gösteriliyor (toplam ${res.candles.length}); bu pencerenin dışındaki işlem işaretleri görünmez. `
+      + "Yükselen ve düşen barlar renkle ve gövde yönüyle ayrılır."
+    : "Yükselen ve düşen barlar renkle ve gövde yönüyle ayrılır; üçgenler alım/satım anlarıdır.";
   const byTime = new Map(candles.map((c, i) => [new Date(c.time).getTime(), i]));
 
   const markers = [];
@@ -583,6 +617,12 @@ $("#pf-form").addEventListener("submit", async (e) => {
     status.textContent = err.message;
   }
 });
+
+function showPortfolioError(err) {
+  const status = $("#pf-status");
+  status.className = "status error";
+  status.textContent = `Portföy yüklenemedi: ${err.message}`;
+}
 
 async function loadPortfolio() {
   const [summary, ledger] = await Promise.all([api("/api/portfolio"), api("/api/trades")]);
@@ -683,8 +723,12 @@ function renderLedger(rows) {
         const b = el("button", { class: "link", text: "sil" });
         b.addEventListener("click", async () => {
           if (!confirm(`${t.symbol} işlemi silinsin mi?`)) return;
-          await api(`/api/trades/${t.id}`, { method: "DELETE" });
-          await loadPortfolio();
+          try {
+            await api(`/api/trades/${t.id}`, { method: "DELETE" });
+            await loadPortfolio();
+          } catch (err) {
+            showPortfolioError(err);
+          }
         });
         return b;
       },

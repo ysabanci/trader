@@ -29,6 +29,12 @@ func (y *Yahoo) Name() string { return "yahoo" }
 // Supports claims every symbol: Yahoo is the registry's fallback provider.
 func (y *Yahoo) Supports(string) bool { return true }
 
+// Intervals lists the bar sizes Yahoo serves. It has no 4-hour bar, which is
+// why the panel asks per symbol rather than offering one global list.
+func (y *Yahoo) Intervals() []Interval {
+	return []Interval{Min1, Min5, Min15, Min30, Hour1, Day1, Week1}
+}
+
 var yahooInterval = map[Interval]string{
 	Min1: "1m", Min5: "5m", Min15: "15m", Min30: "30m",
 	Hour1: "60m", Day1: "1d", Week1: "1wk",
@@ -70,7 +76,7 @@ type yahooResponse struct {
 func (y *Yahoo) Candles(ctx context.Context, symbol string, interval Interval, start, end time.Time) ([]Candle, error) {
 	native, ok := yahooInterval[interval]
 	if !ok {
-		return nil, fmt.Errorf("interval %q not supported (Yahoo has no %s bars)", interval, interval)
+		return nil, fmt.Errorf("Yahoo %q periyodunu sunmuyor", interval)
 	}
 	if end.IsZero() {
 		end = time.Now().UTC()

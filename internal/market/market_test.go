@@ -1,0 +1,319 @@
+package market
+
+import (
+	"context"
+	"net/http"
+	"net/http/httptest"
+	"strconv"
+	"testing"
+	"time"
+)
+
+var base = time.Date(2024, 5, 1, 0, 0, 0, 0, time.UTC)
+
+func dayAt(days int) time.Time { return base.AddDate(0, 0, days) }
+
+func bar(t time.Time, close float64) Candle {
+	return Candle{Time: t, Open: close, High: close, Low: close, Close: close, Volume: 1}
+}
+
+/* ── Clean ──────────────────────────────────────────────────────────── */
+
+func TestCleanSortsAndDeduplicates(t *testing.T) {
+	got := Clean([]Candle{bar(dayAt(3), 3), bar(dayAt(1), 1), bar(dayAt(3), 9), bar(dayAt(2), 2)}, dayAt(0), dayAt(5))
+	if len(got) != 3 {
+		t.Fatalf("want 3 unique bars, got %d", len(got))
+	}
+	for i := 1; i < len(got); i++ {
+		if !got[i-1].Time.Before(got[i].Time) {
+			t.Fatalf("bars must be ascending, got %v", got)
+		}
+	}
+}
+
+func TestCleanTrimsToHalfOpenWindow(t *testing.T) {
+	got := Clean([]Candle{bar(dayAt(0), 1), bar(dayAt(1), 2), bar(dayAt(2), 3)}, dayAt(1), dayAt(2))
+	if len(got) != 1 || !got[0].Time.Equal(dayAt(1)) {
+		t.Fatalf("[1,2) must keep only bar 1, got %v", got)
+	}
+}
+
+func TestCleanDropsNonPositiveCloses(t *testing.T) {
+	got := Clean([]Candle{bar(dayAt(1), 0), bar(dayAt(2), -1), bar(dayAt(3), 5)}, dayAt(0), dayAt(5))
+	if len(got) != 1 {
+		t.Fatalf("want only the valid bar, got %v", got)
+	}
+}
+
+/* ── intervals ──────────────────────────────────────────────────────── */
+
+func TestIntervalValidity(t *testing.T) {
+	if !Day1.Valid() || Interval("13x").Valid() {
+		t.Fatal("interval validity is wrong")
+	}
+	if Day1.Duration() != 24*time.Hour {
+		t.Fatalf("1d must be 24h, got %v", Day1.Duration())
+	}
+}
+
+func TestIntervalsAreOrderedShortestFirst(t *testing.T) {
+	ivs := Intervals()
+	for i := 1; i < len(ivs); i++ {
+		if ivs[i-1].Duration() >= ivs[i].Duration() {
+			t.Fatalf("intervals must be ascending, got %v", ivs)
+		}
+	}
+}
+
+/* ── routing ────────────────────────────────────────────────────────── */
+
+type stub struct {
+	name    string
+	claims  map[string]bool
+	catches bool // claims everything
+}
+
+func (s *stub) Name() string { return s.name }
+func (s *stub) Supports(sym string) bool {
+	return s.catches || s.claims[sym]
+}
+func (s *stub) Intervals() []Interval { return []Interval{Day1} }
+func (s *stub) Candles(context.Context, string, Interval, time.Time, time.Time) ([]Candle, error) {
+	return nil, nil
+}
+
+func testRegistry() *Registry {
+	return NewRegistryWith(
+		&stub{name: "first", claims: map[string]bool{"MINE": true}},
+		&stub{name: "last", catches: true},
+	)
+}
+
+func TestResolveExplicitPrefix(t *testing.T) {
+	p, sym, err := testRegistry().Resolve("last:ANYTHING")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if p.Name() != "last" || sym != "ANYTHING" {
+		t.Fatalf("got %s:%s", p.Name(), sym)
+	}
+}
+
+func TestResolveBarePrefersTheClaimingProvider(t *testing.T) {
+	p, _, err := testRegistry().Resolve("MINE")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if p.Name() != "first" {
+		t.Fatalf("want first, got %s", p.Name())
+	}
+}
+
+func TestResolveBareFallsThroughToTheCatchAll(t *testing.T) {
+	p, _, err := testRegistry().Resolve("SOMETHINGELSE")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if p.Name() != "last" {
+		t.Fatalf("want last, got %s", p.Name())
+	}
+}
+
+func TestResolveRejectsUnknownProviderAndEmpty(t *testing.T) {
+	r := testRegistry()
+	if _, _, err := r.Resolve("nope:X"); err == nil {
+		t.Fatal("an unknown provider must be rejected")
+	}
+	if _, _, err := r.Resolve("   "); err == nil {
+		t.Fatal("an empty symbol must be rejected")
+	}
+}
+
+/* ── Binance ────────────────────────────────────────────────────────── */
+
+const klinePage = `[[1714521600000,"1.0","2.0","0.5","1.5","10",0,"0",0,"0","0","0"]]`
+
+func TestBinanceParsesKlines(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Query().Get("symbol") != "BTCUSDT" {
+			t.Errorf("symbol not forwarded: %s", r.URL.RawQuery)
+		}
+		w.Write([]byte(klinePage))
+	}))
+	defer srv.Close()
+
+	b := NewBinance(srv.Client())
+	b.base = srv.URL
+	got, err := b.Candles(context.Background(), "btcusdt", Day1, dayAt(0), dayAt(5))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(got) != 1 {
+		t.Fatalf("want 1 bar, got %d", len(got))
+	}
+	c := got[0]
+	if c.Open != 1 || c.High != 2 || c.Low != 0.5 || c.Close != 1.5 || c.Volume != 10 {
+		t.Fatalf("OHLCV parsed wrong: %+v", c)
+	}
+}
+
+func TestBinanceSurfacesHTTPErrors(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.WriteHeader(http.StatusBadRequest)
+		w.Write([]byte(`{"code":-1121,"msg":"Invalid symbol."}`))
+	}))
+	defer srv.Close()
+
+	b := NewBinance(srv.Client())
+	b.base = srv.URL
+	if _, err := b.Candles(context.Background(), "NOPE", Day1, dayAt(0), dayAt(1)); err == nil {
+		t.Fatal("an HTTP 400 must become an error")
+	}
+}
+
+func TestBinanceRejectsUnknownInterval(t *testing.T) {
+	b := NewBinance(http.DefaultClient)
+	if _, err := b.Candles(context.Background(), "BTCUSDT", "13x", dayAt(0), dayAt(1)); err == nil {
+		t.Fatal("an unsupported interval must be rejected")
+	}
+}
+
+// Before the real symbol list is loaded, routing is a suffix guess and USDTRY
+// looks like a Binance pair. It is not; Warm is what makes the difference.
+func TestBinanceWarmReplacesTheSuffixGuess(t *testing.T) {
+	b := NewBinance(http.DefaultClient)
+	if !b.Supports("USDTRY") {
+		t.Fatal("the fallback heuristic is expected to claim USDTRY")
+	}
+
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.Write([]byte(`{"symbols":[{"symbol":"BTCUSDT","status":"TRADING"},
+		                            {"symbol":"OLDCOIN","status":"BREAK"}]}`))
+	}))
+	defer srv.Close()
+	b.hc = srv.Client()
+	b.base = srv.URL
+
+	if err := b.Warm(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	if b.Supports("USDTRY") {
+		t.Fatal("after warming, USDTRY must not be routed to Binance")
+	}
+	if !b.Supports("btcusdt") {
+		t.Fatal("a real pair must still be claimed, case-insensitively")
+	}
+	if b.Supports("OLDCOIN") {
+		t.Fatal("a non-trading symbol must not be claimed")
+	}
+}
+
+func TestBinanceWarmFailureKeepsTheHeuristic(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.WriteHeader(http.StatusInternalServerError)
+	}))
+	defer srv.Close()
+
+	b := NewBinance(srv.Client())
+	b.base = srv.URL
+	if err := b.Warm(context.Background()); err == nil {
+		t.Fatal("a failed warm must report an error")
+	}
+	if !b.Supports("BTCUSDT") {
+		t.Fatal("routing must keep working after a failed warm")
+	}
+}
+
+func TestBinanceNeverClaimsYahooStyleSymbols(t *testing.T) {
+	b := NewBinance(http.DefaultClient)
+	for _, sym := range []string{"EURUSD=X", "GC=F", "^GSPC", "BRK.B"} {
+		if b.Supports(sym) {
+			t.Fatalf("%q must not route to Binance", sym)
+		}
+	}
+}
+
+/* ── Yahoo ──────────────────────────────────────────────────────────── */
+
+const yahooChart = `{"chart":{"result":[{"timestamp":[1714521600,1714608000,1714694400],
+ "indicators":{"quote":[{"open":[1,null,3],"high":[2,null,4],"low":[0.5,null,2.5],
+ "close":[1.5,null,3.5],"volume":[10,null,30]}]}}],"error":null}}`
+
+func TestYahooParsesChartAndSkipsNullBars(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Header.Get("User-Agent") == "" {
+			t.Error("Yahoo answers 429 without a User-Agent; it must be sent")
+		}
+		w.Write([]byte(yahooChart))
+	}))
+	defer srv.Close()
+
+	y := NewYahoo(srv.Client())
+	y.base = srv.URL
+	got, err := y.Candles(context.Background(), "EURUSD=X", Day1, dayAt(0), dayAt(10))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(got) != 2 {
+		t.Fatalf("the null-padded bar must be skipped: want 2, got %d", len(got))
+	}
+}
+
+func TestYahooSurfacesChartErrors(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.Write([]byte(`{"chart":{"result":null,"error":{"code":"Not Found","description":"No data found"}}}`))
+	}))
+	defer srv.Close()
+
+	y := NewYahoo(srv.Client())
+	y.base = srv.URL
+	if _, err := y.Candles(context.Background(), "ZZZZ", Day1, dayAt(0), dayAt(1)); err == nil {
+		t.Fatal("a chart error must surface")
+	}
+}
+
+func TestYahooHasNoFourHourBar(t *testing.T) {
+	y := NewYahoo(http.DefaultClient)
+	for _, iv := range y.Intervals() {
+		if iv == Hour4 {
+			t.Fatal("Yahoo must not advertise a 4h bar")
+		}
+	}
+	if _, err := y.Candles(context.Background(), "EURUSD=X", Hour4, dayAt(0), dayAt(1)); err == nil {
+		t.Fatal("asking for 4h must fail rather than return something else")
+	}
+}
+
+func TestYahooClampsIntradayHistory(t *testing.T) {
+	var gotPeriod1 string
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		gotPeriod1 = r.URL.Query().Get("period1")
+		w.Write([]byte(`{"chart":{"result":[],"error":null}}`))
+	}))
+	defer srv.Close()
+
+	y := NewYahoo(srv.Client())
+	y.base = srv.URL
+	end := time.Now().UTC()
+	// One-minute bars only reach back about a week.
+	if _, err := y.Candles(context.Background(), "EURUSD=X", Min1, end.AddDate(-2, 0, 0), end); err != nil {
+		t.Fatal(err)
+	}
+	secs, err := strconv.ParseInt(gotPeriod1, 10, 64)
+	if err != nil {
+		t.Fatalf("period1 not numeric: %q", gotPeriod1)
+	}
+	if got := end.Sub(time.Unix(secs, 0)); got > 8*24*time.Hour {
+		t.Fatalf("1m history must be clamped to about a week, asked for %v", got)
+	}
+}
+
+func TestProvidersAdvertiseOnlyKnownIntervals(t *testing.T) {
+	for _, p := range NewRegistry().Providers() {
+		for _, iv := range p.Intervals() {
+			if !iv.Valid() {
+				t.Fatalf("%s advertises unknown interval %q", p.Name(), iv)
+			}
+		}
+	}
+}

@@ -4,6 +4,7 @@ package market
 import (
 	"context"
 	"fmt"
+	"log"
 	"net/http"
 	"sort"
 	"strings"
@@ -77,6 +78,8 @@ type Provider interface {
 	Name() string
 	// Supports reports whether a bare (unprefixed) symbol belongs to this provider.
 	Supports(symbol string) bool
+	// Intervals lists the bar sizes this provider can serve, shortest first.
+	Intervals() []Interval
 	// Candles returns bars in [start, end), ascending by time.
 	Candles(ctx context.Context, symbol string, interval Interval, start, end time.Time) ([]Candle, error)
 }
@@ -92,6 +95,25 @@ func NewRegistry() *Registry {
 	return &Registry{providers: []Provider{NewBinance(hc), NewYahoo(hc)}}
 }
 
+// NewRegistryWith builds a registry over an explicit provider list, in routing
+// order. The last provider should claim every symbol, or bare references can
+// fail to resolve.
+func NewRegistryWith(providers ...Provider) *Registry {
+	return &Registry{providers: providers}
+}
+
+// Warm lets providers load whatever they need to route symbols accurately.
+// Failures are not fatal; a provider that cannot warm up falls back to guessing.
+func (r *Registry) Warm(ctx context.Context) {
+	for _, p := range r.providers {
+		if w, ok := p.(interface{ Warm(context.Context) error }); ok {
+			if err := w.Warm(ctx); err != nil {
+				log.Printf("market: %s sembol listesi yüklenemedi, sezgisel eşleme kullanılacak: %v", p.Name(), err)
+			}
+		}
+	}
+}
+
 // Providers returns the registered providers in routing order.
 func (r *Registry) Providers() []Provider { return r.providers }
 
@@ -102,7 +124,7 @@ func (r *Registry) Providers() []Provider { return r.providers }
 func (r *Registry) Resolve(ref string) (Provider, string, error) {
 	ref = strings.TrimSpace(ref)
 	if ref == "" {
-		return nil, "", fmt.Errorf("empty symbol")
+		return nil, "", fmt.Errorf("sembol boş")
 	}
 	if name, sym, ok := strings.Cut(ref, ":"); ok {
 		for _, p := range r.providers {
@@ -110,53 +132,20 @@ func (r *Registry) Resolve(ref string) (Provider, string, error) {
 				return p, sym, nil
 			}
 		}
-		return nil, "", fmt.Errorf("unknown provider %q", name)
+		return nil, "", fmt.Errorf("bilinmeyen sağlayıcı %q", name)
 	}
 	for _, p := range r.providers {
 		if p.Supports(ref) {
 			return p, ref, nil
 		}
 	}
-	return nil, "", fmt.Errorf("no provider for symbol %q", ref)
+	return nil, "", fmt.Errorf("%q için sağlayıcı bulunamadı", ref)
 }
 
-// Candles fetches bars for a symbol reference in [start, end).
-func (r *Registry) Candles(ctx context.Context, ref string, interval Interval, start, end time.Time) ([]Candle, error) {
-	p, sym, err := r.Resolve(ref)
-	if err != nil {
-		return nil, err
-	}
-	if !interval.Valid() {
-		return nil, fmt.Errorf("unsupported interval %q", interval)
-	}
-	cs, err := p.Candles(ctx, sym, interval, start, end)
-	if err != nil {
-		return nil, fmt.Errorf("%s: %w", p.Name(), err)
-	}
-	return clean(cs, start, end), nil
-}
-
-// LastPrice returns the most recent close for a symbol reference.
-func (r *Registry) LastPrice(ctx context.Context, ref string) (float64, time.Time, error) {
-	end := time.Now().UTC()
-	cs, err := r.Candles(ctx, ref, Min15, end.Add(-7*24*time.Hour), end)
-	if err != nil || len(cs) == 0 {
-		// Thinly traded or closed markets may have no recent intraday bars.
-		cs, err = r.Candles(ctx, ref, Day1, end.Add(-30*24*time.Hour), end)
-		if err != nil {
-			return 0, time.Time{}, err
-		}
-	}
-	if len(cs) == 0 {
-		return 0, time.Time{}, fmt.Errorf("no price data for %q", ref)
-	}
-	last := cs[len(cs)-1]
-	return last.Close, last.Time, nil
-}
-
-// clean sorts candles, drops out-of-range bars, and removes duplicate timestamps
-// that pagination overlap can introduce.
-func clean(cs []Candle, start, end time.Time) []Candle {
+// Clean sorts candles, drops out-of-range bars, and removes duplicate timestamps
+// that pagination overlap can introduce. Callers apply it to whatever a provider
+// returns before storing it.
+func Clean(cs []Candle, start, end time.Time) []Candle {
 	sort.Slice(cs, func(a, b int) bool { return cs[a].Time.Before(cs[b].Time) })
 	out := cs[:0]
 	var prev time.Time

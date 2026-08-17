@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"io/fs"
 	"log"
+	"net"
 	"net/http"
 	"strconv"
 	"strings"
@@ -25,12 +26,27 @@ type Server struct {
 	feed  *feed.Feed
 	store *store.Store
 	web   fs.FS
+	host  string // hostname part of the listen address, for the Host guard
 }
 
-// New returns a server serving the panel from webFS.
-func New(f *feed.Feed, st *store.Store, webFS fs.FS) *Server {
-	return &Server{feed: f, store: st, web: webFS}
+// New returns a server serving the panel from webFS. addr is the listen address,
+// used to decide which Host headers are legitimate.
+func New(f *feed.Feed, st *store.Store, webFS fs.FS, addr string) *Server {
+	host, _, err := net.SplitHostPort(addr)
+	if err != nil {
+		host = addr
+	}
+	return &Server{feed: f, store: st, web: webFS, host: host}
 }
+
+// handlerTimeout bounds a single request's work. Unlike the server's
+// WriteTimeout it cancels the request context, so an abandoned request actually
+// stops downloading instead of burning CPU and provider quota to no one.
+const handlerTimeout = 90 * time.Second
+
+// maxBars caps how much history one request may ask for. Without it a single
+// tab could ask for years of 1-minute bars and pin hundreds of megabytes.
+const maxBars = 200_000
 
 // Handler builds the router.
 func (s *Server) Handler() http.Handler {
@@ -44,8 +60,30 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("POST /api/trades", s.addTrade)
 	mux.HandleFunc("DELETE /api/trades/{id}", s.deleteTrade)
 	mux.HandleFunc("GET /api/portfolio", s.portfolio)
+	mux.HandleFunc("GET /api/resolve", s.resolve)
 	mux.Handle("/", http.FileServer(http.FS(s.web)))
-	return logging(mux)
+	return logging(s.guardHost(mux))
+}
+
+// guardHost rejects requests whose Host header is not one this server answers
+// for. A browser pointed at an attacker-controlled name that resolves to
+// 127.0.0.1 would otherwise reach the local ledger; there is no auth to stop it.
+func (s *Server) guardHost(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		host := r.Host
+		if h, _, err := net.SplitHostPort(host); err == nil {
+			host = h
+		}
+		switch strings.ToLower(host) {
+		case "localhost", "127.0.0.1", "::1", "[::1]", "":
+		default:
+			if !strings.EqualFold(host, s.host) {
+				writeErr(w, http.StatusForbidden, fmt.Errorf("beklenmeyen Host başlığı %q", host))
+				return
+			}
+		}
+		next.ServeHTTP(w, r)
+	})
 }
 
 func logging(next http.Handler) http.Handler {
@@ -88,9 +126,17 @@ func (s *Server) meta(w http.ResponseWriter, r *http.Request) {
 	for i, iv := range ivs {
 		names[i] = string(iv)
 	}
-	provs := []string{}
+	type providerMeta struct {
+		Name      string   `json:"name"`
+		Intervals []string `json:"intervals"`
+	}
+	provs := []providerMeta{}
 	for _, p := range s.feed.Reg.Providers() {
-		provs = append(provs, p.Name())
+		pm := providerMeta{Name: p.Name()}
+		for _, iv := range p.Intervals() {
+			pm.Intervals = append(pm.Intervals, string(iv))
+		}
+		provs = append(provs, pm)
 	}
 	writeJSON(w, http.StatusOK, map[string]any{
 		"intervals":  names,
@@ -138,9 +184,31 @@ func window(q map[string][]string, defaultDays int) (time.Time, time.Time, error
 		if err != nil || n <= 0 {
 			return time.Time{}, time.Time{}, fmt.Errorf("days: pozitif tam sayı olmalı")
 		}
+		if n > maxDays {
+			return time.Time{}, time.Time{}, fmt.Errorf("days en fazla %d olabilir (istenen %d)", maxDays, n)
+		}
 		days = n
 	}
 	return end.AddDate(0, 0, -days), end, nil
+}
+
+// maxDays bounds the requested history. Beyond this the start time runs off
+// into negative timestamps and providers answer with raw parameter errors.
+const maxDays = 7300 // 20 years
+
+// checkWindow rejects a request whose bar count would be unreasonable. The
+// window is refused outright rather than quietly trimmed: silently returning a
+// shorter series than asked for is how wrong numbers reach the screen.
+func checkWindow(iv market.Interval, start, end time.Time) error {
+	d := iv.Duration()
+	if d <= 0 {
+		return nil
+	}
+	if bars := end.Sub(start) / d; bars > maxBars {
+		return fmt.Errorf("aralık çok geniş: %s periyodunda ~%d bar isteniyor, üst sınır %d — daha kısa aralık veya daha büyük periyot seçin",
+			iv, bars, maxBars)
+	}
+	return nil
 }
 
 func parseTime(v string) (time.Time, error) {
@@ -165,7 +233,13 @@ func (s *Server) candles(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, http.StatusBadRequest, err)
 		return
 	}
-	cs, err := s.feed.Candles(r.Context(), symbol, iv, start, end)
+	if err := checkWindow(iv, start, end); err != nil {
+		writeErr(w, http.StatusBadRequest, err)
+		return
+	}
+	ctx, cancel := context.WithTimeout(r.Context(), handlerTimeout)
+	defer cancel()
+	cs, err := s.feed.Candles(ctx, symbol, iv, start, end)
 	if err != nil {
 		writeErr(w, http.StatusBadGateway, err)
 		return
@@ -180,7 +254,9 @@ func (s *Server) quote(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, http.StatusBadRequest, errors.New("symbol gerekli"))
 		return
 	}
-	price, ts, err := s.feed.LastPrice(r.Context(), symbol)
+	ctx, cancel := context.WithTimeout(r.Context(), handlerTimeout)
+	defer cancel()
+	price, ts, err := s.feed.LastPrice(ctx, symbol)
 	if err != nil {
 		writeErr(w, http.StatusBadGateway, err)
 		return
@@ -231,8 +307,14 @@ func (s *Server) backtest(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, http.StatusBadRequest, err)
 		return
 	}
+	if err := checkWindow(req.Interval, start, end); err != nil {
+		writeErr(w, http.StatusBadRequest, err)
+		return
+	}
+	ctx, cancel := context.WithTimeout(r.Context(), handlerTimeout)
+	defer cancel()
 
-	cs, err := s.feed.Candles(r.Context(), req.Symbol, req.Interval, start, end)
+	cs, err := s.feed.Candles(ctx, req.Symbol, req.Interval, start, end)
 	if err != nil {
 		writeErr(w, http.StatusBadGateway, err)
 		return
@@ -253,6 +335,31 @@ func (s *Server) backtest(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, http.StatusOK, res)
+}
+
+// resolve tells the panel which provider a symbol belongs to and which bar
+// sizes that provider actually serves, so the interval menu cannot offer a
+// combination that is guaranteed to fail.
+func (s *Server) resolve(w http.ResponseWriter, r *http.Request) {
+	symbol := r.URL.Query().Get("symbol")
+	if symbol == "" {
+		writeErr(w, http.StatusBadRequest, errors.New("symbol gerekli"))
+		return
+	}
+	p, sym, err := s.feed.Reg.Resolve(symbol)
+	if err != nil {
+		writeErr(w, http.StatusBadRequest, err)
+		return
+	}
+	ivs := []string{}
+	for _, iv := range p.Intervals() {
+		ivs = append(ivs, string(iv))
+	}
+	writeJSON(w, http.StatusOK, map[string]any{
+		"symbol":    p.Name() + ":" + sym,
+		"provider":  p.Name(),
+		"intervals": ivs,
+	})
 }
 
 func (s *Server) listTrades(w http.ResponseWriter, r *http.Request) {
@@ -334,7 +441,9 @@ func (s *Server) portfolio(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, http.StatusInternalServerError, err)
 		return
 	}
-	writeJSON(w, http.StatusOK, portfolio.Build(trades, s.quotes(r.Context(), trades)))
+	ctx, cancel := context.WithTimeout(r.Context(), handlerTimeout)
+	defer cancel()
+	writeJSON(w, http.StatusOK, portfolio.Build(trades, s.quotes(ctx, trades)))
 }
 
 // quotes fetches the latest price for every symbol in the ledger, in parallel.
@@ -349,8 +458,13 @@ func (s *Server) quotes(ctx context.Context, trades []store.Trade) map[string]po
 		ok     bool
 	}
 	ch := make(chan result, len(symbols))
+	// A crowded ledger firing one request per symbol at once earns a 429 from
+	// the provider; a small window keeps it polite and still fast.
+	sem := make(chan struct{}, 4)
 	for sym := range symbols {
 		go func(sym string) {
+			sem <- struct{}{}
+			defer func() { <-sem }()
 			price, ts, err := s.feed.LastPrice(ctx, sym)
 			ch <- result{sym, portfolio.Quote{Price: price, Time: ts}, err == nil}
 		}(sym)

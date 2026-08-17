@@ -40,23 +40,26 @@ func (f *Feed) lock(key string) *sync.Mutex {
 	return m.(*sync.Mutex)
 }
 
-// Candles returns bars for ref in [start, end). Cached bars are reused and only
-// the uncovered head and the still-moving tail are downloaded. If the network
-// call fails but the cache holds data, the cached data is returned instead of
-// an error, so the app keeps working offline.
+// Candles returns bars for ref in [start, end).
+//
+// Only windows that have never been downloaded are fetched; the cache records
+// what it asked for, not merely the oldest and newest bar it holds, so a hole in
+// the middle of a series is detected and refilled instead of silently persisting.
+// If a download fails but the cache already holds bars for the window, those are
+// returned rather than an error, so the app keeps working offline.
 func (f *Feed) Candles(ctx context.Context, ref string, iv market.Interval, start, end time.Time) ([]market.Candle, error) {
 	p, sym, err := f.Reg.Resolve(ref)
 	if err != nil {
 		return nil, err
 	}
 	if !iv.Valid() {
-		return nil, fmt.Errorf("unsupported interval %q", iv)
+		return nil, fmt.Errorf("desteklenmeyen periyot %q", iv)
 	}
 	if end.IsZero() {
 		end = time.Now().UTC()
 	}
 	if !start.Before(end) {
-		return nil, fmt.Errorf("start must be before end")
+		return nil, fmt.Errorf("başlangıç bitişten önce olmalı")
 	}
 
 	key := p.Name() + ":" + sym + ":" + string(iv)
@@ -64,35 +67,48 @@ func (f *Feed) Candles(ctx context.Context, ref string, iv market.Interval, star
 	mu.Lock()
 	defer mu.Unlock()
 
-	first, last, cached, err := f.Store.CandleRange(p.Name(), sym, iv)
+	missing, err := f.Store.Missing(p.Name(), sym, iv, start, end)
 	if err != nil {
 		return nil, err
 	}
+	// The bar in progress is never marked covered, so the newest window is
+	// always refreshed rather than frozen half-formed.
+	settled := end.Truncate(iv.Duration())
 
-	fetchFrom := start
-	if cached && !first.After(start) {
-		// The head is covered; refresh only from the last stored bar, which may
-		// still have been forming when it was written.
-		fetchFrom = last
-	}
-	if fetchFrom.Before(end) {
-		fresh, ferr := p.Candles(ctx, sym, iv, fetchFrom, end)
+	var failed error
+	for _, gap := range missing {
+		fresh, ferr := p.Candles(ctx, sym, iv, gap.Start, gap.End)
 		if ferr != nil {
-			if !cached {
-				return nil, fmt.Errorf("%s: %w", p.Name(), ferr)
+			failed = ferr
+			break
+		}
+		if err := f.Store.PutCandles(p.Name(), sym, iv, market.Clean(fresh, gap.Start, gap.End)); err != nil {
+			return nil, fmt.Errorf("önbelleğe yazılamadı: %w", err)
+		}
+		if covEnd := minTime(gap.End, settled); covEnd.After(gap.Start) {
+			if err := f.Store.MarkCovered(p.Name(), sym, iv, gap.Start, covEnd); err != nil {
+				return nil, fmt.Errorf("önbellek aralığı yazılamadı: %w", err)
 			}
-			log.Printf("feed: %s download failed, serving cache: %v", key, ferr)
-		} else if err := f.Store.PutCandles(p.Name(), sym, iv, fresh); err != nil {
-			return nil, fmt.Errorf("cache write: %w", err)
 		}
 	}
 
-	return f.Store.GetCandles(p.Name(), sym, iv, start, end)
+	cached, err := f.Store.GetCandles(p.Name(), sym, iv, start, end)
+	if err != nil {
+		return nil, err
+	}
+	if failed != nil {
+		if len(cached) == 0 {
+			return nil, fmt.Errorf("%s: %w", p.Name(), failed)
+		}
+		log.Printf("feed: %s indirilemedi, önbellek sunuluyor: %v", key, failed)
+	}
+	return cached, nil
 }
 
 // LastPrice returns the most recent cached-or-downloaded close for ref.
 func (f *Feed) LastPrice(ctx context.Context, ref string) (float64, time.Time, error) {
 	now := time.Now().UTC()
+	var firstErr error
 	for _, w := range []struct {
 		iv   market.Interval
 		back time.Duration
@@ -101,10 +117,26 @@ func (f *Feed) LastPrice(ctx context.Context, ref string) (float64, time.Time, e
 		{market.Day1, 45 * 24 * time.Hour},
 	} {
 		cs, err := f.Candles(ctx, ref, w.iv, now.Add(-w.back), now)
-		if err == nil && len(cs) > 0 {
+		if err != nil {
+			if firstErr == nil {
+				firstErr = err
+			}
+			continue
+		}
+		if len(cs) > 0 {
 			last := cs[len(cs)-1]
 			return last.Close, last.Time, nil
 		}
 	}
-	return 0, time.Time{}, fmt.Errorf("no price data for %q", ref)
+	if firstErr != nil {
+		return 0, time.Time{}, firstErr
+	}
+	return 0, time.Time{}, fmt.Errorf("%q için fiyat verisi yok", ref)
+}
+
+func minTime(a, b time.Time) time.Time {
+	if a.Before(b) {
+		return a
+	}
+	return b
 }
