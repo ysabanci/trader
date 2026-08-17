@@ -1,0 +1,164 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Trader — Backtest &amp; Portföy</title>
+<link rel="stylesheet" href="/style.css">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'><text y='13' font-size='13'>📈</text></svg>">
+</head>
+<body>
+<header class="topbar">
+  <div class="brand"><span class="mark">◪</span> Trader</div>
+  <nav class="tabs" role="tablist">
+    <button class="tab" role="tab" data-view="backtest" aria-selected="true">Backtest</button>
+    <button class="tab" role="tab" data-view="portfolio" aria-selected="false">Portföy</button>
+  </nav>
+  <button id="theme-toggle" class="ghost" title="Tema değiştir" aria-label="Tema değiştir">◐</button>
+</header>
+
+<main>
+<!-- ────────────────────────────── BACKTEST ────────────────────────────── -->
+<section id="view-backtest" class="view">
+  <form id="bt-form" class="panel controls">
+    <div class="field">
+      <label for="bt-symbol">Sembol</label>
+      <input id="bt-symbol" name="symbol" list="symbol-list" value="BTCUSDT" autocomplete="off" required>
+      <datalist id="symbol-list"></datalist>
+      <small class="hint" id="bt-symbol-hint">Kripto doğrudan (BTCUSDT), diğerleri <code>yahoo:</code> önekiyle</small>
+    </div>
+    <div class="field">
+      <label for="bt-interval">Periyot</label>
+      <select id="bt-interval" name="interval"></select>
+    </div>
+    <div class="field">
+      <label for="bt-days">Geçmiş (gün)</label>
+      <input id="bt-days" name="days" type="number" min="2" step="1" value="730">
+    </div>
+    <div class="field wide">
+      <label for="bt-strategy">Strateji</label>
+      <select id="bt-strategy" name="strategy"></select>
+      <small class="hint" id="bt-strategy-desc"></small>
+    </div>
+    <div id="bt-params" class="params"></div>
+    <details class="field wide advanced">
+      <summary>Gelişmiş: sermaye, komisyon, kayma</summary>
+      <div class="adv-grid">
+        <div class="field">
+          <label for="bt-cash">Başlangıç sermayesi</label>
+          <!-- step="any": a step grid anchored at min would make round amounts
+               like 10000 invalid and silently block the whole form. -->
+          <input id="bt-cash" type="number" min="1" step="any" value="10000">
+        </div>
+        <div class="field">
+          <label for="bt-fee">Komisyon (bps / işlem)</label>
+          <input id="bt-fee" type="number" min="0" step="1" value="10">
+        </div>
+        <div class="field">
+          <label for="bt-slip">Kayma (bps / işlem)</label>
+          <input id="bt-slip" type="number" min="0" step="1" value="5">
+        </div>
+        <div class="field check">
+          <label><input id="bt-short" type="checkbox"> Açığa satışa izin ver</label>
+        </div>
+      </div>
+    </details>
+    <div class="actions">
+      <button type="submit" class="primary" id="bt-run">Backtest çalıştır</button>
+      <span id="bt-status" class="status" role="status" aria-live="polite"></span>
+    </div>
+  </form>
+
+  <div id="bt-results" hidden>
+    <section class="panel">
+      <div class="panel-head">
+        <h2 id="eq-title">Sermaye eğrisi</h2>
+        <div class="panel-tools">
+          <div class="legend" id="eq-legend"></div>
+          <button class="ghost small" data-table-toggle="eq">Tablo</button>
+        </div>
+      </div>
+      <figure class="chart-figure">
+        <div class="chart-wrap"><canvas id="eq-chart"></canvas><div class="tooltip" id="eq-tip" hidden></div></div>
+        <figcaption id="eq-caption" class="caption"></figcaption>
+      </figure>
+      <div class="table-view" id="eq-table" hidden></div>
+    </section>
+
+    <section class="stats panel" id="bt-metrics" aria-label="Backtest metrikleri"></section>
+
+    <section class="panel">
+      <div class="panel-head">
+        <h2>Fiyat ve işlemler</h2>
+        <div class="panel-tools"><div class="legend" id="px-legend"></div></div>
+      </div>
+      <figure class="chart-figure">
+        <div class="chart-wrap"><canvas id="px-chart"></canvas><div class="tooltip" id="px-tip" hidden></div></div>
+        <figcaption class="caption">Yükselen ve düşen barlar renkle <em>ve</em> gövde yönüyle ayrılır; üçgenler alım/satım anlarıdır.</figcaption>
+      </figure>
+    </section>
+
+    <section class="panel">
+      <div class="panel-head"><h2>İşlem listesi</h2><span class="muted" id="bt-trade-count"></span></div>
+      <div class="table-view" id="bt-trades"></div>
+    </section>
+  </div>
+</section>
+
+<!-- ────────────────────────────── PORTFÖY ────────────────────────────── -->
+<section id="view-portfolio" class="view" hidden>
+  <form id="pf-form" class="panel controls">
+    <div class="field">
+      <label for="pf-symbol">Sembol</label>
+      <input id="pf-symbol" list="symbol-list" value="BTCUSDT" autocomplete="off" required>
+    </div>
+    <div class="field">
+      <label for="pf-side">Yön</label>
+      <select id="pf-side"><option value="buy">Alım</option><option value="sell">Satım</option></select>
+    </div>
+    <div class="field"><label for="pf-qty">Miktar</label><input id="pf-qty" type="number" step="any" min="0" required></div>
+    <div class="field"><label for="pf-price">Fiyat</label><input id="pf-price" type="number" step="any" min="0" required></div>
+    <div class="field"><label for="pf-fee">Komisyon</label><input id="pf-fee" type="number" step="any" min="0" value="0"></div>
+    <div class="field"><label for="pf-time">Tarih</label><input id="pf-time" type="datetime-local"></div>
+    <div class="field wide"><label for="pf-note">Not</label><input id="pf-note" type="text" placeholder="isteğe bağlı"></div>
+    <div class="actions">
+      <button type="submit" class="primary">İşlem ekle</button>
+      <span id="pf-status" class="status" role="status" aria-live="polite"></span>
+    </div>
+  </form>
+
+  <section class="stats panel" id="pf-summary" aria-label="Portföy özeti"></section>
+  <div id="pf-warnings"></div>
+
+  <section class="panel">
+    <div class="panel-head"><h2>Açık pozisyonlar</h2></div>
+    <div class="table-view" id="pf-positions"></div>
+  </section>
+
+  <section class="panel" id="pf-alloc-panel">
+    <div class="panel-head">
+      <h2 id="alloc-title">Dağılım</h2>
+      <button class="ghost small" data-table-toggle="alloc">Tablo</button>
+    </div>
+    <figure class="chart-figure">
+      <div id="pf-alloc" class="alloc"></div>
+      <figcaption class="caption">Pozisyonların güncel piyasa değerine göre payı.</figcaption>
+    </figure>
+    <div class="table-view" id="alloc-table" hidden></div>
+  </section>
+
+  <section class="panel">
+    <div class="panel-head"><h2>Kapanmış pozisyonlar</h2></div>
+    <div class="table-view" id="pf-closed"></div>
+  </section>
+
+  <section class="panel">
+    <div class="panel-head"><h2>İşlem defteri</h2><span class="muted" id="pf-ledger-count"></span></div>
+    <div class="table-view" id="pf-ledger"></div>
+  </section>
+</section>
+</main>
+
+<script src="/app.js" type="module"></script>
+</body>
+</html>

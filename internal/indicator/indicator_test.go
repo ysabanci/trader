@@ -1,0 +1,119 @@
+package indicator
+
+import (
+	"math"
+	"testing"
+)
+
+func approx(t *testing.T, got, want, tol float64, msg string) {
+	t.Helper()
+	if math.Abs(got-want) > tol {
+		t.Errorf("%s: got %v, want %v (±%v)", msg, got, want, tol)
+	}
+}
+
+func TestSMA(t *testing.T) {
+	xs := []float64{1, 2, 3, 4, 5}
+	got := SMA(xs, 3)
+	if !math.IsNaN(got[0]) || !math.IsNaN(got[1]) {
+		t.Errorf("first %d values must be NaN, got %v", 2, got[:2])
+	}
+	approx(t, got[2], 2, 1e-9, "SMA[2]")
+	approx(t, got[4], 4, 1e-9, "SMA[4]")
+}
+
+func TestSMAShortInput(t *testing.T) {
+	got := SMA([]float64{1, 2}, 5)
+	for i, v := range got {
+		if !math.IsNaN(v) {
+			t.Errorf("index %d: want NaN, got %v", i, v)
+		}
+	}
+}
+
+func TestEMASeedsWithSMA(t *testing.T) {
+	xs := []float64{1, 2, 3, 4, 5, 6}
+	got := EMA(xs, 3)
+	approx(t, got[2], 2, 1e-9, "EMA seed")
+	// k = 2/(3+1) = 0.5, so EMA[3] = (4-2)*0.5 + 2 = 3.
+	approx(t, got[3], 3, 1e-9, "EMA[3]")
+	approx(t, got[4], 4, 1e-9, "EMA[4]")
+}
+
+func TestRSIAllGainsIs100(t *testing.T) {
+	xs := make([]float64, 30)
+	for i := range xs {
+		xs[i] = float64(i + 1)
+	}
+	got := RSI(xs, 14)
+	approx(t, got[len(got)-1], 100, 1e-9, "RSI of a pure uptrend")
+}
+
+func TestRSIAllLossesIsZero(t *testing.T) {
+	xs := make([]float64, 30)
+	for i := range xs {
+		xs[i] = float64(100 - i)
+	}
+	got := RSI(xs, 14)
+	approx(t, got[len(got)-1], 0, 1e-9, "RSI of a pure downtrend")
+}
+
+func TestRSIInRange(t *testing.T) {
+	xs := []float64{44, 44.34, 44.09, 44.15, 43.61, 44.33, 44.83, 45.10, 45.42, 45.84,
+		46.08, 45.89, 46.03, 45.61, 46.28, 46.28, 46.00, 46.03, 46.41, 46.22}
+	got := RSI(xs, 14)
+	for i := 14; i < len(got); i++ {
+		if got[i] < 0 || got[i] > 100 {
+			t.Fatalf("RSI[%d] = %v out of range", i, got[i])
+		}
+	}
+	// Cross-checked against an independent Wilder implementation.
+	approx(t, got[14], 72.4409, 1e-3, "RSI[14]")
+	approx(t, got[16], 68.0885, 1e-3, "RSI[16]")
+	approx(t, got[19], 67.8905, 1e-3, "RSI[19]")
+}
+
+func TestHighestExcludesCurrentBar(t *testing.T) {
+	xs := []float64{1, 5, 2, 3}
+	got := Highest(xs, 2)
+	if !math.IsNaN(got[1]) {
+		t.Errorf("index 1 needs 2 prior bars, want NaN, got %v", got[1])
+	}
+	approx(t, got[2], 5, 1e-9, "Highest[2] over bars 0..1")
+	approx(t, got[3], 5, 1e-9, "Highest[3] over bars 1..2")
+}
+
+func TestLowestExcludesCurrentBar(t *testing.T) {
+	xs := []float64{4, 1, 3, 2}
+	got := Lowest(xs, 2)
+	approx(t, got[2], 1, 1e-9, "Lowest[2]")
+	approx(t, got[3], 1, 1e-9, "Lowest[3]")
+}
+
+func TestStdev(t *testing.T) {
+	got := Stdev([]float64{2, 4, 4, 4, 5, 5, 7, 9}, 8)
+	approx(t, got[7], 2, 1e-9, "population stdev")
+}
+
+func TestATR(t *testing.T) {
+	h := []float64{10, 11, 12, 13, 14, 15}
+	l := []float64{9, 10, 11, 12, 13, 14}
+	c := []float64{9.5, 10.5, 11.5, 12.5, 13.5, 14.5}
+	got := ATR(h, l, c, 3)
+	// Each bar's true range is 1.5 (high - previous close), so ATR settles there.
+	approx(t, got[3], 1.5, 1e-9, "ATR[3]")
+	approx(t, got[5], 1.5, 1e-9, "ATR[5]")
+}
+
+func TestAllReturnFullLengthSlices(t *testing.T) {
+	xs := []float64{1, 2, 3, 4, 5, 6, 7, 8}
+	for name, got := range map[string][]float64{
+		"SMA": SMA(xs, 3), "EMA": EMA(xs, 3), "RSI": RSI(xs, 3),
+		"Highest": Highest(xs, 3), "Lowest": Lowest(xs, 3), "Stdev": Stdev(xs, 3),
+		"ATR": ATR(xs, xs, xs, 3),
+	} {
+		if len(got) != len(xs) {
+			t.Errorf("%s returned %d values for %d inputs", name, len(got), len(xs))
+		}
+	}
+}

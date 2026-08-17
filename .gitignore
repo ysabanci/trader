@@ -1,0 +1,4 @@
+/trader
+*.db
+*.db-wal
+*.db-shm
