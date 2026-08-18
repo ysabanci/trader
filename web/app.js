@@ -139,7 +139,7 @@ async function loadNewsList(sources) {
     host.replaceChildren(el("p", { class: "empty", text: "Seçili kaynak yok." }));
     return;
   }
-  const items = await api(`/api/news?${newsQuery(sources.map((s) => s.name), 300)}`);
+  const items = await api(`/api/news?${newsQuery(sources.map((s) => s.name), 500)}`);
   $("#news-count").textContent = `${items.length} başlık`;
   if (!items.length) {
     host.replaceChildren(el("p", { class: "empty", text: "Bu filtreyle haber yok. Sağ üstten ↻ ile yenileyebilirsin." }));
