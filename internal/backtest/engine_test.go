@@ -289,3 +289,42 @@ func TestBankruptcyIsFinal(t *testing.T) {
 		}
 	}
 }
+
+// ohlc builds daily candles from explicit open/close pairs, so a bar can move
+// within itself — which series() cannot express.
+func ohlc(pairs ...[2]float64) []market.Candle {
+	base := time.Date(2024, 1, 1, 0, 0, 0, 0, time.UTC)
+	cs := make([]market.Candle, len(pairs))
+	for i, p := range pairs {
+		o, c := p[0], p[1]
+		hi, lo := o, c
+		if c > o {
+			hi, lo = c, o
+		}
+		cs[i] = market.Candle{
+			Time: base.AddDate(0, 0, i), Open: o, High: hi, Low: lo, Close: c, Volume: 1,
+		}
+	}
+	return cs
+}
+
+func TestMaxDrawdownCountsTheLossOnTheFirstTradedBar(t *testing.T) {
+	// Buy at 100 on bar 1's open, it closes at 80 — a 20% hit straight away —
+	// then the price climbs monotonically and never looks back.
+	cs := ohlc([2]float64{100, 100}, [2]float64{100, 80}, [2]float64{80, 120}, [2]float64{120, 150})
+	res, err := Run(cs, baseCfg("buy_hold"))
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	t.Logf("equity noktalari: %d (mum: %d)", len(res.Equity), len(cs))
+	for i, p := range res.Equity {
+		t.Logf("  [%d] %s  equity=%.2f", i, p.Time.Format("02 Jan"), p.Equity)
+	}
+	t.Logf("raporlanan maks. dusus: %.2f%%", float64(res.Metrics.MaxDrawdownPct))
+
+	// The account was worth 1000 and fell to 800 before recovering.
+	if got := float64(res.Metrics.MaxDrawdownPct); got < 19.99 {
+		t.Fatalf("maks. dusus olduğundan kucuk raporlandi: %.2f%%, gercegi %%20", got)
+	}
+}

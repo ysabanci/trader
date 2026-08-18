@@ -62,7 +62,11 @@ func computeMetrics(r *Result, cfg Config) Metrics {
 	// Bar-to-bar returns drive the risk metrics.
 	rets := make([]float64, 0, len(r.Equity))
 	prev := cfg.InitialCash
-	var peak, maxDD float64
+	// The high-water mark starts at the deposit, not at the first bar's equity.
+	// Seeded from zero, a strategy that lost on its very first fill and then rose
+	// without ever revisiting that low reported no drawdown at all: the loss was
+	// measured against a peak the account only reached after taking it.
+	peak, maxDD := cfg.InitialCash, 0.0
 	var held int
 	for _, p := range r.Equity {
 		if prev > 0 {
