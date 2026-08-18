@@ -70,7 +70,7 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /api/portfolio", s.portfolio)
 	mux.HandleFunc("GET /api/resolve", s.resolve)
 	s.routeTerminal(mux)
-	mux.Handle("/", http.FileServer(http.FS(s.web)))
+	mux.Handle("/", newAssetHandler(s.web))
 	return logging(s.guardHost(mux))
 }
 
