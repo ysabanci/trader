@@ -10,6 +10,11 @@ type Match struct {
 	Symbol   string `json:"symbol"` // canonical provider:symbol
 	Label    string `json:"label"`
 	Provider string `json:"provider"`
+	// Alias is the industry symbol a MatchTrader/MT5 Market Watch would show
+	// (XAUUSD, US500…) for an instrument Yahoo only carries as a futures
+	// contract or an index proxy. It is matched against a search query but not
+	// sent as the ref: the provider still needs GC=F, not XAUUSD, to fetch it.
+	Alias string `json:"alias,omitempty"`
 }
 
 // Search returns spot pairs matching q, best first: an exact hit, then symbols
@@ -89,22 +94,25 @@ var forexCatalogue = []Match{
 	{Symbol: "yahoo:EURCHF=X", Label: "EUR/CHF"},
 	{Symbol: "yahoo:USDTRY=X", Label: "USD/TRY"},
 	{Symbol: "yahoo:EURTRY=X", Label: "EUR/TRY"},
-	{Symbol: "yahoo:GC=F", Label: "Altın (XAU vadeli)"},
-	{Symbol: "yahoo:SI=F", Label: "Gümüş (XAG vadeli)"},
-	{Symbol: "yahoo:CL=F", Label: "Ham petrol WTI"},
-	{Symbol: "yahoo:BZ=F", Label: "Brent petrol"},
-	{Symbol: "yahoo:NG=F", Label: "Doğalgaz"},
-	{Symbol: "yahoo:HG=F", Label: "Bakır"},
-	{Symbol: "yahoo:^GSPC", Label: "S&P 500"},
-	{Symbol: "yahoo:^NDX", Label: "Nasdaq 100"},
-	{Symbol: "yahoo:^DJI", Label: "Dow Jones"},
-	{Symbol: "yahoo:^GDAXI", Label: "DAX"},
-	{Symbol: "yahoo:^FTSE", Label: "FTSE 100"},
-	{Symbol: "yahoo:^N225", Label: "Nikkei 225"},
-	{Symbol: "yahoo:^XU100.IS", Label: "BIST 100"},
-	{Symbol: "yahoo:DX-Y.NYB", Label: "Dolar endeksi (DXY)"},
+	// Yahoo has no true spot XAUUSD/XAGUSD ticker; these are the nearest real
+	// data (the futures contract) with the industry name attached as an alias
+	// so "xauusd" finds gold the way a trader expects to search for it.
+	{Symbol: "yahoo:GC=F", Label: "Altın (XAUUSD)", Alias: "XAUUSD"},
+	{Symbol: "yahoo:SI=F", Label: "Gümüş (XAGUSD)", Alias: "XAGUSD"},
+	{Symbol: "yahoo:CL=F", Label: "Ham petrol WTI (USOIL)", Alias: "USOIL"},
+	{Symbol: "yahoo:BZ=F", Label: "Brent petrol (UKOIL)", Alias: "UKOIL"},
+	{Symbol: "yahoo:NG=F", Label: "Doğalgaz (NATGAS)", Alias: "NATGAS"},
+	{Symbol: "yahoo:HG=F", Label: "Bakır (COPPER)", Alias: "COPPER"},
+	{Symbol: "yahoo:^GSPC", Label: "S&P 500 (US500)", Alias: "US500"},
+	{Symbol: "yahoo:^NDX", Label: "Nasdaq 100 (NAS100)", Alias: "NAS100"},
+	{Symbol: "yahoo:^DJI", Label: "Dow Jones (US30)", Alias: "US30"},
+	{Symbol: "yahoo:^GDAXI", Label: "DAX (GER40)", Alias: "GER40"},
+	{Symbol: "yahoo:^FTSE", Label: "FTSE 100 (UK100)", Alias: "UK100"},
+	{Symbol: "yahoo:^N225", Label: "Nikkei 225 (JP225)", Alias: "JP225"},
+	{Symbol: "yahoo:^XU100.IS", Label: "BIST 100 (TR100)", Alias: "TR100"},
+	{Symbol: "yahoo:DX-Y.NYB", Label: "Dolar endeksi (DXY)", Alias: "DXY"},
 	{Symbol: "yahoo:^VIX", Label: "VIX"},
-	{Symbol: "yahoo:^TNX", Label: "ABD 10 yıllık tahvil"},
+	{Symbol: "yahoo:^TNX", Label: "ABD 10 yıllık tahvil (US10Y)", Alias: "US10Y"},
 }
 
 // Search returns symbol suggestions across every provider.
@@ -118,7 +126,8 @@ func (r *Registry) Search(q string, limit int) []Match {
 	for _, m := range forexCatalogue {
 		if q == "" ||
 			strings.Contains(strings.ToUpper(m.Symbol), upper) ||
-			strings.Contains(strings.ToUpper(m.Label), upper) {
+			strings.Contains(strings.ToUpper(m.Label), upper) ||
+			(m.Alias != "" && strings.Contains(m.Alias, upper)) {
 			m.Provider = "yahoo"
 			out = append(out, m)
 		}

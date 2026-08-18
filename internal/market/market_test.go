@@ -397,3 +397,76 @@ func stuckPage() []byte {
 	b.WriteByte(']')
 	return []byte(b.String())
 }
+
+/* ── forex catalogue search ────────────────────────────────────────── */
+
+// TestSearchFindsIndustryAliasesForFuturesAndIndices is the reason Alias
+// exists: Yahoo has no true spot XAUUSD ticker, only the futures contract
+// (GC=F), but a trader searching the sector's own name for the instrument
+// should still find it.
+func TestSearchFindsIndustryAliasesForFuturesAndIndices(t *testing.T) {
+	r := NewRegistryWith(NewYahoo(nil))
+	for _, tc := range []struct {
+		query      string
+		wantSymbol string
+	}{
+		{"xauusd", "yahoo:GC=F"},
+		{"XAUUSD", "yahoo:GC=F"},
+		{"xagusd", "yahoo:SI=F"},
+		{"usoil", "yahoo:CL=F"},
+		{"ukoil", "yahoo:BZ=F"},
+		{"us500", "yahoo:^GSPC"},
+		{"nas100", "yahoo:^NDX"},
+		{"us30", "yahoo:^DJI"},
+		{"ger40", "yahoo:^GDAXI"},
+		{"dxy", "yahoo:DX-Y.NYB"},
+	} {
+		t.Run(tc.query, func(t *testing.T) {
+			out := r.Search(tc.query, 10)
+			var found bool
+			for _, m := range out {
+				if m.Symbol == tc.wantSymbol {
+					found = true
+				}
+			}
+			if !found {
+				t.Fatalf("%q araması %q sembolünü bulamadı: %+v", tc.query, tc.wantSymbol, out)
+			}
+		})
+	}
+}
+
+// TestSearchStillFindsInstrumentsByTheirYahooSymbol keeps the existing lookup
+// path working: the alias is additive, not a replacement.
+func TestSearchStillFindsInstrumentsByTheirYahooSymbol(t *testing.T) {
+	r := NewRegistryWith(NewYahoo(nil))
+	out := r.Search("eurusd", 10)
+	var found bool
+	for _, m := range out {
+		if m.Symbol == "yahoo:EURUSD=X" {
+			found = true
+		}
+	}
+	if !found {
+		t.Fatalf("eurusd araması EURUSD=X'i bulamadı: %+v", out)
+	}
+}
+
+// TestSearchAliasIsNotSentAsARef checks the ref a caller would actually fetch
+// is still the provider's own symbol, never the display alias.
+func TestSearchAliasIsNotSentAsARef(t *testing.T) {
+	r := NewRegistryWith(NewYahoo(nil))
+	for _, m := range r.Search("xauusd", 10) {
+		if strings.Contains(m.Symbol, "XAUUSD") {
+			t.Fatalf("alias sembol alanına sızmış: %+v", m)
+		}
+	}
+}
+
+func TestEmptyQueryReturnsTheWholeForexCatalogue(t *testing.T) {
+	r := NewRegistryWith(NewYahoo(nil))
+	out := r.Search("", 100)
+	if len(out) < len(forexCatalogue) {
+		t.Fatalf("boş sorgu tüm kataloğu döndürmeli: %d / %d", len(out), len(forexCatalogue))
+	}
+}

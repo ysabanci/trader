@@ -121,9 +121,26 @@ export function ago(t) {
 }
 
 // Strips the provider prefix for display: "binance:BTCUSDT" reads as "BTCUSDT".
+// DISPLAY_NAMES translates a provider's raw symbol into the name a MatchTrader
+// (or MT4/MT5/cTrader) Market Watch panel would show. The data still comes from
+// a futures contract (GC=F) or an index proxy (^GSPC) — Yahoo has no true spot
+// XAUUSD ticker — but the row a trader reads should say what the instrument is
+// in the industry's own vocabulary, not the data provider's.
+const DISPLAY_NAMES = {
+  "GC=F": "XAUUSD", "SI=F": "XAGUSD", "HG=F": "COPPER",
+  "CL=F": "USOIL", "BZ=F": "UKOIL", "NG=F": "NATGAS",
+  "^GSPC": "US500", "^NDX": "NAS100", "^DJI": "US30",
+  "^GDAXI": "GER40", "^FTSE": "UK100", "^N225": "JP225",
+  "^XU100.IS": "TR100", "DX-Y.NYB": "DXY", "^TNX": "US10Y",
+};
+
 export function ticker(ref) {
   const i = (ref || "").indexOf(":");
-  return i < 0 ? ref : ref.slice(i + 1);
+  const bare = i < 0 ? ref : ref.slice(i + 1);
+  if (DISPLAY_NAMES[bare]) return DISPLAY_NAMES[bare];
+  // "EURUSD=X" -> "EURUSD": Yahoo's own pairs already read like the industry
+  // standard once the suffix that marks them as a Yahoo FX quote is dropped.
+  return bare.endsWith("=X") ? bare.slice(0, -2) : bare;
 }
 export function venue(ref) {
   const i = (ref || "").indexOf(":");

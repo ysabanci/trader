@@ -24,10 +24,19 @@ func (s *Server) Attach(hub *live.Hub, mgr *live.Manager, nc *news.Collector) {
 
 // defaultWatchlist seeds a first run so the terminal opens with something on
 // screen rather than an empty list the user has to fill before seeing anything.
+//
+// Mostly USD-quoted, mirroring the default Market Watch of a MatchTrader/MT5
+// terminal: the majors, gold and silver, WTI, and the two most-traded US
+// indices. USDTRY stays for the Turkish desk this panel is built for; the
+// display names shown for the metals and indices are translated to their
+// industry symbol (XAUUSD, US500…) in ticker(), even though the data behind
+// them is a futures contract or an index proxy.
 var defaultWatchlist = []string{
 	"binance:BTCUSDT", "binance:ETHUSDT", "binance:SOLUSDT",
 	"yahoo:EURUSD=X", "yahoo:GBPUSD=X", "yahoo:USDJPY=X",
-	"yahoo:USDTRY=X", "yahoo:GC=F",
+	"yahoo:AUDUSD=X", "yahoo:USDCAD=X", "yahoo:USDCHF=X", "yahoo:USDTRY=X",
+	"yahoo:GC=F", "yahoo:SI=F", "yahoo:CL=F",
+	"yahoo:^GSPC", "yahoo:^NDX",
 }
 
 // PrimeWatchlist seeds the watchlist on first run and subscribes the collectors
