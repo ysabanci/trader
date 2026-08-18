@@ -208,7 +208,16 @@ export class DrawingLayer {
   }
 
   redraw() {
-    if (!this.w || !this.h) return;
+    // Self-heal instead of silently drawing nothing. The canvas is sized by a
+    // ResizeObserver, so anything that paints before its first callback — or
+    // while the pane was hidden and had no size — would otherwise be dropped
+    // with no clue as to why: the object count goes up and the chart stays bare.
+    if (!this.w || !this.h) {
+      const r = this.stage.getBoundingClientRect();
+      if (!r.width || !r.height) return;
+      this.resize();
+      return;
+    }
     const ctx = this.ctx;
     ctx.clearRect(0, 0, this.w, this.h);
     const env = this.env();

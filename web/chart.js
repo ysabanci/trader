@@ -203,6 +203,9 @@ export function initChart() {
     state.layer.resize();
   });
   ro.observe($("#chart-stage"));
+  // Size it now as well: the observer's first callback is asynchronous, and
+  // anything drawn before it would land on a canvas that still has no size.
+  state.layer.resize();
 
   state.chart.subscribeCrosshairMove(onCrosshair);
 

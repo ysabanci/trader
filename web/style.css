@@ -310,7 +310,7 @@ input::placeholder, textarea::placeholder { color: var(--text-muted); }
 
 /* chart stage */
 .chart-stage { position: relative; flex: 1; min-width: 0; }
-.chart-host { position: absolute; inset: 0; }
+.chart-host { position: absolute; inset: 0; z-index: 1; }
 .draw-layer {
   position: absolute; inset: 0; width: 100%; height: 100%;
   /* The overlay must not receive pointer events: the chart below has to keep
@@ -318,6 +318,11 @@ input::placeholder, textarea::placeholder { color: var(--text-muted); }
      handled by capture-phase listeners on the stage, which fire before the
      event reaches any child, so nothing is lost by making this transparent. */
   pointer-events: none;
+  /* Explicit, because the chart library positions its own canvases inside
+     .chart-host: a positioned descendant there can otherwise paint over a later
+     sibling that only relies on document order, and the drawings vanish under
+     the candles. */
+  z-index: 3;
 }
 .chart-legend {
   position: absolute; left: 10px; top: 8px; z-index: 4; pointer-events: none;
