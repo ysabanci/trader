@@ -71,7 +71,7 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /api/resolve", s.resolve)
 	s.routeTerminal(mux)
 	mux.Handle("/", newAssetHandler(s.web))
-	return logging(s.guardHost(mux))
+	return logging(s.guardHost(compress(mux)))
 }
 
 // guardHost rejects requests whose Host header is not one this server answers
