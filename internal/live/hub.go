@@ -19,21 +19,28 @@ type Event struct {
 // Quote is the state of an instrument, carrying the columns a watchlist row is
 // expected to show.
 type Quote struct {
-	Symbol      string    `json:"symbol"`
-	Price       float64   `json:"price"`
-	Open        float64   `json:"open"`
-	High        float64   `json:"high"`
-	Low         float64   `json:"low"`
-	PrevClose   float64   `json:"prevClose"`
-	Change      float64   `json:"change"`
-	ChangePct   float64   `json:"changePct"`
-	Volume      float64   `json:"volume"`
-	QuoteVolume float64   `json:"quoteVolume"`
-	Bid         float64   `json:"bid"`
-	Ask         float64   `json:"ask"`
-	Spread      float64   `json:"spread"`
-	Time        time.Time `json:"time"`
-	Stale       bool      `json:"stale"`
+	Symbol      string  `json:"symbol"`
+	Price       float64 `json:"price"`
+	Open        float64 `json:"open"`
+	High        float64 `json:"high"`
+	Low         float64 `json:"low"`
+	PrevClose   float64 `json:"prevClose"`
+	Change      float64 `json:"change"`
+	ChangePct   float64 `json:"changePct"`
+	Volume      float64 `json:"volume"`
+	QuoteVolume float64 `json:"quoteVolume"`
+	Bid         float64 `json:"bid"`
+	Ask         float64 `json:"ask"`
+	Spread      float64 `json:"spread"`
+	// Time is the market's own timestamp for the price. For a polled instrument
+	// it is the bar the price came from, so it can legitimately be minutes old
+	// even when everything is working.
+	Time time.Time `json:"time"`
+	// Received is when this collector produced the quote, which is what tells a
+	// stalled feed apart from a quiet market: a frozen price with a fresh
+	// Received means the market is not moving, a stale Received means we stopped
+	// hearing from the source. Nothing on screen should look live without it.
+	Received time.Time `json:"received"`
 }
 
 // Bar is a live candle update for the chart. Closed marks the bar as final, so
@@ -165,6 +172,7 @@ func (h *Hub) PublishQuote(q Quote) {
 	if q.Bid > 0 && q.Ask > 0 {
 		q.Spread = q.Ask - q.Bid
 	}
+	q.Received = time.Now().UTC()
 	h.quotes[q.Symbol] = q
 	h.mu.Unlock()
 	h.Publish(Event{Type: "quote", Data: q})

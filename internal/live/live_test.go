@@ -144,6 +144,27 @@ func TestQuoteCarriesForward(t *testing.T) {
 	}
 }
 
+// TestReceivedStampedOnPublish is what lets the panel tell a stalled feed apart
+// from a quiet market: the market timestamp may be old for a polled instrument
+// even when the pipeline is healthy, so freshness has to be measured separately.
+func TestReceivedStampedOnPublish(t *testing.T) {
+	h := NewHub()
+	old := time.Now().Add(-20 * time.Minute).UTC()
+	before := time.Now().UTC()
+	h.PublishQuote(Quote{Symbol: "yahoo:EURUSD=X", Price: 1.15, Time: old})
+
+	q := h.Quotes()["yahoo:EURUSD=X"]
+	if !q.Time.Equal(old) {
+		t.Fatalf("piyasa zaman damgası değişti: %v", q.Time)
+	}
+	if q.Received.Before(before) {
+		t.Fatalf("Received damgalanmadı: %v", q.Received)
+	}
+	if age := time.Since(q.Received); age > time.Minute {
+		t.Fatalf("Received taze değil: %v", age)
+	}
+}
+
 /* ── manager ────────────────────────────────────────────────────────── */
 
 type fakeSource struct {

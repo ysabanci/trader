@@ -218,6 +218,7 @@ export function initChart() {
   onLive("quote", onQuote);
   onLive("bar", onBar);
   onLive("snapshot", () => renderWatchlist());
+  setInterval(sweepFreshness, 5000);
 }
 
 function buildMainSeries() {
@@ -400,6 +401,9 @@ function applySeriesData() {
   const bars = visibleCandles();
   const c = seriesColors();
   const src = state.type === "heikin" ? heikinAshi(bars) : bars;
+  // Anchor the Heikin Ashi chain on the second-to-last bar: the last one may
+  // still be forming, and a live tick has to be able to re-derive it.
+  state.haPrev = state.type === "heikin" && src.length > 1 ? src[src.length - 2] : null;
 
   if (["line", "area", "baseline"].includes(state.type)) {
     state.main.setData(src.map((b) => ({ time: b.time, value: b.close })));
@@ -451,8 +455,13 @@ function onBar(bar) {
   else if (!last || t > last.time) state.candles.push(b);
   else return;
 
+  // Everything below is deliberately incremental. setData is a full replace: on
+  // a per-second tick it would re-ingest the whole series — six indicator lines
+  // over ten thousand bars each — where update() touches one point.
   if (state.type === "heikin") {
-    applySeriesData();
+    const ha = heikinNext(b);
+    state.main.update(ha);
+    if (bar.closed) state.haPrev = ha; // this bar is final: it becomes the anchor
   } else if (["line", "area", "baseline"].includes(state.type)) {
     state.main.update({ time: t, value: b.close });
   } else {
@@ -460,11 +469,13 @@ function onBar(bar) {
   }
   const c = seriesColors();
   state.volume.update({ time: t, value: b.volume, color: (b.close >= b.open ? c.up : c.down) + "40" });
-  state.layer.setData(state.candles, TF_SECONDS[state.interval] || 60);
-  recomputeIndicators();
+  updateVolumeMA();
+  state.layer.syncTimes();
+  updateIndicatorsLast();
 }
 
 function onQuote(q) {
+  lastSeen.set(q.symbol, Date.now());
   updateWatchRow(q);
   if (q.symbol === state.symbol) updateHeaderQuote();
 }
@@ -477,6 +488,76 @@ function updateHeaderQuote() {
   ch.textContent = `${price(q.change)} (${pct(q.changePct)})`;
   ch.className = "sym-chg " + signClass(q.changePct);
   px.className = "sym-price " + signClass(q.changePct);
+  updateHeaderFreshness();
+}
+
+/* ── freshness ──────────────────────────────────────────────────────── */
+
+// How long a quote may go without an update before the panel stops presenting
+// it as live. Binance ticks about once a second; the poller runs every 15s, so
+// it is allowed four missed rounds before anyone is told.
+const STALE_AFTER = { binance: 30_000, other: 70_000 };
+
+// lastSeen holds when each symbol's quote actually reached this page. It is a
+// local clock on purpose: comparing the server's timestamp to the browser's
+// would drift the moment the panel is opened from another machine.
+const lastSeen = new Map();
+
+function staleAfter(symbol) {
+  return venue(symbol) === "binance" ? STALE_AFTER.binance : STALE_AFTER.other;
+}
+
+// quoteAge returns milliseconds since the quote arrived, falling back to the
+// server's own stamp for the snapshot that paints the first frame.
+function quoteAge(symbol) {
+  const seen = lastSeen.get(symbol);
+  if (seen) return Date.now() - seen;
+  const q = quotes.get(symbol);
+  if (q?.received) return Date.now() - new Date(q.received).getTime();
+  return Infinity;
+}
+
+const isStale = (symbol) => quoteAge(symbol) > staleAfter(symbol);
+
+// ageText is the short form a trader can read at a glance.
+function ageText(ms) {
+  if (!isFinite(ms)) return "veri yok";
+  const s = Math.floor(ms / 1000);
+  if (s < 60) return `${s} sn`;
+  if (s < 3600) return `${Math.floor(s / 60)} dk`;
+  return `${Math.floor(s / 3600)} sa`;
+}
+
+// sweepFreshness re-checks every row on a timer. Staleness is the absence of
+// events, so nothing else would ever trigger the repaint.
+function sweepFreshness() {
+  for (const row of $$(".watch-row")) {
+    const sym = row.dataset.symbol;
+    const stale = isStale(sym);
+    row.classList.toggle("stale", stale);
+    const chg = row.querySelector(".chg");
+    if (!chg) continue;
+    if (stale) {
+      chg.textContent = ageText(quoteAge(sym));
+      chg.className = "chg age";
+    } else {
+      const q = quotes.get(sym);
+      chg.textContent = q ? pct(q.changePct) : "—";
+      chg.className = "chg " + (q ? signClass(q.changePct) : "");
+    }
+  }
+  updateHeaderFreshness();
+}
+
+function updateHeaderFreshness() {
+  const box = $("#chart-stale");
+  if (!box || !state.symbol) return;
+  if (isStale(state.symbol)) {
+    box.hidden = false;
+    box.textContent = `⚠ ${ageText(quoteAge(state.symbol))} önce güncellendi`;
+  } else {
+    box.hidden = true;
+  }
 }
 
 /* ── watchlist ──────────────────────────────────────────────────────── */
@@ -603,6 +684,7 @@ function watchRow(w) {
 function updateWatchRow(q) {
   const row = $(`.watch-row[data-symbol="${CSS.escape(q.symbol)}"]`);
   if (!row) return;
+  row.classList.remove("stale"); // an arriving quote is by definition fresh
   const last = row.querySelector(".last");
   const prev = parseFloat(last.dataset.v || "0");
   last.textContent = price(q.price);
@@ -703,6 +785,55 @@ function recomputeIndicators() {
         .filter((p) => isFinite(p.value)));
     });
   }
+}
+
+// updateIndicatorsLast writes only the newest point of each indicator.
+//
+// The maths stays a full pass because it is cheap — six indicators over ten
+// thousand bars measure well under a millisecond. What is not cheap is handing
+// the chart a fresh array every second, so only the last value is pushed.
+function updateIndicatorsLast() {
+  const bars = visibleCandles();
+  if (!bars.length) return;
+  const t = bars[bars.length - 1].time;
+  for (const { def, series } of state.indicators.values()) {
+    const out = def.calc(bars);
+    const sets = def.multi ? out : [out];
+    sets.forEach((vals, i) => {
+      const v = vals[vals.length - 1];
+      if (series[i] && isFinite(v)) series[i].update({ time: t, value: v });
+    });
+  }
+}
+
+function updateVolumeMA() {
+  const bars = visibleCandles();
+  if (!bars.length) return;
+  const t = bars[bars.length - 1].time;
+  const vols = bars.map((b) => b.volume || 0);
+  for (const m of state.volMA || []) {
+    const avg = sma(vols, m.period);
+    const v = avg[avg.length - 1];
+    if (isFinite(v)) m.series.update({ time: t, value: v });
+  }
+}
+
+// heikinNext derives the newest Heikin Ashi bar so a live tick does not rebuild
+// the whole transformed series.
+//
+// The anchor is the last *closed* bar, never the forming one. Each HA open is
+// the average of the previous HA bar's open and close, so anchoring to the bar
+// being drawn would feed its own output back in and drift a little further on
+// every tick of the same candle.
+function heikinNext(b) {
+  const prev = state.haPrev;
+  const close = (b.open + b.high + b.low + b.close) / 4;
+  const open = prev ? (prev.open + prev.close) / 2 : (b.open + b.close) / 2;
+  return {
+    time: b.time, open, close,
+    high: Math.max(b.high, open, close),
+    low: Math.min(b.low, open, close),
+  };
 }
 
 const closes = (b) => b.map((x) => x.close);

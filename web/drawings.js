@@ -55,6 +55,17 @@ export class DrawingLayer {
     this.redraw();
   }
 
+  // syncTimes is the live-tick counterpart of setData. The caller mutates the
+  // candle array in place, so the time index only has to be rebuilt when a bar
+  // was actually appended — replacing the forming bar leaves it valid. Mapping
+  // ten thousand times a second would be pure waste.
+  syncTimes() {
+    if (this.times.length !== this.candles.length) {
+      this.times = this.candles.map((c) => c.time);
+    }
+    this.redraw();
+  }
+
   async setContext(symbol, interval) {
     this.symbol = symbol;
     this.interval = interval;
