@@ -274,7 +274,7 @@ export class DrawingLayer {
   setTool(key) {
     this.cancel();
     this.tool = key;
-    this.canvas.style.cursor = key ? "crosshair" : "";
+    this.stage.style.cursor = key ? "crosshair" : "";
     this.stage.classList.toggle("placing", !!key);
   }
 
@@ -385,7 +385,7 @@ export class DrawingLayer {
         if (def.freehand) {
           this.freehand = [this.toPoint(x, y)];
           this.pending = this.freehand;
-          this.canvas.setPointerCapture?.(ev.pointerId);
+          this.stage.setPointerCapture?.(ev.pointerId);
           return;
         }
         this.pending.push(this.snap(this.toPoint(x, y)));
@@ -412,7 +412,7 @@ export class DrawingLayer {
         before: item.points.map((p) => ({ ...p })),
         moved: false,
       };
-      this.canvas.setPointerCapture?.(ev.pointerId);
+      this.stage.setPointerCapture?.(ev.pointerId);
       this.redraw();
     }, true);
 
@@ -454,7 +454,6 @@ export class DrawingLayer {
 
       // Hovering a drawing hints that it is grabbable.
       const over = this.hitItem(x, y);
-      this.canvas.style.cursor = over ? "move" : "";
       this.stage.style.cursor = over ? "move" : "";
     }, true);
 

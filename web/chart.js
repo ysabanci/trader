@@ -342,6 +342,9 @@ export const loadSymbol = guard(async (symbol, interval) => {
   resetView();
 
   await state.layer.setContext(state.symbol, state.interval);
+  // Drawing labels format prices themselves; without this a EURUSD level would
+  // be rounded to two decimals and read 1.16 instead of 1.15734.
+  state.layer.priceDigits = state.digits;
   state.layer.setData(state.candles, TF_SECONDS[state.interval] || 60);
   recomputeIndicators();
 
@@ -920,7 +923,7 @@ function buildRail() {
   for (const group of TOOL_GROUPS) {
     const first = group.items[0];
     const btn = railButton({
-      key: first.key, name: group.name, icon: first.icon, menu: group,
+      name: group.name, icon: first.icon, menu: group,
     });
     btn.classList.add("has-menu");
     btn.dataset.group = group.name;
@@ -963,7 +966,7 @@ function openRailMenu(anchor, group) {
       }, [
         svg(item.icon),
         el("span", { text: item.name }),
-        item.key ? el("span", { class: "kbd", text: item.key }) : null,
+        item.shortcut ? el("span", { class: "kbd", text: item.shortcut }) : null,
       ])),
   ]);
   document.body.append(menu);
@@ -1353,7 +1356,7 @@ function bindKeys() {
 
     // Single-letter shortcuts for the tools that get reached for constantly.
     const key = ev.key.toUpperCase();
-    const hit = Object.entries(TOOLS).find(([, d]) => d.key === key);
+    const hit = Object.entries(TOOLS).find(([, d]) => d.shortcut === key);
     if (hit) {
       ev.preventDefault();
       setActiveTool(hit[0]);

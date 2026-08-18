@@ -188,19 +188,19 @@ function t(name, group, points, icon, draw, extra = {}) {
 
 export const TOOLS = {
   /* ── lines ── */
-  trend: t("Trend çizgisi", "Çizgiler", 2, I.trend, (c, p, s) => segment(c, p[0], p[1], s), { key: "T" }),
+  trend: t("Trend çizgisi", "Çizgiler", 2, I.trend, (c, p, s) => segment(c, p[0], p[1], s), { shortcut: "T" }),
   ray: t("Işın", "Çizgiler", 2, I.ray, (c, p, s) => segment(c, p[0], p[1], s, { right: true })),
   extended: t("Sonsuz çizgi", "Çizgiler", 2, I.ext, (c, p, s) => segment(c, p[0], p[1], s, { left: true, right: true })),
   horizontal: t("Yatay çizgi", "Çizgiler", 1, I.hline, (c, p, s, e) => {
     hline(c, p[0].y, s, e);
     label(c, e.w - 2, p[0].y, e.fmt(e.priceAt(p[0].y)), s, e, "right");
-  }, { key: "H" }),
+  }, { shortcut: "H" }),
   horizontalRay: t("Yatay ışın", "Çizgiler", 1, I.hray, (c, p, s, e) => {
     stroke(c, s);
     c.beginPath(); c.moveTo(p[0].x, p[0].y); c.lineTo(e.w, p[0].y); c.stroke();
     label(c, e.w - 2, p[0].y, e.fmt(e.priceAt(p[0].y)), s, e, "right");
   }),
-  vertical: t("Dikey çizgi", "Çizgiler", 1, I.vline, (c, p, s, e) => vline(c, p[0].x, s, e), { key: "V" }),
+  vertical: t("Dikey çizgi", "Çizgiler", 1, I.vline, (c, p, s, e) => vline(c, p[0].x, s, e), { shortcut: "V" }),
   crossLine: t("Artı çizgi", "Çizgiler", 1, I.cross, (c, p, s, e) => { hline(c, p[0].y, s, e); vline(c, p[0].x, s, e); }),
   arrow: t("Ok", "Çizgiler", 2, I.arrow, (c, p, s) => { segment(c, p[0], p[1], s); arrowHead(c, p[0], p[1], s); }),
   infoLine: t("Bilgi çizgisi", "Çizgiler", 2, I.info, (c, p, s, e) => {
@@ -247,7 +247,7 @@ export const TOOLS = {
 
   /* ── fibonacci ── */
   fibRetracement: t("Fib düzeltme", "Fibonacci", 2, I.fib, (c, p, s, e) =>
-    priceLadder(c, p[0], p[1], s, e, FIB_RETRACE), { key: "F" }),
+    priceLadder(c, p[0], p[1], s, e, FIB_RETRACE), { shortcut: "F" }),
   fibExtension: t("Fib uzantı", "Fibonacci", 3, I.fib, (c, p, s, e) => {
     const span = p[1].y - p[0].y;
     for (const r of FIB_EXTEND) {
@@ -354,7 +354,7 @@ export const TOOLS = {
   }),
 
   /* ── shapes ── */
-  rectangle: t("Dikdörtgen", "Şekiller", 2, I.rect, (c, p, s) => box(c, p[0], p[1], s), { key: "R" }),
+  rectangle: t("Dikdörtgen", "Şekiller", 2, I.rect, (c, p, s) => box(c, p[0], p[1], s), { shortcut: "R" }),
   ellipse: t("Elips", "Şekiller", 2, I.ellipse, (c, p, s) => {
     const cx = (p[0].x + p[1].x) / 2, cy = (p[0].y + p[1].y) / 2;
     c.beginPath();
@@ -385,7 +385,7 @@ export const TOOLS = {
     const bars = Math.abs(e.barsBetween(p[0].x, p[1].x));
     const txt = `${e.fmt(d)}  ${from ? ((d / from) * 100).toFixed(2) : "0"}%  ·  ${bars} bar`;
     label(c, (p[0].x + p[1].x) / 2, Math.min(p[0].y, p[1].y) - 10, txt, s, e, "center");
-  }, { key: "M" }),
+  }, { shortcut: "M" }),
   priceRange: t("Fiyat aralığı", "Ölçüm", 2, I.range, (c, p, s, e) => {
     const a = { x: Math.min(p[0].x, p[1].x), y: p[0].y }, b = { x: Math.max(p[0].x, p[1].x), y: p[1].y };
     box(c, a, b, { ...s, fill: 0.08 });
@@ -576,7 +576,10 @@ export const TOOL_GROUPS = (() => {
   const groups = new Map();
   for (const [key, def] of Object.entries(TOOLS)) {
     if (!groups.has(def.group)) groups.set(def.group, []);
-    groups.get(def.group).push({ key, ...def });
+    // key last: the definition carries its own "shortcut" field, and an earlier
+    // version spread it over the identifier, leaving every menu entry pointing
+    // at a tool that does not exist.
+    groups.get(def.group).push({ ...def, key });
   }
   return [...groups.entries()].map(([name, items]) => ({ name, items }));
 })();
