@@ -34,6 +34,11 @@ export class DrawingLayer {
     this.selected = null;   // selected item id
     this.drag = null;
     this.magnet = false;
+    // hidden clears the objects off the chart without deleting them; locked
+    // keeps them visible but refuses selection, so a careless drag cannot move
+    // a level that was placed deliberately.
+    this.hidden = false;
+    this.locked = false;
     this.candles = [];
     this.undoStack = [];
     this.redoStack = [];
@@ -215,7 +220,9 @@ export class DrawingLayer {
       ctx.restore();
     }
 
-    for (const item of this.items) this.paint(ctx, item, env, item.id === this.selected);
+    if (!this.hidden) {
+      for (const item of this.items) this.paint(ctx, item, env, item.id === this.selected);
+    }
 
     // The one being placed, plus a rubber band to the cursor.
     if (this.tool && this.pending.length) {
@@ -318,6 +325,9 @@ export class DrawingLayer {
   }
 
   hitItem(x, y) {
+    // Hidden or locked objects are not grabbable: the point of both switches is
+    // that a click goes to the chart instead.
+    if (this.hidden || this.locked) return null;
     // Topmost first, so the most recently drawn object wins an overlap.
     for (let i = this.items.length - 1; i >= 0; i--) {
       const item = this.items[i];

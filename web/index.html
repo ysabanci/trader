@@ -68,6 +68,7 @@
         <button class="primary small" type="submit">Ekle</button>
         <div id="watch-results" class="watch-results" hidden></div>
       </form>
+      <div class="watch-tabs" id="watch-tabs" role="group" aria-label="Varlık sınıfı"></div>
       <div class="watch-cols">
         <span>Sembol</span><span class="r">Son</span><span class="r">Değ%</span>
       </div>
@@ -84,6 +85,7 @@
           <span class="sym-chg" id="chart-change">—</span>
         </div>
         <div class="tf-group" id="tf-group" role="group" aria-label="Periyot"></div>
+        <select id="tz-select" title="Saat dilimi" aria-label="Saat dilimi"></select>
         <div class="spacer"></div>
         <div class="tool-group">
           <select id="chart-type" title="Grafik tipi">
@@ -98,6 +100,8 @@
           <button class="ghost" id="btn-indicators" title="Göstergeler">ƒx</button>
           <button class="ghost" id="btn-killzone" title="ICT Killzone bantları">KZ</button>
           <button class="ghost" id="btn-magnet" title="Mıknatıs: çizimi OHLC'ye yapıştır">🧲</button>
+          <button class="ghost" id="btn-hide-draw" title="Çizimleri gizle / göster">👁</button>
+          <button class="ghost" id="btn-lock-draw" title="Çizimleri kilitle (kazara taşımayı engeller)">🔒</button>
           <button class="ghost" id="btn-log" title="Logaritmik ölçek">log</button>
           <button class="ghost" id="btn-replay" title="Geri oynatma">▶︎</button>
           <button class="ghost" id="btn-screenshot" title="Chart'ı kaydet (screenshot)">⤓</button>

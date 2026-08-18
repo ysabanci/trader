@@ -35,6 +35,10 @@ const state = {
   indicators: new Map(), // key -> {def, series[]}
   killzones: localStorage.getItem("kz") === "1",
   log: false,
+  // Minutes east of UTC. Bars stay in UTC internally; only the labels move, so
+  // a drawing keeps its anchor when the display timezone changes.
+  tz: Number(localStorage.getItem("tz") ?? 180),
+  volumeMA: true,
   replay: null,
   watch: [],
   intervals: Object.keys(TF_SECONDS),
@@ -68,6 +72,7 @@ function chartOptions() {
       secondsVisible: false,
       rightOffset: 6,
       barSpacing: 8,
+      tickMarkFormatter: (time, tickType) => tzLabel(time, tickType),
     },
     handleScroll: { mouseWheel: true, pressedMouseMove: true },
     // The time axis is driven by hand below so the drag direction is ours to
@@ -80,8 +85,58 @@ function chartOptions() {
     localization: {
       locale: "tr-TR",
       priceFormatter: (v) => v.toFixed(state.digits),
+      timeFormatter: (time) => tzStamp(time),
     },
   };
+}
+
+/* ── timezone ───────────────────────────────────────────────────────── */
+
+// The offsets a trader here actually switches between. UTC+3 is the default
+// because that is the clock the user places orders on; UTC stays available
+// because sessions and killzones are defined in it.
+const TIMEZONES = [
+  { min: 0, label: "UTC" },
+  { min: 180, label: "UTC+3 (TR)" },
+  { min: -300, label: "UTC-5 (NY)" },
+  { min: -240, label: "UTC-4 (NY yaz)" },
+  { min: 60, label: "UTC+1 (LDN)" },
+  { min: 120, label: "UTC+2" },
+  { min: 240, label: "UTC+4" },
+  { min: 480, label: "UTC+8" },
+  { min: 540, label: "UTC+9 (TYO)" },
+];
+
+// shifted turns a UTC bar time into a Date whose UTC fields read as local time
+// in the chosen zone, so the standard getUTC* accessors format it directly.
+function shifted(time) {
+  return new Date((time + state.tz * 60) * 1000);
+}
+
+const pad = (n) => String(n).padStart(2, "0");
+
+// tzLabel formats an axis tick. tickType tells us how much context the label
+// needs: a new year, month or day gets a date, everything else a clock.
+function tzLabel(time, tickType) {
+  const d = shifted(time);
+  const MONTHS = ["Oca", "Şub", "Mar", "Nis", "May", "Haz", "Tem", "Ağu", "Eyl", "Eki", "Kas", "Ara"];
+  switch (tickType) {
+    case 0: return String(d.getUTCFullYear());
+    case 1: return MONTHS[d.getUTCMonth()];
+    case 2: return `${d.getUTCDate()} ${MONTHS[d.getUTCMonth()]}`;
+    default: return `${pad(d.getUTCHours())}:${pad(d.getUTCMinutes())}`;
+  }
+}
+
+// tzStamp is the crosshair's full timestamp.
+function tzStamp(time) {
+  const d = shifted(time);
+  return `${pad(d.getUTCDate())}.${pad(d.getUTCMonth() + 1)}.${d.getUTCFullYear()} ${pad(d.getUTCHours())}:${pad(d.getUTCMinutes())}`;
+}
+
+function tzSuffix() {
+  const t = TIMEZONES.find((z) => z.min === state.tz);
+  return t ? t.label.split(" ")[0] : "UTC";
 }
 
 function seriesColors() {
@@ -111,6 +166,20 @@ export function initChart() {
     borderVisible: false,
   });
 
+  // Two averages over the volume bars: a single bar says little on its own, the
+  // pair says whether participation is picking up or drying out.
+  state.volMA = [10, 30].map((n, i) => ({
+    period: n,
+    series: state.chart.addLineSeries({
+      priceScaleId: "vol",
+      color: css(i === 0 ? "--series-2" : "--series-1"),
+      lineWidth: 1,
+      priceLineVisible: false,
+      lastValueVisible: false,
+      crosshairMarkerVisible: false,
+    }),
+  }));
+
   // Bound before the drawing layer so a drag that starts on the time axis is
   // claimed here first, rather than being read as a click on the canvas.
   bindTimeAxisDrag($("#chart-stage"));
@@ -123,7 +192,10 @@ export function initChart() {
     onCountChange: (n) => { $("#draw-count").textContent = n ? `${n} çizim` : ""; },
     onToolDone: () => setActiveTool(null),
   });
-  state.layer.background = paintKillzones;
+  state.layer.background = (ctx, env) => {
+    paintKillzones(ctx, env);
+    paintExtremes(ctx, env);
+  };
 
   const ro = new ResizeObserver(() => {
     const r = $("#chart-stage").getBoundingClientRect();
@@ -333,6 +405,13 @@ function applySeriesData() {
     value: b.volume,
     color: (b.close >= b.open ? c.up : c.down) + "40",
   })));
+  const vols = bars.map((b) => b.volume || 0);
+  for (const m of state.volMA || []) {
+    const avg = sma(vols, m.period);
+    m.series.setData(bars
+      .map((b, i) => ({ time: b.time, value: avg[i] }))
+      .filter((p) => isFinite(p.value)));
+  }
   if (state.layer) state.layer.setData(bars, TF_SECONDS[state.interval] || 60);
 }
 
@@ -408,12 +487,47 @@ export const loadWatchlist = guard(async () => {
   }
 });
 
+// Asset classes for the watchlist tabs. A flat list is fine at eight symbols
+// and unreadable at fifty, and the class is derivable from the symbol itself.
+const CLASSES = [
+  { key: "all", label: "Hepsi", test: () => true },
+  { key: "crypto", label: "Kripto", test: (s) => s.startsWith("binance:") },
+  { key: "fx", label: "FX", test: (s) => s.includes("=X") },
+  { key: "commodity", label: "Emtia", test: (s) => s.includes("=F") },
+  { key: "index", label: "Endeks", test: (s) => s.includes(":^") || s.includes("-Y.") },
+];
+
+let watchClass = localStorage.getItem("watch-class") || "all";
+
+function renderWatchTabs() {
+  const host = $("#watch-tabs");
+  if (!host) return;
+  host.replaceChildren(...CLASSES.map((c) => {
+    const n = c.key === "all"
+      ? state.watch.length
+      : state.watch.filter((w) => c.test(w.symbol)).length;
+    return el("button", {
+      class: "wtab" + (watchClass === c.key ? " on" : ""),
+      type: "button",
+      text: n && c.key !== "all" ? `${c.label} ${n}` : c.label,
+      onclick: () => {
+        watchClass = c.key;
+        localStorage.setItem("watch-class", c.key);
+        renderWatchlist();
+      },
+    });
+  }));
+}
+
 function renderWatchlist() {
   const host = $("#watch-list");
   if (!host) return;
+  renderWatchTabs();
   host.replaceChildren();
-  const favs = state.watch.filter((w) => w.favorite);
-  const rest = state.watch.filter((w) => !w.favorite);
+  const cls = CLASSES.find((c) => c.key === watchClass) || CLASSES[0];
+  const shown = state.watch.filter((w) => cls.test(w.symbol));
+  const favs = shown.filter((w) => w.favorite);
+  const rest = shown.filter((w) => !w.favorite);
 
   const section = (title, rows) => {
     if (!rows.length) return;
@@ -423,10 +537,15 @@ function renderWatchlist() {
   section(favs.length ? "Favoriler" : null, favs);
   section(favs.length ? "Diğerleri" : null, rest);
 
-  if (!state.watch.length) {
-    host.append(el("p", { class: "empty", text: "İzleme listesi boş. + ile sembol ekle." }));
+  if (!shown.length) {
+    host.append(el("p", {
+      class: "empty",
+      text: state.watch.length ? "Bu kategoride sembol yok." : "İzleme listesi boş. + ile sembol ekle.",
+    }));
   }
-  $("#watch-foot").textContent = `${state.watch.length} enstrüman`;
+  $("#watch-foot").textContent = shown.length === state.watch.length
+    ? `${state.watch.length} enstrüman`
+    : `${shown.length} / ${state.watch.length} enstrüman`;
 }
 
 function watchRow(w) {
@@ -636,6 +755,52 @@ function vwapDaily(bars) {
 
 /* ── killzones ──────────────────────────────────────────────────────── */
 
+// paintExtremes marks the highest and lowest price in view. Reading the range
+// off the axis means eyeballing it; naming the two numbers makes the swing you
+// are actually looking at explicit.
+function paintExtremes(ctx, env) {
+  const bars = visibleCandles();
+  if (!bars.length) return;
+  const ts = state.chart.timeScale();
+  const range = ts.getVisibleLogicalRange();
+  if (!range) return;
+  const lo = Math.max(0, Math.ceil(range.from));
+  const hi = Math.min(bars.length - 1, Math.floor(range.to));
+  if (hi <= lo) return;
+
+  let top = bars[lo], bottom = bars[lo];
+  for (let i = lo; i <= hi; i++) {
+    if (bars[i].high > top.high) top = bars[i];
+    if (bars[i].low < bottom.low) bottom = bars[i];
+  }
+
+  const mark = (bar, price, above) => {
+    const x = ts.logicalToCoordinate(bars.indexOf(bar));
+    const y = state.main.priceToCoordinate(price);
+    if (x === null || y === null) return;
+    const text = price.toFixed(state.digits);
+    ctx.font = "11px ui-monospace, SF Mono, Menlo, monospace";
+    ctx.textBaseline = "middle";
+    const w = ctx.measureText(text).width;
+    const ty = above ? y - 14 : y + 14;
+    ctx.strokeStyle = env.chipBg;
+    ctx.fillStyle = css("--text-muted");
+    ctx.beginPath();
+    ctx.moveTo(x, above ? y - 4 : y + 4);
+    ctx.lineTo(x, above ? y - 9 : y + 9);
+    ctx.strokeStyle = css("--text-muted");
+    ctx.lineWidth = 1;
+    ctx.stroke();
+    const bx = Math.max(2, Math.min(x - w / 2 - 3, env.w - w - 8));
+    ctx.fillStyle = env.chipBg;
+    ctx.fillRect(bx, ty - 8, w + 6, 16);
+    ctx.fillStyle = css("--text-2");
+    ctx.fillText(text, bx + 3, ty);
+  };
+  mark(top, top.high, true);
+  mark(bottom, bottom.low, false);
+}
+
 function paintKillzones(ctx, env) {
   if (!state.killzones || !state.candles.length) return;
   const ts = state.chart.timeScale();
@@ -711,7 +876,7 @@ function onCrosshair(param) {
   const vol = param.seriesData.get(state.volume);
   readout.innerHTML = "";
   readout.append(
-    el("span", { text: new Date(param.time * 1000).toISOString().replace("T", " ").slice(0, 16) + " UTC" }),
+    el("span", { text: `${tzStamp(param.time)} ${tzSuffix()}` }),
     el("span", { text: vol ? `  ·  hacim ${compact(vol.value)}` : "" }),
   );
 }
@@ -927,6 +1092,31 @@ function bindToolbar() {
   $("#btn-magnet").addEventListener("click", (ev) => {
     state.layer.magnet = !state.layer.magnet;
     ev.currentTarget.classList.toggle("on", state.layer.magnet);
+  });
+
+  $("#btn-hide-draw").addEventListener("click", (ev) => {
+    state.layer.hidden = !state.layer.hidden;
+    ev.currentTarget.classList.toggle("on", state.layer.hidden);
+    ev.currentTarget.textContent = state.layer.hidden ? "🚫" : "👁";
+    state.layer.redraw();
+  });
+
+  $("#btn-lock-draw").addEventListener("click", (ev) => {
+    state.layer.locked = !state.layer.locked;
+    ev.currentTarget.classList.toggle("on", state.layer.locked);
+    if (state.layer.locked) state.layer.selected = null;
+    state.layer.redraw();
+  });
+
+  const tz = $("#tz-select");
+  tz.replaceChildren(...TIMEZONES.map((z) => el("option", { value: String(z.min), text: z.label })));
+  tz.value = String(state.tz);
+  tz.addEventListener("change", (ev) => {
+    state.tz = Number(ev.target.value);
+    localStorage.setItem("tz", String(state.tz));
+    // The formatters read state.tz, so the axis only needs to be told to redraw.
+    state.chart.applyOptions(chartOptions());
+    state.layer.redraw();
   });
 
   $("#btn-log").addEventListener("click", (ev) => {
