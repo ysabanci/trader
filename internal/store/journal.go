@@ -29,6 +29,7 @@ CREATE TABLE IF NOT EXISTS journal_trades (
   outcome      TEXT NOT NULL DEFAULT 'open',
   mae_price    REAL NOT NULL DEFAULT 0,
   risk_pct     REAL NOT NULL DEFAULT 0,
+  lots         REAL NOT NULL DEFAULT 0,
   setup        TEXT NOT NULL DEFAULT '',
   note         TEXT NOT NULL DEFAULT '',
   created      INTEGER NOT NULL
@@ -37,7 +38,7 @@ CREATE INDEX IF NOT EXISTS journal_entry ON journal_trades (entry_ts DESC);
 `
 
 const journalColumns = `id, symbol, interval, side, entry_ts, entry_price, stop_price,
-	target_price, exit_ts, exit_price, outcome, mae_price, risk_pct, setup, note, created`
+	target_price, exit_ts, exit_price, outcome, mae_price, risk_pct, lots, setup, note, created`
 
 // JournalQuery narrows the journal.
 type JournalQuery struct {
@@ -89,7 +90,7 @@ func scanTrade(sc scanner) (journal.Trade, error) {
 	var t journal.Trade
 	var entryTS, exitTS, created int64
 	err := sc.Scan(&t.ID, &t.Symbol, &t.Interval, &t.Side, &entryTS, &t.EntryPrice, &t.StopPrice,
-		&t.TargetPrice, &exitTS, &t.ExitPrice, &t.Outcome, &t.MAEPrice, &t.RiskPct,
+		&t.TargetPrice, &exitTS, &t.ExitPrice, &t.Outcome, &t.MAEPrice, &t.RiskPct, &t.Lots,
 		&t.Setup, &t.Note, &created)
 	if err != nil {
 		return t, err
@@ -117,14 +118,15 @@ func (s *Store) SaveJournalTrade(t journal.Trade) (journal.Trade, error) {
 	}
 	args := []any{
 		t.Symbol, t.Interval, t.Side, t.EntryTime.UnixMilli(), t.EntryPrice, t.StopPrice,
-		t.TargetPrice, exitTS, t.ExitPrice, t.Outcome, t.MAEPrice, t.RiskPct, t.Setup, t.Note,
+		t.TargetPrice, exitTS, t.ExitPrice, t.Outcome, t.MAEPrice, t.RiskPct, t.Lots,
+		t.Setup, t.Note,
 	}
 
 	if t.ID == 0 {
 		res, err := s.db.Exec(`INSERT INTO journal_trades
 			(symbol, interval, side, entry_ts, entry_price, stop_price,
-			 target_price, exit_ts, exit_price, outcome, mae_price, risk_pct, setup, note, created)
-			VALUES (?,?,?,?,?,?, ?,?,?,?,?,?,?,?, ?)`,
+			 target_price, exit_ts, exit_price, outcome, mae_price, risk_pct, lots, setup, note, created)
+			VALUES (?,?,?,?,?,?, ?,?,?,?,?,?,?,?,?, ?)`,
 			append(args, time.Now().UTC().UnixMilli())...)
 		if err != nil {
 			return journal.Trade{}, err
@@ -139,7 +141,8 @@ func (s *Store) SaveJournalTrade(t journal.Trade) (journal.Trade, error) {
 
 	res, err := s.db.Exec(`UPDATE journal_trades SET
 		symbol=?, interval=?, side=?, entry_ts=?, entry_price=?, stop_price=?,
-		target_price=?, exit_ts=?, exit_price=?, outcome=?, mae_price=?, risk_pct=?, setup=?, note=?
+		target_price=?, exit_ts=?, exit_price=?, outcome=?, mae_price=?, risk_pct=?, lots=?,
+		setup=?, note=?
 		WHERE id=?`, append(args, t.ID)...)
 	if err != nil {
 		return journal.Trade{}, err

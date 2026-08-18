@@ -270,23 +270,68 @@
     <h3 id="jr-dlg-title">İşlem kaydet</h3>
     <p class="dlg-note" id="jr-context"></p>
 
-    <div class="prop-grid">
-      <label>Yön<select id="jr-side">
-        <option value="long">Long</option>
-        <option value="short">Short</option>
-      </select></label>
-      <label>Sembol<input id="jr-symbol" required maxlength="40"></label>
-      <label>Periyot<input id="jr-interval" maxlength="8"></label>
+    <!-- Order ticket, laid out the way a platform lays one out: direction first
+         and largest, then volume, then the levels, with the consequences of the
+         whole thing shown underneath rather than left to be worked out. -->
+    <div class="ticket">
+      <div class="ticket-head">
+        <input id="jr-symbol" class="ticket-sym" required maxlength="40" placeholder="SEMBOL">
+        <span class="ticket-spec" id="jr-spec">—</span>
+        <input id="jr-interval" class="ticket-tf" maxlength="8" placeholder="tf">
+      </div>
 
-      <label>Giriş fiyatı<input id="jr-entry" type="number" step="any" required></label>
-      <label>Stop<input id="jr-stop" type="number" step="any" required
-        ><small>long'da girişin altı, short'ta üstü</small></label>
-      <label>Hedef<input id="jr-target" type="number" step="any"><small>opsiyonel</small></label>
-      <label class="wide">Giriş zamanı<input id="jr-entry-time" type="datetime-local" step="1" required></label>
+      <div class="side-toggle" role="group" aria-label="Yön">
+        <button type="button" class="side-btn sell" data-side="short" id="jr-side-short">
+          <span class="lbl">SAT</span><span class="px" id="jr-px-bid">—</span>
+        </button>
+        <button type="button" class="side-btn buy on" data-side="long" id="jr-side-long">
+          <span class="lbl">AL</span><span class="px" id="jr-px-ask">—</span>
+        </button>
+        <select id="jr-side" hidden>
+          <option value="long">Long</option>
+          <option value="short">Short</option>
+        </select>
+      </div>
+
+      <div class="ticket-row">
+        <label class="tk">Hacim (lot)
+          <span class="stepper">
+            <button type="button" class="ghost small" id="jr-lot-down">−</button>
+            <input id="jr-lots" type="number" step="0.01" min="0" value="0.01">
+            <button type="button" class="ghost small" id="jr-lot-up">+</button>
+          </span>
+        </label>
+        <label class="tk">Risk %
+          <input id="jr-riskpct" type="number" min="0" max="100" step="0.1" placeholder="1.0">
+        </label>
+        <label class="tk">Hesap bakiyesi
+          <input id="jr-balance" type="number" min="0" step="any" value="100000">
+        </label>
+      </div>
+      <div class="ticket-mode">
+        <label class="check"><input type="radio" name="jr-size-mode" value="risk" checked> Riskten lot hesapla</label>
+        <label class="check"><input type="radio" name="jr-size-mode" value="lots"> Lotu ben gireyim</label>
+      </div>
+
+      <div class="ticket-row">
+        <label class="tk">Giriş<input id="jr-entry" type="number" step="any" required></label>
+        <label class="tk">Stop (SL)<input id="jr-stop" type="number" step="any" required></label>
+        <label class="tk">Hedef (TP)<input id="jr-target" type="number" step="any"></label>
+      </div>
+      <div class="ticket-row">
+        <label class="tk">SL mesafe (pip)<input id="jr-sl-pips" type="number" step="any" min="0"></label>
+        <label class="tk">TP mesafe (pip)<input id="jr-tp-pips" type="number" step="any" min="0"></label>
+        <label class="tk">Giriş zamanı<input id="jr-entry-time" type="datetime-local" step="1" required></label>
+      </div>
+
+      <div class="ticket-readout" id="jr-readout"></div>
+      <div class="ticket-warn" id="jr-warn" hidden></div>
+    </div>
+
+    <div class="prop-grid">
 
       <label>Setup<input id="jr-setup" list="jr-setup-list" maxlength="40" placeholder="FVG, Order block, BOS…">
         <datalist id="jr-setup-list"></datalist></label>
-      <label>Risk %<input id="jr-riskpct" type="number" min="0" max="100" step="0.1"><small>boşsa varsayılan</small></label>
 
       <label class="wide">Not<textarea id="jr-note" rows="2" maxlength="500"
         placeholder="Neden girdin, ne öğrendin"></textarea></label>

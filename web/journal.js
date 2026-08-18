@@ -4,6 +4,7 @@
 
 import { $, el, api, post, del, toast, guard, money, num0, ok } from "./core.js";
 import { renderPropReport } from "./prop.js";
+import { loadSpec, recalc, showQuote, currentSize } from "./ticket.js";
 
 const OUTCOME_LABEL = {
   open: "Açık", target: "Hedef", stop: "Stop", manual: "Elle",
@@ -210,6 +211,12 @@ export function openDialog(trade, prefill) {
   $("#jr-note").value = t.note || "";
 
   $("#jr-context").textContent = prefill?.context || "Zamanlar UTC'dir.";
+  $("#jr-lots").value = t.lots || "";
+  // The contract terms decide what a lot and a pip mean here, so they are
+  // fetched before the ticket shows any figure derived from them.
+  loadSpec(t.symbol || "");
+  if (prefill?.quote) showQuote(prefill.quote);
+  recalc();
   $("#jr-resolved").textContent = "";
   $("#jr-outcome").dispatchEvent(new Event("change"));
   updatePreview();
@@ -263,6 +270,7 @@ function collect() {
     riskPct: N("jr-riskpct"),
     setup: V("jr-setup"),
     note: V("jr-note"),
+    lots: N("jr-lots"),
   };
 }
 

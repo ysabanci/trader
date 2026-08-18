@@ -48,6 +48,10 @@ type Trade struct {
 
 	// RiskPct is the share of the account put at risk between entry and stop.
 	RiskPct float64 `json:"riskPct"`
+	// Lots is the position actually taken. It does not enter the R arithmetic —
+	// that is the point of R — but it is what was traded, and a journal that
+	// cannot say so is missing the one figure the broker statement shows.
+	Lots float64 `json:"lots"`
 
 	Setup   string    `json:"setup"`
 	Note    string    `json:"note"`

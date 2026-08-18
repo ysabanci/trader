@@ -65,7 +65,54 @@ func Open(path string) (*Store, error) {
 		db.Close()
 		return nil, fmt.Errorf("schema: %w", err)
 	}
+	if err := migrate(db); err != nil {
+		db.Close()
+		return nil, fmt.Errorf("migration: %w", err)
+	}
 	return &Store{db: db}, nil
+}
+
+// migrate adds columns to tables that already exist. CREATE TABLE IF NOT EXISTS
+// silently does nothing to a table that is already there, so a field added to a
+// schema after a database was created would never appear in it.
+func migrate(db *sql.DB) error {
+	for _, m := range []struct{ table, column, def string }{
+		{"journal_trades", "lots", "REAL NOT NULL DEFAULT 0"},
+	} {
+		has, err := hasColumn(db, m.table, m.column)
+		if err != nil {
+			return err
+		}
+		if has {
+			continue
+		}
+		if _, err := db.Exec(fmt.Sprintf(
+			"ALTER TABLE %s ADD COLUMN %s %s", m.table, m.column, m.def)); err != nil {
+			return fmt.Errorf("%s.%s: %w", m.table, m.column, err)
+		}
+	}
+	return nil
+}
+
+func hasColumn(db *sql.DB, table, column string) (bool, error) {
+	rows, err := db.Query(fmt.Sprintf("PRAGMA table_info(%s)", table))
+	if err != nil {
+		return false, err
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var cid int
+		var name, ctype string
+		var notNull, pk int
+		var dflt any
+		if err := rows.Scan(&cid, &name, &ctype, &notNull, &dflt, &pk); err != nil {
+			return false, err
+		}
+		if name == column {
+			return true, rows.Err()
+		}
+	}
+	return false, rows.Err()
 }
 
 // Close releases the database handle.

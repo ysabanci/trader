@@ -7,7 +7,7 @@ import {
   initTheme, onTheme, connectLive, startClock,
   price, pct, money, num0, num1, signClass, ago, stamp, ticker, ok,
 } from "./core.js";
-import { initChart, loadWatchlist, refreshChartTheme, restoreIndicators, openSaved, chartState } from "./chart.js";
+import { initChart, loadWatchlist, refreshChartTheme, restoreIndicators, openSaved, chartState, liveQuote } from "./chart.js";
 import { initProp, renderPropReport, subscribeProfiles } from "./prop.js";
 import { loadJournal, openDialog as openTradeDialog, fillPropSelect } from "./journal.js";
 
@@ -542,11 +542,16 @@ function recordFromChart() {
   const bar = st.candles[idx];
   if (!bar) return;
   const when = new Date(bar.time * 1000).toISOString();
+  // On a live chart the entry is the price you would actually get, so the ask
+  // is used rather than the bar's close. In replay there is no live book and the
+  // bar is all there is.
+  const q = st.replay === null ? liveQuote(st.symbol) : null;
   openTradeDialog(null, {
     symbol: st.symbol,
     interval: st.interval,
-    entryPrice: bar.close,
+    entryPrice: q?.ask || bar.close,
     entryTime: when,
+    quote: q,
     context: st.replay === null
       ? `Son bar: ${st.symbol} ${st.interval}, ${when.slice(0, 16).replace("T", " ")} UTC`
       : `Geri oynatma barı: ${st.symbol} ${st.interval}, ${when.slice(0, 16).replace("T", " ")} UTC`,

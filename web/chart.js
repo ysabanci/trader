@@ -1522,6 +1522,10 @@ export function restoreIndicators() {
 
 export function chartState() { return state; }
 
+// liveQuote is the ticket's source for bid and ask: a ticket that shows one
+// price hides the spread, which is a real cost of entering.
+export function liveQuote(symbol) { return quotes.get(symbol || state.symbol) || null; }
+
 // openSaved reopens a saved chart live: same symbol, timeframe and window.
 export const openSaved = guard(async (snap) => {
   await loadSymbol(snap.symbol, snap.interval);
