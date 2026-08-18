@@ -16,6 +16,10 @@ import (
 type PriceSource interface {
 	LastPrice(ctx context.Context, ref string) (float64, time.Time, error)
 	Candles(ctx context.Context, ref string, iv market.Interval, start, end time.Time) ([]market.Candle, error)
+	// Quote is the provider's own published figures. It is preferred over the
+	// candle-derived path because the reference close a change percentage is
+	// measured against is the provider's to define, not ours to reconstruct.
+	Quote(ctx context.Context, ref string) (market.Quote, error)
 }
 
 // Manager turns "what the user is looking at" into collector subscriptions. The
@@ -192,28 +196,50 @@ func (p *Poller) round(ctx context.Context) {
 		if ctx.Err() != nil {
 			return
 		}
-		price, ts, err := p.src.LastPrice(ctx, ref)
+		q, err := p.quote(ctx, ref)
 		if err != nil {
 			log.Printf("live/poller: %s: %v", ref, err)
 			continue
 		}
 		connected = true
-		q := Quote{Symbol: ref, Price: price, Time: ts}
-		if d, ok := p.session(ctx, ref); ok {
-			q.Open, q.High, q.Low, q.PrevClose = d.open, d.high, d.low, d.prevClose
-			if price > d.high {
-				q.High = price
-			}
-			if d.low > 0 && price < d.low {
-				q.Low = price
-			}
-		}
 		p.hub.PublishQuote(q)
 	}
 	p.hub.PublishStatus(Status{
 		Source: "poller", Connected: connected,
 		Detail: pluralSymbols(len(symbols)),
 	})
+}
+
+// quote prefers the provider's published figures and falls back to rebuilding
+// them from candles for a provider that has no quote endpoint.
+func (p *Poller) quote(ctx context.Context, ref string) (Quote, error) {
+	if mq, err := p.src.Quote(ctx, ref); err == nil && mq.Price > 0 {
+		q := Quote{
+			Symbol: ref, Price: mq.Price, Open: mq.Open,
+			High: mq.High, Low: mq.Low, PrevClose: mq.PrevClose,
+			Volume: mq.Volume, Time: mq.Time,
+		}
+		if q.Time.IsZero() {
+			q.Time = time.Now().UTC()
+		}
+		return q, nil
+	}
+
+	price, ts, err := p.src.LastPrice(ctx, ref)
+	if err != nil {
+		return Quote{}, err
+	}
+	q := Quote{Symbol: ref, Price: price, Time: ts}
+	if d, ok := p.session(ctx, ref); ok {
+		q.Open, q.High, q.Low, q.PrevClose = d.open, d.high, d.low, d.prevClose
+		if price > d.high {
+			q.High = price
+		}
+		if d.low > 0 && price < d.low {
+			q.Low = price
+		}
+	}
+	return q, nil
 }
 
 // session returns today's open/high/low and the previous close, refreshed at

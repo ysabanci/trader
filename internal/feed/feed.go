@@ -140,3 +140,12 @@ func minTime(a, b time.Time) time.Time {
 	}
 	return b
 }
+
+// Quote asks the provider for its own view of an instrument: the price it is
+// publishing right now and the reference close its change figures are measured
+// against. Deriving those from cached candles gave a number that disagreed with
+// every other screen, because a futures contract's reference is the prior
+// settlement rather than the previous bar's close.
+func (f *Feed) Quote(ctx context.Context, ref string) (market.Quote, error) {
+	return f.Reg.Quote(ctx, ref)
+}

@@ -183,6 +183,16 @@ func (f *fakeSource) LastPrice(context.Context, string) (float64, time.Time, err
 	return 1.2345, time.Now(), nil
 }
 
+func (f *fakeSource) Quote(context.Context, string) (market.Quote, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.calls++
+	if f.fail {
+		return market.Quote{}, fmt.Errorf("besleme yok")
+	}
+	return market.Quote{Price: 1.2345, PrevClose: 1.2000, High: 1.24, Low: 1.19, Time: time.Now()}, nil
+}
+
 func (f *fakeSource) Candles(_ context.Context, _ string, _ market.Interval, _, _ time.Time) ([]market.Candle, error) {
 	if f.fail {
 		return nil, fmt.Errorf("besleme yok")

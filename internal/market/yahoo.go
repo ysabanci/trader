@@ -18,6 +18,9 @@ type Yahoo struct {
 	base string
 }
 
+// yahooUserAgent is browser-like because Yahoo answers 429 without one.
+const yahooUserAgent = "Mozilla/5.0 (compatible; trader/1.0)"
+
 // NewYahoo returns a provider backed by query1.finance.yahoo.com.
 func NewYahoo(hc *http.Client) *Yahoo {
 	return &Yahoo{hc: hc, base: "https://query1.finance.yahoo.com"}
@@ -97,8 +100,7 @@ func (y *Yahoo) Candles(ctx context.Context, symbol string, interval Interval, s
 	if err != nil {
 		return nil, err
 	}
-	// Yahoo answers 429 to clients without a browser-like User-Agent.
-	req.Header.Set("User-Agent", "Mozilla/5.0 (compatible; trader/1.0)")
+	req.Header.Set("User-Agent", yahooUserAgent)
 	resp, err := y.hc.Do(req)
 	if err != nil {
 		return nil, err
@@ -139,7 +141,45 @@ func (y *Yahoo) Candles(ctx context.Context, symbol string, interval Interval, s
 		}
 		out = append(out, c)
 	}
-	return out, nil
+	return snapToGrid(out, interval), nil
+}
+
+// snapToGrid puts candle timestamps back on the series' own grid.
+//
+// Yahoo stamps a period that is still forming with the current quote time
+// rather than the period's start. Polling the same day repeatedly therefore
+// yields a new "daily" bar every few minutes: the cache fills with copies of a
+// single bar, the chart grows a cluster of false candles at its right edge, and
+// the previous close — which the change percentage is measured against —
+// becomes a price from minutes ago instead of yesterday's.
+//
+// The grid is anchored on the first bar rather than on midnight, because Yahoo
+// places daily bars at the exchange's opening time (04:00 UTC for metals
+// futures); a fixed UTC grid would shift every one of them.
+func snapToGrid(cs []Candle, iv Interval) []Candle {
+	if len(cs) < 2 {
+		return cs
+	}
+	step := int64(iv.Duration() / time.Second)
+	if step <= 0 {
+		return cs
+	}
+	anchor := cs[0].Time.Unix()
+
+	out := cs[:0]
+	for _, c := range cs {
+		if sec := c.Time.Unix(); sec >= anchor {
+			c.Time = time.Unix(anchor+(sec-anchor)/step*step, 0).UTC()
+		}
+		// A later reading of the same period replaces the earlier one: it is the
+		// same bar, simply further along.
+		if n := len(out); n > 0 && out[n-1].Time.Equal(c.Time) {
+			out[n-1] = c
+			continue
+		}
+		out = append(out, c)
+	}
+	return out
 }
 
 func at(s []*float64, i int) *float64 {
