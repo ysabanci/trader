@@ -172,6 +172,31 @@ input::placeholder, textarea::placeholder { color: var(--text-muted); }
 .field-inline { display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: var(--text-muted); }
 
 .news-main { display: flex; flex-direction: column; min-height: 0; background: var(--surface-1); border: 1px solid var(--border); border-radius: var(--r); }
+
+/* The primary strip sits outside the scrolling list on purpose: flex-shrink 0
+   keeps it from being squeezed away when the feed below it is long. */
+.primary-strip {
+  flex: 0 0 auto; display: grid; gap: 8px; padding: 10px;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  border-bottom: 1px solid var(--border); background: var(--surface-2);
+  max-height: 33vh; overflow-y: auto;
+}
+.pcard {
+  position: relative; display: flex; flex-direction: column; gap: 4px;
+  padding: 8px 26px 8px 10px; border-radius: var(--r);
+  background: var(--surface-1); border: 1px solid var(--border);
+  border-left: 2px solid var(--accent);
+}
+.pcard .phead { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+.pcard .psrc {
+  font-size: 10px; font-weight: 650; text-transform: uppercase; letter-spacing: .06em;
+  color: var(--accent); overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.pcard .pwhen { font-family: var(--mono); font-size: 10px; color: var(--text-muted); flex: 0 0 auto; }
+.pcard .ptitle { font-size: 12px; line-height: 1.35; }
+.pcard .ptitle a { color: var(--text); text-decoration: none; }
+.pcard .ptitle a:hover { text-decoration: underline; }
+.pcard .star { position: absolute; top: 4px; right: 4px; }
 .news-list { overflow: auto; flex: 1; }
 .news-item {
   display: grid; grid-template-columns: 74px 1fr auto; gap: 10px;

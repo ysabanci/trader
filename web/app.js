@@ -84,24 +84,115 @@ function sourceRow(s) {
     ]);
 }
 
-const loadNews = guard(async () => {
-  const q = new URLSearchParams({ limit: "300" });
-  if (newsFilter.sources.size && newsFilter.sources.size < newsSources.length) {
-    q.set("sources", [...newsFilter.sources].join(","));
-  }
+// picked returns the sources the filter currently selects; an empty set means
+// everything, which is how the checkboxes read before any of them is touched.
+function picked() {
+  return newsFilter.sources.size
+    ? newsSources.filter((s) => newsFilter.sources.has(s.name))
+    : newsSources;
+}
+
+// newsQuery builds the shared filter params. names is always sent explicitly,
+// even when it lists every source, because omitting it means "no restriction"
+// and the two halves of this page each need their own half of the sources.
+function newsQuery(names, limit) {
+  const q = new URLSearchParams({ limit: String(limit) });
+  q.set("sources", names.join(","));
   if (newsFilter.search) q.set("q", newsFilter.search);
   if (newsFilter.favorites) q.set("favorites", "1");
   if (newsFilter.symbol) q.set("symbol", newsFilter.symbol);
+  return q;
+}
 
-  const items = await api(`/api/news?${q}`);
+// The source list is now what tells the strip from the feed, so the page cannot
+// render before it has arrived — landing straight on this tab would otherwise
+// leave both halves permanently empty. Held as a promise rather than a flag so
+// concurrent callers wait on one request; cleared when it yields nothing, so a
+// failed first load does not stay broken.
+let sourcesReady = null;
+
+function ensureSources() {
+  if (!sourcesReady) {
+    sourcesReady = loadNewsSources().then(() => {
+      if (!newsSources.length) sourcesReady = null;
+    });
+  }
+  return sourcesReady;
+}
+
+const loadNews = guard(async () => {
+  await ensureSources();
+  const sel = picked();
+  await Promise.all([
+    loadPrimaryStrip(sel.filter((s) => s.tier === "birincil")),
+    loadNewsList(sel.filter((s) => s.tier !== "birincil")),
+  ]);
+});
+
+async function loadNewsList(sources) {
   const host = $("#news-list");
+  if (!sources.length) {
+    $("#news-count").textContent = "0 başlık";
+    host.replaceChildren(el("p", { class: "empty", text: "Seçili kaynak yok." }));
+    return;
+  }
+  const items = await api(`/api/news?${newsQuery(sources.map((s) => s.name), 300)}`);
   $("#news-count").textContent = `${items.length} başlık`;
   if (!items.length) {
     host.replaceChildren(el("p", { class: "empty", text: "Bu filtreyle haber yok. Sağ üstten ↻ ile yenileyebilirsin." }));
     return;
   }
   host.replaceChildren(...items.map(newsRow));
-});
+}
+
+// loadPrimaryStrip shows the newest headline from each primary source, in the
+// configured order rather than by time: a pinned strip is only readable if each
+// institution keeps its place instead of shuffling on every publication.
+async function loadPrimaryStrip(sources) {
+  const strip = $("#news-primary");
+  if (!sources.length) {
+    strip.hidden = true;
+    strip.replaceChildren();
+    return;
+  }
+  // Enough rows that every source is represented even when one of them has
+  // published a burst that would otherwise fill the whole response.
+  const items = await api(`/api/news?${newsQuery(sources.map((s) => s.name), 400)}`);
+
+  const newest = new Map();
+  for (const it of items) if (!newest.has(it.source)) newest.set(it.source, it);
+
+  const cards = sources
+    .filter((s) => newest.has(s.name))
+    .map((s) => primaryCard(s, newest.get(s.name)));
+
+  strip.hidden = cards.length === 0;
+  strip.replaceChildren(...cards);
+}
+
+function primaryCard(source, it) {
+  return el("article", { class: "pcard" }, [
+    el("div", { class: "phead" }, [
+      el("span", { class: "psrc", text: source.name }),
+      el("span", { class: "pwhen", text: ago(it.published), title: stamp(it.published) }),
+    ]),
+    el("div", { class: "ptitle" },
+      it.url
+        ? el("a", { href: it.url, target: "_blank", rel: "noopener noreferrer", text: it.title })
+        : document.createTextNode(it.title)),
+    el("button", {
+      class: "star" + (it.favorite ? " on" : ""),
+      title: it.favorite ? "Favoriden çıkar" : "Favorile",
+      text: it.favorite ? "★" : "☆",
+      onclick: guard(async (ev) => {
+        await post("/api/news/favorite", { id: it.id, favorite: !it.favorite });
+        it.favorite = !it.favorite;
+        ev.target.textContent = it.favorite ? "★" : "☆";
+        ev.target.classList.toggle("on", it.favorite);
+      }),
+    }),
+  ]);
+}
 
 function newsRow(it) {
   return el("div", { class: "news-item" }, [
@@ -140,7 +231,9 @@ $("#news-refresh").addEventListener("click", guard(async (ev) => {
   try {
     const res = await post("/api/news/refresh", {});
     toast(res.added ? `${res.added} yeni başlık` : "Yeni başlık yok");
-    await loadNewsSources();
+    // Refetched directly: this button exists to pick up changes, so it must not
+    // be served the memoised first load.
+    sourcesReady = loadNewsSources();
     await loadNews();
   } finally {
     ev.currentTarget.disabled = false;
@@ -429,7 +522,7 @@ try {
 
 loadMeta();
 loadWatchlist();
-loadNewsSources();
+ensureSources();
 
 show(localStorage.getItem("view") || "chart");
 
