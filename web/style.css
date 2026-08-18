@@ -610,3 +610,24 @@ td { font-family: var(--mono); font-variant-numeric: tabular-nums; }
   border: 1px solid var(--down);
 }
 #prop-dialog form { min-width: min(640px, 92vw); max-height: 88vh; overflow-y: auto; }
+
+/* ── journal ────────────────────────────────────────────────────────── */
+
+#view-journal { padding: 10px; display: flex; flex-direction: column; gap: 10px; }
+#view-journal > .panel-head { background: var(--surface-1); border: 1px solid var(--border); border-radius: var(--r); }
+#view-journal .panel-tools { flex-wrap: wrap; }
+#view-journal .field-inline { flex-direction: row; align-items: center; gap: 6px; }
+
+.jr-cuts-grid { display: grid; gap: 12px; padding: 12px; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); }
+.jr-cut { min-width: 0; overflow-x: auto; }
+.jr-cut-head {
+  font-size: 10px; text-transform: uppercase; letter-spacing: .07em;
+  font-weight: 600; color: var(--text-muted); margin-bottom: 6px;
+}
+.jr-cut table { width: 100%; border-collapse: collapse; font-size: 12px; }
+.jr-cut th, .jr-cut td { padding: 3px 6px; border-bottom: 1px solid var(--border); text-align: left; }
+.jr-cut th { color: var(--text-muted); font-weight: 500; font-size: 11px; }
+.jr-cut .r, .jr-cut th.r { text-align: right; font-family: var(--mono); font-variant-numeric: tabular-nums; }
+
+.jr-preview { margin: 0; font-size: 12px; font-family: var(--mono); color: var(--text-muted); }
+.jr-preview.bad { color: var(--down); }

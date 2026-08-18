@@ -30,7 +30,17 @@ export const loadProfiles = guard(async () => {
   profiles = await api("/api/prop/profiles");
   renderList();
   renderSelect();
+  onProfiles(profiles);
 });
+
+// The journal page keeps its own profile picker; it is fed from here so the two
+// lists cannot fall out of step after a profile is added or deleted.
+let onProfiles = () => {};
+
+export function subscribeProfiles(fn) {
+  onProfiles = fn;
+  if (profiles.length) fn(profiles);
+}
 
 export const initProp = guard(async () => {
   const [zones, preset] = await Promise.all([
@@ -182,8 +192,9 @@ function collect() {
 
 /* ── report ─────────────────────────────────────────────────────────── */
 
-export function renderPropReport(rep) {
-  const host = $("#prop-report");
+// host lets the journal page reuse this renderer, so the two places that judge
+// an account against a firm's rules cannot describe them differently.
+export function renderPropReport(rep, host = $("#prop-report")) {
   if (!rep) {
     host.hidden = true;
     host.replaceChildren();

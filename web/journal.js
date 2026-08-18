@@ -1,0 +1,318 @@
+// The replay journal: trades recorded by hand while stepping through history,
+// scored in R and — with a firm profile selected — put through the same rule
+// engine a simulation goes through.
+
+import { $, el, api, post, del, toast, guard, money, num0, ok } from "./core.js";
+import { renderPropReport } from "./prop.js";
+
+const OUTCOME_LABEL = {
+  open: "Açık", target: "Hedef", stop: "Stop", manual: "Elle",
+};
+
+let trades = [];
+let editingID = 0;
+
+/* ── time helpers ───────────────────────────────────────────────────── */
+
+// A datetime-local input speaks local wall time with no zone. These convert
+// against UTC explicitly so a trade recorded at 14:00 UTC does not come back
+// shifted by the browser's offset.
+function toLocalInput(iso) {
+  if (!iso) return "";
+  const d = new Date(iso);
+  if (isNaN(d)) return "";
+  const p = (n) => String(n).padStart(2, "0");
+  return `${d.getUTCFullYear()}-${p(d.getUTCMonth() + 1)}-${p(d.getUTCDate())}` +
+    `T${p(d.getUTCHours())}:${p(d.getUTCMinutes())}:${p(d.getUTCSeconds())}`;
+}
+
+function fromLocalInput(v) {
+  if (!v) return null;
+  // Appending Z reads the typed value as UTC, matching toLocalInput.
+  const d = new Date(v.length === 16 ? `${v}:00Z` : `${v}Z`);
+  return isNaN(d) ? null : d.toISOString();
+}
+
+/* ── loading ────────────────────────────────────────────────────────── */
+
+export const loadJournal = guard(async () => {
+  const [list, setups] = await Promise.all([
+    api("/api/journal?limit=500"),
+    api("/api/journal/setups"),
+  ]);
+  trades = list;
+  $("#jr-setup-list").replaceChildren(...setups.map((s) => el("option", { value: s })));
+  $("#jr-count").textContent = `${trades.length} işlem`;
+  renderTable();
+  await loadSummary();
+});
+
+const loadSummary = guard(async () => {
+  const q = new URLSearchParams();
+  const pid = $("#jr-prop").value;
+  if (pid) q.set("propProfileId", pid);
+  q.set("riskPct", String(Number($("#jr-risk").value) || 1));
+
+  const res = await api(`/api/journal/summary?${q}`);
+  renderStats(res.summary.overall);
+  renderCuts(res.summary);
+
+  // The prop verdict shares one renderer with the backtest, so the two pages
+  // cannot drift into describing the same rules differently.
+  const host = $("#jr-prop-report");
+  if (res.prop) {
+    renderPropReport(res.prop, host);
+  } else {
+    host.hidden = true;
+    host.replaceChildren();
+  }
+});
+
+/* ── stats ──────────────────────────────────────────────────────────── */
+
+function renderStats(st) {
+  const host = $("#jr-stats");
+  if (!st.closed) {
+    host.hidden = true;
+    return;
+  }
+  host.hidden = false;
+  const pf = st.hasProfitFactor ? st.profitFactorR.toFixed(2) : (st.wins ? "∞" : "—");
+  host.replaceChildren(
+    stat("Beklenti", `${sign(st.expectancy)}R`, "kapanan işlem başına", cls(st.expectancy)),
+    stat("Toplam R", `${sign(st.totalR)}R`, `${num0(st.closed)} kapalı işlem`, cls(st.totalR)),
+    stat("Kazanma oranı", `%${st.winRatePct.toFixed(1)}`, `${num0(st.wins)}K / ${num0(st.losses)}Z / ${num0(st.breakeven)}B`),
+    stat("Ort. kazanç", `${sign(st.avgWinR)}R`, `ort. kayıp ${sign(st.avgLossR)}R`),
+    stat("Kâr faktörü", pf, "R cinsinden"),
+    stat("En iyi / en kötü", `${sign(st.bestR)}R / ${sign(st.worstR)}R`, "tek işlem"),
+    stat("En uzun kayıp serisi", num0(st.maxLossStreak), "üst üste"),
+  );
+}
+
+const sign = (v) => (ok(v) ? (v >= 0 ? "+" : "") + v.toFixed(2) : "—");
+const cls = (v) => (v > 0 ? "pos" : v < 0 ? "neg" : "");
+
+function stat(k, v, sub, extra) {
+  return el("div", { class: "stat" }, [
+    el("div", { class: "k", text: k }),
+    el("div", { class: `v ${extra || ""}`, text: v }),
+    sub ? el("div", { class: "s", text: sub }) : null,
+  ]);
+}
+
+function renderCuts(summary) {
+  const host = $("#jr-cuts");
+  const grid = $("#jr-cuts-grid");
+  const cuts = [
+    ["Setup", summary.bySetup],
+    ["Seans", summary.bySession],
+    ["Sembol", summary.bySymbol],
+  ].filter(([, rows]) => rows && rows.length);
+
+  if (!cuts.length) {
+    host.hidden = true;
+    return;
+  }
+  host.hidden = false;
+  grid.replaceChildren(...cuts.map(([label, rows]) =>
+    el("div", { class: "jr-cut" }, [
+      el("div", { class: "jr-cut-head", text: label }),
+      el("table", {}, [
+        el("thead", {}, el("tr", {}, [
+          el("th", { text: "" }), el("th", { class: "r", text: "İşlem" }),
+          el("th", { class: "r", text: "Kazanma" }), el("th", { class: "r", text: "Beklenti" }),
+          el("th", { class: "r", text: "Toplam R" }),
+        ])),
+        el("tbody", {}, rows.map((b) => el("tr", {}, [
+          el("td", { text: b.key }),
+          el("td", { class: "r", text: num0(b.stats.closed) }),
+          el("td", { class: "r", text: b.stats.closed ? `%${b.stats.winRatePct.toFixed(0)}` : "—" }),
+          el("td", { class: `r ${cls(b.stats.expectancy)}`, text: b.stats.closed ? `${sign(b.stats.expectancy)}R` : "—" }),
+          el("td", { class: `r ${cls(b.stats.totalR)}`, text: b.stats.closed ? `${sign(b.stats.totalR)}R` : "—" }),
+        ]))),
+      ]),
+    ])));
+}
+
+/* ── table ──────────────────────────────────────────────────────────── */
+
+function renderTable() {
+  const host = $("#jr-table");
+  if (!trades.length) {
+    host.replaceChildren(el("p", {
+      class: "empty",
+      text: "Henüz işlem yok. Grafikte geri oynatmayı açıp ✎ ile o bardan işlem kaydedebilirsin.",
+    }));
+    return;
+  }
+  const cols = ["Giriş", "Sembol", "Yön", "Setup", "Seans", "Giriş", "Stop", "Çıkış", "R", "Plan", "Sonuç", ""];
+  host.replaceChildren(el("table", {}, [
+    el("thead", {}, el("tr", {}, cols.map((c) => el("th", { text: c })))),
+    el("tbody", {}, trades.map((t) => el("tr", {}, [
+      el("td", { text: t.entryTime.slice(0, 16).replace("T", " ") }),
+      el("td", { text: t.symbol }),
+      el("td", { class: t.side === "long" ? "pos" : "neg", text: t.side === "long" ? "Long" : "Short" }),
+      el("td", { text: t.setup || "—" }),
+      el("td", { text: t.session || "—" }),
+      el("td", { class: "r", text: fmtPrice(t.entryPrice) }),
+      el("td", { class: "r", text: fmtPrice(t.stopPrice) }),
+      el("td", { class: "r", text: t.exitPrice ? fmtPrice(t.exitPrice) : "—" }),
+      el("td", { class: `r ${cls(t.r)}`, text: t.outcome === "open" ? "—" : `${sign(t.r)}R` }),
+      el("td", { class: "r", text: t.plannedR ? `${t.plannedR.toFixed(1)}R` : "—" }),
+      el("td", { text: OUTCOME_LABEL[t.outcome] || t.outcome }),
+      el("td", {}, [
+        el("button", { class: "ghost small", type: "button", text: "✎", title: "Düzenle", onclick: () => openDialog(t) }),
+        el("button", {
+          class: "ghost small danger", type: "button", text: "✕", title: "Sil",
+          onclick: guard(async () => {
+            if (!confirm("Bu işlem silinsin mi?")) return;
+            await del(`/api/journal/${t.id}`);
+            toast("İşlem silindi");
+            await loadJournal();
+          }),
+        }),
+      ]),
+    ]))),
+  ]));
+}
+
+const fmtPrice = (v) => (ok(v) && v ? String(v) : "—");
+
+/* ── dialog ─────────────────────────────────────────────────────────── */
+
+const V = (id) => $(`#${id}`).value.trim();
+const N = (id) => { const v = Number($(`#${id}`).value); return isFinite(v) ? v : 0; };
+
+export function openDialog(trade, prefill) {
+  editingID = trade?.id || 0;
+  $("#jr-dlg-title").textContent = editingID ? "İşlemi düzenle" : "İşlem kaydet";
+  $("#jr-error").hidden = true;
+
+  const t = trade || Object.assign({
+    side: "long", symbol: "", interval: "", entryPrice: "", stopPrice: "",
+    targetPrice: "", entryTime: "", exitTime: "", exitPrice: "", outcome: "open",
+    maePrice: "", riskPct: "", setup: "", note: "",
+  }, prefill || {});
+
+  $("#jr-side").value = t.side || "long";
+  $("#jr-symbol").value = t.symbol || "";
+  $("#jr-interval").value = t.interval || "";
+  $("#jr-entry").value = t.entryPrice || "";
+  $("#jr-stop").value = t.stopPrice || "";
+  $("#jr-target").value = t.targetPrice || "";
+  $("#jr-entry-time").value = toLocalInput(t.entryTime);
+  $("#jr-outcome").value = t.outcome || "open";
+  $("#jr-exit").value = t.exitPrice || "";
+  $("#jr-exit-time").value = toLocalInput(t.exitTime);
+  $("#jr-mae").value = t.maePrice || "";
+  $("#jr-riskpct").value = t.riskPct || "";
+  $("#jr-setup").value = t.setup || "";
+  $("#jr-note").value = t.note || "";
+
+  $("#jr-context").textContent = prefill?.context || "Zamanlar UTC'dir.";
+  updatePreview();
+  $("#jr-dialog").showModal();
+}
+
+// updatePreview shows the R the form describes before it is saved, so a stop on
+// the wrong side is visible as nonsense rather than discovered on submit.
+function updatePreview() {
+  const side = $("#jr-side").value;
+  const entry = N("jr-entry"), stop = N("jr-stop"), target = N("jr-target"), exit = N("jr-exit");
+  const box = $("#jr-preview");
+  const unit = Math.abs(entry - stop);
+  if (!entry || !stop || !unit) {
+    box.textContent = "";
+    return;
+  }
+  const wrong = (side === "long" && stop >= entry) || (side === "short" && stop <= entry);
+  if (wrong) {
+    box.textContent = side === "long"
+      ? "Stop girişin altında olmalı."
+      : "Stop girişin üstünde olmalı.";
+    box.className = "jr-preview bad";
+    return;
+  }
+  const dir = side === "short" ? -1 : 1;
+  const parts = [`Risk mesafesi ${unit.toPrecision(6)}`];
+  if (target) parts.push(`plan ${((target - entry) * dir / unit).toFixed(2)}R`);
+  if (exit && $("#jr-outcome").value !== "open") {
+    parts.push(`gerçekleşen ${((exit - entry) * dir / unit).toFixed(2)}R`);
+  }
+  box.textContent = parts.join(" · ");
+  box.className = "jr-preview";
+}
+
+function collect() {
+  const outcome = $("#jr-outcome").value;
+  return {
+    id: editingID,
+    symbol: V("jr-symbol"),
+    interval: V("jr-interval"),
+    side: $("#jr-side").value,
+    entryTime: fromLocalInput(V("jr-entry-time")),
+    entryPrice: N("jr-entry"),
+    stopPrice: N("jr-stop"),
+    targetPrice: N("jr-target"),
+    outcome,
+    exitPrice: outcome === "open" ? 0 : N("jr-exit"),
+    exitTime: outcome === "open" ? null : fromLocalInput(V("jr-exit-time")),
+    maePrice: N("jr-mae"),
+    riskPct: N("jr-riskpct"),
+    setup: V("jr-setup"),
+    note: V("jr-note"),
+  };
+}
+
+/* ── wiring ─────────────────────────────────────────────────────────── */
+
+for (const id of ["jr-side", "jr-entry", "jr-stop", "jr-target", "jr-exit", "jr-outcome"]) {
+  $(`#${id}`).addEventListener("input", updatePreview);
+}
+
+// An open trade has no exit to fill in; hiding the inputs is less confusing
+// than leaving them enabled and ignoring them.
+$("#jr-outcome").addEventListener("change", () => {
+  const open = $("#jr-outcome").value === "open";
+  $("#jr-exit").closest("label").hidden = open;
+  $("#jr-exit-time").closest("label").hidden = open;
+});
+
+$("#jr-new").addEventListener("click", () => openDialog(null));
+$("#jr-prop").addEventListener("change", loadSummary);
+$("#jr-risk").addEventListener("change", loadSummary);
+
+$("#jr-form").addEventListener("submit", async (ev) => {
+  if (ev.submitter?.value !== "save") return;
+  ev.preventDefault();
+  const body = collect();
+  if (!body.entryTime) {
+    showError("Giriş zamanı gerekli");
+    return;
+  }
+  try {
+    await post("/api/journal", body);
+    $("#jr-dialog").close();
+    toast(editingID ? "İşlem güncellendi" : "İşlem kaydedildi");
+    await loadJournal();
+  } catch (err) {
+    showError(err.message);
+  }
+});
+
+function showError(msg) {
+  const box = $("#jr-error");
+  box.textContent = msg;
+  box.hidden = false;
+}
+
+// fillPropSelect mirrors the profile list the research tab shows.
+export function fillPropSelect(profiles) {
+  const sel = $("#jr-prop");
+  const keep = sel.value;
+  sel.replaceChildren(
+    el("option", { value: "", text: "değerlendirme yok" }),
+    ...profiles.map((p) => el("option", { value: String(p.id), text: `${p.firm ? p.firm + " · " : ""}${p.name}` })),
+  );
+  sel.value = profiles.some((p) => String(p.id) === keep) ? keep : "";
+}

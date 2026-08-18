@@ -1,0 +1,385 @@
+// Package journal records the trades a person actually took — on replay or
+// live — and scores them in R multiples.
+//
+// R is the unit that makes discretionary trading measurable. A trade risks the
+// distance from entry to stop; what it returns is expressed as a multiple of
+// that distance, so a gold trade and a Bitcoin trade become comparable and the
+// position size stops distorting the record. Everything here is built on it.
+package journal
+
+import (
+	"fmt"
+	"math"
+	"sort"
+	"strings"
+	"time"
+)
+
+// Outcome says how a trade ended.
+const (
+	OutcomeOpen   = "open"
+	OutcomeTarget = "target"
+	OutcomeStop   = "stop"
+	OutcomeManual = "manual"
+)
+
+// Trade is one round trip as the trader recorded it.
+type Trade struct {
+	ID       int64  `json:"id"`
+	Symbol   string `json:"symbol"`
+	Interval string `json:"interval"`
+	Side     string `json:"side"` // "long" or "short"
+
+	EntryTime  time.Time `json:"entryTime"`
+	EntryPrice float64   `json:"entryPrice"`
+	StopPrice  float64   `json:"stopPrice"`
+	// TargetPrice is optional; without it the planned reward is unknown but the
+	// realised one is not.
+	TargetPrice float64 `json:"targetPrice"`
+
+	ExitTime  time.Time `json:"exitTime"`
+	ExitPrice float64   `json:"exitPrice"`
+	Outcome   string    `json:"outcome"`
+
+	// MAEPrice is the worst price reached while the trade was open. It is
+	// optional and worth recording: without it a journal cannot say how close a
+	// day came to a daily loss limit, because the floating loss left no trace.
+	MAEPrice float64 `json:"maePrice"`
+
+	// RiskPct is the share of the account put at risk between entry and stop.
+	RiskPct float64 `json:"riskPct"`
+
+	Setup   string    `json:"setup"`
+	Note    string    `json:"note"`
+	Created time.Time `json:"created"`
+
+	// Derived, filled by Enrich and never stored.
+	R        float64 `json:"r"`
+	PlannedR float64 `json:"plannedR"`
+	Session  string  `json:"session"`
+	RiskUnit float64 `json:"riskUnit"` // price distance from entry to stop
+}
+
+// Validate rejects a trade that cannot be scored.
+func (t *Trade) Validate() error {
+	if strings.TrimSpace(t.Symbol) == "" {
+		return fmt.Errorf("sembol boş olamaz")
+	}
+	if t.Side != "long" && t.Side != "short" {
+		return fmt.Errorf("yön long veya short olmalı")
+	}
+	if t.EntryPrice <= 0 || t.StopPrice <= 0 {
+		return fmt.Errorf("giriş ve stop fiyatı pozitif olmalı")
+	}
+	if t.EntryTime.IsZero() {
+		return fmt.Errorf("giriş zamanı gerekli")
+	}
+	// The stop has to sit on the losing side of the entry. A stop above a long's
+	// entry is not a tight trade, it is a typo, and scoring it would produce a
+	// negative risk unit and silently invert every R that follows.
+	if t.Side == "long" && t.StopPrice >= t.EntryPrice {
+		return fmt.Errorf("long işlemde stop girişin altında olmalı")
+	}
+	if t.Side == "short" && t.StopPrice <= t.EntryPrice {
+		return fmt.Errorf("short işlemde stop girişin üstünde olmalı")
+	}
+	if t.RiskPct < 0 || t.RiskPct > 100 {
+		return fmt.Errorf("risk yüzdesi 0 ile 100 arasında olmalı")
+	}
+	switch t.Outcome {
+	case OutcomeOpen, "":
+	case OutcomeTarget, OutcomeStop, OutcomeManual:
+		if t.ExitPrice <= 0 {
+			return fmt.Errorf("kapanan işlemde çıkış fiyatı gerekli")
+		}
+		if t.ExitTime.IsZero() {
+			return fmt.Errorf("kapanan işlemde çıkış zamanı gerekli")
+		}
+		if t.ExitTime.Before(t.EntryTime) {
+			return fmt.Errorf("çıkış zamanı girişten önce olamaz")
+		}
+	default:
+		return fmt.Errorf("bilinmeyen sonuç %q", t.Outcome)
+	}
+	return nil
+}
+
+// Enrich fills the derived fields. It is called on every read rather than
+// stored, so a fix to the arithmetic reaches trades recorded before it.
+func (t *Trade) Enrich() {
+	if t.Outcome == "" {
+		t.Outcome = OutcomeOpen
+	}
+	t.RiskUnit = math.Abs(t.EntryPrice - t.StopPrice)
+	t.Session = SessionAt(t.EntryTime)
+	if t.RiskUnit <= 0 {
+		t.R, t.PlannedR = 0, 0
+		return
+	}
+	if t.TargetPrice > 0 {
+		t.PlannedR = signed(t.Side, t.TargetPrice-t.EntryPrice) / t.RiskUnit
+	}
+	if t.Outcome == OutcomeOpen || t.ExitPrice <= 0 {
+		t.R = 0
+		return
+	}
+	t.R = signed(t.Side, t.ExitPrice-t.EntryPrice) / t.RiskUnit
+}
+
+// signed turns a price move into a profit for either direction.
+func signed(side string, move float64) float64 {
+	if side == "short" {
+		return -move
+	}
+	return move
+}
+
+// Closed reports whether the trade has an outcome to score.
+func (t *Trade) Closed() bool {
+	return t.Outcome != OutcomeOpen && t.Outcome != "" && t.ExitPrice > 0
+}
+
+/* ── sessions ───────────────────────────────────────────────────────────── */
+
+// Session is an ICT killzone. The windows are UTC and match the shading the
+// chart paints, so a trade's tag and the band it was taken in cannot disagree.
+type Session struct {
+	Name string `json:"name"`
+	From int    `json:"from"`
+	To   int    `json:"to"`
+}
+
+// Sessions lists the killzones in the order the trading day meets them.
+func Sessions() []Session {
+	return []Session{
+		{"Asya", 0, 6},
+		{"Londra", 7, 10},
+		{"NY AM", 12, 15},
+		{"Londra kapanış", 15, 17},
+	}
+}
+
+// SessionAt names the killzone a moment falls in, or "seans dışı".
+func SessionAt(t time.Time) string {
+	if t.IsZero() {
+		return ""
+	}
+	h := t.UTC().Hour()
+	for _, s := range Sessions() {
+		if h >= s.From && h < s.To {
+			return s.Name
+		}
+	}
+	return "seans dışı"
+}
+
+/* ── statistics ─────────────────────────────────────────────────────────── */
+
+// Stats summarises a set of trades in R.
+type Stats struct {
+	Trades    int `json:"trades"`
+	Closed    int `json:"closed"`
+	Wins      int `json:"wins"`
+	Losses    int `json:"losses"`
+	Breakeven int `json:"breakeven"`
+
+	WinRatePct float64 `json:"winRatePct"`
+	TotalR     float64 `json:"totalR"`
+	// Expectancy is the average R per closed trade: what one unit of risk
+	// returns on average, which is the number that decides whether a method is
+	// worth trading at all.
+	Expectancy float64 `json:"expectancy"`
+	AvgWinR    float64 `json:"avgWinR"`
+	AvgLossR   float64 `json:"avgLossR"`
+	BestR      float64 `json:"bestR"`
+	WorstR     float64 `json:"worstR"`
+	// ProfitFactorR is gross win over gross loss, both in R. It is null-worthy:
+	// with no losing trade there is no ratio, only an absence of one.
+	ProfitFactorR   float64 `json:"profitFactorR"`
+	HasProfitFactor bool    `json:"hasProfitFactor"`
+	// MaxLossStreak is the run of consecutive losses, which is what a risk
+	// percentage has to survive.
+	MaxLossStreak int `json:"maxLossStreak"`
+}
+
+// Bucket is one slice of the journal — a setup, a session, a symbol.
+type Bucket struct {
+	Key   string `json:"key"`
+	Stats Stats  `json:"stats"`
+}
+
+// Summary is the whole journal scored, plus the cuts worth looking at.
+type Summary struct {
+	Overall   Stats    `json:"overall"`
+	BySetup   []Bucket `json:"bySetup"`
+	BySession []Bucket `json:"bySession"`
+	BySymbol  []Bucket `json:"bySymbol"`
+}
+
+// Summarise scores trades overall and by each cut. Trades are enriched first,
+// so callers may pass raw records.
+func Summarise(trades []Trade) Summary {
+	for i := range trades {
+		trades[i].Enrich()
+	}
+	return Summary{
+		Overall:   Compute(trades),
+		BySetup:   bucket(trades, func(t Trade) string { return orDash(t.Setup) }),
+		BySession: bucket(trades, func(t Trade) string { return orDash(t.Session) }),
+		BySymbol:  bucket(trades, func(t Trade) string { return orDash(t.Symbol) }),
+	}
+}
+
+func orDash(s string) string {
+	if strings.TrimSpace(s) == "" {
+		return "—"
+	}
+	return s
+}
+
+func bucket(trades []Trade, key func(Trade) string) []Bucket {
+	groups := map[string][]Trade{}
+	for _, t := range trades {
+		k := key(t)
+		groups[k] = append(groups[k], t)
+	}
+	out := make([]Bucket, 0, len(groups))
+	for k, ts := range groups {
+		out = append(out, Bucket{Key: k, Stats: Compute(ts)})
+	}
+	// Ranked by expectancy, because the question a journal answers is which
+	// setup or session is actually worth taking.
+	sort.Slice(out, func(i, j int) bool {
+		if out[i].Stats.Closed != out[j].Stats.Closed && (out[i].Stats.Closed == 0 || out[j].Stats.Closed == 0) {
+			return out[i].Stats.Closed > out[j].Stats.Closed
+		}
+		if out[i].Stats.TotalR != out[j].Stats.TotalR {
+			return out[i].Stats.TotalR > out[j].Stats.TotalR
+		}
+		return out[i].Key < out[j].Key
+	})
+	return out
+}
+
+// Compute scores one set of trades. Open trades count towards Trades but not
+// towards anything that needs an outcome.
+func Compute(trades []Trade) Stats {
+	st := Stats{Trades: len(trades)}
+	var grossWin, grossLoss float64
+	var streak int
+	st.BestR, st.WorstR = math.Inf(-1), math.Inf(1)
+
+	for i := range trades {
+		t := trades[i]
+		t.Enrich()
+		if !t.Closed() {
+			continue
+		}
+		st.Closed++
+		st.TotalR += t.R
+		st.BestR = math.Max(st.BestR, t.R)
+		st.WorstR = math.Min(st.WorstR, t.R)
+
+		switch {
+		case t.R > 0:
+			st.Wins++
+			grossWin += t.R
+			streak = 0
+		case t.R < 0:
+			st.Losses++
+			grossLoss += -t.R
+			streak++
+			st.MaxLossStreak = max(st.MaxLossStreak, streak)
+		default:
+			st.Breakeven++
+			streak = 0
+		}
+	}
+
+	if st.Closed == 0 {
+		st.BestR, st.WorstR = 0, 0
+		return st
+	}
+	st.WinRatePct = float64(st.Wins) / float64(st.Closed) * 100
+	st.Expectancy = st.TotalR / float64(st.Closed)
+	if st.Wins > 0 {
+		st.AvgWinR = grossWin / float64(st.Wins)
+	}
+	if st.Losses > 0 {
+		st.AvgLossR = -grossLoss / float64(st.Losses)
+		st.ProfitFactorR = grossWin / grossLoss
+		st.HasProfitFactor = true
+	}
+	return st
+}
+
+/* ── account curve ──────────────────────────────────────────────────────── */
+
+// Curve turns the journal into the account history a prop rule engine reads.
+//
+// Sizing is by risk: each trade stakes RiskPct of the balance it opened with,
+// so the result compounds the way a real account does and an R multiple becomes
+// money. Trades are walked in exit order because that is when the balance moved.
+//
+// The curve is honest about what a journal knows. Balance steps at the exit; the
+// floating value in between is invisible unless the trade recorded its worst
+// price, and where it did, that low is emitted as its own observation so a daily
+// loss limit is measured against the loss the account actually carried.
+func Curve(trades []Trade, initialBalance, defaultRiskPct float64) ([]Point, []time.Time) {
+	closed := make([]Trade, 0, len(trades))
+	for i := range trades {
+		t := trades[i]
+		t.Enrich()
+		if t.Closed() {
+			closed = append(closed, t)
+		}
+	}
+	sort.Slice(closed, func(i, j int) bool { return closed[i].ExitTime.Before(closed[j].ExitTime) })
+
+	balance := initialBalance
+	points := []Point{}
+	entries := make([]time.Time, 0, len(closed))
+
+	for _, t := range closed {
+		risk := t.RiskPct
+		if risk <= 0 {
+			risk = defaultRiskPct
+		}
+		amount := balance * risk / 100
+		entries = append(entries, t.EntryTime)
+
+		// Opening the trade moves nothing yet.
+		points = append(points, Point{Time: t.EntryTime, Equity: balance, Balance: balance})
+
+		if t.MAEPrice > 0 && t.RiskUnit > 0 {
+			adverse := signed(t.Side, t.MAEPrice-t.EntryPrice) / t.RiskUnit
+			if adverse < 0 {
+				points = append(points, Point{
+					Time:    midpoint(t.EntryTime, t.ExitTime),
+					Equity:  balance + adverse*amount,
+					Balance: balance,
+				})
+			}
+		}
+
+		balance += t.R * amount
+		points = append(points, Point{Time: t.ExitTime, Equity: balance, Balance: balance})
+	}
+	return points, entries
+}
+
+// Point mirrors the observation shape the prop package evaluates. It is
+// redeclared rather than imported so the journal does not depend on the rule
+// engine; the server joins the two.
+type Point struct {
+	Time    time.Time
+	Equity  float64
+	Balance float64
+}
+
+func midpoint(a, b time.Time) time.Time {
+	if !b.After(a) {
+		return a
+	}
+	return a.Add(b.Sub(a) / 2)
+}

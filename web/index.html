@@ -15,6 +15,7 @@
     <button class="tab" role="tab" data-view="news" aria-selected="false">Haberler</button>
     <button class="tab" role="tab" data-view="chart" aria-selected="true">Canlı Chart</button>
     <button class="tab" role="tab" data-view="saved" aria-selected="false">Kayıtlı Chartlar</button>
+    <button class="tab" role="tab" data-view="journal" aria-selected="false">Günlük</button>
     <button class="tab" role="tab" data-view="research" aria-selected="false">Araştırma</button>
   </nav>
   <div class="topbar-right">
@@ -110,6 +111,7 @@
           <button class="ghost" id="btn-lock-draw" title="Çizimleri kilitle (kazara taşımayı engeller)">🔒</button>
           <button class="ghost" id="btn-log" title="Logaritmik ölçek">log</button>
           <button class="ghost" id="btn-replay" title="Geri oynatma">▶︎</button>
+          <button class="ghost" id="btn-journal" title="Bu bardan işlem kaydet (J)">✎</button>
           <button class="ghost" id="btn-screenshot" title="Chart'ı kaydet (screenshot)">⤓</button>
         </div>
       </div>
@@ -161,7 +163,37 @@
   <div id="saved-grid" class="saved-grid"></div>
 </section>
 
-<!-- ════════════════════════ 4 · ARAŞTIRMA ════════════════════════ -->
+<!-- ═══════════════════════════ 4 · GÜNLÜK ═══════════════════════════ -->
+<section id="view-journal" class="view" hidden>
+  <div class="panel-head">
+    <h2>İşlem günlüğü</h2>
+    <div class="panel-tools">
+      <label class="field-inline">Prop profili
+        <select id="jr-prop"><option value="">değerlendirme yok</option></select>
+      </label>
+      <label class="field-inline">Varsayılan risk %
+        <input id="jr-risk" type="number" min="0.1" max="100" step="0.1" value="1" style="width:70px">
+      </label>
+      <span class="muted" id="jr-count"></span>
+      <button class="primary small" id="jr-new" type="button">+ İşlem</button>
+    </div>
+  </div>
+
+  <section class="stats panel" id="jr-stats" hidden></section>
+  <section class="panel" id="jr-prop-report" hidden></section>
+
+  <section class="panel" id="jr-cuts" hidden>
+    <div class="panel-head"><h2>Kırılım</h2><span class="muted">setup, seans ve sembole göre</span></div>
+    <div class="jr-cuts-grid" id="jr-cuts-grid"></div>
+  </section>
+
+  <section class="panel">
+    <div class="panel-head"><h2>İşlemler</h2></div>
+    <div class="table-view" id="jr-table"></div>
+  </section>
+</section>
+
+<!-- ════════════════════════ 5 · ARAŞTIRMA ════════════════════════ -->
 <section id="view-research" class="view" hidden>
   <form id="bt-form" class="panel controls">
     <div class="field">
@@ -231,6 +263,55 @@
 </section>
 
 </main>
+
+<!-- journal trade dialog -->
+<dialog id="jr-dialog" class="dlg">
+  <form method="dialog" id="jr-form">
+    <h3 id="jr-dlg-title">İşlem kaydet</h3>
+    <p class="dlg-note" id="jr-context"></p>
+
+    <div class="prop-grid">
+      <label>Yön<select id="jr-side">
+        <option value="long">Long</option>
+        <option value="short">Short</option>
+      </select></label>
+      <label>Sembol<input id="jr-symbol" required maxlength="40"></label>
+      <label>Periyot<input id="jr-interval" maxlength="8"></label>
+
+      <label>Giriş fiyatı<input id="jr-entry" type="number" step="any" required></label>
+      <label>Stop<input id="jr-stop" type="number" step="any" required
+        ><small>long'da girişin altı, short'ta üstü</small></label>
+      <label>Hedef<input id="jr-target" type="number" step="any"><small>opsiyonel</small></label>
+      <label class="wide">Giriş zamanı<input id="jr-entry-time" type="datetime-local" step="1" required></label>
+
+      <label>Sonuç<select id="jr-outcome">
+        <option value="open">Açık</option>
+        <option value="target">Hedefte kapandı</option>
+        <option value="stop">Stop oldu</option>
+        <option value="manual">Elle kapatıldı</option>
+      </select></label>
+      <label>Çıkış fiyatı<input id="jr-exit" type="number" step="any"></label>
+      <label class="wide">Çıkış zamanı<input id="jr-exit-time" type="datetime-local" step="1"></label>
+
+      <label>En kötü fiyat (MAE)<input id="jr-mae" type="number" step="any">
+        <small>işlem açıkken görülen en kötü fiyat — günlük limit ancak bununla ölçülebilir</small></label>
+      <label>Risk %<input id="jr-riskpct" type="number" min="0" max="100" step="0.1"><small>boşsa varsayılan</small></label>
+
+      <label>Setup<input id="jr-setup" list="jr-setup-list" maxlength="40" placeholder="FVG, Order block, BOS…">
+        <datalist id="jr-setup-list"></datalist></label>
+
+      <label class="wide">Not<textarea id="jr-note" rows="2" maxlength="500"
+        placeholder="Neden girdin, ne öğrendin"></textarea></label>
+    </div>
+
+    <p class="jr-preview" id="jr-preview"></p>
+    <p class="dlg-error" id="jr-error" hidden></p>
+    <menu>
+      <button value="cancel" class="ghost" type="submit" formnovalidate>Vazgeç</button>
+      <button value="save" class="primary" type="submit">Kaydet</button>
+    </menu>
+  </form>
+</dialog>
 
 <!-- prop firm profile dialog -->
 <dialog id="prop-dialog" class="dlg">

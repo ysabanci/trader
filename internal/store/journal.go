@@ -1,0 +1,194 @@
+package store
+
+import (
+	"database/sql"
+	"errors"
+	"fmt"
+	"time"
+
+	"trader/internal/journal"
+)
+
+// journalSchema stores the trades the user recorded by hand, on replay or live.
+//
+// Only what was observed is stored. R, the session and the planned reward are
+// derived on read instead, so correcting the arithmetic reaches trades that were
+// recorded before the correction.
+const journalSchema = `
+CREATE TABLE IF NOT EXISTS journal_trades (
+  id           INTEGER PRIMARY KEY AUTOINCREMENT,
+  symbol       TEXT NOT NULL,
+  interval     TEXT NOT NULL DEFAULT '',
+  side         TEXT NOT NULL,
+  entry_ts     INTEGER NOT NULL,
+  entry_price  REAL NOT NULL,
+  stop_price   REAL NOT NULL,
+  target_price REAL NOT NULL DEFAULT 0,
+  exit_ts      INTEGER NOT NULL DEFAULT 0,
+  exit_price   REAL NOT NULL DEFAULT 0,
+  outcome      TEXT NOT NULL DEFAULT 'open',
+  mae_price    REAL NOT NULL DEFAULT 0,
+  risk_pct     REAL NOT NULL DEFAULT 0,
+  setup        TEXT NOT NULL DEFAULT '',
+  note         TEXT NOT NULL DEFAULT '',
+  created      INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS journal_entry ON journal_trades (entry_ts DESC);
+`
+
+const journalColumns = `id, symbol, interval, side, entry_ts, entry_price, stop_price,
+	target_price, exit_ts, exit_price, outcome, mae_price, risk_pct, setup, note, created`
+
+// JournalQuery narrows the journal.
+type JournalQuery struct {
+	Symbol  string
+	Setup   string
+	Outcome string
+	Limit   int
+}
+
+// JournalTrades returns recorded trades, newest entry first.
+func (s *Store) JournalTrades(q JournalQuery) ([]journal.Trade, error) {
+	sqlStr := `SELECT ` + journalColumns + ` FROM journal_trades WHERE 1=1`
+	var args []any
+	if q.Symbol != "" {
+		sqlStr += ` AND symbol = ?`
+		args = append(args, q.Symbol)
+	}
+	if q.Setup != "" {
+		sqlStr += ` AND setup = ?`
+		args = append(args, q.Setup)
+	}
+	if q.Outcome != "" {
+		sqlStr += ` AND outcome = ?`
+		args = append(args, q.Outcome)
+	}
+	sqlStr += ` ORDER BY entry_ts DESC, id DESC`
+	if q.Limit > 0 {
+		sqlStr += ` LIMIT ?`
+		args = append(args, q.Limit)
+	}
+
+	rows, err := s.db.Query(sqlStr, args...)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := []journal.Trade{}
+	for rows.Next() {
+		t, err := scanTrade(rows)
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, t)
+	}
+	return out, rows.Err()
+}
+
+func scanTrade(sc scanner) (journal.Trade, error) {
+	var t journal.Trade
+	var entryTS, exitTS, created int64
+	err := sc.Scan(&t.ID, &t.Symbol, &t.Interval, &t.Side, &entryTS, &t.EntryPrice, &t.StopPrice,
+		&t.TargetPrice, &exitTS, &t.ExitPrice, &t.Outcome, &t.MAEPrice, &t.RiskPct,
+		&t.Setup, &t.Note, &created)
+	if err != nil {
+		return t, err
+	}
+	t.EntryTime = time.UnixMilli(entryTS).UTC()
+	if exitTS > 0 {
+		t.ExitTime = time.UnixMilli(exitTS).UTC()
+	}
+	t.Created = time.UnixMilli(created).UTC()
+	t.Enrich()
+	return t, nil
+}
+
+// SaveJournalTrade inserts or updates one recorded trade.
+func (s *Store) SaveJournalTrade(t journal.Trade) (journal.Trade, error) {
+	if err := t.Validate(); err != nil {
+		return journal.Trade{}, err
+	}
+	if t.Outcome == "" {
+		t.Outcome = journal.OutcomeOpen
+	}
+	var exitTS int64
+	if !t.ExitTime.IsZero() {
+		exitTS = t.ExitTime.UnixMilli()
+	}
+	args := []any{
+		t.Symbol, t.Interval, t.Side, t.EntryTime.UnixMilli(), t.EntryPrice, t.StopPrice,
+		t.TargetPrice, exitTS, t.ExitPrice, t.Outcome, t.MAEPrice, t.RiskPct, t.Setup, t.Note,
+	}
+
+	if t.ID == 0 {
+		res, err := s.db.Exec(`INSERT INTO journal_trades
+			(symbol, interval, side, entry_ts, entry_price, stop_price,
+			 target_price, exit_ts, exit_price, outcome, mae_price, risk_pct, setup, note, created)
+			VALUES (?,?,?,?,?,?, ?,?,?,?,?,?,?,?, ?)`,
+			append(args, time.Now().UTC().UnixMilli())...)
+		if err != nil {
+			return journal.Trade{}, err
+		}
+		t.ID, err = res.LastInsertId()
+		if err != nil {
+			return journal.Trade{}, err
+		}
+		t.Enrich()
+		return t, nil
+	}
+
+	res, err := s.db.Exec(`UPDATE journal_trades SET
+		symbol=?, interval=?, side=?, entry_ts=?, entry_price=?, stop_price=?,
+		target_price=?, exit_ts=?, exit_price=?, outcome=?, mae_price=?, risk_pct=?, setup=?, note=?
+		WHERE id=?`, append(args, t.ID)...)
+	if err != nil {
+		return journal.Trade{}, err
+	}
+	if n, _ := res.RowsAffected(); n == 0 {
+		return journal.Trade{}, fmt.Errorf("işlem bulunamadı: %d", t.ID)
+	}
+	t.Enrich()
+	return t, nil
+}
+
+// JournalTrade returns one trade by id.
+func (s *Store) JournalTrade(id int64) (journal.Trade, error) {
+	row := s.db.QueryRow(`SELECT `+journalColumns+` FROM journal_trades WHERE id = ?`, id)
+	t, err := scanTrade(row)
+	if errors.Is(err, sql.ErrNoRows) {
+		return journal.Trade{}, fmt.Errorf("işlem bulunamadı: %d", id)
+	}
+	return t, err
+}
+
+// DeleteJournalTrade removes one recorded trade.
+func (s *Store) DeleteJournalTrade(id int64) error {
+	res, err := s.db.Exec(`DELETE FROM journal_trades WHERE id = ?`, id)
+	if err != nil {
+		return err
+	}
+	if n, _ := res.RowsAffected(); n == 0 {
+		return fmt.Errorf("işlem bulunamadı: %d", id)
+	}
+	return nil
+}
+
+// JournalSetups lists the setup tags already used, so the form can offer them
+// instead of inviting a fresh spelling of the same idea every time.
+func (s *Store) JournalSetups() ([]string, error) {
+	rows, err := s.db.Query(`SELECT DISTINCT setup FROM journal_trades
+		WHERE setup <> '' ORDER BY setup`)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := []string{}
+	for rows.Next() {
+		var s string
+		if err := rows.Scan(&s); err != nil {
+			return nil, err
+		}
+		out = append(out, s)
+	}
+	return out, rows.Err()
+}

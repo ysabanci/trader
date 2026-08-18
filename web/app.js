@@ -8,11 +8,12 @@ import {
   price, pct, money, num0, num1, signClass, ago, stamp, ticker, ok,
 } from "./core.js";
 import { initChart, loadWatchlist, refreshChartTheme, restoreIndicators, openSaved, chartState } from "./chart.js";
-import { initProp, renderPropReport } from "./prop.js";
+import { initProp, renderPropReport, subscribeProfiles } from "./prop.js";
+import { loadJournal, openDialog as openTradeDialog, fillPropSelect } from "./journal.js";
 
 /* ── routing ────────────────────────────────────────────────────────── */
 
-const VIEWS = ["news", "chart", "saved", "research"];
+const VIEWS = ["news", "chart", "saved", "journal", "research"];
 let current = "chart";
 
 function show(view) {
@@ -22,6 +23,7 @@ function show(view) {
   localStorage.setItem("view", view);
   if (view === "news") loadNews();
   if (view === "saved") loadSnapshots();
+  if (view === "journal") loadJournal();
   if (view === "research") loadMeta();
   if (view === "chart") window.dispatchEvent(new Event("resize"));
 }
@@ -523,10 +525,53 @@ try {
   console.error(err);
 }
 
+
+/* ── recording a trade from the chart ───────────────────────────────── */
+
+// recordFromChart opens the journal form primed with the bar under the replay
+// cursor — or the last bar when replay is off. The entry is what the trader is
+// looking at, so it is filled in rather than retyped; everything the chart
+// cannot know is left blank.
+function recordFromChart() {
+  const st = chartState();
+  if (!st.symbol || !st.candles.length) {
+    toast("Önce bir grafik aç", true);
+    return;
+  }
+  const idx = st.replay === null ? st.candles.length - 1 : Math.max(0, st.replay - 1);
+  const bar = st.candles[idx];
+  if (!bar) return;
+  const when = new Date(bar.time * 1000).toISOString();
+  openTradeDialog(null, {
+    symbol: st.symbol,
+    interval: st.interval,
+    entryPrice: bar.close,
+    entryTime: when,
+    context: st.replay === null
+      ? `Son bar: ${st.symbol} ${st.interval}, ${when.slice(0, 16).replace("T", " ")} UTC`
+      : `Geri oynatma barı: ${st.symbol} ${st.interval}, ${when.slice(0, 16).replace("T", " ")} UTC`,
+  });
+}
+
+$("#btn-journal").addEventListener("click", recordFromChart);
+
+document.addEventListener("keydown", (ev) => {
+  if (current !== "chart" || ev.metaKey || ev.ctrlKey || ev.altKey) return;
+  // Never while typing: the drawing tools already learned this lesson.
+  const tag = document.activeElement?.tagName;
+  if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return;
+  if (document.querySelector("dialog[open]")) return;
+  if (ev.key === "j" || ev.key === "J") {
+    ev.preventDefault();
+    recordFromChart();
+  }
+});
+
 loadMeta();
 loadWatchlist();
 ensureSources();
 initProp();
+subscribeProfiles(fillPropSelect);
 
 show(localStorage.getItem("view") || "chart");
 

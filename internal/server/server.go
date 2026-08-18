@@ -66,6 +66,7 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /api/quote", s.quote)
 	mux.HandleFunc("POST /api/backtest", s.backtest)
 	s.routeProp(mux)
+	s.routeJournal(mux)
 	mux.HandleFunc("GET /api/trades", s.listTrades)
 	mux.HandleFunc("POST /api/trades", s.addTrade)
 	mux.HandleFunc("DELETE /api/trades/{id}", s.deleteTrade)
