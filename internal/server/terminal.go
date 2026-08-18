@@ -75,6 +75,7 @@ func (s *Server) routeTerminal(mux *http.ServeMux) {
 	mux.HandleFunc("DELETE /api/snapshots/{id}", s.snapshotDelete)
 
 	mux.HandleFunc("POST /api/chart/active", s.chartActive)
+	mux.HandleFunc("GET /api/symbols", s.symbolSearch)
 }
 
 /* ── live stream ────────────────────────────────────────────────────────── */
@@ -175,6 +176,19 @@ func (s *Server) chartActive(w http.ResponseWriter, r *http.Request) {
 		s.manager.SetChart(canon, req.Interval)
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"symbol": canon, "interval": req.Interval})
+}
+
+// symbolSearch backs the watchlist's search box. Without it a symbol has to be
+// typed exactly, provider prefix and all, which only works if you already know
+// how it is spelled.
+func (s *Server) symbolSearch(w http.ResponseWriter, r *http.Request) {
+	limit := 30
+	if v := r.URL.Query().Get("limit"); v != "" {
+		if n, err := strconv.Atoi(v); err == nil && n > 0 && n <= 200 {
+			limit = n
+		}
+	}
+	writeJSON(w, http.StatusOK, s.feed.Reg.Search(r.URL.Query().Get("q"), limit))
 }
 
 /* ── watchlist ──────────────────────────────────────────────────────────── */

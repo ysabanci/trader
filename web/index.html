@@ -63,9 +63,10 @@
         <button class="ghost small" id="watch-add-btn" title="Sembol ekle">+</button>
       </div>
       <form id="watch-add-form" class="watch-add" hidden>
-        <input id="watch-add-input" list="symbol-list" placeholder="BTCUSDT / yahoo:EURUSD=X" autocomplete="off">
+        <input id="watch-add-input" placeholder="ara: btc, eur, altin, nasdaq…" autocomplete="off">
         <datalist id="symbol-list"></datalist>
         <button class="primary small" type="submit">Ekle</button>
+        <div id="watch-results" class="watch-results" hidden></div>
       </form>
       <div class="watch-cols">
         <span>Sembol</span><span class="r">Son</span><span class="r">Değ%</span>

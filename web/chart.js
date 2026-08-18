@@ -197,7 +197,7 @@ export const loadSymbol = guard(async (symbol, interval) => {
   }
 
   applySeriesData();
-  state.chart.timeScale().fitContent();
+  resetView();
 
   await state.layer.setContext(state.symbol, state.interval);
   state.layer.setData(state.candles, TF_SECONDS[state.interval] || 60);
@@ -212,6 +212,27 @@ export const loadSymbol = guard(async (symbol, interval) => {
   localStorage.setItem("last-symbol", state.symbol);
   localStorage.setItem("last-interval", state.interval);
 });
+
+// VISIBLE_BARS is how much history a freshly opened chart shows. Fitting the
+// whole download instead would squeeze a week of minute bars into the pane and
+// land you nowhere near the current price.
+const VISIBLE_BARS = 160;
+
+// resetView re-frames the chart for a newly loaded instrument.
+//
+// The price scale is the part that matters: lightweight-charts stops
+// auto-scaling as soon as the price axis has been dragged, and that sticks
+// across a symbol change. Going from SOL at 75 to BTC at 64000 then leaves the
+// candles far above the visible window, so the chart looks empty and the price
+// has to be hunted for. Re-arming autoScale on every load is what keeps a
+// symbol switch landing on the price.
+function resetView() {
+  state.chart.priceScale("right").applyOptions({ autoScale: true });
+  const ts = state.chart.timeScale();
+  const n = state.candles.length;
+  if (n > VISIBLE_BARS) ts.setVisibleLogicalRange({ from: n - VISIBLE_BARS, to: n + 6 });
+  else ts.fitContent();
+}
 
 function toBar(c) {
   return {
@@ -807,7 +828,16 @@ function bindToolbar() {
     buildMainSeries();
     applySeriesData();
     recomputeIndicators();
+    // Heikin Ashi and a line series cover different ranges than candles do.
+    state.chart.priceScale("right").applyOptions({ autoScale: true });
+    localStorage.setItem("chart-type", state.type);
   });
+  const savedType = localStorage.getItem("chart-type");
+  if (savedType) {
+    state.type = savedType;
+    $("#chart-type").value = savedType;
+    buildMainSeries();
+  }
 
   $("#btn-indicators").addEventListener("click", (ev) => {
     const pop = $("#indicator-pop");
@@ -844,22 +874,101 @@ function bindToolbar() {
     await state.layer.clearAll();
   }));
 
-  const addBtn = $("#watch-add-btn"), form = $("#watch-add-form");
-  addBtn.addEventListener("click", () => {
-    form.hidden = !form.hidden;
-    if (!form.hidden) $("#watch-add-input").focus();
-  });
-  form.addEventListener("submit", guard(async (ev) => {
-    ev.preventDefault();
-    const input = $("#watch-add-input");
-    const sym = input.value.trim();
-    if (!sym) return;
-    await post("/api/watchlist", { symbol: sym });
+  bindSymbolSearch();
+}
+
+/* ── symbol search ──────────────────────────────────────────────────── */
+
+// The watchlist search: type any part of a name and pick from the results.
+// Binance's own pair list backs the crypto side, so a symbol never has to be
+// recalled exactly or looked up on the exchange first.
+function bindSymbolSearch() {
+  const addBtn = $("#watch-add-btn");
+  const form = $("#watch-add-form");
+  const input = $("#watch-add-input");
+  const results = $("#watch-results");
+  let hits = [];
+  let cursor = -1;
+  let timer;
+
+  const close = () => { results.hidden = true; hits = []; cursor = -1; };
+
+  const render = () => {
+    if (!hits.length) {
+      results.replaceChildren(el("div", { class: "no-hit", text: "eşleşme yok" }));
+      results.hidden = false;
+      return;
+    }
+    results.replaceChildren(...hits.map((m, i) =>
+      el("div", {
+        class: "hit" + (i === cursor ? " on" : ""),
+        onmouseenter: () => { cursor = i; render(); },
+        onclick: () => choose(m),
+      }, [
+        el("span", { class: "s", text: ticker(m.symbol) }),
+        el("span", { class: "l", text: m.label }),
+        el("span", { class: "v", text: m.provider === "binance" ? "BIN" : "FX" }),
+      ])));
+    results.hidden = false;
+  };
+
+  const choose = guard(async (m) => {
+    close();
     input.value = "";
     form.hidden = true;
+    await post("/api/watchlist", { symbol: m.symbol });
+    await loadWatchlist();
+    await loadSymbol(m.symbol);
+    toast(`${ticker(m.symbol)} eklendi`);
+  });
+
+  const search = guard(async (q) => {
+    hits = await api(`/api/symbols?q=${encodeURIComponent(q)}&limit=25`);
+    cursor = hits.length ? 0 : -1;
+    render();
+  });
+
+  addBtn.addEventListener("click", () => {
+    form.hidden = !form.hidden;
+    if (form.hidden) return close();
+    input.focus();
+    search("");
+  });
+
+  input.addEventListener("input", () => {
+    clearTimeout(timer);
+    timer = setTimeout(() => search(input.value.trim()), 160);
+  });
+
+  input.addEventListener("keydown", (ev) => {
+    if (ev.key === "ArrowDown" || ev.key === "ArrowUp") {
+      ev.preventDefault();
+      if (!hits.length) return;
+      cursor = (cursor + (ev.key === "ArrowDown" ? 1 : hits.length - 1)) % hits.length;
+      render();
+      return;
+    }
+    if (ev.key === "Escape") { close(); form.hidden = true; }
+  });
+
+  form.addEventListener("submit", guard(async (ev) => {
+    ev.preventDefault();
+    // Enter takes the highlighted result, or whatever was typed if the search
+    // found nothing — a hand-typed "yahoo:XAUUSD=X" should still work.
+    if (cursor >= 0 && hits[cursor]) return choose(hits[cursor]);
+    const raw = input.value.trim();
+    if (!raw) return;
+    await post("/api/watchlist", { symbol: raw });
+    input.value = "";
+    form.hidden = true;
+    close();
     await loadWatchlist();
     toast("Eklendi");
   }));
+
+  document.addEventListener("pointerdown", (ev) => {
+    if (!form.contains(ev.target) && ev.target !== addBtn) close();
+  });
 }
 
 /* ── replay ─────────────────────────────────────────────────────────── */
