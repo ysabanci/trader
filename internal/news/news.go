@@ -25,30 +25,70 @@ import (
 )
 
 // Source is one feed the collector polls.
+// Tier says what job a feed does, which matters more than how many feeds there
+// are. A rate decision and a market recap are not the same kind of information
+// and should not compete for the same row.
+const (
+	// TierPrimary is the institution publishing its own decision or data. It is
+	// not reporting about an event, it is the event.
+	TierPrimary = "birincil"
+	// TierDesk is copy written for traders: levels, flows, session recaps.
+	TierDesk = "masa"
+	// TierWire is agency reporting — fast and factual, but secondhand.
+	TierWire = "ajans"
+	// TierCrypto is the crypto press, kept apart because its volume would
+	// otherwise swamp everything else.
+	TierCrypto = "kripto"
+)
+
 type Source struct {
 	Name     string `json:"name"`
 	URL      string `json:"url"`
-	Category string `json:"category"` // "kripto", "forex", "makro"
+	Category string `json:"category"` // "kripto", "forex", "makro", "emtia"
+	Tier     string `json:"tier"`
 	Enabled  bool   `json:"enabled"`
 }
 
 // DefaultSources are public, key-free feeds covering the markets this terminal
 // watches. They are a starting point, not a fixed list: the panel can turn any
 // of them off.
+//
+// Newspaper economy desks are deliberately absent. Sampling them showed the
+// section is mostly search-engine filler and general politics — "Proforma
+// Fatura Nedir", a Syria strike — so each one added noise without adding a
+// headline the desk and agency feeds did not already carry.
 func DefaultSources() []Source {
 	return []Source{
-		{Name: "CoinDesk", URL: "https://www.coindesk.com/arc/outboundfeeds/rss/", Category: "kripto", Enabled: true},
-		{Name: "Cointelegraph", URL: "https://cointelegraph.com/rss", Category: "kripto", Enabled: true},
-		{Name: "Bitcoin Magazine", URL: "https://bitcoinmagazine.com/feed", Category: "kripto", Enabled: true},
-		{Name: "Decrypt", URL: "https://decrypt.co/feed", Category: "kripto", Enabled: true},
-		{Name: "CryptoSlate", URL: "https://cryptoslate.com/feed/", Category: "kripto", Enabled: true},
-		{Name: "FXStreet", URL: "https://www.fxstreet.com/rss/news", Category: "forex", Enabled: true},
-		{Name: "Investing.com", URL: "https://www.investing.com/rss/news.rss", Category: "makro", Enabled: true},
-		{Name: "Investing Forex", URL: "https://www.investing.com/rss/news_1.rss", Category: "forex", Enabled: true},
-		{Name: "Reuters İş", URL: "https://feeds.reuters.com/reuters/businessNews", Category: "makro", Enabled: false},
-		{Name: "MarketWatch", URL: "https://feeds.content.dowjones.io/public/rss/mw_topstories", Category: "makro", Enabled: true},
+		// Primary. Low volume, no interpretation, moves the market by itself.
+		{Name: "Fed Para Politikası", URL: "https://www.federalreserve.gov/feeds/press_monetary.xml", Category: "makro", Tier: TierPrimary, Enabled: true},
+		{Name: "Fed Konuşmalar", URL: "https://www.federalreserve.gov/feeds/speeches.xml", Category: "makro", Tier: TierPrimary, Enabled: true},
+		{Name: "ECB", URL: "https://www.ecb.europa.eu/rss/press.html", Category: "makro", Tier: TierPrimary, Enabled: true},
+		{Name: "BoJ", URL: "https://www.boj.or.jp/en/rss/whatsnew.xml", Category: "makro", Tier: TierPrimary, Enabled: true},
+		{Name: "ABD Göstergeler", URL: "https://www.census.gov/economic-indicators/indicator.xml", Category: "makro", Tier: TierPrimary, Enabled: true},
+		{Name: "EIA Enerji", URL: "https://www.eia.gov/rss/todayinenergy.xml", Category: "emtia", Tier: TierPrimary, Enabled: true},
+
+		// Desk.
+		{Name: "Foreks", URL: "https://www.foreks.com/rss", Category: "makro", Tier: TierDesk, Enabled: true},
+		{Name: "ForexLive", URL: "https://www.forexlive.com/feed/", Category: "forex", Tier: TierDesk, Enabled: true},
+		{Name: "FXStreet", URL: "https://www.fxstreet.com/rss/news", Category: "forex", Tier: TierDesk, Enabled: true},
+
+		// Wire.
+		{Name: "AA Ekonomi", URL: "https://www.aa.com.tr/tr/rss/default?cat=ekonomi", Category: "makro", Tier: TierWire, Enabled: true},
+		{Name: "MarketWatch", URL: "https://feeds.content.dowjones.io/public/rss/mw_topstories", Category: "makro", Tier: TierWire, Enabled: true},
+		{Name: "Investing.com", URL: "https://www.investing.com/rss/news.rss", Category: "makro", Tier: TierWire, Enabled: true},
+		{Name: "Investing Forex", URL: "https://www.investing.com/rss/news_1.rss", Category: "forex", Tier: TierWire, Enabled: true},
+
+		// Crypto.
+		{Name: "CoinDesk", URL: "https://www.coindesk.com/arc/outboundfeeds/rss/", Category: "kripto", Tier: TierCrypto, Enabled: true},
+		{Name: "Cointelegraph", URL: "https://cointelegraph.com/rss", Category: "kripto", Tier: TierCrypto, Enabled: true},
+		{Name: "Decrypt", URL: "https://decrypt.co/feed", Category: "kripto", Tier: TierCrypto, Enabled: true},
+		{Name: "CryptoSlate", URL: "https://cryptoslate.com/feed/", Category: "kripto", Tier: TierCrypto, Enabled: true},
+		{Name: "Bitcoin Magazine", URL: "https://bitcoinmagazine.com/feed", Category: "kripto", Tier: TierCrypto, Enabled: true},
 	}
 }
+
+// TierOrder ranks tiers for display, most authoritative first.
+var TierOrder = map[string]int{TierPrimary: 0, TierDesk: 1, TierWire: 2, TierCrypto: 3}
 
 // Collector polls feeds and writes what it finds into the store.
 type Collector struct {
@@ -273,14 +313,33 @@ var timeLayouts = []string{
 	"2006-01-02",
 }
 
+// namedZones maps the US zone abbreviations that turn up in feed timestamps to
+// their offsets. time.Parse cannot resolve an abbreviation it has no location
+// for: rather than failing, it invents a zone of that name at UTC. An EIA
+// release stamped "09:00:00 EST" then reads as 09:00 UTC and the headline
+// appears five hours before it was published — wrong in a way nothing surfaces,
+// because the timestamp still parses and still looks plausible.
+var namedZones = strings.NewReplacer(
+	" EST", " -0500", " EDT", " -0400",
+	" CST", " -0600", " CDT", " -0500",
+	" MST", " -0700", " MDT", " -0600",
+	" PST", " -0800", " PDT", " -0700",
+)
+
 func parseTime(s string) time.Time {
 	s = strings.TrimSpace(s)
 	if s == "" {
 		return time.Time{}
 	}
-	for _, l := range timeLayouts {
-		if t, err := time.Parse(l, s); err == nil {
-			return t
+	// The rewritten form is tried first. Tried second it would never be reached:
+	// the abbreviation layout matches the raw string happily, and it is exactly
+	// that success — at the wrong offset — this is here to prevent. GMT and UTC
+	// are left alone; time.Parse already resolves them to +0000.
+	for _, cand := range [2]string{namedZones.Replace(s), s} {
+		for _, l := range timeLayouts {
+			if t, err := time.Parse(l, cand); err == nil {
+				return t
+			}
 		}
 	}
 	return time.Time{}

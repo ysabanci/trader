@@ -32,10 +32,38 @@ $$(".tab").forEach((tab) => tab.addEventListener("click", () => show(tab.dataset
 const newsFilter = { sources: new Set(), search: "", favorites: false, symbol: "" };
 let newsSources = [];
 
+// TIERS orders the source list the way the desk reads it: what an institution
+// published itself outranks what a wire reported about it.
+const TIERS = [
+  ["birincil", "Birincil kaynak"],
+  ["masa", "Piyasa masası"],
+  ["ajans", "Ajans"],
+  ["kripto", "Kripto"],
+];
+
 const loadNewsSources = guard(async () => {
   newsSources = await api("/api/news/sources");
-  $("#news-sources").replaceChildren(...newsSources.map((s) =>
-    el("label", { class: "source-row" }, [
+  const rows = [];
+  for (const [tier, label] of TIERS) {
+    const inTier = newsSources.filter((s) => s.tier === tier);
+    if (!inTier.length) continue;
+    rows.push(el("div", { class: "source-tier", text: label }));
+    rows.push(...inTier.map(sourceRow));
+  }
+  // A source whose tier the server does not recognise still has to appear, or
+  // it would be silently unreachable from the panel.
+  const rest = newsSources.filter((s) => !TIERS.some(([t]) => t === s.tier));
+  if (rest.length) {
+    rows.push(el("div", { class: "source-tier", text: "Diğer" }));
+    rows.push(...rest.map(sourceRow));
+  }
+  $("#news-sources").replaceChildren(...rows);
+});
+
+// Declared, not assigned to a const: loadNewsSources above refers to it, and a
+// function declaration is hoisted so the order of the two cannot matter.
+function sourceRow(s) {
+  return el("label", { class: "source-row" }, [
       el("input", {
         type: "checkbox",
         checked: newsFilter.sources.size === 0 || newsFilter.sources.has(s.name) ? "checked" : null,
@@ -53,8 +81,8 @@ const loadNewsSources = guard(async () => {
       el("span", { class: "nm", text: s.name, title: s.url }),
       el("span", { class: "cat", text: s.category }),
       el("span", { class: "ct", text: String(s.count) }),
-    ])));
-});
+    ]);
+}
 
 const loadNews = guard(async () => {
   const q = new URLSearchParams({ limit: "300" });
