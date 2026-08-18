@@ -19,6 +19,12 @@ import (
 	"syscall"
 	"time"
 
+	// Prop firm rules are anchored to a named zone — a daily limit resets at
+	// midnight in Prague, not in UTC — and time.LoadLocation reads the host's
+	// zoneinfo, which a minimal container image does not ship. Embedding the
+	// database makes the binary answer the same way everywhere it runs.
+	_ "time/tzdata"
+
 	"trader/internal/feed"
 	"trader/internal/live"
 	"trader/internal/market"

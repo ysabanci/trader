@@ -47,11 +47,17 @@ type Trade struct {
 
 // EquityPoint is one row of the equity curve.
 type EquityPoint struct {
-	Time     time.Time `json:"time"`
-	Equity   float64   `json:"equity"`
-	Price    float64   `json:"price"`
-	Position float64   `json:"position"` // signed units held after the bar's fill
-	BuyHold  float64   `json:"buyHold"`
+	Time   time.Time `json:"time"`
+	Equity float64   `json:"equity"`
+	// Balance is the account without its open position — deposit plus the profit
+	// and loss of round trips already closed. Prop firm rules are written against
+	// both figures and mean different things by each: a daily loss limit is
+	// measured from the balance at the reset hour but breached on equity, so a
+	// curve that reports only one of them cannot answer the question.
+	Balance  float64 `json:"balance"`
+	Price    float64 `json:"price"`
+	Position float64 `json:"position"` // signed units held after the bar's fill
+	BuyHold  float64 `json:"buyHold"`
 }
 
 // Result is a finished simulation.
@@ -104,6 +110,9 @@ func Run(cs []market.Candle, cfg Config) (*Result, error) {
 	var units float64 // signed: positive long, negative short
 	var open *openPos
 	var trades []Trade
+	// realized accumulates closed-trade profit so the balance can be reported
+	// separately from the mark-to-market equity.
+	var realized float64
 
 	equity := make([]EquityPoint, 0, len(cs))
 	buyHoldUnits := cfg.InitialCash / cs[0].Open
@@ -114,7 +123,7 @@ func Run(cs []market.Candle, cfg Config) (*Result, error) {
 		bar := cs[i]
 		if bust {
 			equity = append(equity, EquityPoint{
-				Time: bar.Time, Equity: 0, Price: bar.Close,
+				Time: bar.Time, Equity: 0, Balance: 0, Price: bar.Close,
 				BuyHold: buyHoldUnits * bar.Close,
 			})
 			continue
@@ -130,11 +139,12 @@ func Run(cs []market.Candle, cfg Config) (*Result, error) {
 			// and carry on trading, which the comment promised it would not do.
 			if open != nil {
 				trades = append(trades, closeTrade(*open, bar.Open, 0, bar.Time, i))
+				realized += trades[len(trades)-1].PnL
 				open = nil
 			}
 			units, cash, held = 0, 0, 0
 			equity = append(equity, EquityPoint{
-				Time: bar.Time, Equity: 0, Price: bar.Close,
+				Time: bar.Time, Equity: 0, Balance: 0, Price: bar.Close,
 				BuyHold: buyHoldUnits * bar.Close,
 			})
 			bust = true
@@ -156,13 +166,19 @@ func Run(cs []market.Candle, cfg Config) (*Result, error) {
 			prevUnits := units
 			units = targetUnits
 
+			before := len(trades)
 			open, trades = recordFill(open, trades, prevUnits, units, delta, fillPrice, commission, bar, i)
+			for _, t := range trades[before:] {
+				realized += t.PnL
+			}
 		}
 
 		eq := cash + units*bar.Close
 		equity = append(equity, EquityPoint{
-			Time:     bar.Time,
-			Equity:   eq,
+			Time:   bar.Time,
+			Equity: eq,
+			// An open position has not settled, so it moves equity but not balance.
+			Balance:  cfg.InitialCash + realized,
 			Price:    bar.Close,
 			Position: units,
 			BuyHold:  buyHoldUnits * bar.Close,

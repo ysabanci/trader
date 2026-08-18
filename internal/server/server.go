@@ -20,6 +20,7 @@ import (
 	"trader/internal/market"
 	"trader/internal/news"
 	"trader/internal/portfolio"
+	"trader/internal/prop"
 	"trader/internal/store"
 )
 
@@ -64,6 +65,7 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /api/candles", s.candles)
 	mux.HandleFunc("GET /api/quote", s.quote)
 	mux.HandleFunc("POST /api/backtest", s.backtest)
+	s.routeProp(mux)
 	mux.HandleFunc("GET /api/trades", s.listTrades)
 	mux.HandleFunc("POST /api/trades", s.addTrade)
 	mux.HandleFunc("DELETE /api/trades/{id}", s.deleteTrade)
@@ -320,6 +322,10 @@ type backtestRequest struct {
 	FeeBps      float64         `json:"feeBps"`
 	SlippageBps float64         `json:"slippageBps"`
 	AllowShort  bool            `json:"allowShort"`
+	// PropProfileID asks for the simulation to be judged against a stored firm
+	// rule set as well as scored on its own terms. A strategy can be profitable
+	// and still have closed the account on the way.
+	PropProfileID int64 `json:"propProfileId"`
 }
 
 func (s *Server) backtest(w http.ResponseWriter, r *http.Request) {
@@ -377,7 +383,28 @@ func (s *Server) backtest(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, http.StatusBadRequest, err)
 		return
 	}
-	writeJSON(w, http.StatusOK, res)
+	if req.PropProfileID == 0 {
+		writeJSON(w, http.StatusOK, res)
+		return
+	}
+
+	profile, err := s.store.PropProfile(req.PropProfileID)
+	if err != nil {
+		writeErr(w, http.StatusBadRequest, err)
+		return
+	}
+	// The account is evaluated on the deposit the profile names, not the cash the
+	// simulation happened to run with, so the percentages mean what the firm
+	// means by them.
+	report, err := propReport(profile, res)
+	if err != nil {
+		writeErr(w, http.StatusBadRequest, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, struct {
+		*backtest.Result
+		Prop *prop.Report `json:"prop"`
+	}{res, report})
 }
 
 // resolve tells the panel which provider a symbol belongs to and which bar

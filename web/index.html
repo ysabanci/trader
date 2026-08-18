@@ -203,11 +203,26 @@
         </div>
       </div>
     </details>
+    <div class="field wide">
+      <label for="bt-prop">Prop firma profili</label>
+      <select id="bt-prop"><option value="">değerlendirme yok</option></select>
+      <small class="hint">Seçilirse simülasyon bu firmanın kurallarına karşı da yargılanır</small>
+    </div>
     <div class="actions">
       <button type="submit" class="primary" id="bt-run">Backtest çalıştır</button>
       <span id="bt-status" class="status" role="status" aria-live="polite"></span>
     </div>
   </form>
+
+  <section class="panel" id="prop-panel">
+    <div class="panel-head">
+      <h2>Prop firma profilleri</h2>
+      <button class="ghost small" id="prop-new" type="button">+ Yeni profil</button>
+    </div>
+    <div class="prop-list" id="prop-list"></div>
+  </section>
+
+  <section class="panel" id="prop-report" hidden></section>
   <section class="stats panel" id="bt-metrics" aria-label="Backtest metrikleri" hidden></section>
   <section class="panel" id="bt-trades-panel" hidden>
     <div class="panel-head"><h2>İşlem listesi</h2><span class="muted" id="bt-trade-count"></span></div>
@@ -216,6 +231,61 @@
 </section>
 
 </main>
+
+<!-- prop firm profile dialog -->
+<dialog id="prop-dialog" class="dlg">
+  <form method="dialog" id="prop-form">
+    <h3 id="prop-dlg-title">Prop firma profili</h3>
+
+    <label>Hazır profilden başla
+      <select id="prop-preset"><option value="">— boş profil —</option></select>
+    </label>
+    <p class="dlg-note">Hazır profiller 18 Ağustos 2026'da firmaların yayımladığı kurallardan
+      alındı ve düzenlenebilir kopya olarak yüklenir. Firmalar bu sayıları değiştirir;
+      geçerli olan her zaman kendi panelindir.</p>
+
+    <div class="prop-grid">
+      <label class="wide">Profil adı<input id="prop-name" required maxlength="80" placeholder="ör. FTMO 100K Faz 1"></label>
+      <label>Firma<input id="prop-firm" maxlength="60" placeholder="FTMO"></label>
+      <label>Başlangıç bakiyesi<input id="prop-balance" type="number" min="1" step="any" value="100000" required></label>
+      <label>Para birimi<input id="prop-currency" maxlength="8" value="USD"></label>
+
+      <label>Kâr hedefi (%)<input id="prop-target" type="number" min="0" max="100" step="any" value="10">
+        <small>0 = hedef yok (fonlanmış hesap)</small></label>
+
+      <label>Günlük zarar limiti (%)<input id="prop-daily" type="number" min="0" max="100" step="any" value="5"></label>
+      <label>Sıfırlama saati<input id="prop-hour" type="number" min="0" max="23" step="1" value="0"></label>
+      <label>Sıfırlama saat dilimi<select id="prop-zone"></select></label>
+
+      <label>Toplam zarar limiti (%)<input id="prop-max" type="number" min="0" max="100" step="any" value="10"></label>
+      <label>Düşüş türü<select id="prop-mode">
+        <option value="static">Statik — başlangıç bakiyesinden</option>
+        <option value="trailing_eod">Gün sonu takipli — en yüksek kapanış bakiyesinden</option>
+        <option value="trailing_live">Anlık takipli — en yüksek özsermayeden</option>
+      </select></label>
+      <label class="check-line" id="prop-trail-row">
+        <input id="prop-trail" type="checkbox"> Takip başlangıç bakiyesinde dursun
+      </label>
+
+      <label>Asgari işlem günü<input id="prop-mindays" type="number" min="0" step="1" value="0">
+        <small>pozisyon açılan gün sayısı</small></label>
+      <label>Asgari kârlı gün<input id="prop-minprofit" type="number" min="0" step="1" value="0"></label>
+      <label>Kârlı gün eşiği (%)<input id="prop-profitpct" type="number" min="0" max="100" step="any" value="0"></label>
+
+      <label>Tutarlılık: en iyi gün payı (%)<input id="prop-bestday" type="number" min="0" max="100" step="any" value="0">
+        <small>0 = kural yok. İhlal değildir, ödemeyi bekletir.</small></label>
+
+      <label class="wide">Not<textarea id="prop-note" rows="2" maxlength="500"
+        placeholder="Bu profil hakkında hatırlatma"></textarea></label>
+    </div>
+
+    <p class="dlg-error" id="prop-error" hidden></p>
+    <menu>
+      <button value="cancel" class="ghost" type="submit" formnovalidate>Vazgeç</button>
+      <button value="save" class="primary" id="prop-save" type="submit">Kaydet</button>
+    </menu>
+  </form>
+</dialog>
 
 <!-- save-chart dialog -->
 <dialog id="save-dialog" class="dlg">

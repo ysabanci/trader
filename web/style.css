@@ -543,3 +543,70 @@ td { font-family: var(--mono); font-variant-numeric: tabular-nums; }
   background: var(--surface-2); border: 1px solid var(--border);
   border-radius: 2px; padding: 1px 6px; white-space: nowrap;
 }
+
+/* ── prop firm profiles ─────────────────────────────────────────────── */
+
+.prop-list { display: grid; gap: 10px; padding: 12px; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); }
+.prop-card {
+  display: flex; flex-direction: column; gap: 8px; padding: 12px;
+  background: var(--surface-2); border: 1px solid var(--border); border-radius: var(--r);
+}
+.prop-card .pc-head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+.prop-card .pc-name { font-weight: 600; font-size: 13px; }
+.prop-card .pc-firm {
+  font-size: 10px; text-transform: uppercase; letter-spacing: .06em; color: var(--text-muted);
+  border: 1px solid var(--border); border-radius: 2px; padding: 0 4px; flex: 0 0 auto;
+}
+.prop-card .pc-rules, .prop-summary { display: flex; flex-direction: column; gap: 3px; }
+.pc-rule { display: flex; justify-content: space-between; gap: 10px; font-size: 12px; }
+.pc-rule .k { color: var(--text-muted); }
+.pc-rule .v { font-family: var(--mono); font-variant-numeric: tabular-nums; text-align: right; }
+.prop-card .pc-note { margin: 0; font-size: 11px; color: var(--text-muted); line-height: 1.4; }
+.prop-card .pc-actions { display: flex; gap: 6px; justify-content: flex-end; margin-top: 2px; }
+.ghost.danger:hover { color: var(--down); border-color: var(--down); }
+
+/* Report */
+#prop-report { display: flex; flex-direction: column; gap: 12px; padding-bottom: 12px; }
+.prop-verdict { display: flex; align-items: center; gap: 12px; margin: 0 12px; padding: 12px; border-radius: var(--r); border: 1px solid; }
+.prop-verdict.pass { border-color: var(--up); background: color-mix(in srgb, var(--up) 10%, transparent); }
+.prop-verdict.fail { border-color: var(--down); background: color-mix(in srgb, var(--down) 10%, transparent); }
+.prop-verdict .pv-mark { font-size: 22px; line-height: 1; }
+.prop-verdict.pass .pv-mark { color: var(--up); }
+.prop-verdict.fail .pv-mark { color: var(--down); }
+.prop-verdict .pv-title { font-weight: 600; font-size: 13px; }
+.prop-verdict .pv-sub { font-size: 11px; color: var(--text-muted); }
+
+.prop-breach {
+  margin: 0 12px; padding: 10px 12px; border-radius: var(--r);
+  background: var(--surface-2); border-left: 2px solid var(--down);
+}
+.prop-breach .pb-rule { font-weight: 600; font-size: 12px; color: var(--down); }
+.prop-breach .pb-detail { font-size: 12px; margin-top: 2px; }
+.prop-breach .pb-when { font-family: var(--mono); font-size: 11px; color: var(--text-muted); margin-top: 2px; }
+
+.prop-objectives { display: grid; gap: 8px; padding: 0 12px; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); }
+.po { padding: 8px 10px; border-radius: var(--r); background: var(--surface-2); border-left: 2px solid var(--border); }
+.po.ok { border-left-color: var(--up); }
+.po.bad { border-left-color: var(--down); }
+.po.warn { border-left-color: var(--warn); }
+.po-head { display: flex; justify-content: space-between; align-items: baseline; gap: 6px; }
+.po-label { font-size: 11px; color: var(--text-muted); }
+.po.ok .po-mark { color: var(--up); }
+.po.bad .po-mark { color: var(--down); }
+.po.warn .po-mark { color: var(--warn); }
+.po-val { font-family: var(--mono); font-variant-numeric: tabular-nums; font-size: 13px; margin-top: 2px; }
+.po-detail { font-size: 10px; color: var(--text-muted); margin-top: 2px; line-height: 1.35; }
+.prop-summary { padding: 0 12px; }
+
+/* Dialog form */
+.prop-grid { display: grid; gap: 10px; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); }
+.prop-grid .wide { grid-column: 1 / -1; }
+.prop-grid small { font-size: 10px; color: var(--text-muted); }
+.prop-grid .check-line { flex-direction: row; align-items: center; gap: 7px; }
+.dlg-note { margin: 0; font-size: 11px; color: var(--text-muted); line-height: 1.45; }
+.dlg-error {
+  margin: 0; padding: 8px 10px; border-radius: var(--r); font-size: 12px;
+  color: var(--down); background: color-mix(in srgb, var(--down) 12%, transparent);
+  border: 1px solid var(--down);
+}
+#prop-dialog form { min-width: min(640px, 92vw); max-height: 88vh; overflow-y: auto; }

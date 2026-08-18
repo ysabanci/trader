@@ -8,6 +8,7 @@ import {
   price, pct, money, num0, num1, signClass, ago, stamp, ticker, ok,
 } from "./core.js";
 import { initChart, loadWatchlist, refreshChartTheme, restoreIndicators, openSaved, chartState } from "./chart.js";
+import { initProp, renderPropReport } from "./prop.js";
 
 /* ── routing ────────────────────────────────────────────────────────── */
 
@@ -436,8 +437,10 @@ $("#bt-form").addEventListener("submit", guard(async (ev) => {
       feeBps: Number($("#bt-fee").value) || 0,
       slippageBps: Number($("#bt-slip").value) || 0,
       allowShort: $("#bt-short").checked,
+      propProfileId: Number($("#bt-prop").value) || 0,
     });
     renderBacktest(res);
+    renderPropReport(res.prop || null);
     status.textContent = `${res.metrics.bars} bar simüle edildi.`;
   } catch (err) {
     status.className = "status error";
@@ -523,6 +526,7 @@ try {
 loadMeta();
 loadWatchlist();
 ensureSources();
+initProp();
 
 show(localStorage.getItem("view") || "chart");
 
