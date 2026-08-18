@@ -117,6 +117,26 @@ func (r *Registry) Warm(ctx context.Context) {
 // Providers returns the registered providers in routing order.
 func (r *Registry) Providers() []Provider { return r.providers }
 
+// maxRefLen bounds a symbol reference. Real tickers are well under twenty
+// characters; the cap exists because Yahoo is the fallback provider and claims
+// anything, so without it any string at all becomes a "valid" symbol that can be
+// stored in the watchlist and polled forever.
+const maxRefLen = 64
+
+// validRef rejects references that cannot be a symbol, before one reaches the
+// watchlist, a cache key or a provider URL.
+func validRef(ref string) error {
+	if len(ref) > maxRefLen {
+		return fmt.Errorf("sembol çok uzun (%d karakter, en fazla %d)", len(ref), maxRefLen)
+	}
+	for _, r := range ref {
+		if r < 0x20 || r == 0x7f {
+			return fmt.Errorf("sembol yazdırılamayan karakter içeriyor")
+		}
+	}
+	return nil
+}
+
 // Resolve splits a symbol reference into its provider and provider-native symbol.
 // A reference may be explicit ("binance:BTCUSDT") or bare ("BTCUSDT"), in which
 // case the first provider that claims it wins. Yahoo is last and claims anything,
@@ -125,6 +145,9 @@ func (r *Registry) Resolve(ref string) (Provider, string, error) {
 	ref = strings.TrimSpace(ref)
 	if ref == "" {
 		return nil, "", fmt.Errorf("sembol boş")
+	}
+	if err := validRef(ref); err != nil {
+		return nil, "", err
 	}
 	if name, sym, ok := strings.Cut(ref, ":"); ok {
 		for _, p := range r.providers {

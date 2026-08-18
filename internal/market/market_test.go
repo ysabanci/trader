@@ -5,6 +5,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"strconv"
+	"strings"
 	"testing"
 	"time"
 )
@@ -314,6 +315,35 @@ func TestProvidersAdvertiseOnlyKnownIntervals(t *testing.T) {
 			if !iv.Valid() {
 				t.Fatalf("%s advertises unknown interval %q", p.Name(), iv)
 			}
+		}
+	}
+}
+
+// TestResolveRejectsAbsurdRefs guards a real finding: Yahoo is the fallback
+// provider and claims every symbol, so without a length check any string at all
+// resolved successfully and could be stored in the watchlist and polled forever.
+func TestResolveRejectsAbsurdRefs(t *testing.T) {
+	r := NewRegistry()
+	for _, tc := range []struct {
+		name string
+		ref  string
+	}{
+		{"cok uzun", strings.Repeat("A", 5000)},
+		{"saglayici onekli uzun", "yahoo:" + strings.Repeat("A", 5000)},
+		{"kontrol karakteri", "BTC\x00USDT"},
+		{"yeni satir", "BTC\nUSDT"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			if _, _, err := r.Resolve(tc.ref); err == nil {
+				t.Fatalf("%q kabul edildi, reddedilmeliydi", tc.name)
+			}
+		})
+	}
+
+	// Gercek semboller etkilenmemeli.
+	for _, ok := range []string{"BTCUSDT", "yahoo:EURUSD=X", "yahoo:^GSPC", "yahoo:DX-Y.NYB"} {
+		if _, _, err := r.Resolve(ok); err != nil {
+			t.Fatalf("%q reddedildi: %v", ok, err)
 		}
 	}
 }
