@@ -1,14 +1,17 @@
 package server
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"net/http"
 	"strconv"
 	"strings"
+	"time"
 
 	"trader/internal/journal"
+	"trader/internal/market"
 	"trader/internal/prop"
 	"trader/internal/store"
 )
@@ -20,6 +23,105 @@ func (s *Server) routeJournal(mux *http.ServeMux) {
 	mux.HandleFunc("DELETE /api/journal/{id}", s.journalDelete)
 	mux.HandleFunc("GET /api/journal/summary", s.journalSummary)
 	mux.HandleFunc("GET /api/journal/setups", s.journalSetups)
+	mux.HandleFunc("POST /api/journal/resolve", s.journalResolve)
+}
+
+type resolveRequest struct {
+	Symbol      string          `json:"symbol"`
+	Interval    market.Interval `json:"interval"`
+	Side        string          `json:"side"`
+	EntryTime   time.Time       `json:"entryTime"`
+	EntryPrice  float64         `json:"entryPrice"`
+	StopPrice   float64         `json:"stopPrice"`
+	TargetPrice float64         `json:"targetPrice"`
+}
+
+// journalResolve plays a planned trade forward over real candles and reports
+// what the market did to it: which level was reached first, when, and how far
+// the trade went against itself on the way.
+//
+// This is work the panel should not ask a person to do. The candles are already
+// here, and a remembered exit price is a guess where a scanned one is a fact.
+func (s *Server) journalResolve(w http.ResponseWriter, r *http.Request) {
+	var req resolveRequest
+	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 1<<16)).Decode(&req); err != nil {
+		writeErr(w, http.StatusBadRequest, fmt.Errorf("geçersiz istek: %w", err))
+		return
+	}
+	if req.Symbol == "" || req.EntryTime.IsZero() || req.EntryPrice <= 0 || req.StopPrice <= 0 {
+		writeErr(w, http.StatusBadRequest,
+			errors.New("sembol, giriş zamanı, giriş fiyatı ve stop gerekli"))
+		return
+	}
+	if req.Interval == "" {
+		req.Interval = market.Min15
+	}
+	plan := journal.Plan{
+		Side: req.Side, EntryTime: req.EntryTime, EntryPrice: req.EntryPrice,
+		StopPrice: req.StopPrice, TargetPrice: req.TargetPrice,
+	}
+
+	ctx, cancel := context.WithTimeout(r.Context(), handlerTimeout)
+	defer cancel()
+
+	// Forward only, and no further than now: a trade cannot be resolved by bars
+	// that have not printed.
+	end := time.Now().UTC()
+	if !req.EntryTime.Before(end) {
+		writeErr(w, http.StatusBadRequest, errors.New("giriş zamanı gelecekte olamaz"))
+		return
+	}
+	cs, err := s.feed.Candles(ctx, req.Symbol, req.Interval, req.EntryTime, end)
+	if err != nil {
+		writeErr(w, http.StatusBadGateway, err)
+		return
+	}
+	res := journal.Resolve(cs, plan, req.Interval)
+
+	if res.Ambiguous {
+		res = s.refine(ctx, req, plan, res)
+	}
+	writeJSON(w, http.StatusOK, res)
+}
+
+// refine re-reads the one bar that held both levels at the finest timeframe the
+// provider serves, which is the only honest way to say which was reached first.
+// When even that bar is ambiguous the pessimistic reading stands.
+func (s *Server) refine(ctx context.Context, req resolveRequest, plan journal.Plan, coarse journal.Resolution) journal.Resolution {
+	p, _, err := s.feed.Reg.Resolve(req.Symbol)
+	if err != nil {
+		return coarse
+	}
+	iv := req.Interval
+	for {
+		finer := journal.FinerInterval(iv, p.Intervals())
+		if finer == "" {
+			return coarse
+		}
+		iv = finer
+
+		// Only the ambiguous bar's own span needs a closer look.
+		start := coarse.AmbiguousAt
+		cs, err := s.feed.Candles(ctx, req.Symbol, iv, start, start.Add(req.Interval.Duration()))
+		if err != nil || len(cs) == 0 {
+			return coarse
+		}
+		// The plan is replayed from the ambiguous bar rather than the entry: the
+		// earlier bars already had their say and only this one is in doubt.
+		inner := plan
+		inner.EntryTime = start
+		fine := journal.Resolve(cs, inner, iv)
+		if fine.Outcome == journal.OutcomeOpen {
+			return coarse
+		}
+		// Excursions measured over one bar would understate the whole trade.
+		fine.MAEPrice, fine.MFEPrice = coarse.MAEPrice, coarse.MFEPrice
+		fine.Bars = coarse.Bars
+		if !fine.Ambiguous {
+			return fine
+		}
+		coarse = fine
+	}
 }
 
 func (s *Server) journalList(w http.ResponseWriter, r *http.Request) {

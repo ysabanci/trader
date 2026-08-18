@@ -210,6 +210,8 @@ export function openDialog(trade, prefill) {
   $("#jr-note").value = t.note || "";
 
   $("#jr-context").textContent = prefill?.context || "Zamanlar UTC'dir.";
+  $("#jr-resolved").textContent = "";
+  $("#jr-outcome").dispatchEvent(new Event("change"));
   updatePreview();
   $("#jr-dialog").showModal();
 }
@@ -277,6 +279,71 @@ $("#jr-outcome").addEventListener("change", () => {
   $("#jr-exit").closest("label").hidden = open;
   $("#jr-exit-time").closest("label").hidden = open;
 });
+
+/* ── resolving a trade against real candles ─────────────────────────── */
+
+// resolvePlan asks the server what the market did to this entry and stop. The
+// candles are already on the server; a remembered exit price is a guess where a
+// scanned one is a fact, and the worst price a trade lived through is the thing
+// a person recalls least accurately of all.
+const resolvePlan = guard(async () => {
+  const symbol = V("jr-symbol");
+  const entryTime = fromLocalInput(V("jr-entry-time"));
+  const entry = N("jr-entry"), stop = N("jr-stop");
+  if (!symbol || !entryTime || !entry || !stop) {
+    showError("Önce sembol, giriş zamanı, giriş fiyatı ve stop gerekli");
+    return;
+  }
+  const btn = $("#jr-resolve");
+  btn.disabled = true;
+  const prev = btn.textContent;
+  btn.textContent = "Taranıyor…";
+  try {
+    const r = await post("/api/journal/resolve", {
+      symbol, interval: V("jr-interval") || "15m",
+      side: $("#jr-side").value, entryTime,
+      entryPrice: entry, stopPrice: stop, targetPrice: N("jr-target"),
+    });
+    applyResolution(r);
+  } catch (err) {
+    showError(err.message);
+  } finally {
+    btn.disabled = false;
+    btn.textContent = prev;
+  }
+});
+
+function applyResolution(r) {
+  $("#jr-outcome").value = r.outcome;
+  $("#jr-outcome").dispatchEvent(new Event("change"));
+  $("#jr-exit").value = r.exitPrice || "";
+  $("#jr-exit-time").value = toLocalInput(r.exitTime);
+  $("#jr-mae").value = r.maePrice || "";
+  $("#jr-error").hidden = true;
+
+  const bits = [];
+  if (r.outcome === "open") {
+    bits.push("Ne stop ne hedef görüldü — işlem açık");
+  } else {
+    bits.push(`${OUTCOME_LABEL[r.outcome]} · ${r.bars} bar`);
+  }
+  if (r.maePrice) bits.push(`en kötü ${r.maePrice}`);
+  if (r.mfePrice) bits.push(`en iyi ${r.mfePrice}`);
+  if (r.resolvedOn) bits.push(`${r.resolvedOn} çözünürlükte`);
+  const note = $("#jr-resolved");
+  note.textContent = bits.join(" · ");
+  note.className = "jr-preview";
+
+  if (r.ambiguous) {
+    // The finest bar available still held both levels. Saying so is the only
+    // honest option; the pessimistic reading is what got recorded.
+    note.textContent += " — aynı bar hem stop hem hedefi içeriyor, stop varsayıldı";
+    note.className = "jr-preview bad";
+  }
+  updatePreview();
+}
+
+$("#jr-resolve").addEventListener("click", resolvePlan);
 
 $("#jr-new").addEventListener("click", () => openDialog(null));
 $("#jr-prop").addEventListener("change", loadSummary);

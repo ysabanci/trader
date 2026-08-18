@@ -284,27 +284,37 @@
       <label>Hedef<input id="jr-target" type="number" step="any"><small>opsiyonel</small></label>
       <label class="wide">Giriş zamanı<input id="jr-entry-time" type="datetime-local" step="1" required></label>
 
-      <label>Sonuç<select id="jr-outcome">
-        <option value="open">Açık</option>
-        <option value="target">Hedefte kapandı</option>
-        <option value="stop">Stop oldu</option>
-        <option value="manual">Elle kapatıldı</option>
-      </select></label>
-      <label>Çıkış fiyatı<input id="jr-exit" type="number" step="any"></label>
-      <label class="wide">Çıkış zamanı<input id="jr-exit-time" type="datetime-local" step="1"></label>
-
-      <label>En kötü fiyat (MAE)<input id="jr-mae" type="number" step="any">
-        <small>işlem açıkken görülen en kötü fiyat — günlük limit ancak bununla ölçülebilir</small></label>
-      <label>Risk %<input id="jr-riskpct" type="number" min="0" max="100" step="0.1"><small>boşsa varsayılan</small></label>
-
       <label>Setup<input id="jr-setup" list="jr-setup-list" maxlength="40" placeholder="FVG, Order block, BOS…">
         <datalist id="jr-setup-list"></datalist></label>
+      <label>Risk %<input id="jr-riskpct" type="number" min="0" max="100" step="0.1"><small>boşsa varsayılan</small></label>
 
       <label class="wide">Not<textarea id="jr-note" rows="2" maxlength="500"
         placeholder="Neden girdin, ne öğrendin"></textarea></label>
     </div>
 
     <p class="jr-preview" id="jr-preview"></p>
+
+    <div class="jr-resolve-row">
+      <button type="button" class="primary" id="jr-resolve">▶ İşlemi ileri sar</button>
+      <span class="dlg-note">Mumları tarar: hangi seviyeye önce ulaşıldığını, çıkışı
+        ve işlem boyunca görülen en kötü fiyatı kendisi bulur.</span>
+    </div>
+    <p class="jr-preview" id="jr-resolved"></p>
+
+    <details class="jr-manual">
+      <summary>Sonucu elle gir</summary>
+      <div class="prop-grid">
+        <label>Sonuç<select id="jr-outcome">
+          <option value="open">Açık</option>
+          <option value="target">Hedefte kapandı</option>
+          <option value="stop">Stop oldu</option>
+          <option value="manual">Elle kapatıldı</option>
+        </select></label>
+        <label>Çıkış fiyatı<input id="jr-exit" type="number" step="any"></label>
+        <label>Çıkış zamanı<input id="jr-exit-time" type="datetime-local" step="1"></label>
+        <label>En kötü fiyat (MAE)<input id="jr-mae" type="number" step="any"></label>
+      </div>
+    </details>
     <p class="dlg-error" id="jr-error" hidden></p>
     <menu>
       <button value="cancel" class="ghost" type="submit" formnovalidate>Vazgeç</button>

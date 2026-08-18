@@ -631,3 +631,8 @@ td { font-family: var(--mono); font-variant-numeric: tabular-nums; }
 
 .jr-preview { margin: 0; font-size: 12px; font-family: var(--mono); color: var(--text-muted); }
 .jr-preview.bad { color: var(--down); }
+.jr-resolve-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.jr-resolve-row .dlg-note { flex: 1; min-width: 200px; }
+.jr-manual > summary { font-size: 12px; color: var(--text-muted); cursor: pointer; padding: 4px 0; }
+.jr-manual > summary:hover { color: var(--text); }
+.jr-manual .prop-grid { margin-top: 8px; }
