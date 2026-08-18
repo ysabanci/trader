@@ -314,3 +314,55 @@ func TestBacktestWithNoLosingTradeStillEncodes(t *testing.T) {
 		t.Fatal("profitFactor must be present, as null if undefined")
 	}
 }
+
+// TestLoggingWrapperKeepsTheResponseFlushable is the regression guard for the
+// access log's status wrapper. The compressor sitting beneath it decides whether
+// a response may stream by asserting http.Flusher on its own writer, so a
+// wrapper that swallowed Flush would silently stall the live event stream while
+// every ordinary request still looked fine.
+func TestLoggingWrapperKeepsTheResponseFlushable(t *testing.T) {
+	var flushable bool
+	h := logging(compress(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		_, flushable = w.(http.Flusher)
+		w.Header().Set("Content-Type", "text/event-stream")
+		w.WriteHeader(http.StatusOK)
+		w.Write([]byte("data: hi\n\n"))
+		if f, ok := w.(http.Flusher); ok {
+			f.Flush()
+		}
+	})))
+
+	rec := httptest.NewRecorder()
+	h.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/api/live", nil))
+
+	if !flushable {
+		t.Fatal("handler lost http.Flusher: event streams would stall")
+	}
+	if got := rec.Body.String(); got != "data: hi\n\n" {
+		t.Fatalf("event not delivered verbatim: %q", got)
+	}
+	if enc := rec.Header().Get("Content-Encoding"); enc != "" {
+		t.Fatalf("event stream must not be compressed, got %q", enc)
+	}
+}
+
+// TestLoggingWrapperReportsTheStatus checks the wrapper records what the handler
+// sent, and reports the implicit 200 for a handler that only wrote a body.
+func TestLoggingWrapperReportsTheStatus(t *testing.T) {
+	for _, tc := range []struct {
+		name string
+		fn   func(http.ResponseWriter)
+		want int
+	}{
+		{"explicit", func(w http.ResponseWriter) { w.WriteHeader(http.StatusTeapot) }, http.StatusTeapot},
+		{"implicit", func(w http.ResponseWriter) { w.Write([]byte("ok")) }, http.StatusOK},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			lw := &loggedWriter{ResponseWriter: httptest.NewRecorder()}
+			tc.fn(lw)
+			if got := lw.code(); got != tc.want {
+				t.Fatalf("want %d, got %d", tc.want, got)
+			}
+		})
+	}
+}

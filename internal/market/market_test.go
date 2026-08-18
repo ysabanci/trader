@@ -2,10 +2,12 @@ package market
 
 import (
 	"context"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"strconv"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 )
@@ -346,4 +348,52 @@ func TestResolveRejectsAbsurdRefs(t *testing.T) {
 			t.Fatalf("%q reddedildi: %v", ok, err)
 		}
 	}
+}
+
+// TestBinancePaginationStopsWhenTheServerStopsAdvancing guards the paging loop
+// against a server that answers every request with the same full page. Without
+// a progress check the cursor is recomputed to the value it already held and
+// the loop never ends.
+func TestBinancePaginationStopsWhenTheServerStopsAdvancing(t *testing.T) {
+	var hits atomic.Int32
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		hits.Add(1)
+		w.Write(stuckPage())
+	}))
+	defer srv.Close()
+
+	b := NewBinance(srv.Client())
+	b.base = srv.URL
+
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		b.Candles(ctx, "BTCUSDT", Day1, dayAt(0), dayAt(5000))
+	}()
+	select {
+	case <-done:
+	case <-ctx.Done():
+		t.Fatalf("Candles did not return: %d requests and still paging", hits.Load())
+	}
+	if n := hits.Load(); n > 2 {
+		t.Fatalf("want the loop to stop as soon as the cursor stalls, got %d requests", n)
+	}
+}
+
+// stuckPage is a full page whose bars always sit at the very start of the
+// window, imitating a server that ignores startTime.
+func stuckPage() []byte {
+	var b strings.Builder
+	b.WriteByte('[')
+	for i := 0; i < binanceMaxLimit; i++ {
+		if i > 0 {
+			b.WriteByte(',')
+		}
+		// Every row carries the same timestamp band regardless of what was asked.
+		fmt.Fprintf(&b, `[%d,"1","2","0.5","1.5","10"]`, dayAt(0).UnixMilli())
+	}
+	b.WriteByte(']')
+	return []byte(b.String())
 }

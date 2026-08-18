@@ -98,11 +98,45 @@ func (s *Server) guardHost(next http.Handler) http.Handler {
 func logging(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		start := time.Now()
-		next.ServeHTTP(w, r)
+		lw := &loggedWriter{ResponseWriter: w}
+		next.ServeHTTP(lw, r)
 		if strings.HasPrefix(r.URL.Path, "/api/") {
-			log.Printf("%s %s %s", r.Method, r.URL.RequestURI(), time.Since(start).Round(time.Millisecond))
+			log.Printf("%s %s %d %s", r.Method, r.URL.RequestURI(), lw.code(),
+				time.Since(start).Round(time.Millisecond))
 		}
 	})
+}
+
+// loggedWriter remembers the status so the access log can report it. It must
+// forward Flush: this is the outermost wrapper, and the compressor below it
+// asks its own writer for http.Flusher to decide whether a response may stream.
+// A wrapper without Flush would fail that assertion and stall every event
+// stream, which is the whole live feed.
+type loggedWriter struct {
+	http.ResponseWriter
+	status int
+}
+
+func (l *loggedWriter) WriteHeader(status int) {
+	if l.status == 0 {
+		l.status = status
+	}
+	l.ResponseWriter.WriteHeader(status)
+}
+
+// code reports the status actually sent; a handler that only wrote a body sent
+// the implicit 200.
+func (l *loggedWriter) code() int {
+	if l.status == 0 {
+		return http.StatusOK
+	}
+	return l.status
+}
+
+func (l *loggedWriter) Flush() {
+	if f, ok := l.ResponseWriter.(http.Flusher); ok {
+		f.Flush()
+	}
 }
 
 // writeJSON marshals before touching the response, so a marshal failure becomes

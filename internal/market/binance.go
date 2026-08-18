@@ -135,6 +135,13 @@ func (b *Binance) Candles(ctx context.Context, symbol string, interval Interval,
 		if len(page) < binanceMaxLimit || !next.Before(end) {
 			break
 		}
+		// A page that does not carry the cursor forward would be requested again
+		// with the same arguments, forever. That needs a server ignoring
+		// startTime or replaying stale bars, but the cost of it happening is an
+		// unkillable loop hammering the endpoint until the address is banned.
+		if !next.After(cursor) {
+			return nil, fmt.Errorf("klines %s: sayfalama ilerlemiyor (%s)", symbol, next.UTC().Format(time.RFC3339))
+		}
 		cursor = next
 	}
 	return out, nil
