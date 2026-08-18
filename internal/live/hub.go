@@ -65,6 +65,7 @@ type Hub struct {
 	mu     sync.RWMutex
 	subs   map[int]chan Event
 	nextID int
+	closed bool
 
 	quotes map[string]Quote
 	status map[string]Status
@@ -75,10 +76,36 @@ func NewHub() *Hub {
 	return &Hub{subs: map[int]chan Event{}, quotes: map[string]Quote{}, status: map[string]Status{}}
 }
 
+// Close ends every subscription.
+//
+// An event stream is an HTTP request that never finishes on its own, so
+// http.Server.Shutdown would wait for it until the timeout expired. Closing the
+// subscriber channels lets those handlers return and the server stop promptly.
+func (h *Hub) Close() {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	if h.closed {
+		return
+	}
+	h.closed = true
+	for id, ch := range h.subs {
+		delete(h.subs, id)
+		close(ch)
+	}
+}
+
 // Subscribe returns a channel of events and the function that closes it.
 func (h *Hub) Subscribe() (<-chan Event, func()) {
 	h.mu.Lock()
 	defer h.mu.Unlock()
+	if h.closed {
+		// Already shutting down: hand back a closed channel so the caller
+		// finishes immediately instead of blocking on a stream that will never
+		// carry anything.
+		ch := make(chan Event)
+		close(ch)
+		return ch, func() {}
+	}
 	id := h.nextID
 	h.nextID++
 	// Buffered: a subscriber that stalls drops messages instead of blocking the
@@ -99,6 +126,9 @@ func (h *Hub) Subscribe() (<-chan Event, func()) {
 func (h *Hub) Publish(ev Event) {
 	h.mu.RLock()
 	defer h.mu.RUnlock()
+	if h.closed {
+		return // channels are gone; sending would panic
+	}
 	for _, ch := range h.subs {
 		select {
 		case ch <- ev:

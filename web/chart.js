@@ -70,7 +70,13 @@ function chartOptions() {
       barSpacing: 8,
     },
     handleScroll: { mouseWheel: true, pressedMouseMove: true },
-    handleScale: { mouseWheel: true, pinch: true, axisPressedMouseMove: true },
+    // The time axis is driven by hand below so the drag direction is ours to
+    // choose; the price axis keeps the library's own behaviour.
+    handleScale: {
+      mouseWheel: true,
+      pinch: true,
+      axisPressedMouseMove: { time: false, price: true },
+    },
     localization: {
       locale: "tr-TR",
       priceFormatter: (v) => v.toFixed(state.digits),
@@ -104,6 +110,10 @@ export function initChart() {
     scaleMargins: { top: 0.82, bottom: 0 },
     borderVisible: false,
   });
+
+  // Bound before the drawing layer so a drag that starts on the time axis is
+  // claimed here first, rather than being read as a click on the canvas.
+  bindTimeAxisDrag($("#chart-stage"));
 
   state.layer = new DrawingLayer({
     canvas: $("#draw-layer"),
@@ -171,6 +181,66 @@ function buildMainSeries() {
       });
   }
   if (state.layer) state.layer.series = state.main;
+}
+
+/* ── time axis zoom ─────────────────────────────────────────────────── */
+
+// AXIS_BAND is the strip at the bottom of the pane that counts as the time
+// axis. The library draws it there but does not expose its height.
+const AXIS_BAND = 28;
+
+// bindTimeAxisDrag zooms by dragging along the bottom axis: pulling right packs
+// the bars together, pulling left spreads them apart. The library's own axis
+// drag is switched off in chartOptions so only this runs.
+function bindTimeAxisDrag(stage) {
+  let drag = null;
+
+  const onAxis = (ev) => {
+    const r = stage.getBoundingClientRect();
+    return ev.clientY - r.top >= r.height - AXIS_BAND;
+  };
+
+  stage.addEventListener("pointerdown", (ev) => {
+    if (ev.button !== 0 || !onAxis(ev)) return;
+    ev.preventDefault();
+    ev.stopPropagation();
+    drag = { x: ev.clientX, spacing: state.chart.timeScale().options().barSpacing };
+    stage.setPointerCapture?.(ev.pointerId);
+    stage.style.cursor = "ew-resize";
+  }, true);
+
+  stage.addEventListener("pointermove", (ev) => {
+    if (!drag) {
+      if (onAxis(ev) && !state.layer?.tool) stage.style.cursor = "ew-resize";
+      return;
+    }
+    ev.preventDefault();
+    ev.stopPropagation();
+    // Exponential so the feel is the same whether the bars start packed or wide;
+    // a linear step would crawl when zoomed out and jump when zoomed in.
+    const next = drag.spacing * Math.pow(0.99, ev.clientX - drag.x);
+    state.chart.timeScale().applyOptions({ barSpacing: Math.min(140, Math.max(0.4, next)) });
+    state.layer?.redraw();
+  }, true);
+
+  const end = (ev) => {
+    if (!drag) return;
+    drag = null;
+    stage.style.cursor = "";
+    stage.releasePointerCapture?.(ev.pointerId);
+    ev.stopPropagation();
+  };
+  stage.addEventListener("pointerup", end, true);
+  stage.addEventListener("pointercancel", end, true);
+
+  // Double click on the axis puts the default spacing back.
+  stage.addEventListener("dblclick", (ev) => {
+    if (!onAxis(ev)) return;
+    ev.preventDefault();
+    ev.stopPropagation();
+    resetView();
+    state.layer?.redraw();
+  }, true);
 }
 
 /* ── data ───────────────────────────────────────────────────────────── */

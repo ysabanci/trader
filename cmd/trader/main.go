@@ -97,9 +97,15 @@ func main() {
 	signal.Notify(stop, os.Interrupt, syscall.SIGTERM)
 	<-stop
 	log.Println("kapatılıyor…")
-	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	// Stop the collectors and end the open event streams first. An SSE request
+	// never completes on its own, so Shutdown would otherwise wait for it until
+	// the timeout expired every single time.
+	stopCollectors()
+	hub.Close()
+
+	shutCtx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
-	if err := hs.Shutdown(ctx); err != nil {
+	if err := hs.Shutdown(shutCtx); err != nil {
 		log.Printf("kapatma hatası: %v", err)
 	}
 }
