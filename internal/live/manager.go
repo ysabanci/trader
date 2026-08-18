@@ -3,6 +3,7 @@ package live
 import (
 	"context"
 	"log"
+	"sort"
 	"strings"
 	"sync"
 	"time"
@@ -104,7 +105,10 @@ func (m *Manager) apply() {
 		}
 	}
 	m.binance.SetStreams(streams)
-	m.poller.SetSymbols(dedupeSorted(polled))
+	// Not dedupeSorted: that lowercases, which is right for Binance stream names
+	// but would corrupt a canonical symbol like yahoo:EURUSD=X and stop the
+	// watchlist from ever matching its own quote.
+	m.poller.SetSymbols(dedupeRefs(polled))
 }
 
 // binanceInterval maps our interval vocabulary onto Binance's kline suffixes.
@@ -257,4 +261,21 @@ func itoa(n int) string {
 		n /= 10
 	}
 	return string(b[i:])
+}
+
+// dedupeRefs removes duplicates while preserving case, because a canonical
+// symbol reference is case-sensitive.
+func dedupeRefs(in []string) []string {
+	seen := map[string]bool{}
+	out := make([]string, 0, len(in))
+	for _, s := range in {
+		s = strings.TrimSpace(s)
+		if s == "" || seen[s] {
+			continue
+		}
+		seen[s] = true
+		out = append(out, s)
+	}
+	sort.Strings(out)
+	return out
 }

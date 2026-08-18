@@ -164,20 +164,38 @@ func (b *Binance) handle(raw []byte) {
 	}
 }
 
+// bnTicker mirrors Binance's 24hrTicker payload.
+//
+// Every key is declared, including the ones this code never reads. Binance
+// separates many fields by case alone ("e"/"E", "o"/"O", "c"/"C", "l"/"L",
+// "q"/"Q"), and encoding/json falls back to a case-insensitive match when no
+// field claims a key exactly. Leaving the uppercase numeric keys undeclared
+// makes them land on the lowercase string fields, and the whole message is then
+// dropped as a type error — silently, because the ticker simply never arrives.
 type bnTicker struct {
+	EventType   string `json:"e"`
+	EventTime   int64  `json:"E"`
 	Symbol      string `json:"s"`
+	Change      string `json:"p"`
+	ChangePct   string `json:"P"`
+	WeightedAvg string `json:"w"`
+	PrevClose   string `json:"x"`
 	Last        string `json:"c"`
+	LastQty     string `json:"Q"`
+	Bid         string `json:"b"`
+	BidQty      string `json:"B"`
+	Ask         string `json:"a"`
+	AskQty      string `json:"A"`
 	Open        string `json:"o"`
 	High        string `json:"h"`
 	Low         string `json:"l"`
-	PrevClose   string `json:"x"`
-	Change      string `json:"p"`
-	ChangePct   string `json:"P"`
 	Volume      string `json:"v"`
 	QuoteVolume string `json:"q"`
-	Bid         string `json:"b"`
-	Ask         string `json:"a"`
-	EventTime   int64  `json:"E"`
+	OpenTime    int64  `json:"O"`
+	CloseTime   int64  `json:"C"`
+	FirstID     int64  `json:"F"`
+	LastID      int64  `json:"L"`
+	Count       int64  `json:"n"`
 }
 
 func (b *Binance) handleTicker(data []byte) {
