@@ -374,6 +374,18 @@ function renderBacktest(res) {
 
 /* ── boot ───────────────────────────────────────────────────────────── */
 
+// Surface failures instead of swallowing them. A handler that throws leaves the
+// panel looking merely inert, which is indistinguishable from a feature that was
+// never wired up, and sends the search in the wrong direction.
+window.addEventListener("error", (ev) => {
+  console.error(ev.error || ev.message);
+  toast(`Hata: ${ev.message}`, true);
+});
+window.addEventListener("unhandledrejection", (ev) => {
+  console.error(ev.reason);
+  toast(`Hata: ${ev.reason?.message || ev.reason}`, true);
+});
+
 initTheme();
 onTheme(() => refreshChartTheme());
 startClock();
