@@ -165,7 +165,18 @@ func (c *Collector) Run(ctx context.Context, every time.Duration) {
 	}
 }
 
-// Poll fetches every enabled feed once, in parallel, and stores the results.
+// pollConcurrency bounds how many feeds are downloaded at the same time.
+//
+// One goroutine per source is fine for a list fixed in code, but the list is
+// meant to become something the panel edits, and then a long one would fire
+// that many simultaneous TLS handshakes and downloads every single cycle. On a
+// small cloud instance that is a burst worth avoiding. A cap keeps the load
+// flat however many sources are configured: a longer list takes a little
+// longer to work through rather than hitting harder.
+const pollConcurrency = 8
+
+// Poll fetches every enabled feed once and stores the results. Feeds are
+// fetched concurrently, up to pollConcurrency at a time.
 func (c *Collector) Poll(ctx context.Context) int {
 	sources := c.Sources()
 	type result struct {
@@ -174,6 +185,7 @@ func (c *Collector) Poll(ctx context.Context) int {
 		name  string
 	}
 	ch := make(chan result, len(sources))
+	sem := make(chan struct{}, pollConcurrency)
 	var live int
 	for _, s := range sources {
 		if !s.Enabled {
@@ -181,6 +193,16 @@ func (c *Collector) Poll(ctx context.Context) int {
 		}
 		live++
 		go func(s Source) {
+			// Every goroutine must report exactly once, or the collecting loop
+			// below waits for a result that never comes — so a cancellation
+			// while queued still sends.
+			select {
+			case sem <- struct{}{}:
+			case <-ctx.Done():
+				ch <- result{nil, ctx.Err(), s.Name}
+				return
+			}
+			defer func() { <-sem }()
 			items, err := c.fetch(ctx, s)
 			ch <- result{items, err, s.Name}
 		}(s)
