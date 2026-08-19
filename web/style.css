@@ -152,13 +152,13 @@ input::placeholder, textarea::placeholder { color: var(--text-muted); }
 .news-layout { display: grid; grid-template-columns: 232px 1fr; gap: 10px; padding: 10px; height: 100%; }
 .news-side { display: flex; flex-direction: column; overflow: auto; }
 .side-head {
-  display: flex; align-items: center; justify-content: space-between;
+  display: flex; align-items: center; gap: 6px;
   padding: 8px 10px; font-size: 11px; font-weight: 600;
   text-transform: uppercase; letter-spacing: .08em; color: var(--text-muted);
   border-bottom: 1px solid var(--border); position: sticky; top: 0; background: var(--surface-1);
-  display: flex; align-items: center; gap: 6px;
 }
-/* Buttons in a sidebar heading sit together on the right, whatever their count. */
+/* Buttons in a sidebar heading sit together on the right, whatever their count
+   — which space-between could not do once there was more than one of them. */
 .side-head > button:first-of-type { margin-left: auto; }
 .side-body { padding: 10px; display: flex; flex-direction: column; gap: 8px; }
 .source-list { display: flex; flex-direction: column; padding: 4px 0; }
@@ -260,7 +260,7 @@ input::placeholder, textarea::placeholder { color: var(--text-muted); }
 .watch-add { display: flex; gap: 6px; padding: 8px; border-bottom: 1px solid var(--border); }
 .watch-add input { flex: 1; }
 .watch-cols {
-  display: grid; grid-template-columns: 1fr 74px 58px 16px; gap: 6px;
+  display: grid; grid-template-columns: 1fr 72px 56px 20px; gap: 6px;
   padding: 5px 10px; font-size: 10px; text-transform: uppercase; letter-spacing: .06em;
   color: var(--text-muted); border-bottom: 1px solid var(--border);
 }
@@ -268,7 +268,7 @@ input::placeholder, textarea::placeholder { color: var(--text-muted); }
 .watch-list { overflow: auto; flex: 1; }
 
 .watch-row {
-  display: grid; grid-template-columns: 1fr 74px 58px 16px; gap: 6px; align-items: center;
+  display: grid; grid-template-columns: 1fr 72px 56px 20px; gap: 6px; align-items: center;
   padding: 6px 10px; cursor: pointer; border-bottom: 1px solid #ffffff08;
   position: relative;
 }
@@ -294,11 +294,22 @@ input::placeholder, textarea::placeholder { color: var(--text-muted); }
 @media (prefers-reduced-motion: reduce) {
   .watch-row.flash-up, .watch-row.flash-down { animation: none; }
 }
+/* Small on purpose, but it has to read as a control rather than a stray
+   character: a chip with its own ground and edge is legible at 18px where a
+   bare faint glyph was not. */
 .watch-row .exp {
-  background: none; border: 0; padding: 0; cursor: pointer; font-size: 10px;
-  color: var(--text-muted); line-height: 1; opacity: .55;
+  width: 18px; height: 18px; padding: 0; cursor: pointer;
+  display: grid; place-items: center;
+  font-size: 10px; line-height: 1;
+  color: var(--text-2);
+  background: var(--surface-3);
+  border: 1px solid var(--border);
+  border-radius: 4px;
 }
-.watch-row:hover .exp, .watch-row .exp.on { opacity: 1; color: var(--text-2); }
+.watch-row:hover .exp { color: var(--text); border-color: var(--text-muted); }
+.watch-row .exp.on {
+  background: var(--accent-dim); border-color: var(--accent); color: var(--accent);
+}
 
 /* detail panel */
 .watch-detail {
@@ -500,13 +511,17 @@ input::placeholder, textarea::placeholder { color: var(--text-muted); }
 }
 .snap-card:hover { border-color: var(--accent); }
 .snap-card img { width: 100%; aspect-ratio: 16 / 10; object-fit: cover; background: var(--bg); display: block; }
-.snap-card .cap { padding: 8px 10px; display: flex; flex-direction: column; gap: 4px; }
+.snap-card .cap { padding: 8px 10px; display: flex; flex-direction: column; gap: 4px; flex: 1; }
 .snap-card .nm { font-weight: 550; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .snap-card .sub {
   display: flex; gap: 8px; font-family: var(--mono); font-size: 11px; color: var(--text-muted);
   flex-wrap: wrap;
 }
 .snap-card .tags { display: flex; gap: 4px; flex-wrap: wrap; }
+/* Pushed to the bottom edge so the row sits level across a grid of cards
+   whose captions run to different heights. */
+.snap-actions { display: flex; gap: 6px; margin-top: auto; padding-top: 6px; }
+.snap-actions button { flex: 1; text-align: center; }
 .tag { font-size: 10px; background: var(--surface-3); border-radius: 2px; padding: 1px 5px; color: var(--text-2); }
 
 /* dialogs */

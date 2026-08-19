@@ -346,7 +346,13 @@ const loadSnapshots = guard(async () => {
 });
 
 function snapCard(s) {
-  return el("div", { class: "snap-card", onclick: () => openDetail(s.id) }, [
+  return el("div", {
+    class: "snap-card",
+    onclick: (ev) => {
+      if (ev.target.closest("button")) return; // the card's own actions
+      openDetail(s.id);
+    },
+  }, [
     s.hasImage
       ? el("img", { src: `/api/snapshots/${s.id}/image`, alt: s.name, loading: "lazy" })
       : el("div", { class: "empty", text: "görüntü yok" }),
@@ -358,6 +364,28 @@ function snapCard(s) {
         el("span", { text: ago(s.created) }),
       ]),
       s.tags?.length ? el("div", { class: "tags" }, s.tags.map((t) => el("span", { class: "tag", text: t }))) : null,
+      // On the card rather than behind it: opening a snapshot only to press
+      // one of three buttons is a dialog's worth of clicks for nothing. The
+      // list row already carries symbol, interval and the saved window, so
+      // "Aç" needs no extra request either.
+      el("div", { class: "snap-actions" }, [
+        el("button", {
+          class: "ghost small", text: "Aç", title: "Canlı chart'ta aç",
+          onclick: () => { show("chart"); openSaved(s); },
+        }),
+        el("button", {
+          class: "ghost small", text: "Düzenle", title: "İsim, not ve etiketleri düzenle",
+          onclick: () => openDetail(s.id),
+        }),
+        el("button", {
+          class: "ghost small danger", text: "Sil", title: "Kaydı sil",
+          onclick: guard(async () => {
+            if (!confirm(`"${s.name}" silinsin mi?`)) return;
+            await del(`/api/snapshots/${s.id}`);
+            loadSnapshots();
+          }),
+        }),
+      ]),
     ]),
   ]);
 }
