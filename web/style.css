@@ -154,12 +154,16 @@ input::placeholder, textarea::placeholder { color: var(--text-muted); }
 .side-body { padding: 10px; display: flex; flex-direction: column; gap: 8px; }
 .source-list { display: flex; flex-direction: column; padding: 4px 0; }
 .source-tier {
-  display: flex; align-items: center; gap: 7px; cursor: pointer;
+  display: flex; align-items: center; justify-content: space-between; gap: 7px;
   font-size: 10px; text-transform: uppercase; letter-spacing: .07em; font-weight: 600;
   color: var(--text-muted); padding: 10px 10px 3px;
 }
 .source-tier:first-child { padding-top: 2px; }
-.source-tier:hover { color: var(--text); }
+.tier-toggle {
+  cursor: pointer; text-transform: none; letter-spacing: 0; font-weight: 500;
+  font-size: 11px; color: var(--accent); opacity: .75;
+}
+.tier-toggle:hover { opacity: 1; text-decoration: underline; }
 .source-row {
   display: flex; align-items: center; gap: 8px; padding: 4px 10px; cursor: pointer;
 }

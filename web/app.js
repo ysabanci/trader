@@ -73,16 +73,18 @@ function selected(s) {
   return newsFilter.sources.size === 0 || newsFilter.sources.has(s.name);
 }
 
-// tierHeaderRow's own checkbox selects or clears every source in that tier at
-// once — ticking every row by hand once a "Kripto" category has a dozen
-// sources in it is not what anyone actually wants to do.
+// tierHeaderRow's toggle selects or clears every source in that tier at once —
+// ticking every row by hand once a "Kripto" category has a dozen sources in it
+// is not what anyone actually wants to do. It reads as a small text action
+// rather than another checkbox, so it does not blend into the row list below it.
 function tierHeaderRow(label, inTier) {
   const allOn = inTier.every(selected);
-  return el("label", { class: "source-tier" }, [
-    el("input", {
-      type: "checkbox",
-      checked: allOn ? "checked" : null,
-      onchange: (ev) => {
+  return el("div", { class: "source-tier" }, [
+    el("span", { text: label }),
+    el("span", {
+      class: "tier-toggle",
+      text: allOn ? "tümünü kaldır" : "tümünü seç",
+      onclick: () => {
         // Expand the implicit "all" into an explicit set first, exactly as a
         // single row's checkbox does, so the sources outside this tier keep
         // their current state instead of being swept along.
@@ -90,14 +92,13 @@ function tierHeaderRow(label, inTier) {
           newsSources.forEach((x) => newsFilter.sources.add(x.name));
         }
         for (const s of inTier) {
-          if (ev.target.checked) newsFilter.sources.add(s.name);
-          else newsFilter.sources.delete(s.name);
+          if (allOn) newsFilter.sources.delete(s.name);
+          else newsFilter.sources.add(s.name);
         }
         renderSourceRows();
         loadNews();
       },
     }),
-    el("span", { text: label }),
   ]);
 }
 
