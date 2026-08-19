@@ -550,7 +550,6 @@ function sweepFreshness() {
     }
   }
   updateHeaderFreshness();
-  updateFlatWarning();
 }
 
 function updateHeaderFreshness() {
@@ -571,12 +570,19 @@ function updateHeaderFreshness() {
 // wonder if the chart failed to load.
 const FLAT_WARN_THRESHOLD = 0.5;
 
+// Called when the series changes, not on the quote timer: a price tick cannot
+// alter the shape of bars that have already closed, and counting a full
+// one-second day on every sweep is 86 400 comparisons for an answer that did
+// not move.
 function updateFlatWarning() {
   const box = $("#chart-flat");
   if (!box) return;
   const bars = visibleCandles();
   if (bars.length < 10) { box.hidden = true; return; }
-  const flat = bars.filter((b) => b.open === b.high && b.high === b.low && b.low === b.close).length;
+  let flat = 0;
+  for (const b of bars) {
+    if (b.open === b.high && b.high === b.low && b.low === b.close) flat++;
+  }
   const ratio = flat / bars.length;
   if (ratio >= FLAT_WARN_THRESHOLD) {
     box.hidden = false;
@@ -931,14 +937,18 @@ function paintExtremes(ctx, env) {
   const hi = Math.min(bars.length - 1, Math.floor(range.to));
   if (hi <= lo) return;
 
-  let top = bars[lo], bottom = bars[lo];
+  // Track the index rather than the bar: the scan already knows where it is,
+  // and looking it up again with indexOf would walk the array from zero on
+  // every frame — worst case for the default view, which sits at the end of a
+  // series that is 86 400 bars long on the one-second timeframe.
+  let topIdx = lo, bottomIdx = lo;
   for (let i = lo; i <= hi; i++) {
-    if (bars[i].high > top.high) top = bars[i];
-    if (bars[i].low < bottom.low) bottom = bars[i];
+    if (bars[i].high > bars[topIdx].high) topIdx = i;
+    if (bars[i].low < bars[bottomIdx].low) bottomIdx = i;
   }
 
-  const mark = (bar, price, above) => {
-    const x = ts.logicalToCoordinate(bars.indexOf(bar));
+  const mark = (idx, price, above) => {
+    const x = ts.logicalToCoordinate(idx);
     const y = state.main.priceToCoordinate(price);
     if (x === null || y === null) return;
     const text = price.toFixed(state.digits);
@@ -960,8 +970,8 @@ function paintExtremes(ctx, env) {
     ctx.fillStyle = css("--text-2");
     ctx.fillText(text, bx + 3, ty);
   };
-  mark(top, top.high, true);
-  mark(bottom, bottom.low, false);
+  mark(topIdx, bars[topIdx].high, true);
+  mark(bottomIdx, bars[bottomIdx].low, false);
 }
 
 function paintKillzones(ctx, env) {

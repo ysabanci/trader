@@ -18,12 +18,45 @@ type Feed struct {
 	Reg   *market.Registry
 	Store *store.Store
 
+	// TailFresh is how long the bar still being formed may be served from the
+	// cache before the provider is asked for it again. Zero selects
+	// defaultTailFresh. It is never allowed to exceed one bar.
+	TailFresh time.Duration
+
+	now func() time.Time // replaced in tests
+
 	locks sync.Map // series key -> *sync.Mutex, so one symbol downloads once at a time
+	tails sync.Map // series key -> time.Time the forming bar was last downloaded
 }
+
+// defaultTailFresh is deliberately short. It exists to collapse the burst of
+// identical requests the panel makes — switching timeframes, reopening a
+// symbol, a portfolio fanout — not to hold data back.
+const defaultTailFresh = 5 * time.Second
 
 // New returns a feed backed by reg and st.
 func New(reg *market.Registry, st *store.Store) *Feed {
 	return &Feed{Reg: reg, Store: st}
+}
+
+func (f *Feed) clock() time.Time {
+	if f.now != nil {
+		return f.now()
+	}
+	return time.Now().UTC()
+}
+
+// tailWindow caps staleness at one bar, so a newly opened bar is never held
+// back longer than the timeframe the reader is actually watching.
+func (f *Feed) tailWindow(iv market.Interval) time.Duration {
+	w := f.TailFresh
+	if w <= 0 {
+		w = defaultTailFresh
+	}
+	if d := iv.Duration(); d > 0 && d < w {
+		w = d
+	}
+	return w
 }
 
 // Canonical rewrites a symbol reference into its "provider:symbol" form.
@@ -74,13 +107,35 @@ func (f *Feed) Candles(ctx context.Context, ref string, iv market.Interval, star
 	// The bar in progress is never marked covered, so the newest window is
 	// always refreshed rather than frozen half-formed.
 	settled := end.Truncate(iv.Duration())
+	now := f.clock()
+	tailFresh := f.tailWindow(iv)
 
 	var failed error
 	for _, gap := range missing {
+		// A gap starting at or after the last settled boundary is only the bar
+		// still forming. That bar is never marked covered, so it comes back as
+		// missing on every single request: without this the panel pays a full
+		// provider round trip to re-download one bar on every symbol switch
+		// and every timeframe click, with the whole history already sitting in
+		// SQLite. The test is deliberately narrow — a gap that also spans real
+		// history fails it and is downloaded, so holes never go unfilled.
+		if !gap.Start.Before(settled) {
+			if last, ok := f.tails.Load(key); ok && now.Sub(last.(time.Time)) < tailFresh {
+				continue
+			}
+		}
 		fresh, ferr := p.Candles(ctx, sym, iv, gap.Start, gap.End)
 		if ferr != nil {
 			failed = ferr
 			break
+		}
+		// Priming is wider: any download reaching past the last settled
+		// boundary refreshed the forming bar, whether or not that was all it
+		// was for. Keying this off the narrow test instead would waste one
+		// extra round trip after every cold load, because the first download
+		// covers history and the tail together.
+		if gap.End.After(settled) {
+			f.tails.Store(key, now)
 		}
 		if err := f.Store.PutCandles(p.Name(), sym, iv, market.Clean(fresh, gap.Start, gap.End)); err != nil {
 			return nil, fmt.Errorf("önbelleğe yazılamadı: %w", err)

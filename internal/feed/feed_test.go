@@ -153,16 +153,26 @@ func TestGapWithNoProviderDataIsNotRefetched(t *testing.T) {
 	}
 }
 
+// TestFormingBarIsRefreshed guards that the unfinished bar never freezes: it
+// is not marked covered, so it keeps being re-downloaded. What changed with
+// the freshness window is only the rate — it used to refresh on literally the
+// next call, which meant a full provider round trip per request; now it
+// refreshes once the window has passed. The guarantee the test exists for,
+// that the tail is never served stale forever, is unchanged.
 func TestFormingBarIsRefreshed(t *testing.T) {
 	fp := &fakeProvider{}
 	f, _ := newFeed(t, fp)
-	now := time.Now().UTC()
+	clock := time.Now().UTC()
+	f.now = func() time.Time { return clock }
+	f.TailFresh = 5 * time.Second
 
-	f.Candles(context.Background(), "SYM", market.Day1, now.Add(-72*time.Hour), now)
+	f.Candles(context.Background(), "SYM", market.Day1, clock.Add(-72*time.Hour), clock)
 	before := len(fp.windows())
-	f.Candles(context.Background(), "SYM", market.Day1, now.Add(-72*time.Hour), now)
+
+	clock = clock.Add(6 * time.Second)
+	f.Candles(context.Background(), "SYM", market.Day1, clock.Add(-72*time.Hour), clock)
 	if got := len(fp.windows()); got <= before {
-		t.Fatal("the bar still forming must be re-fetched on the next call")
+		t.Fatal("oluşmakta olan bar pencere dolduktan sonra yeniden çekilmeliydi")
 	}
 }
 
@@ -246,5 +256,83 @@ func TestCanonical(t *testing.T) {
 	}
 	if got != "fake:SYM" {
 		t.Fatalf("want fake:SYM, got %q", got)
+	}
+}
+
+/* ── the forming bar ─────────────────────────────────────────────────── */
+
+// midBar is a window end that lands inside an unfinished daily bar, which is
+// what every request the panel makes looks like: it asks for the last N days,
+// ending now.
+func midBar() time.Time { return at(5).Add(6 * time.Hour) }
+
+// TestFormingBarIsNotRedownloadedOnEveryRequest covers the reason the
+// freshness window exists. The bar still forming is deliberately never marked
+// covered, so it comes back as missing on every request; without the window
+// each repeat pays a full provider round trip to re-download that one bar
+// while the whole history is already in SQLite.
+func TestFormingBarIsNotRedownloadedOnEveryRequest(t *testing.T) {
+	fp := &fakeProvider{}
+	f, _ := newFeed(t, fp)
+	clock := midBar()
+	f.now = func() time.Time { return clock }
+	f.TailFresh = 5 * time.Second
+
+	if _, err := f.Candles(context.Background(), "SYM", market.Day1, at(0), clock); err != nil {
+		t.Fatal(err)
+	}
+	first := len(fp.windows())
+
+	for i := 0; i < 3; i++ {
+		clock = clock.Add(time.Second)
+		if _, err := f.Candles(context.Background(), "SYM", market.Day1, at(0), clock); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if got := len(fp.windows()); got != first {
+		t.Fatalf("oluşmakta olan bar tekrar indirilmiş: %d fazladan istek", got-first)
+	}
+}
+
+// TestHistoryIsNeverSuppressedByTheFreshnessWindow keeps the optimisation
+// honest: only the trailing unfinished bar may be held back. A stretch nobody
+// has downloaded must be fetched however recently the tail was refreshed, or
+// the cache would quietly serve a series with a hole in it.
+func TestHistoryIsNeverSuppressedByTheFreshnessWindow(t *testing.T) {
+	fp := &fakeProvider{}
+	f, _ := newFeed(t, fp)
+	clock := midBar()
+	f.now = func() time.Time { return clock }
+	f.TailFresh = time.Hour // long enough that any suppression would show
+
+	if _, err := f.Candles(context.Background(), "SYM", market.Day1, at(3), clock); err != nil {
+		t.Fatal(err)
+	}
+	before := len(fp.windows())
+
+	cs, err := f.Candles(context.Background(), "SYM", market.Day1, at(0), at(3))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := len(fp.windows()); got == before {
+		t.Fatal("hiç indirilmemiş geçmiş, tazelik penceresi yüzünden atlanmış")
+	}
+	if len(cs) != 3 {
+		t.Fatalf("3 bar bekleniyordu, %d geldi", len(cs))
+	}
+}
+
+func TestTailWindowNeverExceedsOneBar(t *testing.T) {
+	f := &Feed{TailFresh: time.Minute}
+	// A one-second chart must not have a new bar held back by a minute.
+	if got := f.tailWindow(market.Sec1); got != time.Second {
+		t.Fatalf("bir bardan uzun tutulmamalı, %v geldi", got)
+	}
+	// When the bar is longer than the setting, the setting stands.
+	if got := f.tailWindow(market.Day1); got != time.Minute {
+		t.Fatalf("ayar korunmalıydı, %v geldi", got)
+	}
+	if got := (&Feed{}).tailWindow(market.Day1); got != defaultTailFresh {
+		t.Fatalf("varsayılan bekleniyordu, %v geldi", got)
 	}
 }

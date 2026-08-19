@@ -149,9 +149,28 @@ export function venue(ref) {
 
 /* ── css tokens ──────────────────────────────────────────────────────── */
 
+// Token values are cached because getComputedStyle forces the browser to flush
+// pending style work synchronously, and the canvas paint path asks for a dozen
+// tokens on every frame — while scrolling the chart that is a style recalc per
+// token per frame. The values only move when the theme does, so the cache is
+// cleared there rather than expiring on time.
+const cssCache = new Map();
+
 export function css(name) {
-  return getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+  let v = cssCache.get(name);
+  if (v === undefined) {
+    v = getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+    // An empty answer means the stylesheet is not in play yet, or the token
+    // does not exist. Caching that would make a colour missing for the life of
+    // the page, so leave it to be asked again.
+    if (v !== "") cssCache.set(name, v);
+  }
+  return v;
 }
+
+// clearCssCache must run before anything re-reads a token, so the theme toggle
+// calls it ahead of its listeners.
+export function clearCssCache() { cssCache.clear(); }
 
 /* ── theme ───────────────────────────────────────────────────────────── */
 
@@ -166,7 +185,15 @@ export function initTheme() {
     const next = dark ? "light" : "dark";
     document.documentElement.dataset.theme = next;
     localStorage.setItem("terminal-theme", next);
+    clearCssCache();
     themeListeners.forEach((fn) => fn(next));
+  });
+  // With no explicit choice stored the palette follows the OS, so a change
+  // there has to invalidate the cache too or the chart keeps painting the
+  // previous theme's colours until something else forces a reload.
+  window.matchMedia?.("(prefers-color-scheme: dark)").addEventListener("change", () => {
+    clearCssCache();
+    themeListeners.forEach((fn) => fn(document.documentElement.dataset.theme || "dark"));
   });
 }
 
