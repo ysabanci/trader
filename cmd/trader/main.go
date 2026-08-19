@@ -25,6 +25,7 @@ import (
 	// database makes the binary answer the same way everywhere it runs.
 	_ "time/tzdata"
 
+	"trader/internal/access"
 	"trader/internal/feed"
 	"trader/internal/live"
 	"trader/internal/market"
@@ -37,6 +38,12 @@ import (
 func main() {
 	addr := flag.String("addr", "127.0.0.1:8711", "listen address")
 	dbPath := flag.String("db", defaultDB(), "SQLite database path")
+	// Identity. With both Access flags set the panel is multi-user and every
+	// request must carry a token Cloudflare signed. With neither, it is
+	// single-user and everything belongs to -user, which is how it runs locally.
+	accessTeam := flag.String("access-team", "", "Cloudflare Access team domain, e.g. acme.cloudflareaccess.com")
+	accessAUD := flag.String("access-aud", "", "Cloudflare Access application AUD tag")
+	defaultUser := flag.String("user", "local", "account owning existing data, and the only account when Access is off")
 	flag.Parse()
 
 	if err := os.MkdirAll(filepath.Dir(*dbPath), 0o755); err != nil {
@@ -58,13 +65,34 @@ func main() {
 	reg.Warm(warmCtx)
 	cancelWarm()
 
-	if !loopback(*addr) {
-		log.Printf("UYARI: %s yerel arayüz dışında dinleniyor. Bu serviste kimlik doğrulama yok; "+
-			"işlem defterine erişebilen herkes onu okuyabilir ve silebilir.", *addr)
+	// Rows written before accounts existed have no owner; hand them to the
+	// configured account rather than leaving them unreachable.
+	if err := st.ClaimUnowned(*defaultUser); err != nil {
+		log.Fatalf("mevcut kayıtlar devredilemedi: %v", err)
 	}
 
 	fd := feed.New(reg, st)
 	srv := server.New(fd, st, assets, *addr)
+
+	switch {
+	case *accessTeam != "" && *accessAUD != "":
+		v, err := access.New(*accessTeam, *accessAUD)
+		if err != nil {
+			log.Fatalf("Access yapılandırması: %v", err)
+		}
+		srv.SetIdentity(func(r *http.Request) (string, error) {
+			return v.Email(r.Context(), r)
+		}, "")
+		log.Printf("Cloudflare Access açık (%s): her istek doğrulanmış jeton taşımalı", *accessTeam)
+	case *accessTeam != "" || *accessAUD != "":
+		log.Fatalf("-access-team ve -access-aud birlikte verilmeli; biri eksikken kimlik doğrulaması kurulmaz")
+	default:
+		srv.SetIdentity(nil, *defaultUser)
+		if !loopback(*addr) {
+			log.Printf("UYARI: %s yerel arayüz dışında dinleniyor ve Access kapalı. Bu serviste "+
+				"kimlik doğrulama yok; işlem defterine erişebilen herkes onu okuyabilir ve silebilir.", *addr)
+		}
+	}
 
 	// Collectors run for the life of the process and stop with it.
 	ctx, stopCollectors := context.WithCancel(context.Background())
@@ -77,7 +105,7 @@ func main() {
 		hub.Publish(live.Event{Type: "news", Data: map[string]any{"added": added}})
 	}
 	srv.Attach(hub, manager, newsCollector)
-	srv.PrimeWatchlist()
+	srv.PrimeWatchlist(*defaultUser)
 
 	go manager.Run(ctx)
 	go newsCollector.Run(ctx, 5*time.Minute)

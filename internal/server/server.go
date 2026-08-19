@@ -12,6 +12,7 @@ import (
 	"net/http"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	"trader/internal/backtest"
@@ -36,6 +37,13 @@ type Server struct {
 	hub     *live.Hub
 	manager *live.Manager
 	news    *news.Collector
+
+	// Identity. Unset means single-user: everything belongs to soleOwner.
+	identity  ResolveOwner
+	soleOwner string
+
+	seedMu sync.Mutex
+	seeded map[string]bool // accounts already given their starting watchlist
 }
 
 // New returns a server serving the panel from webFS. addr is the listen address,
@@ -45,7 +53,7 @@ func New(f *feed.Feed, st *store.Store, webFS fs.FS, addr string) *Server {
 	if err != nil {
 		host = addr
 	}
-	return &Server{feed: f, store: st, web: webFS, host: host}
+	return &Server{feed: f, store: st, web: webFS, host: host, soleOwner: "local"}
 }
 
 // handlerTimeout bounds a single request's work. Unlike the server's
@@ -75,7 +83,7 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /api/resolve", s.resolve)
 	s.routeTerminal(mux)
 	mux.Handle("/", newAssetHandler(s.web))
-	return logging(s.guardHost(compress(mux)))
+	return logging(s.guardHost(compress(s.withOwner(mux))))
 }
 
 // guardHost rejects requests whose Host header is not one this server answers
@@ -390,7 +398,7 @@ func (s *Server) backtest(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	profile, err := s.store.PropProfile(req.PropProfileID)
+	profile, err := s.store.PropProfile(owner(r), req.PropProfileID)
 	if err != nil {
 		writeErr(w, http.StatusBadRequest, err)
 		return
@@ -435,7 +443,7 @@ func (s *Server) resolve(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) listTrades(w http.ResponseWriter, r *http.Request) {
-	ts, err := s.store.Trades()
+	ts, err := s.store.Trades(owner(r))
 	if err != nil {
 		writeErr(w, http.StatusInternalServerError, err)
 		return
@@ -485,7 +493,7 @@ func (s *Server) addTrade(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	t := store.Trade{Time: ts, Symbol: canon, Side: side, Qty: req.Qty, Price: req.Price, Fee: req.Fee, Note: req.Note}
-	id, err := s.store.AddTrade(t)
+	id, err := s.store.AddTrade(owner(r), t)
 	if err != nil {
 		writeErr(w, http.StatusInternalServerError, err)
 		return
@@ -500,7 +508,7 @@ func (s *Server) deleteTrade(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, http.StatusBadRequest, errors.New("geçersiz id"))
 		return
 	}
-	if err := s.store.DeleteTrade(id); err != nil {
+	if err := s.store.DeleteTrade(owner(r), id); err != nil {
 		writeErr(w, http.StatusNotFound, err)
 		return
 	}
@@ -508,7 +516,7 @@ func (s *Server) deleteTrade(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) portfolio(w http.ResponseWriter, r *http.Request) {
-	trades, err := s.store.Trades()
+	trades, err := s.store.Trades(owner(r))
 	if err != nil {
 		writeErr(w, http.StatusInternalServerError, err)
 		return

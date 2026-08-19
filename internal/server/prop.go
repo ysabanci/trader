@@ -57,8 +57,8 @@ func (s *Server) propZones(w http.ResponseWriter, _ *http.Request) {
 	writeJSON(w, http.StatusOK, out)
 }
 
-func (s *Server) propList(w http.ResponseWriter, _ *http.Request) {
-	profiles, err := s.store.PropProfiles()
+func (s *Server) propList(w http.ResponseWriter, r *http.Request) {
+	profiles, err := s.store.PropProfiles(owner(r))
 	if err != nil {
 		writeErr(w, http.StatusInternalServerError, err)
 		return
@@ -73,7 +73,7 @@ func (s *Server) propSave(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	p.Name = strings.TrimSpace(p.Name)
-	saved, err := s.store.SaveProp(p)
+	saved, err := s.store.SaveProp(owner(r), p)
 	if err != nil {
 		// Validation failures and a taken name are both the caller's to fix.
 		writeErr(w, http.StatusBadRequest, err)
@@ -88,7 +88,7 @@ func (s *Server) propDelete(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, http.StatusBadRequest, errors.New("geçersiz id"))
 		return
 	}
-	if err := s.store.DeleteProp(id); err != nil {
+	if err := s.store.DeleteProp(owner(r), id); err != nil {
 		writeErr(w, http.StatusNotFound, err)
 		return
 	}

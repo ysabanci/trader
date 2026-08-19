@@ -187,14 +187,14 @@ func TestCoverageIsPerSeries(t *testing.T) {
 
 func TestTradeLedger(t *testing.T) {
 	s := open(t)
-	id, err := s.AddTrade(Trade{Time: at(1), Symbol: "X", Side: "buy", Qty: 2, Price: 100, Fee: 1, Note: "n"})
+	id, err := s.AddTrade("u", Trade{Time: at(1), Symbol: "X", Side: "buy", Qty: 2, Price: 100, Fee: 1, Note: "n"})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := s.AddTrade(Trade{Time: at(2), Symbol: "X", Side: "sell", Qty: 1, Price: 120}); err != nil {
+	if _, err := s.AddTrade("u", Trade{Time: at(2), Symbol: "X", Side: "sell", Qty: 1, Price: 120}); err != nil {
 		t.Fatal(err)
 	}
-	ts, err := s.Trades()
+	ts, err := s.Trades("u")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -207,24 +207,24 @@ func TestTradeLedger(t *testing.T) {
 	if ts[0].Note != "n" || ts[0].Fee != 1 {
 		t.Fatalf("fields did not survive the round trip: %+v", ts[0])
 	}
-	if err := s.DeleteTrade(id); err != nil {
+	if err := s.DeleteTrade("u", id); err != nil {
 		t.Fatal(err)
 	}
-	if ts, _ = s.Trades(); len(ts) != 1 {
+	if ts, _ = s.Trades("u"); len(ts) != 1 {
 		t.Fatalf("want 1 trade left, got %d", len(ts))
 	}
 }
 
 func TestDeleteMissingTradeErrors(t *testing.T) {
 	s := open(t)
-	if err := s.DeleteTrade(4242); err == nil {
+	if err := s.DeleteTrade("u", 4242); err == nil {
 		t.Fatal("deleting an absent trade must report an error")
 	}
 }
 
 func TestEmptyLedgerIsNotNil(t *testing.T) {
 	s := open(t)
-	ts, err := s.Trades()
+	ts, err := s.Trades("u")
 	if err != nil {
 		t.Fatal(err)
 	}

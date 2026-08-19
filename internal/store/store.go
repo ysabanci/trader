@@ -35,8 +35,12 @@ CREATE TABLE IF NOT EXISTS candle_ranges (
   PRIMARY KEY (provider, symbol, interval, start_ts)
 ) WITHOUT ROWID;
 
+-- owner is the signed-in email. Market data is shared, but everything a person
+-- records is theirs: an empty owner means a row from before accounts existed
+-- and is claimed once, at startup, by the configured default user.
 CREATE TABLE IF NOT EXISTS trades (
   id     INTEGER PRIMARY KEY AUTOINCREMENT,
+  owner  TEXT NOT NULL DEFAULT '',
   ts     INTEGER NOT NULL,
   symbol TEXT NOT NULL,
   side   TEXT NOT NULL,
@@ -45,8 +49,15 @@ CREATE TABLE IF NOT EXISTS trades (
   fee    REAL NOT NULL DEFAULT 0,
   note   TEXT NOT NULL DEFAULT ''
 );
-CREATE INDEX IF NOT EXISTS trades_symbol_ts ON trades (symbol, ts);
+CREATE INDEX IF NOT EXISTS trades_owner_ts ON trades (owner, symbol, ts);
 `
+
+// ownedTables are the ones holding a person's own work. Market data
+// (candles, candle_ranges) and headlines (news) stay shared: two people
+// following the same instrument should not cause it to be downloaded twice.
+var ownedTables = []string{
+	"watchlist", "drawings", "journal_trades", "prop_profiles", "snapshots", "trades",
+}
 
 // Store is the application's SQLite database.
 type Store struct {
@@ -78,6 +89,11 @@ func Open(path string) (*Store, error) {
 func migrate(db *sql.DB) error {
 	for _, m := range []struct{ table, column, def string }{
 		{"journal_trades", "lots", "REAL NOT NULL DEFAULT 0"},
+		// Tables keyed by their own id take the column directly.
+		{"drawings", "owner", "TEXT NOT NULL DEFAULT ''"},
+		{"journal_trades", "owner", "TEXT NOT NULL DEFAULT ''"},
+		{"snapshots", "owner", "TEXT NOT NULL DEFAULT ''"},
+		{"trades", "owner", "TEXT NOT NULL DEFAULT ''"},
 	} {
 		has, err := hasColumn(db, m.table, m.column)
 		if err != nil {
@@ -89,6 +105,108 @@ func migrate(db *sql.DB) error {
 		if _, err := db.Exec(fmt.Sprintf(
 			"ALTER TABLE %s ADD COLUMN %s %s", m.table, m.column, m.def)); err != nil {
 			return fmt.Errorf("%s.%s: %w", m.table, m.column, err)
+		}
+	}
+	return rebuildForOwner(db)
+}
+
+// rebuildForOwner fixes the two tables whose uniqueness was defined without a
+// person in mind: watchlist keyed on the symbol alone, so one account watching
+// BTCUSDT stopped every other account from watching it, and prop_profiles with
+// a globally unique name, so two people could not both keep an "FTMO 100k".
+//
+// SQLite cannot alter a primary key or drop a unique constraint in place, so
+// each is rebuilt: new table, copy, drop, rename — inside one transaction, so a
+// failure halfway leaves the original intact rather than a half-copied stub.
+func rebuildForOwner(db *sql.DB) error {
+	for _, r := range []struct{ table, create, columns string }{
+		{
+			table: "watchlist",
+			create: `CREATE TABLE watchlist_owned (
+				owner    TEXT NOT NULL DEFAULT '',
+				symbol   TEXT NOT NULL,
+				favorite INTEGER NOT NULL DEFAULT 0,
+				rank     INTEGER NOT NULL DEFAULT 0,
+				added    INTEGER NOT NULL,
+				PRIMARY KEY (owner, symbol)
+			)`,
+			columns: "symbol, favorite, rank, added",
+		},
+		{
+			table: "prop_profiles",
+			create: `CREATE TABLE prop_profiles_owned (
+				id                    INTEGER PRIMARY KEY AUTOINCREMENT,
+				owner                 TEXT NOT NULL DEFAULT '',
+				name                  TEXT NOT NULL,
+				firm                  TEXT NOT NULL DEFAULT '',
+				note                  TEXT NOT NULL DEFAULT '',
+				initial_balance       REAL NOT NULL,
+				currency              TEXT NOT NULL DEFAULT 'USD',
+				profit_target_pct     REAL NOT NULL DEFAULT 0,
+				daily_loss_pct        REAL NOT NULL DEFAULT 0,
+				reset_hour            INTEGER NOT NULL DEFAULT 0,
+				reset_zone            TEXT NOT NULL DEFAULT 'UTC',
+				max_loss_pct          REAL NOT NULL DEFAULT 0,
+				max_loss_mode         TEXT NOT NULL DEFAULT 'static',
+				trail_stops_initial   INTEGER NOT NULL DEFAULT 0,
+				min_trading_days      INTEGER NOT NULL DEFAULT 0,
+				min_profitable_days   INTEGER NOT NULL DEFAULT 0,
+				profitable_day_pct    REAL NOT NULL DEFAULT 0,
+				best_day_share_pct    REAL NOT NULL DEFAULT 0,
+				created               INTEGER NOT NULL,
+				updated               INTEGER NOT NULL,
+				UNIQUE (owner, name)
+			)`,
+			columns: `id, name, firm, note, initial_balance, currency,
+				profit_target_pct, daily_loss_pct, reset_hour, reset_zone,
+				max_loss_pct, max_loss_mode, trail_stops_initial,
+				min_trading_days, min_profitable_days, profitable_day_pct,
+				best_day_share_pct, created, updated`,
+		},
+	} {
+		// The owner column is the marker: present means this table is already
+		// in the new shape, whether it was created that way or rebuilt earlier.
+		has, err := hasColumn(db, r.table, "owner")
+		if err != nil {
+			return err
+		}
+		if has {
+			continue
+		}
+		tmp := r.table + "_owned"
+		tx, err := db.Begin()
+		if err != nil {
+			return err
+		}
+		stmts := []string{
+			r.create,
+			fmt.Sprintf("INSERT INTO %s (%s) SELECT %s FROM %s", tmp, r.columns, r.columns, r.table),
+			fmt.Sprintf("DROP TABLE %s", r.table),
+			fmt.Sprintf("ALTER TABLE %s RENAME TO %s", tmp, r.table),
+		}
+		for _, q := range stmts {
+			if _, err := tx.Exec(q); err != nil {
+				tx.Rollback()
+				return fmt.Errorf("%s yeniden kurulamadı: %w", r.table, err)
+			}
+		}
+		if err := tx.Commit(); err != nil {
+			return fmt.Errorf("%s yeniden kurulamadı: %w", r.table, err)
+		}
+	}
+	return nil
+}
+
+// ClaimUnowned hands every row written before accounts existed to owner. It is
+// idempotent and cheap once done, so it can run on every start.
+func (s *Store) ClaimUnowned(owner string) error {
+	if owner == "" {
+		return nil
+	}
+	for _, t := range ownedTables {
+		if _, err := s.db.Exec(
+			fmt.Sprintf("UPDATE %s SET owner=? WHERE owner=''", t), owner); err != nil {
+			return fmt.Errorf("%s: %w", t, err)
 		}
 	}
 	return nil
@@ -336,10 +454,10 @@ type Trade struct {
 }
 
 // AddTrade appends a fill to the ledger and returns its id.
-func (s *Store) AddTrade(t Trade) (int64, error) {
+func (s *Store) AddTrade(owner string, t Trade) (int64, error) {
 	res, err := s.db.Exec(
-		`INSERT INTO trades (ts,symbol,side,qty,price,fee,note) VALUES (?,?,?,?,?,?,?)`,
-		t.Time.UTC().UnixMilli(), t.Symbol, t.Side, t.Qty, t.Price, t.Fee, t.Note)
+		`INSERT INTO trades (owner,ts,symbol,side,qty,price,fee,note) VALUES (?,?,?,?,?,?,?,?)`,
+		owner, t.Time.UTC().UnixMilli(), t.Symbol, t.Side, t.Qty, t.Price, t.Fee, t.Note)
 	if err != nil {
 		return 0, err
 	}
@@ -347,8 +465,8 @@ func (s *Store) AddTrade(t Trade) (int64, error) {
 }
 
 // Trades returns the whole ledger, oldest first.
-func (s *Store) Trades() ([]Trade, error) {
-	rows, err := s.db.Query(`SELECT id,ts,symbol,side,qty,price,fee,note FROM trades ORDER BY ts, id`)
+func (s *Store) Trades(owner string) ([]Trade, error) {
+	rows, err := s.db.Query(`SELECT id,ts,symbol,side,qty,price,fee,note FROM trades WHERE owner=? ORDER BY ts, id`, owner)
 	if err != nil {
 		return nil, err
 	}
@@ -367,8 +485,8 @@ func (s *Store) Trades() ([]Trade, error) {
 }
 
 // DeleteTrade removes one ledger entry.
-func (s *Store) DeleteTrade(id int64) error {
-	res, err := s.db.Exec(`DELETE FROM trades WHERE id=?`, id)
+func (s *Store) DeleteTrade(owner string, id int64) error {
+	res, err := s.db.Exec(`DELETE FROM trades WHERE owner=? AND id=?`, owner, id)
 	if err != nil {
 		return err
 	}

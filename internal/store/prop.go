@@ -18,7 +18,8 @@ import (
 const propSchema = `
 CREATE TABLE IF NOT EXISTS prop_profiles (
   id                    INTEGER PRIMARY KEY AUTOINCREMENT,
-  name                  TEXT NOT NULL UNIQUE,
+  owner                 TEXT NOT NULL DEFAULT '',
+  name                  TEXT NOT NULL,
   firm                  TEXT NOT NULL DEFAULT '',
   note                  TEXT NOT NULL DEFAULT '',
   initial_balance       REAL NOT NULL,
@@ -35,7 +36,8 @@ CREATE TABLE IF NOT EXISTS prop_profiles (
   profitable_day_pct    REAL NOT NULL DEFAULT 0,
   best_day_share_pct    REAL NOT NULL DEFAULT 0,
   created               INTEGER NOT NULL,
-  updated               INTEGER NOT NULL
+  updated               INTEGER NOT NULL,
+  UNIQUE (owner, name)
 );
 `
 
@@ -48,8 +50,8 @@ const propColumns = `id, name, firm, note, initial_balance, currency,
 var ErrProfileNameTaken = errors.New("bu isimde bir profil zaten var")
 
 // PropProfiles returns every stored profile, newest first.
-func (s *Store) PropProfiles() ([]prop.Profile, error) {
-	rows, err := s.db.Query(`SELECT ` + propColumns + ` FROM prop_profiles ORDER BY firm, name`)
+func (s *Store) PropProfiles(owner string) ([]prop.Profile, error) {
+	rows, err := s.db.Query(`SELECT `+propColumns+` FROM prop_profiles WHERE owner=? ORDER BY firm, name`, owner)
 	if err != nil {
 		return nil, err
 	}
@@ -66,8 +68,8 @@ func (s *Store) PropProfiles() ([]prop.Profile, error) {
 }
 
 // PropProfile returns one profile by id.
-func (s *Store) PropProfile(id int64) (prop.Profile, error) {
-	row := s.db.QueryRow(`SELECT `+propColumns+` FROM prop_profiles WHERE id = ?`, id)
+func (s *Store) PropProfile(owner string, id int64) (prop.Profile, error) {
+	row := s.db.QueryRow(`SELECT `+propColumns+` FROM prop_profiles WHERE owner = ? AND id = ?`, owner, id)
 	p, err := scanProfile(row)
 	if errors.Is(err, sql.ErrNoRows) {
 		return prop.Profile{}, fmt.Errorf("profil bulunamadı: %d", id)
@@ -90,7 +92,7 @@ func scanProfile(sc scanner) (prop.Profile, error) {
 
 // SaveProp inserts a new profile or updates the one whose id it carries. It
 // returns the stored profile so the caller sees the id the database assigned.
-func (s *Store) SaveProp(p prop.Profile) (prop.Profile, error) {
+func (s *Store) SaveProp(owner string, p prop.Profile) (prop.Profile, error) {
 	if err := p.Validate(); err != nil {
 		return prop.Profile{}, err
 	}
@@ -117,9 +119,9 @@ func (s *Store) SaveProp(p prop.Profile) (prop.Profile, error) {
 			 profit_target_pct, daily_loss_pct, reset_hour, reset_zone,
 			 max_loss_pct, max_loss_mode, trail_stops_initial,
 			 min_trading_days, min_profitable_days, profitable_day_pct, best_day_share_pct,
-			 created, updated)
-			VALUES (?,?,?,?,?, ?,?,?,?, ?,?,?, ?,?,?,?, ?,?)`,
-			append(args, now, now)...)
+			 created, updated, owner)
+			VALUES (?,?,?,?,?, ?,?,?,?, ?,?,?, ?,?,?,?, ?,?,?)`,
+			append(args, now, now, owner)...)
 		if err != nil {
 			return prop.Profile{}, nameErr(err)
 		}
@@ -132,7 +134,7 @@ func (s *Store) SaveProp(p prop.Profile) (prop.Profile, error) {
 		profit_target_pct=?, daily_loss_pct=?, reset_hour=?, reset_zone=?,
 		max_loss_pct=?, max_loss_mode=?, trail_stops_initial=?,
 		min_trading_days=?, min_profitable_days=?, profitable_day_pct=?, best_day_share_pct=?,
-		updated=? WHERE id=?`, append(args, now, p.ID)...)
+		updated=? WHERE owner=? AND id=?`, append(args, now, owner, p.ID)...)
 	if err != nil {
 		return prop.Profile{}, nameErr(err)
 	}
@@ -143,8 +145,8 @@ func (s *Store) SaveProp(p prop.Profile) (prop.Profile, error) {
 }
 
 // DeleteProp removes a profile.
-func (s *Store) DeleteProp(id int64) error {
-	res, err := s.db.Exec(`DELETE FROM prop_profiles WHERE id = ?`, id)
+func (s *Store) DeleteProp(owner string, id int64) error {
+	res, err := s.db.Exec(`DELETE FROM prop_profiles WHERE owner = ? AND id = ?`, owner, id)
 	if err != nil {
 		return err
 	}

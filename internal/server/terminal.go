@@ -41,19 +41,24 @@ var defaultWatchlist = []string{
 
 // PrimeWatchlist seeds the watchlist on first run and subscribes the collectors
 // to whatever it holds.
-func (s *Server) PrimeWatchlist() {
-	items, err := s.store.Watchlist()
-	if err != nil {
+func (s *Server) PrimeWatchlist(owner string) {
+	s.seedWatchlist(owner)
+	s.resubscribe()
+}
+
+// seedWatchlist gives an account the starting list if it has none. Every
+// account begins from the same defaults and diverges from there; a brand new
+// sign-in should land on a working terminal, not an empty panel.
+func (s *Server) seedWatchlist(owner string) {
+	items, err := s.store.Watchlist(owner)
+	if err != nil || len(items) > 0 {
 		return
 	}
-	if len(items) == 0 {
-		for _, sym := range defaultWatchlist {
-			if err := s.store.AddWatch(sym); err != nil {
-				return
-			}
+	for _, sym := range defaultWatchlist {
+		if err := s.store.AddWatch(owner, sym); err != nil {
+			return
 		}
 	}
-	s.resubscribe()
 }
 
 // routeTerminal registers the three pages' endpoints.
@@ -210,7 +215,7 @@ type watchRow struct {
 }
 
 func (s *Server) watchlist(w http.ResponseWriter, r *http.Request) {
-	items, err := s.store.Watchlist()
+	items, err := s.store.Watchlist(owner(r))
 	if err != nil {
 		writeErr(w, http.StatusInternalServerError, err)
 		return
@@ -243,7 +248,7 @@ func (s *Server) watchAdd(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, http.StatusBadRequest, err)
 		return
 	}
-	if err := s.store.AddWatch(canon); err != nil {
+	if err := s.store.AddWatch(owner(r), canon); err != nil {
 		writeErr(w, http.StatusInternalServerError, err)
 		return
 	}
@@ -257,7 +262,7 @@ func (s *Server) watchRemove(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, http.StatusBadRequest, errors.New("symbol gerekli"))
 		return
 	}
-	if err := s.store.RemoveWatch(symbol); err != nil {
+	if err := s.store.RemoveWatch(owner(r), symbol); err != nil {
 		writeErr(w, http.StatusNotFound, err)
 		return
 	}
@@ -274,7 +279,7 @@ func (s *Server) watchFavorite(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, http.StatusBadRequest, err)
 		return
 	}
-	if err := s.store.SetWatchFavorite(req.Symbol, req.Favorite); err != nil {
+	if err := s.store.SetWatchFavorite(owner(r), req.Symbol, req.Favorite); err != nil {
 		writeErr(w, http.StatusNotFound, err)
 		return
 	}
@@ -289,7 +294,7 @@ func (s *Server) watchReorder(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, http.StatusBadRequest, err)
 		return
 	}
-	if err := s.store.ReorderWatch(req.Symbols); err != nil {
+	if err := s.store.ReorderWatch(owner(r), req.Symbols); err != nil {
 		writeErr(w, http.StatusInternalServerError, err)
 		return
 	}
@@ -301,13 +306,11 @@ func (s *Server) resubscribe() {
 	if s.manager == nil {
 		return
 	}
-	items, err := s.store.Watchlist()
+	// Every account's symbols, not one account's: the collectors feed a shared
+	// quote hub, so a symbol only one person watches still has to stream.
+	symbols, err := s.store.AllWatchedSymbols()
 	if err != nil {
 		return
-	}
-	symbols := make([]string, 0, len(items))
-	for _, it := range items {
-		symbols = append(symbols, it.Symbol)
 	}
 	s.manager.SetWatchlist(symbols)
 }
@@ -443,7 +446,7 @@ func (s *Server) newsTrending(w http.ResponseWriter, r *http.Request) {
 	}
 
 	tracked := map[string]bool{}
-	if wl, err := s.store.Watchlist(); err == nil {
+	if wl, err := s.store.Watchlist(owner(r)); err == nil {
 		for _, item := range wl {
 			tracked[item.Symbol] = true
 		}
@@ -468,7 +471,7 @@ func (s *Server) drawingList(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, http.StatusBadRequest, errors.New("symbol gerekli"))
 		return
 	}
-	items, err := s.store.Drawings(symbol, q.Get("interval"))
+	items, err := s.store.Drawings(owner(r), symbol, q.Get("interval"))
 	if err != nil {
 		writeErr(w, http.StatusInternalServerError, err)
 		return
@@ -482,7 +485,7 @@ func (s *Server) drawingPut(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, http.StatusBadRequest, err)
 		return
 	}
-	if err := s.store.PutDrawing(d); err != nil {
+	if err := s.store.PutDrawing(owner(r), d); err != nil {
 		writeErr(w, http.StatusBadRequest, err)
 		return
 	}
@@ -492,7 +495,7 @@ func (s *Server) drawingPut(w http.ResponseWriter, r *http.Request) {
 func (s *Server) drawingDelete(w http.ResponseWriter, r *http.Request) {
 	q := r.URL.Query()
 	if id := q.Get("id"); id != "" {
-		if err := s.store.DeleteDrawing(id); err != nil {
+		if err := s.store.DeleteDrawing(owner(r), id); err != nil {
 			writeErr(w, http.StatusNotFound, err)
 			return
 		}
@@ -504,7 +507,7 @@ func (s *Server) drawingDelete(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, http.StatusBadRequest, errors.New("id veya symbol gerekli"))
 		return
 	}
-	n, err := s.store.ClearDrawings(symbol, q.Get("interval"))
+	n, err := s.store.ClearDrawings(owner(r), symbol, q.Get("interval"))
 	if err != nil {
 		writeErr(w, http.StatusInternalServerError, err)
 		return
@@ -515,7 +518,7 @@ func (s *Server) drawingDelete(w http.ResponseWriter, r *http.Request) {
 /* ── snapshots ──────────────────────────────────────────────────────────── */
 
 func (s *Server) snapshotList(w http.ResponseWriter, r *http.Request) {
-	items, err := s.store.Snapshots(strings.TrimSpace(r.URL.Query().Get("q")))
+	items, err := s.store.Snapshots(owner(r), strings.TrimSpace(r.URL.Query().Get("q")))
 	if err != nil {
 		writeErr(w, http.StatusInternalServerError, err)
 		return
@@ -574,7 +577,7 @@ func (s *Server) snapshotAdd(w http.ResponseWriter, r *http.Request) {
 		}
 		*f.dst = t
 	}
-	id, err := s.store.AddSnapshot(snap, png)
+	id, err := s.store.AddSnapshot(owner(r), snap, png)
 	if err != nil {
 		writeErr(w, http.StatusInternalServerError, err)
 		return
@@ -590,7 +593,7 @@ func (s *Server) snapshotGet(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, http.StatusBadRequest, err)
 		return
 	}
-	snap, err := s.store.Snapshot(id)
+	snap, err := s.store.Snapshot(owner(r), id)
 	if err != nil {
 		writeErr(w, http.StatusNotFound, err)
 		return
@@ -604,7 +607,7 @@ func (s *Server) snapshotImage(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, http.StatusBadRequest, err)
 		return
 	}
-	png, err := s.store.SnapshotImage(id)
+	png, err := s.store.SnapshotImage(owner(r), id)
 	if err != nil {
 		writeErr(w, http.StatusNotFound, err)
 		return
@@ -630,7 +633,7 @@ func (s *Server) snapshotUpdate(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, http.StatusBadRequest, err)
 		return
 	}
-	if err := s.store.UpdateSnapshot(id, strings.TrimSpace(req.Name), req.Note, req.Tags); err != nil {
+	if err := s.store.UpdateSnapshot(owner(r), id, strings.TrimSpace(req.Name), req.Note, req.Tags); err != nil {
 		writeErr(w, http.StatusBadRequest, err)
 		return
 	}
@@ -643,7 +646,7 @@ func (s *Server) snapshotDelete(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, http.StatusBadRequest, err)
 		return
 	}
-	if err := s.store.DeleteSnapshot(id); err != nil {
+	if err := s.store.DeleteSnapshot(owner(r), id); err != nil {
 		writeErr(w, http.StatusNotFound, err)
 		return
 	}

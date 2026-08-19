@@ -11,11 +11,15 @@ import (
 // terminalSchema holds the tables the three terminal pages need: the watchlist,
 // the news feed, chart drawings and saved chart snapshots.
 const terminalSchema = `
+-- Keyed on (owner, symbol): with the symbol alone, one account watching BTCUSDT
+-- would stop every other account from watching it.
 CREATE TABLE IF NOT EXISTS watchlist (
-  symbol   TEXT PRIMARY KEY,
+  owner    TEXT NOT NULL DEFAULT '',
+  symbol   TEXT NOT NULL,
   favorite INTEGER NOT NULL DEFAULT 0,
   rank     INTEGER NOT NULL DEFAULT 0,
-  added    INTEGER NOT NULL
+  added    INTEGER NOT NULL,
+  PRIMARY KEY (owner, symbol)
 );
 
 -- One row per headline. id is derived from the source and the item's own guid so
@@ -41,6 +45,7 @@ CREATE INDEX IF NOT EXISTS news_favorite ON news (favorite, published DESC);
 -- drawn on.
 CREATE TABLE IF NOT EXISTS drawings (
   id       TEXT PRIMARY KEY,
+  owner    TEXT NOT NULL DEFAULT '',
   symbol   TEXT NOT NULL,
   interval TEXT NOT NULL DEFAULT '',
   tool     TEXT NOT NULL,
@@ -53,6 +58,7 @@ CREATE INDEX IF NOT EXISTS drawings_symbol ON drawings (symbol, interval);
 -- the same view live, so a review is never limited to looking at a flat image.
 CREATE TABLE IF NOT EXISTS snapshots (
   id       INTEGER PRIMARY KEY AUTOINCREMENT,
+  owner    TEXT NOT NULL DEFAULT '',
   name     TEXT NOT NULL,
   symbol   TEXT NOT NULL,
   interval TEXT NOT NULL,
@@ -77,10 +83,10 @@ type WatchItem struct {
 	Added    time.Time `json:"added"`
 }
 
-// Watchlist returns the tracked symbols, favourites first, then by rank.
-func (s *Store) Watchlist() ([]WatchItem, error) {
+// Watchlist returns owner's tracked symbols, favourites first, then by rank.
+func (s *Store) Watchlist(owner string) ([]WatchItem, error) {
 	rows, err := s.db.Query(`SELECT symbol, favorite, rank, added FROM watchlist
-		ORDER BY favorite DESC, rank, symbol`)
+		WHERE owner=? ORDER BY favorite DESC, rank, symbol`, owner)
 	if err != nil {
 		return nil, err
 	}
@@ -100,18 +106,41 @@ func (s *Store) Watchlist() ([]WatchItem, error) {
 	return out, rows.Err()
 }
 
-// AddWatch inserts a symbol, keeping its favourite flag if it is already there.
-func (s *Store) AddWatch(symbol string) error {
-	_, err := s.db.Exec(`INSERT INTO watchlist (symbol, favorite, rank, added)
-		VALUES (?, 0, (SELECT COALESCE(MAX(rank), 0) + 1 FROM watchlist), ?)
-		ON CONFLICT (symbol) DO NOTHING`, symbol, time.Now().UTC().UnixMilli())
+// AllWatchedSymbols returns every symbol any account watches, once each. The
+// live collectors work from this: quotes land in one shared hub, so a symbol
+// has to stream if anybody at all is watching it.
+func (s *Store) AllWatchedSymbols() ([]string, error) {
+	rows, err := s.db.Query(`SELECT DISTINCT symbol FROM watchlist ORDER BY symbol`)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := []string{}
+	for rows.Next() {
+		var sym string
+		if err := rows.Scan(&sym); err != nil {
+			return nil, err
+		}
+		out = append(out, sym)
+	}
+	return out, rows.Err()
+}
+
+// AddWatch inserts a symbol for owner, keeping its favourite flag if it is
+// already there. The rank runs per account, so one person's ordering is not
+// pushed around by what anyone else adds.
+func (s *Store) AddWatch(owner, symbol string) error {
+	_, err := s.db.Exec(`INSERT INTO watchlist (owner, symbol, favorite, rank, added)
+		VALUES (?, ?, 0, (SELECT COALESCE(MAX(rank), 0) + 1 FROM watchlist WHERE owner=?), ?)
+		ON CONFLICT (owner, symbol) DO NOTHING`,
+		owner, symbol, owner, time.Now().UTC().UnixMilli())
 	return err
 }
 
-// RemoveWatch drops a symbol from the watchlist. Its drawings are left alone so
-// re-adding the symbol brings the analysis back.
-func (s *Store) RemoveWatch(symbol string) error {
-	res, err := s.db.Exec(`DELETE FROM watchlist WHERE symbol=?`, symbol)
+// RemoveWatch drops a symbol from owner's watchlist. Its drawings are left
+// alone so re-adding the symbol brings the analysis back.
+func (s *Store) RemoveWatch(owner, symbol string) error {
+	res, err := s.db.Exec(`DELETE FROM watchlist WHERE owner=? AND symbol=?`, owner, symbol)
 	if err != nil {
 		return err
 	}
@@ -121,13 +150,14 @@ func (s *Store) RemoveWatch(symbol string) error {
 	return nil
 }
 
-// SetWatchFavorite pins or unpins a symbol.
-func (s *Store) SetWatchFavorite(symbol string, fav bool) error {
+// SetWatchFavorite pins or unpins a symbol for owner.
+func (s *Store) SetWatchFavorite(owner, symbol string, fav bool) error {
 	n := 0
 	if fav {
 		n = 1
 	}
-	res, err := s.db.Exec(`UPDATE watchlist SET favorite=? WHERE symbol=?`, n, symbol)
+	res, err := s.db.Exec(`UPDATE watchlist SET favorite=? WHERE owner=? AND symbol=?`,
+		n, owner, symbol)
 	if err != nil {
 		return err
 	}
@@ -137,20 +167,21 @@ func (s *Store) SetWatchFavorite(symbol string, fav bool) error {
 	return nil
 }
 
-// ReorderWatch writes a new manual order, so a dragged watchlist stays put.
-func (s *Store) ReorderWatch(symbols []string) error {
+// ReorderWatch writes a new manual order for owner, so a dragged watchlist
+// stays put.
+func (s *Store) ReorderWatch(owner string, symbols []string) error {
 	tx, err := s.db.Begin()
 	if err != nil {
 		return err
 	}
 	defer tx.Rollback()
-	stmt, err := tx.Prepare(`UPDATE watchlist SET rank=? WHERE symbol=?`)
+	stmt, err := tx.Prepare(`UPDATE watchlist SET rank=? WHERE owner=? AND symbol=?`)
 	if err != nil {
 		return err
 	}
 	defer stmt.Close()
 	for i, sym := range symbols {
-		if _, err := stmt.Exec(i, sym); err != nil {
+		if _, err := stmt.Exec(i, owner, sym); err != nil {
 			return err
 		}
 	}
@@ -344,11 +375,11 @@ type Drawing struct {
 
 // Drawings returns everything drawn on a symbol that is visible on interval:
 // the timeframe's own objects plus the ones marked for all timeframes.
-func (s *Store) Drawings(symbol, interval string) ([]Drawing, error) {
+func (s *Store) Drawings(owner, symbol, interval string) ([]Drawing, error) {
 	rows, err := s.db.Query(
 		`SELECT id, symbol, interval, tool, data, updated FROM drawings
-		 WHERE symbol=? AND (interval='' OR interval=?) ORDER BY updated`,
-		symbol, interval)
+		 WHERE owner=? AND symbol=? AND (interval='' OR interval=?) ORDER BY updated`,
+		owner, symbol, interval)
 	if err != nil {
 		return nil, err
 	}
@@ -369,25 +400,28 @@ func (s *Store) Drawings(symbol, interval string) ([]Drawing, error) {
 }
 
 // PutDrawing inserts or updates one drawing.
-func (s *Store) PutDrawing(d Drawing) error {
+func (s *Store) PutDrawing(owner string, d Drawing) error {
 	if d.ID == "" || d.Symbol == "" || d.Tool == "" {
 		return fmt.Errorf("çizim id, symbol ve tool gerektirir")
 	}
 	if len(d.Data) == 0 {
 		d.Data = json.RawMessage("{}")
 	}
-	_, err := s.db.Exec(`INSERT INTO drawings (id, symbol, interval, tool, data, updated)
-		VALUES (?,?,?,?,?,?)
+	// The owner is pinned on conflict too: without it a guessed id would let
+	// one account overwrite another's drawing.
+	_, err := s.db.Exec(`INSERT INTO drawings (id, owner, symbol, interval, tool, data, updated)
+		VALUES (?,?,?,?,?,?,?)
 		ON CONFLICT (id) DO UPDATE SET
 		  symbol=excluded.symbol, interval=excluded.interval,
-		  tool=excluded.tool, data=excluded.data, updated=excluded.updated`,
-		d.ID, d.Symbol, d.Interval, d.Tool, string(d.Data), time.Now().UTC().UnixMilli())
+		  tool=excluded.tool, data=excluded.data, updated=excluded.updated
+		WHERE drawings.owner=excluded.owner`,
+		d.ID, owner, d.Symbol, d.Interval, d.Tool, string(d.Data), time.Now().UTC().UnixMilli())
 	return err
 }
 
 // DeleteDrawing removes one object.
-func (s *Store) DeleteDrawing(id string) error {
-	res, err := s.db.Exec(`DELETE FROM drawings WHERE id=?`, id)
+func (s *Store) DeleteDrawing(owner, id string) error {
+	res, err := s.db.Exec(`DELETE FROM drawings WHERE owner=? AND id=?`, owner, id)
 	if err != nil {
 		return err
 	}
@@ -398,8 +432,8 @@ func (s *Store) DeleteDrawing(id string) error {
 }
 
 // ClearDrawings removes every object on a symbol's timeframe.
-func (s *Store) ClearDrawings(symbol, interval string) (int64, error) {
-	res, err := s.db.Exec(`DELETE FROM drawings WHERE symbol=? AND (interval='' OR interval=?)`, symbol, interval)
+func (s *Store) ClearDrawings(owner, symbol, interval string) (int64, error) {
+	res, err := s.db.Exec(`DELETE FROM drawings WHERE owner=? AND symbol=? AND (interval='' OR interval=?)`, owner, symbol, interval)
 	if err != nil {
 		return 0, err
 	}
@@ -426,7 +460,7 @@ type Snapshot struct {
 }
 
 // AddSnapshot stores a saved chart and returns its id.
-func (s *Store) AddSnapshot(snap Snapshot, png []byte) (int64, error) {
+func (s *Store) AddSnapshot(owner string, snap Snapshot, png []byte) (int64, error) {
 	if snap.Name == "" {
 		return 0, fmt.Errorf("kayda bir isim gerekiyor")
 	}
@@ -434,9 +468,9 @@ func (s *Store) AddSnapshot(snap Snapshot, png []byte) (int64, error) {
 		snap.Drawings = json.RawMessage("[]")
 	}
 	res, err := s.db.Exec(
-		`INSERT INTO snapshots (name, symbol, interval, note, tags, from_ts, to_ts, drawings, image, created)
-		 VALUES (?,?,?,?,?,?,?,?,?,?)`,
-		snap.Name, snap.Symbol, snap.Interval, snap.Note, strings.Join(snap.Tags, ","),
+		`INSERT INTO snapshots (owner, name, symbol, interval, note, tags, from_ts, to_ts, drawings, image, created)
+		 VALUES (?,?,?,?,?,?,?,?,?,?,?)`,
+		owner, snap.Name, snap.Symbol, snap.Interval, snap.Note, strings.Join(snap.Tags, ","),
 		snap.From.UTC().UnixMilli(), snap.To.UTC().UnixMilli(), string(snap.Drawings),
 		png, time.Now().UTC().UnixMilli())
 	if err != nil {
@@ -446,13 +480,15 @@ func (s *Store) AddSnapshot(snap Snapshot, png []byte) (int64, error) {
 }
 
 // Snapshots lists saved charts newest first, without their images.
-func (s *Store) Snapshots(search string) ([]Snapshot, error) {
+func (s *Store) Snapshots(owner, search string) ([]Snapshot, error) {
 	sql := `SELECT id, name, symbol, interval, note, tags, from_ts, to_ts, created,
 	          CASE WHEN image IS NULL THEN 0 ELSE 1 END
-	        FROM snapshots`
-	var args []any
+	        FROM snapshots WHERE owner=?`
+	args := []any{owner}
 	if search != "" {
-		sql += ` WHERE name LIKE ? OR note LIKE ? OR tags LIKE ? OR symbol LIKE ?`
+		// Parenthesised: without it the OR chain would reach past the owner
+		// test and list everyone's charts.
+		sql += ` AND (name LIKE ? OR note LIKE ? OR tags LIKE ? OR symbol LIKE ?)`
 		like := "%" + search + "%"
 		args = append(args, like, like, like, like)
 	}
@@ -474,11 +510,11 @@ func (s *Store) Snapshots(search string) ([]Snapshot, error) {
 }
 
 // Snapshot returns one saved chart including the drawings needed to reopen it.
-func (s *Store) Snapshot(id int64) (Snapshot, error) {
+func (s *Store) Snapshot(owner string, id int64) (Snapshot, error) {
 	row := s.db.QueryRow(
 		`SELECT id, name, symbol, interval, note, tags, from_ts, to_ts, created,
 		   CASE WHEN image IS NULL THEN 0 ELSE 1 END, drawings
-		 FROM snapshots WHERE id=?`, id)
+		 FROM snapshots WHERE owner=? AND id=?`, owner, id)
 	var snap Snapshot
 	var tags string
 	var from, to, created int64
@@ -497,9 +533,9 @@ func (s *Store) Snapshot(id int64) (Snapshot, error) {
 }
 
 // SnapshotImage returns the stored PNG.
-func (s *Store) SnapshotImage(id int64) ([]byte, error) {
+func (s *Store) SnapshotImage(owner string, id int64) ([]byte, error) {
 	var img []byte
-	err := s.db.QueryRow(`SELECT image FROM snapshots WHERE id=?`, id).Scan(&img)
+	err := s.db.QueryRow(`SELECT image FROM snapshots WHERE owner=? AND id=?`, owner, id).Scan(&img)
 	if err == sql.ErrNoRows {
 		return nil, fmt.Errorf("kayıt bulunamadı")
 	}
@@ -513,12 +549,12 @@ func (s *Store) SnapshotImage(id int64) ([]byte, error) {
 }
 
 // UpdateSnapshot renames a saved chart and edits its note and tags.
-func (s *Store) UpdateSnapshot(id int64, name, note string, tags []string) error {
+func (s *Store) UpdateSnapshot(owner string, id int64, name, note string, tags []string) error {
 	if name == "" {
 		return fmt.Errorf("kayda bir isim gerekiyor")
 	}
-	res, err := s.db.Exec(`UPDATE snapshots SET name=?, note=?, tags=? WHERE id=?`,
-		name, note, strings.Join(tags, ","), id)
+	res, err := s.db.Exec(`UPDATE snapshots SET name=?, note=?, tags=? WHERE owner=? AND id=?`,
+		name, note, strings.Join(tags, ","), owner, id)
 	if err != nil {
 		return err
 	}
@@ -529,8 +565,8 @@ func (s *Store) UpdateSnapshot(id int64, name, note string, tags []string) error
 }
 
 // DeleteSnapshot removes a saved chart.
-func (s *Store) DeleteSnapshot(id int64) error {
-	res, err := s.db.Exec(`DELETE FROM snapshots WHERE id=?`, id)
+func (s *Store) DeleteSnapshot(owner string, id int64) error {
+	res, err := s.db.Exec(`DELETE FROM snapshots WHERE owner=? AND id=?`, owner, id)
 	if err != nil {
 		return err
 	}

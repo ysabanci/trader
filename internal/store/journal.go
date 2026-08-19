@@ -17,6 +17,7 @@ import (
 const journalSchema = `
 CREATE TABLE IF NOT EXISTS journal_trades (
   id           INTEGER PRIMARY KEY AUTOINCREMENT,
+  owner        TEXT NOT NULL DEFAULT '',
   symbol       TEXT NOT NULL,
   interval     TEXT NOT NULL DEFAULT '',
   side         TEXT NOT NULL,
@@ -49,9 +50,9 @@ type JournalQuery struct {
 }
 
 // JournalTrades returns recorded trades, newest entry first.
-func (s *Store) JournalTrades(q JournalQuery) ([]journal.Trade, error) {
-	sqlStr := `SELECT ` + journalColumns + ` FROM journal_trades WHERE 1=1`
-	var args []any
+func (s *Store) JournalTrades(owner string, q JournalQuery) ([]journal.Trade, error) {
+	sqlStr := `SELECT ` + journalColumns + ` FROM journal_trades WHERE owner = ?`
+	args := []any{owner}
 	if q.Symbol != "" {
 		sqlStr += ` AND symbol = ?`
 		args = append(args, q.Symbol)
@@ -105,7 +106,7 @@ func scanTrade(sc scanner) (journal.Trade, error) {
 }
 
 // SaveJournalTrade inserts or updates one recorded trade.
-func (s *Store) SaveJournalTrade(t journal.Trade) (journal.Trade, error) {
+func (s *Store) SaveJournalTrade(owner string, t journal.Trade) (journal.Trade, error) {
 	if err := t.Validate(); err != nil {
 		return journal.Trade{}, err
 	}
@@ -125,9 +126,9 @@ func (s *Store) SaveJournalTrade(t journal.Trade) (journal.Trade, error) {
 	if t.ID == 0 {
 		res, err := s.db.Exec(`INSERT INTO journal_trades
 			(symbol, interval, side, entry_ts, entry_price, stop_price,
-			 target_price, exit_ts, exit_price, outcome, mae_price, risk_pct, lots, setup, note, created)
-			VALUES (?,?,?,?,?,?, ?,?,?,?,?,?,?,?,?, ?)`,
-			append(args, time.Now().UTC().UnixMilli())...)
+			 target_price, exit_ts, exit_price, outcome, mae_price, risk_pct, lots, setup, note, created, owner)
+			VALUES (?,?,?,?,?,?, ?,?,?,?,?,?,?,?,?, ?,?)`,
+			append(args, time.Now().UTC().UnixMilli(), owner)...)
 		if err != nil {
 			return journal.Trade{}, err
 		}
@@ -143,7 +144,7 @@ func (s *Store) SaveJournalTrade(t journal.Trade) (journal.Trade, error) {
 		symbol=?, interval=?, side=?, entry_ts=?, entry_price=?, stop_price=?,
 		target_price=?, exit_ts=?, exit_price=?, outcome=?, mae_price=?, risk_pct=?, lots=?,
 		setup=?, note=?
-		WHERE id=?`, append(args, t.ID)...)
+		WHERE owner=? AND id=?`, append(args, owner, t.ID)...)
 	if err != nil {
 		return journal.Trade{}, err
 	}
@@ -155,8 +156,8 @@ func (s *Store) SaveJournalTrade(t journal.Trade) (journal.Trade, error) {
 }
 
 // JournalTrade returns one trade by id.
-func (s *Store) JournalTrade(id int64) (journal.Trade, error) {
-	row := s.db.QueryRow(`SELECT `+journalColumns+` FROM journal_trades WHERE id = ?`, id)
+func (s *Store) JournalTrade(owner string, id int64) (journal.Trade, error) {
+	row := s.db.QueryRow(`SELECT `+journalColumns+` FROM journal_trades WHERE owner = ? AND id = ?`, owner, id)
 	t, err := scanTrade(row)
 	if errors.Is(err, sql.ErrNoRows) {
 		return journal.Trade{}, fmt.Errorf("işlem bulunamadı: %d", id)
@@ -165,8 +166,8 @@ func (s *Store) JournalTrade(id int64) (journal.Trade, error) {
 }
 
 // DeleteJournalTrade removes one recorded trade.
-func (s *Store) DeleteJournalTrade(id int64) error {
-	res, err := s.db.Exec(`DELETE FROM journal_trades WHERE id = ?`, id)
+func (s *Store) DeleteJournalTrade(owner string, id int64) error {
+	res, err := s.db.Exec(`DELETE FROM journal_trades WHERE owner = ? AND id = ?`, owner, id)
 	if err != nil {
 		return err
 	}
@@ -178,9 +179,9 @@ func (s *Store) DeleteJournalTrade(id int64) error {
 
 // JournalSetups lists the setup tags already used, so the form can offer them
 // instead of inviting a fresh spelling of the same idea every time.
-func (s *Store) JournalSetups() ([]string, error) {
+func (s *Store) JournalSetups(owner string) ([]string, error) {
 	rows, err := s.db.Query(`SELECT DISTINCT setup FROM journal_trades
-		WHERE setup <> '' ORDER BY setup`)
+		WHERE owner = ? AND setup <> '' ORDER BY setup`, owner)
 	if err != nil {
 		return nil, err
 	}

@@ -137,7 +137,7 @@ func (s *Server) journalList(w http.ResponseWriter, r *http.Request) {
 			query.Limit = n
 		}
 	}
-	trades, err := s.store.JournalTrades(query)
+	trades, err := s.store.JournalTrades(owner(r), query)
 	if err != nil {
 		writeErr(w, http.StatusInternalServerError, err)
 		return
@@ -153,7 +153,7 @@ func (s *Server) journalSave(w http.ResponseWriter, r *http.Request) {
 	}
 	t.Symbol = strings.TrimSpace(t.Symbol)
 	t.Setup = strings.TrimSpace(t.Setup)
-	saved, err := s.store.SaveJournalTrade(t)
+	saved, err := s.store.SaveJournalTrade(owner(r), t)
 	if err != nil {
 		writeErr(w, http.StatusBadRequest, err)
 		return
@@ -167,15 +167,15 @@ func (s *Server) journalDelete(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, http.StatusBadRequest, errors.New("geçersiz id"))
 		return
 	}
-	if err := s.store.DeleteJournalTrade(id); err != nil {
+	if err := s.store.DeleteJournalTrade(owner(r), id); err != nil {
 		writeErr(w, http.StatusNotFound, err)
 		return
 	}
 	w.WriteHeader(http.StatusNoContent)
 }
 
-func (s *Server) journalSetups(w http.ResponseWriter, _ *http.Request) {
-	setups, err := s.store.JournalSetups()
+func (s *Server) journalSetups(w http.ResponseWriter, r *http.Request) {
+	setups, err := s.store.JournalSetups(owner(r))
 	if err != nil {
 		writeErr(w, http.StatusInternalServerError, err)
 		return
@@ -189,7 +189,7 @@ func (s *Server) journalSetups(w http.ResponseWriter, _ *http.Request) {
 // profitable but whether trading it would have kept the account.
 func (s *Server) journalSummary(w http.ResponseWriter, r *http.Request) {
 	q := r.URL.Query()
-	trades, err := s.store.JournalTrades(store.JournalQuery{
+	trades, err := s.store.JournalTrades(owner(r), store.JournalQuery{
 		Symbol: strings.TrimSpace(q.Get("symbol")),
 		Setup:  strings.TrimSpace(q.Get("setup")),
 	})
@@ -209,7 +209,7 @@ func (s *Server) journalSummary(w http.ResponseWriter, r *http.Request) {
 			writeErr(w, http.StatusBadRequest, errors.New("geçersiz profil id"))
 			return
 		}
-		profile, err := s.store.PropProfile(id)
+		profile, err := s.store.PropProfile(owner(r), id)
 		if err != nil {
 			writeErr(w, http.StatusBadRequest, err)
 			return
