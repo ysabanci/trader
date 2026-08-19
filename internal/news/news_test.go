@@ -202,3 +202,62 @@ func TestParseTelegramReadsChannelPreview(t *testing.T) {
 		t.Fatalf("tarih: %v, beklenen %v", it.Published, wantTime)
 	}
 }
+
+// TestInstrumentsAreWellFormed catches the two mistakes hand-editing a list
+// this size invites: the same symbol listed twice under different keywords
+// (a typo'd copy-paste), and the same keyword pointing at two different
+// symbols (whichever comes first in the slice would silently win and the
+// other instrument could never be detected).
+func TestInstrumentsAreWellFormed(t *testing.T) {
+	seenSymbol := map[string]bool{}
+	seenWord := map[string]string{} // word -> symbol that claimed it
+	for _, in := range instruments {
+		if in.symbol == "" {
+			t.Fatalf("sembolsüz kayıt: %+v", in)
+		}
+		if seenSymbol[in.symbol] {
+			t.Fatalf("mükerrer sembol: %q", in.symbol)
+		}
+		seenSymbol[in.symbol] = true
+
+		if len(in.words) == 0 {
+			t.Fatalf("%s: hiç anahtar kelime yok", in.symbol)
+		}
+		for _, w := range in.words {
+			if w == "" {
+				t.Fatalf("%s: boş anahtar kelime", in.symbol)
+			}
+			if w != strings.ToLower(w) {
+				t.Fatalf("%s: anahtar kelime küçük harfle yazılmalı: %q", in.symbol, w)
+			}
+			if owner, ok := seenWord[w]; ok {
+				t.Fatalf("%q kelimesi hem %s hem %s için kullanılmış", w, owner, in.symbol)
+			}
+			seenWord[w] = in.symbol
+		}
+	}
+}
+
+// TestDetectSymbolsDoesNotCollideOnCommonFinanceWords is a regression guard
+// for the exact failure mode the instruments list is hand-curated to avoid:
+// a keyword that is also ordinary trading-desk vocabulary tagging every
+// headline that uses it, unrelated to the instrument.
+func TestDetectSymbolsDoesNotCollideOnCommonFinanceWords(t *testing.T) {
+	headlines := []string{
+		"Analysts raise their price target after strong earnings",
+		"Fed sparks fresh optimism across markets",
+		"Order flow turns bearish into the close",
+		"Yield curve steepens as rate cut bets grow",
+		"Quant funds pile into momentum trades",
+		"Traders arb the spread between the two contracts",
+		"Markets open at 09:00 GMT",
+		"Stocks dash higher into the close",
+		"The company guided compound growth of 12%",
+		"Trump announces new tariffs on steel imports",
+	}
+	for _, h := range headlines {
+		if got := detectSymbols(h); len(got) != 0 {
+			t.Fatalf("%q yanlışlıkla eşleşti: %v", h, got)
+		}
+	}
+}
