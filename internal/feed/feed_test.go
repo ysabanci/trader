@@ -23,6 +23,7 @@ type fakeProvider struct {
 	asked []store.Span
 	fail  error
 	omit  func(time.Time) bool // bars the "provider" has no data for
+	delay time.Duration        // stands in for a slow provider
 }
 
 func (f *fakeProvider) Name() string         { return "fake" }
@@ -34,8 +35,11 @@ func (f *fakeProvider) Intervals() []market.Interval {
 func (f *fakeProvider) Candles(_ context.Context, _ string, iv market.Interval, start, end time.Time) ([]market.Candle, error) {
 	f.mu.Lock()
 	f.asked = append(f.asked, store.Span{Start: start, End: end})
-	fail, omit := f.fail, f.omit
+	fail, omit, delay := f.fail, f.omit, f.delay
 	f.mu.Unlock()
+	if delay > 0 {
+		time.Sleep(delay)
+	}
 	if fail != nil {
 		return nil, fail
 	}
@@ -154,11 +158,12 @@ func TestGapWithNoProviderDataIsNotRefetched(t *testing.T) {
 }
 
 // TestFormingBarIsRefreshed guards that the unfinished bar never freezes: it
-// is not marked covered, so it keeps being re-downloaded. What changed with
-// the freshness window is only the rate — it used to refresh on literally the
-// next call, which meant a full provider round trip per request; now it
-// refreshes once the window has passed. The guarantee the test exists for,
-// that the tail is never served stale forever, is unchanged.
+// is not marked covered, so it keeps being re-downloaded. Two things changed
+// around it. The rate: it used to refresh on literally the next call, which
+// put a provider round trip in front of every request; now it refreshes once
+// the window has passed. And the timing: the download no longer happens while
+// the caller waits, so the test has to let it land. The guarantee the test
+// exists for, that the tail is never served stale forever, is unchanged.
 func TestFormingBarIsRefreshed(t *testing.T) {
 	fp := &fakeProvider{}
 	f, _ := newFeed(t, fp)
@@ -167,10 +172,12 @@ func TestFormingBarIsRefreshed(t *testing.T) {
 	f.TailFresh = 5 * time.Second
 
 	f.Candles(context.Background(), "SYM", market.Day1, clock.Add(-72*time.Hour), clock)
+	f.tailWG.Wait()
 	before := len(fp.windows())
 
 	clock = clock.Add(6 * time.Second)
 	f.Candles(context.Background(), "SYM", market.Day1, clock.Add(-72*time.Hour), clock)
+	f.tailWG.Wait()
 	if got := len(fp.windows()); got <= before {
 		t.Fatal("oluşmakta olan bar pencere dolduktan sonra yeniden çekilmeliydi")
 	}
@@ -281,6 +288,7 @@ func TestFormingBarIsNotRedownloadedOnEveryRequest(t *testing.T) {
 	if _, err := f.Candles(context.Background(), "SYM", market.Day1, at(0), clock); err != nil {
 		t.Fatal(err)
 	}
+	f.tailWG.Wait()
 	first := len(fp.windows())
 
 	for i := 0; i < 3; i++ {
@@ -289,9 +297,86 @@ func TestFormingBarIsNotRedownloadedOnEveryRequest(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
+	f.tailWG.Wait()
 	if got := len(fp.windows()); got != first {
 		t.Fatalf("oluşmakta olan bar tekrar indirilmiş: %d fazladan istek", got-first)
 	}
+}
+
+// TestTheFormingBarIsFetchedOffTheRequestPath is the point of the whole
+// arrangement: a slow provider must not slow the answer down. The cache holds
+// the history, so the caller gets it now and the refresh happens behind them.
+func TestTheFormingBarIsFetchedOffTheRequestPath(t *testing.T) {
+	fp := &fakeProvider{}
+	f, _ := newFeed(t, fp)
+	clock := midBar()
+	f.now = func() time.Time { return clock }
+	f.TailFresh = 5 * time.Second
+
+	// Warm the cache while the provider is still quick.
+	if _, err := f.Candles(context.Background(), "SYM", market.Day1, at(0), clock); err != nil {
+		t.Fatal(err)
+	}
+	f.tailWG.Wait()
+
+	// Now make the provider slow and let the window lapse.
+	fp.mu.Lock()
+	fp.delay = 2 * time.Second
+	fp.mu.Unlock()
+	clock = clock.Add(time.Minute)
+
+	started := time.Now()
+	cs, err := f.Candles(context.Background(), "SYM", market.Day1, at(0), clock)
+	elapsed := time.Since(started)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if elapsed > time.Second {
+		t.Fatalf("çağrı sağlayıcıyı beklemiş: %v", elapsed)
+	}
+	if len(cs) == 0 {
+		t.Fatal("önbellekteki barlar hemen dönmeliydi")
+	}
+	f.tailWG.Wait() // let the background refresh finish before the store closes
+}
+
+// TestABackgroundRefreshDoesNotBlockTheNextRequest is a regression guard, and
+// it caught a real one: holding the series lock across the background download
+// handed the wait straight back to the reader, so the request that followed a
+// refresh paid the provider round trip the refresh was meant to absorb. It
+// measured as ~10 ms then ~295 ms, in that order.
+func TestABackgroundRefreshDoesNotBlockTheNextRequest(t *testing.T) {
+	fp := &fakeProvider{}
+	f, _ := newFeed(t, fp)
+	clock := midBar()
+	f.now = func() time.Time { return clock }
+	f.TailFresh = 5 * time.Second
+
+	if _, err := f.Candles(context.Background(), "SYM", market.Day1, at(0), clock); err != nil {
+		t.Fatal(err)
+	}
+	f.tailWG.Wait()
+
+	fp.mu.Lock()
+	fp.delay = 2 * time.Second
+	fp.mu.Unlock()
+	clock = clock.Add(time.Minute)
+
+	// Kicks off a slow refresh behind the answer.
+	if _, err := f.Candles(context.Background(), "SYM", market.Day1, at(0), clock); err != nil {
+		t.Fatal(err)
+	}
+
+	// While that refresh is still in flight, the next request must not queue
+	// behind it.
+	started := time.Now()
+	if _, err := f.Candles(context.Background(), "SYM", market.Day1, at(0), clock); err != nil {
+		t.Fatal(err)
+	}
+	if elapsed := time.Since(started); elapsed > time.Second {
+		t.Fatalf("arka plan tazelemesi sıradaki isteği bloklamış: %v", elapsed)
+	}
+	f.tailWG.Wait()
 }
 
 // TestHistoryIsNeverSuppressedByTheFreshnessWindow keeps the optimisation
@@ -308,12 +393,14 @@ func TestHistoryIsNeverSuppressedByTheFreshnessWindow(t *testing.T) {
 	if _, err := f.Candles(context.Background(), "SYM", market.Day1, at(3), clock); err != nil {
 		t.Fatal(err)
 	}
+	f.tailWG.Wait()
 	before := len(fp.windows())
 
 	cs, err := f.Candles(context.Background(), "SYM", market.Day1, at(0), at(3))
 	if err != nil {
 		t.Fatal(err)
 	}
+	f.tailWG.Wait()
 	if got := len(fp.windows()); got == before {
 		t.Fatal("hiç indirilmemiş geçmiş, tazelik penceresi yüzünden atlanmış")
 	}

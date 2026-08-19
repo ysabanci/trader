@@ -25,14 +25,16 @@ type Feed struct {
 
 	now func() time.Time // replaced in tests
 
-	locks sync.Map // series key -> *sync.Mutex, so one symbol downloads once at a time
-	tails sync.Map // series key -> time.Time the forming bar was last downloaded
+	locks  sync.Map // series key -> *sync.Mutex, so one symbol downloads once at a time
+	tails  sync.Map // series key -> time.Time the forming bar was last downloaded
+	tailWG sync.WaitGroup
 }
 
-// defaultTailFresh is deliberately short. It exists to collapse the burst of
-// identical requests the panel makes — switching timeframes, reopening a
-// symbol, a portfolio fanout — not to hold data back.
-const defaultTailFresh = 5 * time.Second
+// defaultTailFresh sets how often the forming bar is chased. Since no caller
+// waits for that download any more, this is purely about how much traffic to
+// aim at the provider, and one refresh per series per half-minute is plenty:
+// the chart's own candle stream is what keeps the last bar live on screen.
+const defaultTailFresh = 30 * time.Second
 
 // New returns a feed backed by reg and st.
 func New(reg *market.Registry, st *store.Store) *Feed {
@@ -44,6 +46,51 @@ func (f *Feed) clock() time.Time {
 		return f.now()
 	}
 	return time.Now().UTC()
+}
+
+// tailRefreshTimeout bounds a background refresh. It is generous: nobody is
+// waiting on it, and abandoning it early would only mean doing it again.
+const tailRefreshTimeout = 30 * time.Second
+
+// refreshTail downloads the forming bar without anyone waiting for it.
+//
+// The request's own context is deliberately not carried in: it is cancelled
+// the moment the response is written, which is before this work would finish.
+// Only its values are kept, so tracing and the like still stitch together.
+func (f *Feed) refreshTail(reqCtx context.Context, p market.Provider, sym string, iv market.Interval, key string, gap store.Span) {
+	f.tailWG.Add(1)
+	go func() {
+		defer f.tailWG.Done()
+		ctx, cancel := context.WithTimeout(context.WithoutCancel(reqCtx), tailRefreshTimeout)
+		defer cancel()
+
+		// Downloaded outside the series lock on purpose. Holding it across the
+		// round trip would put this work straight back in front of the reader:
+		// the next request for the same series would block on the lock for as
+		// long as the provider took, which is the wait this whole path exists
+		// to remove — and it measured exactly that way before the split.
+		fresh, err := p.Candles(ctx, sym, iv, gap.Start, gap.End)
+		if err != nil {
+			log.Printf("feed: %s oluşan bar tazelenemedi: %v", key, err)
+			return
+		}
+
+		// The lock is taken only to write, keeping the invariant that one
+		// series is written by one goroutine at a time. A foreground fetch that
+		// slipped in meanwhile may have stored a newer version of this same
+		// bar, and this would put an older one back — but it is the bar still
+		// forming, the next refresh corrects it, and the chart's own stream is
+		// what the reader is actually watching.
+		mu := f.lock(key)
+		mu.Lock()
+		defer mu.Unlock()
+
+		// No MarkCovered: the forming bar must stay uncovered so it keeps being
+		// refreshed instead of freezing half-built.
+		if err := f.Store.PutCandles(p.Name(), sym, iv, market.Clean(fresh, gap.Start, gap.End)); err != nil {
+			log.Printf("feed: %s oluşan bar yazılamadı: %v", key, err)
+		}
+	}()
 }
 
 // tailWindow caps staleness at one bar, so a newly opened bar is never held
@@ -114,26 +161,38 @@ func (f *Feed) Candles(ctx context.Context, ref string, iv market.Interval, star
 	for _, gap := range missing {
 		// A gap starting at or after the last settled boundary is only the bar
 		// still forming. That bar is never marked covered, so it comes back as
-		// missing on every single request: without this the panel pays a full
-		// provider round trip to re-download one bar on every symbol switch
-		// and every timeframe click, with the whole history already sitting in
-		// SQLite. The test is deliberately narrow — a gap that also spans real
-		// history fails it and is downloaded, so holes never go unfilled.
+		// missing on every single request, and waiting for it is what used to
+		// put a provider round trip in front of every symbol switch and every
+		// timeframe click while the whole history sat ready in SQLite.
+		//
+		// A gap of that shape can only exist once everything before it is
+		// covered, so the cache already holds bars to answer with: the request
+		// is served now and the bar is refreshed behind it. The test is
+		// deliberately narrow — a gap that also spans real history fails it and
+		// is downloaded in front of the caller, so holes are never served over.
 		if !gap.Start.Before(settled) {
 			if last, ok := f.tails.Load(key); ok && now.Sub(last.(time.Time)) < tailFresh {
 				continue
 			}
+			// Recording the attempt before starting it is what keeps one
+			// refresh in flight per series: every other caller sees a fresh
+			// timestamp and moves on. A failure therefore costs one window of
+			// waiting rather than a retry storm against a provider that is
+			// already unhappy.
+			f.tails.Store(key, now)
+			f.refreshTail(ctx, p, sym, iv, key, gap)
+			continue
 		}
 		fresh, ferr := p.Candles(ctx, sym, iv, gap.Start, gap.End)
 		if ferr != nil {
 			failed = ferr
 			break
 		}
-		// Priming is wider: any download reaching past the last settled
-		// boundary refreshed the forming bar, whether or not that was all it
-		// was for. Keying this off the narrow test instead would waste one
-		// extra round trip after every cold load, because the first download
-		// covers history and the tail together.
+		// Priming is wider than the skip test: any download reaching past the
+		// last settled boundary refreshed the forming bar, whether or not that
+		// was all it was for. Keying this off the narrow test instead would
+		// waste one extra round trip after every cold load, because the first
+		// download covers history and the tail together.
 		if gap.End.After(settled) {
 			f.tails.Store(key, now)
 		}
