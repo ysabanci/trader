@@ -46,22 +46,60 @@ const TIERS = [
 
 const loadNewsSources = guard(async () => {
   newsSources = await api("/api/news/sources");
+  renderSourceRows();
+});
+
+function renderSourceRows() {
   const rows = [];
   for (const [tier, label] of TIERS) {
     const inTier = newsSources.filter((s) => s.tier === tier);
     if (!inTier.length) continue;
-    rows.push(el("div", { class: "source-tier", text: label }));
+    rows.push(tierHeaderRow(label, inTier));
     rows.push(...inTier.map(sourceRow));
   }
   // A source whose tier the server does not recognise still has to appear, or
   // it would be silently unreachable from the panel.
   const rest = newsSources.filter((s) => !TIERS.some(([t]) => t === s.tier));
   if (rest.length) {
-    rows.push(el("div", { class: "source-tier", text: "Diğer" }));
+    rows.push(tierHeaderRow("Diğer", rest));
     rows.push(...rest.map(sourceRow));
   }
   $("#news-sources").replaceChildren(...rows);
-});
+}
+
+// selected reports whether a source is currently in the filter — the empty
+// set reads as "everything", same rule sourceRow's checkbox follows.
+function selected(s) {
+  return newsFilter.sources.size === 0 || newsFilter.sources.has(s.name);
+}
+
+// tierHeaderRow's own checkbox selects or clears every source in that tier at
+// once — ticking every row by hand once a "Kripto" category has a dozen
+// sources in it is not what anyone actually wants to do.
+function tierHeaderRow(label, inTier) {
+  const allOn = inTier.every(selected);
+  return el("label", { class: "source-tier" }, [
+    el("input", {
+      type: "checkbox",
+      checked: allOn ? "checked" : null,
+      onchange: (ev) => {
+        // Expand the implicit "all" into an explicit set first, exactly as a
+        // single row's checkbox does, so the sources outside this tier keep
+        // their current state instead of being swept along.
+        if (newsFilter.sources.size === 0) {
+          newsSources.forEach((x) => newsFilter.sources.add(x.name));
+        }
+        for (const s of inTier) {
+          if (ev.target.checked) newsFilter.sources.add(s.name);
+          else newsFilter.sources.delete(s.name);
+        }
+        renderSourceRows();
+        loadNews();
+      },
+    }),
+    el("span", { text: label }),
+  ]);
+}
 
 // Declared, not assigned to a const: loadNewsSources above refers to it, and a
 // function declaration is hoisted so the order of the two cannot matter.
@@ -69,7 +107,7 @@ function sourceRow(s) {
   return el("label", { class: "source-row" }, [
       el("input", {
         type: "checkbox",
-        checked: newsFilter.sources.size === 0 || newsFilter.sources.has(s.name) ? "checked" : null,
+        checked: selected(s) ? "checked" : null,
         onchange: (ev) => {
           // An empty set means "everything"; the first tick switches to an
           // explicit selection so the checkboxes read the way they look.
@@ -78,6 +116,7 @@ function sourceRow(s) {
           }
           if (ev.target.checked) newsFilter.sources.add(s.name);
           else newsFilter.sources.delete(s.name);
+          renderSourceRows();
           loadNews();
         },
       }),
