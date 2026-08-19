@@ -168,9 +168,9 @@ export function css(name) {
   return v;
 }
 
-// clearCssCache must run before anything re-reads a token, so the theme toggle
-// calls it ahead of its listeners.
-export function clearCssCache() { cssCache.clear(); }
+// Not exported: nothing outside this file changes a token. It must run before
+// anything re-reads one, so the theme switch calls it ahead of its listeners.
+function clearCssCache() { cssCache.clear(); }
 
 /* ── theme ───────────────────────────────────────────────────────────── */
 

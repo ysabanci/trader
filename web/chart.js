@@ -346,7 +346,6 @@ export const loadSymbol = guard(async (symbol, interval) => {
 
   applySeriesData();
   resetView();
-  updateFlatWarning();
 
   await state.layer.setContext(state.symbol, state.interval);
   // Drawing labels format prices themselves; without this a EURUSD level would
@@ -426,6 +425,7 @@ function applySeriesData() {
       .filter((p) => isFinite(p.value)));
   }
   if (state.layer) state.layer.setData(bars, TF_SECONDS[state.interval] || 60);
+  updateFlatWarning();
 }
 
 function heikinAshi(bars) {
@@ -570,10 +570,11 @@ function updateHeaderFreshness() {
 // wonder if the chart failed to load.
 const FLAT_WARN_THRESHOLD = 0.5;
 
-// Called when the series changes, not on the quote timer: a price tick cannot
-// alter the shape of bars that have already closed, and counting a full
-// one-second day on every sweep is 86 400 comparisons for an answer that did
-// not move.
+// Driven from applySeriesData, which is the one place the visible series
+// changes — a load, a timeframe switch, a replay step. Running it off the
+// quote timer instead would recount a full one-second day every five seconds
+// for an answer that cannot have moved: a price tick does not reshape bars
+// that have already closed.
 function updateFlatWarning() {
   const box = $("#chart-flat");
   if (!box) return;
