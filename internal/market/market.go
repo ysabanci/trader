@@ -26,6 +26,7 @@ type Interval string
 
 // Supported bar sizes.
 const (
+	Sec1  Interval = "1s"
 	Min1  Interval = "1m"
 	Min5  Interval = "5m"
 	Min15 Interval = "15m"
@@ -37,6 +38,7 @@ const (
 )
 
 var intervalDur = map[Interval]time.Duration{
+	Sec1:  time.Second,
 	Min1:  time.Minute,
 	Min5:  5 * time.Minute,
 	Min15: 15 * time.Minute,

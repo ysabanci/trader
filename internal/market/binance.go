@@ -36,7 +36,7 @@ func (b *Binance) Name() string { return "binance" }
 
 // Intervals lists the bar sizes Binance serves.
 func (b *Binance) Intervals() []Interval {
-	return []Interval{Min1, Min5, Min15, Min30, Hour1, Hour4, Day1, Week1}
+	return []Interval{Sec1, Min1, Min5, Min15, Min30, Hour1, Hour4, Day1, Week1}
 }
 
 // Warm loads the real spot symbol list so routing is a lookup rather than a
@@ -109,7 +109,7 @@ func (b *Binance) Supports(symbol string) bool {
 }
 
 var binanceInterval = map[Interval]string{
-	Min1: "1m", Min5: "5m", Min15: "15m", Min30: "30m",
+	Sec1: "1s", Min1: "1m", Min5: "5m", Min15: "15m", Min30: "30m",
 	Hour1: "1h", Hour4: "4h", Day1: "1d", Week1: "1w",
 }
 

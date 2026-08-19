@@ -118,7 +118,7 @@ func (m *Manager) apply() {
 // binanceInterval maps our interval vocabulary onto Binance's kline suffixes.
 func binanceInterval(iv string) string {
 	switch iv {
-	case "1m", "5m", "15m", "30m", "1h", "4h", "1d", "1w":
+	case "1s", "1m", "5m", "15m", "30m", "1h", "4h", "1d", "1w":
 		return iv
 	default:
 		return ""

@@ -10,10 +10,12 @@ import { DrawingLayer } from "./drawings.js";
 
 const LWC = window.LightweightCharts;
 
-const TF_SECONDS = { "1m": 60, "5m": 300, "15m": 900, "30m": 1800, "1h": 3600, "4h": 14400, "1d": 86400, "1w": 604800 };
+const TF_SECONDS = { "1s": 1, "1m": 60, "5m": 300, "15m": 900, "30m": 1800, "1h": 3600, "4h": 14400, "1d": 86400, "1w": 604800 };
 // How much history to pull per timeframe: enough to scroll back through without
-// asking for years of minute bars.
-const TF_DAYS = { "1m": 7, "5m": 30, "15m": 60, "30m": 90, "1h": 240, "4h": 500, "1d": 1500, "1w": 3000 };
+// asking for years of minute bars. "1s" is Binance-only (see refreshIntervals)
+// and the backend's `days` query param is a positive integer, so 1 day is the
+// smallest window — already ~86k bars, plenty to scroll.
+const TF_DAYS = { "1s": 1, "1m": 7, "5m": 30, "15m": 60, "30m": 90, "1h": 240, "4h": 500, "1d": 1500, "1w": 3000 };
 
 // ICT session windows in UTC. They are the reason a killzone toggle exists.
 const KILLZONES = [
