@@ -346,6 +346,7 @@ export const loadSymbol = guard(async (symbol, interval) => {
 
   applySeriesData();
   resetView();
+  updateFlatWarning();
 
   await state.layer.setContext(state.symbol, state.interval);
   // Drawing labels format prices themselves; without this a EURUSD level would
@@ -549,6 +550,7 @@ function sweepFreshness() {
     }
   }
   updateHeaderFreshness();
+  updateFlatWarning();
 }
 
 function updateHeaderFreshness() {
@@ -557,6 +559,28 @@ function updateHeaderFreshness() {
   if (isStale(state.symbol)) {
     box.hidden = false;
     box.textContent = `⚠ ${ageText(quoteAge(state.symbol))} önce güncellendi`;
+  } else {
+    box.hidden = true;
+  }
+}
+
+// Some providers (Yahoo's free forex feed at 1m/5m, notably) repeat the last
+// quote instead of reporting a fresh OHLC when nothing new came in. A
+// candlestick chart built from that has no wicks or bodies to show — it looks
+// broken rather than merely quiet, so flag it instead of leaving the reader to
+// wonder if the chart failed to load.
+const FLAT_WARN_THRESHOLD = 0.5;
+
+function updateFlatWarning() {
+  const box = $("#chart-flat");
+  if (!box) return;
+  const bars = visibleCandles();
+  if (bars.length < 10) { box.hidden = true; return; }
+  const flat = bars.filter((b) => b.open === b.high && b.high === b.low && b.low === b.close).length;
+  const ratio = flat / bars.length;
+  if (ratio >= FLAT_WARN_THRESHOLD) {
+    box.hidden = false;
+    box.textContent = `⚠ barların %${Math.round(ratio * 100)}'i düz geldi`;
   } else {
     box.hidden = true;
   }
