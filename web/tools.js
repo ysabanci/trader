@@ -76,23 +76,106 @@ function poly(ctx, pts, style, { close = false, fill = 0 } = {}) {
   ctx.stroke();
 }
 
-// label paints text on a chip so it stays readable over candles.
+// label carries a number the drawing measures, so it has to stay readable over
+// candles. The chip is translucent and edged in the drawing's own colour rather
+// than filled flat: it still reads, but the price action goes on showing
+// through it and the chip belongs to its drawing instead of floating above the
+// chart.
 function label(ctx, x, y, text, style, env, align = "left") {
   if (!text) return;
-  ctx.font = `${style.fontSize || 11}px ui-monospace, SF Mono, Menlo, monospace`;
+  const size = style.fontSize || 11;
+  ctx.font = `${size}px ui-monospace, SF Mono, Menlo, monospace`;
   ctx.textBaseline = "middle";
-  const pad = 3;
+  const pad = 4;
   const w = ctx.measureText(text).width + pad * 2;
-  const h = (style.fontSize || 11) + 5;
+  const h = size + 6;
   let bx = align === "right" ? x - w : align === "center" ? x - w / 2 : x;
   bx = Math.max(1, Math.min(bx, env.w - w - 1));
   const by = Math.max(1, Math.min(y - h / 2, env.h - h - 1));
-  ctx.fillStyle = env.chipBg;
+  ctx.fillStyle = withAlpha(env.chipBg, 0.86);
   ctx.fillRect(bx, by, w, h);
+  ctx.strokeStyle = withAlpha(style.color, 0.35);
+  ctx.lineWidth = 1;
+  ctx.setLineDash([]);
+  ctx.strokeRect(bx + 0.5, by + 0.5, w - 1, h - 1);
   ctx.fillStyle = style.color;
   ctx.textAlign = "left";
   ctx.fillText(text, bx + pad, by + h / 2);
 }
+
+// tag marks what a drawing *is*, as opposed to what it measures. Kept small and
+// quiet, and pushed to the edge of the shape: the name of a zone is worth much
+// less than the candles a full-size chip would hide behind it.
+function tag(ctx, x, y, text, style, env, align = "left") {
+  if (!text) return;
+  const size = 9;
+  ctx.font = `${size}px ui-monospace, SF Mono, Menlo, monospace`;
+  ctx.textBaseline = "middle";
+  const spaced = "letterSpacing" in ctx;
+  if (spaced) ctx.letterSpacing = "0.06em";
+  const w = ctx.measureText(text).width;
+  let tx = align === "right" ? x - w : x;
+  tx = Math.max(2, Math.min(tx, env.w - w - 2));
+  const ty = Math.max(size, Math.min(y, env.h - size));
+  // Just enough backdrop to survive a wick crossing behind it, no more.
+  ctx.fillStyle = withAlpha(env.chipBg, 0.7);
+  ctx.fillRect(tx - 2, ty - size / 2 - 2, w + 4, size + 4);
+  ctx.fillStyle = withAlpha(style.color, 0.9);
+  ctx.textAlign = "left";
+  ctx.fillText(text, tx, ty);
+  if (spaced) ctx.letterSpacing = "0px"; // never leak into the next drawing
+}
+
+// zone paints a supply/demand style area: solid where it was drawn, then
+// carried forward because that is how the level is read — but fading, not
+// ending in a hard edge. The flat slab running to the right of the pane was
+// what made these sit on top of the chart instead of in it.
+//
+// Only the two price boundaries are stroked. A full rectangle outline gives a
+// zone four edges of which two mean nothing, and reads as a button.
+function zone(ctx, a, b, style, env, { dash } = {}) {
+  const x0 = Math.min(a.x, b.x), x1 = Math.max(a.x, b.x);
+  const y0 = Math.min(a.y, b.y), y1 = Math.max(a.y, b.y);
+  const alpha = style.fill ?? 0.1;
+  const h = Math.max(1, y1 - y0);
+
+  ctx.fillStyle = withAlpha(style.color, alpha);
+  ctx.fillRect(x0, y0, Math.max(1, x1 - x0), h);
+
+  if (x1 < env.w) {
+    const g = ctx.createLinearGradient(x1, 0, env.w, 0);
+    g.addColorStop(0, withAlpha(style.color, alpha));
+    g.addColorStop(1, withAlpha(style.color, 0));
+    ctx.fillStyle = g;
+    ctx.fillRect(x1, y0, env.w - x1, h);
+  }
+
+  // The edges fade on the same schedule as the fill.
+  const span = env.w - x0;
+  ctx.save();
+  if (span > 1) {
+    const eg = ctx.createLinearGradient(x0, 0, env.w, 0);
+    const hold = Math.max(0, Math.min(1, (x1 - x0) / span));
+    eg.addColorStop(0, style.color);
+    eg.addColorStop(hold, style.color);
+    eg.addColorStop(1, withAlpha(style.color, 0.12));
+    ctx.strokeStyle = eg;
+  } else {
+    ctx.strokeStyle = style.color;
+  }
+  ctx.lineWidth = Math.min(style.width || 1.5, 1.25);
+  ctx.setLineDash(dash || []);
+  ctx.beginPath();
+  ctx.moveTo(x0, y0); ctx.lineTo(env.w, y0);
+  ctx.moveTo(x0, y1); ctx.lineTo(env.w, y1);
+  ctx.stroke();
+  ctx.restore();
+  ctx.setLineDash([]);
+}
+
+// zoneTagY keeps the name out of the way: inside the top edge when the band is
+// tall enough to hold it, just above it when the gap is a thin one.
+const zoneTagY = (y0, y1) => (y1 - y0 >= 20 ? y0 + 8 : y0 - 7);
 
 function withAlpha(hex, a) {
   const c = hex.replace("#", "");
@@ -191,14 +274,16 @@ export const TOOLS = {
   trend: t("Trend çizgisi", "Çizgiler", 2, I.trend, (c, p, s) => segment(c, p[0], p[1], s), { shortcut: "T" }),
   ray: t("Işın", "Çizgiler", 2, I.ray, (c, p, s) => segment(c, p[0], p[1], s, { right: true })),
   extended: t("Sonsuz çizgi", "Çizgiler", 2, I.ext, (c, p, s) => segment(c, p[0], p[1], s, { left: true, right: true })),
+  // The price rides above its line rather than across it, so the level itself
+  // stays unbroken and the candles under it stay visible.
   horizontal: t("Yatay çizgi", "Çizgiler", 1, I.hline, (c, p, s, e) => {
     hline(c, p[0].y, s, e);
-    label(c, e.w - 2, p[0].y, e.fmt(e.priceAt(p[0].y)), s, e, "right");
+    label(c, e.w - 2, p[0].y - 10, e.fmt(e.priceAt(p[0].y)), s, e, "right");
   }, { shortcut: "H" }),
   horizontalRay: t("Yatay ışın", "Çizgiler", 1, I.hray, (c, p, s, e) => {
     stroke(c, s);
     c.beginPath(); c.moveTo(p[0].x, p[0].y); c.lineTo(e.w, p[0].y); c.stroke();
-    label(c, e.w - 2, p[0].y, e.fmt(e.priceAt(p[0].y)), s, e, "right");
+    label(c, e.w - 2, p[0].y - 10, e.fmt(e.priceAt(p[0].y)), s, e, "right");
   }),
   vertical: t("Dikey çizgi", "Çizgiler", 1, I.vline, (c, p, s, e) => vline(c, p[0].x, s, e), { shortcut: "V" }),
   crossLine: t("Artı çizgi", "Çizgiler", 1, I.cross, (c, p, s, e) => { hline(c, p[0].y, s, e); vline(c, p[0].x, s, e); }),
@@ -208,7 +293,7 @@ export const TOOLS = {
     const d = e.priceAt(p[1].y) - e.priceAt(p[0].y);
     const pc = e.priceAt(p[0].y) ? (d / e.priceAt(p[0].y)) * 100 : 0;
     const bars = Math.abs(e.barsBetween(p[0].x, p[1].x));
-    label(c, (p[0].x + p[1].x) / 2, (p[0].y + p[1].y) / 2, `${e.fmt(d)} (${pc.toFixed(2)}%) · ${bars} bar`, s, e, "center");
+    label(c, (p[0].x + p[1].x) / 2, (p[0].y + p[1].y) / 2 - 11, `${e.fmt(d)} (${pc.toFixed(2)}%) · ${bars} bar`, s, e, "center");
   }),
 
   /* ── channels ── */
@@ -390,7 +475,7 @@ export const TOOLS = {
     const a = { x: Math.min(p[0].x, p[1].x), y: p[0].y }, b = { x: Math.max(p[0].x, p[1].x), y: p[1].y };
     box(c, a, b, { ...s, fill: 0.08 });
     const d = e.priceAt(p[1].y) - e.priceAt(p[0].y);
-    label(c, (a.x + b.x) / 2, (a.y + b.y) / 2, `${e.fmt(d)}  ${(d / (e.priceAt(p[0].y) || 1) * 100).toFixed(2)}%`, s, e, "center");
+    label(c, (a.x + b.x) / 2, Math.min(a.y, b.y) - 10, `${e.fmt(d)}  ${(d / (e.priceAt(p[0].y) || 1) * 100).toFixed(2)}%`, s, e, "center");
   }),
   dateRange: t("Tarih aralığı", "Ölçüm", 2, I.range, (c, p, s, e) => {
     const a = { x: p[0].x, y: 8 }, b = { x: p[1].x, y: e.h - 8 };
@@ -400,7 +485,7 @@ export const TOOLS = {
   dataRange: t("Tarih + fiyat", "Ölçüm", 2, I.range, (c, p, s, e) => {
     box(c, p[0], p[1], { ...s, fill: 0.08 });
     const d = e.priceAt(p[1].y) - e.priceAt(p[0].y);
-    label(c, (p[0].x + p[1].x) / 2, (p[0].y + p[1].y) / 2,
+    label(c, (p[0].x + p[1].x) / 2, Math.min(p[0].y, p[1].y) - 10,
       `${e.fmt(d)} · ${Math.abs(e.barsBetween(p[0].x, p[1].x))} bar`, s, e, "center");
   }),
 
@@ -436,41 +521,43 @@ export const TOOLS = {
 
   /* ── ICT / smart money ── */
   fvg: t("FVG (adil değer boşluğu)", "ICT / SMC", 2, I.fvg, (c, p, s, e) => {
-    const a = { x: Math.min(p[0].x, p[1].x), y: p[0].y };
-    const b = { x: e.w, y: p[1].y };
-    box(c, a, b, { ...s, fill: s.fill ?? 0.16 }, { dash: [] });
-    label(c, a.x + 3, (a.y + b.y) / 2, "FVG", s, e);
+    zone(c, p[0], p[1], { ...s, fill: s.fill ?? 0.1 }, e);
+    const y0 = Math.min(p[0].y, p[1].y), y1 = Math.max(p[0].y, p[1].y);
+    tag(c, Math.min(p[0].x, p[1].x) + 4, zoneTagY(y0, y1), "FVG", s, e);
   }),
   orderBlock: t("Order block", "ICT / SMC", 2, I.ob, (c, p, s, e) => {
-    const a = { x: Math.min(p[0].x, p[1].x), y: p[0].y };
-    const b = { x: e.w, y: p[1].y };
-    box(c, a, b, { ...s, fill: s.fill ?? 0.18 });
-    label(c, a.x + 3, a.y + 8, "OB", s, e);
+    zone(c, p[0], p[1], { ...s, fill: s.fill ?? 0.11 }, e);
+    const y0 = Math.min(p[0].y, p[1].y), y1 = Math.max(p[0].y, p[1].y);
+    tag(c, Math.min(p[0].x, p[1].x) + 4, zoneTagY(y0, y1), "OB", s, e);
   }),
   breaker: t("Breaker block", "ICT / SMC", 2, I.ob, (c, p, s, e) => {
-    const a = { x: Math.min(p[0].x, p[1].x), y: p[0].y };
-    const b = { x: e.w, y: p[1].y };
-    box(c, a, b, { ...s, fill: s.fill ?? 0.14 }, { dash: [5, 3] });
-    label(c, a.x + 3, a.y + 8, "BRK", s, e);
+    zone(c, p[0], p[1], { ...s, fill: s.fill ?? 0.09 }, e, { dash: [5, 3] });
+    const y0 = Math.min(p[0].y, p[1].y), y1 = Math.max(p[0].y, p[1].y);
+    tag(c, Math.min(p[0].x, p[1].x) + 4, zoneTagY(y0, y1), "BRK", s, e);
   }),
   liquidity: t("Likidite (BSL/SSL)", "ICT / SMC", 1, I.liquidity, (c, p, s, e) => {
-    stroke(c, s, [6, 3]);
+    stroke(c, { ...s, width: Math.min(s.width || 1.5, 1.25) }, [5, 4]);
     c.beginPath(); c.moveTo(p[0].x, p[0].y); c.lineTo(e.w, p[0].y); c.stroke();
     c.setLineDash([]);
-    label(c, e.w - 2, p[0].y, `≡ ${e.fmt(e.priceAt(p[0].y))}`, s, e, "right");
+    tag(c, e.w - 3, p[0].y - 8, `≡ ${e.fmt(e.priceAt(p[0].y))}`, s, e, "right");
   }),
   equalLevels: t("Eşit tepe/dip", "ICT / SMC", 2, I.liquidity, (c, p, s, e) => {
     const y = (p[0].y + p[1].y) / 2;
-    stroke(c, s, [2, 2]);
+    stroke(c, { ...s, width: Math.min(s.width || 1.5, 1.25) }, [2, 3]);
     c.beginPath(); c.moveTo(p[0].x, y); c.lineTo(e.w, y); c.stroke();
     c.setLineDash([]);
-    for (const q of p) { c.fillStyle = s.color; c.beginPath(); c.arc(q.x, q.y, 3, 0, Math.PI * 2); c.fill(); }
-    label(c, e.w - 2, y, "EQ", s, e, "right");
+    for (const q of p) {
+      c.fillStyle = withAlpha(s.color, 0.9);
+      c.beginPath(); c.arc(q.x, q.y, 2.5, 0, Math.PI * 2); c.fill();
+    }
+    tag(c, e.w - 3, y - 8, "EQ", s, e, "right");
   }),
   marketStructure: t("Yapı kırılımı (BOS/CHoCH)", "ICT / SMC", 2, I.trend, (c, p, s, e) => {
     segment(c, { x: p[0].x, y: p[0].y }, { x: p[1].x, y: p[0].y }, s, { dash: [5, 3] });
-    arrowHead(c, { x: p[0].x, y: p[0].y }, { x: p[1].x, y: p[0].y }, s, 7);
-    label(c, p[1].x + 4, p[0].y, p[1].y < p[0].y ? "BOS ↑" : "BOS ↓", s, e);
+    arrowHead(c, { x: p[0].x, y: p[0].y }, { x: p[1].x, y: p[0].y }, s, 6);
+    // Above the level rather than across it: the break line is the statement,
+    // the letters only name it.
+    tag(c, p[1].x + 5, p[0].y - 8, p[1].y < p[0].y ? "BOS ↑" : "BOS ↓", s, e);
   }),
 
   /* ── annotations ── */
