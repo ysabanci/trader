@@ -126,49 +126,46 @@ function tag(ctx, x, y, text, style, env, align = "left") {
   if (spaced) ctx.letterSpacing = "0px"; // never leak into the next drawing
 }
 
-// zone paints a supply/demand style area: solid where it was drawn, then
-// carried forward because that is how the level is read — but fading, not
-// ending in a hard edge. The flat slab running to the right of the pane was
-// what made these sit on top of the chart instead of in it.
+// zone paints a supply/demand style area. Only the stretch that was actually
+// drawn is filled; past it the two price boundaries carry on as bare lines.
 //
-// Only the two price boundaries are stroked. A full rectangle outline gives a
-// zone four edges of which two mean nothing, and reads as a button.
+// That split is the whole point. The zone has to run forward — the level stays
+// live until price comes back to it — but a fill that runs with it is paint
+// laid over candles, and fading that fill out only turns it into a smudge.
+// Two crisp lines say exactly the same thing at full contrast and hide nothing.
+//
+// Verticals are left off: the fill's own edges already mark where the zone
+// starts and stops, and a closed rectangle reads as a button.
 function zone(ctx, a, b, style, env, { dash } = {}) {
   const x0 = Math.min(a.x, b.x), x1 = Math.max(a.x, b.x);
   const y0 = Math.min(a.y, b.y), y1 = Math.max(a.y, b.y);
-  const alpha = style.fill ?? 0.1;
   const h = Math.max(1, y1 - y0);
+  const w = Math.max(1, x1 - x0);
 
-  ctx.fillStyle = withAlpha(style.color, alpha);
-  ctx.fillRect(x0, y0, Math.max(1, x1 - x0), h);
+  ctx.fillStyle = withAlpha(style.color, style.fill ?? 0.1);
+  ctx.fillRect(x0, y0, w, h);
 
-  if (x1 < env.w) {
-    const g = ctx.createLinearGradient(x1, 0, env.w, 0);
-    g.addColorStop(0, withAlpha(style.color, alpha));
-    g.addColorStop(1, withAlpha(style.color, 0));
-    ctx.fillStyle = g;
-    ctx.fillRect(x1, y0, env.w - x1, h);
-  }
-
-  // The edges fade on the same schedule as the fill.
-  const span = env.w - x0;
+  const width = Math.min(style.width || 1.5, 1.25);
   ctx.save();
-  if (span > 1) {
-    const eg = ctx.createLinearGradient(x0, 0, env.w, 0);
-    const hold = Math.max(0, Math.min(1, (x1 - x0) / span));
-    eg.addColorStop(0, style.color);
-    eg.addColorStop(hold, style.color);
-    eg.addColorStop(1, withAlpha(style.color, 0.12));
-    ctx.strokeStyle = eg;
-  } else {
-    ctx.strokeStyle = style.color;
-  }
-  ctx.lineWidth = Math.min(style.width || 1.5, 1.25);
+  ctx.strokeStyle = style.color;
+  ctx.lineWidth = width;
   ctx.setLineDash(dash || []);
   ctx.beginPath();
-  ctx.moveTo(x0, y0); ctx.lineTo(env.w, y0);
-  ctx.moveTo(x0, y1); ctx.lineTo(env.w, y1);
+  ctx.moveTo(x0, y0); ctx.lineTo(x1, y0);
+  ctx.moveTo(x0, y1); ctx.lineTo(x1, y1);
   ctx.stroke();
+
+  // The projection: dashed so it reads as "still open" rather than as part of
+  // the drawing, but at nearly full strength so it stays legible.
+  if (x1 < env.w) {
+    ctx.strokeStyle = withAlpha(style.color, 0.8);
+    ctx.lineWidth = Math.min(width, 1);
+    ctx.setLineDash([4, 4]);
+    ctx.beginPath();
+    ctx.moveTo(x1, y0); ctx.lineTo(env.w, y0);
+    ctx.moveTo(x1, y1); ctx.lineTo(env.w, y1);
+    ctx.stroke();
+  }
   ctx.restore();
   ctx.setLineDash([]);
 }
