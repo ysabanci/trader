@@ -344,6 +344,31 @@ export class DrawingLayer {
     return -1;
   }
 
+  // edgeOf reports which side of a box the pointer is over, as the axis that
+  // side is allowed to move on and the anchor that owns it.
+  //
+  // Dragging a corner moves both axes at once, which is the wrong instrument
+  // when the intent is "leave the levels alone, just start it earlier" — or the
+  // reverse. A side answers exactly one of those questions, so it is
+  // constrained to one axis. Corners are checked first and keep their freedom.
+  edgeOf(item, x, y) {
+    if (!isBox(item.tool) || item.points.length < 2) return null;
+    const [a, b] = item.points.map((p) => this.toXY(p));
+    if (!isFinite(a.x) || !isFinite(b.x)) return null;
+    const x0 = Math.min(a.x, b.x), x1 = Math.max(a.x, b.x);
+    const y0 = Math.min(a.y, b.y), y1 = Math.max(a.y, b.y);
+    const spanX = x >= x0 - HIT && x <= x1 + HIT;
+    const spanY = y >= y0 - HIT && y <= y1 + HIT;
+    // Which anchor sits on the top edge, and which on the left.
+    const top = a.y <= b.y ? 0 : 1;
+    const left = a.x <= b.x ? 0 : 1;
+    if (spanX && Math.abs(y - y0) <= HIT) return { axis: "price", index: top };
+    if (spanX && Math.abs(y - y1) <= HIT) return { axis: "price", index: 1 - top };
+    if (spanY && Math.abs(x - x0) <= HIT) return { axis: "time", index: left };
+    if (spanY && Math.abs(x - x1) <= HIT) return { axis: "time", index: 1 - left };
+    return null;
+  }
+
   hitItem(x, y) {
     // Hidden or locked objects are not grabbable: the point of both switches is
     // that a click goes to the chart instead.
@@ -428,6 +453,8 @@ export class DrawingLayer {
       this.drag = {
         item,
         handle,
+        // Only consulted when the grab missed a corner.
+        edge: handle >= 0 ? null : this.edgeOf(item, x, y),
         start: { x, y },
         before: item.points.map((p) => ({ ...p })),
         moved: false,
@@ -453,6 +480,16 @@ export class DrawingLayer {
         const item = this.drag.item;
         if (this.drag.handle >= 0) {
           item.points[this.drag.handle] = this.snap(this.toPoint(x, y));
+        } else if (this.drag.edge) {
+          // One axis follows the cursor, the other keeps the value it was
+          // drawn with — rebuilt from `before` each time so a slow drag cannot
+          // accumulate rounding.
+          const { axis, index } = this.drag.edge;
+          const at = this.snap(this.toPoint(x, y));
+          item.points = this.drag.before.map((p, i) => {
+            if (i !== index) return { ...p };
+            return axis === "price" ? { ...p, price: at.price } : { ...p, time: at.time };
+          });
         } else {
           // Move the whole object by the delta in logical/price space, so it
           // keeps its shape rather than being re-fitted to the cursor.
@@ -472,9 +509,19 @@ export class DrawingLayer {
         return;
       }
 
-      // Hovering a drawing hints that it is grabbable.
+      // Hovering a drawing hints that it is grabbable, and on a box which way
+      // that side will go — so the constraint is visible before the drag.
       const over = this.hitItem(x, y);
-      this.stage.style.cursor = over ? "move" : "";
+      if (!over) {
+        this.stage.style.cursor = "";
+      } else if (this.hitHandle(over, x, y) >= 0) {
+        this.stage.style.cursor = "move";
+      } else {
+        const edge = this.edgeOf(over, x, y);
+        this.stage.style.cursor = edge
+          ? (edge.axis === "price" ? "ns-resize" : "ew-resize")
+          : "move";
+      }
     }, true);
 
     const finish = (ev) => {
