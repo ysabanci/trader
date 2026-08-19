@@ -619,9 +619,21 @@ const CLASSES = [
 
 let watchClass = localStorage.getItem("watch-class") || "all";
 
+// Which rows have their detail panel open. Kept for the session only: it is a
+// glance, not a setting worth restoring.
+const expanded = new Set();
+let editingWatch = false;
+
 function renderWatchTabs() {
   const host = $("#watch-tabs");
   if (!host) return;
+  // Editing lists every symbol whatever the class, and shows no prices, so a
+  // highlighted filter tab and a price header would both be claiming something
+  // that is not on screen.
+  host.hidden = editingWatch;
+  const cols = $("#watch-cols");
+  if (cols) cols.hidden = editingWatch;
+  if (editingWatch) return;
   host.replaceChildren(...CLASSES.map((c) => {
     const n = c.key === "all"
       ? state.watch.length
@@ -644,6 +656,8 @@ function renderWatchlist() {
   if (!host) return;
   renderWatchTabs();
   host.replaceChildren();
+  if (editingWatch) return renderWatchEditor(host);
+
   const cls = CLASSES.find((c) => c.key === watchClass) || CLASSES[0];
   const shown = state.watch.filter((w) => cls.test(w.symbol));
   const favs = shown.filter((w) => w.favorite);
@@ -652,7 +666,10 @@ function renderWatchlist() {
   const section = (title, rows) => {
     if (!rows.length) return;
     if (title) host.append(el("div", { class: "watch-group", text: title }));
-    for (const w of rows) host.append(watchRow(w));
+    for (const w of rows) {
+      host.append(watchRow(w));
+      if (expanded.has(w.symbol)) host.append(watchDetail(w));
+    }
   };
   section(favs.length ? "Favoriler" : null, favs);
   section(favs.length ? "Diğerleri" : null, rest);
@@ -666,6 +683,93 @@ function renderWatchlist() {
   $("#watch-foot").textContent = shown.length === state.watch.length
     ? `${state.watch.length} enstrüman`
     : `${shown.length} / ${state.watch.length} enstrüman`;
+}
+
+/* ── watchlist editing ──────────────────────────────────────────────── */
+
+// renderWatchEditor lists every symbol flat, in stored order, ignoring the
+// class tabs and the favourites grouping. Dragging has to mean one
+// unambiguous thing, and it cannot while a filter hides rows and favourites
+// float above the order actually being saved.
+function renderWatchEditor(host) {
+  if (!state.watch.length) {
+    host.append(el("p", { class: "empty", text: "İzleme listesi boş. + ile sembol ekle." }));
+    $("#watch-foot").textContent = "0 enstrüman";
+    return;
+  }
+  host.append(el("p", { class: "watch-hint", text: "Sürükleyerek sırala, − ile çıkar. Tüm liste gösteriliyor." }));
+  state.watch.forEach((w, i) => host.append(watchEditRow(w, i)));
+  $("#watch-foot").textContent = `${state.watch.length} enstrüman · düzenleniyor`;
+}
+
+let dragFrom = null;
+
+const clearDropMarks = () => {
+  for (const n of $$(".watch-edit-row")) n.classList.remove("drop-above", "drop-below");
+};
+
+function watchEditRow(w, index) {
+  const row = el("div", {
+    class: "watch-edit-row",
+    draggable: "true",
+    "data-index": String(index),
+    ondragstart: (ev) => {
+      dragFrom = index;
+      ev.dataTransfer.effectAllowed = "move";
+      // Firefox refuses to begin a drag unless the transfer carries something.
+      ev.dataTransfer.setData("text/plain", w.symbol);
+      row.classList.add("dragging");
+    },
+    ondragend: () => {
+      dragFrom = null;
+      row.classList.remove("dragging");
+      clearDropMarks();
+    },
+    ondragover: (ev) => {
+      if (dragFrom === null || dragFrom === index) return;
+      ev.preventDefault(); // without this the drop event never fires
+      ev.dataTransfer.dropEffect = "move";
+      clearDropMarks();
+      row.classList.add(index < dragFrom ? "drop-above" : "drop-below");
+    },
+    ondrop: guard(async (ev) => {
+      ev.preventDefault();
+      clearDropMarks();
+      const from = dragFrom;
+      dragFrom = null;
+      if (from === null || from === index) return;
+      const next = state.watch.slice();
+      const [moved] = next.splice(from, 1);
+      next.splice(index, 0, moved);
+      // Moved on screen first so the drag feels immediate, then saved. If the
+      // save fails the list is pulled back from the server, because a sidebar
+      // showing an order that was never stored is worse than no reorder at all.
+      state.watch = next;
+      renderWatchlist();
+      try {
+        await post("/api/watchlist/order", { symbols: next.map((x) => x.symbol) });
+      } catch (err) {
+        await loadWatchlist();
+        throw err;
+      }
+    }),
+  }, [
+    el("span", { class: "grip", "aria-hidden": "true", text: "⠿" }),
+    el("span", { class: "tick", text: ticker(w.symbol), title: w.symbol }),
+    el("span", { class: "venue", text: venue(w.symbol) === "binance" ? "BIN" : "FX" }),
+    el("button", {
+      class: "rm",
+      title: `${ticker(w.symbol)} sembolünü listeden çıkar`,
+      text: "−",
+      onclick: guard(async () => {
+        await del(`/api/watchlist?symbol=${encodeURIComponent(w.symbol)}`);
+        state.watch = state.watch.filter((x) => x.symbol !== w.symbol);
+        expanded.delete(w.symbol);
+        renderWatchlist();
+      }),
+    }),
+  ]);
+  return row;
 }
 
 function watchRow(w) {
@@ -696,25 +800,84 @@ function watchRow(w) {
     el("span", { class: "last", text: q ? price(q.price) : "—" }),
     el("span", { class: "chg " + (q ? signClass(q.changePct) : ""), text: q ? pct(q.changePct) : "—" }),
     el("button", {
-      class: "del", title: "Listeden çıkar", text: "✕",
-      onclick: guard(async (ev) => {
+      class: "exp" + (expanded.has(w.symbol) ? " on" : ""),
+      title: expanded.has(w.symbol) ? "Ayrıntıyı kapat" : "Ayrıntıyı aç",
+      "aria-expanded": String(expanded.has(w.symbol)),
+      text: expanded.has(w.symbol) ? "▾" : "▸",
+      onclick: (ev) => {
         ev.stopPropagation();
-        await del(`/api/watchlist?symbol=${encodeURIComponent(w.symbol)}`);
-        state.watch = state.watch.filter((x) => x.symbol !== w.symbol);
+        if (expanded.has(w.symbol)) expanded.delete(w.symbol);
+        else expanded.add(w.symbol);
         renderWatchlist();
-      }),
+      },
     }),
   ]);
-  row.title = q
-    ? `${w.symbol}\nAçılış ${price(q.open)}  Yüksek ${price(q.high)}  Düşük ${price(q.low)}\nHacim ${compact(q.volume)}` +
-      (q.bid ? `\nAlış ${price(q.bid)}  Satış ${price(q.ask)}  Makas ${price(q.spread)}` : "")
-    : w.symbol;
+  row.title = w.symbol;
   return row;
+}
+
+// watchDetail is the panel the chevron opens. Everything in it comes from the
+// quote already held for the row, so opening one costs no request; the figures
+// were previously buried in a hover tooltip, which is unreadable on a touch
+// screen and impossible to compare between two symbols at once.
+function watchDetail(w) {
+  const box = el("div", { class: "watch-detail", "data-detail": w.symbol });
+  fillWatchDetail(box, w.symbol);
+  return box;
+}
+
+function fillWatchDetail(box, symbol) {
+  const q = quotes.get(symbol);
+  if (!q) {
+    box.replaceChildren(el("div", { class: "wd-empty", text: "Fiyat bekleniyor…" }));
+    return;
+  }
+  const rows = [];
+  const pair = (label, value, cls) => rows.push(
+    el("div", { class: "wd-cell" }, [
+      el("span", { class: "wd-k", text: label }),
+      el("span", { class: "wd-v" + (cls ? " " + cls : ""), text: value }),
+    ]));
+
+  // The day's range as a bar: where the last price sits between the low and
+  // the high says more at a glance than the two numbers on their own.
+  if (q.high > q.low) {
+    const posPct = Math.max(0, Math.min(100, ((q.price - q.low) / (q.high - q.low)) * 100));
+    box.replaceChildren();
+    box.append(
+      el("div", { class: "wd-range" }, [
+        el("span", { class: "wd-lo", text: price(q.low) }),
+        el("span", { class: "wd-track" }, [
+          el("span", { class: "wd-dot", style: `left:${posPct}%` }),
+        ]),
+        el("span", { class: "wd-hi", text: price(q.high) }),
+      ]),
+      el("div", { class: "wd-range-label", text: `Gün aralığı — dipten %${posPct.toFixed(0)} yukarıda` }),
+    );
+  } else {
+    box.replaceChildren();
+  }
+
+  if (q.open) pair("Açılış", price(q.open));
+  if (q.prevClose) pair("Önc. kapanış", price(q.prevClose));
+  if (q.change) pair("Değişim", price(q.change), signClass(q.changePct));
+  if (q.bid) pair("Alış", price(q.bid));
+  if (q.ask) pair("Satış", price(q.ask));
+  if (q.spread) pair("Makas", price(q.spread));
+  if (q.volume) pair("Hacim", compact(q.volume));
+  if (q.quoteVolume) pair("Hacim (kotasyon)", compact(q.quoteVolume));
+
+  if (rows.length) box.append(el("div", { class: "wd-grid" }, rows));
+  box.append(el("div", { class: "wd-foot", text: `${symbol} · ${hhmm(q.time)}` }));
 }
 
 // updateWatchRow repaints one row in place and flashes it, so a moving price is
 // noticed without redrawing the whole list on every tick.
 function updateWatchRow(q) {
+  // An open detail panel is showing the same quote, so it moves with the row.
+  const box = $(`.watch-detail[data-detail="${CSS.escape(q.symbol)}"]`);
+  if (box) fillWatchDetail(box, q.symbol);
+
   const row = $(`.watch-row[data-symbol="${CSS.escape(q.symbol)}"]`);
   if (!row) return;
   row.classList.remove("stale"); // an arriving quote is by definition fresh
@@ -1367,6 +1530,14 @@ function bindSymbolSearch() {
     if (form.hidden) return close();
     input.focus();
     search("");
+  });
+
+  const editBtn = $("#watch-edit-btn");
+  editBtn?.addEventListener("click", () => {
+    editingWatch = !editingWatch;
+    editBtn.classList.toggle("on", editingWatch);
+    editBtn.textContent = editingWatch ? "Bitti" : "Düzenle";
+    renderWatchlist();
   });
 
   input.addEventListener("input", () => {

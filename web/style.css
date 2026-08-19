@@ -59,6 +59,12 @@
 
 * { box-sizing: border-box; }
 
+/* The browser hides [hidden] with a user-agent rule, and any author `display`
+   at all outranks it whatever the specificity — so a flex or grid container
+   stays on screen after JS sets .hidden = true. Several panels here are exactly
+   that, so state the rule once with the weight to hold. */
+[hidden] { display: none !important; }
+
 html, body { height: 100%; }
 
 body {
@@ -150,7 +156,10 @@ input::placeholder, textarea::placeholder { color: var(--text-muted); }
   padding: 8px 10px; font-size: 11px; font-weight: 600;
   text-transform: uppercase; letter-spacing: .08em; color: var(--text-muted);
   border-bottom: 1px solid var(--border); position: sticky; top: 0; background: var(--surface-1);
+  display: flex; align-items: center; gap: 6px;
 }
+/* Buttons in a sidebar heading sit together on the right, whatever their count. */
+.side-head > button:first-of-type { margin-left: auto; }
 .side-body { padding: 10px; display: flex; flex-direction: column; gap: 8px; }
 .source-list { display: flex; flex-direction: column; padding: 4px 0; }
 .source-tier {
@@ -251,7 +260,7 @@ input::placeholder, textarea::placeholder { color: var(--text-muted); }
 .watch-add { display: flex; gap: 6px; padding: 8px; border-bottom: 1px solid var(--border); }
 .watch-add input { flex: 1; }
 .watch-cols {
-  display: grid; grid-template-columns: 1fr 78px 62px; gap: 6px;
+  display: grid; grid-template-columns: 1fr 74px 58px 16px; gap: 6px;
   padding: 5px 10px; font-size: 10px; text-transform: uppercase; letter-spacing: .06em;
   color: var(--text-muted); border-bottom: 1px solid var(--border);
 }
@@ -259,7 +268,7 @@ input::placeholder, textarea::placeholder { color: var(--text-muted); }
 .watch-list { overflow: auto; flex: 1; }
 
 .watch-row {
-  display: grid; grid-template-columns: 1fr 78px 62px; gap: 6px; align-items: center;
+  display: grid; grid-template-columns: 1fr 74px 58px 16px; gap: 6px; align-items: center;
   padding: 6px 10px; cursor: pointer; border-bottom: 1px solid #ffffff08;
   position: relative;
 }
@@ -285,9 +294,65 @@ input::placeholder, textarea::placeholder { color: var(--text-muted); }
 @media (prefers-reduced-motion: reduce) {
   .watch-row.flash-up, .watch-row.flash-down { animation: none; }
 }
-.watch-row .del { position: absolute; right: 2px; opacity: 0; background: none; border: 0; color: var(--text-muted); cursor: pointer; }
-.watch-row:hover .del { opacity: .7; }
-.watch-row .del:hover { opacity: 1; color: var(--down); }
+.watch-row .exp {
+  background: none; border: 0; padding: 0; cursor: pointer; font-size: 10px;
+  color: var(--text-muted); line-height: 1; opacity: .55;
+}
+.watch-row:hover .exp, .watch-row .exp.on { opacity: 1; color: var(--text-2); }
+
+/* detail panel */
+.watch-detail {
+  padding: 8px 10px 10px; background: var(--surface-2);
+  border-bottom: 1px solid var(--border); font-size: 11px;
+}
+.wd-empty { color: var(--text-muted); }
+.wd-range { display: grid; grid-template-columns: auto 1fr auto; gap: 6px; align-items: center; }
+.wd-range .wd-lo, .wd-range .wd-hi {
+  font-family: var(--mono); font-variant-numeric: tabular-nums;
+  font-size: 10px; color: var(--text-muted);
+}
+.wd-track {
+  position: relative; height: 3px; border-radius: 2px;
+  background: linear-gradient(90deg, var(--down), var(--text-muted), var(--up)); opacity: .55;
+}
+.wd-dot {
+  position: absolute; top: 50%; width: 7px; height: 7px; border-radius: 50%;
+  background: var(--text); border: 1px solid var(--surface-1);
+  transform: translate(-50%, -50%);
+}
+.wd-range-label { margin-top: 4px; font-size: 10px; color: var(--text-muted); }
+.wd-grid {
+  margin-top: 8px; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 3px 10px;
+}
+.wd-cell { display: flex; justify-content: space-between; gap: 6px; min-width: 0; }
+.wd-k { color: var(--text-muted); white-space: nowrap; }
+.wd-v { font-family: var(--mono); font-variant-numeric: tabular-nums; }
+.wd-foot {
+  margin-top: 8px; font-size: 10px; color: var(--text-muted);
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+
+/* edit mode */
+.watch-hint { padding: 8px 10px; font-size: 11px; color: var(--text-muted); }
+.watch-edit-row {
+  display: grid; grid-template-columns: auto 1fr auto auto; gap: 8px; align-items: center;
+  padding: 7px 10px; border-bottom: 1px solid #ffffff08; cursor: grab;
+  background: var(--surface-1);
+}
+:root[data-theme="light"] .watch-edit-row { border-bottom-color: #00000008; }
+.watch-edit-row .grip { color: var(--text-muted); cursor: grab; line-height: 1; }
+.watch-edit-row .tick { font-weight: 550; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.watch-edit-row .venue { font-size: 10px; color: var(--text-muted); }
+.watch-edit-row .rm {
+  background: none; border: 1px solid var(--border); border-radius: 3px;
+  color: var(--text-muted); cursor: pointer; width: 20px; height: 20px; line-height: 1;
+}
+.watch-edit-row .rm:hover { color: var(--down); border-color: var(--down); }
+.watch-edit-row.dragging { opacity: .4; cursor: grabbing; }
+.watch-edit-row.drop-above { box-shadow: inset 0 2px 0 var(--accent); }
+.watch-edit-row.drop-below { box-shadow: inset 0 -2px 0 var(--accent); }
+
 .watch-foot { padding: 6px 10px; border-top: 1px solid var(--border); font-size: 11px; color: var(--text-muted); }
 .watch-group {
   padding: 4px 10px; font-size: 10px; text-transform: uppercase; letter-spacing: .07em;
