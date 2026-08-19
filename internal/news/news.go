@@ -47,7 +47,15 @@ type Source struct {
 	Category string `json:"category"` // "kripto", "forex", "makro", "emtia"
 	Tier     string `json:"tier"`
 	Enabled  bool   `json:"enabled"`
+	// Kind selects how the URL's response body is read. Empty (the zero value)
+	// means RSS/Atom, the format every built-in source but Telegram uses.
+	Kind string `json:"kind,omitempty"`
 }
+
+// KindTelegram marks a Source whose URL is a public Telegram channel's web
+// preview (t.me/s/<channel>) rather than a feed. That page has no API key, but
+// it is server-rendered HTML, not XML, so it needs its own parser.
+const KindTelegram = "telegram"
 
 // DefaultSources are public, key-free feeds covering the markets this terminal
 // watches. They are a starting point, not a fixed list: the panel can turn any
@@ -84,6 +92,7 @@ func DefaultSources() []Source {
 		{Name: "Decrypt", URL: "https://decrypt.co/feed", Category: "kripto", Tier: TierCrypto, Enabled: true},
 		{Name: "CryptoSlate", URL: "https://cryptoslate.com/feed/", Category: "kripto", Tier: TierCrypto, Enabled: true},
 		{Name: "Bitcoin Magazine", URL: "https://bitcoinmagazine.com/feed", Category: "kripto", Tier: TierCrypto, Enabled: true},
+		{Name: "Bazzi Crypto Topluluğu", URL: "https://t.me/s/bazzicryptotoplulugu", Category: "kripto", Tier: TierCrypto, Kind: KindTelegram, Enabled: true},
 	}
 }
 
@@ -221,6 +230,9 @@ func (c *Collector) fetch(ctx context.Context, s Source) ([]store.NewsItem, erro
 	if err != nil {
 		return nil, err
 	}
+	if s.Kind == KindTelegram {
+		return parseTelegram(body, s.Name)
+	}
 	return parse(body, s.Name)
 }
 
@@ -292,6 +304,50 @@ func parse(body []byte, source string) ([]store.NewsItem, error) {
 			URL:       url,
 			Summary:   truncate(summary, 400),
 			Symbols:   detectSymbols(title + " " + summary),
+			Published: published.UTC(),
+		})
+	}
+	sort.Slice(out, func(a, b int) bool { return out[a].Published.After(out[b].Published) })
+	return out, nil
+}
+
+/* ── Telegram channel preview parsing ──────────────────────────────────── */
+
+// The public preview at t.me/s/<channel> is server-rendered HTML, one
+// tgme_widget_message_wrap block per post. Each block holds the message text
+// in one div and its permalink/timestamp in a fixed spot in the footer; there
+// is no JSON endpoint for a public channel that does not require a bot token,
+// so this reads the same markup a browser would.
+var (
+	tgTextRe = regexp.MustCompile(`(?s)tgme_widget_message_text[^"]*"[^>]*>(.*?)</div>`)
+	tgMetaRe = regexp.MustCompile(`(?s)tgme_widget_message_date"\s+href="([^"]+)"><time datetime="([^"]+)"`)
+)
+
+func parseTelegram(body []byte, source string) ([]store.NewsItem, error) {
+	chunks := strings.Split(string(body), "tgme_widget_message_wrap")
+	out := make([]store.NewsItem, 0, len(chunks))
+	for _, chunk := range chunks {
+		tm := tgTextRe.FindStringSubmatch(chunk)
+		mm := tgMetaRe.FindStringSubmatch(chunk)
+		if tm == nil || mm == nil {
+			continue // a media-only post has no text div; skip rather than guess a title
+		}
+		text := clean(tm[1])
+		if text == "" {
+			continue
+		}
+		url := mm[1]
+		published := parseTime(mm[2])
+		if published.IsZero() {
+			published = time.Now().UTC()
+		}
+		out = append(out, store.NewsItem{
+			ID:        id(source, url),
+			Source:    source,
+			Title:     truncate(text, 120),
+			URL:       url,
+			Summary:   truncate(text, 400),
+			Symbols:   detectSymbols(text),
 			Published: published.UTC(),
 		})
 	}

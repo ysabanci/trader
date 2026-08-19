@@ -154,3 +154,51 @@ func TestParseReadsRSSAndAtom(t *testing.T) {
 		t.Fatalf("HTML etiketleri temizlenmemiş: %q", it.Summary)
 	}
 }
+
+// TestParseTelegramReadsChannelPreview uses a trimmed excerpt of the real
+// markup t.me/s/<channel> serves (fetched and inspected by hand), including a
+// media-only post with no text div, which must be skipped rather than crash
+// the alignment between text and metadata.
+func TestParseTelegramReadsChannelPreview(t *testing.T) {
+	page := `<div class="tgme_widget_message_wrap js-widget_message_wrap"><div class="tgme_widget_message text_not_supported_wrap js-widget_message" data-post="x/1">
+<div class="tgme_widget_message_bubble">
+<div class="tgme_widget_message_text js-message_text" dir="auto"><i class="emoji"><b>🔥</b></i> ABD Borsaları açıldı       <br/>       <br/>Dow Jones: +0.26%<br/>S&amp;P 500: +0.28%<br/><br/>Bazzi Market News</div>
+<div class="tgme_widget_message_footer compact js-message_footer">
+  <div class="tgme_widget_message_info short js-message_info">
+    <span class="tgme_widget_message_views">82</span><span class="tgme_widget_message_meta"><a class="tgme_widget_message_date" href="https://t.me/bazzicryptotoplulugu/5274"><time datetime="2026-08-13T13:31:51+00:00" class="time">13:31</time></a></span>
+  </div>
+</div>
+</div></div></div><div class="tgme_widget_message_wrap js-widget_message_wrap"><div class="tgme_widget_message text_not_supported_wrap js-widget_message" data-post="x/2">
+<div class="tgme_widget_message_bubble">
+<div class="tgme_widget_message_footer compact js-message_footer">
+  <div class="tgme_widget_message_info short js-message_info">
+    <span class="tgme_widget_message_meta"><a class="tgme_widget_message_date" href="https://t.me/bazzicryptotoplulugu/5275"><time datetime="2026-08-13T13:40:00+00:00" class="time">13:40</time></a></span>
+  </div>
+</div>
+</div></div></div>`
+
+	items, err := parseTelegram([]byte(page), "Test Kanalı")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(items) != 1 {
+		t.Fatalf("medya-only gönderi atlanmalıydı, %d kayıt geldi", len(items))
+	}
+	it := items[0]
+	if it.URL != "https://t.me/bazzicryptotoplulugu/5274" {
+		t.Fatalf("link: %q", it.URL)
+	}
+	if !strings.Contains(it.Title, "ABD Borsaları açıldı") {
+		t.Fatalf("başlık: %q", it.Title)
+	}
+	if strings.Contains(it.Summary, "<") {
+		t.Fatalf("HTML etiketleri temizlenmemiş: %q", it.Summary)
+	}
+	if !strings.Contains(it.Summary, "Dow Jones: +0.26%") {
+		t.Fatalf("özet br/entity dönüşümünü kaybetmiş: %q", it.Summary)
+	}
+	wantTime := time.Date(2026, 8, 13, 13, 31, 51, 0, time.UTC)
+	if !it.Published.Equal(wantTime) {
+		t.Fatalf("tarih: %v, beklenen %v", it.Published, wantTime)
+	}
+}
