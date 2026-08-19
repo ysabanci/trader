@@ -104,41 +104,47 @@ type Collector struct {
 	store *store.Store
 	hc    *http.Client
 
-	mu      sync.RWMutex
-	sources []Source
+	// Feeds supplies what to poll. It reads the union of every account's
+	// enabled sources, so a feed two people follow is downloaded once and its
+	// headlines serve both. Replaced in tests.
+	Feeds func() ([]Source, error)
 
 	// OnNew is called after a poll that produced fresh headlines, so the panel
 	// can be told without waiting for its next refresh.
 	OnNew func(added int)
 }
 
-// New returns a collector over the default source list.
+// New returns a collector that polls whatever the accounts have configured.
 func New(st *store.Store) *Collector {
-	return &Collector{
-		store:   st,
-		hc:      &http.Client{Timeout: 20 * time.Second},
-		sources: DefaultSources(),
-	}
-}
-
-// Sources returns the configured feeds.
-func (c *Collector) Sources() []Source {
-	c.mu.RLock()
-	defer c.mu.RUnlock()
-	return append([]Source(nil), c.sources...)
-}
-
-// SetEnabled turns one feed on or off by name.
-func (c *Collector) SetEnabled(name string, on bool) error {
-	c.mu.Lock()
-	defer c.mu.Unlock()
-	for i := range c.sources {
-		if strings.EqualFold(c.sources[i].Name, name) {
-			c.sources[i].Enabled = on
-			return nil
+	c := &Collector{store: st, hc: &http.Client{Timeout: 20 * time.Second}}
+	c.Feeds = func() ([]Source, error) {
+		rows, err := st.AllEnabledNewsSources()
+		if err != nil {
+			return nil, err
 		}
+		out := make([]Source, 0, len(rows))
+		for _, r := range rows {
+			out = append(out, Source{
+				Name: r.Name, URL: r.URL, Category: r.Category,
+				Tier: r.Tier, Kind: r.Kind, Enabled: r.Enabled,
+			})
+		}
+		return out, nil
 	}
-	return fmt.Errorf("kaynak bulunamadı: %q", name)
+	return c
+}
+
+// SeedFor gives an account the starting feed list the first time it is seen.
+func (c *Collector) SeedFor(owner string) error {
+	defs := DefaultSources()
+	rows := make([]store.NewsSource, 0, len(defs))
+	for _, d := range defs {
+		rows = append(rows, store.NewsSource{
+			Name: d.Name, URL: d.URL, Category: d.Category,
+			Tier: d.Tier, Kind: d.Kind, Enabled: d.Enabled,
+		})
+	}
+	return c.store.SeedNewsSources(owner, rows)
 }
 
 // Run polls every interval until ctx is cancelled, and prunes old headlines.
@@ -178,7 +184,11 @@ const pollConcurrency = 8
 // Poll fetches every enabled feed once and stores the results. Feeds are
 // fetched concurrently, up to pollConcurrency at a time.
 func (c *Collector) Poll(ctx context.Context) int {
-	sources := c.Sources()
+	sources, err := c.Feeds()
+	if err != nil {
+		log.Printf("news: kaynak listesi okunamadı: %v", err)
+		return 0
+	}
 	type result struct {
 		items []store.NewsItem
 		err   error

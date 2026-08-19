@@ -47,7 +47,9 @@ func collectorOver(t *testing.T, urls []Source) *Collector {
 	}
 	t.Cleanup(func() { st.Close() })
 	c := New(st)
-	c.sources = urls
+	// The seam the collector leaves for exactly this: poll a fixed list instead
+	// of whatever the accounts have configured.
+	c.Feeds = func() ([]Source, error) { return urls, nil }
 	return c
 }
 

@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"log"
 	"net/http"
 	"strconv"
 	"strings"
@@ -51,12 +52,19 @@ func (s *Server) PrimeWatchlist(owner string) {
 // sign-in should land on a working terminal, not an empty panel.
 func (s *Server) seedWatchlist(owner string) {
 	items, err := s.store.Watchlist(owner)
-	if err != nil || len(items) > 0 {
-		return
+	if err == nil && len(items) == 0 {
+		for _, sym := range defaultWatchlist {
+			if err := s.store.AddWatch(owner, sym); err != nil {
+				break
+			}
+		}
 	}
-	for _, sym := range defaultWatchlist {
-		if err := s.store.AddWatch(owner, sym); err != nil {
-			return
+	// News sources come from the same starting point. Seeding is recorded in
+	// the store rather than inferred from row count, so an account that cleared
+	// its feeds on purpose is not handed them back.
+	if s.news != nil {
+		if err := s.news.SeedFor(owner); err != nil {
+			log.Printf("server: %s için haber kaynakları kurulamadı: %v", owner, err)
 		}
 	}
 }
@@ -73,7 +81,9 @@ func (s *Server) routeTerminal(mux *http.ServeMux) {
 
 	mux.HandleFunc("GET /api/news", s.newsList)
 	mux.HandleFunc("GET /api/news/sources", s.newsSources)
-	mux.HandleFunc("POST /api/news/sources", s.newsToggleSource)
+	mux.HandleFunc("POST /api/news/sources", s.newsAddSource)
+	mux.HandleFunc("DELETE /api/news/sources", s.newsRemoveSource)
+	mux.HandleFunc("POST /api/news/sources/enabled", s.newsToggleSource)
 	mux.HandleFunc("POST /api/news/refresh", s.newsRefresh)
 	mux.HandleFunc("POST /api/news/favorite", s.newsFavorite)
 	mux.HandleFunc("GET /api/news/trending", s.newsTrending)
@@ -359,19 +369,60 @@ func (s *Server) newsSources(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, http.StatusInternalServerError, err)
 		return
 	}
-	var configured []news.Source
-	if s.news != nil {
-		configured = s.news.Sources()
+	configured, err := s.store.NewsSourcesFor(owner(r))
+	if err != nil {
+		writeErr(w, http.StatusInternalServerError, err)
+		return
 	}
+	// The count comes from the shared headline table, so it is how many stories
+	// that feed has produced for everyone — not a per-account figure.
 	type row struct {
-		news.Source
+		store.NewsSource
 		Count int `json:"count"`
 	}
 	rows := make([]row, 0, len(configured))
 	for _, src := range configured {
-		rows = append(rows, row{Source: src, Count: counts[src.Name]})
+		rows = append(rows, row{NewsSource: src, Count: counts[src.Name]})
 	}
 	writeJSON(w, http.StatusOK, rows)
+}
+
+// newsAddSource lets an account follow a feed the defaults never had. Both an
+// RSS address and a public Telegram channel preview go in here; kind says which.
+func (s *Server) newsAddSource(w http.ResponseWriter, r *http.Request) {
+	var req store.NewsSource
+	if err := decode(w, r, &req, 1<<14); err != nil {
+		writeErr(w, http.StatusBadRequest, err)
+		return
+	}
+	if strings.Contains(req.URL, "t.me/s/") {
+		req.Kind = news.KindTelegram
+	}
+	if err := s.store.AddNewsSource(owner(r), req); err != nil {
+		code := http.StatusBadRequest
+		if errors.Is(err, store.ErrSourceNameTaken) {
+			code = http.StatusConflict
+		}
+		writeErr(w, code, err)
+		return
+	}
+	// A new source is stored switched on, so say so: echoing the request would
+	// report enabled:false purely because the client had no reason to send it.
+	req.Enabled = true
+	writeJSON(w, http.StatusCreated, req)
+}
+
+func (s *Server) newsRemoveSource(w http.ResponseWriter, r *http.Request) {
+	name := strings.TrimSpace(r.URL.Query().Get("name"))
+	if name == "" {
+		writeErr(w, http.StatusBadRequest, errors.New("name gerekli"))
+		return
+	}
+	if err := s.store.RemoveNewsSource(owner(r), name); err != nil {
+		writeErr(w, http.StatusNotFound, err)
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
 }
 
 func (s *Server) newsToggleSource(w http.ResponseWriter, r *http.Request) {
@@ -383,11 +434,7 @@ func (s *Server) newsToggleSource(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, http.StatusBadRequest, err)
 		return
 	}
-	if s.news == nil {
-		writeErr(w, http.StatusServiceUnavailable, errors.New("haber toplayıcı kapalı"))
-		return
-	}
-	if err := s.news.SetEnabled(req.Name, req.Enabled); err != nil {
+	if err := s.store.SetNewsSourceEnabled(owner(r), req.Name, req.Enabled); err != nil {
 		writeErr(w, http.StatusNotFound, err)
 		return
 	}

@@ -43,14 +43,17 @@ CREATE INDEX IF NOT EXISTS news_favorite ON news (favorite, published DESC);
 -- on every timeframe, which is what a trader expects from a support level; tools
 -- that describe a specific bar range pin themselves to the timeframe they were
 -- drawn on.
+-- Keyed on (owner, id) because the id comes from the browser: two accounts can
+-- pick the same one, and with a global key the second write would be swallowed.
 CREATE TABLE IF NOT EXISTS drawings (
-  id       TEXT PRIMARY KEY,
+  id       TEXT NOT NULL,
   owner    TEXT NOT NULL DEFAULT '',
   symbol   TEXT NOT NULL,
   interval TEXT NOT NULL DEFAULT '',
   tool     TEXT NOT NULL,
   data     TEXT NOT NULL,
-  updated  INTEGER NOT NULL
+  updated  INTEGER NOT NULL,
+  PRIMARY KEY (owner, id)
 );
 CREATE INDEX IF NOT EXISTS drawings_symbol ON drawings (symbol, interval);
 
@@ -411,10 +414,9 @@ func (s *Store) PutDrawing(owner string, d Drawing) error {
 	// one account overwrite another's drawing.
 	_, err := s.db.Exec(`INSERT INTO drawings (id, owner, symbol, interval, tool, data, updated)
 		VALUES (?,?,?,?,?,?,?)
-		ON CONFLICT (id) DO UPDATE SET
+		ON CONFLICT (owner, id) DO UPDATE SET
 		  symbol=excluded.symbol, interval=excluded.interval,
-		  tool=excluded.tool, data=excluded.data, updated=excluded.updated
-		WHERE drawings.owner=excluded.owner`,
+		  tool=excluded.tool, data=excluded.data, updated=excluded.updated`,
 		d.ID, owner, d.Symbol, d.Interval, d.Tool, string(d.Data), time.Now().UTC().UnixMilli())
 	return err
 }

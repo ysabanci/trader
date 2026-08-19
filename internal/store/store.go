@@ -49,7 +49,7 @@ CREATE TABLE IF NOT EXISTS trades (
   fee    REAL NOT NULL DEFAULT 0,
   note   TEXT NOT NULL DEFAULT ''
 );
-CREATE INDEX IF NOT EXISTS trades_owner_ts ON trades (owner, symbol, ts);
+CREATE INDEX IF NOT EXISTS trades_symbol_ts ON trades (symbol, ts);
 `
 
 // ownedTables are the ones holding a person's own work. Market data
@@ -72,7 +72,7 @@ func Open(path string) (*Store, error) {
 	}
 	// The driver serializes writes anyway; a small pool avoids SQLITE_BUSY churn.
 	db.SetMaxOpenConns(4)
-	if _, err := db.Exec(schema + terminalSchema + propSchema + journalSchema); err != nil {
+	if _, err := db.Exec(schema + terminalSchema + propSchema + journalSchema + newsSourceSchema); err != nil {
 		db.Close()
 		return nil, fmt.Errorf("schema: %w", err)
 	}
@@ -194,7 +194,73 @@ func rebuildForOwner(db *sql.DB) error {
 			return fmt.Errorf("%s yeniden kurulamadı: %w", r.table, err)
 		}
 	}
+	if err := rebuildDrawings(db); err != nil {
+		return err
+	}
+	return ownerIndexes(db)
+}
+
+// ownerIndexes creates the indexes that mention owner. They live here rather
+// than in the schema because the schema runs first, against tables that may
+// still be in the old shape: an index under a name that does not exist yet is
+// not skipped by IF NOT EXISTS, so it would be attempted against a column the
+// migration is about to add and fail the whole start-up.
+func ownerIndexes(db *sql.DB) error {
+	for _, q := range []string{
+		"CREATE INDEX IF NOT EXISTS trades_owner_ts ON trades (owner, symbol, ts)",
+		"CREATE INDEX IF NOT EXISTS drawings_owner_symbol ON drawings (owner, symbol, interval)",
+		"CREATE INDEX IF NOT EXISTS journal_owner_entry ON journal_trades (owner, entry_ts DESC)",
+		"CREATE INDEX IF NOT EXISTS snapshots_owner_created ON snapshots (owner, created DESC)",
+	} {
+		if _, err := db.Exec(q); err != nil {
+			return fmt.Errorf("index: %w", err)
+		}
+	}
 	return nil
+}
+
+// rebuildDrawings re-keys drawings on (owner, id).
+//
+// Drawing ids are chosen by the browser, so two accounts can genuinely pick the
+// same one. With a global key the second write hit the first row's id, was
+// refused by the owner guard on the conflict clause, and returned success
+// having saved nothing — the drawing simply disappeared, with no error to
+// explain it. A composite key makes the two rows independent.
+func rebuildDrawings(db *sql.DB) error {
+	n, err := pkColumnCount(db, "drawings")
+	if err != nil {
+		return err
+	}
+	if n >= 2 {
+		return nil
+	}
+	tx, err := db.Begin()
+	if err != nil {
+		return err
+	}
+	cols := "id, owner, symbol, interval, tool, data, updated"
+	for _, q := range []string{
+		`CREATE TABLE drawings_owned (
+			id       TEXT NOT NULL,
+			owner    TEXT NOT NULL DEFAULT '',
+			symbol   TEXT NOT NULL,
+			interval TEXT NOT NULL DEFAULT '',
+			tool     TEXT NOT NULL,
+			data     TEXT NOT NULL,
+			updated  INTEGER NOT NULL,
+			PRIMARY KEY (owner, id)
+		)`,
+		fmt.Sprintf("INSERT INTO drawings_owned (%s) SELECT %s FROM drawings", cols, cols),
+		"DROP TABLE drawings",
+		"ALTER TABLE drawings_owned RENAME TO drawings",
+		"CREATE INDEX IF NOT EXISTS drawings_symbol ON drawings (owner, symbol, interval)",
+	} {
+		if _, err := tx.Exec(q); err != nil {
+			tx.Rollback()
+			return fmt.Errorf("drawings yeniden kurulamadı: %w", err)
+		}
+	}
+	return tx.Commit()
 }
 
 // ClaimUnowned hands every row written before accounts existed to owner. It is
@@ -210,6 +276,32 @@ func (s *Store) ClaimUnowned(owner string) error {
 		}
 	}
 	return nil
+}
+
+// pkColumnCount reports how many columns make up a table's primary key. It is
+// how the drawings rebuild recognises the old single-column shape, since the
+// owner column alone is no longer proof: an earlier migration added it there
+// with ALTER TABLE, which cannot touch the key.
+func pkColumnCount(db *sql.DB, table string) (int, error) {
+	rows, err := db.Query(fmt.Sprintf("PRAGMA table_info(%s)", table))
+	if err != nil {
+		return 0, err
+	}
+	defer rows.Close()
+	n := 0
+	for rows.Next() {
+		var cid int
+		var name, ctype string
+		var notNull, pk int
+		var dflt any
+		if err := rows.Scan(&cid, &name, &ctype, &notNull, &dflt, &pk); err != nil {
+			return 0, err
+		}
+		if pk > 0 {
+			n++
+		}
+	}
+	return n, rows.Err()
 }
 
 func hasColumn(db *sql.DB, table, column string) (bool, error) {
