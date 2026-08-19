@@ -71,6 +71,7 @@ func (s *Server) routeTerminal(mux *http.ServeMux) {
 	mux.HandleFunc("POST /api/news/sources", s.newsToggleSource)
 	mux.HandleFunc("POST /api/news/refresh", s.newsRefresh)
 	mux.HandleFunc("POST /api/news/favorite", s.newsFavorite)
+	mux.HandleFunc("GET /api/news/trending", s.newsTrending)
 
 	mux.HandleFunc("GET /api/drawings", s.drawingList)
 	mux.HandleFunc("PUT /api/drawings", s.drawingPut)
@@ -413,6 +414,49 @@ func (s *Server) newsFavorite(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"id": req.ID, "favorite": req.Favorite})
+}
+
+// newsTrending pools recent headlines and surfaces instruments that came up
+// often enough to be worth adding, excluding whatever the watchlist already
+// tracks — there is no point suggesting what is already on screen.
+func (s *Server) newsTrending(w http.ResponseWriter, r *http.Request) {
+	q := r.URL.Query()
+	days := 7
+	if v := q.Get("days"); v != "" {
+		if n, err := strconv.Atoi(v); err == nil && n > 0 {
+			days = n
+		}
+	}
+	min := 5
+	if v := q.Get("min"); v != "" {
+		if n, err := strconv.Atoi(v); err == nil && n > 0 {
+			min = n
+		}
+	}
+	items, err := s.store.News(store.NewsQuery{
+		Since: time.Now().UTC().AddDate(0, 0, -days),
+		Limit: 1000,
+	})
+	if err != nil {
+		writeErr(w, http.StatusInternalServerError, err)
+		return
+	}
+
+	tracked := map[string]bool{}
+	if wl, err := s.store.Watchlist(); err == nil {
+		for _, item := range wl {
+			tracked[item.Symbol] = true
+		}
+	}
+
+	trends := news.Trending(items, min)
+	out := make([]news.Trend, 0, len(trends))
+	for _, t := range trends {
+		if !tracked[t.Symbol] {
+			out = append(out, t)
+		}
+	}
+	writeJSON(w, http.StatusOK, out)
 }
 
 /* ── drawings ───────────────────────────────────────────────────────────── */

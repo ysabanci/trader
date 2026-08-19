@@ -169,8 +169,38 @@ const loadNews = guard(async () => {
   await Promise.all([
     loadPrimaryStrip(sel.filter((s) => s.tier === "birincil")),
     loadNewsList(sel.filter((s) => s.tier !== "birincil")),
+    loadTrending(),
   ]);
 });
+
+// loadTrending pools every source (not just the current filter — a mention
+// count is a fact about the whole news pool, not about what happens to be
+// ticked right now) and offers a one-click add for whatever came up often
+// enough and is not already on the watchlist.
+async function loadTrending() {
+  const strip = $("#news-trending");
+  const trends = await api("/api/news/trending?days=7&min=5");
+  strip.hidden = trends.length === 0;
+  strip.replaceChildren(...trends.map(trendChip));
+}
+
+function trendChip(t) {
+  const chip = el("div", { class: "tchip" }, [
+    el("span", { class: "tsym", text: ticker(t.symbol) }),
+    el("span", { class: "tcount", text: `${t.count} haberde`, title: t.sample }),
+    el("button", {
+      class: "primary small",
+      text: "Ekle",
+      onclick: guard(async () => {
+        await post("/api/watchlist", { symbol: t.symbol });
+        await loadWatchlist();
+        chip.remove();
+        toast(`${ticker(t.symbol)} izleme listesine eklendi`);
+      }),
+    }),
+  ]);
+  return chip;
+}
 
 async function loadNewsList(sources) {
   const host = $("#news-list");
