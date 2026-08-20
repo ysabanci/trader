@@ -733,6 +733,10 @@ td { font-family: var(--mono); font-variant-numeric: tabular-nums; }
 .jr-manual > summary { font-size: 12px; color: var(--text-muted); cursor: pointer; padding: 4px 0; }
 .jr-manual > summary:hover { color: var(--text); }
 .jr-manual .prop-grid { margin-top: 8px; }
+/* Inside the ticket, jr-manual's content is loose rows rather than one grid, so
+   each needs its own top margin instead of inheriting the ticket's flex gap —
+   details' children sit one level below what that gap actually reaches. */
+.ticket .jr-manual > * + * { margin-top: 8px; }
 
 /* ── order ticket ───────────────────────────────────────────────────── */
 

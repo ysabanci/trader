@@ -297,38 +297,44 @@
       </div>
 
       <div class="ticket-row">
-        <label class="tk">Hacim (lot)
-          <span class="stepper">
-            <button type="button" class="ghost small" id="jr-lot-down">−</button>
-            <input id="jr-lots" type="number" step="0.01" min="0" value="0.01">
-            <button type="button" class="ghost small" id="jr-lot-up">+</button>
-          </span>
-        </label>
-        <label class="tk">Risk %
-          <input id="jr-riskpct" type="number" min="0" max="100" step="0.1" placeholder="1.0">
-        </label>
-        <label class="tk">Hesap bakiyesi
-          <input id="jr-balance" type="number" min="0" step="any" value="100000">
-        </label>
-      </div>
-      <div class="ticket-mode">
-        <label class="check"><input type="radio" name="jr-size-mode" value="risk" checked> Riskten lot hesapla</label>
-        <label class="check"><input type="radio" name="jr-size-mode" value="lots"> Lotu ben gireyim</label>
-      </div>
-
-      <div class="ticket-row">
         <label class="tk">Giriş<input id="jr-entry" type="number" step="any" required></label>
         <label class="tk">Stop (SL)<input id="jr-stop" type="number" step="any" required></label>
         <label class="tk">Hedef (TP)<input id="jr-target" type="number" step="any"></label>
-      </div>
-      <div class="ticket-row">
-        <label class="tk">SL mesafe (pip)<input id="jr-sl-pips" type="number" step="any" min="0"></label>
-        <label class="tk">TP mesafe (pip)<input id="jr-tp-pips" type="number" step="any" min="0"></label>
         <label class="tk">Giriş zamanı<input id="jr-entry-time" type="datetime-local" step="1" required></label>
       </div>
 
-      <div class="ticket-readout" id="jr-readout"></div>
-      <div class="ticket-warn" id="jr-warn" hidden></div>
+      <!-- Position sizing is real accounting but not what a quick record from
+           the chart needs: entry/stop/target and the resolve button are the
+           whole flow most of the time, so this stays out of the way until
+           asked for — same pattern as the manual-outcome section below. -->
+      <details class="jr-manual">
+        <summary>Pozisyon büyüklüğü / risk hesabı</summary>
+        <div class="ticket-row">
+          <label class="tk">Hacim (lot)
+            <span class="stepper">
+              <button type="button" class="ghost small" id="jr-lot-down">−</button>
+              <input id="jr-lots" type="number" step="0.01" min="0" value="0.01">
+              <button type="button" class="ghost small" id="jr-lot-up">+</button>
+            </span>
+          </label>
+          <label class="tk">Risk %
+            <input id="jr-riskpct" type="number" min="0" max="100" step="0.1" placeholder="1.0">
+          </label>
+          <label class="tk">Hesap bakiyesi
+            <input id="jr-balance" type="number" min="0" step="any" value="100000">
+          </label>
+        </div>
+        <div class="ticket-mode">
+          <label class="check"><input type="radio" name="jr-size-mode" value="risk" checked> Riskten lot hesapla</label>
+          <label class="check"><input type="radio" name="jr-size-mode" value="lots"> Lotu ben gireyim</label>
+        </div>
+        <div class="ticket-row">
+          <label class="tk">SL mesafe (pip)<input id="jr-sl-pips" type="number" step="any" min="0"></label>
+          <label class="tk">TP mesafe (pip)<input id="jr-tp-pips" type="number" step="any" min="0"></label>
+        </div>
+        <div class="ticket-readout" id="jr-readout"></div>
+        <div class="ticket-warn" id="jr-warn" hidden></div>
+      </details>
     </div>
 
     <div class="prop-grid">
