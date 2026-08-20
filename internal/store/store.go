@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"fmt"
 	"sort"
+	"strings"
 	"time"
 
 	"trader/internal/market"
@@ -238,15 +239,36 @@ func rebuildDrawings(db *sql.DB) error {
 	if n >= 2 {
 		return nil
 	}
+	// The columns to carry across are read from the table itself rather than
+	// listed here. The migration above runs first and adds columns with ALTER
+	// TABLE; a fixed list would copy the old shape and silently drop everything
+	// added since, on the same start-up that added it. That is not a rebuild
+	// that fails loudly — the column simply is not there afterwards, and the
+	// first query against it answers 500 long after the migration logged clean.
+	have, err := columnNames(db, "drawings")
+	if err != nil {
+		return err
+	}
+	keep := make([]string, 0, len(have))
+	for _, c := range []string{"id", "owner", "space", "symbol", "interval", "tool", "data", "updated"} {
+		for _, h := range have {
+			if h == c {
+				keep = append(keep, c)
+				break
+			}
+		}
+	}
+	cols := strings.Join(keep, ", ")
+
 	tx, err := db.Begin()
 	if err != nil {
 		return err
 	}
-	cols := "id, owner, symbol, interval, tool, data, updated"
 	for _, q := range []string{
 		`CREATE TABLE drawings_owned (
 			id       TEXT NOT NULL,
 			owner    TEXT NOT NULL DEFAULT '',
+			space    TEXT NOT NULL DEFAULT '',
 			symbol   TEXT NOT NULL,
 			interval TEXT NOT NULL DEFAULT '',
 			tool     TEXT NOT NULL,
@@ -327,6 +349,27 @@ func hasColumn(db *sql.DB, table, column string) (bool, error) {
 		}
 	}
 	return false, rows.Err()
+}
+
+// columnNames lists a table's columns in declaration order.
+func columnNames(db *sql.DB, table string) ([]string, error) {
+	rows, err := db.Query(fmt.Sprintf("PRAGMA table_info(%s)", table))
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []string
+	for rows.Next() {
+		var cid int
+		var name, ctype string
+		var notNull, pk int
+		var dflt any
+		if err := rows.Scan(&cid, &name, &ctype, &notNull, &dflt, &pk); err != nil {
+			return nil, err
+		}
+		out = append(out, name)
+	}
+	return out, rows.Err()
 }
 
 // Close releases the database handle.
