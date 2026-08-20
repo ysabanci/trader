@@ -63,6 +63,8 @@ var ownedTables = []string{
 // Store is the application's SQLite database.
 type Store struct {
 	db *sql.DB
+	// path is kept so backups can be named after the database they came from.
+	path string
 }
 
 // Open opens (creating if needed) the database at path and applies the schema.
@@ -81,7 +83,7 @@ func Open(path string) (*Store, error) {
 		db.Close()
 		return nil, fmt.Errorf("migration: %w", err)
 	}
-	return &Store{db: db}, nil
+	return &Store{db: db, path: path}, nil
 }
 
 // migrate adds columns to tables that already exist. CREATE TABLE IF NOT EXISTS

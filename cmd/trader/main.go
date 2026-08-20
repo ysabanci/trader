@@ -8,6 +8,7 @@ import (
 	"context"
 	"errors"
 	"flag"
+	"fmt"
 	"io/fs"
 	"log"
 	"net"
@@ -44,6 +45,13 @@ func main() {
 	accessTeam := flag.String("access-team", "", "Cloudflare Access team domain, e.g. acme.cloudflareaccess.com")
 	accessAUD := flag.String("access-aud", "", "Cloudflare Access application AUD tag")
 	defaultUser := flag.String("user", "local", "account owning existing data, and the only account when Access is off")
+	// Backups run inside the process because it is the process that owns the
+	// database. Under DynamicUser systemd hands the service a uid of its own,
+	// and an outside job copying the file as root would leave root-owned -wal
+	// and -shm sidecars behind that the service can no longer write.
+	backupDir := flag.String("backup-dir", "", "directory for automatic backups (default: backups/ next to the database)")
+	backupEvery := flag.Duration("backup-every", 24*time.Hour, "how often to back up; 0 turns backups off")
+	backupKeep := flag.Int("backup-keep", 7, "how many backups to keep; 0 keeps every one")
 	flag.Parse()
 
 	if err := os.MkdirAll(filepath.Dir(*dbPath), 0o755); err != nil {
@@ -110,6 +118,14 @@ func main() {
 	go manager.Run(ctx)
 	go newsCollector.Run(ctx, 5*time.Minute)
 
+	if *backupEvery > 0 {
+		dir := *backupDir
+		if dir == "" {
+			dir = filepath.Join(filepath.Dir(*dbPath), "backups")
+		}
+		go runBackups(ctx, st, dir, *backupEvery, *backupKeep)
+	}
+
 	hs := &http.Server{
 		Addr:              *addr,
 		Handler:           srv.Handler(),
@@ -141,6 +157,44 @@ func main() {
 	defer cancel()
 	if err := hs.Shutdown(shutCtx); err != nil {
 		log.Printf("kapatma hatası: %v", err)
+	}
+}
+
+// runBackups takes a backup now and then every interval until ctx ends.
+//
+// The first one runs at start-up rather than after a full interval: a service
+// that is restarted often would otherwise never reach the tick, and a backup
+// setting that has been quietly producing nothing for weeks is worse than none
+// at all, because it is believed. Failures are logged and the loop continues —
+// a disk that is full today may not be tomorrow, and the panel itself keeps
+// working either way.
+func runBackups(ctx context.Context, st *store.Store, dir string, every time.Duration, keep int) {
+	run := func() {
+		path, err := st.Backup(dir)
+		if err != nil {
+			log.Printf("yedek alınamadı: %v", err)
+			return
+		}
+		size := ""
+		if fi, err := os.Stat(path); err == nil {
+			size = fmt.Sprintf(" (%.1f MB)", float64(fi.Size())/(1<<20))
+		}
+		log.Printf("yedek alındı: %s%s", path, size)
+		if err := st.PruneBackups(dir, keep); err != nil {
+			log.Printf("eski yedekler temizlenemedi: %v", err)
+		}
+	}
+
+	run()
+	t := time.NewTicker(every)
+	defer t.Stop()
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case <-t.C:
+			run()
+		}
 	}
 }
 
