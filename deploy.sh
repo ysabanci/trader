@@ -69,6 +69,18 @@ ssh "$HOST" '
     "http://127.0.0.1:8711/api/drawings?symbol=binance:BTCUSDT&space=go" --max-time 20)
   echo "  space okuması: $code"
   [ "$code" = "200" ] || { echo "  ŞEMA BOZUK — geri alma: sudo install -m 0755 '"$BACKUP"'/trader.bin-'"$STAMP"' '"$BIN"'"; exit 1; }
+
+  # Tarayıcının izlediği yol nginx üzerinden geçer, uygulamaya doğrudan sormak
+  # onu atlar. nginx bir varlığı kestiğinde uygulama logu tertemiz görünür ve
+  # panel yine de açılmaz: chart kütüphanesi bir kez tam böyle kaybolmuştu,
+  # bilinen-kötü-yol listesindeki "/vendor/" deseni onu da 444 ile keserek.
+  for p in / /app.js /chart.js /vendor/lightweight-charts.js; do
+    c=$(curl -sSk -o /dev/null -w "%{http_code}" -H "Host: trader.yigitsabanci.com" \
+      "https://127.0.0.1$p" --max-time 20)
+    echo "  nginx $p: $c"
+    [ "$c" = "200" ] || { echo "  PANEL AÇILMAZ — $p nginx tarafından kesiliyor"; exit 1; }
+  done
+
   sudo journalctl -u trader.service --since "1 minute ago" --no-pager | tail -3
 '
 
