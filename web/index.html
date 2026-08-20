@@ -278,7 +278,12 @@
          whole thing shown underneath rather than left to be worked out. -->
     <div class="ticket">
       <div class="ticket-head">
-        <input id="jr-symbol" class="ticket-sym" required maxlength="40" placeholder="SEMBOL">
+        <!-- The suggestion list is native rather than a custom dropdown: this
+             sits inside a scrolling <dialog>, where an absolutely positioned
+             menu has to fight the modal's stacking and clipping. -->
+        <input id="jr-symbol" class="ticket-sym" required maxlength="40"
+          placeholder="SEMBOL ara…" list="jr-symbol-list" autocomplete="off">
+        <datalist id="jr-symbol-list"></datalist>
         <span class="ticket-spec" id="jr-spec">—</span>
         <input id="jr-interval" class="ticket-tf" maxlength="8" placeholder="tf">
       </div>
@@ -360,8 +365,8 @@
 
     <div class="jr-resolve-row">
       <button type="button" class="primary" id="jr-resolve">▶ İşlemi ileri sar</button>
-      <span class="dlg-note">Mumları tarar: hangi seviyeye önce ulaşıldığını, çıkışı
-        ve işlem boyunca görülen en kötü fiyatı kendisi bulur.</span>
+      <span class="dlg-note">Mumları tarayıp çıkışı ve en kötü fiyatı kendisi bulur.
+        Stop gerektirir.</span>
     </div>
     <p class="jr-preview" id="jr-resolved"></p>
 

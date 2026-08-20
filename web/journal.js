@@ -2,7 +2,7 @@
 // scored in R and — with a firm profile selected — put through the same rule
 // engine a simulation goes through.
 
-import { $, el, api, post, del, toast, guard, money, num0, ok } from "./core.js";
+import { $, el, api, post, del, toast, guard, money, num0, ok, ticker, venue } from "./core.js";
 import { renderPropReport } from "./prop.js";
 import { loadSpec, recalc, showQuote, currentSize } from "./ticket.js";
 
@@ -36,11 +36,50 @@ function fromLocalInput(v) {
 
 /* ── loading ────────────────────────────────────────────────────────── */
 
+/* ── symbol suggestions ─────────────────────────────────────────────── */
+
+// A symbol had to be known by heart and spelled exactly, provider prefix and
+// all. It is offered instead: the watchlist first, because those are the
+// instruments actually being traded, then whatever the search turns up.
+
+let watched = [];
+
+// The value has to stay canonical — the provider prefix is what gets stored and
+// what the chart already records — so the label beside it carries the readable
+// name. Where the search has none to give it repeats the ticker, which tells
+// the reader nothing; the venue goes there instead.
+function fillSymbols(matches) {
+  $("#jr-symbol-list").replaceChildren(...matches.map((m) => {
+    const name = ticker(m.symbol);
+    const desc = m.label && m.label !== name ? `${name} · ${m.label}` : `${name} · ${venue(m.symbol)}`;
+    return el("option", { value: m.symbol, label: desc });
+  }));
+}
+
+const searchSymbols = guard(async (q) => {
+  if (!q) {
+    fillSymbols(watched);
+    return;
+  }
+  fillSymbols(await api(`/api/symbols?q=${encodeURIComponent(q)}&limit=25`));
+});
+
+let symbolTimer = null;
+$("#jr-symbol").addEventListener("input", () => {
+  clearTimeout(symbolTimer);
+  const q = $("#jr-symbol").value.trim();
+  symbolTimer = setTimeout(() => searchSymbols(q), 160);
+});
+
 export const loadJournal = guard(async () => {
-  const [list, setups] = await Promise.all([
+  const [list, setups, watchlist] = await Promise.all([
     api("/api/journal?limit=500"),
     api("/api/journal/setups"),
+    // Failing to load suggestions must not fail the journal: the field still
+    // takes a typed symbol, which is how it worked before there was a list.
+    api("/api/watchlist").catch(() => []),
   ]);
+  watched = (watchlist || []).map((w) => ({ symbol: w.symbol }));
   trades = list;
   $("#jr-setup-list").replaceChildren(...setups.map((s) => el("option", { value: s })));
   $("#jr-count").textContent = `${trades.length} işlem`;
@@ -228,6 +267,7 @@ export function openDialog(trade, prefill) {
   $("#jr-setup").value = t.setup || "";
   $("#jr-note").value = t.note || "";
 
+  fillSymbols(watched);
   $("#jr-context").textContent = prefill?.context || "Zamanlar UTC'dir.";
   $("#jr-lots").value = t.lots || "";
   // The contract terms decide what a lot and a pip mean here, so they are
