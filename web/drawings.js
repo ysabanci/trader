@@ -42,6 +42,11 @@ export class DrawingLayer {
     this.candles = [];
     this.undoStack = [];
     this.redoStack = [];
+    // fillCache remembers, per zone-drawing id, the search progress and (once
+    // found) the bar that traded back through it — so a redraw does not rescan
+    // history it already ruled out. Keyed by id rather than held on the item so
+    // it survives item array replacement without extra bookkeeping.
+    this.fillCache = new Map();
 
     this._bind();
   }
@@ -84,6 +89,7 @@ export class DrawingLayer {
     });
     this.undoStack = [];
     this.redoStack = [];
+    this.fillCache.clear();
     this.redraw();
     this.onCountChange(this.items.length);
   }
@@ -218,6 +224,56 @@ export class DrawingLayer {
     return { a, b, dev: Math.sqrt(ss / m) };
   }
 
+  // zoneFillTime returns the time of the first bar, after a zone tool's two
+  // anchors, whose range trades back through the zone's price band — or null
+  // while none has. The scan resumes from where it left off instead of
+  // restarting from the anchor every redraw, and a bar found beyond what
+  // replay currently shows is treated as not-yet-filled: the tool must not
+  // read as resolved on information the trader has not stepped to yet.
+  zoneFillTime(item) {
+    const [a, b] = item.points;
+    if (!a || !b || !this.candles.length) return null;
+    // A drag reassigns item.points on every pointermove; rebuilding the cache
+    // at that rate would rescan the whole candle set per frame. Hold the last
+    // settled reading until the gesture ends instead — the one redraw right
+    // after release picks up the final position.
+    if (this.drag && this.drag.item === item) {
+      const held = this.fillCache.get(item.id);
+      return held ? held.time : null;
+    }
+    let cache = this.fillCache.get(item.id);
+    if (!cache || cache.a.time !== a.time || cache.a.price !== a.price ||
+      cache.b.time !== b.time || cache.b.price !== b.price) {
+      cache = { a: { ...a }, b: { ...b }, idx: -1, time: null };
+      this.fillCache.set(item.id, cache);
+    }
+    const lastVisible = this.candles[this.candles.length - 1].time;
+    if (cache.time !== null) return cache.time <= lastVisible ? cache.time : null;
+
+    const formedAt = Math.max(a.time, b.time);
+    const priceLo = Math.min(a.price, b.price), priceHi = Math.max(a.price, b.price);
+    let idx = cache.idx + 1;
+    if (cache.idx < 0) {
+      while (idx < this.candles.length && this.candles[idx].time <= formedAt) idx++;
+    }
+    for (; idx < this.candles.length; idx++) {
+      const c = this.candles[idx];
+      if (c.high >= priceLo && c.low <= priceHi) {
+        cache.time = c.time;
+        cache.idx = idx;
+        return cache.time;
+      }
+    }
+    cache.idx = idx - 1;
+    return null;
+  }
+
+  // zoneFilledX is the pixel counterpart, for the draw call.
+  zoneFilledX(item) {
+    const t = this.zoneFillTime(item);
+    return t == null ? null : this.toXY({ time: t, price: 0 }).x;
+  }
+
   redraw() {
     // Self-heal instead of silently drawing nothing. The canvas is sized by a
     // ResizeObserver, so anything that paints before its first callback — or
@@ -267,7 +323,8 @@ export class DrawingLayer {
     if (pts.some((p) => !isFinite(p.x) || !isFinite(p.y))) return;
     ctx.save();
     try {
-      def.draw(ctx, pts, item.style, env);
+      const zoneEnv = def.fillable ? { ...env, zoneFilledAt: this.zoneFilledX(item) } : env;
+      def.draw(ctx, pts, item.style, zoneEnv);
     } catch (err) {
       console.warn("çizim hatası", item.tool, err);
     }

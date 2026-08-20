@@ -136,18 +136,24 @@ function tag(ctx, x, y, text, style, env, align = "left") {
 //
 // Verticals are left off: the fill's own edges already mark where the zone
 // starts and stops, and a closed rectangle reads as a button.
-function zone(ctx, a, b, style, env, { dash } = {}) {
+function zone(ctx, a, b, style, env, { dash, filledAt } = {}) {
   const x0 = Math.min(a.x, b.x), x1 = Math.max(a.x, b.x);
   const y0 = Math.min(a.y, b.y), y1 = Math.max(a.y, b.y);
   const h = Math.max(1, y1 - y0);
   const w = Math.max(1, x1 - x0);
 
-  ctx.fillStyle = withAlpha(style.color, style.fill ?? 0.1);
+  // A filled zone already did its job — price came back and traded through it.
+  // It stays on the chart as a record, but recedes so an eye scanning for what
+  // is still live lands on the unfilled ones first.
+  const filled = filledAt != null;
+  const alpha = filled ? 0.45 : 1;
+
+  ctx.fillStyle = withAlpha(style.color, (style.fill ?? 0.1) * alpha);
   ctx.fillRect(x0, y0, w, h);
 
   const width = Math.min(style.width || 1.5, 1.25);
   ctx.save();
-  ctx.strokeStyle = style.color;
+  ctx.strokeStyle = withAlpha(style.color, alpha);
   ctx.lineWidth = width;
   ctx.setLineDash(dash || []);
   ctx.beginPath();
@@ -156,14 +162,18 @@ function zone(ctx, a, b, style, env, { dash } = {}) {
   ctx.stroke();
 
   // The projection: dashed so it reads as "still open" rather than as part of
-  // the drawing, but at nearly full strength so it stays legible.
-  if (x1 < env.w) {
-    ctx.strokeStyle = withAlpha(style.color, 0.8);
+  // the drawing, but at nearly full strength so it stays legible. A filled zone
+  // stops projecting at the bar that closed it — past that point the level has
+  // nothing left to say, and running it on to the chart's edge would claim it
+  // is still live when it is not.
+  const right = filled ? Math.min(filledAt, env.w) : env.w;
+  if (x1 < right) {
+    ctx.strokeStyle = withAlpha(style.color, 0.8 * alpha);
     ctx.lineWidth = Math.min(width, 1);
     ctx.setLineDash([4, 4]);
     ctx.beginPath();
-    ctx.moveTo(x1, y0); ctx.lineTo(env.w, y0);
-    ctx.moveTo(x1, y1); ctx.lineTo(env.w, y1);
+    ctx.moveTo(x1, y0); ctx.lineTo(right, y0);
+    ctx.moveTo(x1, y1); ctx.lineTo(right, y1);
     ctx.stroke();
   }
   ctx.restore();
@@ -518,20 +528,20 @@ export const TOOLS = {
 
   /* ── ICT / smart money ── */
   fvg: t("FVG (adil değer boşluğu)", "ICT / SMC", 2, I.fvg, (c, p, s, e) => {
-    zone(c, p[0], p[1], { ...s, fill: s.fill ?? 0.1 }, e);
+    zone(c, p[0], p[1], { ...s, fill: s.fill ?? 0.1 }, e, { filledAt: e.zoneFilledAt });
     const y0 = Math.min(p[0].y, p[1].y), y1 = Math.max(p[0].y, p[1].y);
-    tag(c, Math.min(p[0].x, p[1].x) + 4, zoneTagY(y0, y1), "FVG", s, e);
-  }),
+    tag(c, Math.min(p[0].x, p[1].x) + 4, zoneTagY(y0, y1), e.zoneFilledAt != null ? "FVG · dolu" : "FVG", s, e);
+  }, { fillable: true }),
   orderBlock: t("Order block", "ICT / SMC", 2, I.ob, (c, p, s, e) => {
-    zone(c, p[0], p[1], { ...s, fill: s.fill ?? 0.11 }, e);
+    zone(c, p[0], p[1], { ...s, fill: s.fill ?? 0.11 }, e, { filledAt: e.zoneFilledAt });
     const y0 = Math.min(p[0].y, p[1].y), y1 = Math.max(p[0].y, p[1].y);
-    tag(c, Math.min(p[0].x, p[1].x) + 4, zoneTagY(y0, y1), "OB", s, e);
-  }),
+    tag(c, Math.min(p[0].x, p[1].x) + 4, zoneTagY(y0, y1), e.zoneFilledAt != null ? "OB · dolu" : "OB", s, e);
+  }, { fillable: true }),
   breaker: t("Breaker block", "ICT / SMC", 2, I.ob, (c, p, s, e) => {
-    zone(c, p[0], p[1], { ...s, fill: s.fill ?? 0.09 }, e, { dash: [5, 3] });
+    zone(c, p[0], p[1], { ...s, fill: s.fill ?? 0.09 }, e, { dash: [5, 3], filledAt: e.zoneFilledAt });
     const y0 = Math.min(p[0].y, p[1].y), y1 = Math.max(p[0].y, p[1].y);
-    tag(c, Math.min(p[0].x, p[1].x) + 4, zoneTagY(y0, y1), "BRK", s, e);
-  }),
+    tag(c, Math.min(p[0].x, p[1].x) + 4, zoneTagY(y0, y1), e.zoneFilledAt != null ? "BRK · dolu" : "BRK", s, e);
+  }, { fillable: true }),
   liquidity: t("Likidite (BSL/SSL)", "ICT / SMC", 1, I.liquidity, (c, p, s, e) => {
     stroke(c, { ...s, width: Math.min(s.width || 1.5, 1.25) }, [5, 4]);
     c.beginPath(); c.moveTo(p[0].x, p[0].y); c.lineTo(e.w, p[0].y); c.stroke();
