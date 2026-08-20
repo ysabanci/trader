@@ -48,6 +48,16 @@ ssh "$HOST" "
   sudo systemctl start trader.service
 "
 
+# Her kurulum ~12MB binary + veritabanı bırakıyor. Geri alma pratikte son bir
+# iki sürüme yapılır, o yüzden beşten eskisi atılıyor; aksi hâlde yedek klasörü
+# sessizce diski yer.
+ssh "$HOST" "
+  cd $BACKUP
+  ls -1t trader.bin-* 2>/dev/null | tail -n +6 | xargs -r sudo rm -f
+  ls -1t trader.db-*  2>/dev/null | tail -n +6 | xargs -r sudo rm -f
+  echo \"  yedek klasörü: \$(sudo du -sh $BACKUP | cut -f1)\"
+"
+
 say "5/5  doğrulama"
 sleep 4
 ssh "$HOST" '
