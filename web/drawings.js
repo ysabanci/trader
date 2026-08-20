@@ -313,6 +313,13 @@ export class DrawingLayer {
   }
 
   redraw() {
+    // Painting a canvas nobody is looking at costs exactly as much as painting
+    // one somebody is. Live ticks keep arriving while the news or journal tab
+    // is open, and each one repainted every object on a hidden chart — and,
+    // through the self-heal below, read the layout to do it. Checked first for
+    // that reason: it is the cheap answer to the common case.
+    if (this.stage.offsetParent === null) return;
+
     // Self-heal instead of silently drawing nothing. The canvas is sized by a
     // ResizeObserver, so anything that paints before its first callback — or
     // while the pane was hidden and had no size — would otherwise be dropped
@@ -323,6 +330,7 @@ export class DrawingLayer {
       this.resize();
       return;
     }
+
     const ctx = this.ctx;
     ctx.clearRect(0, 0, this.w, this.h);
     const env = this.env();
@@ -564,7 +572,7 @@ export class DrawingLayer {
       if (this.freehand) {
         ev.stopPropagation();
         this.freehand.push(this.toPoint(x, y));
-        this.redraw();
+        this.scheduleRedraw();
         return;
       }
 
@@ -594,13 +602,13 @@ export class DrawingLayer {
           const dp = to.price - from.price;
           item.points = this.drag.before.map((p) => ({ time: p.time + dt, price: p.price + dp }));
         }
-        this.redraw();
+        this.scheduleRedraw();
         return;
       }
 
       if (this.tool) {
         this.cursor = { x, y };
-        this.redraw();
+        this.scheduleRedraw();
         return;
       }
 

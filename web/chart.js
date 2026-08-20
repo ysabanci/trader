@@ -7,6 +7,7 @@ import {
 } from "./core.js";
 import { TOOLS, TOOL_GROUPS, PALETTE, DEFAULT_STYLE } from "./tools.js";
 import { DrawingLayer } from "./drawings.js";
+import { Extremes } from "./extremes.js";
 
 const LWC = window.LightweightCharts;
 
@@ -16,6 +17,12 @@ const TF_SECONDS = { "1s": 1, "1m": 60, "5m": 300, "15m": 900, "30m": 1800, "1h"
 // and the backend's `days` query param is a positive integer, so 1 day is the
 // smallest window — already ~86k bars, plenty to scroll.
 const TF_DAYS = { "1s": 1, "1m": 7, "5m": 30, "15m": 60, "30m": 90, "1h": 240, "4h": 500, "1d": 1500, "1w": 3000 };
+
+// TF_HOURS overrides the day count where a whole day is too much to be useful.
+// A day of one-second bars is 86 400 of them and a nine-megabyte download, and
+// nobody reads a day at that resolution — they zoom into minutes. Six hours is
+// already more than the eye can use and costs a quarter of the payload.
+const TF_HOURS = { "1s": 6 };
 
 // ICT session windows in UTC. They are the reason a killzone toggle exists.
 const KILLZONES = [
@@ -331,8 +338,12 @@ export const loadSymbol = guard(async (symbol, interval) => {
 
   await refreshIntervals(symbol);
 
-  const days = TF_DAYS[state.interval] || 365;
-  const q = new URLSearchParams({ symbol, interval: state.interval, days: String(days) });
+  // The server counts days as whole numbers, so a shorter window is asked for
+  // as an explicit start rather than a fraction it would reject.
+  const q = new URLSearchParams({ symbol, interval: state.interval });
+  const hours = TF_HOURS[state.interval];
+  if (hours) q.set("start", new Date(Date.now() - hours * 3600e3).toISOString());
+  else q.set("days", String(TF_DAYS[state.interval] || 365));
   const res = await api(`/api/candles?${q}`);
   state.symbol = res.symbol;
   state.candles = (res.candles || []).map(toBar);
@@ -352,6 +363,7 @@ export const loadSymbol = guard(async (symbol, interval) => {
   // be rounded to two decimals and read 1.16 instead of 1.15734.
   state.layer.priceDigits = state.digits;
   state.layer.setData(state.candles, TF_SECONDS[state.interval] || 60);
+  rebuildBlocks();
   recomputeIndicators();
 
   $("#chart-symbol").textContent = ticker(state.symbol);
@@ -477,6 +489,7 @@ function onBar(bar) {
   const c = seriesColors();
   state.volume.update({ time: t, value: b.volume, color: (b.close >= b.open ? c.up : c.down) + "40" });
   updateVolumeMA();
+  syncBlocks();
   state.layer.syncTimes();
   updateIndicatorsLast();
 }
@@ -1095,25 +1108,32 @@ function vwapDaily(bars) {
 // paintExtremes marks the highest and lowest price in view. Reading the range
 // off the axis means eyeballing it; naming the two numbers makes the swing you
 // are actually looking at explicit.
+/* ── range extremes ─────────────────────────────────────────────────── */
+
+// Summarised once per data change so the visible extremes cost a few hundred
+// steps per frame instead of one per bar in view. See web/extremes.js.
+const extremes = new Extremes();
+const rebuildBlocks = () => extremes.rebuild(state.candles);
+const syncBlocks = () => extremes.sync(state.candles);
+
 function paintExtremes(ctx, env) {
-  const bars = visibleCandles();
+  const bars = state.candles;
   if (!bars.length) return;
   const ts = state.chart.timeScale();
   const range = ts.getVisibleLogicalRange();
   if (!range) return;
+  // Replay hides the future, so the search stops at the cursor rather than at
+  // the end of what was downloaded. Reading the array directly — instead of
+  // asking for the visible slice — keeps this off the allocation path: the
+  // slice would be copied afresh on every frame of every pan.
+  const last = (state.replay === null ? bars.length : state.replay) - 1;
   const lo = Math.max(0, Math.ceil(range.from));
-  const hi = Math.min(bars.length - 1, Math.floor(range.to));
+  const hi = Math.min(last, Math.floor(range.to));
   if (hi <= lo) return;
 
-  // Track the index rather than the bar: the scan already knows where it is,
-  // and looking it up again with indexOf would walk the array from zero on
-  // every frame — worst case for the default view, which sits at the end of a
-  // series that is 86 400 bars long on the one-second timeframe.
-  let topIdx = lo, bottomIdx = lo;
-  for (let i = lo; i <= hi; i++) {
-    if (bars[i].high > bars[topIdx].high) topIdx = i;
-    if (bars[i].low < bars[bottomIdx].low) bottomIdx = i;
-  }
+  const found = extremes.range(lo, hi);
+  if (!found) return;
+  const { topIdx, bottomIdx } = found;
 
   const mark = (idx, price, above) => {
     const x = ts.logicalToCoordinate(idx);
@@ -1147,21 +1167,28 @@ function paintKillzones(ctx, env) {
   const ts = state.chart.timeScale();
   const range = ts.getVisibleLogicalRange();
   if (!range) return;
-  const bars = visibleCandles();
+  // The full array with a cursor, not a copy: visibleCandles() slices, and this
+  // runs on every frame of every pan.
+  const bars = state.candles;
+  const last = (state.replay === null ? bars.length : state.replay) - 1;
   const sec = TF_SECONDS[state.interval] || 60;
   if (sec > 14400) return; // daily and up have no intraday sessions to shade
 
   let i = Math.max(0, Math.floor(range.from));
-  const end = Math.min(bars.length - 1, Math.ceil(range.to));
+  const end = Math.min(last, Math.ceil(range.to));
+  // Bar times are epoch seconds and the bands are UTC hours, so the hour is
+  // arithmetic. Constructing a Date per bar allocated two objects per bar per
+  // frame for an answer that is a division.
+  const hourOf = (t) => Math.floor(t / 3600) % 24;
   while (i <= end) {
     const b = bars[i];
     if (!b) break;
-    const hour = new Date(b.time * 1000).getUTCHours();
+    const hour = hourOf(b.time);
     const zone = KILLZONES.find((z) => hour >= z.from && hour < z.to);
     if (zone) {
       let j = i;
       while (j <= end && bars[j] && (() => {
-        const h = new Date(bars[j].time * 1000).getUTCHours();
+        const h = hourOf(bars[j].time);
         return h >= zone.from && h < zone.to;
       })()) j++;
       const x0 = ts.logicalToCoordinate(i - 0.5);
