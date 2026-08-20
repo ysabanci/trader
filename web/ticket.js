@@ -255,5 +255,10 @@ function stepLots(dir) {
   recalc();
 }
 
-$("#jr-symbol").addEventListener("change", () => loadSpec($("#jr-symbol").value.trim()));
+// The field displays a readable ticker but the contract belongs to the
+// canonical reference behind it, which the picker leaves in the dataset.
+$("#jr-symbol").addEventListener("change", () => {
+  const node = $("#jr-symbol");
+  loadSpec((node.dataset.ref || node.value).trim());
+});
 $("#jr-lots").readOnly = true;

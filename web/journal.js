@@ -44,31 +44,120 @@ function fromLocalInput(v) {
 
 let watched = [];
 
-// The value has to stay canonical — the provider prefix is what gets stored and
-// what the chart already records — so the label beside it carries the readable
-// name. Where the search has none to give it repeats the ticker, which tells
-// the reader nothing; the venue goes there instead.
+let symHits = [];
+let symCursor = -1;
+
+// The field shows the readable ticker; the canonical reference it stands for
+// rides along in a data attribute. Storing "XAUUSD" would not resolve — the
+// provider needs GC=F — and showing "yahoo:GC=F" is not what anybody calls it.
+// Typing clears the reference, so a hand-edited field can never keep pointing
+// at the symbol that was picked before it.
+function symbolRef() {
+  const node = $("#jr-symbol");
+  return (node.dataset.ref || node.value).trim();
+}
+
+// canonicalise turns a hand-typed name into the reference a provider will
+// actually serve. Asking /api/resolve is not enough: it answers "XAUUSD" with
+// yahoo:XAUUSD, a symbol that looks right and fetches nothing, because Yahoo
+// only carries gold as the futures contract GC=F. The search index is the one
+// place that knows the difference, so the typed text is matched against it and
+// only an unambiguous hit is adopted.
+async function canonicalise(text) {
+  const q = text.trim();
+  if (!q) return q;
+  const hits = await api(`/api/symbols?q=${encodeURIComponent(q)}&limit=25`).catch(() => []);
+  const low = q.toLowerCase();
+  const exact = (hits || []).filter((m) =>
+    m.symbol.toLowerCase() === low ||
+    ticker(m.symbol).toLowerCase() === low ||
+    (m.alias || "").toLowerCase() === low);
+  // Anything else is left as typed: that is how the field behaved before it
+  // offered suggestions, and a guess here would be worse than a plain refusal
+  // from the provider later.
+  return exact.length === 1 ? exact[0].symbol : q;
+}
+
 function fillSymbols(matches) {
-  $("#jr-symbol-list").replaceChildren(...matches.map((m) => {
+  symHits = matches;
+  symCursor = matches.length ? 0 : -1;
+  renderSymbols();
+}
+
+function renderSymbols() {
+  const box = $("#jr-sym-results");
+  if (!symHits.length) {
+    box.hidden = true;
+    box.replaceChildren();
+    return;
+  }
+  box.replaceChildren(...symHits.map((m, i) => {
     const name = ticker(m.symbol);
-    const desc = m.label && m.label !== name ? `${name} · ${m.label}` : `${name} · ${venue(m.symbol)}`;
-    return el("option", { value: m.symbol, label: desc });
+    return el("div", {
+      class: "hit" + (i === symCursor ? " on" : ""),
+      onmouseenter: () => { symCursor = i; renderSymbols(); },
+      // pointerdown rather than click: the field's blur lands first on a click
+      // and would close the list before the choice registered.
+      onpointerdown: (ev) => { ev.preventDefault(); chooseSymbol(m); },
+    }, [
+      el("span", { class: "s", text: name }),
+      el("span", { class: "l", text: m.label && m.label !== name ? m.label : "" }),
+      el("span", { class: "v", text: venue(m.symbol) === "binance" ? "BIN" : "FX" }),
+    ]);
   }));
+  box.hidden = false;
+}
+
+function closeSymbols() {
+  symHits = [];
+  symCursor = -1;
+  renderSymbols();
+}
+
+function chooseSymbol(m) {
+  const node = $("#jr-symbol");
+  node.value = ticker(m.symbol);
+  node.dataset.ref = m.symbol;
+  closeSymbols();
+  loadSpec(m.symbol);
+  recalc();
 }
 
 const searchSymbols = guard(async (q) => {
-  if (!q) {
-    fillSymbols(watched);
-    return;
-  }
-  fillSymbols(await api(`/api/symbols?q=${encodeURIComponent(q)}&limit=25`));
+  fillSymbols(q ? await api(`/api/symbols?q=${encodeURIComponent(q)}&limit=25`) : watched);
 });
 
 let symbolTimer = null;
 $("#jr-symbol").addEventListener("input", () => {
+  delete $("#jr-symbol").dataset.ref;
   clearTimeout(symbolTimer);
   const q = $("#jr-symbol").value.trim();
   symbolTimer = setTimeout(() => searchSymbols(q), 160);
+});
+
+$("#jr-symbol").addEventListener("focus", () => searchSymbols($("#jr-symbol").value.trim()));
+$("#jr-symbol").addEventListener("blur", () => setTimeout(closeSymbols, 120));
+
+$("#jr-symbol").addEventListener("keydown", (ev) => {
+  if (ev.key === "ArrowDown" || ev.key === "ArrowUp") {
+    if (!symHits.length) return;
+    ev.preventDefault();
+    symCursor = (symCursor + (ev.key === "ArrowDown" ? 1 : symHits.length - 1)) % symHits.length;
+    renderSymbols();
+    return;
+  }
+  if (ev.key === "Enter" && symCursor >= 0 && symHits[symCursor]) {
+    // Without this the keystroke reaches the form and saves the trade half
+    // filled in, which is the opposite of what picking a symbol means.
+    ev.preventDefault();
+    chooseSymbol(symHits[symCursor]);
+    return;
+  }
+  if (ev.key === "Escape" && symHits.length) {
+    ev.preventDefault(); // keep the dialog open; only the list closes
+    ev.stopPropagation();
+    closeSymbols();
+  }
 });
 
 export const loadJournal = guard(async () => {
@@ -251,7 +340,12 @@ export function openDialog(trade, prefill) {
   }, prefill || {});
 
   $("#jr-side").value = t.side || "long";
-  $("#jr-symbol").value = t.symbol || "";
+  // Shown by its readable name, remembered by its canonical reference — the
+  // same split the dropdown maintains.
+  const symNode = $("#jr-symbol");
+  symNode.value = t.symbol ? ticker(t.symbol) : "";
+  if (t.symbol) symNode.dataset.ref = t.symbol;
+  else delete symNode.dataset.ref;
   $("#jr-interval").value = t.interval || "";
   $("#jr-entry").value = t.entryPrice || "";
   $("#jr-stop").value = t.stopPrice || "";
@@ -267,7 +361,7 @@ export function openDialog(trade, prefill) {
   $("#jr-setup").value = t.setup || "";
   $("#jr-note").value = t.note || "";
 
-  fillSymbols(watched);
+  closeSymbols();
   $("#jr-context").textContent = prefill?.context || "Zamanlar UTC'dir.";
   $("#jr-lots").value = t.lots || "";
   // The contract terms decide what a lot and a pip mean here, so they are
@@ -328,7 +422,7 @@ function collect() {
   const outcome = $("#jr-outcome").value;
   return {
     id: editingID,
-    symbol: V("jr-symbol"),
+    symbol: symbolRef(),
     interval: V("jr-interval"),
     side: $("#jr-side").value,
     entryTime: fromLocalInput(V("jr-entry-time")),
@@ -367,7 +461,7 @@ $("#jr-outcome").addEventListener("change", () => {
 // scanned one is a fact, and the worst price a trade lived through is the thing
 // a person recalls least accurately of all.
 const resolvePlan = guard(async () => {
-  const symbol = V("jr-symbol");
+  const symbol = symbolRef();
   const entryTime = fromLocalInput(V("jr-entry-time"));
   const entry = N("jr-entry"), stop = N("jr-stop");
   if (!symbol || !entryTime || !entry || !stop) {
@@ -448,6 +542,12 @@ $("#jr-form").addEventListener("submit", async (ev) => {
   if (!body.entryTime) {
     showError("Giriş zamanı gerekli");
     return;
+  }
+  // Only when the field was typed rather than picked: a chosen symbol already
+  // carries its reference, and a name typed by hand may be the industry one
+  // rather than the provider's.
+  if (!$("#jr-symbol").dataset.ref) {
+    body.symbol = await canonicalise(body.symbol);
   }
   try {
     await post("/api/journal", body);

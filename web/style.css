@@ -754,7 +754,10 @@ td { font-family: var(--mono); font-variant-numeric: tabular-nums; }
   padding: 12px; border-radius: var(--r);
   background: var(--surface-2); border: 1px solid var(--border);
 }
-.ticket-head { display: flex; align-items: center; gap: 8px; }
+.ticket-head { display: flex; align-items: center; gap: 8px; position: relative; }
+/* The dialog's form sets no overflow, so the dropdown is free to hang below the
+   field rather than being clipped to the ticket. */
+.jr-sym-results { left: 0; right: 0; }
 .ticket-sym {
   font-weight: 650; font-size: 15px; letter-spacing: .02em;
   background: transparent; border: 0; border-bottom: 1px solid var(--border);
