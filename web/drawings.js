@@ -244,27 +244,41 @@ export class DrawingLayer {
     let cache = this.fillCache.get(item.id);
     if (!cache || cache.a.time !== a.time || cache.a.price !== a.price ||
       cache.b.time !== b.time || cache.b.price !== b.price) {
-      cache = { a: { ...a }, b: { ...b }, idx: -1, time: null };
+      cache = { a: { ...a }, b: { ...b }, next: 0, skipped: false, time: null };
       this.fillCache.set(item.id, cache);
     }
-    const lastVisible = this.candles[this.candles.length - 1].time;
+    const lastIdx = this.candles.length - 1;
+    const lastVisible = this.candles[lastIdx].time;
     if (cache.time !== null) return cache.time <= lastVisible ? cache.time : null;
 
     const formedAt = Math.max(a.time, b.time);
     const priceLo = Math.min(a.price, b.price), priceHi = Math.max(a.price, b.price);
-    let idx = cache.idx + 1;
-    if (cache.idx < 0) {
+
+    let idx;
+    if (!cache.skipped) {
+      // A linear walk from zero would cost the whole history on a chart with
+      // tens of thousands of bars (a 1s series, say); logicalFromTime already
+      // locates a time with a binary search, so reuse it instead of re-walking
+      // the array on every newly placed zone.
+      idx = Math.max(0, Math.min(this.candles.length, Math.ceil(this.logicalFromTime(formedAt))));
+      while (idx > 0 && this.candles[idx - 1].time > formedAt) idx--;
       while (idx < this.candles.length && this.candles[idx].time <= formedAt) idx++;
+      cache.skipped = true;
+    } else {
+      idx = Math.min(cache.next, lastIdx);
     }
-    for (; idx < this.candles.length; idx++) {
+
+    for (; idx <= lastIdx; idx++) {
       const c = this.candles[idx];
       if (c.high >= priceLo && c.low <= priceHi) {
         cache.time = c.time;
-        cache.idx = idx;
         return cache.time;
       }
     }
-    cache.idx = idx - 1;
+    // The last bar may still be forming — a live tick can still widen its
+    // range — so the next call always re-examines it rather than treating it
+    // as ruled out for good.
+    cache.next = lastIdx;
     return null;
   }
 
