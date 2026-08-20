@@ -23,6 +23,19 @@ if command -v deno >/dev/null 2>&1; then
   echo "  tarayıcı testleri de geçti"
 fi
 
+# Bilinen açık varken kurulum durur. Araç zinciri go.mod'a sabitli olduğu için
+# bu tarama asıl olarak yeni yayımlanan açıkları yakalar: kod hiç değişmeden
+# de bir gün "açıklı" hâle gelinir. SKIP_VULN=1 sadece ağ erişimi yokken
+# acil bir kurulum gerekiyorsa kullanılmalı.
+if [ "${SKIP_VULN:-0}" != "1" ]; then
+  echo "  bilinen açık taraması…"
+  go run golang.org/x/vuln/cmd/govulncheck@latest ./... > /dev/null || {
+    echo "  AÇIK BULUNDU — ayrıntı için: go run golang.org/x/vuln/cmd/govulncheck@latest ./..."
+    exit 1
+  }
+  echo "  açık yok"
+fi
+
 say "2/5  arm64 derleme"
 CGO_ENABLED=0 GOOS=linux GOARCH=arm64 go build -trimpath -ldflags="-s -w" -o "$OUT" ./cmd/trader
 ls -la "$OUT"
