@@ -147,6 +147,20 @@ gofmt -l .
 Ağ ile konuşan katmanlar sahte sağlayıcı ve `httptest` ile test edilir; hiçbir
 test gerçek borsaya çıkmaz.
 
+Panelin bir parçasının kendi testi var — çizim katmanındaki zone dolum taraması,
+yani FVG/order block/breaker'ın "fiyat geri geldi mi" kararı. Göz kararı
+denetlenemeyecek kadar sessiz bir mantık: yanlış olduğunda grafik hangi
+seviyelerin hâlâ geçerli olduğu konusunda yanlış bilgi verir, ama hata vermez.
+Çalıştırmak `deno` ister (Go tarafı bunu gerektirmez):
+
+```bash
+deno run --allow-read web/tests/zonefill_test.js
+```
+
+Testler `web/tests/` altında durur, `web/` kökünde değil: `web/embed.go` kökteki
+`*.js` dosyalarını binary'ye gömer, oraya konan bir test dosyası panele servis
+edilirdi.
+
 Panel `web/` altında, binary'ye gömülür (`web/embed.go`). Grafikler dış kütüphane
 olmadan canvas üzerine çizilir; renk paleti açık ve koyu tema için ayrı ayrı
 seçilmiş ve renk körlüğü ayrımı doğrulanmıştır.
