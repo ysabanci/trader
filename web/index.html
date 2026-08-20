@@ -11,6 +11,10 @@
 
 <header class="topbar">
   <div class="brand"><span class="mark">◪</span> Terminal</div>
+  <!-- Direction B's toggle lives here, not in the chart toolbar: the summoned
+       panel covers the toolbar, so a button placed there is unreachable exactly
+       when it is needed. -->
+  <button class="ghost" id="btn-watch" title="İzleme listesi (W)" aria-pressed="false">☰</button>
   <nav class="tabs" role="tablist">
     <button class="tab" role="tab" data-view="news" aria-selected="false">Haberler</button>
     <button class="tab" role="tab" data-view="chart" aria-selected="true">Canlı Chart</button>
@@ -99,10 +103,6 @@
         <button class="ghost small" id="go-rebuild">Yeniden oluştur</button>
       </div>
       <div class="chart-toolbar">
-        <!-- Direction B: the chart is the work surface, so the watchlist folds
-             away and is summoned back rather than holding a column open the
-             whole time. -->
-        <button class="ghost" id="btn-watch" title="İzleme listesi (W)" aria-pressed="true">☰</button>
         <div class="sym-block">
           <span class="sym" id="chart-symbol">—</span>
           <span class="sym-price" id="chart-price">—</span>
