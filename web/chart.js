@@ -362,6 +362,10 @@ export const loadSymbol = guard(async (symbol, interval) => {
   post("/api/chart/active", { symbol: state.symbol, interval: state.interval }).catch(() => {});
   localStorage.setItem("last-symbol", state.symbol);
   localStorage.setItem("last-interval", state.interval);
+  // Anything reading alongside the chart — the ChartGo strip, for one — needs
+  // to know the instrument moved, without this module having to know who is
+  // listening for it.
+  document.dispatchEvent(new CustomEvent("chart-symbol", { detail: state.symbol }));
 });
 
 // VISIBLE_BARS is how much history a freshly opened chart shows. Fitting the
@@ -1729,6 +1733,20 @@ export function restoreIndicators() {
 }
 
 export function chartState() { return state; }
+
+// setChartSpace points this chart at a different set of drawings.
+//
+// ChartGo is the same chart as the live one — the same engine, timeframes,
+// tools and indicators — reading a different drawing space. Building a second
+// chart to get the same features would have meant maintaining two of
+// everything, and the second would have started falling behind immediately.
+export const setChartSpace = guard(async (space) => {
+  if (!state.layer || state.layer.space === space) return;
+  state.layer.space = space;
+  state.layer.selected = null;
+  state.layer.cancel();
+  await state.layer.load();
+});
 
 // liveQuote is the ticket's source for bid and ask: a ticket that shows one
 // price hides the spread, which is a real cost of entering.

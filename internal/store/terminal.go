@@ -450,6 +450,24 @@ func (s *Store) DeleteDrawing(owner, space, id string) error {
 	return nil
 }
 
+// ClearSpace removes everything a space holds for a symbol, on every timeframe.
+//
+// The detector rewrites its whole reading each time rather than patching it, so
+// it needs to clear without knowing which timeframe an earlier build happened
+// to pin its objects to.
+func (s *Store) ClearSpace(owner, space, symbol string) (int64, error) {
+	if space == "" {
+		return 0, fmt.Errorf("alan adı gerekli")
+	}
+	res, err := s.db.Exec(`DELETE FROM drawings WHERE owner=? AND space=? AND symbol=?`,
+		owner, space, symbol)
+	if err != nil {
+		return 0, err
+	}
+	n, _ := res.RowsAffected()
+	return n, nil
+}
+
 // ClearDrawings removes every object on a symbol's timeframe.
 func (s *Store) ClearDrawings(owner, space, symbol, interval string) (int64, error) {
 	res, err := s.db.Exec(

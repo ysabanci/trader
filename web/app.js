@@ -8,28 +8,34 @@ import {
   price, pct, money, num0, num1, signClass, ago, stamp, ticker, ok,
 } from "./core.js";
 import { initChart, loadWatchlist, refreshChartTheme, restoreIndicators, openSaved, chartState, liveQuote } from "./chart.js";
-import { openChartGo } from "./chartgo.js";
+import { enterChartGo, leaveChartGo } from "./chartgo.js";
 import { initProp, renderPropReport, subscribeProfiles } from "./prop.js";
 import { loadJournal, openDialog as openTradeDialog, fillPropSelect } from "./journal.js";
 
 /* ── routing ────────────────────────────────────────────────────────── */
 
 const VIEWS = ["news", "chart", "chartgo", "saved", "journal", "research"];
+
+// ChartGo renders in the chart section rather than one of its own: it is the
+// same chart reading a different drawing space, so giving it a second section
+// would have meant a second chart to keep in step with the first.
+const SECTION = { news: "news", chart: "chart", chartgo: "chart", saved: "saved", journal: "journal", research: "research" };
+const SECTIONS = [...new Set(Object.values(SECTION))];
 let current = "chart";
 
 function show(view) {
+  const leavingGo = current === "chartgo" && view !== "chartgo";
   current = view;
-  for (const v of VIEWS) $(`#view-${v}`).hidden = v !== view;
+  for (const s of SECTIONS) $(`#view-${s}`).hidden = s !== SECTION[view];
   $$(".tab").forEach((t) => t.setAttribute("aria-selected", String(t.dataset.view === view)));
   localStorage.setItem("view", view);
   if (view === "news") loadNews();
   if (view === "saved") loadSnapshots();
   if (view === "journal") loadJournal();
   if (view === "research") loadMeta();
-  if (view === "chart") window.dispatchEvent(new Event("resize"));
-  // chartGO follows whatever the live chart is showing, so the two are always
-  // readings of the same instrument rather than two unrelated views.
-  if (view === "chartgo") openChartGo(chartState().symbol);
+  if (SECTION[view] === "chart") window.dispatchEvent(new Event("resize"));
+  if (view === "chartgo") enterChartGo();
+  else if (leavingGo) leaveChartGo();
 }
 
 $$(".tab").forEach((tab) => tab.addEventListener("click", () => show(tab.dataset.view)));
@@ -680,7 +686,10 @@ ensureSources();
 initProp();
 subscribeProfiles(fillPropSelect);
 
-show(localStorage.getItem("view") || "chart");
+// A stored view from an older build — or a renamed one — must not leave every
+// section hidden and the page blank.
+const stored = localStorage.getItem("view");
+show(SECTION[stored] ? stored : "chart");
 
 // Expose a little state for debugging from the console.
 window.terminal = { chartState };

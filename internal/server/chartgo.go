@@ -90,7 +90,7 @@ func (s *Server) goBuild(w http.ResponseWriter, r *http.Request) {
 	}
 
 	who := owner(r)
-	if _, err := s.store.ClearDrawings(who, GoSpace, canon, string(goInterval)); err != nil {
+	if _, err := s.store.ClearSpace(who, GoSpace, canon); err != nil {
 		writeErr(w, http.StatusInternalServerError, err)
 		return
 	}
@@ -190,9 +190,13 @@ func levelDrawing(symbol string, l levels.Level) (store.Drawing, error) {
 	return store.Drawing{
 		// Stable per level kind and symbol: rebuilding overwrites the previous
 		// reading instead of stacking a new copy beside it.
-		ID:       "go:" + symbol + ":" + string(l.Kind),
-		Symbol:   symbol,
-		Interval: string(goInterval),
+		ID:     "go:" + symbol + ":" + string(l.Kind),
+		Symbol: symbol,
+		// Empty means every timeframe. A previous day's high is the same price
+		// whether you are looking at a minute chart or a daily one, so pinning
+		// it to the timeframe it was measured on would hide it the moment you
+		// changed the one you are reading.
+		Interval: "",
 		Tool:     "levelLine",
 		Data:     raw,
 	}, nil
