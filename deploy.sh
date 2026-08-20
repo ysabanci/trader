@@ -1,0 +1,66 @@
+#!/usr/bin/env bash
+# Panelin yeni sürümünü A1 sunucusuna kurar.
+#
+# Sıra önemli: testler önce koşar, çünkü kırık bir binary'yi kurmaktansa hiç
+# kurmamak yeğdir. Veritabanı yedeği servis DURDUKTAN sonra alınır — SQLite
+# WAL'ı ancak temiz kapanışta veritabanına birleştirir, çalışırken kopyalanan
+# dosya yarım kalmış bir yedektir.
+set -euo pipefail
+
+HOST="${TRADER_HOST:-a1}"
+BIN=/usr/local/bin/trader
+BACKUP=/var/backups/trader
+STAMP="$(date +%Y%m%d-%H%M%S)"
+OUT="$(mktemp -d)/trader-arm64"
+
+say() { printf '\n\033[1m%s\033[0m\n' "$*"; }
+
+say "1/5  testler"
+go vet ./...
+go test ./...
+if command -v deno >/dev/null 2>&1; then
+  for t in web/tests/*_test.js; do deno run --allow-read "$t" >/dev/null; done
+  echo "  tarayıcı testleri de geçti"
+fi
+
+say "2/5  arm64 derleme"
+CGO_ENABLED=0 GOOS=linux GOARCH=arm64 go build -trimpath -ldflags="-s -w" -o "$OUT" ./cmd/trader
+ls -la "$OUT"
+
+say "3/5  yükleme"
+scp -q "$OUT" "$HOST:/tmp/trader-new"
+# Aktarım sessizce bozulursa bunu kurmadan önce bilmek gerekir.
+want="$(shasum -a 256 "$OUT" | cut -d' ' -f1)"
+got="$(ssh "$HOST" 'sha256sum /tmp/trader-new' | cut -d' ' -f1)"
+[ "$want" = "$got" ] || { echo "sağlama uyuşmuyor, kurulum iptal"; exit 1; }
+echo "  sağlama tamam"
+
+say "4/5  yedek + değişim"
+ssh "$HOST" "
+  set -e
+  sudo systemctl stop trader.service
+  sleep 2
+  sudo mkdir -p $BACKUP
+  sudo cp -a /var/lib/trader/trader.db $BACKUP/trader.db-$STAMP
+  sudo cp -a $BIN $BACKUP/trader.bin-$STAMP
+  sudo install -m 0755 -o root -g root /tmp/trader-new $BIN
+  rm -f /tmp/trader-new
+  sudo systemctl start trader.service
+"
+
+say "5/5  doğrulama"
+sleep 4
+ssh "$HOST" '
+  set -e
+  systemctl is-active trader.service
+  # Göç sessizce yarım kalabiliyor: temiz log yeterli kanıt değil, bu yüzden
+  # şemaya gerçekten dokunan bir okuma yapılıyor.
+  code=$(curl -sS -o /dev/null -w "%{http_code}" -H "Host: 127.0.0.1" \
+    "http://127.0.0.1:8711/api/drawings?symbol=binance:BTCUSDT&space=go" --max-time 20)
+  echo "  space okuması: $code"
+  [ "$code" = "200" ] || { echo "  ŞEMA BOZUK — geri alma: sudo install -m 0755 '"$BACKUP"'/trader.bin-'"$STAMP"' '"$BIN"'"; exit 1; }
+  sudo journalctl -u trader.service --since "1 minute ago" --no-pager | tail -3
+'
+
+say "bitti — https://trader.yigitsabanci.com"
+echo "geri almak için: ssh $HOST 'sudo install -m 0755 $BACKUP/trader.bin-$STAMP $BIN && sudo systemctl restart trader.service'"
