@@ -73,13 +73,22 @@ const loadSummary = guard(async () => {
 
 function renderStats(st) {
   const host = $("#jr-stats");
+  // Trades recorded without a stop are real but unmeasurable. Leaving them out
+  // of the arithmetic silently would make every figure here narrower than it
+  // looks, so the count is carried alongside them — and when they are all there
+  // is, that is the answer rather than an empty panel.
+  const unscored = st.unscored
+    ? stat("Puanlanmayan", num0(st.unscored), "stop yok, R'ye girmedi")
+    : null;
+
   if (!st.closed) {
-    host.hidden = true;
+    host.hidden = !unscored;
+    host.replaceChildren(...[unscored].filter(Boolean));
     return;
   }
   host.hidden = false;
   const pf = st.hasProfitFactor ? st.profitFactorR.toFixed(2) : (st.wins ? "∞" : "—");
-  host.replaceChildren(
+  host.replaceChildren(...[
     stat("Beklenti", `${sign(st.expectancy)}R`, "kapanan işlem başına", cls(st.expectancy)),
     stat("Toplam R", `${sign(st.totalR)}R`, `${num0(st.closed)} kapalı işlem`, cls(st.totalR)),
     stat("Kazanma oranı", `%${st.winRatePct.toFixed(1)}`, `${num0(st.wins)}K / ${num0(st.losses)}Z / ${num0(st.breakeven)}B`),
@@ -87,7 +96,8 @@ function renderStats(st) {
     stat("Kâr faktörü", pf, "R cinsinden"),
     stat("En iyi / en kötü", `${sign(st.bestR)}R / ${sign(st.worstR)}R`, "tek işlem"),
     stat("En uzun kayıp serisi", num0(st.maxLossStreak), "üst üste"),
-  );
+    unscored,
+  ].filter(Boolean));
 }
 
 const sign = (v) => (ok(v) ? (v >= 0 ? "+" : "") + v.toFixed(2) : "—");
@@ -158,7 +168,13 @@ function renderTable() {
       el("td", { class: "r", text: fmtPrice(t.entryPrice) }),
       el("td", { class: "r", text: fmtPrice(t.stopPrice) }),
       el("td", { class: "r", text: t.exitPrice ? fmtPrice(t.exitPrice) : "—" }),
-      el("td", { class: `r ${cls(t.r)}`, text: t.outcome === "open" ? "—" : `${sign(t.r)}R` }),
+      el("td", {
+        class: `r ${t.scored ? cls(t.r) : ""}`,
+        // A trade with no stop has no R. Showing "0R" would read as a
+        // breakeven, which is a different thing from unmeasured.
+        text: t.scored ? (t.outcome === "open" ? "—" : `${sign(t.r)}R`) : "R yok",
+        title: t.scored ? "" : "Stop girilmediği için R hesaplanamıyor",
+      }),
       el("td", { class: "r", text: t.plannedR ? `${t.plannedR.toFixed(1)}R` : "—" }),
       el("td", { text: OUTCOME_LABEL[t.outcome] || t.outcome }),
       el("td", {}, [
@@ -201,7 +217,9 @@ export function openDialog(trade, prefill) {
   $("#jr-entry").value = t.entryPrice || "";
   $("#jr-stop").value = t.stopPrice || "";
   $("#jr-target").value = t.targetPrice || "";
-  $("#jr-entry-time").value = toLocalInput(t.entryTime);
+  // A trade needs a time, but making someone type one they already know is
+  // friction for nothing: an entry recorded now defaults to now.
+  $("#jr-entry-time").value = toLocalInput(t.entryTime) || toLocalInput(new Date().toISOString());
   $("#jr-outcome").value = t.outcome || "open";
   $("#jr-exit").value = t.exitPrice || "";
   $("#jr-exit-time").value = toLocalInput(t.exitTime);
@@ -229,8 +247,22 @@ function updatePreview() {
   const side = $("#jr-side").value;
   const entry = N("jr-entry"), stop = N("jr-stop"), target = N("jr-target"), exit = N("jr-exit");
   const box = $("#jr-preview");
+  if (!entry) {
+    box.textContent = "";
+    return;
+  }
+  // Recording without a stop is allowed. Saying what it costs is not: the trade
+  // is kept and listed, but nothing derived from R can include it, and finding
+  // that out later from a total that quietly does not add up would be worse
+  // than the field being mandatory in the first place.
+  if (!stop) {
+    box.textContent = "Stop yok: işlem kaydedilir, R ile puanlanmaz " +
+      "(beklenti, kâr faktörü ve prop değerlendirmesinin dışında kalır).";
+    box.className = "jr-preview";
+    return;
+  }
   const unit = Math.abs(entry - stop);
-  if (!entry || !stop || !unit) {
+  if (!unit) {
     box.textContent = "";
     return;
   }
@@ -299,7 +331,10 @@ const resolvePlan = guard(async () => {
   const entryTime = fromLocalInput(V("jr-entry-time"));
   const entry = N("jr-entry"), stop = N("jr-stop");
   if (!symbol || !entryTime || !entry || !stop) {
-    showError("Önce sembol, giriş zamanı, giriş fiyatı ve stop gerekli");
+    // The scan answers "which level was reached first", so it needs a level to
+    // look for. This is the one place a stop is still required.
+    showError("İleri sarma için sembol, giriş zamanı, giriş fiyatı ve stop gerekli — " +
+      "tarama hangi seviyeye önce ulaşıldığına bakıyor.");
     return;
   }
   const btn = $("#jr-resolve");

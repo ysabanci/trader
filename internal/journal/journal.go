@@ -62,6 +62,13 @@ type Trade struct {
 	PlannedR float64 `json:"plannedR"`
 	Session  string  `json:"session"`
 	RiskUnit float64 `json:"riskUnit"` // price distance from entry to stop
+	// Scored says whether the trade can be measured in R at all. A trade
+	// recorded without a stop is a real trade and is kept, but it has no risk
+	// unit, so it takes no part in expectancy, profit factor or the account
+	// curve. Everything that reads R has to consult this first: counting an
+	// unscored trade as 0R would file it as a breakeven and quietly pull the
+	// expectancy of the whole journal towards zero.
+	Scored bool `json:"scored"`
 }
 
 // Validate rejects a trade that cannot be scored.
@@ -72,20 +79,27 @@ func (t *Trade) Validate() error {
 	if t.Side != "long" && t.Side != "short" {
 		return fmt.Errorf("yön long veya short olmalı")
 	}
-	if t.EntryPrice <= 0 || t.StopPrice <= 0 {
-		return fmt.Errorf("giriş ve stop fiyatı pozitif olmalı")
+	if t.EntryPrice <= 0 {
+		return fmt.Errorf("giriş fiyatı pozitif olmalı")
+	}
+	if t.StopPrice < 0 {
+		return fmt.Errorf("stop fiyatı negatif olamaz")
 	}
 	if t.EntryTime.IsZero() {
 		return fmt.Errorf("giriş zamanı gerekli")
 	}
-	// The stop has to sit on the losing side of the entry. A stop above a long's
-	// entry is not a tight trade, it is a typo, and scoring it would produce a
-	// negative risk unit and silently invert every R that follows.
-	if t.Side == "long" && t.StopPrice >= t.EntryPrice {
-		return fmt.Errorf("long işlemde stop girişin altında olmalı")
-	}
-	if t.Side == "short" && t.StopPrice <= t.EntryPrice {
-		return fmt.Errorf("short işlemde stop girişin üstünde olmalı")
+	// The stop is optional: a trade taken without one is still a trade, it just
+	// cannot be scored in R. A stop that is given, though, has to sit on the
+	// losing side of the entry. A stop above a long's entry is not a tight
+	// trade, it is a typo, and scoring it would produce a negative risk unit and
+	// silently invert every R that follows.
+	if t.StopPrice > 0 {
+		if t.Side == "long" && t.StopPrice >= t.EntryPrice {
+			return fmt.Errorf("long işlemde stop girişin altında olmalı")
+		}
+		if t.Side == "short" && t.StopPrice <= t.EntryPrice {
+			return fmt.Errorf("short işlemde stop girişin üstünde olmalı")
+		}
 	}
 	if t.RiskPct < 0 || t.RiskPct > 100 {
 		return fmt.Errorf("risk yüzdesi 0 ile 100 arasında olmalı")
@@ -114,9 +128,14 @@ func (t *Trade) Enrich() {
 	if t.Outcome == "" {
 		t.Outcome = OutcomeOpen
 	}
-	t.RiskUnit = math.Abs(t.EntryPrice - t.StopPrice)
 	t.Session = SessionAt(t.EntryTime)
-	if t.RiskUnit <= 0 {
+	if t.StopPrice > 0 {
+		t.RiskUnit = math.Abs(t.EntryPrice - t.StopPrice)
+	} else {
+		t.RiskUnit = 0
+	}
+	t.Scored = t.RiskUnit > 0
+	if !t.Scored {
 		t.R, t.PlannedR = 0, 0
 		return
 	}
@@ -181,7 +200,11 @@ func SessionAt(t time.Time) string {
 
 // Stats summarises a set of trades in R.
 type Stats struct {
-	Trades    int `json:"trades"`
+	Trades int `json:"trades"`
+	// Unscored counts the trades recorded without a stop. They are part of the
+	// record but not of the arithmetic, and saying how many there are is the
+	// difference between a figure that is narrow and one that is misleading.
+	Unscored  int `json:"unscored"`
 	Closed    int `json:"closed"`
 	Wins      int `json:"wins"`
 	Losses    int `json:"losses"`
@@ -276,6 +299,12 @@ func Compute(trades []Trade) Stats {
 	for i := range trades {
 		t := trades[i]
 		t.Enrich()
+		// Without a risk unit there is no R to add, and adding zero would file
+		// the trade as a breakeven rather than as absent.
+		if !t.Scored {
+			st.Unscored++
+			continue
+		}
 		if !t.Closed() {
 			continue
 		}
@@ -334,7 +363,10 @@ func Curve(trades []Trade, initialBalance, defaultRiskPct float64) ([]Point, []t
 	for i := range trades {
 		t := trades[i]
 		t.Enrich()
-		if t.Closed() {
+		// A trade with no stop cannot be sized by risk, so there is no honest
+		// way to say what it did to the balance. It stays out of the curve
+		// rather than being sized by a guess.
+		if t.Closed() && t.Scored {
 			closed = append(closed, t)
 		}
 	}

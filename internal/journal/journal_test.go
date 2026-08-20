@@ -283,3 +283,97 @@ func TestCurveFallsBackToTheDefaultRisk(t *testing.T) {
 		t.Fatalf("varsayılan risk uygulanmalıydı: %.2f", last.Balance)
 	}
 }
+
+/* ── trades recorded without a stop ─────────────────────────────────────── */
+
+// A stop is what makes a trade measurable, but demanding one on every record
+// turns the journal into paperwork. A trade without one is kept and listed; it
+// simply takes no part in any figure derived from R.
+
+func TestATradeWithoutAStopIsAccepted(t *testing.T) {
+	tr := Trade{
+		Symbol: "BTCUSDT", Side: "long", EntryTime: ts(1, 8),
+		EntryPrice: 100, ExitTime: ts(1, 12), ExitPrice: 120, Outcome: OutcomeManual,
+	}
+	if err := tr.Validate(); err != nil {
+		t.Fatalf("stopsuz işlem reddedildi: %v", err)
+	}
+	tr.Enrich()
+	if tr.Scored {
+		t.Fatal("stopsuz işlem puanlanabilir görünüyor")
+	}
+	if tr.R != 0 || tr.RiskUnit != 0 {
+		t.Fatalf("R %.4f, risk birimi %.4f — ikisi de 0 olmalı", tr.R, tr.RiskUnit)
+	}
+}
+
+// TestAnUnscoredTradeIsNotCountedAsBreakeven is the whole point of the Scored
+// flag. Filing a stopless trade as 0R would make it a breakeven, and every one
+// of them would drag the expectancy of the journal towards zero without ever
+// showing up as a mistake.
+func TestAnUnscoredTradeIsNotCountedAsBreakeven(t *testing.T) {
+	noStop := Trade{
+		Symbol: "X", Side: "long", EntryTime: ts(1, 8),
+		EntryPrice: 100, ExitTime: ts(1, 12), ExitPrice: 130, Outcome: OutcomeManual,
+	}
+	scored := Compute([]Trade{mk("long", 100, 90, 120)})
+	mixed := Compute([]Trade{mk("long", 100, 90, 120), noStop})
+
+	if mixed.Trades != 2 {
+		t.Fatalf("2 işlem kayıtlı olmalı, %d", mixed.Trades)
+	}
+	if mixed.Unscored != 1 {
+		t.Fatalf("1 puanlanmayan işlem bildirilmeliydi, %d", mixed.Unscored)
+	}
+	if mixed.Closed != scored.Closed {
+		t.Fatalf("stopsuz işlem kapalı sayısına girmiş: %d != %d", mixed.Closed, scored.Closed)
+	}
+	if mixed.Breakeven != 0 {
+		t.Fatalf("stopsuz işlem başabaş sayılmış: %d", mixed.Breakeven)
+	}
+	if math.Abs(mixed.Expectancy-scored.Expectancy) > 1e-9 {
+		t.Fatalf("beklenti kaymış: %.4f, %.4f olmalıydı", mixed.Expectancy, scored.Expectancy)
+	}
+	if math.Abs(mixed.TotalR-scored.TotalR) > 1e-9 {
+		t.Fatalf("toplam R kaymış: %.4f, %.4f olmalıydı", mixed.TotalR, scored.TotalR)
+	}
+}
+
+// TestCurveSkipsUnscoredTrades keeps the prop simulation honest: a trade with
+// no stop cannot be sized by risk, so there is no honest figure for what it did
+// to the balance.
+func TestCurveSkipsUnscoredTrades(t *testing.T) {
+	noStop := Trade{
+		Symbol: "X", Side: "long", EntryTime: ts(1, 8),
+		EntryPrice: 100, ExitTime: ts(1, 14), ExitPrice: 130,
+		Outcome: OutcomeManual, RiskPct: 1,
+	}
+	only, _ := Curve([]Trade{mk("long", 100, 90, 120)}, 10000, 1)
+	both, entries := Curve([]Trade{mk("long", 100, 90, 120), noStop}, 10000, 1)
+
+	if len(both) != len(only) {
+		t.Fatalf("eğriye stopsuz işlem girmiş: %d nokta, %d olmalıydı", len(both), len(only))
+	}
+	if len(entries) != 1 {
+		t.Fatalf("1 giriş bekleniyordu, %d", len(entries))
+	}
+	if both[len(both)-1].Balance != only[len(only)-1].Balance {
+		t.Fatalf("son bakiye değişmiş: %.4f", both[len(both)-1].Balance)
+	}
+}
+
+// A stop that is given still has to make sense; making it optional must not
+// make it unchecked.
+func TestAStopThatIsGivenIsStillValidated(t *testing.T) {
+	tr := Trade{
+		Symbol: "X", Side: "long", EntryTime: ts(1, 8),
+		EntryPrice: 100, StopPrice: 110, Outcome: OutcomeOpen,
+	}
+	if err := tr.Validate(); err == nil {
+		t.Fatal("long işlemde girişin üstündeki stop kabul edildi")
+	}
+	tr.StopPrice = -5
+	if err := tr.Validate(); err == nil {
+		t.Fatal("negatif stop kabul edildi")
+	}
+}

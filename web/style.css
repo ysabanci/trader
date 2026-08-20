@@ -789,6 +789,10 @@ td { font-family: var(--mono); font-variant-numeric: tabular-nums; }
 
 .ticket-row { display: grid; gap: 8px; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); }
 .ticket-row.time { grid-template-columns: minmax(200px, 280px); }
+/* Marking what is optional is worth more than marking what is required: the
+   required fields here are the obvious ones, the optional ones are the fields
+   a person would otherwise assume they have to fill in. */
+.opt { font-size: 9px; letter-spacing: .04em; opacity: .6; font-style: italic; }
 .ticket .tk { display: flex; flex-direction: column; gap: 3px; font-size: 11px; color: var(--text-muted); }
 .ticket .tk input { font-family: var(--mono); font-variant-numeric: tabular-nums; }
 .ticket .tk input[readonly] { opacity: .75; }

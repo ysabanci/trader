@@ -162,7 +162,11 @@ const runSize = guard(async () => {
   }
 
   const cur = spec.quoteCurrency === "USDT" ? "USD" : "USD";
-  out.replaceChildren(
+  // Filtered rather than passed through: replaceChildren takes (Node or
+  // DOMString), so a null argument is not skipped — it is stringified and lands
+  // in the grid as the literal word "null". Without a target price there is no
+  // reward ratio, which is the common case now that the field is optional.
+  out.replaceChildren(...[
     cell("Lot", size.lots ? size.lots.toFixed(2) : "—", size.lots ? "" : "neg"),
     cell("Birim", money(size.units)),
     cell("Stop", `${size.stopPips.toFixed(1)} pip`),
@@ -173,7 +177,7 @@ const runSize = guard(async () => {
       : null,
     cell("Nominal", money(size.notional)),
     cell("Teminat", money(size.margin), "", `1:${spec.leverage}`),
-  );
+  ].filter(Boolean));
 
   if (size.warnings?.length) {
     warn.hidden = false;
