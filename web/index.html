@@ -14,6 +14,7 @@
   <nav class="tabs" role="tablist">
     <button class="tab" role="tab" data-view="news" aria-selected="false">Haberler</button>
     <button class="tab" role="tab" data-view="chart" aria-selected="true">Canlı Chart</button>
+    <button class="tab" role="tab" data-view="chartgo" aria-selected="false">chartGO</button>
     <button class="tab" role="tab" data-view="saved" aria-selected="false">Kayıtlı Chartlar</button>
     <button class="tab" role="tab" data-view="journal" aria-selected="false">Günlük</button>
     <button class="tab" role="tab" data-view="research" aria-selected="false">Araştırma</button>
@@ -154,7 +155,30 @@
   </div>
 </section>
 
-<!-- ══════════════════════ 3 · KAYITLI CHARTLAR ══════════════════════ -->
+<!-- ══════════════════════ 3 · chartGO ══════════════════════ -->
+<!-- The detector's own chart. It reads the same candles and writes into its own
+     drawing space, so what a machine found and what a person drew can be held
+     side by side without either editing the other. Read-only on purpose: the
+     drawing you compare against belongs on the live chart. -->
+<section id="view-chartgo" class="view" hidden>
+  <div class="panel-head">
+    <h2>chartGO<span class="muted" id="go-symbol"></span></h2>
+    <div class="panel-tools">
+      <span class="muted" id="go-at"></span>
+      <button class="ghost small" id="go-rebuild">Yeniden oluştur</button>
+    </div>
+  </div>
+  <div class="go-body">
+    <div class="chart-stage" id="go-stage">
+      <div id="go-host" class="chart-host"></div>
+      <canvas id="go-layer" class="draw-layer"></canvas>
+    </div>
+    <aside class="go-side panel" id="go-levels"></aside>
+  </div>
+  <p class="dlg-note" id="go-note"></p>
+</section>
+
+<!-- ══════════════════════ 4 · KAYITLI CHARTLAR ══════════════════════ -->
 <section id="view-saved" class="view" hidden>
   <div class="panel-head">
     <h2>Kayıtlı chartlar</h2>

@@ -130,6 +130,9 @@ button:disabled { opacity: .5; cursor: not-allowed; }
 main { height: calc(100% - var(--topbar-h)); }
 .view { height: 100%; overflow: auto; }
 #view-chart { overflow: hidden; }
+/* chartGO lays out as a column so the chart can take the leftover height rather
+   than a fixed one; the view itself must not scroll or that height is unbounded. */
+#view-chartgo { overflow: hidden; display: flex; flex-direction: column; gap: 10px; padding: 10px; }
 
 .panel { background: var(--surface-1); border: 1px solid var(--border); border-radius: var(--r); }
 .panel-head {
@@ -818,4 +821,37 @@ td { font-family: var(--mono); font-variant-numeric: tabular-nums; }
   font-size: 11px; padding: 6px 8px; border-radius: var(--r);
   color: var(--warn); background: color-mix(in srgb, var(--warn) 12%, transparent);
   border: 1px solid color-mix(in srgb, var(--warn) 45%, transparent);
+}
+
+/* ── chartGO ────────────────────────────────────────────────────────── */
+
+/* The chart takes the room; the reading sits beside it rather than under it, so
+   a level on the list and the line it names are visible at the same time. */
+.go-body {
+  display: grid; gap: 10px; grid-template-columns: 1fr minmax(220px, 300px);
+  min-height: 0; flex: 1;
+}
+.go-body .chart-stage { position: relative; min-height: 420px; }
+.go-side { padding: 10px; overflow: auto; display: flex; flex-direction: column; gap: 2px; }
+.go-side-head {
+  font-size: 11px; color: var(--text-muted); text-transform: uppercase;
+  letter-spacing: .06em; margin-bottom: 6px;
+}
+.go-row {
+  display: grid; grid-template-columns: auto 1fr; gap: 2px 8px;
+  padding: 6px 4px; border-bottom: 1px solid var(--border);
+}
+.go-row .k { font-weight: 600; font-size: 12px; }
+.go-row .v {
+  font-family: var(--mono); font-size: 12px; text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.go-row .s { grid-column: 1 / -1; font-size: 10px; color: var(--text-muted); }
+/* A level that has been taken is still worth seeing — that it went is the
+   information — but it is no longer something to wait for. */
+.go-row.taken { opacity: .55; }
+.go-row.taken .k { text-decoration: line-through; }
+
+@media (max-width: 900px) {
+  .go-body { grid-template-columns: 1fr; }
 }

@@ -177,22 +177,22 @@ func TestSnapshotsAndDrawingsArePrivate(t *testing.T) {
 	}
 
 	d := Drawing{ID: "d1", Symbol: "X", Interval: "1h", Tool: "trend", Data: json.RawMessage("{}")}
-	if err := st.PutDrawing(ali, d); err != nil {
+	if err := st.PutDrawing(ali, "", d); err != nil {
 		t.Fatal(err)
 	}
-	if got, err := st.Drawings(veli, "X", "1h"); err != nil || len(got) != 0 {
+	if got, err := st.Drawings(veli, "", "X", "1h"); err != nil || len(got) != 0 {
 		t.Fatalf("veli ali'nin çizimlerini gördü: %v %+v", err, got)
 	}
-	if err := st.DeleteDrawing(veli, "d1"); err == nil {
+	if err := st.DeleteDrawing(veli, "", "d1"); err == nil {
 		t.Fatal("veli ali'nin çizimini sildi")
 	}
 	// A drawing id is chosen by the client, so a collision is entirely possible:
 	// it must create veli's own row rather than overwrite ali's.
 	d.Tool = "rectangle"
-	if err := st.PutDrawing(veli, d); err != nil {
+	if err := st.PutDrawing(veli, "", d); err != nil {
 		t.Fatal(err)
 	}
-	mine, err := st.Drawings(ali, "X", "1h")
+	mine, err := st.Drawings(ali, "", "X", "1h")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -202,7 +202,7 @@ func TestSnapshotsAndDrawingsArePrivate(t *testing.T) {
 	// And veli's own copy has to exist. This half is the one that was broken:
 	// the write returned success and stored nothing, so the drawing vanished
 	// with no error to explain it.
-	theirs, err := st.Drawings(veli, "X", "1h")
+	theirs, err := st.Drawings(veli, "", "X", "1h")
 	if err != nil {
 		t.Fatal(err)
 	}

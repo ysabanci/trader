@@ -91,6 +91,10 @@ func migrate(db *sql.DB) error {
 		{"journal_trades", "lots", "REAL NOT NULL DEFAULT 0"},
 		// Tables keyed by their own id take the column directly.
 		{"drawings", "owner", "TEXT NOT NULL DEFAULT ''"},
+		// The space a drawing belongs to. Empty is the chart a person draws on
+		// by hand; a named one holds what the detector produced, so machine
+		// output never lands among the objects somebody placed deliberately.
+		{"drawings", "space", "TEXT NOT NULL DEFAULT ''"},
 		{"journal_trades", "owner", "TEXT NOT NULL DEFAULT ''"},
 		{"snapshots", "owner", "TEXT NOT NULL DEFAULT ''"},
 		{"trades", "owner", "TEXT NOT NULL DEFAULT ''"},

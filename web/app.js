@@ -8,12 +8,13 @@ import {
   price, pct, money, num0, num1, signClass, ago, stamp, ticker, ok,
 } from "./core.js";
 import { initChart, loadWatchlist, refreshChartTheme, restoreIndicators, openSaved, chartState, liveQuote } from "./chart.js";
+import { openChartGo } from "./chartgo.js";
 import { initProp, renderPropReport, subscribeProfiles } from "./prop.js";
 import { loadJournal, openDialog as openTradeDialog, fillPropSelect } from "./journal.js";
 
 /* ── routing ────────────────────────────────────────────────────────── */
 
-const VIEWS = ["news", "chart", "saved", "journal", "research"];
+const VIEWS = ["news", "chart", "chartgo", "saved", "journal", "research"];
 let current = "chart";
 
 function show(view) {
@@ -26,6 +27,9 @@ function show(view) {
   if (view === "journal") loadJournal();
   if (view === "research") loadMeta();
   if (view === "chart") window.dispatchEvent(new Event("resize"));
+  // chartGO follows whatever the live chart is showing, so the two are always
+  // readings of the same instrument rather than two unrelated views.
+  if (view === "chartgo") openChartGo(chartState().symbol);
 }
 
 $$(".tab").forEach((tab) => tab.addEventListener("click", () => show(tab.dataset.view)));

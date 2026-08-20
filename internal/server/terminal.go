@@ -511,6 +511,13 @@ func (s *Server) newsTrending(w http.ResponseWriter, r *http.Request) {
 
 /* ── drawings ───────────────────────────────────────────────────────────── */
 
+// drawingSpace names which chart the request is about. Empty is the one drawn
+// on by hand; the detector writes to its own, so the two can be held side by
+// side without either editing the other.
+func drawingSpace(r *http.Request) string {
+	return strings.TrimSpace(r.URL.Query().Get("space"))
+}
+
 func (s *Server) drawingList(w http.ResponseWriter, r *http.Request) {
 	q := r.URL.Query()
 	symbol := q.Get("symbol")
@@ -518,7 +525,7 @@ func (s *Server) drawingList(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, http.StatusBadRequest, errors.New("symbol gerekli"))
 		return
 	}
-	items, err := s.store.Drawings(owner(r), symbol, q.Get("interval"))
+	items, err := s.store.Drawings(owner(r), drawingSpace(r), symbol, q.Get("interval"))
 	if err != nil {
 		writeErr(w, http.StatusInternalServerError, err)
 		return
@@ -532,7 +539,7 @@ func (s *Server) drawingPut(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, http.StatusBadRequest, err)
 		return
 	}
-	if err := s.store.PutDrawing(owner(r), d); err != nil {
+	if err := s.store.PutDrawing(owner(r), drawingSpace(r), d); err != nil {
 		writeErr(w, http.StatusBadRequest, err)
 		return
 	}
@@ -542,7 +549,7 @@ func (s *Server) drawingPut(w http.ResponseWriter, r *http.Request) {
 func (s *Server) drawingDelete(w http.ResponseWriter, r *http.Request) {
 	q := r.URL.Query()
 	if id := q.Get("id"); id != "" {
-		if err := s.store.DeleteDrawing(owner(r), id); err != nil {
+		if err := s.store.DeleteDrawing(owner(r), drawingSpace(r), id); err != nil {
 			writeErr(w, http.StatusNotFound, err)
 			return
 		}
@@ -554,7 +561,7 @@ func (s *Server) drawingDelete(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, http.StatusBadRequest, errors.New("id veya symbol gerekli"))
 		return
 	}
-	n, err := s.store.ClearDrawings(owner(r), symbol, q.Get("interval"))
+	n, err := s.store.ClearDrawings(owner(r), drawingSpace(r), symbol, q.Get("interval"))
 	if err != nil {
 		writeErr(w, http.StatusInternalServerError, err)
 		return

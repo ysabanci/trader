@@ -13,8 +13,11 @@ const HIT = 7;      // px tolerance for hitting a line
 const HANDLE = 4.5; // px half-size of a control handle
 
 export class DrawingLayer {
-  constructor({ canvas, stage, chart, series, onCountChange, onToolDone }) {
+  constructor({ canvas, stage, chart, series, space, onCountChange, onToolDone }) {
     this.canvas = canvas;
+    // Which chart these objects belong to. Empty is the one drawn on by hand;
+    // the detector owns a named one, and the two never see each other.
+    this.space = space || "";
     this.stage = stage;
     this.chart = chart;
     this.series = series;
@@ -81,8 +84,7 @@ export class DrawingLayer {
 
   async load() {
     if (!this.symbol) return;
-    const q = new URLSearchParams({ symbol: this.symbol, interval: this.interval });
-    const rows = await api(`/api/drawings?${q}`);
+    const rows = await api(`/api/drawings?${this.query()}`);
     this.items = (rows || []).map((r) => {
       const data = typeof r.data === "string" ? JSON.parse(r.data) : r.data;
       return { id: r.id, tool: r.tool, points: data.points || [], style: { ...DEFAULT_STYLE, ...(data.style || {}) } };
@@ -95,7 +97,7 @@ export class DrawingLayer {
   }
 
   async save(item) {
-    await put("/api/drawings", {
+    await put(`/api/drawings?${this.spaceParam()}`, {
       id: item.id,
       symbol: this.symbol,
       // Tools that mark a specific bar range only make sense on the timeframe
@@ -104,6 +106,17 @@ export class DrawingLayer {
       tool: item.tool,
       data: JSON.stringify({ points: item.points, style: item.style }),
     });
+  }
+
+  // query and spaceParam keep the space on every request. Leaving it off any
+  // one of them would let a write land in the wrong chart, which is the single
+  // thing this separation exists to prevent.
+  query() {
+    return new URLSearchParams({ symbol: this.symbol, interval: this.interval, space: this.space });
+  }
+
+  spaceParam() {
+    return new URLSearchParams({ space: this.space });
   }
 
   /* ── coordinate mapping ──────────────────────────────────────────── */
@@ -653,7 +666,7 @@ export class DrawingLayer {
       const item = this.items.find((i) => i.id === entry.id);
       this.items = this.items.filter((i) => i.id !== entry.id);
       this.redoStack.push({ type: "removed", item });
-      await del(`/api/drawings?id=${encodeURIComponent(entry.id)}`).catch(() => {});
+      await del(`/api/drawings?id=${encodeURIComponent(entry.id)}&${this.spaceParam()}`).catch(() => {});
     } else if (entry.type === "move") {
       const item = this.items.find((i) => i.id === entry.id);
       if (item) {
@@ -679,7 +692,7 @@ export class DrawingLayer {
     this.selected = null;
     this.onCountChange(this.items.length);
     this.redraw();
-    await del(`/api/drawings?id=${encodeURIComponent(item.id)}`).catch((e) => toast(e.message, true));
+    await del(`/api/drawings?id=${encodeURIComponent(item.id)}&${this.spaceParam()}`).catch((e) => toast(e.message, true));
   }
 
   async cloneSelected() {
@@ -712,8 +725,7 @@ export class DrawingLayer {
   }
 
   async clearAll() {
-    const q = new URLSearchParams({ symbol: this.symbol, interval: this.interval });
-    await del(`/api/drawings?${q}`);
+    await del(`/api/drawings?${this.query()}`);
     this.items = [];
     this.selected = null;
     this.undoStack = [];

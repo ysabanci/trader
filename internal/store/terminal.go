@@ -45,9 +45,13 @@ CREATE INDEX IF NOT EXISTS news_favorite ON news (favorite, published DESC);
 -- drawn on.
 -- Keyed on (owner, id) because the id comes from the browser: two accounts can
 -- pick the same one, and with a global key the second write would be swallowed.
+-- space separates the chart a person draws on by hand (empty) from one the
+-- detector fills in (a name). Both live here so the two can be compared side by
+-- side, but nothing generated ever appears among objects placed deliberately.
 CREATE TABLE IF NOT EXISTS drawings (
   id       TEXT NOT NULL,
   owner    TEXT NOT NULL DEFAULT '',
+  space    TEXT NOT NULL DEFAULT '',
   symbol   TEXT NOT NULL,
   interval TEXT NOT NULL DEFAULT '',
   tool     TEXT NOT NULL,
@@ -377,12 +381,14 @@ type Drawing struct {
 }
 
 // Drawings returns everything drawn on a symbol that is visible on interval:
-// the timeframe's own objects plus the ones marked for all timeframes.
-func (s *Store) Drawings(owner, symbol, interval string) ([]Drawing, error) {
+// the timeframe's own objects plus the ones marked for all timeframes. Spaces
+// never see each other, which is what keeps generated levels out of the chart
+// somebody draws on by hand.
+func (s *Store) Drawings(owner, space, symbol, interval string) ([]Drawing, error) {
 	rows, err := s.db.Query(
 		`SELECT id, symbol, interval, tool, data, updated FROM drawings
-		 WHERE owner=? AND symbol=? AND (interval='' OR interval=?) ORDER BY updated`,
-		owner, symbol, interval)
+		 WHERE owner=? AND space=? AND symbol=? AND (interval='' OR interval=?) ORDER BY updated`,
+		owner, space, symbol, interval)
 	if err != nil {
 		return nil, err
 	}
@@ -403,7 +409,7 @@ func (s *Store) Drawings(owner, symbol, interval string) ([]Drawing, error) {
 }
 
 // PutDrawing inserts or updates one drawing.
-func (s *Store) PutDrawing(owner string, d Drawing) error {
+func (s *Store) PutDrawing(owner, space string, d Drawing) error {
 	if d.ID == "" || d.Symbol == "" || d.Tool == "" {
 		return fmt.Errorf("çizim id, symbol ve tool gerektirir")
 	}
@@ -411,19 +417,30 @@ func (s *Store) PutDrawing(owner string, d Drawing) error {
 		d.Data = json.RawMessage("{}")
 	}
 	// The owner is pinned on conflict too: without it a guessed id would let
-	// one account overwrite another's drawing.
-	_, err := s.db.Exec(`INSERT INTO drawings (id, owner, symbol, interval, tool, data, updated)
-		VALUES (?,?,?,?,?,?,?)
+	// one account overwrite another's drawing. The space is pinned for the same
+	// reason in the other direction — an id colliding across spaces must not let
+	// the detector reach into a hand-drawn chart and rewrite an object there.
+	res, err := s.db.Exec(`INSERT INTO drawings (id, owner, space, symbol, interval, tool, data, updated)
+		VALUES (?,?,?,?,?,?,?,?)
 		ON CONFLICT (owner, id) DO UPDATE SET
 		  symbol=excluded.symbol, interval=excluded.interval,
-		  tool=excluded.tool, data=excluded.data, updated=excluded.updated`,
-		d.ID, owner, d.Symbol, d.Interval, d.Tool, string(d.Data), time.Now().UTC().UnixMilli())
-	return err
+		  tool=excluded.tool, data=excluded.data, updated=excluded.updated
+		WHERE drawings.space=excluded.space`,
+		d.ID, owner, space, d.Symbol, d.Interval, d.Tool, string(d.Data), time.Now().UTC().UnixMilli())
+	if err != nil {
+		return err
+	}
+	// A refused conflict writes nothing and would otherwise report success —
+	// the same silent loss the owner key had before it was part of the key.
+	if n, _ := res.RowsAffected(); n == 0 {
+		return fmt.Errorf("çizim id'si başka bir alanda kullanılıyor: %s", d.ID)
+	}
+	return nil
 }
 
 // DeleteDrawing removes one object.
-func (s *Store) DeleteDrawing(owner, id string) error {
-	res, err := s.db.Exec(`DELETE FROM drawings WHERE owner=? AND id=?`, owner, id)
+func (s *Store) DeleteDrawing(owner, space, id string) error {
+	res, err := s.db.Exec(`DELETE FROM drawings WHERE owner=? AND space=? AND id=?`, owner, space, id)
 	if err != nil {
 		return err
 	}
@@ -434,8 +451,10 @@ func (s *Store) DeleteDrawing(owner, id string) error {
 }
 
 // ClearDrawings removes every object on a symbol's timeframe.
-func (s *Store) ClearDrawings(owner, symbol, interval string) (int64, error) {
-	res, err := s.db.Exec(`DELETE FROM drawings WHERE owner=? AND symbol=? AND (interval='' OR interval=?)`, owner, symbol, interval)
+func (s *Store) ClearDrawings(owner, space, symbol, interval string) (int64, error) {
+	res, err := s.db.Exec(
+		`DELETE FROM drawings WHERE owner=? AND space=? AND symbol=? AND (interval='' OR interval=?)`,
+		owner, space, symbol, interval)
 	if err != nil {
 		return 0, err
 	}

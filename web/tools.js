@@ -288,9 +288,14 @@ export const TOOLS = {
     label(c, e.w - 2, p[0].y - 10, e.fmt(e.priceAt(p[0].y)), s, e, "right");
   }, { shortcut: "H" }),
   horizontalRay: t("Yatay ışın", "Çizgiler", 1, I.hray, (c, p, s, e) => {
-    stroke(c, s);
+    stroke(c, s, s.dash);
     c.beginPath(); c.moveTo(p[0].x, p[0].y); c.lineTo(e.w, p[0].y); c.stroke();
+    c.setLineDash([]);
     label(c, e.w - 2, p[0].y - 10, e.fmt(e.priceAt(p[0].y)), s, e, "right");
+    // A name, when the level has one. Hand-drawn rays carry none and are left
+    // exactly as they were; the detector's do, and a chart full of unlabelled
+    // lines is a chart you have to remember the meaning of.
+    if (s.text) tag(c, p[0].x + 4, p[0].y - 8, s.text, s, e);
   }),
   vertical: t("Dikey çizgi", "Çizgiler", 1, I.vline, (c, p, s, e) => vline(c, p[0].x, s, e), { shortcut: "V" }),
   crossLine: t("Artı çizgi", "Çizgiler", 1, I.cross, (c, p, s, e) => { hline(c, p[0].y, s, e); vline(c, p[0].x, s, e); }),
