@@ -221,6 +221,7 @@ export function initChart() {
   buildRail();
   buildTimeframes();
   bindToolbar();
+  restoreWatchFold();
   bindKeys();
   startBarTimer();
 
@@ -829,6 +830,9 @@ function watchRow(w) {
     onclick: (ev) => {
       if (ev.target.closest("button")) return;
       loadSymbol(w.symbol);
+      // Picking one is the end of what the panel was for; leaving it up would
+      // sit it over the chart you just asked to see.
+      if (!editingWatch) setWatchOpen(false);
     },
   }, [
     el("button", {
@@ -1467,7 +1471,34 @@ $("#style-close")?.addEventListener("click", () => { $("#style-pop").hidden = tr
 
 /* ── toolbar wiring ─────────────────────────────────────────────────── */
 
+/* ── the watchlist column ───────────────────────────────────────────── */
+
+// The chart keeps the full width either way; the watchlist is summoned over it
+// and dismissed again. Two states, because a third — "give it a column back" —
+// is the thing this direction is deliberately giving up.
+function setWatchOpen(open) {
+  const layout = $(".chart-layout");
+  layout.classList.toggle("away", !open);
+  const btn = $("#btn-watch");
+  btn.classList.toggle("on", open);
+  btn.setAttribute("aria-pressed", String(open));
+  localStorage.setItem("watch-open", open ? "1" : "0");
+}
+
+const watchIsOpen = () => !$(".chart-layout").classList.contains("away");
+
+function restoreWatchFold() {
+  // Folded is the layout; away is whether the panel is currently up.
+  $(".chart-layout").classList.add("folded");
+  setWatchOpen(localStorage.getItem("watch-open") === "1");
+  // The chart's own width changed; its observer is asynchronous, so the
+  // drawings would sit at the old scale until something else moved.
+  requestAnimationFrame(() => window.dispatchEvent(new Event("resize")));
+}
+
 function bindToolbar() {
+  $("#btn-watch").addEventListener("click", () => setWatchOpen(!watchIsOpen()));
+
   $("#chart-type").addEventListener("change", (ev) => {
     state.type = ev.target.value;
     buildMainSeries();
@@ -1745,7 +1776,16 @@ function bindKeys() {
     const typing = /^(INPUT|TEXTAREA|SELECT)$/.test(ev.target.tagName);
     if (typing) return;
 
+    if (ev.key === "w" || ev.key === "W") {
+      ev.preventDefault();
+      setWatchOpen(!watchIsOpen());
+      return;
+    }
+
     if (ev.key === "Escape") {
+      // The panel is the most recently summoned thing on screen, so it is the
+      // first thing Escape should take back.
+      if (watchIsOpen()) return setWatchOpen(false);
       if (state.replay !== null) return toggleReplay($("#btn-replay"));
       setActiveTool(null);
       closeMenu();

@@ -515,7 +515,25 @@ export class DrawingLayer {
 
   /* ── pointer handling ────────────────────────────────────────────── */
 
+  // coarsePointer is true on a touchscreen. The objects still render there;
+  // what stops is editing them. A line is caught within seven pixels and a
+  // handle is nine across — figures chosen for a cursor, and nowhere near a
+  // fingertip. Rather than intercepting gestures it cannot serve well, the
+  // layer stands back and lets the chart have them, which is also what makes
+  // the page scroll instead of fighting the drag.
+  get coarsePointer() {
+    return window.matchMedia?.("(pointer: coarse)").matches ?? false;
+  }
+
   _bind() {
+    if (this.coarsePointer) {
+      this.chart.timeScale().subscribeVisibleLogicalRangeChange(() => this.scheduleRedraw());
+      return;
+    }
+    this._bindPointer();
+  }
+
+  _bindPointer() {
     const local = (ev) => {
       const r = this.canvas.getBoundingClientRect();
       return { x: ev.clientX - r.left, y: ev.clientY - r.top };
