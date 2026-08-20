@@ -330,13 +330,34 @@ function bindTimeAxisDrag(stage) {
 
 /* ── data ───────────────────────────────────────────────────────────── */
 
+// Loading a symbol is three round trips and a full re-render, and clicking down
+// a watchlist starts a new one before the last has finished. Left alone they
+// overlap: each one repaints the whole chart, and — worse — they finish in
+// whatever order the network returns them, so a slow symbol clicked first can
+// land after a cached one clicked second and leave you looking at neither the
+// one you chose nor the one on screen.
+//
+// So a load carries a sequence number. A newer one makes every older one give
+// up at its next step, and aborts its request rather than leaving it to
+// finish into nothing.
+let loadSeq = 0;
+let inFlight = null;
+
 export const loadSymbol = guard(async (symbol, interval) => {
+  const seq = ++loadSeq;
+  const superseded = () => seq !== loadSeq;
+
+  inFlight?.abort();
+  const ctl = new AbortController();
+  inFlight = ctl;
+
   if (interval) state.interval = interval;
   state.symbol = symbol;
   state.replay = null;
   $("#btn-replay").classList.remove("on");
 
-  await refreshIntervals(symbol);
+  await refreshIntervals(symbol, ctl.signal);
+  if (superseded()) return;
 
   // The server counts days as whole numbers, so a shorter window is asked for
   // as an explicit start rather than a fraction it would reject.
@@ -344,7 +365,17 @@ export const loadSymbol = guard(async (symbol, interval) => {
   const hours = TF_HOURS[state.interval];
   if (hours) q.set("start", new Date(Date.now() - hours * 3600e3).toISOString());
   else q.set("days", String(TF_DAYS[state.interval] || 365));
-  const res = await api(`/api/candles?${q}`);
+
+  let res;
+  try {
+    res = await api(`/api/candles?${q}`, { signal: ctl.signal });
+  } catch (err) {
+    // An abort is this function's own doing, not a failure to report.
+    if (err.name === "AbortError" || superseded()) return;
+    throw err;
+  }
+  if (superseded()) return;
+
   state.symbol = res.symbol;
   state.candles = (res.candles || []).map(toBar);
 
@@ -359,6 +390,7 @@ export const loadSymbol = guard(async (symbol, interval) => {
   resetView();
 
   await state.layer.setContext(state.symbol, state.interval);
+  if (superseded()) return;
   // Drawing labels format prices themselves; without this a EURUSD level would
   // be rounded to two decimals and read 1.16 instead of 1.15734.
   state.layer.priceDigits = state.digits;
@@ -914,10 +946,20 @@ function updateWatchRow(q) {
 
 /* ── timeframes ─────────────────────────────────────────────────────── */
 
-async function refreshIntervals(symbol) {
+// A symbol's timeframe list does not change, so it is asked for once and then
+// remembered: on a second visit that is a round trip saved off the front of
+// every switch.
+const intervalCache = new Map();
+
+async function refreshIntervals(symbol, signal) {
   try {
-    const res = await api(`/api/resolve?symbol=${encodeURIComponent(symbol)}`);
-    if (res?.intervals?.length) state.intervals = res.intervals;
+    let ivs = intervalCache.get(symbol);
+    if (!ivs) {
+      const res = await api(`/api/resolve?symbol=${encodeURIComponent(symbol)}`, { signal });
+      ivs = res?.intervals?.length ? res.intervals : null;
+      if (ivs) intervalCache.set(symbol, ivs);
+    }
+    if (ivs) state.intervals = ivs;
   } catch { /* fall back to the full list */ }
   if (!state.intervals.includes(state.interval)) state.interval = state.intervals.includes("15m") ? "15m" : state.intervals[0];
   buildTimeframes();
