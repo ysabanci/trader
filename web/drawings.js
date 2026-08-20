@@ -50,6 +50,8 @@ export class DrawingLayer {
     // history it already ruled out. Keyed by id rather than held on the item so
     // it survives item array replacement without extra bookkeeping.
     this.fillCache = new Map();
+    this.following = false;   // a pointer gesture is moving the scales
+    this.pendingFrame = 0;
 
     this._bind();
   }
@@ -649,6 +651,35 @@ export class DrawingLayer {
     }, true);
 
     this.chart.timeScale().subscribeVisibleLogicalRangeChange(() => this.redraw());
+
+    // The time scale is the only thing the chart lets us subscribe to, but the
+    // price scale moves too — dragging it, or zooming with the wheel, changes
+    // where every object belongs without firing that callback. On the live
+    // chart incoming ticks hide the gap by repainting constantly; on a static
+    // one the objects simply stay behind while the candles move under them.
+    //
+    // Only while a gesture is in progress, and coalesced into one frame, so
+    // this costs a repaint per frame of an actual drag rather than one per
+    // mouse move.
+    const follow = () => this.scheduleRedraw();
+    this.stage.addEventListener("pointerdown", () => { this.following = true; });
+    window.addEventListener("pointerup", () => {
+      if (!this.following) return;
+      this.following = false;
+      follow(); // one last frame, after the scale has settled
+    });
+    this.stage.addEventListener("pointermove", () => { if (this.following) follow(); });
+    this.stage.addEventListener("wheel", follow, { passive: true });
+  }
+
+  // scheduleRedraw collapses any number of requests in one frame into a single
+  // repaint.
+  scheduleRedraw() {
+    if (this.pendingFrame) return;
+    this.pendingFrame = requestAnimationFrame(() => {
+      this.pendingFrame = 0;
+      this.redraw();
+    });
   }
 
   /* ── editing ─────────────────────────────────────────────────────── */

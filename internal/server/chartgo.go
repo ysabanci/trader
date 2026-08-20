@@ -144,40 +144,43 @@ func (s *Server) detect(ctx context.Context, symbol, at string) ([]levels.Level,
 
 /* ── turning a level into a drawing ─────────────────────────────────────── */
 
-// levelColour keeps the reading legible at a glance: the pools that can be
-// taken are warm, the references measured from are cool, and a level already
-// swept is muted rather than removed — that it was taken is information.
+// levelColour keeps the reading legible at a glance without competing with the
+// candles. The hues are desaturated on purpose: these lines are the furniture
+// analysis is done against, not the analysis, and a chart whose furniture is
+// louder than its price action is harder to read, not easier.
+//
+// A swept level goes grey rather than disappearing — that it was taken is
+// information, and often the most useful thing on the chart.
 func levelColour(k levels.Kind, swept bool) string {
 	if swept {
-		return "#7d8b9d"
+		return "#8b98a8"
 	}
 	switch k {
 	case levels.PrevDayHigh, levels.PrevWeekHigh, levels.AsiaHigh:
-		return "#ef5350"
+		return "#c07f7c"
 	case levels.PrevDayLow, levels.PrevWeekLow, levels.AsiaLow:
-		return "#26a69a"
+		return "#6fa39c"
 	default:
-		return "#4c8dff"
+		return "#8194b3"
 	}
 }
 
-// levelDrawing renders one level as a horizontal ray starting where the level
-// became known, so the chart shows when it came into existence rather than
-// implying it was always there.
+// levelDrawing renders one level as a line starting where the level became
+// known, so the chart shows when it came into existence rather than implying it
+// was always there.
 func levelDrawing(symbol string, l levels.Level) (store.Drawing, error) {
-	text := l.Label
-	if l.Swept != nil {
-		text += " · süpürüldü"
-	}
 	body := map[string]any{
 		"points": []map[string]any{
 			{"time": l.From.Unix(), "price": l.Price},
 		},
 		"style": map[string]any{
 			"color": levelColour(l.Kind, l.Swept != nil),
-			"width": 1.25,
+			"width": 1,
 			"dash":  dashFor(l.Kind),
-			"text":  text,
+			"text":  l.Label,
+			// Already taken: still drawn, but stepped back so what is still
+			// standing is what the eye lands on first.
+			"faded": l.Swept != nil,
 		},
 	}
 	raw, err := json.Marshal(body)
@@ -190,16 +193,17 @@ func levelDrawing(symbol string, l levels.Level) (store.Drawing, error) {
 		ID:       "go:" + symbol + ":" + string(l.Kind),
 		Symbol:   symbol,
 		Interval: string(goInterval),
-		Tool:     "horizontalRay",
+		Tool:     "levelLine",
 		Data:     raw,
 	}, nil
 }
 
 // dashFor separates the levels that mark resting liquidity from the ones that
-// are only a reference to measure against.
+// are only a reference to measure against. A solid hairline is something to
+// watch; a dotted one is something to measure from.
 func dashFor(k levels.Kind) []int {
 	if levels.Sweepable(k) {
 		return nil
 	}
-	return []int{4, 4}
+	return []int{2, 4}
 }

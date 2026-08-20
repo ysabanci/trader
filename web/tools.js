@@ -184,6 +184,44 @@ function zone(ctx, a, b, style, env, { dash, filledAt } = {}) {
 // tall enough to hold it, just above it when the gap is a thin one.
 const zoneTagY = (y0, y1) => (y1 - y0 >= 20 ? y0 + 8 : y0 - 7);
 
+// levelChip is the name and price of a reference level, set against the right
+// edge where a price axis would put it.
+//
+// It rides the viewport rather than the drawing. A ray's origin scrolls out of
+// view the moment you pan, and a name you have to scroll back to find is a name
+// that is not doing its job; the price axis is where an eye already goes to
+// read a level, so that is where it is written.
+function levelChip(ctx, y, text, style, env, faded) {
+  const size = 9;
+  ctx.font = `${size}px ui-monospace, SF Mono, Menlo, monospace`;
+  ctx.textBaseline = "middle";
+  const w = ctx.measureText(text).width;
+  const padX = 5, h = size + 7;
+  const x = env.w - w - padX * 2 - 3;
+  const ty = Math.max(h / 2 + 1, Math.min(y, env.h - h / 2 - 1));
+
+  ctx.fillStyle = withAlpha(env.chipBg, faded ? 0.6 : 0.86);
+  roundRect(ctx, x, ty - h / 2, w + padX * 2, h, 2);
+  ctx.fill();
+  ctx.fillStyle = withAlpha(style.color, faded ? 0.55 : 0.95);
+  ctx.textAlign = "left";
+  ctx.fillText(text, x + padX, ty);
+}
+
+function roundRect(ctx, x, y, w, h, r) {
+  ctx.beginPath();
+  if (ctx.roundRect) {
+    ctx.roundRect(x, y, w, h, r);
+    return;
+  }
+  ctx.moveTo(x + r, y);
+  ctx.arcTo(x + w, y, x + w, y + h, r);
+  ctx.arcTo(x + w, y + h, x, y + h, r);
+  ctx.arcTo(x, y + h, x, y, r);
+  ctx.arcTo(x, y, x + w, y, r);
+  ctx.closePath();
+}
+
 function withAlpha(hex, a) {
   const c = hex.replace("#", "");
   const n = c.length === 3 ? c.split("").map((x) => x + x).join("") : c;
@@ -288,14 +326,9 @@ export const TOOLS = {
     label(c, e.w - 2, p[0].y - 10, e.fmt(e.priceAt(p[0].y)), s, e, "right");
   }, { shortcut: "H" }),
   horizontalRay: t("Yatay ışın", "Çizgiler", 1, I.hray, (c, p, s, e) => {
-    stroke(c, s, s.dash);
+    stroke(c, s);
     c.beginPath(); c.moveTo(p[0].x, p[0].y); c.lineTo(e.w, p[0].y); c.stroke();
-    c.setLineDash([]);
     label(c, e.w - 2, p[0].y - 10, e.fmt(e.priceAt(p[0].y)), s, e, "right");
-    // A name, when the level has one. Hand-drawn rays carry none and are left
-    // exactly as they were; the detector's do, and a chart full of unlabelled
-    // lines is a chart you have to remember the meaning of.
-    if (s.text) tag(c, p[0].x + 4, p[0].y - 8, s.text, s, e);
   }),
   vertical: t("Dikey çizgi", "Çizgiler", 1, I.vline, (c, p, s, e) => vline(c, p[0].x, s, e), { shortcut: "V" }),
   crossLine: t("Artı çizgi", "Çizgiler", 1, I.cross, (c, p, s, e) => { hline(c, p[0].y, s, e); vline(c, p[0].x, s, e); }),
@@ -547,6 +580,43 @@ export const TOOLS = {
     const y0 = Math.min(p[0].y, p[1].y), y1 = Math.max(p[0].y, p[1].y);
     tag(c, Math.min(p[0].x, p[1].x) + 4, zoneTagY(y0, y1), e.zoneFilledAt != null ? "BRK · dolu" : "BRK", s, e);
   }, { fillable: true }),
+  // levelLine is what the detector draws. It is deliberately quieter than the
+  // tools a person reaches for: these lines are not analysis, they are the
+  // furniture analysis is done against, and a chart where the furniture shouts
+  // louder than the candles is a worse chart. Hairline weight, held well under
+  // full strength, with the name set against the price axis instead of laid
+  // over the bars.
+  levelLine: t("Seviye", "ICT / SMC", 1, I.hray, (c, p, s, e) => {
+    const faded = !!s.faded;
+    const y = p[0].y;
+    const x0 = Math.max(0, Math.min(p[0].x, e.w));
+
+    c.save();
+    c.strokeStyle = withAlpha(s.color, faded ? 0.3 : 0.55);
+    c.lineWidth = 1;
+    c.setLineDash(s.dash && s.dash.length ? s.dash : []);
+    c.beginPath();
+    c.moveTo(x0, y);
+    c.lineTo(e.w, y);
+    c.stroke();
+
+    // A short lead-in to the left of where the level was set, so the line reads
+    // as beginning somewhere rather than being clipped by the viewport edge.
+    if (x0 > 0) {
+      c.strokeStyle = withAlpha(s.color, faded ? 0.12 : 0.2);
+      c.setLineDash([1, 3]);
+      c.beginPath();
+      c.moveTo(Math.max(0, x0 - 46), y);
+      c.lineTo(x0, y);
+      c.stroke();
+    }
+    c.restore();
+    c.setLineDash([]);
+
+    const name = s.text || "";
+    levelChip(c, y, name ? `${name}  ${e.fmt(e.priceAt(y))}` : e.fmt(e.priceAt(y)), s, e, faded);
+  }, { generated: true }),
+
   liquidity: t("Likidite (BSL/SSL)", "ICT / SMC", 1, I.liquidity, (c, p, s, e) => {
     stroke(c, { ...s, width: Math.min(s.width || 1.5, 1.25) }, [5, 4]);
     c.beginPath(); c.moveTo(p[0].x, p[0].y); c.lineTo(e.w, p[0].y); c.stroke();
@@ -674,6 +744,10 @@ function waveLabels(ctx, p, style, env, names) {
 export const TOOL_GROUPS = (() => {
   const groups = new Map();
   for (const [key, def] of Object.entries(TOOLS)) {
+    // Some tools exist to render what the server produced, not to be picked up
+    // and drawn with. Offering one in the toolbar would promise a gesture that
+    // has nowhere to put its result.
+    if (def.generated) continue;
     if (!groups.has(def.group)) groups.set(def.group, []);
     // key last: the definition carries its own "shortcut" field, and an earlier
     // version spread it over the identifier, leaving every menu entry pointing
