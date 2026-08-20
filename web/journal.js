@@ -357,6 +357,15 @@ $("#jr-new").addEventListener("click", () => openDialog(null));
 $("#jr-prop").addEventListener("change", loadSummary);
 $("#jr-risk").addEventListener("change", loadSummary);
 
+// A control the browser judges invalid inside a collapsed <details> cannot be
+// focused, so the submit is refused and nothing is reported: the button simply
+// stops working. Open the section holding the field instead. Capture is
+// required because "invalid" does not bubble.
+$("#jr-form").addEventListener("invalid", (ev) => {
+  const box = ev.target.closest("details");
+  if (box && !box.open) box.open = true;
+}, true);
+
 $("#jr-form").addEventListener("submit", async (ev) => {
   if (ev.submitter?.value !== "save") return;
   ev.preventDefault();

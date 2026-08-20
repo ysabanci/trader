@@ -300,15 +300,21 @@
         <label class="tk">Giriş<input id="jr-entry" type="number" step="any" required></label>
         <label class="tk">Stop (SL)<input id="jr-stop" type="number" step="any" required></label>
         <label class="tk">Hedef (TP)<input id="jr-target" type="number" step="any"></label>
+      </div>
+      <!-- A datetime with seconds needs about 200px; sharing the levels row
+           would have clipped it on every width this dialog actually takes. -->
+      <div class="ticket-row time">
         <label class="tk">Giriş zamanı<input id="jr-entry-time" type="datetime-local" step="1" required></label>
       </div>
 
       <!-- Position sizing is real accounting but not what a quick record from
            the chart needs: entry/stop/target and the resolve button are the
            whole flow most of the time, so this stays out of the way until
-           asked for — same pattern as the manual-outcome section below. -->
+           asked for — same pattern as the manual-outcome section below. The
+           summary carries the result so the collapsed state still answers
+           "what does this trade risk". -->
       <details class="jr-manual">
-        <summary>Pozisyon büyüklüğü / risk hesabı</summary>
+        <summary>Pozisyon büyüklüğü / risk hesabı<span class="jr-sum" id="jr-size-sum"></span></summary>
         <div class="ticket-row">
           <label class="tk">Hacim (lot)
             <span class="stepper">

@@ -737,6 +737,15 @@ td { font-family: var(--mono); font-variant-numeric: tabular-nums; }
    each needs its own top margin instead of inheriting the ticket's flex gap —
    details' children sit one level below what that gap actually reaches. */
 .ticket .jr-manual > * + * { margin-top: 8px; }
+/* The sizing result, kept on the summary line so collapsing the section does
+   not also hide what the trade risks. */
+.jr-sum { float: right; font-family: var(--mono); font-size: 11px; color: var(--text); }
+.jr-sum:empty { display: none; }
+
+/* Collapsing the sizing block removes the widest element in the dialog, so
+   without a fixed width the modal would shrink on open and jump wider again
+   when the section is expanded. */
+#jr-form { width: min(560px, 92vw); }
 
 /* ── order ticket ───────────────────────────────────────────────────── */
 
@@ -779,6 +788,7 @@ td { font-family: var(--mono); font-variant-numeric: tabular-nums; }
 }
 
 .ticket-row { display: grid; gap: 8px; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); }
+.ticket-row.time { grid-template-columns: minmax(200px, 280px); }
 .ticket .tk { display: flex; flex-direction: column; gap: 3px; font-size: 11px; color: var(--text-muted); }
 .ticket .tk input { font-family: var(--mono); font-variant-numeric: tabular-nums; }
 .ticket .tk input[readonly] { opacity: .75; }

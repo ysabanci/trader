@@ -95,6 +95,18 @@ export function recalc() {
   pending = setTimeout(runSize, 120);
 }
 
+// summarise keeps the collapsed sizing section honest: the section can be shut,
+// but what the trade risks should not disappear with it.
+function summarise(size) {
+  const node = $("#jr-size-sum");
+  if (!node) return;
+  if (!size || !size.lots) {
+    node.textContent = "";
+    return;
+  }
+  node.textContent = `${size.lots.toFixed(2)} lot · ${money(size.riskAmount)} risk`;
+}
+
 const runSize = guard(async () => {
   const out = $("#jr-readout");
   const warn = $("#jr-warn");
@@ -102,6 +114,7 @@ const runSize = guard(async () => {
   if (!spec || !num("jr-entry") || !num("jr-stop")) {
     out.replaceChildren();
     lastSize = null;
+    summarise(null);
     return;
   }
   if (!rate) {
@@ -110,6 +123,7 @@ const runSize = guard(async () => {
       `${spec.quoteCurrency}/hesap kuru alınamadı — lot hesabı bu kur olmadan yanlış olur.`;
     out.replaceChildren();
     lastSize = null;
+    summarise(null);
     return;
   }
 
@@ -133,9 +147,11 @@ const runSize = guard(async () => {
     warn.hidden = false;
     warn.textContent = err.message;
     lastSize = null;
+    summarise(null);
     return;
   }
   lastSize = size;
+  summarise(size);
 
   if (byRisk) {
     suppress = true;

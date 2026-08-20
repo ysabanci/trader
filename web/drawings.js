@@ -244,29 +244,23 @@ export class DrawingLayer {
     let cache = this.fillCache.get(item.id);
     if (!cache || cache.a.time !== a.time || cache.a.price !== a.price ||
       cache.b.time !== b.time || cache.b.price !== b.price) {
-      cache = { a: { ...a }, b: { ...b }, next: 0, skipped: false, time: null };
+      cache = { a: { ...a }, b: { ...b }, scanned: -1, time: null };
       this.fillCache.set(item.id, cache);
     }
     const lastIdx = this.candles.length - 1;
-    const lastVisible = this.candles[lastIdx].time;
-    if (cache.time !== null) return cache.time <= lastVisible ? cache.time : null;
+    if (cache.time !== null) {
+      return cache.time <= this.candles[lastIdx].time ? cache.time : null;
+    }
 
     const formedAt = Math.max(a.time, b.time);
     const priceLo = Math.min(a.price, b.price), priceHi = Math.max(a.price, b.price);
 
-    let idx;
-    if (!cache.skipped) {
-      // A linear walk from zero would cost the whole history on a chart with
-      // tens of thousands of bars (a 1s series, say); logicalFromTime already
-      // locates a time with a binary search, so reuse it instead of re-walking
-      // the array on every newly placed zone.
-      idx = Math.max(0, Math.min(this.candles.length, Math.ceil(this.logicalFromTime(formedAt))));
-      while (idx > 0 && this.candles[idx - 1].time > formedAt) idx--;
-      while (idx < this.candles.length && this.candles[idx].time <= formedAt) idx++;
-      cache.skipped = true;
-    } else {
-      idx = Math.min(cache.next, lastIdx);
-    }
+    // Where the search may begin is a property of the zone, not of how far the
+    // search has got, so it is recomputed rather than cached: a zone anchored
+    // past the last bar — every zone drawn ahead of the replay cursor is one —
+    // has no valid start index to remember, and caching the clamped one made
+    // the next redraw resume *before* the zone existed and call it filled.
+    let idx = Math.max(this.firstBarAfter(formedAt), cache.scanned);
 
     for (; idx <= lastIdx; idx++) {
       const c = this.candles[idx];
@@ -275,17 +269,32 @@ export class DrawingLayer {
         return cache.time;
       }
     }
-    // The last bar may still be forming — a live tick can still widen its
-    // range — so the next call always re-examines it rather than treating it
-    // as ruled out for good.
-    cache.next = lastIdx;
+    // Everything below the last bar is closed and cannot change again. The last
+    // bar itself may still be forming — a live tick can widen its range — so it
+    // is left out of the mark and re-examined on the next call.
+    cache.scanned = lastIdx;
     return null;
   }
 
-  // zoneFilledX is the pixel counterpart, for the draw call.
+  // firstBarAfter returns the index of the earliest bar strictly later than a
+  // time, or candles.length when the time is at or past the last bar.
+  firstBarAfter(time) {
+    let lo = 0, hi = this.candles.length;
+    while (lo < hi) {
+      const mid = (lo + hi) >> 1;
+      if (this.candles[mid].time <= time) lo = mid + 1; else hi = mid;
+    }
+    return lo;
+  }
+
+  // zoneFilledX is the pixel counterpart, for the draw call. Only the time axis
+  // is mapped: toXY would also ask for the coordinate of price 0, which a
+  // logarithmic scale has no answer for.
   zoneFilledX(item) {
     const t = this.zoneFillTime(item);
-    return t == null ? null : this.toXY({ time: t, price: 0 }).x;
+    if (t == null) return null;
+    const x = this.chart.timeScale().logicalToCoordinate(this.logicalFromTime(t));
+    return x === null ? null : x;
   }
 
   redraw() {
