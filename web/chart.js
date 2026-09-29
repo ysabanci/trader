@@ -8,6 +8,7 @@ import {
 import { TOOLS, TOOL_GROUPS, PALETTE, DEFAULT_STYLE } from "./tools.js";
 import { DrawingLayer } from "./drawings.js";
 import { Extremes } from "./extremes.js";
+import { killzoneAt } from "./sessions.js";
 
 const LWC = window.LightweightCharts;
 
@@ -23,14 +24,6 @@ const TF_DAYS = { "1s": 1, "1m": 7, "5m": 30, "15m": 60, "30m": 90, "1h": 240, "
 // nobody reads a day at that resolution — they zoom into minutes. Six hours is
 // already more than the eye can use and costs a quarter of the payload.
 const TF_HOURS = { "1s": 6 };
-
-// ICT session windows in UTC. They are the reason a killzone toggle exists.
-const KILLZONES = [
-  { name: "Asya", from: 0, to: 6, color: "#4dd0e1" },
-  { name: "Londra", from: 7, to: 10, color: "#26a69a" },
-  { name: "NY AM", from: 12, to: 15, color: "#e0a93b" },
-  { name: "Londra kapanış", from: 15, to: 17, color: "#c77dff" },
-];
 
 const state = {
   symbol: null,
@@ -102,8 +95,8 @@ function chartOptions() {
 /* ── timezone ───────────────────────────────────────────────────────── */
 
 // The offsets a trader here actually switches between. UTC+3 is the default
-// because that is the clock the user places orders on; UTC stays available
-// because sessions and killzones are defined in it.
+// because that is the clock the user places orders on. Killzones are on the
+// New York clock (sessions.js) whichever label is chosen here.
 const TIMEZONES = [
   { min: 0, label: "UTC" },
   { min: 180, label: "UTC+3 (TR)" },
@@ -1222,21 +1215,15 @@ function paintKillzones(ctx, env) {
 
   let i = Math.max(0, Math.floor(range.from));
   const end = Math.min(last, Math.ceil(range.to));
-  // Bar times are epoch seconds and the bands are UTC hours, so the hour is
-  // arithmetic. Constructing a Date per bar allocated two objects per bar per
-  // frame for an answer that is a division.
-  const hourOf = (t) => Math.floor(t / 3600) % 24;
+  // killzoneAt reads the New York clock; see sessions.js for why that is not
+  // a plain UTC hour and why it stays cheap enough to call per bar per frame.
   while (i <= end) {
     const b = bars[i];
     if (!b) break;
-    const hour = hourOf(b.time);
-    const zone = KILLZONES.find((z) => hour >= z.from && hour < z.to);
+    const zone = killzoneAt(b.time);
     if (zone) {
       let j = i;
-      while (j <= end && bars[j] && (() => {
-        const h = hourOf(bars[j].time);
-        return h >= zone.from && h < zone.to;
-      })()) j++;
+      while (j <= end && bars[j] && killzoneAt(bars[j].time) === zone) j++;
       const x0 = ts.logicalToCoordinate(i - 0.5);
       const x1 = ts.logicalToCoordinate(j - 0.5);
       if (x0 !== null && x1 !== null) {

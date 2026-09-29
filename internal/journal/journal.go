@@ -13,6 +13,7 @@ import (
 	"sort"
 	"strings"
 	"time"
+	_ "time/tzdata" // newYork must resolve on a host without zoneinfo
 )
 
 // Outcome says how a trade ended.
@@ -164,21 +165,47 @@ func (t *Trade) Closed() bool {
 
 /* ── sessions ───────────────────────────────────────────────────────────── */
 
-// Session is an ICT killzone. The windows are UTC and match the shading the
-// chart paints, so a trade's tag and the band it was taken in cannot disagree.
+// Session is an ICT killzone. The windows are hours on the New York clock, as
+// ICT defines them, and match the shading the chart paints (web/sessions.js),
+// so a trade's tag and the band it was taken in cannot disagree.
+//
+// They used to be fixed UTC hours, which is right only while New York is on
+// standard time: from March to November every band sat an hour late, and so
+// did every trade's session tag. The hours below are those same windows read
+// on the New York clock, so winter behaviour is unchanged.
+//
+// To < From means the window crosses New York midnight.
 type Session struct {
 	Name string `json:"name"`
 	From int    `json:"from"`
 	To   int    `json:"to"`
 }
 
+// contains reports whether hour h (New York) falls in the window.
+func (s Session) contains(h int) bool {
+	if s.From <= s.To {
+		return h >= s.From && h < s.To
+	}
+	return h >= s.From || h < s.To
+}
+
+// newYork anchors the killzones. The zone database is embedded (time/tzdata)
+// so this does not depend on the host shipping zoneinfo.
+var newYork = func() *time.Location {
+	loc, err := time.LoadLocation("America/New_York")
+	if err != nil {
+		panic(err)
+	}
+	return loc
+}()
+
 // Sessions lists the killzones in the order the trading day meets them.
 func Sessions() []Session {
 	return []Session{
-		{"Asya", 0, 6},
-		{"Londra", 7, 10},
-		{"NY AM", 12, 15},
-		{"Londra kapanış", 15, 17},
+		{"Asya", 19, 1},
+		{"Londra", 2, 5},
+		{"NY AM", 7, 10},
+		{"Londra kapanış", 10, 12},
 	}
 }
 
@@ -187,9 +214,9 @@ func SessionAt(t time.Time) string {
 	if t.IsZero() {
 		return ""
 	}
-	h := t.UTC().Hour()
+	h := t.In(newYork).Hour()
 	for _, s := range Sessions() {
-		if h >= s.From && h < s.To {
+		if s.contains(h) {
 			return s.Name
 		}
 	}

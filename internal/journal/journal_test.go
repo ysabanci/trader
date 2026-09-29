@@ -92,17 +92,44 @@ func TestValidateRejectsIncompleteExits(t *testing.T) {
 	}
 }
 
-func TestSessionMatchesTheKillzoneWindows(t *testing.T) {
+// TestSessionFollowsNewYorkClock pins the killzones to New York time across
+// both sides of daylight saving. Fixed UTC hours are right only in winter; the
+// summer cases are the ones that used to come out an hour late.
+func TestSessionFollowsNewYorkClock(t *testing.T) {
+	winter := func(h int) time.Time { return time.Date(2026, 1, 14, h, 0, 0, 0, time.UTC) } // EST, UTC-5
+	summer := func(h int) time.Time { return time.Date(2026, 7, 15, h, 0, 0, 0, time.UTC) } // EDT, UTC-4
 	for _, tc := range []struct {
-		hour int
+		at   time.Time
 		want string
 	}{
-		{2, "Asya"}, {8, "Londra"}, {13, "NY AM"}, {16, "Londra kapanış"},
-		{6, "seans dışı"}, {11, "seans dışı"}, {22, "seans dışı"},
+		// Winter: identical to the old UTC table.
+		{winter(0), "Asya"}, {winter(5), "Asya"}, {winter(6), "seans dışı"},
+		{winter(7), "Londra"}, {winter(9), "Londra"}, {winter(10), "seans dışı"},
+		{winter(12), "NY AM"}, {winter(14), "NY AM"},
+		{winter(15), "Londra kapanış"}, {winter(16), "Londra kapanış"}, {winter(17), "seans dışı"},
+		// Summer: every window one UTC hour earlier.
+		{summer(23), "Asya"}, {summer(4), "Asya"}, {summer(5), "seans dışı"},
+		{summer(6), "Londra"}, {summer(8), "Londra"}, {summer(9), "seans dışı"},
+		{summer(11), "NY AM"}, {summer(13), "NY AM"},
+		{summer(14), "Londra kapanış"}, {summer(15), "Londra kapanış"}, {summer(16), "seans dışı"},
 	} {
-		if got := SessionAt(ts(1, tc.hour)); got != tc.want {
-			t.Fatalf("saat %02d -> %q, beklenen %q", tc.hour, got, tc.want)
+		if got := SessionAt(tc.at); got != tc.want {
+			t.Errorf("%s -> %q, beklenen %q", tc.at.Format(time.RFC3339), got, tc.want)
 		}
+	}
+}
+
+// TestSessionAcrossTheSwitch checks the hour either side of the March change,
+// where a UTC table and the New York clock start to disagree.
+func TestSessionAcrossTheSwitch(t *testing.T) {
+	// 2026-03-08 02:00 EST -> 03:00 EDT, i.e. 07:00 UTC.
+	before := time.Date(2026, 3, 7, 7, 30, 0, 0, time.UTC) // 02:30 EST
+	after := time.Date(2026, 3, 9, 6, 30, 0, 0, time.UTC)  // 02:30 EDT
+	if got := SessionAt(before); got != "Londra" {
+		t.Fatalf("geçişten önce %q", got)
+	}
+	if got := SessionAt(after); got != "Londra" {
+		t.Fatalf("geçişten sonra %q (06:30 UTC artık Londra açılışı)", got)
 	}
 }
 
