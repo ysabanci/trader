@@ -8,6 +8,9 @@
 
 import { api, put, del, uid, toast, guard, css } from "./core.js";
 import { TOOLS, DEFAULT_STYLE } from "./tools.js";
+// logicalFromTime is fractional between bars and past the last one; the
+// library's own conversion answers 0 there (coords.js).
+import { logicalToX } from "./coords.js";
 
 const HIT = 7;      // px tolerance for hitting a line
 const HANDLE = 4.5; // px half-size of a control handle
@@ -151,7 +154,7 @@ export class DrawingLayer {
 
   toXY(p) {
     const ts = this.chart.timeScale();
-    const x = ts.logicalToCoordinate(this.logicalFromTime(p.time));
+    const x = logicalToX(ts, this.logicalFromTime(p.time));
     const y = this.series.priceToCoordinate(p.price);
     return { x: x === null ? NaN : x, y: y === null ? NaN : y };
   }
@@ -308,7 +311,7 @@ export class DrawingLayer {
   zoneFilledX(item) {
     const t = this.zoneFillTime(item);
     if (t == null) return null;
-    const x = this.chart.timeScale().logicalToCoordinate(this.logicalFromTime(t));
+    const x = logicalToX(this.chart.timeScale(), this.logicalFromTime(t));
     return x === null ? null : x;
   }
 

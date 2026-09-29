@@ -9,6 +9,7 @@ import { TOOLS, TOOL_GROUPS, PALETTE, DEFAULT_STYLE } from "./tools.js";
 import { DrawingLayer } from "./drawings.js";
 import { Extremes } from "./extremes.js";
 import { killzoneAt } from "./sessions.js";
+import { logicalToX } from "./coords.js";
 
 const LWC = window.LightweightCharts;
 
@@ -1224,8 +1225,11 @@ function paintKillzones(ctx, env) {
     if (zone) {
       let j = i;
       while (j <= end && bars[j] && killzoneAt(bars[j].time) === zone) j++;
-      const x0 = ts.logicalToCoordinate(i - 0.5);
-      const x1 = ts.logicalToCoordinate(j - 0.5);
+      // Band edges sit between bars. logicalToX, not logicalToCoordinate:
+      // the library answers 0 for a fractional index, which drew every band
+      // with no width at the left edge (see coords.js).
+      const x0 = logicalToX(ts, i - 0.5);
+      const x1 = logicalToX(ts, j - 0.5);
       if (x0 !== null && x1 !== null) {
         ctx.fillStyle = zone.color + "16";
         ctx.fillRect(x0, 0, x1 - x0, env.h);
