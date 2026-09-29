@@ -75,13 +75,17 @@ func Open(path string) (*Store, error) {
 	}
 	// The driver serializes writes anyway; a small pool avoids SQLITE_BUSY churn.
 	db.SetMaxOpenConns(4)
-	if _, err := db.Exec(schema + terminalSchema + propSchema + journalSchema + newsSourceSchema + usersSchema); err != nil {
+	if _, err := db.Exec(schema + terminalSchema + propSchema + journalSchema + newsSourceSchema + usersSchema + registrationsSchema); err != nil {
 		db.Close()
 		return nil, fmt.Errorf("schema: %w", err)
 	}
 	if err := migrate(db); err != nil {
 		db.Close()
 		return nil, fmt.Errorf("migration: %w", err)
+	}
+	if err := migrateUsers(db); err != nil {
+		db.Close()
+		return nil, fmt.Errorf("migration (users): %w", err)
 	}
 	return &Store{db: db, path: path}, nil
 }

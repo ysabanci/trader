@@ -39,7 +39,23 @@ Bayraklar:
   (HttpOnly, Secure, `SameSite=Strict`); yerelde düz HTTP'de `trader_session`.
 - **Hatalı giriş:** e-posta yanlış da olsa şifre yanlış da olsa aynı mesaj ve
   aynı süre. Hesap ve IP başına artan bekleme (1 sn → 15 dk), kalıcı kilit yok.
-- **Hesap yönetimi:** `trader user add | passwd | logout-all | list | log`.
+- **Kayıt:** `/register` — kullanıcı adı, ad, soyad, e-posta, şifre. Başvuru
+  hesap değildir: yönetici panelde (👤 → Kayıt istekleri) onaylar, başvurana
+  7 gün geçerli tek kullanımlık etkinleştirme bağlantısı gider, bağlantıya
+  tıklanınca hesap açılır ve oturum başlar. Reddedilene e-posta gitmez.
+  Kayıt ve "şifremi unuttum" bir adresin kayıtlı olup olmadığını hiçbir
+  yanıtta söylemez; kullanıcı adı alınmışsa söylenir.
+- **Şifremi unuttum:** `/forgot` → 30 dakika geçerli tek kullanımlık bağlantı →
+  `/reset`. Şifre değişince hesabın bütün oturumları kapanır.
+- **Giriş:** e-posta ya da kullanıcı adıyla. Deneme sınırı hesaba göre tutulur;
+  adı ve adresi ayrı ayrı denemek ek hak kazandırmaz.
+- **E-posta:** yalnız iki tür gider — etkinleştirme ve sıfırlama. Resend
+  (`TRADER_RESEND_KEY`, `TRADER_MAIL_FROM`, bağlantılar için `TRADER_PUBLIC_URL`;
+  sunucuda `/etc/trader/mail.env`, root 0600). Günde en çok 80. Anahtar yoksa
+  e-posta kapalıdır ve onay açıkça reddedilir; yerelde `TRADER_MAIL_LOG=1`
+  e-postaları loga yazar.
+- **Hesap yönetimi:** `trader user add | passwd | profile | logout-all | list |
+  pending | approve | reject | log`. İlk açılan hesap yöneticidir.
   Komut veritabanını açmaz, çalışan servise veritabanının yanındaki
   `admin.sock` (0600) üzerinden konuşur. Sunucuda `sudo trader user …`.
   İlk açılan hesap, hesaplardan önceki `local` sahipli verileri devralır.

@@ -40,11 +40,20 @@ func (s *Server) SetSoleOwner(owner string) {
 // needs to render, the sign-in call itself, and the liveness probe. Nothing
 // here reveals anything about the account or the data.
 var publicPaths = map[string]bool{
-	"/login":          true,
-	"/login.js":       true,
-	"/style.css":      true,
-	"/api/health":     true,
-	"/api/auth/login": true,
+	"/login":             true,
+	"/login.js":          true,
+	"/register":          true,
+	"/forgot":            true,
+	"/reset":             true,
+	"/activate":          true,
+	"/authpages.js":      true,
+	"/style.css":         true,
+	"/api/health":        true,
+	"/api/auth/login":    true,
+	"/api/auth/register": true,
+	"/api/auth/activate": true,
+	"/api/auth/forgot":   true,
+	"/api/auth/reset":    true,
 }
 
 // withOwner resolves the account once, before any handler runs, and refuses

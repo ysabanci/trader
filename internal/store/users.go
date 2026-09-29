@@ -22,7 +22,11 @@ CREATE TABLE IF NOT EXISTS users (
   email       TEXT NOT NULL UNIQUE COLLATE NOCASE,
   password    TEXT NOT NULL,
   created     INTEGER NOT NULL,
-  pw_changed  INTEGER NOT NULL
+  pw_changed  INTEGER NOT NULL,
+  username    TEXT COLLATE NOCASE,
+  first_name  TEXT NOT NULL DEFAULT '',
+  last_name   TEXT NOT NULL DEFAULT '',
+  role        TEXT NOT NULL DEFAULT 'user'
 );
 CREATE TABLE IF NOT EXISTS sessions (
   hash       TEXT PRIMARY KEY,
@@ -47,19 +51,72 @@ CREATE INDEX IF NOT EXISTS auth_events_ts ON auth_events (ts DESC);
 `
 
 var (
-	ErrUserNotFound = errors.New("kullanıcı bulunamadı")
-	ErrEmailTaken   = errors.New("bu e-posta ile bir hesap zaten var")
-	ErrNoSession    = errors.New("oturum yok ya da süresi dolmuş")
+	ErrUserNotFound  = errors.New("kullanıcı bulunamadı")
+	ErrEmailTaken    = errors.New("bu e-posta ile bir hesap zaten var")
+	ErrUsernameTaken = errors.New("bu kullanıcı adı alınmış")
+	ErrNoSession     = errors.New("oturum yok ya da süresi dolmuş")
 )
+
+// Roles. An admin reviews sign-up requests; everyone else is a user.
+const (
+	RoleAdmin = "admin"
+	RoleUser  = "user"
+)
+
+// migrateUsers adds the profile columns to a users table created before
+// sign-up existed, and the username index, which cannot go in the schema for
+// the same reason as the owner indexes: on an old table the column is not
+// there yet when the schema runs.
+//
+// Every account that exists at the moment the role column is first added was
+// made by the operator on the host with `trader user add`, so each is marked
+// admin. Accounts created afterwards default to user.
+func migrateUsers(db *sql.DB) error {
+	hadRole, err := hasColumn(db, "users", "role")
+	if err != nil {
+		return err
+	}
+	for _, c := range []struct{ column, def string }{
+		{"username", "TEXT COLLATE NOCASE"},
+		{"first_name", "TEXT NOT NULL DEFAULT ''"},
+		{"last_name", "TEXT NOT NULL DEFAULT ''"},
+		{"role", "TEXT NOT NULL DEFAULT 'user'"},
+	} {
+		has, err := hasColumn(db, "users", c.column)
+		if err != nil {
+			return err
+		}
+		if has {
+			continue
+		}
+		if _, err := db.Exec("ALTER TABLE users ADD COLUMN " + c.column + " " + c.def); err != nil {
+			return fmt.Errorf("users.%s: %w", c.column, err)
+		}
+	}
+	if !hadRole {
+		if _, err := db.Exec(`UPDATE users SET role = 'admin'`); err != nil {
+			return err
+		}
+	}
+	_, err = db.Exec(`CREATE UNIQUE INDEX IF NOT EXISTS users_username ON users (username COLLATE NOCASE) WHERE username IS NOT NULL`)
+	return err
+}
 
 // User is an account.
 type User struct {
 	ID              int64     `json:"id"`
 	Email           string    `json:"email"`
+	Username        string    `json:"username"`
+	FirstName       string    `json:"firstName"`
+	LastName        string    `json:"lastName"`
+	Role            string    `json:"role"`
 	PasswordHash    string    `json:"-"`
 	Created         time.Time `json:"created"`
 	PasswordChanged time.Time `json:"passwordChanged"`
 }
+
+// IsAdmin reports whether the account reviews sign-up requests.
+func (u User) IsAdmin() bool { return u.Role == RoleAdmin }
 
 // Owner is the key every personal row is filed under. It is derived from the
 // numeric id, not the address, so changing an email moves nothing.
@@ -81,35 +138,136 @@ func (s *Store) CountUsers() (int, error) {
 	return n, err
 }
 
+// NewUser is what CreateUser needs.
+type NewUser struct {
+	Email, PasswordHash           string
+	Username, FirstName, LastName string
+	Role                          string
+}
+
 // CreateUser adds an account with an already-hashed password.
 func (s *Store) CreateUser(email, passwordHash string, now time.Time) (User, error) {
-	email = NormalizeEmail(email)
+	return s.CreateUserWith(NewUser{Email: email, PasswordHash: passwordHash}, now)
+}
+
+// CreateUserWith adds an account with its profile.
+func (s *Store) CreateUserWith(n NewUser, now time.Time) (User, error) {
+	return createUser(s.db, n, now)
+}
+
+type execer interface {
+	Exec(string, ...any) (sql.Result, error)
+}
+
+func createUser(db execer, n NewUser, now time.Time) (User, error) {
+	email := NormalizeEmail(n.Email)
 	if email == "" || !strings.Contains(email, "@") {
 		return User{}, errors.New("geçerli bir e-posta gerekiyor")
 	}
+	role := n.Role
+	if role == "" {
+		role = RoleUser
+	}
+	var username any
+	if n.Username != "" {
+		username = NormalizeUsername(n.Username)
+	}
 	ms := now.UTC().UnixMilli()
-	res, err := s.db.Exec(`INSERT INTO users (email, password, created, pw_changed) VALUES (?,?,?,?)`,
-		email, passwordHash, ms, ms)
+	res, err := db.Exec(`INSERT INTO users (email, password, created, pw_changed, username, first_name, last_name, role)
+		VALUES (?,?,?,?,?,?,?,?)`, email, n.PasswordHash, ms, ms, username, n.FirstName, n.LastName, role)
 	if err != nil {
-		if strings.Contains(err.Error(), "UNIQUE") {
+		switch {
+		case strings.Contains(err.Error(), "users.email"):
+			return User{}, ErrEmailTaken
+		case strings.Contains(err.Error(), "users_username"), strings.Contains(err.Error(), "users.username"):
+			return User{}, ErrUsernameTaken
+		case strings.Contains(err.Error(), "UNIQUE"):
 			return User{}, ErrEmailTaken
 		}
 		return User{}, err
 	}
 	id, _ := res.LastInsertId()
-	return User{ID: id, Email: email, PasswordHash: passwordHash,
-		Created: time.UnixMilli(ms).UTC(), PasswordChanged: time.UnixMilli(ms).UTC()}, nil
+	u := User{ID: id, Email: email, FirstName: n.FirstName, LastName: n.LastName, Role: role,
+		PasswordHash: n.PasswordHash, Created: time.UnixMilli(ms).UTC(), PasswordChanged: time.UnixMilli(ms).UTC()}
+	if s, ok := username.(string); ok {
+		u.Username = s
+	}
+	return u, nil
 }
+
+// NormalizeUsername is the stored form of a username.
+func NormalizeUsername(u string) string {
+	return strings.ToLower(strings.TrimSpace(u))
+}
+
+const userColumns = `id, email, password, created, pw_changed, COALESCE(username, ''), first_name, last_name, role`
 
 // UserByEmail looks an account up by address, case-insensitively.
 func (s *Store) UserByEmail(email string) (User, error) {
-	return s.scanUser(s.db.QueryRow(`SELECT id, email, password, created, pw_changed FROM users WHERE email = ?`,
-		NormalizeEmail(email)))
+	return s.scanUser(s.db.QueryRow(`SELECT `+userColumns+` FROM users WHERE email = ?`, NormalizeEmail(email)))
+}
+
+// UserByUsername looks an account up by username, case-insensitively.
+func (s *Store) UserByUsername(username string) (User, error) {
+	return s.scanUser(s.db.QueryRow(`SELECT `+userColumns+` FROM users WHERE username = ?`, NormalizeUsername(username)))
+}
+
+// UserByLogin resolves what someone typed into the sign-in form: an address
+// if it has an @, a username otherwise.
+func (s *Store) UserByLogin(login string) (User, error) {
+	if strings.Contains(login, "@") {
+		return s.UserByEmail(login)
+	}
+	return s.UserByUsername(login)
+}
+
+// UserByID looks an account up by id.
+func (s *Store) UserByID(id int64) (User, error) {
+	return s.scanUser(s.db.QueryRow(`SELECT `+userColumns+` FROM users WHERE id = ?`, id))
+}
+
+// SetRole makes an account an admin or a user.
+func (s *Store) SetRole(userID int64, role string) error {
+	if role != RoleAdmin && role != RoleUser {
+		return errors.New("bilinmeyen rol")
+	}
+	res, err := s.db.Exec(`UPDATE users SET role=? WHERE id=?`, role, userID)
+	if err != nil {
+		return err
+	}
+	if n, _ := res.RowsAffected(); n == 0 {
+		return ErrUserNotFound
+	}
+	return nil
+}
+
+// SetProfile sets an account's username and name. Empty fields are left as
+// they are.
+func (s *Store) SetProfile(userID int64, username, first, last string) error {
+	var err error
+	if username != "" {
+		_, err = s.db.Exec(`UPDATE users SET username=? WHERE id=?`, NormalizeUsername(username), userID)
+		if err != nil && strings.Contains(err.Error(), "UNIQUE") {
+			return ErrUsernameTaken
+		}
+		if err != nil {
+			return err
+		}
+	}
+	if first != "" {
+		if _, err = s.db.Exec(`UPDATE users SET first_name=? WHERE id=?`, first, userID); err != nil {
+			return err
+		}
+	}
+	if last != "" {
+		_, err = s.db.Exec(`UPDATE users SET last_name=? WHERE id=?`, last, userID)
+	}
+	return err
 }
 
 // Users lists every account.
 func (s *Store) Users() ([]User, error) {
-	rows, err := s.db.Query(`SELECT id, email, password, created, pw_changed FROM users ORDER BY id`)
+	rows, err := s.db.Query(`SELECT ` + userColumns + ` FROM users ORDER BY id`)
 	if err != nil {
 		return nil, err
 	}
@@ -130,7 +288,7 @@ type rowScanner interface{ Scan(...any) error }
 func (s *Store) scanUser(r rowScanner) (User, error) {
 	var u User
 	var created, changed int64
-	if err := r.Scan(&u.ID, &u.Email, &u.PasswordHash, &created, &changed); err != nil {
+	if err := r.Scan(&u.ID, &u.Email, &u.PasswordHash, &created, &changed, &u.Username, &u.FirstName, &u.LastName, &u.Role); err != nil {
 		if errors.Is(err, sql.ErrNoRows) {
 			return User{}, ErrUserNotFound
 		}
@@ -196,11 +354,13 @@ func (s *Store) SessionUser(hash string, now time.Time, idle time.Duration) (Use
 	var created, seen, expires, uCreated, uChanged int64
 	err := s.db.QueryRow(`
 		SELECT s.hash, s.user_id, s.created, s.last_seen, s.expires, s.ip, s.agent,
-		       u.id, u.email, u.password, u.created, u.pw_changed
+		       u.id, u.email, u.password, u.created, u.pw_changed,
+		       COALESCE(u.username, ''), u.first_name, u.last_name, u.role
 		FROM sessions s JOIN users u ON u.id = s.user_id
 		WHERE s.hash = ?`, hash).Scan(
 		&ss.Hash, &ss.UserID, &created, &seen, &expires, &ss.IP, &ss.Agent,
-		&u.ID, &u.Email, &u.PasswordHash, &uCreated, &uChanged)
+		&u.ID, &u.Email, &u.PasswordHash, &uCreated, &uChanged,
+		&u.Username, &u.FirstName, &u.LastName, &u.Role)
 	if errors.Is(err, sql.ErrNoRows) {
 		return User{}, Session{}, ErrNoSession
 	}
@@ -363,7 +523,9 @@ func (s *Store) SchemaCheck() error {
 		`SELECT COUNT(*) FROM drawings WHERE space = '' AND owner = ''`,
 		`SELECT COUNT(*) FROM journal_trades WHERE owner = ''`,
 		`SELECT COUNT(*) FROM news_sources WHERE kind = ''`,
-		`SELECT COUNT(*) FROM users WHERE pw_changed = 0`,
+		`SELECT COUNT(*) FROM users WHERE pw_changed = 0 AND role = '' AND username IS NULL AND first_name = ''`,
+		`SELECT COUNT(*) FROM registrations WHERE status = '' AND activation_hash IS NULL`,
+		`SELECT COUNT(*) FROM password_resets WHERE used IS NULL`,
 		`SELECT COUNT(*) FROM sessions WHERE expires = 0`,
 		`SELECT COUNT(*) FROM auth_events WHERE kind = ''`,
 	} {

@@ -43,7 +43,7 @@ form.addEventListener("submit", async (ev) => {
   ev.preventDefault();
   showError("");
   if (!email.value.trim() || !password.value) {
-    showError("E-posta ve şifre gerekli");
+    showError("E-posta/kullanıcı adı ve şifre gerekli");
     return;
   }
   submit.disabled = true;
@@ -52,7 +52,7 @@ form.addEventListener("submit", async (ev) => {
     const res = await fetch("/api/auth/login", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ email: email.value.trim(), password: password.value }),
+      body: JSON.stringify({ login: email.value.trim(), password: password.value }),
       credentials: "same-origin",
     });
     if (res.ok) {

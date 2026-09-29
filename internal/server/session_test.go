@@ -54,11 +54,16 @@ func newAuthEnv(t *testing.T) *authEnv {
 	}
 	t.Cleanup(func() { st.Close() })
 	var web fs.FS = fstest.MapFS{
-		"index.html": &fstest.MapFile{Data: []byte("<h1>panel</h1>")},
-		"login.html": &fstest.MapFile{Data: []byte("<h1>giriş</h1>")},
-		"login.js":   &fstest.MapFile{Data: []byte("// login")},
-		"style.css":  &fstest.MapFile{Data: []byte("body{}")},
-		"app.js":     &fstest.MapFile{Data: []byte("// app")},
+		"index.html":    &fstest.MapFile{Data: []byte("<h1>panel</h1>")},
+		"login.html":    &fstest.MapFile{Data: []byte("<h1>giriş</h1>")},
+		"login.js":      &fstest.MapFile{Data: []byte("// login")},
+		"style.css":     &fstest.MapFile{Data: []byte("body{}")},
+		"app.js":        &fstest.MapFile{Data: []byte("// app")},
+		"register.html": &fstest.MapFile{Data: []byte("<h1>kayıt</h1>")},
+		"forgot.html":   &fstest.MapFile{Data: []byte("<h1>unuttum</h1>")},
+		"reset.html":    &fstest.MapFile{Data: []byte("<h1>sıfırla</h1>")},
+		"activate.html": &fstest.MapFile{Data: []byte("<h1>etkinleştir</h1>")},
+		"authpages.js":  &fstest.MapFile{Data: []byte("// pages")},
 	}
 	providers := []market.Provider{&stubProvider{name: "binance"}}
 	srv := New(feed.New(market.NewRegistryWith(providers...), st), st, web, "127.0.0.1:8711")
@@ -302,7 +307,7 @@ func TestThrottleSlowsButNeverLocksOut(t *testing.T) {
 	if w, c := e.login(reqOpts{xff: "198.51.100.99"}); w.Code != 200 || c == nil {
 		t.Fatalf("bekleme bitince giriş yapılamadı: %d %s", w.Code, w.Body.String())
 	}
-	if n := e.srv.sessions.byAccount.Failures("acct:" + testEmail); n != 0 {
+	if n := e.srv.sessions.byAccount.Failures("acct:u1"); n != 0 {
 		t.Fatalf("başarı sayacı sıfırlamadı: %d", n)
 	}
 }

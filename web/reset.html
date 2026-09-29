@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Terminal · Yeni şifre</title>
+<link rel="stylesheet" href="/style.css">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'><text y='13' font-size='13'>📈</text></svg>">
+</head>
+<body class="login-page" data-page="reset">
+<main class="login-shell">
+  <form id="auth-form" class="login-card panel" novalidate>
+    <div class="login-brand"><span class="mark">◪</span> Terminal</div>
+    <p class="muted login-sub">Yeni şifreni belirle. Bütün cihazlardaki oturumların kapanacak.</p>
+    <label class="login-field">
+      <span>Yeni şifre</span>
+      <input name="password" type="password" autocomplete="new-password" required autofocus>
+      <small class="muted">En az 12 karakter. Kelimelerden bir cümle de olur.</small>
+    </label>
+    <label class="login-field">
+      <span>Yeni şifre (tekrar)</span>
+      <input name="password2" type="password" autocomplete="new-password" required>
+    </label>
+    <p id="auth-error" class="login-error" role="alert" hidden></p>
+    <button id="auth-submit" class="primary login-submit" type="submit">Şifreyi değiştir</button>
+    <p class="login-links"><a href="/forgot">Yeni bağlantı iste</a></p>
+  </form>
+  <section id="auth-done" class="login-card panel" hidden>
+    <div class="login-brand"><span class="mark">◪</span> Terminal</div>
+    <p id="auth-done-text"></p>
+    <p class="login-links"><a href="/login">Giriş yap</a></p>
+  </section>
+</main>
+<script src="/authpages.js" type="module"></script>
+</body>
+</html>

@@ -46,6 +46,11 @@ type Server struct {
 
 	assets http.Handler
 
+	// Sign-up and password reset (signup.go).
+	mailer    Mailer
+	publicURL string
+	limits    *signupLimits
+
 	seedMu sync.Mutex
 	seeded map[string]bool // accounts already given their starting watchlist
 }

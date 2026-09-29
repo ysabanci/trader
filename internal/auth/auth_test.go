@@ -189,6 +189,54 @@ func TestThrottleStaysBounded(t *testing.T) {
 	}
 }
 
+func TestUsernameRules(t *testing.T) {
+	for _, u := range []string{"ali", "Ali_Veli", "trader.fan", "a1b", "x_y.z9"} {
+		if err := CheckUsername(u); err != nil {
+			t.Errorf("%q reddedildi: %v", u, err)
+		}
+	}
+	for _, u := range []string{"al", "_ali", "ali_", ".ali", "ali..veli", "ali._v", "ali veli", "ali@x",
+		"çağrı", "admin", "Trader", strings.Repeat("a", 21)} {
+		if err := CheckUsername(u); err == nil {
+			t.Errorf("%q kabul edildi", u)
+		}
+	}
+}
+
+func TestNameRules(t *testing.T) {
+	for in, want := range map[string]string{
+		"  Yiğit   ": "Yiğit", "Ayşe  Nur": "Ayşe Nur", "Çağrı-Can": "Çağrı-Can", "O'Neil": "O'Neil",
+	} {
+		if got, err := CleanName(in, "ad"); err != nil || got != want {
+			t.Errorf("%q → %q %v, beklenen %q", in, got, err, want)
+		}
+	}
+	for _, in := range []string{"A", "Ali3", "<script>", "Ali--Veli", "-Ali", "Ali-", strings.Repeat("a", 51), "Ali​Veli"} {
+		if _, err := CleanName(in, "ad"); err == nil {
+			t.Errorf("%q kabul edildi", in)
+		}
+	}
+}
+
+func TestWindowLimiter(t *testing.T) {
+	w := NewWindow(3, time.Hour)
+	now := time.Now()
+	for i := 0; i < 3; i++ {
+		if !w.Allow("k", now) {
+			t.Fatalf("%d. olay reddedildi", i+1)
+		}
+	}
+	if w.Allow("k", now.Add(time.Minute)) {
+		t.Fatal("sınır aşıldı")
+	}
+	if !w.Allow("baska", now) {
+		t.Fatal("başka anahtar etkilendi")
+	}
+	if !w.Allow("k", now.Add(time.Hour)) {
+		t.Fatal("pencere yenilenmedi")
+	}
+}
+
 func TestThrottleForgetsIdleKeys(t *testing.T) {
 	th := NewThrottle(0, time.Second, time.Minute, 10*time.Minute)
 	now := time.Now()

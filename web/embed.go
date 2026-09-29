@@ -8,5 +8,5 @@ import "embed"
 // library. The library ships with the binary rather than loading from a CDN, so
 // the panel keeps working offline and on a machine with no outbound access.
 //
-//go:embed index.html login.html style.css *.js vendor/*.js
+//go:embed *.html style.css *.js vendor/*.js
 var Assets embed.FS

@@ -37,23 +37,32 @@ const LegacyOwner = "local"
 
 // AdminRequest is one command sent over the socket.
 type AdminRequest struct {
-	Op       string `json:"op"`
-	Email    string `json:"email,omitempty"`
-	Password string `json:"password,omitempty"`
+	Op        string `json:"op"`
+	Email     string `json:"email,omitempty"`
+	Password  string `json:"password,omitempty"`
+	Username  string `json:"username,omitempty"`
+	FirstName string `json:"firstName,omitempty"`
+	LastName  string `json:"lastName,omitempty"`
+	Admin     bool   `json:"admin,omitempty"`
+	ID        int64  `json:"id,omitempty"`
 }
 
 // AdminResponse is the service's answer.
 type AdminResponse struct {
-	OK      bool              `json:"ok"`
-	Error   string            `json:"error,omitempty"`
-	Message string            `json:"message,omitempty"`
-	Users   []AdminUser       `json:"users,omitempty"`
-	Events  []store.AuthEvent `json:"events,omitempty"`
+	OK       bool                 `json:"ok"`
+	Error    string               `json:"error,omitempty"`
+	Message  string               `json:"message,omitempty"`
+	Users    []AdminUser          `json:"users,omitempty"`
+	Events   []store.AuthEvent    `json:"events,omitempty"`
+	Requests []store.Registration `json:"requests,omitempty"`
 }
 
 // AdminUser is an account as the command lists it.
 type AdminUser struct {
 	Email    string    `json:"email"`
+	Username string    `json:"username"`
+	Name     string    `json:"name"`
+	Role     string    `json:"role"`
 	Created  time.Time `json:"created"`
 	Sessions int       `json:"sessions"`
 	LastSeen time.Time `json:"lastSeen,omitempty"`
@@ -132,20 +141,48 @@ func (s *Server) admin(ctx context.Context, req AdminRequest) (AdminResponse, er
 		if err := auth.CheckPassword(req.Password, email); err != nil {
 			return AdminResponse{}, err
 		}
+		n := store.NewUser{Email: email, Role: store.RoleUser}
+		if req.Username != "" {
+			if err := auth.CheckUsername(req.Username); err != nil {
+				return AdminResponse{}, err
+			}
+			if taken, _ := s.store.UsernameTaken(req.Username); taken {
+				return AdminResponse{}, store.ErrUsernameTaken
+			}
+			n.Username = req.Username
+		}
+		for _, f := range []struct {
+			in, label string
+			out       *string
+		}{{req.FirstName, "Ad", &n.FirstName}, {req.LastName, "Soyad", &n.LastName}} {
+			if f.in == "" {
+				continue
+			}
+			v, err := auth.CleanName(f.in, f.label)
+			if err != nil {
+				return AdminResponse{}, err
+			}
+			*f.out = v
+		}
 		before, err := s.store.CountUsers()
 		if err != nil {
 			return AdminResponse{}, err
+		}
+		// The first account on a server is its operator's.
+		if req.Admin || before == 0 {
+			n.Role = store.RoleAdmin
 		}
 		hash, err := auth.HashPassword(ctx, req.Password)
 		if err != nil {
 			return AdminResponse{}, err
 		}
-		u, err := s.store.CreateUser(email, hash, now)
+		n.PasswordHash = hash
+		u, err := s.store.CreateUserWith(n, now)
 		if err != nil {
 			return AdminResponse{}, err
 		}
 		event(u.ID, "user_added")
-		msg := fmt.Sprintf("hesap açıldı: %s", u.Email)
+		msg := fmt.Sprintf("hesap açıldı: %s (%s)", u.Email, u.Role)
 		if before == 0 {
 			moved, err := s.store.ReassignOwner(LegacyOwner, u.Owner())
 			if err != nil {
@@ -156,6 +193,64 @@ func (s *Server) admin(ctx context.Context, req AdminRequest) (AdminResponse, er
 		}
 		tell("👤 Trader: hesap açıldı\n%s", u.Email)
 		return AdminResponse{Message: msg}, nil
+
+	case "profile":
+		u, err := s.store.UserByEmail(email)
+		if err != nil {
+			return AdminResponse{}, err
+		}
+		if req.Username != "" {
+			if err := auth.CheckUsername(req.Username); err != nil {
+				return AdminResponse{}, err
+			}
+			if !strings.EqualFold(req.Username, u.Username) {
+				if taken, _ := s.store.UsernameTaken(req.Username); taken {
+					return AdminResponse{}, store.ErrUsernameTaken
+				}
+			}
+		}
+		first, last := "", ""
+		if req.FirstName != "" {
+			if first, err = auth.CleanName(req.FirstName, "Ad"); err != nil {
+				return AdminResponse{}, err
+			}
+		}
+		if req.LastName != "" {
+			if last, err = auth.CleanName(req.LastName, "Soyad"); err != nil {
+				return AdminResponse{}, err
+			}
+		}
+		if err := s.store.SetProfile(u.ID, req.Username, first, last); err != nil {
+			return AdminResponse{}, err
+		}
+		if req.Admin {
+			if err := s.store.SetRole(u.ID, store.RoleAdmin); err != nil {
+				return AdminResponse{}, err
+			}
+		}
+		return AdminResponse{Message: "profil güncellendi: " + u.Email}, nil
+
+	case "pending":
+		list, err := s.store.PendingRegistrations()
+		return AdminResponse{Requests: list}, err
+
+	case "approve":
+		res, err := s.approve(req.ID, "sunucu", "sunucu")
+		if err != nil {
+			return AdminResponse{}, err
+		}
+		return AdminResponse{Message: fmt.Sprintf("onaylandı, etkinleştirme bağlantısı gönderildi: %v", res["email"])}, nil
+
+	case "reject":
+		reg, err := s.store.RegistrationByID(req.ID)
+		if err != nil {
+			return AdminResponse{}, err
+		}
+		if err := s.store.RejectRegistration(req.ID); err != nil {
+			return AdminResponse{}, err
+		}
+		s.store.LogAuthEvent(store.AuthEvent{Time: now, Email: reg.Email, Kind: "signup_rejected", IP: "sunucu", Agent: "trader user"})
+		return AdminResponse{Message: "reddedildi: " + reg.Email}, nil
 
 	case "passwd":
 		u, err := s.store.UserByEmail(email)
@@ -198,7 +293,8 @@ func (s *Server) admin(ctx context.Context, req AdminRequest) (AdminResponse, er
 		out := make([]AdminUser, 0, len(users))
 		for _, u := range users {
 			ss, _ := s.store.SessionsFor(u.ID)
-			au := AdminUser{Email: u.Email, Created: u.Created, Sessions: len(ss)}
+			au := AdminUser{Email: u.Email, Username: u.Username, Name: strings.TrimSpace(u.FirstName + " " + u.LastName),
+				Role: u.Role, Created: u.Created, Sessions: len(ss)}
 			if len(ss) > 0 {
 				au.LastSeen = ss[0].LastSeen
 			}

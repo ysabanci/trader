@@ -15,8 +15,8 @@
     <p class="muted login-sub">Devam etmek için giriş yapın</p>
 
     <label class="login-field">
-      <span>E-posta</span>
-      <input id="login-email" type="email" name="email" autocomplete="username" autocapitalize="off" spellcheck="false" required autofocus>
+      <span>E-posta veya kullanıcı adı</span>
+      <input id="login-email" type="text" name="username" autocomplete="username" autocapitalize="off" spellcheck="false" maxlength="254" required autofocus>
     </label>
     <label class="login-field">
       <span>Şifre</span>
@@ -25,6 +25,7 @@
 
     <p id="login-error" class="login-error" role="alert" hidden></p>
     <button id="login-submit" class="primary login-submit" type="submit">Giriş yap</button>
+    <p class="login-links"><a href="/forgot">Şifremi unuttum</a><a href="/register">Kayıt ol</a></p>
   </form>
 </main>
 <script src="/login.js" type="module"></script>

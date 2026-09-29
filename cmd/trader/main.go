@@ -26,6 +26,7 @@ import (
 
 	"trader/internal/feed"
 	"trader/internal/live"
+	"trader/internal/mail"
 	"trader/internal/market"
 	"trader/internal/news"
 	"trader/internal/notify"
@@ -83,6 +84,12 @@ func main() {
 	ctx, stopCollectors := context.WithCancel(context.Background())
 	defer stopCollectors()
 	srv.EnableSessions(notify.FromEnv(ctx))
+	// Links in mails point at TRADER_PUBLIC_URL; the fallback only suits a
+	// local run, where the panel is reached on the listen address itself.
+	mc := mail.FromEnv(ctx, "http://"+*addr)
+	if mc.Queue != nil { // a nil *Queue in the interface would not compare equal to nil
+		srv.SetMail(mc.Queue, mc.PublicURL)
+	}
 
 	// Collectors run for the life of the process and stop with it.
 

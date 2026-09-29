@@ -20,10 +20,15 @@ import (
 const userUsage = `Kullanım: trader user <komut> [--email adres] [--socket yol | --db yol]
 
 Komutlar:
-  add          yeni hesap aç (ilk hesap, eski "local" verilerini devralır)
+  add          yeni hesap aç (--username --first --last --admin; ilk hesap
+               yönetici olur ve eski "local" verilerini devralır)
   passwd       şifre değiştir (hesabın bütün oturumları kapanır)
+  profile      kullanıcı adı / ad / soyad ayarla, --admin ile yönetici yap
   logout-all   hesabın bütün oturumlarını kapat
-  list         hesapları ve açık oturum sayılarını göster
+  list         hesapları, rolleri ve açık oturum sayılarını göster
+  pending      onay bekleyen kayıt başvurularını göster
+  approve      başvuruyu onayla, etkinleştirme e-postası gönder (--id)
+  reject       başvuruyu reddet (--id; e-posta gönderilmez)
   log          son 50 giriş kaydını göster
 
 Komut çalışan servise konuşur; servis kapalıysa çalışmaz. Sunucuda:
@@ -40,6 +45,11 @@ func runUser(args []string) int {
 	op := args[0]
 	fs := flag.NewFlagSet("user "+op, flag.ContinueOnError)
 	email := fs.String("email", "", "hesabın e-postası")
+	username := fs.String("username", "", "kullanıcı adı")
+	first := fs.String("first", "", "ad")
+	last := fs.String("last", "", "soyad")
+	admin := fs.Bool("admin", false, "yönetici yap")
+	id := fs.Int64("id", 0, "başvuru numarası (pending çıktısındaki #)")
 	sock := fs.String("socket", "", "servisin yönetim soketi")
 	db := fs.String("db", "", "servisin veritabanı yolu (soket onun yanında aranır)")
 	if err := fs.Parse(args[1:]); err != nil {
@@ -54,13 +64,19 @@ func runUser(args []string) int {
 	req := server.AdminRequest{Op: op}
 	in := bufio.NewReader(os.Stdin)
 
+	req.Username, req.FirstName, req.LastName, req.Admin, req.ID = *username, *first, *last, *admin, *id
 	switch op {
-	case "add", "passwd", "logout-all":
+	case "add", "passwd", "logout-all", "profile":
 		if *email == "" {
 			*email = prompt(in, "E-posta: ")
 		}
 		req.Email = *email
-	case "list", "log":
+	case "approve", "reject":
+		if *id == 0 {
+			fmt.Fprintln(os.Stderr, "--id gerekli (trader user pending ile görün)")
+			return 2
+		}
+	case "list", "log", "pending":
 	default:
 		fmt.Fprintf(os.Stderr, "bilinmeyen komut %q\n\n%s\n", op, userUsage)
 		return 2
@@ -91,10 +107,22 @@ func runUser(args []string) int {
 		if !u.LastSeen.IsZero() {
 			last = u.LastSeen.Local().Format("2006-01-02 15:04")
 		}
-		fmt.Printf("%-32s  açılış %s  oturum %d  son görülme %s\n", u.Email, u.Created.Local().Format("2006-01-02"), u.Sessions, last)
+		fmt.Printf("%-30s  @%-16s  %-22s  %-5s  açılış %s  oturum %d  son görülme %s\n", u.Email, u.Username, u.Name, u.Role,
+			u.Created.Local().Format("2006-01-02"), u.Sessions, last)
 	}
 	if op == "list" && len(resp.Users) == 0 {
 		fmt.Println("henüz hesap yok — trader user add")
+	}
+	for _, r := range resp.Requests {
+		warn := ""
+		if r.SameEmail > 0 {
+			warn = fmt.Sprintf("  ⚠ aynı adresle %d başvuru daha", r.SameEmail)
+		}
+		fmt.Printf("#%-4d %s  @%-16s  %s %s  <%s>  IP %s%s\n", r.ID, r.Created.Local().Format("2006-01-02 15:04"),
+			r.Username, r.FirstName, r.LastName, r.Email, r.IP, warn)
+	}
+	if op == "pending" && len(resp.Requests) == 0 {
+		fmt.Println("bekleyen başvuru yok")
 	}
 	for _, e := range resp.Events {
 		fmt.Printf("%s  %-16s  %-28s  %-15s  %s\n", e.Time.Local().Format("2006-01-02 15:04:05"), e.Kind, e.Email, e.IP, e.Agent)

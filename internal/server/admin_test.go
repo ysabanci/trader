@@ -87,6 +87,54 @@ func TestAdminEnforcesPolicyAndEndsSessions(t *testing.T) {
 	}
 }
 
+func TestAdminRolesProfileAndReview(t *testing.T) {
+	e := newAuthEnv(t)
+	st, _ := store.Open(filepath.Join(t.TempDir(), "fresh.db"))
+	defer st.Close()
+	e.srv.store, e.srv.sessions.store = st, st
+	m := &fakeMailer{}
+	e.srv.SetMail(m, "https://trader.example")
+	ctx := context.Background()
+
+	if _, err := e.srv.admin(ctx, AdminRequest{Op: "add", Email: "ilk@example.com", Password: testPassword,
+		Username: "yigits", FirstName: "Yiğit", LastName: "Sabancı"}); err != nil {
+		t.Fatal(err)
+	}
+	e.srv.admin(ctx, AdminRequest{Op: "add", Email: "iki@example.com", Password: testPassword})
+	first, _ := st.UserByEmail("ilk@example.com")
+	second, _ := st.UserByEmail("iki@example.com")
+	if !first.IsAdmin() || first.Username != "yigits" || first.FirstName != "Yiğit" || second.IsAdmin() {
+		t.Fatalf("roller/profil: %+v / %+v", first, second)
+	}
+	if _, err := e.srv.admin(ctx, AdminRequest{Op: "profile", Email: "iki@example.com", Username: "yigits"}); err == nil {
+		t.Fatal("başkasının kullanıcı adı alındı")
+	}
+	if _, err := e.srv.admin(ctx, AdminRequest{Op: "profile", Email: "iki@example.com", Username: "ikinci", Admin: true}); err != nil {
+		t.Fatal(err)
+	}
+	if u, _ := st.UserByEmail("iki@example.com"); u.Username != "ikinci" || !u.IsAdmin() {
+		t.Fatalf("profil güncellenmedi: %+v", u)
+	}
+
+	id1, _ := st.CreateRegistration(store.Registration{Username: "aday1", FirstName: "Ali", LastName: "Veli", Email: "a1@example.com", PasswordHash: "h"}, time.Now())
+	id2, _ := st.CreateRegistration(store.Registration{Username: "aday2", FirstName: "Ayşe", LastName: "Nur", Email: "a2@example.com", PasswordHash: "h"}, time.Now())
+	if resp, _ := e.srv.admin(ctx, AdminRequest{Op: "pending"}); len(resp.Requests) != 2 {
+		t.Fatalf("bekleyenler: %+v", resp.Requests)
+	}
+	if _, err := e.srv.admin(ctx, AdminRequest{Op: "approve", ID: id1}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := e.srv.admin(ctx, AdminRequest{Op: "reject", ID: id2}); err != nil {
+		t.Fatal(err)
+	}
+	if msgs := m.all(); len(msgs) != 1 || msgs[0].To != "a1@example.com" {
+		t.Fatalf("yalnız onaylanana e-posta gitmeli: %+v", msgs)
+	}
+	if resp, _ := e.srv.admin(ctx, AdminRequest{Op: "pending"}); len(resp.Requests) != 0 {
+		t.Fatal("karar verilen başvurular hâlâ bekliyor")
+	}
+}
+
 // TestAdminSocket runs the real listener: it must be private to the owner and
 // answer one request per connection.
 func TestAdminSocket(t *testing.T) {

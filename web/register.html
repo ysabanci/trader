@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Terminal · Kayıt ol</title>
+<link rel="stylesheet" href="/style.css">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'><text y='13' font-size='13'>📈</text></svg>">
+</head>
+<body class="login-page" data-page="register">
+<main class="login-shell">
+  <form id="auth-form" class="login-card panel" novalidate>
+    <div class="login-brand"><span class="mark">◪</span> Terminal</div>
+    <p class="muted login-sub">Hesap başvurusu — yönetici onayından sonra açılır</p>
+
+    <div class="login-row">
+      <label class="login-field">
+        <span>Ad</span>
+        <input name="firstName" autocomplete="given-name" maxlength="50" required autofocus>
+      </label>
+      <label class="login-field">
+        <span>Soyad</span>
+        <input name="lastName" autocomplete="family-name" maxlength="50" required>
+      </label>
+    </div>
+    <label class="login-field">
+      <span>Kullanıcı adı</span>
+      <input name="username" autocomplete="username" autocapitalize="off" spellcheck="false" maxlength="20" required>
+      <small class="muted">3–20 karakter: küçük harf, rakam, _ ve .</small>
+    </label>
+    <label class="login-field">
+      <span>E-posta</span>
+      <input name="email" type="email" autocomplete="email" autocapitalize="off" spellcheck="false" maxlength="254" required>
+    </label>
+    <label class="login-field">
+      <span>Şifre</span>
+      <input name="password" type="password" autocomplete="new-password" required>
+      <small class="muted">En az 12 karakter. Kelimelerden bir cümle de olur.</small>
+    </label>
+    <label class="login-field">
+      <span>Şifre (tekrar)</span>
+      <input name="password2" type="password" autocomplete="new-password" required>
+    </label>
+    <!-- Honeypot: hidden from people, filled in by form-filling scripts. -->
+    <label class="hp" aria-hidden="true">Web sitesi <input name="website" tabindex="-1" autocomplete="off"></label>
+
+    <p id="auth-error" class="login-error" role="alert" hidden></p>
+    <button id="auth-submit" class="primary login-submit" type="submit">Başvur</button>
+    <p class="login-links"><a href="/login">Zaten hesabın var mı? Giriş yap</a></p>
+  </form>
+  <section id="auth-done" class="login-card panel" hidden>
+    <div class="login-brand"><span class="mark">◪</span> Terminal</div>
+    <p id="auth-done-text"></p>
+    <p class="login-links"><a href="/login">Giriş sayfasına dön</a></p>
+  </section>
+</main>
+<script src="/authpages.js" type="module"></script>
+</body>
+</html>

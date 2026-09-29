@@ -83,6 +83,7 @@ func (s *Server) EnableSessions(n Notifier) {
 		byIP:      auth.NewThrottle(10, time.Second, 15*time.Minute, 24*time.Hour),
 		failIPs:   map[string]struct{}{},
 	}
+	s.limits = newSignupLimits()
 }
 
 func (m *sessionManager) tell(format string, args ...any) {
@@ -180,6 +181,7 @@ func (s *Server) routeAuth(mux *http.ServeMux) {
 	mux.HandleFunc("POST /api/auth/logout-all", s.logoutAll)
 	mux.HandleFunc("GET /api/auth/me", s.me)
 	mux.HandleFunc("GET /api/auth/sessions", s.mySessions)
+	s.routeSignup(mux)
 }
 
 // loginPage serves the sign-in form, or sends someone already signed in on to
@@ -203,6 +205,9 @@ func (s *Server) login(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var req struct {
+		// Login is an address or a username. Email is the field the first
+		// version of the page sent; it is still accepted.
+		Login    string `json:"login"`
 		Email    string `json:"email"`
 		Password string `json:"password"`
 	}
@@ -212,11 +217,31 @@ func (s *Server) login(w http.ResponseWriter, r *http.Request) {
 	}
 	now := m.now()
 	ip := clientIP(r)
-	email := store.NormalizeEmail(req.Email)
-	acctKey, ipKey := "acct:"+email, "ip:"+ip
+	ident := strings.ToLower(strings.TrimSpace(req.Login))
+	if ident == "" {
+		ident = strings.ToLower(strings.TrimSpace(req.Email))
+	}
+	if len(ident) > 254 {
+		ident = ident[:254]
+	}
 
-	// The throttle is consulted before any lookup or hashing, and its answer
-	// is the same whether or not the address has an account.
+	// The lookup is a cheap indexed read; it comes before the throttle so the
+	// throttle can be keyed on the account itself. Keyed on what was typed,
+	// the address and the username of one account would each get their own
+	// allowance — twice the guesses.
+	u, lookupErr := s.store.UserByLogin(ident)
+	if lookupErr != nil && !errors.Is(lookupErr, store.ErrUserNotFound) {
+		writeErr(w, http.StatusInternalServerError, errors.New("giriş şu an yapılamıyor"))
+		return
+	}
+	acctKey := "acct:" + ident
+	if u.ID != 0 {
+		acctKey = "acct:u" + strconv.FormatInt(u.ID, 10)
+	}
+	ipKey := "ip:" + ip
+
+	// Consulted before any hashing, with the same answer whether or not the
+	// account exists.
 	if wait := max(m.byAccount.Wait(acctKey, now), m.byIP.Wait(ipKey, now)); wait > 0 {
 		secs := int(wait.Round(time.Second).Seconds())
 		if secs < 1 {
@@ -229,14 +254,11 @@ func (s *Server) login(w http.ResponseWriter, r *http.Request) {
 
 	ctx, cancel := context.WithTimeout(r.Context(), 20*time.Second)
 	defer cancel()
-	u, err := s.store.UserByEmail(email)
-	switch {
-	case errors.Is(err, store.ErrUserNotFound):
+	var err error
+	if u.ID == 0 {
 		auth.BurnVerify(ctx, req.Password)
-	case err != nil:
-		writeErr(w, http.StatusInternalServerError, errors.New("giriş şu an yapılamıyor"))
-		return
-	default:
+		err = store.ErrUserNotFound
+	} else {
 		err = auth.VerifyPassword(ctx, u.PasswordHash, req.Password)
 	}
 	if ctx.Err() != nil {
@@ -249,12 +271,12 @@ func (s *Server) login(w http.ResponseWriter, r *http.Request) {
 		m.byIP.Fail(ipKey, now)
 		m.recordFailure(ip)
 		// Only failures against a real account are written down. Those are
-		// bounded by the account throttle; attempts on made-up addresses are
-		// not, and logging each would let a flood grow the database without
-		// limit — and fill it with addresses an attacker typed. They are
-		// still counted in the hourly digest.
+		// bounded by the account throttle; attempts on made-up names are not,
+		// and logging each would let a flood grow the database without limit
+		// — and fill it with whatever an attacker typed. They are still
+		// counted in the hourly digest.
 		if u.ID != 0 {
-			s.store.LogAuthEvent(store.AuthEvent{Time: now, UserID: u.ID, Email: email, Kind: "login_fail", IP: ip, Agent: agent})
+			s.store.LogAuthEvent(store.AuthEvent{Time: now, UserID: u.ID, Email: u.Email, Kind: "login_fail", IP: ip, Agent: agent})
 		}
 		writeErr(w, http.StatusUnauthorized, errors.New(failedLogin))
 		return
@@ -262,26 +284,32 @@ func (s *Server) login(w http.ResponseWriter, r *http.Request) {
 
 	m.byAccount.Reset(acctKey)
 	m.byIP.Reset(ipKey)
-	// A browser signing in again replaces its old session rather than piling
-	// another one on top of it.
-	if old := sessionToken(r); old != "" {
-		s.store.DeleteSession(auth.HashToken(old))
-	}
-	tok, hash, err := auth.NewSessionToken()
-	if err != nil {
-		writeErr(w, http.StatusInternalServerError, errors.New("oturum açılamadı"))
-		return
-	}
-	expires := now.Add(sessionMaxAge)
-	if err := s.store.CreateSession(store.Session{Hash: hash, UserID: u.ID, Created: now, LastSeen: now,
-		Expires: expires, IP: ip, Agent: agent}); err != nil {
+	if err := s.startSession(w, r, u, now); err != nil {
 		writeErr(w, http.StatusInternalServerError, errors.New("oturum açılamadı"))
 		return
 	}
 	s.store.LogAuthEvent(store.AuthEvent{Time: now, UserID: u.ID, Email: u.Email, Kind: "login_ok", IP: ip, Agent: agent})
 	m.tell("🔓 Trader'a giriş yapıldı\n%s\nIP: %s%s\nTarayıcı: %s", u.Email, ip, country(r), shortAgent(agent))
-	setSessionCookie(w, r, tok, expires)
 	writeJSON(w, http.StatusOK, map[string]any{"email": u.Email})
+}
+
+// startSession opens a session for u and sets its cookie. A browser signing
+// in again replaces its old session rather than piling another on top.
+func (s *Server) startSession(w http.ResponseWriter, r *http.Request, u store.User, now time.Time) error {
+	if old := sessionToken(r); old != "" {
+		s.store.DeleteSession(auth.HashToken(old))
+	}
+	tok, hash, err := auth.NewSessionToken()
+	if err != nil {
+		return err
+	}
+	expires := now.Add(sessionMaxAge)
+	if err := s.store.CreateSession(store.Session{Hash: hash, UserID: u.ID, Created: now, LastSeen: now,
+		Expires: expires, IP: clientIP(r), Agent: r.UserAgent()}); err != nil {
+		return err
+	}
+	setSessionCookie(w, r, tok, expires)
+	return nil
 }
 
 func (s *Server) logout(w http.ResponseWriter, r *http.Request) {
@@ -326,9 +354,17 @@ func (s *Server) me(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, http.StatusUnauthorized, errors.New("oturum gerekli"))
 		return
 	}
-	writeJSON(w, http.StatusOK, map[string]any{
-		"email": a.user.Email, "sessionExpires": a.session.Expires,
-	})
+	out := map[string]any{
+		"email": a.user.Email, "username": a.user.Username,
+		"firstName": a.user.FirstName, "lastName": a.user.LastName,
+		"role": a.user.Role, "sessionExpires": a.session.Expires,
+	}
+	if a.user.IsAdmin() {
+		if n, err := s.store.CountPending(); err == nil {
+			out["pendingRegistrations"] = n
+		}
+	}
+	writeJSON(w, http.StatusOK, out)
 }
 
 func (s *Server) mySessions(w http.ResponseWriter, r *http.Request) {
@@ -390,6 +426,8 @@ func (s *Server) RunAuthHousekeeping(ctx context.Context) {
 			now := m.now()
 			s.store.PruneSessions(now, sessionIdle)
 			s.store.PruneAuthEvents(now, 180*24*time.Hour)
+			s.store.PruneRegistrations(now, pendingKeep)
+			s.store.PrunePasswordResets(now)
 		}
 	}
 }

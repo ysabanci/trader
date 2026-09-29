@@ -31,6 +31,7 @@
       <button id="account-btn" class="ghost" title="Hesap" aria-label="Hesap" aria-haspopup="menu" aria-expanded="false">👤</button>
       <div id="account-menu" class="account-menu panel" role="menu" hidden>
         <div class="who muted" id="account-email"></div>
+        <button type="button" role="menuitem" id="registrations-btn" hidden>Kayıt istekleri<span class="badge" id="registrations-count" hidden></span></button>
         <button type="button" role="menuitem" id="logout-btn">Çıkış yap</button>
         <button type="button" role="menuitem" id="logout-all-btn">Tüm cihazlardan çık</button>
       </div>
@@ -292,6 +293,13 @@
 </main>
 
 <!-- journal trade dialog -->
+<dialog id="reg-dialog" class="dlg">
+  <div class="panel-head"><h2>Kayıt istekleri</h2><span class="muted" id="reg-summary"></span>
+    <div class="panel-tools"><button type="button" class="ghost small" id="reg-close">Kapat</button></div>
+  </div>
+  <div class="reg-list" id="reg-list"></div>
+</dialog>
+
 <dialog id="jr-dialog" class="dlg">
   <form method="dialog" id="jr-form">
     <h3 id="jr-dlg-title">İşlem kaydet</h3>

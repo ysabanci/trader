@@ -946,3 +946,30 @@ td { font-family: var(--mono); font-variant-numeric: tabular-nums; }
 .account-menu .who { padding: 6px 8px 8px; border-bottom: 1px solid var(--border); margin-bottom: 4px; overflow: hidden; text-overflow: ellipsis; }
 .account-menu button { text-align: left; background: none; border: 0; padding: 7px 8px; border-radius: var(--r); cursor: pointer; color: var(--text-2); }
 .account-menu button:hover { background: var(--surface-3); color: var(--text); }
+
+/* Sign-up and reset pages share the sign-in card. */
+.login-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.login-field small { font-size: 11px; }
+.login-field input[aria-invalid="true"] { border-color: var(--down); box-shadow: 0 0 0 3px color-mix(in srgb, var(--down) 20%, transparent); }
+.login-links { margin: 2px 0 0; display: flex; justify-content: space-between; gap: 12px; font-size: 13px; }
+.login-links a { color: var(--accent); text-decoration: none; }
+.login-links a:hover { text-decoration: underline; }
+/* Honeypot: off-screen, not display:none (some scripts skip hidden fields). */
+.hp { position: absolute; left: -10000px; width: 1px; height: 1px; overflow: hidden; }
+
+/* Admin: sign-up requests. */
+.account-menu .badge { display: inline-block; min-width: 18px; padding: 0 5px; margin-left: 6px; border-radius: 9px;
+  background: var(--accent); color: #fff; font-size: 11px; line-height: 18px; text-align: center; }
+#account-btn .dot-badge { display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: var(--accent); margin-left: 3px; vertical-align: top; }
+.reg-list { display: flex; flex-direction: column; gap: 8px; max-height: 60vh; overflow: auto; }
+.reg-row { display: grid; grid-template-columns: 1fr auto; gap: 8px; align-items: center; padding: 10px; border: 1px solid var(--border); border-radius: var(--r); background: var(--surface-2); }
+.reg-row .who { font-weight: 600; }
+.reg-row .meta { font-size: 12px; color: var(--text-muted); overflow-wrap: anywhere; }
+.reg-row .warn { font-size: 12px; color: var(--warn); }
+.reg-row .acts { display: flex; gap: 6px; }
+@media (max-width: 520px) { .login-row { grid-template-columns: 1fr; } .reg-row { grid-template-columns: 1fr; } }
+
+/* Grid children must be allowed to shrink below their intrinsic width, or
+   the second field of a row pushes out of the card. */
+.login-row > .login-field { min-width: 0; }
+.login-field input { width: 100%; box-sizing: border-box; }
