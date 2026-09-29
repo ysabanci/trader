@@ -304,16 +304,19 @@ func TestBinanceTickerParsing(t *testing.T) {
 }
 
 // TestBinanceKlineParsing covers the candle stream the open chart rides on.
+//
+// The payload is a real frame from stream.binance.com. The fixture this test
+// used before left out "L" (last trade ID) and "V" (taker volume), which is
+// exactly what hid the bug: with them present an undeclared "L" lands on the
+// string Low field, decoding fails and no bar is published at all; and even
+// decoded, "T" and "V" would have overwritten the open time and the volume.
 func TestBinanceKlineParsing(t *testing.T) {
 	h := NewHub()
 	b := NewBinance(h)
 	ch, cancel := h.Subscribe()
 	defer cancel()
 
-	b.handle([]byte(`{"stream":"btcusdt@kline_15m","data":{
-		"e":"kline","E":1700000000000,"s":"BTCUSDT",
-		"k":{"t":1699999200000,"T":1700000100000,"s":"BTCUSDT","i":"15m",
-		"o":"64000","c":"64275.79","h":"64300","l":"63900","v":"12.5","x":true}}}`))
+	b.handle([]byte(`{"stream":"btcusdt@kline_1m","data":{"e":"kline","E":1790720934026,"s":"BTCUSDT","k":{"t":1790720880000,"T":1790720939999,"s":"BTCUSDT","i":"1m","f":6723226162,"L":6723226242,"o":"83616.00000000","c":"83616.00000000","h":"83616.01000000","l":"83616.00000000","v":"0.95113000","n":81,"x":false,"q":"79529.68830530","V":"0.22253000","Q":"18607.07070530","B":"0"}}}`))
 
 	select {
 	case ev := <-ch:
@@ -321,11 +324,28 @@ func TestBinanceKlineParsing(t *testing.T) {
 		if !ok {
 			t.Fatalf("bar bekleniyordu, %T geldi", ev.Data)
 		}
-		if bar.Symbol != "binance:BTCUSDT" || bar.Interval != "15m" {
+		if bar.Symbol != "binance:BTCUSDT" || bar.Interval != "1m" {
 			t.Fatalf("yanlış bar kimliği: %+v", bar)
 		}
-		if bar.Close != 64275.79 || !bar.Closed {
-			t.Fatalf("bar alanları yanlış: %+v", bar)
+		if want := time.UnixMilli(1790720880000).UTC(); !bar.Time.Equal(want) {
+			t.Fatalf("bar zamanı %v, beklenen açılış %v (kapanış zamanı T değil)", bar.Time, want)
+		}
+		for _, c := range []struct {
+			name     string
+			got, exp float64
+		}{
+			{"open", bar.Open, 83616},
+			{"high", bar.High, 83616.01},
+			{"low", bar.Low, 83616},
+			{"close", bar.Close, 83616},
+			{"volume", bar.Volume, 0.95113}, // not the taker volume "V"
+		} {
+			if c.got != c.exp {
+				t.Errorf("%s = %v, beklenen %v", c.name, c.got, c.exp)
+			}
+		}
+		if bar.Closed {
+			t.Fatalf("oluşan bar kapanmış sayıldı: %+v", bar)
 		}
 	case <-time.After(time.Second):
 		t.Fatal("kline yayınlanmadı")

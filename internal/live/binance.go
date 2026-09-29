@@ -220,17 +220,33 @@ func (b *Binance) handleTicker(data []byte) {
 	})
 }
 
+// bnKline mirrors Binance's kline payload. As with bnTicker every key is
+// declared: the kline object separates the last trade ID ("L", a number) from
+// the low ("l", a string), the close time ("T") from the open time ("t") and the
+// taker volume ("V") from the volume ("v") by case alone. Left undeclared, "L"
+// falls onto Low and the message fails to decode, so no bar is ever published.
 type bnKline struct {
-	Symbol string `json:"s"`
-	K      struct {
-		Start    int64  `json:"t"`
-		Interval string `json:"i"`
-		Open     string `json:"o"`
-		High     string `json:"h"`
-		Low      string `json:"l"`
-		Close    string `json:"c"`
-		Volume   string `json:"v"`
-		Closed   bool   `json:"x"`
+	EventType string `json:"e"`
+	EventTime int64  `json:"E"`
+	Symbol    string `json:"s"`
+	K         struct {
+		Start            int64  `json:"t"`
+		End              int64  `json:"T"`
+		Symbol           string `json:"s"`
+		Interval         string `json:"i"`
+		FirstID          int64  `json:"f"`
+		LastID           int64  `json:"L"`
+		Open             string `json:"o"`
+		Close            string `json:"c"`
+		High             string `json:"h"`
+		Low              string `json:"l"`
+		Volume           string `json:"v"`
+		Count            int64  `json:"n"`
+		Closed           bool   `json:"x"`
+		QuoteVolume      string `json:"q"`
+		TakerVolume      string `json:"V"`
+		TakerQuoteVolume string `json:"Q"`
+		Ignore           string `json:"B"`
 	} `json:"k"`
 }
 
