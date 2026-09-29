@@ -44,13 +44,18 @@ var yahooInterval = map[Interval]string{
 }
 
 // yahooMaxRange caps how far back each interval may be requested. Yahoo rejects
-// (or silently truncates) intraday requests beyond these windows.
+// (or silently truncates) intraday requests beyond its 60 and 730 day windows.
+//
+// The caps sit one day inside those limits. Yahoo measures "the last 60 days"
+// against its own clock, so a window of exactly 60 days by ours is refused with
+// a 422 and the chart comes back empty; one day of margin absorbs the skew. One
+// minute bars keep 7 days: that is already inside Yahoo's 8 day per-request cap.
 var yahooMaxRange = map[Interval]time.Duration{
 	Min1:  7 * 24 * time.Hour,
-	Min5:  60 * 24 * time.Hour,
-	Min15: 60 * 24 * time.Hour,
-	Min30: 60 * 24 * time.Hour,
-	Hour1: 730 * 24 * time.Hour,
+	Min5:  59 * 24 * time.Hour,
+	Min15: 59 * 24 * time.Hour,
+	Min30: 59 * 24 * time.Hour,
+	Hour1: 729 * 24 * time.Hour,
 }
 
 type yahooResponse struct {

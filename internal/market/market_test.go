@@ -311,6 +311,46 @@ func TestYahooClampsIntradayHistory(t *testing.T) {
 	}
 }
 
+// TestYahooKeepsIntradayRangeInsideItsLimit: Yahoo measures its 60 day limit on
+// its own clock and answers a window of exactly 60 days with a 422 ("must be
+// within the last 60 days"), which left every 30m chart empty since the panel
+// asks for 90 days. The clamp must leave a margin rather than land on the edge.
+func TestYahooKeepsIntradayRangeInsideItsLimit(t *testing.T) {
+	var p1, p2 string
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		p1, p2 = r.URL.Query().Get("period1"), r.URL.Query().Get("period2")
+		w.Write([]byte(`{"chart":{"result":[],"error":null}}`))
+	}))
+	defer srv.Close()
+
+	y := NewYahoo(srv.Client())
+	y.base = srv.URL
+	end := time.Now().UTC().Truncate(time.Second)
+	day := 24 * time.Hour
+	for _, c := range []struct {
+		iv         Interval
+		asked, max time.Duration
+	}{
+		{Min30, 90 * day, 59 * day},
+		{Min15, 60 * day, 59 * day},
+		{Min5, 60 * day, 59 * day},
+		{Hour1, 800 * day, 729 * day},
+	} {
+		if _, err := y.Candles(context.Background(), "EURUSD=X", c.iv, end.Add(-c.asked), end); err != nil {
+			t.Fatal(err)
+		}
+		s1, err1 := strconv.ParseInt(p1, 10, 64)
+		s2, err2 := strconv.ParseInt(p2, 10, 64)
+		if err1 != nil || err2 != nil {
+			t.Fatalf("%s: period1/period2 sayı değil: %q %q", c.iv, p1, p2)
+		}
+		if got := time.Unix(s2, 0).Sub(time.Unix(s1, 0)); got > c.max {
+			t.Errorf("%s: %.0f gün istendi, Yahoo'ya %.2f gün gitti; en fazla %.0f olmalıydı",
+				c.iv, c.asked.Hours()/24, got.Hours()/24, c.max.Hours()/24)
+		}
+	}
+}
+
 func TestProvidersAdvertiseOnlyKnownIntervals(t *testing.T) {
 	for _, p := range NewRegistry().Providers() {
 		for _, iv := range p.Intervals() {
