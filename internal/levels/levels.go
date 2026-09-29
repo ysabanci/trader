@@ -14,7 +14,9 @@ import (
 	"fmt"
 	"sort"
 	"time"
+	_ "time/tzdata" // newYork must resolve on a host without zoneinfo
 
+	"trader/internal/journal"
 	"trader/internal/market"
 )
 
@@ -77,19 +79,42 @@ type Level struct {
 	Swept *time.Time `json:"swept,omitempty"`
 }
 
-// Session is the window of a trading session in minutes from midnight UTC.
-// Asia is the only one this package needs, but it is expressed generally so the
-// boundary is a stated number rather than a constant buried in a calculation.
+// Session is the window of a trading session in whole hours on the clock of
+// Options.Location. UntilHour at or before FromHour means the window crosses
+// midnight: it opens on the evening before the day it belongs to.
 type Session struct {
 	Name      string
 	FromHour  int
 	UntilHour int
 }
 
-// AsiaSession is the Asian range as the rest of this codebase already defines
-// it — the same window internal/journal shades on the chart, so a level and the
-// band it was measured in cannot disagree.
-var AsiaSession = Session{Name: "Asya", FromHour: 0, UntilHour: 6}
+// crossesMidnight reports whether the window opens on the previous evening.
+func (s Session) crossesMidnight() bool { return s.UntilHour <= s.FromHour }
+
+// AsiaSession is the Asian range as internal/journal defines it: 19:00–01:00
+// New York, the band the chart shades. It is read from there rather than
+// restated, so a level and the band it was measured in cannot disagree. They
+// once did: the band moved to the New York clock and this stayed at 00–06
+// UTC, an hour off all summer.
+var AsiaSession = func() Session {
+	for _, s := range journal.Sessions() {
+		if s.Name == "Asya" {
+			return Session{Name: s.Name, FromHour: s.From, UntilHour: s.To}
+		}
+	}
+	panic("levels: journal.Sessions() Asya seansını içermiyor")
+}()
+
+// newYork is the default clock: the killzones, and so the Asian range, are
+// defined on it, and a day that starts at New York midnight is the one those
+// windows are laid out in.
+var newYork = func() *time.Location {
+	loc, err := time.LoadLocation("America/New_York")
+	if err != nil {
+		panic(err)
+	}
+	return loc
+}()
 
 // Options controls what Find produces.
 type Options struct {
@@ -98,9 +123,10 @@ type Options struct {
 	Now time.Time
 	// Session is the intraday range to measure. Zero value means AsiaSession.
 	Session Session
-	// Location decides where a day starts. A day boundary is a convention, not
-	// a fact, and the number a level carries changes with it; nil means UTC,
-	// which is what the session bands on the chart already use.
+	// Location decides where a day starts and which clock Session's hours are
+	// on. A day boundary is a convention, not a fact, and the number a level
+	// carries changes with it; nil means New York, the clock the session bands
+	// on the chart use.
 	Location *time.Location
 }
 
@@ -115,7 +141,7 @@ func Find(cs []market.Candle, opts Options) ([]Level, error) {
 	}
 	loc := opts.Location
 	if loc == nil {
-		loc = time.UTC
+		loc = newYork
 	}
 	sess := opts.Session
 	if sess.UntilHour == 0 && sess.FromHour == 0 {
@@ -135,13 +161,14 @@ func Find(cs []market.Candle, opts Options) ([]Level, error) {
 		return nil, fmt.Errorf("o ana kadar mum yok")
 	}
 
-	days := groupByDay(cs, loc)
+	cal := newCalendar(cs, loc)
+	days := cal.group(cs)
 	if len(days) == 0 {
 		return nil, fmt.Errorf("gün bulunamadı")
 	}
 
 	var out []Level
-	today := dayKey(now, loc)
+	today := cal.day(now)
 
 	// The previous day is the last one before today that actually traded, which
 	// on a Monday is Friday and after a holiday is the day before that. Walking
@@ -158,19 +185,25 @@ func Find(cs []market.Candle, opts Options) ([]Level, error) {
 		)
 	}
 
-	// Today's open is known as soon as the day has a bar, so unlike the others
-	// it is not held back.
-	if bars, ok := days[today]; ok && len(bars) > 0 {
-		out = append(out, Level{
-			Kind: CurrentDayOpn, Price: bars[0].Open, From: bars[0].Time,
-			WindowStart: bars[0].Time, WindowEnd: bars[0].Time,
-		})
+	// Today's open is the first price at or after midnight. A Sunday evening
+	// that joined Monday trades before it, but it is not where Monday opened.
+	// It is known as soon as that bar exists, so unlike the others it is not
+	// held back.
+	midnight := cal.start(today)
+	for _, c := range days[today] {
+		if !c.Time.Before(midnight) {
+			out = append(out, Level{
+				Kind: CurrentDayOpn, Price: c.Open, From: c.Time,
+				WindowStart: c.Time, WindowEnd: c.Time,
+			})
+			break
+		}
 	}
 
 	// The Asian range is only a level once the session has closed. Reading it
 	// while the session is still running would give a number that moves, and a
 	// level that moves is not a level.
-	if bars, end, ok := sessionBars(days, today, sess, loc); ok && !now.Before(end) {
+	if bars, end, ok := sessionBars(cs, midnight, sess, loc); ok && !now.Before(end) {
 		hi, lo := extremes(bars)
 		out = append(out,
 			Level{Kind: AsiaHigh, Price: hi, From: end, WindowStart: bars[0].Time, WindowEnd: end},
@@ -178,7 +211,7 @@ func Find(cs []market.Candle, opts Options) ([]Level, error) {
 		)
 	}
 
-	if bars, end, ok := lastClosedWeek(cs, now, loc); ok {
+	if bars, end, ok := lastClosedWeek(cs, cal, today); ok {
 		hi, lo := extremes(bars)
 		out = append(out,
 			Level{Kind: PrevWeekHigh, Price: hi, From: end, WindowStart: bars[0].Time, WindowEnd: end},
@@ -253,11 +286,73 @@ func dayKey(t time.Time, loc *time.Location) string {
 	return t.In(loc).Format("2006-01-02")
 }
 
-func groupByDay(cs []market.Candle, loc *time.Location) dayMap {
-	out := dayMap{}
+// lateStartHour is the hour from which a calendar day whose first bar comes
+// that late counts as the start of the next one.
+//
+// Forex and metals reopen on Sunday evening: EURUSD's first bar of the week is
+// 19:00 New York. Counted as a day of its own, that stub became Monday's
+// "previous day", and Monday's PDH, PDL and PDC were read off a few thin hours
+// instead of Friday. A day that only begins in the afternoon or evening is the
+// next day's session opening early, and it is folded into that day — and so
+// into that day's week. Crypto, trading from Sunday midnight, is untouched.
+const lateStartHour = 12
+
+// calendar maps moments to the trading day they count towards.
+type calendar struct {
+	loc  *time.Location
+	roll map[string]string // calendar day -> the day it was folded into
+}
+
+func newCalendar(cs []market.Candle, loc *time.Location) calendar {
+	first := map[string]time.Time{}
+	var keys []string
 	for _, c := range cs {
 		k := dayKey(c.Time, loc)
-		out[k] = append(out[k], c)
+		if _, ok := first[k]; !ok {
+			first[k] = c.Time
+			keys = append(keys, k)
+		}
+	}
+	cal := calendar{loc: loc, roll: map[string]string{}}
+	// Latest first, so a late day folding into another late day lands where
+	// that one did.
+	for i := len(keys) - 1; i >= 0; i-- {
+		k := keys[i]
+		if first[k].In(loc).Hour() < lateStartHour {
+			continue
+		}
+		next := cal.start(k).AddDate(0, 0, 1).Format("2006-01-02")
+		if to, ok := cal.roll[next]; ok {
+			next = to
+		}
+		cal.roll[k] = next
+	}
+	return cal
+}
+
+// day returns the trading day t counts towards.
+func (c calendar) day(t time.Time) string {
+	k := dayKey(t, c.loc)
+	if to, ok := c.roll[k]; ok {
+		return to
+	}
+	return k
+}
+
+// start returns local midnight of a day key.
+func (c calendar) start(key string) time.Time {
+	d, err := time.ParseInLocation("2006-01-02", key, c.loc)
+	if err != nil {
+		return time.Time{}
+	}
+	return d
+}
+
+func (c calendar) group(cs []market.Candle) dayMap {
+	out := dayMap{}
+	for _, b := range cs {
+		k := c.day(b.Time)
+		out[k] = append(out[k], b)
 	}
 	return out
 }
@@ -277,56 +372,62 @@ func (d dayMap) before(key string) (string, bool) {
 	return keys[len(keys)-1], true
 }
 
-// sessionBars returns the bars of one day that fall inside a session window,
-// along with the moment the window closed.
-func sessionBars(days dayMap, key string, s Session, loc *time.Location) ([]market.Candle, time.Time, bool) {
-	bars, ok := days[key]
-	if !ok || len(bars) == 0 {
-		return nil, time.Time{}, false
+// sessionBars returns the bars inside the day's session window, along with the
+// moment the window closed. midnight is the start of the day; a window that
+// crosses midnight opens on the evening before it, so the Asian range of a
+// Monday includes the Sunday evening open.
+func sessionBars(cs []market.Candle, midnight time.Time, s Session, loc *time.Location) ([]market.Candle, time.Time, bool) {
+	y, m, d := midnight.Date()
+	fromDay := d
+	if s.crossesMidnight() {
+		fromDay--
 	}
+	start := time.Date(y, m, fromDay, s.FromHour, 0, 0, 0, loc)
+	end := time.Date(y, m, d, s.UntilHour, 0, 0, 0, loc)
 	var in []market.Candle
-	for _, c := range bars {
-		h := c.Time.In(loc).Hour()
-		if h >= s.FromHour && h < s.UntilHour {
+	for _, c := range cs {
+		if !c.Time.Before(start) && c.Time.Before(end) {
 			in = append(in, c)
 		}
 	}
 	if len(in) == 0 {
 		return nil, time.Time{}, false
 	}
-	day := in[0].Time.In(loc)
-	end := time.Date(day.Year(), day.Month(), day.Day(), s.UntilHour, 0, 0, 0, loc)
 	return in, end, true
 }
 
 // lastClosedWeek collects the bars of the most recent week that has finished.
-// Weeks start on Monday, which is the convention every FX and crypto desk
-// reports on regardless of the day boundary chosen elsewhere.
-func lastClosedWeek(cs []market.Candle, now time.Time, loc *time.Location) ([]market.Candle, time.Time, bool) {
-	thisWeek := weekStart(now, loc)
+// Weeks start on Monday at midnight, which is the convention every FX and
+// crypto desk reports on; a Sunday evening folded into Monday belongs to the
+// week it opens. The level is known once the week's last bar has closed,
+// which for a market shut over the weekend is Friday evening, not Monday.
+func lastClosedWeek(cs []market.Candle, cal calendar, today string) ([]market.Candle, time.Time, bool) {
+	thisWeek := weekStart(cal.start(today))
 	prevStart := thisWeek.AddDate(0, 0, -7)
 	var in []market.Candle
 	for _, c := range cs {
-		t := c.Time.In(loc)
-		if !t.Before(prevStart) && t.Before(thisWeek) {
+		d := cal.start(cal.day(c.Time))
+		if !d.Before(prevStart) && d.Before(thisWeek) {
 			in = append(in, c)
 		}
 	}
 	if len(in) == 0 {
 		return nil, time.Time{}, false
 	}
-	return in, thisWeek, true
+	end := barEnd(in)
+	if end.After(thisWeek) {
+		end = thisWeek
+	}
+	return in, end, true
 }
 
-func weekStart(t time.Time, loc *time.Location) time.Time {
-	d := t.In(loc)
+func weekStart(t time.Time) time.Time {
 	// Go counts Sunday as 0; a week that starts on Monday needs Sunday to be 7.
-	wd := int(d.Weekday())
+	wd := int(t.Weekday())
 	if wd == 0 {
 		wd = 7
 	}
-	d = d.AddDate(0, 0, -(wd - 1))
-	return time.Date(d.Year(), d.Month(), d.Day(), 0, 0, 0, 0, loc)
+	return time.Date(t.Year(), t.Month(), t.Day()-(wd-1), 0, 0, 0, 0, t.Location())
 }
 
 // upTo returns the bars at or before a moment. The series is ascending, so a

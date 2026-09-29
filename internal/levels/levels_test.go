@@ -4,6 +4,7 @@ import (
 	"testing"
 	"time"
 
+	"trader/internal/journal"
 	"trader/internal/market"
 )
 
@@ -22,8 +23,24 @@ func bars(start time.Time, n int, price func(i int) float64) []market.Candle {
 	return out
 }
 
+var nyc = mustZone("America/New_York")
+
+func mustZone(name string) *time.Location {
+	loc, err := time.LoadLocation(name)
+	if err != nil {
+		panic(err)
+	}
+	return loc
+}
+
+// at is a moment on the New York clock, which is where the day starts. These
+// tests used to be written in UTC, when the day did too.
 func at(y int, m time.Month, d, h int) time.Time {
-	return time.Date(y, m, d, h, 0, 0, 0, time.UTC)
+	return time.Date(y, m, d, h, 0, 0, 0, nyc)
+}
+
+func utcAt(y int, m time.Month, d, h, min int) time.Time {
+	return time.Date(y, m, d, h, min, 0, 0, time.UTC)
 }
 
 func find(t *testing.T, cs []market.Candle, now time.Time) map[Kind]Level {
@@ -81,8 +98,8 @@ func TestPreviousDaySkipsDaysThatDidNotTrade(t *testing.T) {
 	if l.Price != 101 {
 		t.Fatalf("PDH %v — cuma değil, boş bir hafta sonu okunmuş", l.Price)
 	}
-	if l.WindowStart.Weekday() != time.Friday {
-		t.Fatalf("önceki gün %s çıktı, cuma olmalıydı", l.WindowStart.Weekday())
+	if d := l.WindowStart.In(nyc).Weekday(); d != time.Friday {
+		t.Fatalf("önceki gün %s çıktı, cuma olmalıydı", d)
 	}
 }
 
@@ -90,27 +107,28 @@ func TestPreviousDaySkipsDaysThatDidNotTrade(t *testing.T) {
 // published as a level: while the session is open its extremes can still
 // change, and a level that changes is not one.
 func TestAsianRangeWaitsForTheSessionToClose(t *testing.T) {
-	cs := bars(at(2026, time.August, 19, 0), 10, func(int) float64 { return 100 })
+	cs := bars(at(2026, time.August, 18, 19), 10, func(int) float64 { return 100 })
 
-	mid := find(t, cs, at(2026, time.August, 19, 3)) // session still running
+	mid := find(t, cs, at(2026, time.August, 19, 0)) // session still running
 	if _, ok := mid[AsiaHigh]; ok {
 		t.Fatal("Asya seansı kapanmadan seviye yayınlandı")
 	}
-	after := find(t, cs, at(2026, time.August, 19, 7))
+	after := find(t, cs, at(2026, time.August, 19, 3))
 	if _, ok := after[AsiaHigh]; !ok {
 		t.Fatal("seans kapandıktan sonra Asya seviyesi gelmedi")
 	}
 }
 
 func TestAsianRangeCoversOnlyItsOwnHours(t *testing.T) {
-	// A spike at 09:00 is outside the 00:00–06:00 window and must not widen it.
-	cs := bars(at(2026, time.August, 19, 0), 12, func(i int) float64 {
-		if i == 9 {
+	// Spikes at 18:00 and at 01:00 New York sit just outside the 19:00–01:00
+	// window and must not widen it.
+	cs := bars(at(2026, time.August, 18, 18), 12, func(i int) float64 {
+		if i == 0 || i == 7 {
 			return 500
 		}
 		return 100
 	})
-	got := find(t, cs, at(2026, time.August, 19, 12))
+	got := find(t, cs, at(2026, time.August, 19, 5))
 	if l := got[AsiaHigh]; l.Price != 101 {
 		t.Fatalf("Asya tepesi %v — seans dışı bar sızmış", l.Price)
 	}
@@ -204,31 +222,26 @@ func TestOnlyLiquidityLevelsAreSweepable(t *testing.T) {
 }
 
 func TestDayBoundaryFollowsTheGivenLocation(t *testing.T) {
-	ny, err := time.LoadLocation("America/New_York")
-	if err != nil {
-		t.Skip("saat dilimi veritabanı yok")
-	}
 	// A bar at 03:00 UTC on the 19th is still the evening of the 18th in New
 	// York, so the two conventions disagree about which day it belongs to —
 	// which is exactly why the boundary is a stated option rather than a
 	// constant. Under UTC it lands in today and leaves the previous day
 	// untouched; under New York it lands in the previous day and lifts it.
-	cs := bars(at(2026, time.August, 18, 0), 60, func(i int) float64 {
+	cs := bars(utcAt(2026, time.August, 18, 0, 0), 60, func(i int) float64 {
 		if i == 27 { // 03:00 UTC on the 19th
 			return 400
 		}
 		return 100
 	})
+	now := utcAt(2026, time.August, 19, 12, 0)
 
-	utc, err := Find(cs, Options{Now: at(2026, time.August, 19, 12)})
-	if err != nil {
-		t.Fatal(err)
-	}
-	nyc, err := Find(cs, Options{Now: at(2026, time.August, 19, 12), Location: ny})
-	if err != nil {
-		t.Fatal(err)
-	}
-	pick := func(ls []Level) float64 {
+	pdh := func(opts Options) float64 {
+		t.Helper()
+		opts.Now = now
+		ls, err := Find(cs, opts)
+		if err != nil {
+			t.Fatal(err)
+		}
 		for _, l := range ls {
 			if l.Kind == PrevDayHigh {
 				return l.Price
@@ -236,8 +249,16 @@ func TestDayBoundaryFollowsTheGivenLocation(t *testing.T) {
 		}
 		return 0
 	}
-	if pick(utc) == pick(nyc) {
+	utc, ny, def := pdh(Options{Location: time.UTC}), pdh(Options{Location: nyc}), pdh(Options{})
+	if utc == ny {
 		t.Fatal("gün sınırı değişmesine rağmen PDH aynı çıktı — konum yok sayılıyor")
+	}
+	if utc != 101 || ny != 401 {
+		t.Fatalf("PDH UTC'de %v (101), New York'ta %v (401) olmalıydı", utc, ny)
+	}
+	// With no location the day is New York's, like the session bands.
+	if def != ny {
+		t.Fatalf("varsayılan konum New York değil: PDH %v, New York'ta %v", def, ny)
 	}
 }
 
@@ -289,4 +310,162 @@ func TestSweepIsNotReadFromTheFuture(t *testing.T) {
 	if l := after[PrevDayHigh]; l.Swept == nil {
 		t.Fatal("bar oluştuktan sonra süpürme görülmedi")
 	}
+}
+
+/* ── the New York day ───────────────────────────────────────────────────── */
+
+// bars15 builds a 15 minute series; the chart's reading runs on 15m bars.
+func bars15(start time.Time, n int, price func(t time.Time) float64) []market.Candle {
+	out := make([]market.Candle, n)
+	for i := range out {
+		tm := start.Add(time.Duration(i) * 15 * time.Minute)
+		p := price(tm)
+		out[i] = market.Candle{Time: tm, Open: p, High: p + 1, Low: p - 1, Close: p}
+	}
+	return out
+}
+
+// spikes returns a price function that is 100 everywhere except at the given
+// moments.
+func spikes(at map[time.Time]float64) func(time.Time) float64 {
+	return func(t time.Time) float64 {
+		if p, ok := at[t]; ok {
+			return p
+		}
+		return 100
+	}
+}
+
+// TestAsianRangeFollowsNewYorkInSummer: under EDT the 19:00–01:00 New York
+// window is 23:00–05:00 UTC. The old fixed 00:00–06:00 UTC window missed the
+// first hour of the session and took in an hour of London's.
+func TestAsianRangeFollowsNewYorkInSummer(t *testing.T) {
+	cs := bars15(utcAt(2026, time.August, 18, 20, 0), 48, spikes(map[time.Time]float64{
+		utcAt(2026, time.August, 18, 23, 30): 300, // inside: 19:30 New York
+		utcAt(2026, time.August, 19, 5, 30):  900, // outside: 01:30 New York
+		utcAt(2026, time.August, 19, 4, 45):  50,  // inside, the low
+	}))
+	got := find(t, cs, utcAt(2026, time.August, 19, 7, 0))
+
+	hi, lo := got[AsiaHigh], got[AsiaLow]
+	if hi.Price != 301 {
+		t.Errorf("Asya tepesi %v, 301 olmalıydı (23:30 UTC dahil, 05:30 UTC hariç)", hi.Price)
+	}
+	if lo.Price != 49 {
+		t.Errorf("Asya dibi %v, 49 olmalıydı", lo.Price)
+	}
+	if want := utcAt(2026, time.August, 19, 5, 0); !hi.From.Equal(want) {
+		t.Errorf("Asya seviyesi %v'de bilinir oldu, %v olmalıydı", hi.From, want)
+	}
+	if want := utcAt(2026, time.August, 18, 23, 0); !hi.WindowStart.Equal(want) {
+		t.Errorf("pencere %v'de başladı, %v olmalıydı", hi.WindowStart, want)
+	}
+	// Not before the session closes at 01:00 New York.
+	if _, ok := find(t, cs, utcAt(2026, time.August, 19, 4, 59))[AsiaHigh]; ok {
+		t.Error("Asya seviyesi seans kapanmadan yayınlandı")
+	}
+}
+
+// TestAsianRangeFollowsNewYorkInWinter: under EST the same window is 00:00–
+// 06:00 UTC, which is where the old fixed hours happened to be right.
+func TestAsianRangeFollowsNewYorkInWinter(t *testing.T) {
+	cs := bars15(utcAt(2026, time.January, 13, 20, 0), 48, spikes(map[time.Time]float64{
+		utcAt(2026, time.January, 13, 23, 45): 900, // outside: 18:45 New York
+		utcAt(2026, time.January, 14, 0, 15):  300, // inside
+		utcAt(2026, time.January, 14, 5, 45):  250, // inside: 00:45 New York
+		utcAt(2026, time.January, 14, 6, 0):   800, // outside: 01:00 New York
+	}))
+	got := find(t, cs, utcAt(2026, time.January, 14, 8, 0))
+	hi := got[AsiaHigh]
+	if hi.Price != 301 {
+		t.Errorf("kış Asya tepesi %v, 301 olmalıydı", hi.Price)
+	}
+	if want := utcAt(2026, time.January, 14, 6, 0); !hi.From.Equal(want) {
+		t.Errorf("kış Asya seviyesi %v'de bilinir oldu, %v olmalıydı", hi.From, want)
+	}
+	if want := utcAt(2026, time.January, 14, 0, 0); !hi.WindowStart.Equal(want) {
+		t.Errorf("kış penceresi %v'de başladı, %v olmalıydı", hi.WindowStart, want)
+	}
+}
+
+// TestMondayReadsFridayNotTheSundayOpen is EURUSD's real week: the last Friday
+// bar at 17:00 New York, the next one Sunday 19:00. Counted as a day, that
+// Sunday stub was Monday's previous day.
+func TestMondayReadsFridayNotTheSundayOpen(t *testing.T) {
+	friday := bars15(at(2026, time.August, 14, 0), 17*4, spikes(map[time.Time]float64{
+		at(2026, time.August, 14, 10): 150,
+	}))
+	friday[len(friday)-1].Close = 120 // the week's last close
+	sunday := bars15(at(2026, time.August, 16, 19), 5*4, spikes(map[time.Time]float64{
+		at(2026, time.August, 16, 20): 400, // the Sunday evening high
+	}))
+	monday := bars15(at(2026, time.August, 17, 0), 9*4, spikes(map[time.Time]float64{
+		at(2026, time.August, 17, 0).Add(15 * time.Minute): 130,
+	}))
+	var cs []market.Candle
+	cs = append(append(append(cs, friday...), sunday...), monday...)
+
+	got := find(t, cs, at(2026, time.August, 17, 8))
+	if l := got[PrevDayHigh]; l.Price != 151 || l.WindowStart.In(nyc).Weekday() != time.Friday {
+		t.Errorf("PDH %v (%s), cumanın 151'i olmalıydı", l.Price, l.WindowStart.In(nyc).Weekday())
+	}
+	if l := got[PrevDayLow]; l.Price != 99 {
+		t.Errorf("PDL %v, 99 olmalıydı", l.Price)
+	}
+	if l := got[PrevDayClose]; l.Price != 120 {
+		t.Errorf("PDC %v, cuma kapanışı 120 olmalıydı", l.Price)
+	}
+	// The Sunday evening is part of Monday's Asian range.
+	if l := got[AsiaHigh]; l.Price != 401 {
+		t.Errorf("Asya tepesi %v, pazar akşamının 401'i olmalıydı", l.Price)
+	}
+	// Monday opens at midnight, not at the Sunday reopen.
+	if l := got[CurrentDayOpn]; !l.From.Equal(at(2026, time.August, 17, 0)) {
+		t.Errorf("gün açılışı %v, pazartesi 00:00 New York olmalıydı", l.From)
+	}
+	// And the Sunday evening opens the new week rather than closing the last.
+	if l := got[PrevWeekHigh]; l.Price != 151 {
+		t.Errorf("PWH %v, geçen haftanın 151'i olmalıydı", l.Price)
+	}
+	if l := got[PrevWeekHigh]; !l.From.Equal(at(2026, time.August, 14, 17)) {
+		t.Errorf("PWH %v'de bilinir oldu, cuma 17:00 New York olmalıydı", l.From)
+	}
+
+	// The same holds on Sunday evening itself: the session under way is
+	// Monday's, and the previous day is Friday.
+	sun := find(t, cs, at(2026, time.August, 16, 22))
+	if l := sun[PrevDayHigh]; l.Price != 151 {
+		t.Errorf("pazar akşamı PDH %v, cumanın 151'i olmalıydı", l.Price)
+	}
+}
+
+// TestCryptoSundayIsADay: a market trading from Sunday midnight has a real
+// Sunday, and on Monday that is the previous day.
+func TestCryptoSundayIsADay(t *testing.T) {
+	cs := bars(at(2026, time.August, 15, 0), 24*2+10, func(i int) float64 {
+		if i == 24+13 { // Sunday 13:00
+			return 700
+		}
+		return 100
+	})
+	got := find(t, cs, at(2026, time.August, 17, 9))
+	l := got[PrevDayHigh]
+	if l.Price != 701 || l.WindowStart.In(nyc).Weekday() != time.Sunday {
+		t.Fatalf("PDH %v (%s), pazarın 701'i olmalıydı", l.Price, l.WindowStart.In(nyc).Weekday())
+	}
+}
+
+// TestAsiaSessionIsTheJournalOne: the level and the band on the chart must be
+// measured over the same window, so the two cannot drift apart again.
+func TestAsiaSessionIsTheJournalOne(t *testing.T) {
+	for _, s := range journal.Sessions() {
+		if s.Name != "Asya" {
+			continue
+		}
+		if AsiaSession.FromHour != s.From || AsiaSession.UntilHour != s.To {
+			t.Fatalf("Asya penceresi %d–%d, journal'da %d–%d", AsiaSession.FromHour, AsiaSession.UntilHour, s.From, s.To)
+		}
+		return
+	}
+	t.Fatal("journal.Sessions() Asya içermiyor")
 }
