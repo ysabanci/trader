@@ -973,3 +973,15 @@ td { font-family: var(--mono); font-variant-numeric: tabular-nums; }
    the second field of a row pushes out of the card. */
 .login-row > .login-field { min-width: 0; }
 .login-field input { width: 100%; box-sizing: border-box; }
+
+/* Profile page. */
+.profile-wrap { max-width: 640px; margin: 0 auto; padding: 16px; display: flex; flex-direction: column; gap: 16px; }
+.pf-body { padding: 14px; display: flex; flex-direction: column; gap: 12px; }
+.pf-actions { display: flex; justify-content: flex-end; align-items: center; gap: 10px; }
+.pf-ok { color: var(--up); font-size: 13px; }
+#pf-email[readonly] { color: var(--text-muted); cursor: default; }
+.ss-row { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 8px 0; border-bottom: 1px solid var(--border); }
+.ss-row:last-child { border-bottom: 0; }
+.ss-row .dev { font-weight: 550; }
+.ss-row .when { font-size: 12px; color: var(--text-muted); }
+.ss-row .here { font-size: 11px; color: var(--up); border: 1px solid var(--up); border-radius: 9px; padding: 0 7px; white-space: nowrap; }

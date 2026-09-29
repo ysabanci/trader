@@ -12,15 +12,16 @@ import { enterChartGo, leaveChartGo } from "./chartgo.js";
 import { initProp, renderPropReport, subscribeProfiles } from "./prop.js";
 import { loadJournal, openDialog as openTradeDialog, fillPropSelect } from "./journal.js";
 import { initAccount } from "./account.js";
+import { loadProfile } from "./profile.js";
 
 /* ── routing ────────────────────────────────────────────────────────── */
 
-const VIEWS = ["news", "chart", "chartgo", "saved", "journal", "research"];
+const VIEWS = ["news", "chart", "chartgo", "saved", "journal", "research", "profile"];
 
 // ChartGo renders in the chart section rather than one of its own: it is the
 // same chart reading a different drawing space, so giving it a second section
 // would have meant a second chart to keep in step with the first.
-const SECTION = { news: "news", chart: "chart", chartgo: "chart", saved: "saved", journal: "journal", research: "research" };
+const SECTION = { news: "news", chart: "chart", chartgo: "chart", saved: "saved", journal: "journal", research: "research", profile: "profile" };
 const SECTIONS = [...new Set(Object.values(SECTION))];
 let current = "chart";
 
@@ -34,6 +35,7 @@ function show(view) {
   if (view === "saved") loadSnapshots();
   if (view === "journal") loadJournal();
   if (view === "research") loadMeta();
+  if (view === "profile") loadProfile();
   if (SECTION[view] === "chart") window.dispatchEvent(new Event("resize"));
   if (view === "chartgo") enterChartGo();
   else if (leavingGo) leaveChartGo();

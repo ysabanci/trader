@@ -54,6 +54,10 @@ Bayraklar:
   sunucuda `/etc/trader/mail.env`, root 0600). Günde en çok 80. Anahtar yoksa
   e-posta kapalıdır ve onay açıkça reddedilir; yerelde `TRADER_MAIL_LOG=1`
   e-postaları loga yazar.
+- **Profil sekmesi:** kullanıcı adı, ad, soyad; şifre değiştirme (mevcut şifre
+  sorulur, yanlışı giriş deneme sınırına sayılır; diğer cihazlar kapanır, bu
+  cihaz açık kalır); açık oturumlar ve "diğer cihazlardan çık". E-posta buradan
+  değiştirilemez.
 - **Hesap yönetimi:** `trader user add | passwd | profile | logout-all | list |
   pending | approve | reject | log`. İlk açılan hesap yöneticidir.
   Komut veritabanını açmaz, çalışan servise veritabanının yanındaki

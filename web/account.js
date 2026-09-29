@@ -17,12 +17,22 @@ export function initAccount() {
   document.addEventListener("click", (ev) => { if (!menu.contains(ev.target)) close(); });
   document.addEventListener("keydown", (ev) => { if (ev.key === "Escape") close(); });
 
-  api("/api/auth/me").then((me) => {
+  const showWho = (me) => {
     const name = [me.firstName, me.lastName].filter(Boolean).join(" ");
     $("#account-email").textContent = name ? `${name} · ${me.username ? "@" + me.username : me.email}` : me.email;
     btn.title = `Hesap: ${me.email}`;
+  };
+  api("/api/auth/me").then((me) => {
+    showWho(me);
     if (me.role === "admin") initRegistrations(me.pendingRegistrations || 0, close);
   }).catch(() => { /* api() already sends a missing session to /login */ });
+  // The profile page saves a new name; the menu shows it without a reload.
+  document.addEventListener("profile-changed", (ev) => showWho(ev.detail));
+
+  $("#profile-btn").addEventListener("click", () => {
+    close();
+    document.querySelector('.tab[data-view="profile"]')?.click();
+  });
 
   $("#logout-btn").addEventListener("click", guard(async () => {
     await post("/api/auth/logout", {});

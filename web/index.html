@@ -22,6 +22,7 @@
     <button class="tab" role="tab" data-view="saved" aria-selected="false">Kayıtlı Chartlar</button>
     <button class="tab" role="tab" data-view="journal" aria-selected="false">Günlük</button>
     <button class="tab" role="tab" data-view="research" aria-selected="false">Araştırma</button>
+    <button class="tab" role="tab" data-view="profile" aria-selected="false">Profil</button>
   </nav>
   <div class="topbar-right">
     <span class="conn" id="conn-state" title="Canlı bağlantı durumu"><i class="dot"></i><span id="conn-text">bağlanıyor…</span></span>
@@ -31,6 +32,7 @@
       <button id="account-btn" class="ghost" title="Hesap" aria-label="Hesap" aria-haspopup="menu" aria-expanded="false">👤</button>
       <div id="account-menu" class="account-menu panel" role="menu" hidden>
         <div class="who muted" id="account-email"></div>
+        <button type="button" role="menuitem" id="profile-btn">Profil</button>
         <button type="button" role="menuitem" id="registrations-btn" hidden>Kayıt istekleri<span class="badge" id="registrations-count" hidden></span></button>
         <button type="button" role="menuitem" id="logout-btn">Çıkış yap</button>
         <button type="button" role="menuitem" id="logout-all-btn">Tüm cihazlardan çık</button>
@@ -288,6 +290,55 @@
     <div class="panel-head"><h2>İşlem listesi</h2><span class="muted" id="bt-trade-count"></span></div>
     <div class="table-view" id="bt-trades"></div>
   </section>
+</section>
+
+<!-- ═══════════════════════════ PROFİL ═══════════════════════════ -->
+<section id="view-profile" class="view" hidden>
+  <div class="profile-wrap">
+    <section class="panel">
+      <div class="panel-head"><h2>Profil</h2><span class="muted" id="pf-role"></span></div>
+      <form id="pf-form" class="pf-body" novalidate>
+        <label class="login-field">
+          <span>E-posta</span>
+          <input id="pf-email" type="email" readonly>
+          <small class="muted">Giriş ve şifre sıfırlama adresi; buradan değiştirilemez.</small>
+        </label>
+        <label class="login-field">
+          <span>Kullanıcı adı</span>
+          <input name="username" autocomplete="username" autocapitalize="off" spellcheck="false" maxlength="20" required>
+          <small class="muted">3–20 karakter: küçük harf, rakam, _ ve .</small>
+        </label>
+        <div class="login-row">
+          <label class="login-field"><span>Ad</span><input name="firstName" autocomplete="given-name" maxlength="50" required></label>
+          <label class="login-field"><span>Soyad</span><input name="lastName" autocomplete="family-name" maxlength="50" required></label>
+        </div>
+        <p class="login-error" id="pf-error" role="alert" hidden></p>
+        <div class="pf-actions"><button class="primary" type="submit" id="pf-save">Kaydet</button></div>
+      </form>
+    </section>
+
+    <section class="panel">
+      <div class="panel-head"><h2>Şifre değiştir</h2><span class="muted">Diğer cihazlardaki oturumlar kapanır</span></div>
+      <form id="pw-form" class="pf-body" novalidate>
+        <input type="text" name="username" autocomplete="username" hidden>
+        <label class="login-field"><span>Mevcut şifre</span><input name="current" type="password" autocomplete="current-password" required></label>
+        <label class="login-field">
+          <span>Yeni şifre</span><input name="password" type="password" autocomplete="new-password" required>
+          <small class="muted">En az 12 karakter. Kelimelerden bir cümle de olur.</small>
+        </label>
+        <label class="login-field"><span>Yeni şifre (tekrar)</span><input name="password2" type="password" autocomplete="new-password" required></label>
+        <p class="login-error" id="pw-error" role="alert" hidden></p>
+        <div class="pf-actions"><button class="primary" type="submit" id="pw-save">Şifreyi değiştir</button></div>
+      </form>
+    </section>
+
+    <section class="panel">
+      <div class="panel-head"><h2>Oturumlar</h2>
+        <div class="panel-tools"><button class="ghost small" type="button" id="ss-others">Diğer cihazlardan çık</button></div>
+      </div>
+      <div class="pf-body" id="ss-list"></div>
+    </section>
+  </div>
 </section>
 
 </main>

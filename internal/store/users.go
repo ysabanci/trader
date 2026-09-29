@@ -397,6 +397,15 @@ func (s *Store) DeleteUserSessions(userID int64) (int64, error) {
 	return res.RowsAffected()
 }
 
+// DeleteOtherSessions ends every session of an account except keep.
+func (s *Store) DeleteOtherSessions(userID int64, keep string) (int64, error) {
+	res, err := s.db.Exec(`DELETE FROM sessions WHERE user_id=? AND hash<>?`, userID, keep)
+	if err != nil {
+		return 0, err
+	}
+	return res.RowsAffected()
+}
+
 // SessionsFor lists an account's sessions, most recently used first.
 func (s *Store) SessionsFor(userID int64) ([]Session, error) {
 	rows, err := s.db.Query(`SELECT hash, user_id, created, last_seen, expires, ip, agent

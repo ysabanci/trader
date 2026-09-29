@@ -182,6 +182,7 @@ func (s *Server) routeAuth(mux *http.ServeMux) {
 	mux.HandleFunc("GET /api/auth/me", s.me)
 	mux.HandleFunc("GET /api/auth/sessions", s.mySessions)
 	s.routeSignup(mux)
+	s.routeProfile(mux)
 }
 
 // loginPage serves the sign-in form, or sends someone already signed in on to
@@ -381,11 +382,12 @@ func (s *Server) mySessions(w http.ResponseWriter, r *http.Request) {
 	}
 	type row struct {
 		store.Session
-		Current bool `json:"current"`
+		Device  string `json:"device"`
+		Current bool   `json:"current"`
 	}
 	out := make([]row, 0, len(list))
 	for _, ss := range list {
-		out = append(out, row{Session: ss, Current: ss.Hash == a.session.Hash})
+		out = append(out, row{Session: ss, Device: device(ss.Agent), Current: ss.Hash == a.session.Hash})
 	}
 	writeJSON(w, http.StatusOK, out)
 }

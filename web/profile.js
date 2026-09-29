@@ -1,0 +1,114 @@
+// Profile page: username and name, password, and sessions on other devices.
+
+import { $, el, api, post, guard, toast } from "./core.js";
+
+const dateFmt = new Intl.DateTimeFormat("tr-TR", { dateStyle: "medium", timeStyle: "short" });
+
+// fieldPost sends a form and reports a field-level error the server names.
+// api() throws on any failure with only the message; these forms need the
+// field too, so they use fetch directly.
+async function fieldPost(path, body) {
+  const res = await fetch(path, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+  });
+  if (res.status === 401) { location.replace("/login"); throw new Error("oturum sona erdi"); }
+  const data = await res.json().catch(() => ({}));
+  return { ok: res.ok, status: res.status, data };
+}
+
+function showError(box, form, text, field) {
+  box.textContent = text || "";
+  box.hidden = !text;
+  form.querySelectorAll("[aria-invalid]").forEach((i) => i.removeAttribute("aria-invalid"));
+  const input = field && form.elements[field];
+  if (input) { input.setAttribute("aria-invalid", "true"); input.focus(); }
+}
+
+let wired = false;
+
+export async function loadProfile() {
+  if (!wired) { wire(); wired = true; }
+  const me = await api("/api/auth/me");
+  $("#pf-email").value = me.email;
+  $("#pf-role").textContent = me.role === "admin" ? "yönetici" : "";
+  const f = $("#pf-form");
+  f.elements.username.value = me.username || "";
+  f.elements.firstName.value = me.firstName || "";
+  f.elements.lastName.value = me.lastName || "";
+  $("#pw-form").elements.username.value = me.email; // lets a password manager pair the new password with the account
+  await loadSessions();
+}
+
+async function loadSessions() {
+  const list = await api("/api/auth/sessions");
+  const others = list.filter((s) => !s.current).length;
+  $("#ss-others").disabled = others === 0;
+  $("#ss-list").replaceChildren(...list.map((s) => el("div", { class: "ss-row" }, [
+    el("div", {}, [
+      el("div", { class: "dev", text: s.device }),
+      el("div", { class: "when", text: `Son etkinlik ${dateFmt.format(new Date(s.lastSeen))} · IP ${s.ip || "?"}` }),
+    ]),
+    s.current ? el("span", { class: "here", text: "bu cihaz" }) : null,
+  ])));
+}
+
+function wire() {
+  const pf = $("#pf-form");
+  const pfErr = $("#pf-error");
+  pf.addEventListener("submit", guard(async (ev) => {
+    ev.preventDefault();
+    showError(pfErr, pf, "");
+    const body = {
+      username: pf.elements.username.value.trim(),
+      firstName: pf.elements.firstName.value,
+      lastName: pf.elements.lastName.value,
+    };
+    const btn = $("#pf-save");
+    btn.disabled = true;
+    try {
+      const r = await fieldPost("/api/auth/profile", body);
+      if (!r.ok) { showError(pfErr, pf, r.data.error || "Kaydedilemedi", r.data.field); return; }
+      pf.elements.username.value = r.data.username;
+      pf.elements.firstName.value = r.data.firstName;
+      pf.elements.lastName.value = r.data.lastName;
+      document.dispatchEvent(new CustomEvent("profile-changed", {
+        detail: { ...r.data, email: $("#pf-email").value },
+      }));
+      toast("Profil kaydedildi");
+    } finally {
+      btn.disabled = false;
+    }
+  }));
+
+  const pw = $("#pw-form");
+  const pwErr = $("#pw-error");
+  pw.addEventListener("submit", guard(async (ev) => {
+    ev.preventDefault();
+    showError(pwErr, pw, "");
+    const cur = pw.elements.current.value;
+    const next = pw.elements.password.value;
+    if (!cur) return showError(pwErr, pw, "Mevcut şifre gerekli", "current");
+    if (next.length < 12) return showError(pwErr, pw, "Yeni şifre en az 12 karakter olmalı", "password");
+    if (next !== pw.elements.password2.value) return showError(pwErr, pw, "Şifreler eşleşmiyor", "password2");
+    const btn = $("#pw-save");
+    btn.disabled = true;
+    try {
+      const r = await fieldPost("/api/auth/password", { current: cur, password: next });
+      if (!r.ok) { showError(pwErr, pw, r.data.error || "Şifre değiştirilemedi", r.data.field); return; }
+      pw.reset();
+      toast(r.data.ended ? `Şifre değişti, ${r.data.ended} cihazdaki oturum kapatıldı` : "Şifre değişti");
+      await loadSessions();
+    } finally {
+      btn.disabled = false;
+    }
+  }));
+
+  $("#ss-others").addEventListener("click", guard(async () => {
+    if (!confirm("Bu cihaz dışındaki bütün oturumlar kapatılsın mı?")) return;
+    const r = await post("/api/auth/logout-others", {});
+    toast(`${r.ended} oturum kapatıldı`);
+    await loadSessions();
+  }));
+}
