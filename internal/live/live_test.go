@@ -220,7 +220,7 @@ func TestManagerSubscriptionChurn(t *testing.T) {
 					"yahoo:EURUSD=X",
 					"yahoo:GC=F",
 				})
-				m.SetChart(fmt.Sprintf("binance:ETH%dUSDT", j%3), "15m")
+				m.SetChart(fmt.Sprintf("viewer-%d", n), fmt.Sprintf("binance:ETH%dUSDT", j%3), "15m")
 			}
 		}(i)
 	}

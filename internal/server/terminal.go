@@ -171,6 +171,9 @@ func (s *Server) live(w http.ResponseWriter, r *http.Request) {
 			if s.sessions != nil && !s.sessions.stillValid(r) {
 				return
 			}
+			if s.manager != nil {
+				s.manager.KeepChart(viewerKey(r))
+			}
 		case ev, ok := <-events:
 			if !ok {
 				return
@@ -208,7 +211,7 @@ func (s *Server) chartActive(w http.ResponseWriter, r *http.Request) {
 		canon = c
 	}
 	if s.manager != nil {
-		s.manager.SetChart(canon, req.Interval)
+		s.manager.SetChart(viewerKey(r), canon, req.Interval)
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"symbol": canon, "interval": req.Interval})
 }

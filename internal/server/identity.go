@@ -125,6 +125,16 @@ func (s *Server) seedOnce(owner string) {
 	}
 }
 
+// viewerKey identifies one signed-in browser for the live collectors: each
+// session's open chart is tracked on its own. Without sessions (handler tests)
+// the owner stands in.
+func viewerKey(r *http.Request) string {
+	if a := authedOf(r); a != nil {
+		return "s:" + a.session.Hash
+	}
+	return "o:" + owner(r)
+}
+
 // owner returns the account withOwner resolved for this request.
 func owner(r *http.Request) string {
 	v, _ := r.Context().Value(ownerCtxKey).(string)

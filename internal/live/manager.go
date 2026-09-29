@@ -31,11 +31,31 @@ type Manager struct {
 	binance *Binance
 	poller  *Poller
 
-	mu       sync.Mutex
-	watch    []string // canonical provider:symbol
-	chartSym string
-	chartIv  string
+	mu     sync.Mutex
+	watch  []string // canonical provider:symbol
+	charts map[string]chartSub
+	now    func() time.Time
 }
+
+// chartSub is the chart one viewer has open. Viewers are keyed by session, so
+// two people looking at different instruments each get their own candle
+// stream; with a single "the open chart" field the second one to switch
+// silently cut the first one's live bars off.
+type chartSub struct {
+	symbol   string
+	interval string
+	seen     time.Time
+}
+
+const (
+	// chartIdle drops a chart whose viewer has gone quiet. An open tab keeps
+	// its entry fresh through the event stream (KeepChart, once a minute), so
+	// only a closed tab or a dead session ages out.
+	chartIdle = 5 * time.Minute
+	// maxCharts bounds how many distinct candle streams viewers can make the
+	// server hold open at once. Past it the least recently seen are dropped.
+	maxCharts = 50
+)
 
 // NewManager wires a manager over hub, polling src for non-streaming symbols.
 func NewManager(hub *Hub, src PriceSource) *Manager {
@@ -43,15 +63,32 @@ func NewManager(hub *Hub, src PriceSource) *Manager {
 		Hub:     hub,
 		binance: NewBinance(hub),
 		poller:  NewPoller(hub, src),
+		charts:  map[string]chartSub{},
+		now:     time.Now,
 	}
 }
 
 // Run starts the collectors and blocks until ctx is cancelled.
 func (m *Manager) Run(ctx context.Context) {
 	var wg sync.WaitGroup
-	wg.Add(2)
+	wg.Add(3)
 	go func() { defer wg.Done(); m.binance.Run(ctx) }()
 	go func() { defer wg.Done(); m.poller.Run(ctx) }()
+	go func() {
+		defer wg.Done()
+		t := time.NewTicker(time.Minute)
+		defer t.Stop()
+		for {
+			select {
+			case <-ctx.Done():
+				return
+			case <-t.C:
+				if m.expireCharts() {
+					m.apply()
+				}
+			}
+		}
+	}()
 	wg.Wait()
 }
 
@@ -63,30 +100,79 @@ func (m *Manager) SetWatchlist(symbols []string) {
 	m.apply()
 }
 
-// SetChart records which chart is open so its candle stream is subscribed. An
-// empty symbol means no chart is open.
-func (m *Manager) SetChart(symbol, interval string) {
+// SetChart records which chart viewer has open so its candle stream is
+// subscribed. An empty symbol means that viewer has no chart open.
+func (m *Manager) SetChart(viewer, symbol, interval string) {
 	m.mu.Lock()
-	if m.chartSym == symbol && m.chartIv == interval {
-		m.mu.Unlock()
-		return
+	cur, had := m.charts[viewer]
+	if symbol == "" {
+		delete(m.charts, viewer)
+	} else {
+		m.charts[viewer] = chartSub{symbol: symbol, interval: interval, seen: m.now()}
 	}
-	m.chartSym, m.chartIv = symbol, interval
+	changed := had != (symbol != "") || cur.symbol != symbol || cur.interval != interval
 	m.mu.Unlock()
-	m.apply()
+	if changed {
+		m.apply()
+	}
+}
+
+// KeepChart marks viewer as still looking at its chart.
+func (m *Manager) KeepChart(viewer string) {
+	m.mu.Lock()
+	if c, ok := m.charts[viewer]; ok {
+		c.seen = m.now()
+		m.charts[viewer] = c
+	}
+	m.mu.Unlock()
+}
+
+// expireCharts drops charts nobody has kept alive and reports whether any went.
+func (m *Manager) expireCharts() bool {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	now, gone := m.now(), false
+	for k, c := range m.charts {
+		if now.Sub(c.seen) > chartIdle {
+			delete(m.charts, k)
+			gone = true
+		}
+	}
+	return gone
+}
+
+// openCharts returns the distinct charts to stream, most recently seen first,
+// at most maxCharts of them. The caller holds m.mu.
+func (m *Manager) openCharts() []chartSub {
+	byKey := map[string]chartSub{}
+	for _, c := range m.charts {
+		k := c.symbol + "|" + c.interval
+		if prev, ok := byKey[k]; !ok || c.seen.After(prev.seen) {
+			byKey[k] = c
+		}
+	}
+	out := make([]chartSub, 0, len(byKey))
+	for _, c := range byKey {
+		out = append(out, c)
+	}
+	sort.Slice(out, func(i, j int) bool { return out[i].seen.After(out[j].seen) })
+	if len(out) > maxCharts {
+		out = out[:maxCharts]
+	}
+	return out
 }
 
 // apply recomputes each collector's subscription from the current view.
 func (m *Manager) apply() {
 	m.mu.Lock()
 	watch := append([]string(nil), m.watch...)
-	chartSym, chartIv := m.chartSym, m.chartIv
+	charts := m.openCharts()
 	m.mu.Unlock()
 
-	// The open chart's symbol is streamed even when it is not on the watchlist.
+	// An open chart's symbol is streamed even when it is not on a watchlist.
 	all := append([]string(nil), watch...)
-	if chartSym != "" {
-		all = append(all, chartSym)
+	for _, c := range charts {
+		all = append(all, c.symbol)
 	}
 
 	var streams []string
@@ -102,9 +188,12 @@ func (m *Manager) apply() {
 			polled = append(polled, ref)
 		}
 	}
-	if chartSym != "" && strings.HasPrefix(chartSym, "binance:") {
-		if iv := binanceInterval(chartIv); iv != "" {
-			sym := strings.ToLower(strings.TrimPrefix(chartSym, "binance:"))
+	for _, c := range charts {
+		if !strings.HasPrefix(c.symbol, "binance:") {
+			continue
+		}
+		if iv := binanceInterval(c.interval); iv != "" {
+			sym := strings.ToLower(strings.TrimPrefix(c.symbol, "binance:"))
 			streams = append(streams, sym+"@kline_"+iv)
 		}
 	}
