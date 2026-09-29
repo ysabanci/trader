@@ -264,6 +264,160 @@ func TestPollerSurvivesFailures(t *testing.T) {
 	}
 }
 
+/* ── polled chart bars ──────────────────────────────────────────────── */
+
+// barSource answers Candles with a fixed series and records every call.
+type barSource struct {
+	fakeSource
+	mu    sync.Mutex
+	bars  []market.Candle
+	asked []string
+}
+
+func (b *barSource) Candles(_ context.Context, ref string, iv market.Interval, start, end time.Time) ([]market.Candle, error) {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	b.asked = append(b.asked, ref+" "+string(iv))
+	var out []market.Candle
+	for _, c := range b.bars {
+		if !c.Time.Before(start) && c.Time.Before(end) {
+			out = append(out, c)
+		}
+	}
+	return out, nil
+}
+
+func (b *barSource) calls() []string {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	return append([]string(nil), b.asked...)
+}
+
+// pollBars runs one poller round against a fixed clock and returns the bar
+// events it published.
+func pollBars(t *testing.T, m *Manager, now time.Time) []Bar {
+	t.Helper()
+	ch, cancel := m.Hub.Subscribe()
+	defer cancel()
+	m.poller.now = func() time.Time { return now }
+	ctx, stop := context.WithTimeout(context.Background(), 2*time.Second)
+	defer stop()
+	m.poller.round(ctx)
+	var out []Bar
+	for {
+		select {
+		case ev := <-ch:
+			if b, ok := ev.Data.(Bar); ok {
+				out = append(out, b)
+			}
+		default:
+			return out
+		}
+	}
+}
+
+func newBarManager(now time.Time) (*Manager, *barSource) {
+	src := &barSource{bars: []market.Candle{
+		{Time: now.Add(-3 * time.Minute).Truncate(time.Minute), Open: 1.10, High: 1.11, Low: 1.09, Close: 1.105},
+		{Time: now.Add(-2 * time.Minute).Truncate(time.Minute), Open: 1.105, High: 1.12, Low: 1.10, Close: 1.115},
+		{Time: now.Truncate(time.Minute), Open: 1.115, High: 1.116, Low: 1.114, Close: 1.1155},
+	}}
+	m := NewManager(NewHub(), src)
+	m.now = func() time.Time { return now }
+	return m, src
+}
+
+// TestPollerPublishesBarsForAPolledChart is the frozen EURUSD chart: without a
+// bar event the panel never advances a candle, and only Binance produced any.
+func TestPollerPublishesBarsForAPolledChart(t *testing.T) {
+	now := time.Date(2026, 9, 29, 10, 0, 40, 0, time.UTC)
+	m, _ := newBarManager(now)
+	m.SetChart("izleyici", "yahoo:EURUSD=X", "1m")
+
+	bars := pollBars(t, m, now)
+	if len(bars) != 2 {
+		t.Fatalf("iki bar olayı bekleniyordu, %d geldi: %+v", len(bars), bars)
+	}
+	prev, last := bars[0], bars[1]
+	for _, b := range bars {
+		if b.Symbol != "yahoo:EURUSD=X" || b.Interval != "1m" {
+			t.Fatalf("yanlış bar kimliği: %+v", b)
+		}
+	}
+	if want := time.Date(2026, 9, 29, 9, 58, 0, 0, time.UTC); !prev.Time.Equal(want) || !prev.Closed {
+		t.Errorf("önceki bar %v kapalı=%v, beklenen %v kapalı", prev.Time, prev.Closed, want)
+	}
+	if want := time.Date(2026, 9, 29, 10, 0, 0, 0, time.UTC); !last.Time.Equal(want) || last.Closed {
+		t.Errorf("son bar %v kapalı=%v, beklenen %v oluşuyor", last.Time, last.Closed, want)
+	}
+	if last.Close != 1.1155 {
+		t.Errorf("son bar kapanışı %v", last.Close)
+	}
+
+	// Once its minute is over the last bar is reported closed too.
+	bars = pollBars(t, m, now.Add(time.Minute))
+	if len(bars) != 2 || !bars[1].Closed {
+		t.Fatalf("süresi dolan son bar kapalı sayılmadı: %+v", bars)
+	}
+}
+
+// TestPollerLeavesBinanceChartsToTheirStream: the kline stream moves a Binance
+// chart; polling it as well would send every bar twice.
+func TestPollerLeavesBinanceChartsToTheirStream(t *testing.T) {
+	now := time.Date(2026, 9, 29, 10, 0, 40, 0, time.UTC)
+	m, src := newBarManager(now)
+	m.SetChart("izleyici", "binance:BTCUSDT", "1m")
+	m.SetChart("başka", "binance:ETHUSDT", "1s")
+
+	if bars := pollBars(t, m, now); len(bars) != 0 {
+		t.Fatalf("Binance chart'ı için poller bar yayınladı: %+v", bars)
+	}
+	if c := src.calls(); len(c) != 0 {
+		t.Fatalf("Binance chart'ı için mum istendi: %v", c)
+	}
+}
+
+// TestPollerStopsWhenTheChartCloses: a chart nobody looks at any more must not
+// keep costing a request every round.
+func TestPollerStopsWhenTheChartCloses(t *testing.T) {
+	now := time.Date(2026, 9, 29, 10, 0, 40, 0, time.UTC)
+	m, _ := newBarManager(now)
+
+	m.SetChart("izleyici", "yahoo:EURUSD=X", "1m")
+	if bars := pollBars(t, m, now); len(bars) == 0 {
+		t.Fatal("açık chart için bar yayınlanmadı")
+	}
+	m.SetChart("izleyici", "", "")
+	if bars := pollBars(t, m, now); len(bars) != 0 {
+		t.Fatalf("kapanan chart için bar yayınlandı: %+v", bars)
+	}
+
+	// The same, by the viewer going quiet.
+	m.SetChart("izleyici", "yahoo:EURUSD=X", "1m")
+	later := now.Add(chartIdle + time.Minute)
+	m.now = func() time.Time { return later }
+	if m.expireCharts() {
+		m.apply()
+	}
+	if bars := pollBars(t, m, now); len(bars) != 0 {
+		t.Fatalf("süresi dolan chart için bar yayınlandı: %+v", bars)
+	}
+}
+
+// TestPollerAsksOncePerChart: two viewers on the same symbol and timeframe are
+// one chart to poll, not two requests.
+func TestPollerAsksOncePerChart(t *testing.T) {
+	now := time.Date(2026, 9, 29, 10, 0, 40, 0, time.UTC)
+	m, src := newBarManager(now)
+	m.SetChart("birinci", "yahoo:EURUSD=X", "1m")
+	m.SetChart("ikinci", "yahoo:EURUSD=X", "1m")
+
+	pollBars(t, m, now)
+	if c := src.calls(); len(c) != 1 || c[0] != "yahoo:EURUSD=X 1m" {
+		t.Fatalf("tek istek bekleniyordu: %v", c)
+	}
+}
+
 // TestBinanceTickerParsing pins the case-collision fix: Binance separates the
 // event type ("e") from the event time ("E") by case alone, and an undeclared
 // uppercase key lands on a lowercase string field and drops the whole message.

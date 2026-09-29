@@ -449,6 +449,7 @@ function applySeriesData() {
   // Anchor the Heikin Ashi chain on the second-to-last bar: the last one may
   // still be forming, and a live tick has to be able to re-derive it.
   state.haPrev = state.type === "heikin" && src.length > 1 ? src[src.length - 2] : null;
+  state.haLast = state.type === "heikin" && src.length ? src[src.length - 1] : null;
 
   if (["line", "area", "baseline"].includes(state.type)) {
     state.main.setData(src.map((b) => ({ time: b.time, value: b.close })));
@@ -497,17 +498,22 @@ function onBar(bar) {
   const t = Math.floor(new Date(bar.time).getTime() / 1000);
   const b = { time: t, open: bar.open, high: bar.high, low: bar.low, close: bar.close, volume: bar.volume };
   const last = state.candles[state.candles.length - 1];
+  const opened = !last || t > last.time;
   if (last && last.time === t) state.candles[state.candles.length - 1] = b;
-  else if (!last || t > last.time) state.candles.push(b);
+  else if (opened) state.candles.push(b);
   else return;
 
   // Everything below is deliberately incremental. setData is a full replace: on
   // a per-second tick it would re-ingest the whole series — six indicator lines
   // over ten thousand bars each — where update() touches one point.
   if (state.type === "heikin") {
+    // The anchor moves when a new bar opens, not when one is marked closed. A
+    // polled chart sends the same closed bar again on later rounds, and moving
+    // it on "closed" re-derived that bar from itself.
+    if (opened && state.haLast) state.haPrev = state.haLast;
     const ha = heikinNext(b);
+    state.haLast = ha;
     state.main.update(ha);
-    if (bar.closed) state.haPrev = ha; // this bar is final: it becomes the anchor
   } else if (["line", "area", "baseline"].includes(state.type)) {
     state.main.update({ time: t, value: b.close });
   } else {

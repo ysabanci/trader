@@ -198,6 +198,7 @@ func (m *Manager) apply() {
 		}
 	}
 	m.binance.SetStreams(streams)
+	m.poller.SetCharts(polledCharts(charts))
 	// Not dedupeSorted: that lowercases, which is right for Binance stream names
 	// but would corrupt a canonical symbol like yahoo:EURUSD=X and stop the
 	// watchlist from ever matching its own quote.
@@ -212,6 +213,30 @@ func binanceInterval(iv string) string {
 	default:
 		return ""
 	}
+}
+
+// polledCharts picks the open charts that have no candle stream: everything
+// not on Binance, whose kline stream already moves the chart. One-second bars
+// exist only there.
+func polledCharts(charts []chartSub) []chartRef {
+	var out []chartRef
+	for _, c := range charts {
+		if strings.HasPrefix(c.symbol, "binance:") {
+			continue
+		}
+		iv := market.Interval(c.interval)
+		if !iv.Valid() || iv == market.Sec1 {
+			continue
+		}
+		out = append(out, chartRef{symbol: c.symbol, interval: iv})
+	}
+	sort.Slice(out, func(i, j int) bool {
+		if out[i].symbol != out[j].symbol {
+			return out[i].symbol < out[j].symbol
+		}
+		return out[i].interval < out[j].interval
+	})
+	return out
 }
 
 /* ── poller ─────────────────────────────────────────────────────────────── */
@@ -229,10 +254,18 @@ type Poller struct {
 
 	mu      sync.Mutex
 	symbols []string
+	charts  []chartRef
+	now     func() time.Time
 
 	// daily caches the session context per symbol so every poll does not refetch
 	// a day of candles just to learn yesterday's close.
 	daily map[string]dailyContext
+}
+
+// chartRef is one open chart the poller keeps moving.
+type chartRef struct {
+	symbol   string
+	interval market.Interval
 }
 
 type dailyContext struct {
@@ -242,7 +275,20 @@ type dailyContext struct {
 
 // NewPoller returns a poller publishing into hub.
 func NewPoller(hub *Hub, src PriceSource) *Poller {
-	return &Poller{hub: hub, src: src, daily: map[string]dailyContext{}}
+	return &Poller{hub: hub, src: src, daily: map[string]dailyContext{}, now: time.Now}
+}
+
+// SetCharts replaces the charts whose bars are polled.
+func (p *Poller) SetCharts(charts []chartRef) {
+	p.mu.Lock()
+	p.charts = append([]chartRef(nil), charts...)
+	p.mu.Unlock()
+}
+
+func (p *Poller) currentCharts() []chartRef {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	return append([]chartRef(nil), p.charts...)
 }
 
 // SetSymbols replaces the polled set.
@@ -274,13 +320,15 @@ func (p *Poller) Run(ctx context.Context) {
 }
 
 func (p *Poller) round(ctx context.Context) {
+	p.bars(ctx)
 	symbols := p.current()
 	if len(symbols) == 0 {
 		return
 	}
 	connected := false
-	// Sequential on purpose: a handful of symbols against a rate-limited public
-	// endpoint does not want a burst of parallel requests.
+	// Sequential on purpose, like the bar polls before it: a handful of symbols
+	// against a rate-limited public endpoint does not want a burst of parallel
+	// requests.
 	for _, ref := range symbols {
 		if ctx.Err() != nil {
 			return
@@ -297,6 +345,44 @@ func (p *Poller) round(ctx context.Context) {
 		Source: "poller", Connected: connected,
 		Detail: pluralSymbols(len(symbols)),
 	})
+}
+
+// barLookback is how many bars back each chart poll asks for: enough to hold
+// the last two across a short gap in trading, few enough to stay in the cache.
+const barLookback = 4
+
+// bars publishes the latest two bars of every open chart that has no stream.
+//
+// Without it a polled chart never moved: the panel only advances its candles on
+// a bar event, and nothing but the Binance kline stream produced one. The
+// candles come through the feed, so a poll is normally a cache read, and the
+// forming bar is re-downloaded behind it at the feed's own pace rather than on
+// every round. The bar before the last is sent too, as closed: a round that
+// lands just after a boundary is what finalises it on screen.
+func (p *Poller) bars(ctx context.Context) {
+	for _, c := range p.currentCharts() {
+		if ctx.Err() != nil {
+			return
+		}
+		now := p.now().UTC()
+		dur := c.interval.Duration()
+		cs, err := p.src.Candles(ctx, c.symbol, c.interval, now.Add(-barLookback*dur), now)
+		if err != nil {
+			log.Printf("live/poller: %s %s bar: %v", c.symbol, c.interval, err)
+			continue
+		}
+		if len(cs) > 2 {
+			cs = cs[len(cs)-2:]
+		}
+		for i, b := range cs {
+			last := i == len(cs)-1
+			p.hub.PublishBar(Bar{
+				Symbol: c.symbol, Interval: string(c.interval), Time: b.Time.UTC(),
+				Open: b.Open, High: b.High, Low: b.Low, Close: b.Close, Volume: b.Volume,
+				Closed: !last || !b.Time.Add(dur).After(now),
+			})
+		}
+	}
 }
 
 // quote prefers the provider's published figures and falls back to rebuilding
