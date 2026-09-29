@@ -1,0 +1,178 @@
+package main
+
+import (
+	"bufio"
+	"encoding/json"
+	"errors"
+	"flag"
+	"fmt"
+	"net"
+	"os"
+	"path/filepath"
+	"strings"
+	"time"
+
+	"golang.org/x/term"
+
+	"trader/internal/server"
+)
+
+const userUsage = `Kullanım: trader user <komut> [--email adres] [--socket yol | --db yol]
+
+Komutlar:
+  add          yeni hesap aç (ilk hesap, eski "local" verilerini devralır)
+  passwd       şifre değiştir (hesabın bütün oturumları kapanır)
+  logout-all   hesabın bütün oturumlarını kapat
+  list         hesapları ve açık oturum sayılarını göster
+  log          son 50 giriş kaydını göster
+
+Komut çalışan servise konuşur; servis kapalıysa çalışmaz. Sunucuda:
+  sudo trader user add --email sen@ornek.com`
+
+// runUser implements `trader user …`. It never opens the database: it sends
+// the command to the running service over its admin socket (see
+// internal/server/admin.go for why).
+func runUser(args []string) int {
+	if len(args) == 0 || args[0] == "-h" || args[0] == "--help" || args[0] == "help" {
+		fmt.Println(userUsage)
+		return 0
+	}
+	op := args[0]
+	fs := flag.NewFlagSet("user "+op, flag.ContinueOnError)
+	email := fs.String("email", "", "hesabın e-postası")
+	sock := fs.String("socket", "", "servisin yönetim soketi")
+	db := fs.String("db", "", "servisin veritabanı yolu (soket onun yanında aranır)")
+	if err := fs.Parse(args[1:]); err != nil {
+		return 2
+	}
+
+	path, err := findSocket(*sock, *db)
+	if err != nil {
+		fmt.Fprintln(os.Stderr, err)
+		return 1
+	}
+	req := server.AdminRequest{Op: op}
+	in := bufio.NewReader(os.Stdin)
+
+	switch op {
+	case "add", "passwd", "logout-all":
+		if *email == "" {
+			*email = prompt(in, "E-posta: ")
+		}
+		req.Email = *email
+	case "list", "log":
+	default:
+		fmt.Fprintf(os.Stderr, "bilinmeyen komut %q\n\n%s\n", op, userUsage)
+		return 2
+	}
+	if op == "add" || op == "passwd" {
+		pw, err := readNewPassword(in)
+		if err != nil {
+			fmt.Fprintln(os.Stderr, err)
+			return 1
+		}
+		req.Password = pw
+	}
+
+	resp, err := call(path, req)
+	if err != nil {
+		fmt.Fprintln(os.Stderr, err)
+		return 1
+	}
+	if !resp.OK {
+		fmt.Fprintln(os.Stderr, "hata:", resp.Error)
+		return 1
+	}
+	if resp.Message != "" {
+		fmt.Println(resp.Message)
+	}
+	for _, u := range resp.Users {
+		last := "-"
+		if !u.LastSeen.IsZero() {
+			last = u.LastSeen.Local().Format("2006-01-02 15:04")
+		}
+		fmt.Printf("%-32s  açılış %s  oturum %d  son görülme %s\n", u.Email, u.Created.Local().Format("2006-01-02"), u.Sessions, last)
+	}
+	if op == "list" && len(resp.Users) == 0 {
+		fmt.Println("henüz hesap yok — trader user add")
+	}
+	for _, e := range resp.Events {
+		fmt.Printf("%s  %-16s  %-28s  %-15s  %s\n", e.Time.Local().Format("2006-01-02 15:04:05"), e.Kind, e.Email, e.IP, e.Agent)
+	}
+	return 0
+}
+
+// findSocket picks the socket: explicit, next to an explicit database, or the
+// first of the server and local defaults that exists.
+func findSocket(sock, db string) (string, error) {
+	if sock != "" {
+		return sock, nil
+	}
+	if db != "" {
+		return filepath.Join(filepath.Dir(db), "admin.sock"), nil
+	}
+	candidates := []string{"/var/lib/trader/admin.sock"}
+	if home, err := os.UserHomeDir(); err == nil {
+		candidates = append(candidates, filepath.Join(home, ".trader", "admin.sock"))
+	}
+	for _, c := range candidates {
+		if fi, err := os.Stat(c); err == nil && fi.Mode()&os.ModeSocket != 0 {
+			return c, nil
+		}
+	}
+	return "", errors.New("servisin yönetim soketi bulunamadı — servis çalışıyor mu? " +
+		"(sunucuda sudo ile çalıştırın; yol farklıysa --socket ya da --db verin)")
+}
+
+func call(path string, req server.AdminRequest) (server.AdminResponse, error) {
+	var resp server.AdminResponse
+	conn, err := net.DialTimeout("unix", path, 5*time.Second)
+	if err != nil {
+		return resp, fmt.Errorf("servise bağlanılamadı (%s): %w", path, err)
+	}
+	defer conn.Close()
+	conn.SetDeadline(time.Now().Add(90 * time.Second))
+	if err := json.NewEncoder(conn).Encode(req); err != nil {
+		return resp, err
+	}
+	if err := json.NewDecoder(conn).Decode(&resp); err != nil {
+		return resp, fmt.Errorf("servisin yanıtı okunamadı: %w", err)
+	}
+	return resp, nil
+}
+
+func prompt(in *bufio.Reader, label string) string {
+	fmt.Fprint(os.Stderr, label)
+	line, _ := in.ReadString('\n')
+	return strings.TrimSpace(line)
+}
+
+// readNewPassword asks twice without echo. When stdin is not a terminal —
+// a pipe in a script or a test — it reads two lines instead.
+func readNewPassword(in *bufio.Reader) (string, error) {
+	read := func(label string) (string, error) {
+		fmt.Fprint(os.Stderr, label)
+		if term.IsTerminal(int(os.Stdin.Fd())) {
+			b, err := term.ReadPassword(int(os.Stdin.Fd()))
+			fmt.Fprintln(os.Stderr)
+			return string(b), err
+		}
+		line, err := in.ReadString('\n')
+		if err != nil && line == "" {
+			return "", err
+		}
+		return strings.TrimRight(line, "\r\n"), nil
+	}
+	a, err := read("Şifre (en az 12 karakter, ekranda görünmez): ")
+	if err != nil {
+		return "", err
+	}
+	b, err := read("Şifre (tekrar): ")
+	if err != nil {
+		return "", err
+	}
+	if a != b {
+		return "", errors.New("şifreler eşleşmiyor")
+	}
+	return a, nil
+}

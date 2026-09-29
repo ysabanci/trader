@@ -11,12 +11,10 @@ import (
 	"fmt"
 	"io/fs"
 	"log"
-	"net"
 	"net/http"
 	"os"
 	"os/signal"
 	"path/filepath"
-	"strings"
 	"syscall"
 	"time"
 
@@ -26,25 +24,22 @@ import (
 	// database makes the binary answer the same way everywhere it runs.
 	_ "time/tzdata"
 
-	"trader/internal/access"
 	"trader/internal/feed"
 	"trader/internal/live"
 	"trader/internal/market"
 	"trader/internal/news"
+	"trader/internal/notify"
 	"trader/internal/server"
 	"trader/internal/store"
 	"trader/web"
 )
 
 func main() {
+	if len(os.Args) > 1 && os.Args[1] == "user" {
+		os.Exit(runUser(os.Args[2:]))
+	}
 	addr := flag.String("addr", "127.0.0.1:8711", "listen address")
 	dbPath := flag.String("db", defaultDB(), "SQLite database path")
-	// Identity. With both Access flags set the panel is multi-user and every
-	// request must carry a token Cloudflare signed. With neither, it is
-	// single-user and everything belongs to -user, which is how it runs locally.
-	accessTeam := flag.String("access-team", "", "Cloudflare Access team domain, e.g. acme.cloudflareaccess.com")
-	accessAUD := flag.String("access-aud", "", "Cloudflare Access application AUD tag")
-	defaultUser := flag.String("user", "local", "account owning existing data, and the only account when Access is off")
 	// Backups run inside the process because it is the process that owns the
 	// database. Under DynamicUser systemd hands the service a uid of its own,
 	// and an outside job copying the file as root would leave root-owned -wal
@@ -75,36 +70,21 @@ func main() {
 
 	// Rows written before accounts existed have no owner; hand them to the
 	// configured account rather than leaving them unreachable.
-	if err := st.ClaimUnowned(*defaultUser); err != nil {
+	if err := st.ClaimUnowned(server.LegacyOwner); err != nil {
 		log.Fatalf("mevcut kayıtlar devredilemedi: %v", err)
 	}
 
 	fd := feed.New(reg, st)
 	srv := server.New(fd, st, assets, *addr)
 
-	switch {
-	case *accessTeam != "" && *accessAUD != "":
-		v, err := access.New(*accessTeam, *accessAUD)
-		if err != nil {
-			log.Fatalf("Access yapılandırması: %v", err)
-		}
-		srv.SetIdentity(func(r *http.Request) (string, error) {
-			return v.Email(r.Context(), r)
-		}, "")
-		log.Printf("Cloudflare Access açık (%s): her istek doğrulanmış jeton taşımalı", *accessTeam)
-	case *accessTeam != "" || *accessAUD != "":
-		log.Fatalf("-access-team ve -access-aud birlikte verilmeli; biri eksikken kimlik doğrulaması kurulmaz")
-	default:
-		srv.SetIdentity(nil, *defaultUser)
-		if !loopback(*addr) {
-			log.Printf("UYARI: %s yerel arayüz dışında dinleniyor ve Access kapalı. Bu serviste "+
-				"kimlik doğrulama yok; işlem defterine erişebilen herkes onu okuyabilir ve silebilir.", *addr)
-		}
-	}
-
-	// Collectors run for the life of the process and stop with it.
+	// Sign-in is always on; there is no mode that serves the panel without it.
+	// The service listens on loopback behind nginx, so "only reachable
+	// locally" is not a protection here: everything arrives from 127.0.0.1.
 	ctx, stopCollectors := context.WithCancel(context.Background())
 	defer stopCollectors()
+	srv.EnableSessions(notify.FromEnv(ctx))
+
+	// Collectors run for the life of the process and stop with it.
 
 	hub := live.NewHub()
 	manager := live.NewManager(hub, fd)
@@ -113,10 +93,17 @@ func main() {
 		hub.Publish(live.Event{Type: "news", Data: map[string]any{"added": added}})
 	}
 	srv.Attach(hub, manager, newsCollector)
-	srv.PrimeWatchlist(*defaultUser)
+	srv.Resubscribe()
 
 	go manager.Run(ctx)
 	go newsCollector.Run(ctx, 5*time.Minute)
+	go srv.RunAuthHousekeeping(ctx)
+	go func() {
+		sock := filepath.Join(filepath.Dir(*dbPath), "admin.sock")
+		if err := srv.ServeAdmin(ctx, sock); err != nil {
+			log.Printf("hesap yönetimi soketi açılamadı: %v", err)
+		}
+	}()
 
 	if *backupEvery > 0 {
 		dir := *backupDir
@@ -196,22 +183,6 @@ func runBackups(ctx context.Context, st *store.Store, dir string, every time.Dur
 			run()
 		}
 	}
-}
-
-// loopback reports whether addr is bound to the local interface only.
-func loopback(addr string) bool {
-	host, _, err := net.SplitHostPort(addr)
-	if err != nil {
-		host = addr
-	}
-	if host == "" {
-		return false // an empty host means every interface
-	}
-	if strings.EqualFold(host, "localhost") {
-		return true
-	}
-	ip := net.ParseIP(host)
-	return ip != nil && ip.IsLoopback()
 }
 
 func defaultDB() string {

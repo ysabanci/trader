@@ -27,6 +27,14 @@
     <span class="conn" id="conn-state" title="Canlı bağlantı durumu"><i class="dot"></i><span id="conn-text">bağlanıyor…</span></span>
     <span class="clock" id="utc-clock" title="UTC saat">--:--:--</span>
     <button id="theme-toggle" class="ghost" title="Tema değiştir" aria-label="Tema değiştir">◐</button>
+    <div class="account">
+      <button id="account-btn" class="ghost" title="Hesap" aria-label="Hesap" aria-haspopup="menu" aria-expanded="false">👤</button>
+      <div id="account-menu" class="account-menu panel" role="menu" hidden>
+        <div class="who muted" id="account-email"></div>
+        <button type="button" role="menuitem" id="logout-btn">Çıkış yap</button>
+        <button type="button" role="menuitem" id="logout-all-btn">Tüm cihazlardan çık</button>
+      </div>
+    </div>
   </div>
 </header>
 

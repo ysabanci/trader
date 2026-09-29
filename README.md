@@ -6,10 +6,9 @@ servisi. Tek bir Go binary'si: HTTP API + gömülü web paneli, veriler yerel SQ
 > Bu uygulama **emir göndermez** ve hiçbir borsa API anahtarı tutmaz. Sadece
 > herkese açık piyasa verisini okur ve senin elle girdiğin işlem defterini tutar.
 >
-> **Kimlik doğrulama yoktur.** Varsayılan olarak yalnız `127.0.0.1` dinler ve
-> yabancı `Host` başlıklarını reddeder (DNS rebinding'e karşı). `-addr` ile dışa
-> açarsan işlem defterine ulaşan herkes onu okuyabilir ve silebilir; servis
-> açılışta bunu uyarır.
+> **Giriş her zaman açık.** Panel, API ve canlı akış oturum ister; oturumsuz
+> yalnız giriş sayfası ve sağlık denetimi görünür. Kayıt sayfası yoktur,
+> hesaplar sunucuda `trader user` komutuyla açılır.
 
 ## Çalıştırma
 
@@ -17,14 +16,37 @@ servisi. Tek bir Go binary'si: HTTP API + gömülü web paneli, veriler yerel SQ
 go build -o trader ./cmd/trader
 ./trader
 # trader hazır: http://127.0.0.1:8711  (db: ~/.trader/trader.db)
+
+# ikinci terminalde, servis çalışırken:
+./trader user add --email sen@ornek.com
 ```
 
 Bayraklar:
 
-| Bayrak  | Varsayılan            | Açıklama                      |
-|---------|-----------------------|-------------------------------|
-| `-addr` | `127.0.0.1:8711`      | Dinlenecek adres              |
-| `-db`   | `~/.trader/trader.db` | SQLite veritabanı yolu        |
+| Bayrak          | Varsayılan            | Açıklama                              |
+|-----------------|-----------------------|---------------------------------------|
+| `-addr`         | `127.0.0.1:8711`      | Dinlenecek adres                      |
+| `-db`           | `~/.trader/trader.db` | SQLite veritabanı yolu                |
+| `-backup-every` | `24h`                 | Otomatik yedek aralığı; `0` kapatır   |
+| `-backup-keep`  | `7`                   | Tutulacak yedek sayısı                |
+
+## Giriş ve hesaplar
+
+- **Giriş:** e-posta + şifre. Şifre argon2id ile saklanır; en az 12 karakter,
+  en yaygın şifreler reddedilir, karmaşıklık kuralı yoktur.
+- **Oturum:** sunucuda tutulur, veritabanında yalnız anahtarın özeti durur.
+  24 saat hareketsizlikte ya da en geç 7 günde biter. Çerez `__Host-session`
+  (HttpOnly, Secure, `SameSite=Strict`); yerelde düz HTTP'de `trader_session`.
+- **Hatalı giriş:** e-posta yanlış da olsa şifre yanlış da olsa aynı mesaj ve
+  aynı süre. Hesap ve IP başına artan bekleme (1 sn → 15 dk), kalıcı kilit yok.
+- **Hesap yönetimi:** `trader user add | passwd | logout-all | list | log`.
+  Komut veritabanını açmaz, çalışan servise veritabanının yanındaki
+  `admin.sock` (0600) üzerinden konuşur. Sunucuda `sudo trader user …`.
+  İlk açılan hesap, hesaplardan önceki `local` sahipli verileri devralır.
+- **Bildirim:** `TRADER_TELEGRAM_TOKEN` ve `TRADER_TELEGRAM_CHAT` ortam
+  değişkenleri verilirse her giriş, şifre değişimi ve saatlik başarısız
+  deneme özeti Telegram'a gider. Sunucuda `/etc/trader/telegram.env`
+  (root, 0600) dosyasından okunur; yoksa servis bildirimsiz çalışır.
 
 ## Semboller
 

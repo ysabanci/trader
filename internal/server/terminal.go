@@ -41,10 +41,10 @@ var defaultWatchlist = []string{
 	"yahoo:^GSPC", "yahoo:^NDX",
 }
 
-// PrimeWatchlist seeds the watchlist on first run and subscribes the collectors
-// to whatever it holds.
-func (s *Server) PrimeWatchlist(owner string) {
-	s.seedWatchlist(owner)
+// Resubscribe points the collectors at every account's watched symbols. main
+// calls it once at start-up; accounts get their starting list on first sign-in
+// (seedOnce), not here.
+func (s *Server) Resubscribe() {
 	s.resubscribe()
 }
 
@@ -157,11 +157,20 @@ func (s *Server) live(w http.ResponseWriter, r *http.Request) {
 	// without looking like an event.
 	ping := time.NewTicker(25 * time.Second)
 	defer ping.Stop()
+	// A stream outlives the request that opened it, so the session is checked
+	// again every minute: "sign out everywhere" and expiry end open streams
+	// too, and an open tab keeps the session's idle clock running.
+	recheck := time.NewTicker(streamRecheck)
+	defer recheck.Stop()
 
 	for {
 		select {
 		case <-r.Context().Done():
 			return
+		case <-recheck.C:
+			if s.sessions != nil && !s.sessions.stillValid(r) {
+				return
+			}
 		case ev, ok := <-events:
 			if !ok {
 				return

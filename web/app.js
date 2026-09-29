@@ -11,6 +11,7 @@ import { initChart, loadWatchlist, refreshChartTheme, restoreIndicators, openSav
 import { enterChartGo, leaveChartGo } from "./chartgo.js";
 import { initProp, renderPropReport, subscribeProfiles } from "./prop.js";
 import { loadJournal, openDialog as openTradeDialog, fillPropSelect } from "./journal.js";
+import { initAccount } from "./account.js";
 
 /* ── routing ────────────────────────────────────────────────────────── */
 
@@ -617,6 +618,7 @@ window.addEventListener("unhandledrejection", (ev) => {
 initTheme();
 onTheme(() => refreshChartTheme());
 startClock();
+initAccount();
 connectLive();
 
 try {

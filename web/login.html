@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Terminal · Giriş</title>
+<link rel="stylesheet" href="/style.css">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'><text y='13' font-size='13'>📈</text></svg>">
+</head>
+<body class="login-page">
+<main class="login-shell">
+  <form id="login-form" class="login-card panel" novalidate>
+    <div class="login-brand"><span class="mark">◪</span> Terminal</div>
+    <p class="muted login-sub">Devam etmek için giriş yapın</p>
+
+    <label class="login-field">
+      <span>E-posta</span>
+      <input id="login-email" type="email" name="email" autocomplete="username" autocapitalize="off" spellcheck="false" required autofocus>
+    </label>
+    <label class="login-field">
+      <span>Şifre</span>
+      <input id="login-password" type="password" name="password" autocomplete="current-password" required>
+    </label>
+
+    <p id="login-error" class="login-error" role="alert" hidden></p>
+    <button id="login-submit" class="primary login-submit" type="submit">Giriş yap</button>
+  </form>
+</main>
+<script src="/login.js" type="module"></script>
+</body>
+</html>

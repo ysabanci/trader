@@ -3,60 +3,108 @@ package server
 import (
 	"context"
 	"errors"
+	"net"
 	"net/http"
+	"strings"
+
+	"trader/internal/store"
 )
 
-// The panel has no login of its own. In front of a deployment Cloudflare Access
-// authenticates and signs an assertion onto every request; run locally there is
-// no such header and no one to check, so the whole database belongs to one
-// configured account instead.
+// Every request that reaches a handler carries an owner, and every stored row
+// is filtered by it. Where the owner comes from:
 //
-// Both cases end at the same place: every request carries an owner, and every
-// stored row is filtered by it.
+//   - In service, from a signed-in session (session.go). That is the only mode
+//     main installs.
+//   - In handler tests, from a fixed owner set with SetSoleOwner, so the API
+//     can be exercised without a sign-in on every request.
+//
+// With neither, every request is refused: an unconfigured server is closed,
+// not open. The previous default was the other way round, which is how an
+// install that forgot its identity flags would have served its ledger to
+// anyone who asked.
 
 type ctxKey int
 
-const ownerCtxKey ctxKey = iota
+const (
+	ownerCtxKey ctxKey = iota
+	sessionCtxKey
+)
 
-// ResolveOwner reports which account a request belongs to. An error refuses the
-// request outright — there is no anonymous access to somebody's ledger.
-type ResolveOwner func(*http.Request) (string, error)
-
-// SetIdentity installs the resolver. Left unset, the server runs single-user
-// and hands everything to fallback.
-func (s *Server) SetIdentity(fn ResolveOwner, fallback string) {
-	s.identity = fn
-	s.soleOwner = fallback
+// SetSoleOwner makes the server single-user without sign-in: everything
+// belongs to owner. It exists for tests; main never calls it.
+func (s *Server) SetSoleOwner(owner string) {
+	s.soleOwner = owner
 }
 
-func (s *Server) ownerOf(r *http.Request) (string, error) {
-	if s.identity == nil {
-		if s.soleOwner == "" {
-			return "", errors.New("kullanıcı yapılandırılmamış")
-		}
-		return s.soleOwner, nil
-	}
-	return s.identity(r)
+// publicPaths are reachable without a session: the sign-in page and what it
+// needs to render, the sign-in call itself, and the liveness probe. Nothing
+// here reveals anything about the account or the data.
+var publicPaths = map[string]bool{
+	"/login":          true,
+	"/login.js":       true,
+	"/style.css":      true,
+	"/api/health":     true,
+	"/api/auth/login": true,
 }
 
-// withOwner resolves the account once, before any handler runs, and refuses the
-// request if it cannot. Handlers are then free to assume owner(r) is a real
-// account rather than each having to re-check.
+// withOwner resolves the account once, before any handler runs, and refuses
+// the request if it cannot. Handlers are then free to assume owner(r) is a
+// real account rather than each having to re-check.
 func (s *Server) withOwner(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		own, err := s.ownerOf(r)
-		if err != nil {
-			writeErr(w, http.StatusForbidden, err)
-			return
+		switch {
+		case s.sessions != nil:
+			u, ss, ok := s.sessions.resolve(r)
+			if !ok {
+				if publicPaths[r.URL.Path] {
+					next.ServeHTTP(w, r)
+					return
+				}
+				s.refuse(w, r)
+				return
+			}
+			own := u.Owner()
+			s.seedOnce(own)
+			ctx := context.WithValue(r.Context(), ownerCtxKey, own)
+			ctx = context.WithValue(ctx, sessionCtxKey, &authed{user: u, session: ss})
+			next.ServeHTTP(w, r.WithContext(ctx))
+		case s.soleOwner != "":
+			s.seedOnce(s.soleOwner)
+			next.ServeHTTP(w, r.WithContext(context.WithValue(r.Context(), ownerCtxKey, s.soleOwner)))
+		default:
+			writeErr(w, http.StatusForbidden, errors.New("kimlik doğrulama yapılandırılmamış"))
 		}
-		s.seedOnce(own)
-		next.ServeHTTP(w, r.WithContext(context.WithValue(r.Context(), ownerCtxKey, own)))
 	})
 }
 
+// refuse answers a request that has no session. The panel's own pages are
+// redirected to the sign-in page; everything else — the API, scripts, the
+// event stream — gets a bare 401, so nothing of the application is served to
+// someone who has not signed in.
+func (s *Server) refuse(w http.ResponseWriter, r *http.Request) {
+	if r.Method == http.MethodGet && (r.URL.Path == "/" || r.URL.Path == "/index.html") {
+		http.Redirect(w, r, "/login", http.StatusFound)
+		return
+	}
+	if strings.HasPrefix(r.URL.Path, "/api/") {
+		writeErr(w, http.StatusUnauthorized, errors.New("oturum gerekli"))
+		return
+	}
+	http.Error(w, "oturum gerekli", http.StatusUnauthorized)
+}
+
+// authed is what withOwner records about a signed-in request.
+type authed struct {
+	user    store.User
+	session store.Session
+}
+
+func authedOf(r *http.Request) *authed {
+	a, _ := r.Context().Value(sessionCtxKey).(*authed)
+	return a
+}
+
 // seedOnce gives an account its starting watchlist the first time it is seen.
-// Whoever Access lets in is a real user by definition, so there is no sign-up
-// step to hang this off; the first request is it.
 //
 // The seen set only saves the lookup. seedWatchlist is itself a no-op once the
 // account has rows, so a restart that empties the set costs one query, not a
@@ -81,4 +129,46 @@ func (s *Server) seedOnce(owner string) {
 func owner(r *http.Request) string {
 	v, _ := r.Context().Value(ownerCtxKey).(string)
 	return v
+}
+
+/* ── the caller's address ───────────────────────────────────────────────── */
+
+// clientIP is the address throttling and the sign-in log are keyed on.
+//
+// Behind nginx every request arrives from loopback, and nginx sets
+// X-Forwarded-For to the visitor's address — after restoring it from
+// CF-Connecting-IP, which it accepts only from Cloudflare's ranges. The header
+// is believed only when the connection itself comes from loopback: a client
+// that reaches the port some other way cannot choose its own address by
+// sending the header, which is how the throttle would otherwise be reset with
+// every request.
+func clientIP(r *http.Request) string {
+	host, _, err := net.SplitHostPort(r.RemoteAddr)
+	if err != nil {
+		host = r.RemoteAddr
+	}
+	if ip := net.ParseIP(host); ip != nil && ip.IsLoopback() {
+		if xff := r.Header.Get("X-Forwarded-For"); xff != "" {
+			// nginx replaces the header rather than appending, so there is one
+			// value; if a hop ever appends, the last entry is the one nginx wrote.
+			parts := strings.Split(xff, ",")
+			if v := strings.TrimSpace(parts[len(parts)-1]); net.ParseIP(v) != nil {
+				return v
+			}
+		}
+	}
+	return host
+}
+
+// secureRequest reports whether the browser reached us over HTTPS. Only
+// loopback — nginx — is believed about it, for the same reason as clientIP.
+func secureRequest(r *http.Request) bool {
+	if r.TLS != nil {
+		return true
+	}
+	host, _, _ := net.SplitHostPort(r.RemoteAddr)
+	if ip := net.ParseIP(host); ip != nil && ip.IsLoopback() {
+		return r.Header.Get("X-Forwarded-Proto") == "https"
+	}
+	return false
 }

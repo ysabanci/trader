@@ -65,7 +65,10 @@ func newServer(t *testing.T, providers ...market.Provider) http.Handler {
 		}
 	}
 	var web fs.FS = fstest.MapFS{"index.html": &fstest.MapFile{Data: []byte("<h1>panel</h1>")}}
-	return New(feed.New(market.NewRegistryWith(providers...), st), st, web, "127.0.0.1:8711").Handler()
+	srv := New(feed.New(market.NewRegistryWith(providers...), st), st, web, "127.0.0.1:8711")
+	// The API tests run single-user; sign-in has its own tests (session_test.go).
+	srv.SetSoleOwner("local")
+	return srv.Handler()
 }
 
 func do(t *testing.T, h http.Handler, method, target string, body string) (*httptest.ResponseRecorder, map[string]any) {

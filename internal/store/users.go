@@ -1,0 +1,383 @@
+package store
+
+import (
+	"database/sql"
+	"errors"
+	"fmt"
+	"strconv"
+	"strings"
+	"time"
+)
+
+// usersSchema holds accounts, their sessions and the sign-in log.
+//
+// A session row stores the SHA-256 of the token, never the token: the cookie
+// is the only copy of the secret, so a backup of this file cannot be replayed
+// as somebody's login. Sessions are rows rather than signed tokens precisely so
+// that signing out, "sign out everywhere" and a password change actually end
+// them on the server.
+const usersSchema = `
+CREATE TABLE IF NOT EXISTS users (
+  id          INTEGER PRIMARY KEY,
+  email       TEXT NOT NULL UNIQUE COLLATE NOCASE,
+  password    TEXT NOT NULL,
+  created     INTEGER NOT NULL,
+  pw_changed  INTEGER NOT NULL
+);
+CREATE TABLE IF NOT EXISTS sessions (
+  hash       TEXT PRIMARY KEY,
+  user_id    INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  created    INTEGER NOT NULL,
+  last_seen  INTEGER NOT NULL,
+  expires    INTEGER NOT NULL,
+  ip         TEXT NOT NULL DEFAULT '',
+  agent      TEXT NOT NULL DEFAULT ''
+);
+CREATE INDEX IF NOT EXISTS sessions_user ON sessions (user_id);
+CREATE TABLE IF NOT EXISTS auth_events (
+  id       INTEGER PRIMARY KEY,
+  ts       INTEGER NOT NULL,
+  user_id  INTEGER,
+  email    TEXT NOT NULL DEFAULT '',
+  kind     TEXT NOT NULL,
+  ip       TEXT NOT NULL DEFAULT '',
+  agent    TEXT NOT NULL DEFAULT ''
+);
+CREATE INDEX IF NOT EXISTS auth_events_ts ON auth_events (ts DESC);
+`
+
+var (
+	ErrUserNotFound = errors.New("kullanıcı bulunamadı")
+	ErrEmailTaken   = errors.New("bu e-posta ile bir hesap zaten var")
+	ErrNoSession    = errors.New("oturum yok ya da süresi dolmuş")
+)
+
+// User is an account.
+type User struct {
+	ID              int64     `json:"id"`
+	Email           string    `json:"email"`
+	PasswordHash    string    `json:"-"`
+	Created         time.Time `json:"created"`
+	PasswordChanged time.Time `json:"passwordChanged"`
+}
+
+// Owner is the key every personal row is filed under. It is derived from the
+// numeric id, not the address, so changing an email moves nothing.
+func (u User) Owner() string { return OwnerKey(u.ID) }
+
+// OwnerKey formats a user id as an owner key.
+func OwnerKey(id int64) string { return "user:" + strconv.FormatInt(id, 10) }
+
+// NormalizeEmail is the one place an address is canonicalised, so lookups,
+// uniqueness and throttling all agree on what "the same address" means.
+func NormalizeEmail(email string) string {
+	return strings.ToLower(strings.TrimSpace(email))
+}
+
+// CountUsers reports how many accounts exist.
+func (s *Store) CountUsers() (int, error) {
+	var n int
+	err := s.db.QueryRow(`SELECT COUNT(*) FROM users`).Scan(&n)
+	return n, err
+}
+
+// CreateUser adds an account with an already-hashed password.
+func (s *Store) CreateUser(email, passwordHash string, now time.Time) (User, error) {
+	email = NormalizeEmail(email)
+	if email == "" || !strings.Contains(email, "@") {
+		return User{}, errors.New("geçerli bir e-posta gerekiyor")
+	}
+	ms := now.UTC().UnixMilli()
+	res, err := s.db.Exec(`INSERT INTO users (email, password, created, pw_changed) VALUES (?,?,?,?)`,
+		email, passwordHash, ms, ms)
+	if err != nil {
+		if strings.Contains(err.Error(), "UNIQUE") {
+			return User{}, ErrEmailTaken
+		}
+		return User{}, err
+	}
+	id, _ := res.LastInsertId()
+	return User{ID: id, Email: email, PasswordHash: passwordHash,
+		Created: time.UnixMilli(ms).UTC(), PasswordChanged: time.UnixMilli(ms).UTC()}, nil
+}
+
+// UserByEmail looks an account up by address, case-insensitively.
+func (s *Store) UserByEmail(email string) (User, error) {
+	return s.scanUser(s.db.QueryRow(`SELECT id, email, password, created, pw_changed FROM users WHERE email = ?`,
+		NormalizeEmail(email)))
+}
+
+// Users lists every account.
+func (s *Store) Users() ([]User, error) {
+	rows, err := s.db.Query(`SELECT id, email, password, created, pw_changed FROM users ORDER BY id`)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []User
+	for rows.Next() {
+		u, err := s.scanUser(rows)
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, u)
+	}
+	return out, rows.Err()
+}
+
+type rowScanner interface{ Scan(...any) error }
+
+func (s *Store) scanUser(r rowScanner) (User, error) {
+	var u User
+	var created, changed int64
+	if err := r.Scan(&u.ID, &u.Email, &u.PasswordHash, &created, &changed); err != nil {
+		if errors.Is(err, sql.ErrNoRows) {
+			return User{}, ErrUserNotFound
+		}
+		return User{}, err
+	}
+	u.Created = time.UnixMilli(created).UTC()
+	u.PasswordChanged = time.UnixMilli(changed).UTC()
+	return u, nil
+}
+
+// SetPassword replaces an account's password and ends every one of its
+// sessions in the same transaction: a password change is how someone who
+// suspects a leak throws the intruder out, so it must not leave their
+// session standing.
+func (s *Store) SetPassword(userID int64, passwordHash string, now time.Time) (ended int64, err error) {
+	tx, err := s.db.Begin()
+	if err != nil {
+		return 0, err
+	}
+	defer tx.Rollback()
+	res, err := tx.Exec(`UPDATE users SET password=?, pw_changed=? WHERE id=?`, passwordHash, now.UTC().UnixMilli(), userID)
+	if err != nil {
+		return 0, err
+	}
+	if n, _ := res.RowsAffected(); n == 0 {
+		return 0, ErrUserNotFound
+	}
+	res, err = tx.Exec(`DELETE FROM sessions WHERE user_id=?`, userID)
+	if err != nil {
+		return 0, err
+	}
+	ended, _ = res.RowsAffected()
+	return ended, tx.Commit()
+}
+
+/* ── sessions ───────────────────────────────────────────────────────────── */
+
+// Session is one signed-in browser.
+type Session struct {
+	Hash     string    `json:"-"`
+	UserID   int64     `json:"userId"`
+	Created  time.Time `json:"created"`
+	LastSeen time.Time `json:"lastSeen"`
+	Expires  time.Time `json:"expires"`
+	IP       string    `json:"ip"`
+	Agent    string    `json:"agent"`
+}
+
+// CreateSession stores a new session.
+func (s *Store) CreateSession(ss Session) error {
+	_, err := s.db.Exec(`INSERT INTO sessions (hash, user_id, created, last_seen, expires, ip, agent) VALUES (?,?,?,?,?,?,?)`,
+		ss.Hash, ss.UserID, ss.Created.UTC().UnixMilli(), ss.LastSeen.UTC().UnixMilli(), ss.Expires.UTC().UnixMilli(),
+		truncate(ss.IP, 64), truncate(ss.Agent, 256))
+	return err
+}
+
+// SessionUser resolves a token hash to its account. A session past its
+// absolute expiry, or idle for longer than idle, is deleted and reported as
+// missing — the same answer as a token that never existed.
+func (s *Store) SessionUser(hash string, now time.Time, idle time.Duration) (User, Session, error) {
+	var ss Session
+	var u User
+	var created, seen, expires, uCreated, uChanged int64
+	err := s.db.QueryRow(`
+		SELECT s.hash, s.user_id, s.created, s.last_seen, s.expires, s.ip, s.agent,
+		       u.id, u.email, u.password, u.created, u.pw_changed
+		FROM sessions s JOIN users u ON u.id = s.user_id
+		WHERE s.hash = ?`, hash).Scan(
+		&ss.Hash, &ss.UserID, &created, &seen, &expires, &ss.IP, &ss.Agent,
+		&u.ID, &u.Email, &u.PasswordHash, &uCreated, &uChanged)
+	if errors.Is(err, sql.ErrNoRows) {
+		return User{}, Session{}, ErrNoSession
+	}
+	if err != nil {
+		return User{}, Session{}, err
+	}
+	ss.Created, ss.LastSeen, ss.Expires = time.UnixMilli(created).UTC(), time.UnixMilli(seen).UTC(), time.UnixMilli(expires).UTC()
+	u.Created, u.PasswordChanged = time.UnixMilli(uCreated).UTC(), time.UnixMilli(uChanged).UTC()
+	if !now.Before(ss.Expires) || now.Sub(ss.LastSeen) >= idle {
+		s.db.Exec(`DELETE FROM sessions WHERE hash=?`, hash)
+		return User{}, Session{}, ErrNoSession
+	}
+	return u, ss, nil
+}
+
+// TouchSession records activity on a session.
+func (s *Store) TouchSession(hash string, now time.Time) error {
+	_, err := s.db.Exec(`UPDATE sessions SET last_seen=? WHERE hash=?`, now.UTC().UnixMilli(), hash)
+	return err
+}
+
+// DeleteSession ends one session.
+func (s *Store) DeleteSession(hash string) error {
+	_, err := s.db.Exec(`DELETE FROM sessions WHERE hash=?`, hash)
+	return err
+}
+
+// DeleteUserSessions ends every session of an account.
+func (s *Store) DeleteUserSessions(userID int64) (int64, error) {
+	res, err := s.db.Exec(`DELETE FROM sessions WHERE user_id=?`, userID)
+	if err != nil {
+		return 0, err
+	}
+	return res.RowsAffected()
+}
+
+// SessionsFor lists an account's sessions, most recently used first.
+func (s *Store) SessionsFor(userID int64) ([]Session, error) {
+	rows, err := s.db.Query(`SELECT hash, user_id, created, last_seen, expires, ip, agent
+		FROM sessions WHERE user_id=? ORDER BY last_seen DESC`, userID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []Session
+	for rows.Next() {
+		var ss Session
+		var c, l, e int64
+		if err := rows.Scan(&ss.Hash, &ss.UserID, &c, &l, &e, &ss.IP, &ss.Agent); err != nil {
+			return nil, err
+		}
+		ss.Created, ss.LastSeen, ss.Expires = time.UnixMilli(c).UTC(), time.UnixMilli(l).UTC(), time.UnixMilli(e).UTC()
+		out = append(out, ss)
+	}
+	return out, rows.Err()
+}
+
+// PruneSessions deletes expired and idle sessions.
+func (s *Store) PruneSessions(now time.Time, idle time.Duration) (int64, error) {
+	ms := now.UTC().UnixMilli()
+	res, err := s.db.Exec(`DELETE FROM sessions WHERE expires <= ? OR last_seen <= ?`, ms, ms-idle.Milliseconds())
+	if err != nil {
+		return 0, err
+	}
+	return res.RowsAffected()
+}
+
+/* ── sign-in log ────────────────────────────────────────────────────────── */
+
+// AuthEvent is one line of the sign-in log.
+type AuthEvent struct {
+	Time   time.Time `json:"time"`
+	UserID int64     `json:"userId,omitempty"`
+	Email  string    `json:"email"`
+	Kind   string    `json:"kind"`
+	IP     string    `json:"ip"`
+	Agent  string    `json:"agent"`
+}
+
+// LogAuthEvent appends to the sign-in log. The log is kept for 180 days;
+// PruneAuthEvents does that.
+func (s *Store) LogAuthEvent(e AuthEvent) error {
+	var uid any
+	if e.UserID != 0 {
+		uid = e.UserID
+	}
+	_, err := s.db.Exec(`INSERT INTO auth_events (ts, user_id, email, kind, ip, agent) VALUES (?,?,?,?,?,?)`,
+		e.Time.UTC().UnixMilli(), uid, truncate(NormalizeEmail(e.Email), 254), e.Kind, truncate(e.IP, 64), truncate(e.Agent, 256))
+	return err
+}
+
+// AuthEvents returns the most recent log entries.
+func (s *Store) AuthEvents(limit int) ([]AuthEvent, error) {
+	rows, err := s.db.Query(`SELECT ts, COALESCE(user_id, 0), email, kind, ip, agent FROM auth_events ORDER BY ts DESC, id DESC LIMIT ?`, limit)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []AuthEvent
+	for rows.Next() {
+		var e AuthEvent
+		var ts int64
+		if err := rows.Scan(&ts, &e.UserID, &e.Email, &e.Kind, &e.IP, &e.Agent); err != nil {
+			return nil, err
+		}
+		e.Time = time.UnixMilli(ts).UTC()
+		out = append(out, e)
+	}
+	return out, rows.Err()
+}
+
+// PruneAuthEvents drops log entries older than keep.
+func (s *Store) PruneAuthEvents(now time.Time, keep time.Duration) (int64, error) {
+	res, err := s.db.Exec(`DELETE FROM auth_events WHERE ts < ?`, now.Add(-keep).UTC().UnixMilli())
+	if err != nil {
+		return 0, err
+	}
+	return res.RowsAffected()
+}
+
+/* ── ownership transfer ─────────────────────────────────────────────────── */
+
+// personalTables are every table filed by owner: the ones ClaimUnowned covers
+// plus the news-source tables, which are keyed on owner rather than merely
+// carrying it.
+var personalTables = append(append([]string{}, ownedTables...), "news_sources", "news_seeded")
+
+// ReassignOwner moves every personal row from one owner key to another, all or
+// nothing. It is how the data kept under "local" before accounts existed
+// becomes the first account's. A clash — the target already holding a row
+// with the same key — aborts the whole move rather than silently keeping one
+// side, so nothing is lost either way.
+func (s *Store) ReassignOwner(from, to string) (map[string]int64, error) {
+	if from == "" || to == "" || from == to {
+		return nil, errors.New("geçersiz sahip devri")
+	}
+	tx, err := s.db.Begin()
+	if err != nil {
+		return nil, err
+	}
+	defer tx.Rollback()
+	moved := map[string]int64{}
+	for _, t := range personalTables {
+		res, err := tx.Exec(fmt.Sprintf("UPDATE %s SET owner=? WHERE owner=?", t), to, from)
+		if err != nil {
+			return nil, fmt.Errorf("%s: %w", t, err)
+		}
+		if n, _ := res.RowsAffected(); n > 0 {
+			moved[t] = n
+		}
+	}
+	return moved, tx.Commit()
+}
+
+// SchemaCheck runs one cheap query over each table a migration has touched,
+// naming the columns added later. A migration that logged cleanly but left a
+// column out fails here instead of on some user's first request.
+func (s *Store) SchemaCheck() error {
+	for _, q := range []string{
+		`SELECT COUNT(*) FROM drawings WHERE space = '' AND owner = ''`,
+		`SELECT COUNT(*) FROM journal_trades WHERE owner = ''`,
+		`SELECT COUNT(*) FROM news_sources WHERE kind = ''`,
+		`SELECT COUNT(*) FROM users WHERE pw_changed = 0`,
+		`SELECT COUNT(*) FROM sessions WHERE expires = 0`,
+		`SELECT COUNT(*) FROM auth_events WHERE kind = ''`,
+	} {
+		var n int
+		if err := s.db.QueryRow(q).Scan(&n); err != nil {
+			return fmt.Errorf("%s: %w", q, err)
+		}
+	}
+	return nil
+}
+
+func truncate(s string, n int) string {
+	if len(s) <= n {
+		return s
+	}
+	return s[:n]
+}

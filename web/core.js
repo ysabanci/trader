@@ -57,11 +57,28 @@ export function svg(paths, size = 24) {
 
 /* ── api ─────────────────────────────────────────────────────────────── */
 
+// toLogin leaves the panel for the sign-in page once the session has ended —
+// signed out elsewhere, expired, or the password changed.
+function toLogin() {
+  if (location.pathname !== "/login") location.replace("/login");
+}
+
+async function checkSession() {
+  try {
+    const res = await fetch("/api/auth/me", { cache: "no-store" });
+    if (res.status === 401) toLogin();
+  } catch { /* offline: the stream's own retry handles it */ }
+}
+
 export async function api(path, opts = {}) {
   const res = await fetch(path, {
     ...opts,
     headers: opts.body ? { "Content-Type": "application/json", ...(opts.headers || {}) } : opts.headers,
   });
+  if (res.status === 401) {
+    toLogin();
+    throw new Error("oturum sona erdi");
+  }
   if (res.status === 204) return null;
   const text = await res.text();
   let data = null;
@@ -283,6 +300,10 @@ export function connectLive() {
     source.onerror = () => {
       setState("down", "yeniden bağlanıyor…");
       source.close();
+      // EventSource hides the status code, so a stream that failed because
+      // the session ended looks like any network blip. Ask once; if the
+      // session is gone, go to the sign-in page instead of retrying forever.
+      checkSession();
       // EventSource retries on its own, but only for transport errors; an
       // explicit backoff also covers the server being restarted.
       setTimeout(open, retry);

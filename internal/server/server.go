@@ -38,9 +38,13 @@ type Server struct {
 	manager *live.Manager
 	news    *news.Collector
 
-	// Identity. Unset means single-user: everything belongs to soleOwner.
-	identity  ResolveOwner
+	// Identity (identity.go). sessions is set by EnableSessions and is the
+	// only mode main installs; soleOwner exists for handler tests. With
+	// neither, every request is refused.
+	sessions  *sessionManager
 	soleOwner string
+
+	assets http.Handler
 
 	seedMu sync.Mutex
 	seeded map[string]bool // accounts already given their starting watchlist
@@ -53,7 +57,7 @@ func New(f *feed.Feed, st *store.Store, webFS fs.FS, addr string) *Server {
 	if err != nil {
 		host = addr
 	}
-	return &Server{feed: f, store: st, web: webFS, host: host, soleOwner: "local"}
+	return &Server{feed: f, store: st, web: webFS, host: host, assets: newAssetHandler(webFS)}
 }
 
 // handlerTimeout bounds a single request's work. Unlike the server's
@@ -83,7 +87,8 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /api/resolve", s.resolve)
 	s.routeTerminal(mux)
 	s.routeChartGo(mux)
-	mux.Handle("/", newAssetHandler(s.web))
+	s.routeAuth(mux)
+	mux.Handle("/", s.assets)
 	return logging(s.guardHost(crossOrigin(securityHeaders(compress(s.withOwner(mux))))))
 }
 
@@ -172,7 +177,19 @@ func writeErr(w http.ResponseWriter, code int, err error) {
 	writeJSON(w, code, map[string]string{"error": err.Error()})
 }
 
+// health answers without a session, so it says nothing but "up". With
+// deep=1 it also runs a query over the tables a migration touches: the deploy
+// check uses it, because a migration can log cleanly and still leave a schema
+// that fails on first use, and after sign-in arrived there is no longer an
+// unauthenticated data endpoint to probe instead.
 func (s *Server) health(w http.ResponseWriter, r *http.Request) {
+	if r.URL.Query().Get("deep") == "1" {
+		if err := s.store.SchemaCheck(); err != nil {
+			log.Printf("health: şema denetimi: %v", err)
+			writeJSON(w, http.StatusInternalServerError, map[string]any{"ok": false})
+			return
+		}
+	}
 	writeJSON(w, http.StatusOK, map[string]any{"ok": true, "time": time.Now().UTC()})
 }
 
