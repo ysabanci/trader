@@ -9,6 +9,7 @@ import (
 	"net/url"
 	"strconv"
 	"time"
+	_ "time/tzdata" // exchange zones must resolve on a host without zoneinfo
 )
 
 // Yahoo reads candles from the public Yahoo Finance chart endpoint. It covers
@@ -61,7 +62,8 @@ var yahooMaxRange = map[Interval]time.Duration{
 type yahooResponse struct {
 	Chart struct {
 		Result []struct {
-			Timestamp  []int64 `json:"timestamp"`
+			Meta       yahooMeta `json:"meta"`
+			Timestamp  []int64   `json:"timestamp"`
 			Indicators struct {
 				Quote []struct {
 					Open   []*float64 `json:"open"`
@@ -94,10 +96,21 @@ func (y *Yahoo) Candles(ctx context.Context, symbol string, interval Interval, s
 			start = earliest
 		}
 	}
+	// Daily and weekly bars are placed from the bars Yahoo has already
+	// finished, so a few whole periods before the window are always asked for:
+	// a window that holds only the forming period would otherwise come back as
+	// a lone live reading with nothing to say where its period starts.
+	period1 := start
+	switch interval {
+	case Day1:
+		period1 = start.AddDate(0, 0, -10)
+	case Week1:
+		period1 = start.AddDate(0, 0, -28)
+	}
 
 	q := url.Values{}
 	q.Set("interval", native)
-	q.Set("period1", strconv.FormatInt(start.Unix(), 10))
+	q.Set("period1", strconv.FormatInt(period1.Unix(), 10))
 	q.Set("period2", strconv.FormatInt(end.Unix(), 10))
 	u := y.base + "/v8/finance/chart/" + url.PathEscape(symbol) + "?" + q.Encode()
 
@@ -146,10 +159,115 @@ func (y *Yahoo) Candles(ctx context.Context, symbol string, interval Interval, s
 		}
 		out = append(out, c)
 	}
+	switch interval {
+	case Day1, Week1:
+		return sessionBars(out, interval, res.Meta, start), nil
+	}
 	return snapToGrid(out, interval), nil
 }
 
-// snapToGrid puts candle timestamps back on the series' own grid.
+// sessionBars places daily and weekly bars on the exchange's own calendar and
+// folds the live reading into the period it belongs to.
+//
+// Yahoo starts these periods at a local time of day in the exchange's zone:
+// midnight in London for EURUSD=X, midnight in New York for GC=F, the opening
+// bell for an equity. In UTC that moves by an hour twice a year, so no fixed
+// step from any one bar can hold a series that crosses a clock change — it
+// shifted the bars on one side of it by an hour, or pushed them back onto the
+// previous date.
+//
+// The period still forming is not reported as a bar but as a reading stamped
+// with regularMarketTime, off the grid. Depending on the window asked for it
+// may also come alongside the bar that period already has. Either way it is
+// one bar, and it is merged into it: the open is kept from the earlier row,
+// because a reading's open is not the period's; high and low widen; the close
+// is the newest; volume is the larger, since both count the same period.
+//
+// Bars before the period holding start are dropped: they were fetched only to
+// learn the grid.
+func sessionBars(cs []Candle, iv Interval, meta yahooMeta, start time.Time) []Candle {
+	if len(cs) == 0 {
+		return cs
+	}
+	loc := meta.location()
+	minute := gridMinute(cs, loc, meta)
+	weekly := iv == Week1
+	from := periodStart(start, loc, minute, weekly)
+
+	out := cs[:0]
+	for _, c := range cs {
+		c.Time = periodStart(c.Time, loc, minute, weekly)
+		if c.Time.Before(from) {
+			continue
+		}
+		if n := len(out); n > 0 && out[n-1].Time.Equal(c.Time) {
+			prev := &out[n-1]
+			prev.High = max(prev.High, c.High)
+			prev.Low = min(prev.Low, c.Low)
+			prev.Close = c.Close
+			prev.Volume = max(prev.Volume, c.Volume)
+			continue
+		}
+		out = append(out, c)
+	}
+	return out
+}
+
+// gridMinute is the local time of day, in minutes, at which the exchange's
+// periods start. It is read from the bars Yahoo has already closed, the ones
+// not stamped with the live market time; the most common value wins, so a
+// stray row cannot move it. With no closed bar at all the current trading
+// period's start stands in, and failing that local midnight, which is where
+// Yahoo puts every non-equity market.
+func gridMinute(cs []Candle, loc *time.Location, meta yahooMeta) int {
+	count := map[int]int{}
+	best, bestN := 0, 0
+	for _, c := range cs {
+		if meta.RegularMarketTime != 0 && c.Time.Unix() == meta.RegularMarketTime {
+			continue
+		}
+		lt := c.Time.In(loc)
+		m := lt.Hour()*60 + lt.Minute()
+		count[m]++
+		if count[m] > bestN {
+			best, bestN = m, count[m]
+		}
+	}
+	if bestN > 0 {
+		return best
+	}
+	if s := meta.CurrentTradingPeriod.Regular.Start; s != 0 {
+		lt := time.Unix(s, 0).In(loc)
+		return lt.Hour()*60 + lt.Minute()
+	}
+	return 0
+}
+
+// periodStart returns the start of the day, or of the Monday-based week, that
+// holds t, with periods beginning at minute past local midnight in loc.
+func periodStart(t time.Time, loc *time.Location, minute int, weekly bool) time.Time {
+	lt := t.In(loc)
+	y, m, d := lt.Date()
+	if weekly {
+		d -= (int(lt.Weekday()) + 6) % 7 // back to Monday
+	}
+	s := time.Date(y, m, d, minute/60, minute%60, 0, 0, loc)
+	if s.After(t) {
+		// t falls before the period boundary of its own local date, so it
+		// belongs to the period that started one step earlier.
+		if weekly {
+			d -= 7
+		} else {
+			d--
+		}
+		s = time.Date(y, m, d, minute/60, minute%60, 0, 0, loc)
+	}
+	return s.UTC()
+}
+
+// snapToGrid puts intraday candle timestamps back on the series' own grid.
+// Daily and weekly bars go through sessionBars instead: their grid follows the
+// exchange's clock, which a fixed step cannot.
 //
 // Yahoo stamps a period that is still forming with the current quote time
 // rather than the period's start. Polling the same day repeatedly therefore
@@ -158,9 +276,9 @@ func (y *Yahoo) Candles(ctx context.Context, symbol string, interval Interval, s
 // the previous close — which the change percentage is measured against —
 // becomes a price from minutes ago instead of yesterday's.
 //
-// The grid is anchored on the first bar rather than on midnight, because Yahoo
-// places daily bars at the exchange's opening time (04:00 UTC for metals
-// futures); a fixed UTC grid would shift every one of them.
+// The grid is anchored on the first bar rather than on the hour, because an
+// exchange that opens at half past (09:30 in New York) puts every intraday bar
+// of an hour or more on the half hour.
 func snapToGrid(cs []Candle, iv Interval) []Candle {
 	if len(cs) < 2 {
 		return cs

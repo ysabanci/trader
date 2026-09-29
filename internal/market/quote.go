@@ -59,6 +59,25 @@ type yahooMeta struct {
 	RegularMarketDayLow  float64 `json:"regularMarketDayLow"`
 	RegularMarketVolume  float64 `json:"regularMarketVolume"`
 	RegularMarketTime    int64   `json:"regularMarketTime"`
+	// ExchangeTimezoneName is the IANA zone daily and weekly bars follow, e.g.
+	// "Europe/London" for EURUSD=X and "America/New_York" for GC=F.
+	ExchangeTimezoneName string `json:"exchangeTimezoneName"`
+	CurrentTradingPeriod struct {
+		Regular struct {
+			Start int64 `json:"start"`
+		} `json:"regular"`
+	} `json:"currentTradingPeriod"`
+}
+
+// location resolves the exchange's zone. Without one the bars are taken as UTC,
+// which is all the old fixed grid ever assumed.
+func (m yahooMeta) location() *time.Location {
+	if m.ExchangeTimezoneName != "" {
+		if loc, err := time.LoadLocation(m.ExchangeTimezoneName); err == nil {
+			return loc
+		}
+	}
+	return time.UTC
 }
 
 // Quote reads the summary block from the chart endpoint. One request replaces

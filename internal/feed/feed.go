@@ -57,7 +57,7 @@ const tailRefreshTimeout = 30 * time.Second
 // The request's own context is deliberately not carried in: it is cancelled
 // the moment the response is written, which is before this work would finish.
 // Only its values are kept, so tracing and the like still stitch together.
-func (f *Feed) refreshTail(reqCtx context.Context, p market.Provider, sym string, iv market.Interval, key string, gap store.Span) {
+func (f *Feed) refreshTail(reqCtx context.Context, p market.Provider, sym string, iv market.Interval, key string, from time.Time, gap store.Span) {
 	f.tailWG.Add(1)
 	go func() {
 		defer f.tailWG.Done()
@@ -69,7 +69,7 @@ func (f *Feed) refreshTail(reqCtx context.Context, p market.Provider, sym string
 		// the next request for the same series would block on the lock for as
 		// long as the provider took, which is the wait this whole path exists
 		// to remove — and it measured exactly that way before the split.
-		fresh, err := p.Candles(ctx, sym, iv, gap.Start, gap.End)
+		fresh, err := p.Candles(ctx, sym, iv, from, gap.End)
 		if err != nil {
 			log.Printf("feed: %s oluşan bar tazelenemedi: %v", key, err)
 			return
@@ -87,7 +87,7 @@ func (f *Feed) refreshTail(reqCtx context.Context, p market.Provider, sym string
 
 		// No MarkCovered: the forming bar must stay uncovered so it keeps being
 		// refreshed instead of freezing half-built.
-		if err := f.Store.PutCandles(p.Name(), sym, iv, market.Clean(fresh, gap.Start, gap.End)); err != nil {
+		if err := f.Store.PutCandles(p.Name(), sym, iv, market.Clean(fresh, from, gap.End)); err != nil {
 			log.Printf("feed: %s oluşan bar yazılamadı: %v", key, err)
 		}
 	}()
@@ -151,14 +151,19 @@ func (f *Feed) Candles(ctx context.Context, ref string, iv market.Interval, star
 	if err != nil {
 		return nil, err
 	}
-	// The bar in progress is never marked covered, so the newest window is
-	// always refreshed rather than frozen half-formed.
+	// Coverage stops at the last UTC bar boundary, so the newest window is
+	// always refreshed rather than frozen half-formed. A bar that starts before
+	// that boundary but has not finished is refreshed through windowStart.
 	settled := end.Truncate(iv.Duration())
 	now := f.clock()
 	tailFresh := f.tailWindow(iv)
 
 	var failed error
 	for _, gap := range missing {
+		from, err := f.windowStart(p.Name(), sym, iv, gap.Start)
+		if err != nil {
+			return nil, err
+		}
 		// A gap starting at or after the last settled boundary is only the bar
 		// still forming. That bar is never marked covered, so it comes back as
 		// missing on every single request, and waiting for it is what used to
@@ -180,10 +185,10 @@ func (f *Feed) Candles(ctx context.Context, ref string, iv market.Interval, star
 			// waiting rather than a retry storm against a provider that is
 			// already unhappy.
 			f.tails.Store(key, now)
-			f.refreshTail(ctx, p, sym, iv, key, gap)
+			f.refreshTail(ctx, p, sym, iv, key, from, gap)
 			continue
 		}
-		fresh, ferr := p.Candles(ctx, sym, iv, gap.Start, gap.End)
+		fresh, ferr := p.Candles(ctx, sym, iv, from, gap.End)
 		if ferr != nil {
 			failed = ferr
 			break
@@ -196,7 +201,7 @@ func (f *Feed) Candles(ctx context.Context, ref string, iv market.Interval, star
 		if gap.End.After(settled) {
 			f.tails.Store(key, now)
 		}
-		if err := f.Store.PutCandles(p.Name(), sym, iv, market.Clean(fresh, gap.Start, gap.End)); err != nil {
+		if err := f.Store.PutCandles(p.Name(), sym, iv, market.Clean(fresh, from, gap.End)); err != nil {
 			return nil, fmt.Errorf("önbelleğe yazılamadı: %w", err)
 		}
 		if covEnd := minTime(gap.End, settled); covEnd.After(gap.Start) {
@@ -217,6 +222,30 @@ func (f *Feed) Candles(ctx context.Context, ref string, iv market.Interval, star
 		log.Printf("feed: %s indirilemedi, önbellek sunuluyor: %v", key, failed)
 	}
 	return cached, nil
+}
+
+// windowStart is where the download for a gap starting at gapStart begins.
+//
+// Coverage ends on a UTC bar boundary, but a provider whose bars follow the
+// exchange's clock starts the bar holding that boundary earlier: Yahoo's
+// EURUSD day begins at 23:00 UTC in summer. That bar was stored while it was
+// still forming, and a download starting at the boundary would neither refresh
+// it — cleaning drops it as before the window — nor stop the provider's live
+// reading of it from being written as a second bar. So the window reaches back
+// to the cached bar that spans the boundary and rewrites it whole.
+//
+// A bar that merely ends on the boundary is left alone. That is every bar of a
+// UTC-aligned provider like Binance, whose downloads therefore stay exactly as
+// they were.
+func (f *Feed) windowStart(provider, sym string, iv market.Interval, gapStart time.Time) (time.Time, error) {
+	c, ok, err := f.Store.CandleAtOrBefore(provider, sym, iv, gapStart)
+	if err != nil {
+		return time.Time{}, err
+	}
+	if ok && c.Time.Add(iv.Duration()).After(gapStart) {
+		return c.Time, nil
+	}
+	return gapStart, nil
 }
 
 // LastPrice returns the most recent cached-or-downloaded close for ref.

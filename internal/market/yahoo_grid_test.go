@@ -5,12 +5,16 @@ import (
 	"time"
 )
 
-// TestSnapToGridFixesFormingBar covers the real defect: Yahoo timestamps a
-// period that is still forming with the current quote time, so repeated polls
+// TestSessionBarsFixesFormingBar covers the original defect: Yahoo timestamps
+// a period that is still forming with the current quote time, so repeated polls
 // wrote a fresh "daily" bar every few minutes. The cache filled with copies of
 // one day and previous-close became a price from minutes ago, which made every
 // change percentage on a polled instrument read close to zero.
-func TestSnapToGridFixesFormingBar(t *testing.T) {
+//
+// It used to test snapToGrid, which placed daily bars at a fixed 24 hour step
+// from the first one; daily bars now follow the exchange's clock instead, so
+// the same series goes through sessionBars with GC=F's zone.
+func TestSessionBarsFixesFormingBar(t *testing.T) {
 	day := func(d, h, m int, close float64) Candle {
 		return Candle{
 			Time: time.Date(2026, 8, d, h, m, 0, 0, time.UTC),
@@ -27,7 +31,9 @@ func TestSnapToGridFixesFormingBar(t *testing.T) {
 		day(18, 10, 4, 4449.9),
 		day(18, 10, 13, 4449.4),
 	}
-	out := snapToGrid(append([]Candle(nil), in...), Day1)
+	meta := yahooMeta{ExchangeTimezoneName: "America/New_York",
+		RegularMarketTime: in[len(in)-1].Time.Unix()}
+	out := sessionBars(append([]Candle(nil), in...), Day1, meta, in[0].Time)
 
 	if len(out) != 4 {
 		t.Fatalf("4 bar bekleniyordu, %d bulundu: %v", len(out), times(out))
@@ -69,15 +75,16 @@ func TestSnapToGridIntraday(t *testing.T) {
 	}
 }
 
-// TestSnapToGridLeavesAlignedSeriesAlone guards against the fix disturbing data
-// that was already correct.
-func TestSnapToGridLeavesAlignedSeriesAlone(t *testing.T) {
+// TestSessionBarsLeavesAlignedSeriesAlone guards against the fix disturbing
+// data that was already correct.
+func TestSessionBarsLeavesAlignedSeriesAlone(t *testing.T) {
 	base := time.Date(2026, 8, 10, 4, 0, 0, 0, time.UTC)
 	var in []Candle
 	for i := 0; i < 6; i++ {
 		in = append(in, Candle{Time: base.AddDate(0, 0, i), Close: float64(i)})
 	}
-	out := snapToGrid(append([]Candle(nil), in...), Day1)
+	meta := yahooMeta{ExchangeTimezoneName: "America/New_York"}
+	out := sessionBars(append([]Candle(nil), in...), Day1, meta, base)
 	if len(out) != len(in) {
 		t.Fatalf("hizalı seri değişti: %d -> %d", len(in), len(out))
 	}
@@ -88,15 +95,16 @@ func TestSnapToGridLeavesAlignedSeriesAlone(t *testing.T) {
 	}
 }
 
-// TestSnapToGridSurvivesGaps: weekends leave holes, and the grid must still land
-// every remaining bar on its own slot.
-func TestSnapToGridSurvivesGaps(t *testing.T) {
+// TestSessionBarsSurvivesGaps: weekends leave holes, and every remaining bar
+// must still land on its own day.
+func TestSessionBarsSurvivesGaps(t *testing.T) {
 	in := []Candle{
 		{Time: time.Date(2026, 8, 14, 4, 0, 0, 0, time.UTC), Close: 1}, // Cuma
 		{Time: time.Date(2026, 8, 17, 4, 0, 0, 0, time.UTC), Close: 2}, // Pazartesi
 		{Time: time.Date(2026, 8, 18, 11, 22, 0, 0, time.UTC), Close: 3},
 	}
-	out := snapToGrid(append([]Candle(nil), in...), Day1)
+	meta := yahooMeta{ExchangeTimezoneName: "America/New_York", RegularMarketTime: in[2].Time.Unix()}
+	out := sessionBars(append([]Candle(nil), in...), Day1, meta, in[0].Time)
 	if len(out) != 3 {
 		t.Fatalf("3 bar bekleniyordu, %d: %v", len(out), times(out))
 	}

@@ -251,3 +251,79 @@ func TestSchemaSurvivesReopen(t *testing.T) {
 	got, _ := s2.Covered("p", "SYM", market.Day1)
 	eq(t, got, "01-01..01-06")
 }
+
+// TestYahooSessionBarsPurgedOnce: the first start after the fix drops cached
+// Yahoo daily and weekly bars, which were misplaced, and nothing else; later
+// starts leave the freshly downloaded ones alone.
+func TestYahooSessionBarsPurgedOnce(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "once.db")
+	s, err := Open(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	// Stand in for a database from before the migration existed.
+	if _, err := s.db.Exec(`DELETE FROM migrations`); err != nil {
+		t.Fatal(err)
+	}
+	type series struct {
+		provider string
+		iv       market.Interval
+		purged   bool
+	}
+	all := []series{
+		{"yahoo", market.Day1, true},
+		{"yahoo", market.Week1, true},
+		{"yahoo", market.Hour1, false},
+		{"binance", market.Day1, false},
+	}
+	fill := func(s *Store) {
+		t.Helper()
+		for _, x := range all {
+			if err := s.PutCandles(x.provider, "SYM", x.iv, candles(1, 2)); err != nil {
+				t.Fatal(err)
+			}
+			if err := s.MarkCovered(x.provider, "SYM", x.iv, at(0), at(3)); err != nil {
+				t.Fatal(err)
+			}
+		}
+	}
+	fill(s)
+	if err := s.PutDrawing("sahip@example.com", "", Drawing{ID: "d1", Symbol: "yahoo:SYM", Interval: "1d", Tool: "line"}); err != nil {
+		t.Fatal(err)
+	}
+	s.Close()
+
+	reopen := func() *Store {
+		t.Helper()
+		s, err := Open(path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return s
+	}
+	check := func(s *Store, afterPurge bool) {
+		t.Helper()
+		for _, x := range all {
+			cs, _ := s.GetCandles(x.provider, "SYM", x.iv, at(0), at(10))
+			cov, _ := s.Covered(x.provider, "SYM", x.iv)
+			gone := len(cs) == 0 && len(cov) == 0
+			if want := afterPurge && x.purged; gone != want {
+				t.Errorf("%s %s: silindi=%v, beklenen %v (bar %d, aralık %d)",
+					x.provider, x.iv, gone, want, len(cs), len(cov))
+			}
+		}
+		ds, err := s.Drawings("sahip@example.com", "", "yahoo:SYM", "1d")
+		if err != nil || len(ds) != 1 {
+			t.Errorf("sahip verisine dokunuldu: %v %v", ds, err)
+		}
+	}
+
+	s = reopen()
+	check(s, true)
+	fill(s) // downloaded again, now correctly placed
+	s.Close()
+
+	s = reopen()
+	defer s.Close()
+	check(s, false)
+}

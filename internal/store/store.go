@@ -51,6 +51,14 @@ CREATE TABLE IF NOT EXISTS trades (
   note   TEXT NOT NULL DEFAULT ''
 );
 CREATE INDEX IF NOT EXISTS trades_symbol_ts ON trades (symbol, ts);
+
+-- One-off data migrations already applied, by name. A deletion leaves nothing
+-- behind to recognise it by, the way an added column does, so without a
+-- marker it would run again on every start.
+CREATE TABLE IF NOT EXISTS migrations (
+  name    TEXT PRIMARY KEY,
+  applied INTEGER NOT NULL
+) WITHOUT ROWID;
 `
 
 // ownedTables are the ones holding a person's own work. Market data
@@ -87,6 +95,10 @@ func Open(path string) (*Store, error) {
 		db.Close()
 		return nil, fmt.Errorf("migration (users): %w", err)
 	}
+	if err := runOnce(db); err != nil {
+		db.Close()
+		return nil, fmt.Errorf("migration (once): %w", err)
+	}
 	return &Store{db: db, path: path}, nil
 }
 
@@ -119,6 +131,59 @@ func migrate(db *sql.DB) error {
 		}
 	}
 	return rebuildForOwner(db)
+}
+
+// onceMigrations change data rather than shape, and must run exactly once.
+var onceMigrations = []struct {
+	name  string
+	stmts []string
+}{
+	{
+		// Yahoo daily and weekly bars cached before they followed the
+		// exchange's clock: the same day stored twice, and bars an hour off
+		// across a clock change. It is only cache, so it is dropped rather than
+		// repaired; the next request downloads it again, correctly placed.
+		name: "yahoo-session-bars",
+		stmts: []string{
+			`DELETE FROM candles WHERE provider='yahoo' AND interval IN ('1d','1w')`,
+			`DELETE FROM candle_ranges WHERE provider='yahoo' AND interval IN ('1d','1w')`,
+		},
+	},
+}
+
+// runOnce applies each one-off migration not yet recorded, together with its
+// marker in one transaction, so a failure leaves it to be tried again whole.
+func runOnce(db *sql.DB) error {
+	for _, m := range onceMigrations {
+		tx, err := db.Begin()
+		if err != nil {
+			return err
+		}
+		var n int
+		if err := tx.QueryRow(`SELECT COUNT(*) FROM migrations WHERE name=?`, m.name).Scan(&n); err != nil {
+			tx.Rollback()
+			return err
+		}
+		if n > 0 {
+			tx.Rollback()
+			continue
+		}
+		for _, q := range m.stmts {
+			if _, err := tx.Exec(q); err != nil {
+				tx.Rollback()
+				return fmt.Errorf("%s: %w", m.name, err)
+			}
+		}
+		if _, err := tx.Exec(`INSERT INTO migrations (name, applied) VALUES (?,?)`,
+			m.name, time.Now().UTC().UnixMilli()); err != nil {
+			tx.Rollback()
+			return fmt.Errorf("%s: %w", m.name, err)
+		}
+		if err := tx.Commit(); err != nil {
+			return fmt.Errorf("%s: %w", m.name, err)
+		}
+	}
+	return nil
 }
 
 // rebuildForOwner fixes the two tables whose uniqueness was defined without a
@@ -429,6 +494,25 @@ func (s *Store) GetCandles(provider, symbol string, iv market.Interval, start, e
 		out = append(out, c)
 	}
 	return out, rows.Err()
+}
+
+// CandleAtOrBefore returns the newest cached candle starting at or before t.
+func (s *Store) CandleAtOrBefore(provider, symbol string, iv market.Interval, t time.Time) (market.Candle, bool, error) {
+	var ms int64
+	var c market.Candle
+	err := s.db.QueryRow(
+		`SELECT ts,o,h,l,c,v FROM candles
+		 WHERE provider=? AND symbol=? AND interval=? AND ts<=?
+		 ORDER BY ts DESC LIMIT 1`,
+		provider, symbol, string(iv), t.UnixMilli()).Scan(&ms, &c.Open, &c.High, &c.Low, &c.Close, &c.Volume)
+	if err == sql.ErrNoRows {
+		return market.Candle{}, false, nil
+	}
+	if err != nil {
+		return market.Candle{}, false, err
+	}
+	c.Time = time.UnixMilli(ms).UTC()
+	return c, true, nil
 }
 
 // Span is a half-open time window [Start, End).
