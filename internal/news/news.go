@@ -116,7 +116,9 @@ type Collector struct {
 
 // New returns a collector that polls whatever the accounts have configured.
 func New(st *store.Store) *Collector {
-	c := &Collector{store: st, hc: &http.Client{Timeout: 20 * time.Second}}
+	// Feed addresses are user-supplied; see guard.go for why this client refuses
+	// internal destinations.
+	c := &Collector{store: st, hc: guardedClient(20 * time.Second)}
 	c.Feeds = func() ([]Source, error) {
 		rows, err := st.AllEnabledNewsSources()
 		if err != nil {
@@ -333,7 +335,7 @@ func parse(body []byte, source string) ([]store.NewsItem, error) {
 			ID:        id(source, key),
 			Source:    source,
 			Title:     title,
-			URL:       url,
+			URL:       WebURL(url),
 			Summary:   truncate(summary, 400),
 			Symbols:   detectSymbols(title + " " + summary),
 			Published: published.UTC(),
@@ -377,7 +379,7 @@ func parseTelegram(body []byte, source string) ([]store.NewsItem, error) {
 			ID:        id(source, url),
 			Source:    source,
 			Title:     truncate(text, 120),
-			URL:       url,
+			URL:       WebURL(url),
 			Summary:   truncate(text, 400),
 			Symbols:   detectSymbols(text),
 			Published: published.UTC(),

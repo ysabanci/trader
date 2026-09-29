@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"log"
+	"mime"
 	"net/http"
 	"strconv"
 	"strings"
@@ -398,6 +399,10 @@ func (s *Server) newsAddSource(w http.ResponseWriter, r *http.Request) {
 	if strings.Contains(req.URL, "t.me/s/") {
 		req.Kind = news.KindTelegram
 	}
+	if err := news.CheckSourceURL(req.URL); err != nil {
+		writeErr(w, http.StatusBadRequest, err)
+		return
+	}
 	if err := s.store.AddNewsSource(owner(r), req); err != nil {
 		code := http.StatusBadRequest
 		if errors.Is(err, store.ErrSourceNameTaken) {
@@ -709,7 +714,16 @@ func (s *Server) snapshotDelete(w http.ResponseWriter, r *http.Request) {
 
 /* ── helpers ────────────────────────────────────────────────────────────── */
 
+var errCrossOrigin = errors.New("başka bir siteden gelen istek reddedildi")
+
+// decode reads a JSON body. It insists on the JSON content type: a foreign
+// page can post text/plain without a preflight and still deliver a body that
+// parses as JSON, while application/json from another origin needs a CORS
+// preflight this server never grants.
 func decode(w http.ResponseWriter, r *http.Request, dst any, max int64) error {
+	if mt, _, err := mime.ParseMediaType(r.Header.Get("Content-Type")); err != nil || mt != "application/json" {
+		return errors.New("geçersiz istek: gövde application/json olmalı")
+	}
 	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, max)).Decode(dst); err != nil {
 		return fmt.Errorf("geçersiz istek: %w", err)
 	}

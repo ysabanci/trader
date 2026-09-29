@@ -3,7 +3,7 @@
 // own.
 
 import {
-  $, $$, el, api, post, patch, del, toast, guard, onLive,
+  $, $$, el, extLink, api, post, patch, del, toast, guard, onLive,
   initTheme, onTheme, connectLive, startClock,
   price, pct, money, num0, num1, signClass, ago, stamp, ticker, ok,
 } from "./core.js";
@@ -260,9 +260,7 @@ function primaryCard(source, it) {
       el("span", { class: "pwhen", text: ago(it.published), title: stamp(it.published) }),
     ]),
     el("div", { class: "ptitle" },
-      it.url
-        ? el("a", { href: it.url, target: "_blank", rel: "noopener noreferrer", text: it.title })
-        : document.createTextNode(it.title)),
+      extLink(it.url, it.title)),
     el("button", {
       class: "star" + (it.favorite ? " on" : ""),
       title: it.favorite ? "Favoriden çıkar" : "Favorile",
@@ -282,9 +280,7 @@ function newsRow(it) {
     el("span", { class: "when", text: ago(it.published), title: stamp(it.published) }),
     el("div", { class: "body" }, [
       el("div", { class: "title" },
-        it.url
-          ? el("a", { href: it.url, target: "_blank", rel: "noopener noreferrer", text: it.title })
-          : document.createTextNode(it.title)),
+        extLink(it.url, it.title)),
       it.summary ? el("div", { class: "sum", text: it.summary }) : null,
       el("div", { class: "meta" }, [
         el("span", { class: "src-badge", text: it.source }),
@@ -420,9 +416,7 @@ const openDetail = guard(async (id) => {
         el("div", { class: "detail-news" }, items.map((n) =>
           el("div", { class: "n" }, [
             el("span", { class: "w", text: stamp(n.published) }),
-            el("span", {}, n.url
-              ? el("a", { href: n.url, target: "_blank", rel: "noopener noreferrer", text: n.title })
-              : document.createTextNode(n.title)),
+            el("span", {}, extLink(n.url, n.title)),
           ]))),
       ]);
     }

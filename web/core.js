@@ -11,11 +11,29 @@ export function el(tag, attrs = {}, children = []) {
     if (k === "class") node.className = v;
     else if (k === "text") node.textContent = v;
     else if (k === "html") node.innerHTML = v;
+    // Through CSSOM, not the attribute: the Content-Security-Policy forbids
+    // inline style attributes but not scripted style changes.
+    else if (k === "style") node.style.cssText = v;
     else if (k.startsWith("on") && typeof v === "function") node.addEventListener(k.slice(2), v);
     else node.setAttribute(k, v);
   }
   for (const c of [].concat(children)) if (c !== null && c !== undefined && c !== false) node.append(c);
   return node;
+}
+
+// extLink renders a feed's link, or plain text when the address is not an
+// absolute http(s) URL. Links come from third-party feeds; a javascript: href
+// would run in the panel's own origin when clicked. The server already drops
+// such links, but rows stored before it did are still in the database.
+export function extLink(url, text) {
+  let ok = false;
+  try {
+    const u = new URL(url);
+    ok = u.protocol === "https:" || u.protocol === "http:";
+  } catch { /* relative or malformed: not a link we follow */ }
+  return ok
+    ? el("a", { href: url, target: "_blank", rel: "noopener noreferrer", text })
+    : document.createTextNode(text);
 }
 
 // svg builds an icon from a path list; the rail and menus are all line art at

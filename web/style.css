@@ -922,3 +922,6 @@ td { font-family: var(--mono); font-variant-numeric: tabular-nums; }
      frame so the page never moves sideways. */
   .table-view { overflow-x: auto; }
 }
+
+/* Narrow numeric field; a class rather than an inline style, which the CSP blocks. */
+.w-70 { width: 70px; }

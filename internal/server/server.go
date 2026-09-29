@@ -84,7 +84,7 @@ func (s *Server) Handler() http.Handler {
 	s.routeTerminal(mux)
 	s.routeChartGo(mux)
 	mux.Handle("/", newAssetHandler(s.web))
-	return logging(s.guardHost(compress(s.withOwner(mux))))
+	return logging(s.guardHost(crossOrigin(securityHeaders(compress(s.withOwner(mux))))))
 }
 
 // guardHost rejects requests whose Host header is not one this server answers

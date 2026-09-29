@@ -50,6 +50,9 @@ func collectorOver(t *testing.T, urls []Source) *Collector {
 	// The seam the collector leaves for exactly this: poll a fixed list instead
 	// of whatever the accounts have configured.
 	c.Feeds = func() ([]Source, error) { return urls, nil }
+	// The feed server is an httptest listener on 127.0.0.1, which the
+	// production client refuses by design (guard.go).
+	c.hc = &http.Client{Timeout: 20 * time.Second}
 	return c
 }
 
