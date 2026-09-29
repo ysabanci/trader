@@ -16,6 +16,10 @@ StateDirectoryMode=0750
 # servis dosyaya hic erisemez. Bastaki "-" dosya yoksa servisin yine acilmasini
 # saglar: bildirim kapali calisir.
 EnvironmentFile=-/etc/trader/telegram.env
+# E-posta (kayit onayi ve sifre sifirlama): TRADER_RESEND_KEY, TRADER_MAIL_FROM,
+# TRADER_PUBLIC_URL. Ayni kurallar: root:root 0600. Dosya yoksa servis acilir
+# ama kayit onayi "e-posta yapilandirilmamis" diye reddedilir.
+EnvironmentFile=-/etc/trader/mail.env
 
 NoNewPrivileges=yes
 ProtectSystem=strict

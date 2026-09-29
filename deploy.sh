@@ -100,7 +100,7 @@ ssh "$HOST" '
     echo "  nginx $1: $c"
     [ "$c" = "$2" ] || { echo "  BEKLENEN $2 — $1 yanlış yanıt veriyor"; exit 1; }
   }
-  for p in /login /login.js /style.css; do check "$p" 200; done
+  for p in /login /login.js /register /forgot /authpages.js /style.css; do check "$p" 200; done
   for p in /app.js /chart.js /vendor/lightweight-charts.js /api/watchlist; do check "$p" 401; done
   check / 302
 
