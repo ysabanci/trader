@@ -106,6 +106,15 @@ func (y *Yahoo) Candles(ctx context.Context, symbol string, interval Interval, s
 		period1 = start.AddDate(0, 0, -10)
 	case Week1:
 		period1 = start.AddDate(0, 0, -28)
+	default:
+		// Yahoo answers a window of only a minute or two with no bars at all,
+		// although the bars exist. The feed asks for exactly that whenever it
+		// tops up a series it already holds, and an empty answer is recorded as
+		// "nothing traded here": the hole is never filled again and the chart
+		// stops moving. A wider request costs a few rows, trimmed below.
+		if min := yahooMinBars * interval.Duration(); end.Sub(period1) < min {
+			period1 = end.Add(-min)
+		}
 	}
 
 	q := url.Values{}
@@ -163,7 +172,21 @@ func (y *Yahoo) Candles(ctx context.Context, symbol string, interval Interval, s
 	case Day1, Week1:
 		return sessionBars(out, interval, res.Meta, start), nil
 	}
-	return snapToGrid(out, interval), nil
+	return fromBar(snapToGrid(out, interval), interval, start), nil
+}
+
+// yahooMinBars is the narrowest intraday window, in bars, ever sent to Yahoo.
+const yahooMinBars = 30
+
+// fromBar drops the bars that ended before start, which a widened request
+// brings back. The bar holding start stays: it is the one being topped up.
+func fromBar(cs []Candle, iv Interval, start time.Time) []Candle {
+	d := iv.Duration()
+	i := 0
+	for i < len(cs) && !cs[i].Time.Add(d).After(start) {
+		i++
+	}
+	return cs[i:]
 }
 
 // sessionBars places daily and weekly bars on the exchange's own calendar and

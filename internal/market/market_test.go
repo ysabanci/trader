@@ -16,6 +16,50 @@ var base = time.Date(2024, 5, 1, 0, 0, 0, 0, time.UTC)
 
 func dayAt(days int) time.Time { return base.AddDate(0, 0, days) }
 
+// TestYahooWidensShortIntradayWindows: Yahoo answers a one or two minute window
+// with no bars although they exist (measured: period1 two minutes back gave 0
+// bars, three minutes back gave 3). The feed tops a series up with exactly such
+// windows and recorded the empty answer as covered, so the chart froze and the
+// cache kept the hole. The request must be widened, and what comes back trimmed
+// to the bar holding start.
+func TestYahooWidensShortIntradayWindows(t *testing.T) {
+	end := time.Date(2026, 10, 5, 12, 59, 38, 0, time.UTC)
+	start := time.Date(2026, 10, 5, 12, 58, 0, 0, time.UTC)
+	live := time.Date(2026, 10, 5, 12, 59, 30, 0, time.UTC)
+	var p1 int64
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		p1, _ = strconv.ParseInt(r.URL.Query().Get("period1"), 10, 64)
+		var ts, px []string
+		// Like Yahoo: nothing for a window this short, the bars otherwise.
+		if end.Sub(time.Unix(p1, 0)) >= 3*time.Minute {
+			for m := time.Unix(p1, 0).UTC().Truncate(time.Minute); m.Before(live); m = m.Add(time.Minute) {
+				ts, px = append(ts, strconv.FormatInt(m.Unix(), 10)), append(px, "1.12")
+			}
+			ts, px = append(ts, strconv.FormatInt(live.Unix(), 10)), append(px, "1.13")
+		}
+		j := func(xs []string) string { return "[" + strings.Join(xs, ",") + "]" }
+		fmt.Fprintf(w, `{"chart":{"result":[{"timestamp":%s,"indicators":{"quote":[{"open":%s,"high":%s,"low":%s,"close":%s,"volume":%s}]}}],"error":null}}`,
+			j(ts), j(px), j(px), j(px), j(px), j(px))
+	}))
+	defer srv.Close()
+
+	y := NewYahoo(srv.Client())
+	y.base = srv.URL
+	cs, err := y.Candles(context.Background(), "EURUSD=X", Min1, start, end)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := end.Sub(time.Unix(p1, 0)); got < 30*time.Minute {
+		t.Fatalf("Yahoo'ya %v'lık pencere gitti; bu kadar kısa pencere boş döner", got)
+	}
+	if len(cs) != 2 || !cs[0].Time.Equal(start) || !cs[1].Time.Equal(start.Add(time.Minute)) {
+		t.Fatalf("12:58 ve oluşan 12:59 bekleniyordu, gelen: %v", times(cs))
+	}
+	if cs[1].Close != 1.13 {
+		t.Fatalf("oluşan bar son okumayı taşımıyor: %v", cs[1].Close)
+	}
+}
+
 func bar(t time.Time, close float64) Candle {
 	return Candle{Time: t, Open: close, High: close, Low: close, Close: close, Volume: 1}
 }

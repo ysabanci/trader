@@ -149,6 +149,16 @@ var onceMigrations = []struct {
 			`DELETE FROM candle_ranges WHERE provider='yahoo' AND interval IN ('1d','1w')`,
 		},
 	},
+	{
+		// Yahoo answers a window of a minute or two with no bars, and every
+		// short top-up of an intraday series was recorded as downloaded anyway,
+		// leaving holes nothing would refill. Forgetting what was covered makes
+		// the next request download the window again; the bars themselves stay.
+		name: "yahoo-intraday-holes",
+		stmts: []string{
+			`DELETE FROM candle_ranges WHERE provider='yahoo' AND interval IN ('1m','5m','15m','30m','1h')`,
+		},
+	},
 }
 
 // runOnce applies each one-off migration not yet recorded, together with its

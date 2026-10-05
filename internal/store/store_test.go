@@ -327,3 +327,54 @@ func TestYahooSessionBarsPurgedOnce(t *testing.T) {
 	defer s.Close()
 	check(s, false)
 }
+
+// TestYahooIntradayHolesForgottenOnce: short top-ups of Yahoo intraday series
+// came back empty and were still recorded as downloaded. The first start after
+// the fix forgets that coverage so the holes are fetched again, keeps the bars
+// themselves, leaves other providers alone and does not repeat on later starts.
+func TestYahooIntradayHolesForgottenOnce(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "holes.db")
+	s, err := Open(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.db.Exec(`DELETE FROM migrations WHERE name='yahoo-intraday-holes'`); err != nil {
+		t.Fatal(err)
+	}
+	for _, p := range []string{"yahoo", "binance"} {
+		if err := s.PutCandles(p, "SYM", market.Min1, candles(1, 2)); err != nil {
+			t.Fatal(err)
+		}
+		if err := s.MarkCovered(p, "SYM", market.Min1, at(0), at(3)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	s.Close()
+
+	s, err = Open(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if cov, _ := s.Covered("yahoo", "SYM", market.Min1); len(cov) != 0 {
+		t.Errorf("Yahoo 1m kapsamı unutulmadı: %v", cov)
+	}
+	if cs, _ := s.GetCandles("yahoo", "SYM", market.Min1, at(0), at(10)); len(cs) != 2 {
+		t.Errorf("Yahoo 1m barları silindi: %d kaldı", len(cs))
+	}
+	if cov, _ := s.Covered("binance", "SYM", market.Min1); len(cov) != 1 {
+		t.Errorf("Binance kapsamına dokunuldu: %v", cov)
+	}
+	if err := s.MarkCovered("yahoo", "SYM", market.Min1, at(0), at(3)); err != nil {
+		t.Fatal(err)
+	}
+	s.Close()
+
+	s, err = Open(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer s.Close()
+	if cov, _ := s.Covered("yahoo", "SYM", market.Min1); len(cov) != 1 {
+		t.Errorf("göç ikinci açılışta yeniden çalıştı: %v", cov)
+	}
+}
