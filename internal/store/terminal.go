@@ -22,12 +22,18 @@ CREATE TABLE IF NOT EXISTS watchlist (
   PRIMARY KEY (owner, symbol)
 );
 
--- One row per headline. id is derived from the source and the item's own guid so
--- refetching the same feed updates rather than duplicates, and a favourite the
--- user set survives every later refresh.
+-- One row per headline. id is derived from the feed's address and the item's own
+-- guid, so refetching the same feed updates rather than duplicates. It is keyed
+-- on the address, not the source's name: names are chosen per account, and a
+-- feed someone else named "Reuters" must not be able to overwrite Reuters'.
+-- Headlines are shared, but who sees one is decided by feed: an account is shown
+-- the rows whose feed is among its own sources.
+-- favorite is no longer read; stars live per account in news_favorites. The
+-- column stays because SQLite cannot drop it from a database already in use.
 CREATE TABLE IF NOT EXISTS news (
   id        TEXT PRIMARY KEY,
   source    TEXT NOT NULL,
+  feed      TEXT NOT NULL DEFAULT '',
   title     TEXT NOT NULL,
   url       TEXT NOT NULL DEFAULT '',
   summary   TEXT NOT NULL DEFAULT '',
@@ -38,6 +44,16 @@ CREATE TABLE IF NOT EXISTS news (
 );
 CREATE INDEX IF NOT EXISTS news_published ON news (published DESC);
 CREATE INDEX IF NOT EXISTS news_favorite ON news (favorite, published DESC);
+
+-- A star belongs to the account that set it. One shared flag let anyone's star
+-- show for everyone, and keep a headline alive for everyone.
+CREATE TABLE IF NOT EXISTS news_favorites (
+  owner   TEXT NOT NULL,
+  news_id TEXT NOT NULL,
+  created INTEGER NOT NULL,
+  PRIMARY KEY (owner, news_id)
+) WITHOUT ROWID;
+CREATE INDEX IF NOT EXISTS news_favorites_news ON news_favorites (news_id);
 
 -- A drawing belongs to a symbol. interval is empty when the drawing should show
 -- on every timeframe, which is what a trader expects from a support level; tools
@@ -199,8 +215,13 @@ func (s *Store) ReorderWatch(owner string, symbols []string) error {
 
 // NewsItem is one headline.
 type NewsItem struct {
-	ID        string    `json:"id"`
-	Source    string    `json:"source"`
+	ID string `json:"id"`
+	// Source is the name the reading account gave the feed. It is resolved per
+	// account on the way out, since two accounts may name one feed differently.
+	Source string `json:"source"`
+	// Feed is the address the headline was fetched from: what decides who may
+	// see it and what its id is derived from.
+	Feed      string    `json:"-"`
 	Title     string    `json:"title"`
 	URL       string    `json:"url"`
 	Summary   string    `json:"summary"`
@@ -210,8 +231,13 @@ type NewsItem struct {
 	Favorite  bool      `json:"favorite"`
 }
 
-// PutNews upserts headlines. The favourite flag is deliberately not part of the
-// update: a refresh must never clear what the user starred.
+// PutNews upserts headlines. Stars are kept elsewhere, so a refresh cannot clear
+// one.
+//
+// A headline already stored under another id from the same feed and link is the
+// same story: before ids were derived from the feed's address they came from
+// its name. That older row is replaced by this one, and any star on it moves
+// across, so the change of scheme neither duplicates a story nor loses a star.
 func (s *Store) PutNews(items []NewsItem) (added int, err error) {
 	if len(items) == 0 {
 		return 0, nil
@@ -221,8 +247,8 @@ func (s *Store) PutNews(items []NewsItem) (added int, err error) {
 		return 0, err
 	}
 	defer tx.Rollback()
-	stmt, err := tx.Prepare(`INSERT INTO news (id, source, title, url, summary, symbols, published, fetched, favorite)
-		VALUES (?,?,?,?,?,?,?,?,0)
+	stmt, err := tx.Prepare(`INSERT INTO news (id, source, feed, title, url, summary, symbols, published, fetched, favorite)
+		VALUES (?,?,?,?,?,?,?,?,?,0)
 		ON CONFLICT (id) DO UPDATE SET
 		  title=excluded.title, url=excluded.url, summary=excluded.summary,
 		  symbols=excluded.symbols, published=excluded.published`)
@@ -230,9 +256,27 @@ func (s *Store) PutNews(items []NewsItem) (added int, err error) {
 		return 0, err
 	}
 	defer stmt.Close()
+	moveStars, err := tx.Prepare(`UPDATE OR IGNORE news_favorites SET news_id=?
+		WHERE news_id IN (SELECT id FROM news WHERE feed=? AND url=? AND id<>?)`)
+	if err != nil {
+		return 0, err
+	}
+	defer moveStars.Close()
+	dropStars, err := tx.Prepare(`DELETE FROM news_favorites
+		WHERE news_id IN (SELECT id FROM news WHERE feed=? AND url=? AND id<>?)`)
+	if err != nil {
+		return 0, err
+	}
+	defer dropStars.Close()
+	dropOld, err := tx.Prepare(`DELETE FROM news WHERE feed=? AND url=? AND id<>?`)
+	if err != nil {
+		return 0, err
+	}
+	defer dropOld.Close()
+
 	now := time.Now().UTC().UnixMilli()
 	for _, it := range items {
-		res, err := stmt.Exec(it.ID, it.Source, it.Title, it.URL, it.Summary,
+		res, err := stmt.Exec(it.ID, it.Source, it.Feed, it.Title, it.URL, it.Summary,
 			strings.Join(it.Symbols, ","), it.Published.UTC().UnixMilli(), now)
 		if err != nil {
 			return 0, err
@@ -240,12 +284,30 @@ func (s *Store) PutNews(items []NewsItem) (added int, err error) {
 		if n, _ := res.RowsAffected(); n > 0 {
 			added++
 		}
+		if it.Feed == "" || it.URL == "" {
+			continue
+		}
+		if _, err := moveStars.Exec(it.ID, it.Feed, it.URL, it.ID); err != nil {
+			return 0, err
+		}
+		// UPDATE OR IGNORE leaves behind a star the account had on both rows;
+		// that one is a duplicate and goes with its row.
+		if _, err := dropStars.Exec(it.Feed, it.URL, it.ID); err != nil {
+			return 0, err
+		}
+		if _, err := dropOld.Exec(it.Feed, it.URL, it.ID); err != nil {
+			return 0, err
+		}
 	}
 	return added, tx.Commit()
 }
 
 // NewsQuery filters the headline list.
 type NewsQuery struct {
+	// Owner is the account reading. Only headlines from feeds among its own
+	// sources are returned, under the names it gave them. Required: a query
+	// without one returns nothing rather than everything.
+	Owner         string
 	Sources       []string
 	Symbol        string
 	Search        string
@@ -256,16 +318,20 @@ type NewsQuery struct {
 
 // News returns headlines newest first.
 func (s *Store) News(q NewsQuery) ([]NewsItem, error) {
-	var where []string
-	var args []any
-	if len(q.Sources) > 0 {
-		where = append(where, "source IN ("+placeholders(len(q.Sources))+")")
-		for _, s := range q.Sources {
-			args = append(args, s)
-		}
+	if q.Owner == "" {
+		return []NewsItem{}, nil
+	}
+	// The first three placeholders are the owner, for the name, the star and the
+	// feed filter, in the order they appear in the statement below.
+	args := []any{q.Owner, q.Owner}
+	where := []string{"feed IN (SELECT url FROM news_sources WHERE owner=?" + sourceNames(q.Sources) + ")"}
+	args = append(args, q.Owner)
+	for _, s := range q.Sources {
+		args = append(args, s)
 	}
 	if q.OnlyFavorites {
-		where = append(where, "favorite=1")
+		where = append(where, "EXISTS (SELECT 1 FROM news_favorites f WHERE f.owner=? AND f.news_id=news.id)")
+		args = append(args, q.Owner)
 	}
 	if q.Symbol != "" {
 		where = append(where, "(','||symbols||',') LIKE ?")
@@ -284,18 +350,21 @@ func (s *Store) News(q NewsQuery) ([]NewsItem, error) {
 		where = append(where, "published < ?")
 		args = append(args, q.Until.UTC().UnixMilli())
 	}
-	sql := `SELECT id, source, title, url, summary, symbols, published, fetched, favorite FROM news`
-	if len(where) > 0 {
-		sql += " WHERE " + strings.Join(where, " AND ")
-	}
+	// One account may follow a feed under two names; the name shown is then the
+	// first of them, so a headline still appears once.
+	query := `SELECT id,
+		  (SELECT MIN(name) FROM news_sources ns WHERE ns.owner=? AND ns.url=news.feed),
+		  title, url, summary, symbols, published, fetched,
+		  EXISTS (SELECT 1 FROM news_favorites f WHERE f.owner=? AND f.news_id=news.id)
+		FROM news WHERE ` + strings.Join(where, " AND ")
 	limit := q.Limit
 	if limit <= 0 || limit > 1000 {
 		limit = 200
 	}
-	sql += " ORDER BY published DESC LIMIT ?"
+	query += " ORDER BY published DESC LIMIT ?"
 	args = append(args, limit)
 
-	rows, err := s.db.Query(sql, args...)
+	rows, err := s.db.Query(query, args...)
 	if err != nil {
 		return nil, err
 	}
@@ -320,44 +389,63 @@ func (s *Store) News(q NewsQuery) ([]NewsItem, error) {
 	return out, rows.Err()
 }
 
-// NewsSources lists the sources present in the store with their headline counts.
-func (s *Store) NewsSources() (map[string]int, error) {
-	rows, err := s.db.Query(`SELECT source, COUNT(*) FROM news GROUP BY source ORDER BY source`)
+// sourceNames narrows the feed filter in News to the named sources, when any
+// are given. The names are bound as placeholders after the owner.
+func sourceNames(names []string) string {
+	if len(names) == 0 {
+		return ""
+	}
+	return " AND name IN (" + placeholders(len(names)) + ")"
+}
+
+// NewsCounts reports how many headlines each feed address holds. It is keyed by
+// address, not name: the caller pairs it with its own sources, so it learns
+// nothing about feeds it does not follow.
+func (s *Store) NewsCounts() (map[string]int, error) {
+	rows, err := s.db.Query(`SELECT feed, COUNT(*) FROM news WHERE feed<>'' GROUP BY feed`)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
 	out := map[string]int{}
 	for rows.Next() {
-		var name string
+		var feed string
 		var n int
-		if err := rows.Scan(&name, &n); err != nil {
+		if err := rows.Scan(&feed, &n); err != nil {
 			return nil, err
 		}
-		out[name] = n
+		out[feed] = n
 	}
 	return out, rows.Err()
 }
 
-// SetNewsFavorite stars or unstars a headline.
-func (s *Store) SetNewsFavorite(id string, fav bool) error {
-	n := 0
-	if fav {
-		n = 1
-	}
-	res, err := s.db.Exec(`UPDATE news SET favorite=? WHERE id=?`, n, id)
+// SetNewsFavorite stars or unstars a headline for one account. Only a headline
+// the account can see may be starred; anything else reads as not found, the
+// same answer an id that never existed gets.
+func (s *Store) SetNewsFavorite(owner, id string, fav bool) error {
+	var visible int
+	err := s.db.QueryRow(`SELECT COUNT(*) FROM news WHERE id=?
+		AND feed IN (SELECT url FROM news_sources WHERE owner=?)`, id, owner).Scan(&visible)
 	if err != nil {
 		return err
 	}
-	if c, _ := res.RowsAffected(); c == 0 {
+	if visible == 0 {
 		return fmt.Errorf("haber bulunamadı")
 	}
-	return nil
+	if fav {
+		_, err = s.db.Exec(`INSERT OR IGNORE INTO news_favorites (owner, news_id, created) VALUES (?,?,?)`,
+			owner, id, time.Now().UTC().UnixMilli())
+	} else {
+		_, err = s.db.Exec(`DELETE FROM news_favorites WHERE owner=? AND news_id=?`, owner, id)
+	}
+	return err
 }
 
-// PruneNews deletes read-through headlines older than keep, sparing favourites.
+// PruneNews deletes read-through headlines older than keep. A headline anyone
+// has starred stays.
 func (s *Store) PruneNews(keep time.Duration) (int64, error) {
-	res, err := s.db.Exec(`DELETE FROM news WHERE favorite=0 AND published < ?`,
+	res, err := s.db.Exec(`DELETE FROM news WHERE published < ?
+		AND NOT EXISTS (SELECT 1 FROM news_favorites f WHERE f.news_id=news.id)`,
 		time.Now().UTC().Add(-keep).UnixMilli())
 	if err != nil {
 		return 0, err

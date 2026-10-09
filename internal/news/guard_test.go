@@ -89,7 +89,7 @@ func TestParseDropsNonWebLinks(t *testing.T) {
 		<item><title>veri</title><link>data:text/html,&lt;script&gt;1&lt;/script&gt;</link></item>
 		<item><title>iyi</title><link>https://example.com/a</link></item>
 	</channel></rss>`)
-	items, err := parse(body, "test")
+	items, err := parse(body, "test", "https://example.com/rss")
 	if err != nil {
 		t.Fatal(err)
 	}

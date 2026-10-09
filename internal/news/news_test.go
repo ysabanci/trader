@@ -133,7 +133,7 @@ func TestParseReadsRSSAndAtom(t *testing.T) {
 	  <description>&lt;p&gt;Komite &lt;b&gt;politika&lt;/b&gt; faizini değiştirmedi.&lt;/p&gt;</description>
 	</item></channel></rss>`
 
-	items, err := parse([]byte(rss), "Test")
+	items, err := parse([]byte(rss), "Test", "https://example.com/rss")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -177,7 +177,7 @@ func TestParseTelegramReadsChannelPreview(t *testing.T) {
 </div>
 </div></div></div>`
 
-	items, err := parseTelegram([]byte(page), "Test Kanalı")
+	items, err := parseTelegram([]byte(page), "Test Kanalı", "https://t.me/s/test")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -259,5 +259,29 @@ func TestDetectSymbolsDoesNotCollideOnCommonFinanceWords(t *testing.T) {
 		if got := detectSymbols(h); len(got) != 0 {
 			t.Fatalf("%q yanlışlıkla eşleşti: %v", h, got)
 		}
+	}
+}
+
+// Two feeds given the same name must still produce different ids for items with
+// the same key; the name is whatever an account typed.
+func TestIDFollowsTheFeedAddressNotItsName(t *testing.T) {
+	const rss = `<rss><channel><item><title>Başlık</title><guid>g-1</guid><link>https://x.example/1</link></item></channel></rss>`
+	real, err := parse([]byte(rss), "Reuters", "https://real.example/rss")
+	if err != nil || len(real) != 1 {
+		t.Fatalf("%v %+v", err, real)
+	}
+	fake, err := parse([]byte(rss), "Reuters", "https://fake.example/rss")
+	if err != nil || len(fake) != 1 {
+		t.Fatalf("%v %+v", err, fake)
+	}
+	if real[0].ID == fake[0].ID {
+		t.Fatal("aynı adlı iki farklı feed aynı kimliği üretti")
+	}
+	if real[0].Feed != "https://real.example/rss" {
+		t.Fatalf("feed adresi taşınmadı: %q", real[0].Feed)
+	}
+	renamed, _ := parse([]byte(rss), "Başka ad", "https://real.example/rss")
+	if renamed[0].ID != real[0].ID {
+		t.Fatal("kaynağın adını değiştirmek kimliği değiştirmemeli")
 	}
 }

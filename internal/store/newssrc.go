@@ -176,9 +176,11 @@ func (s *Store) SetNewsSourceEnabled(owner, name string, on bool) error {
 // distinct address. The collector works from this: a feed two accounts follow
 // is downloaded once and its headlines serve both.
 func (s *Store) AllEnabledNewsSources() ([]NewsSource, error) {
+	// One row per address and format: the name only labels the download in the
+	// log, since every account reads the headlines under its own name for it.
 	rows, err := s.db.Query(
-		`SELECT name, url, category, tier, kind FROM news_sources
-		 WHERE enabled=1 GROUP BY name, url ORDER BY name`)
+		`SELECT MIN(name), url, MIN(category), MIN(tier), kind FROM news_sources
+		 WHERE enabled=1 GROUP BY url, kind ORDER BY MIN(name)`)
 	if err != nil {
 		return nil, err
 	}

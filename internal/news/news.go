@@ -265,9 +265,9 @@ func (c *Collector) fetch(ctx context.Context, s Source) ([]store.NewsItem, erro
 		return nil, err
 	}
 	if s.Kind == KindTelegram {
-		return parseTelegram(body, s.Name)
+		return parseTelegram(body, s.Name, s.URL)
 	}
-	return parse(body, s.Name)
+	return parse(body, s.Name, s.URL)
 }
 
 /* ── feed parsing ───────────────────────────────────────────────────────── */
@@ -305,7 +305,7 @@ type link struct {
 // URL prefers RSS's element text and falls back to Atom's href.
 func (l link) URL() string { return firstNonEmpty(l.Text, l.Href) }
 
-func parse(body []byte, source string) ([]store.NewsItem, error) {
+func parse(body []byte, source, feedURL string) ([]store.NewsItem, error) {
 	var f feed
 	dec := xml.NewDecoder(strings.NewReader(string(body)))
 	dec.Strict = false
@@ -332,8 +332,9 @@ func parse(body []byte, source string) ([]store.NewsItem, error) {
 		}
 		summary := clean(firstNonEmpty(r.Description, r.Summary, r.Content))
 		out = append(out, store.NewsItem{
-			ID:        id(source, key),
+			ID:        id(feedURL, key),
 			Source:    source,
+			Feed:      feedURL,
 			Title:     title,
 			URL:       WebURL(url),
 			Summary:   truncate(summary, 400),
@@ -357,7 +358,7 @@ var (
 	tgMetaRe = regexp.MustCompile(`(?s)tgme_widget_message_date"\s+href="([^"]+)"><time datetime="([^"]+)"`)
 )
 
-func parseTelegram(body []byte, source string) ([]store.NewsItem, error) {
+func parseTelegram(body []byte, source, feedURL string) ([]store.NewsItem, error) {
 	chunks := strings.Split(string(body), "tgme_widget_message_wrap")
 	out := make([]store.NewsItem, 0, len(chunks))
 	for _, chunk := range chunks {
@@ -376,8 +377,9 @@ func parseTelegram(body []byte, source string) ([]store.NewsItem, error) {
 			published = time.Now().UTC()
 		}
 		out = append(out, store.NewsItem{
-			ID:        id(source, url),
+			ID:        id(feedURL, url),
 			Source:    source,
+			Feed:      feedURL,
 			Title:     truncate(text, 120),
 			URL:       WebURL(url),
 			Summary:   truncate(text, 400),
@@ -389,8 +391,12 @@ func parseTelegram(body []byte, source string) ([]store.NewsItem, error) {
 	return out, nil
 }
 
-func id(source, key string) string {
-	sum := sha1.Sum([]byte(source + "\x00" + key))
+// id derives a headline's key from the feed's address and the item's own key.
+// The address, not the source's name: a name is whatever an account typed, so
+// a feed named after another one would otherwise produce its ids and overwrite
+// its headlines.
+func id(feedURL, key string) string {
+	sum := sha1.Sum([]byte(feedURL + "\x00" + key))
 	return hex.EncodeToString(sum[:12])
 }
 

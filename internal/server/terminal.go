@@ -343,6 +343,7 @@ func (s *Server) resubscribe() {
 func (s *Server) newsList(w http.ResponseWriter, r *http.Request) {
 	q := r.URL.Query()
 	query := store.NewsQuery{
+		Owner:         owner(r),
 		Symbol:        strings.TrimSpace(q.Get("symbol")),
 		Search:        strings.TrimSpace(q.Get("q")),
 		OnlyFavorites: q.Get("favorites") == "1",
@@ -377,7 +378,7 @@ func (s *Server) newsList(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) newsSources(w http.ResponseWriter, r *http.Request) {
-	counts, err := s.store.NewsSources()
+	counts, err := s.store.NewsCounts()
 	if err != nil {
 		writeErr(w, http.StatusInternalServerError, err)
 		return
@@ -387,15 +388,15 @@ func (s *Server) newsSources(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, http.StatusInternalServerError, err)
 		return
 	}
-	// The count comes from the shared headline table, so it is how many stories
-	// that feed has produced for everyone — not a per-account figure.
+	// The count comes from the shared headline table, keyed by the feed's
+	// address: how many stories that feed holds, whoever else follows it.
 	type row struct {
 		store.NewsSource
 		Count int `json:"count"`
 	}
 	rows := make([]row, 0, len(configured))
 	for _, src := range configured {
-		rows = append(rows, row{NewsSource: src, Count: counts[src.Name]})
+		rows = append(rows, row{NewsSource: src, Count: counts[src.URL]})
 	}
 	writeJSON(w, http.StatusOK, rows)
 }
@@ -476,7 +477,7 @@ func (s *Server) newsFavorite(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, http.StatusBadRequest, err)
 		return
 	}
-	if err := s.store.SetNewsFavorite(req.ID, req.Favorite); err != nil {
+	if err := s.store.SetNewsFavorite(owner(r), req.ID, req.Favorite); err != nil {
 		writeErr(w, http.StatusNotFound, err)
 		return
 	}
@@ -501,6 +502,7 @@ func (s *Server) newsTrending(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	items, err := s.store.News(store.NewsQuery{
+		Owner: owner(r),
 		Since: time.Now().UTC().AddDate(0, 0, -days),
 		Limit: 1000,
 	})

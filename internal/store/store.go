@@ -117,6 +117,8 @@ func migrate(db *sql.DB) error {
 		{"journal_trades", "owner", "TEXT NOT NULL DEFAULT ''"},
 		{"snapshots", "owner", "TEXT NOT NULL DEFAULT ''"},
 		{"trades", "owner", "TEXT NOT NULL DEFAULT ''"},
+		// The address a headline came from, which decides who sees it.
+		{"news", "feed", "TEXT NOT NULL DEFAULT ''"},
 	} {
 		has, err := hasColumn(db, m.table, m.column)
 		if err != nil {
@@ -157,6 +159,35 @@ var onceMigrations = []struct {
 		name: "yahoo-intraday-holes",
 		stmts: []string{
 			`DELETE FROM candle_ranges WHERE provider='yahoo' AND interval IN ('1m','5m','15m','30m','1h')`,
+		},
+	},
+	{
+		// Headlines used to be visible to everyone and filed under the source's
+		// name, which every account picks for itself. They are now filed under
+		// the feed's address and shown only to accounts that follow it.
+		//
+		// A stored headline does not record its address, only the name, so it is
+		// recovered from the sources: where a name points to exactly one address
+		// across all accounts, that address is the feed. Where it points to more
+		// than one, nothing says which feed a row came from, and it stays unfiled —
+		// hidden from everyone, and unless starred gone at the next prune. Every
+		// headline still
+		// published is fetched again within minutes, under its address.
+		//
+		// Stars were one flag for everybody. Each account that exists keeps every
+		// star it could see before, so nobody loses one, and can drop the ones
+		// that were not theirs.
+		name: "news-per-owner",
+		stmts: []string{
+			`CREATE INDEX IF NOT EXISTS news_feed_url ON news (feed, url)`,
+			`UPDATE news SET feed = (SELECT MIN(url) FROM news_sources ns WHERE ns.name = news.source)
+			 WHERE feed = ''
+			   AND (SELECT COUNT(DISTINCT url) FROM news_sources ns WHERE ns.name = news.source) = 1`,
+			`INSERT OR IGNORE INTO news_favorites (owner, news_id, created)
+			 SELECT o.owner, n.id, CAST(strftime('%s','now') AS INTEGER) * 1000
+			 FROM news n,
+			      (SELECT owner FROM news_sources UNION SELECT 'user:' || id FROM users) o
+			 WHERE n.favorite = 1`,
 		},
 	},
 }

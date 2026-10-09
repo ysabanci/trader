@@ -495,7 +495,7 @@ func (s *Store) PruneAuthEvents(now time.Time, keep time.Duration) (int64, error
 // personalTables are every table filed by owner: the ones ClaimUnowned covers
 // plus the news-source tables, which are keyed on owner rather than merely
 // carrying it.
-var personalTables = append(append([]string{}, ownedTables...), "news_sources", "news_seeded")
+var personalTables = append(append([]string{}, ownedTables...), "news_sources", "news_seeded", "news_favorites")
 
 // ReassignOwner moves every personal row from one owner key to another, all or
 // nothing. It is how the data kept under "local" before accounts existed
