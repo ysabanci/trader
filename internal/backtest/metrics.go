@@ -46,29 +46,42 @@ type Metrics struct {
 	WorstTradePct  Num       `json:"worstTradePct"`
 	AvgBarsInTrade Num       `json:"avgBarsInTrade"`
 	FeesPaid       Num       `json:"feesPaid"`
+	// The R figures cover trades taken behind a stop; RTrades says how many.
+	// AvgR is the expectancy: what one unit of risk returned on average.
+	RTrades     int `json:"rTrades"`
+	TotalR      Num `json:"totalR"`
+	AvgR        Num `json:"avgR"`
+	StopExits   int `json:"stopExits"`
+	TargetExits int `json:"targetExits"`
 }
 
-func computeMetrics(r *Result, cfg Config) Metrics {
-	m := Metrics{Bars: len(r.Equity), Trades: len(r.Trades)}
-	if len(r.Equity) == 0 {
+// computeMetrics scores one stretch of the equity curve. startCash is the
+// equity the stretch began with and startBH the buy-and-hold value at that
+// moment, so a held-out test period is measured from where it started rather
+// than from the original deposit.
+func computeMetrics(eq []EquityPoint, trades []Trade, startCash, startBH float64, iv market.Interval) Metrics {
+	m := Metrics{Bars: len(eq), Trades: len(trades)}
+	if len(eq) == 0 || startCash <= 0 {
 		return m
 	}
-	first, last := r.Equity[0], r.Equity[len(r.Equity)-1]
+	first, last := eq[0], eq[len(eq)-1]
 	m.StartTime, m.EndTime = first.Time, last.Time
 	m.FinalEquity = Num(last.Equity)
-	m.TotalReturnPct = Num((last.Equity/cfg.InitialCash - 1) * 100)
-	m.BuyHoldPct = Num((last.BuyHold/cfg.InitialCash - 1) * 100)
+	m.TotalReturnPct = Num((last.Equity/startCash - 1) * 100)
+	if startBH > 0 {
+		m.BuyHoldPct = Num((last.BuyHold/startBH - 1) * 100)
+	}
 
 	// Bar-to-bar returns drive the risk metrics.
-	rets := make([]float64, 0, len(r.Equity))
-	prev := cfg.InitialCash
+	rets := make([]float64, 0, len(eq))
+	prev := startCash
 	// The high-water mark starts at the deposit, not at the first bar's equity.
 	// Seeded from zero, a strategy that lost on its very first fill and then rose
 	// without ever revisiting that low reported no drawdown at all: the loss was
 	// measured against a peak the account only reached after taking it.
-	peak, maxDD := cfg.InitialCash, 0.0
+	peak, maxDD := startCash, 0.0
 	var held int
-	for _, p := range r.Equity {
+	for _, p := range eq {
 		if prev > 0 {
 			rets = append(rets, p.Equity/prev-1)
 		}
@@ -82,9 +95,9 @@ func computeMetrics(r *Result, cfg Config) Metrics {
 		}
 	}
 	m.MaxDrawdownPct = Num(maxDD * 100)
-	m.ExposurePct = Num(float64(held) / float64(len(r.Equity)) * 100)
+	m.ExposurePct = Num(float64(held) / float64(len(eq)) * 100)
 
-	bpy := barsPerYear(r.Equity, cfg.Interval)
+	bpy := barsPerYear(eq, iv)
 	mean, sd := meanStdev(rets)
 	m.VolatilityPct = Num(sd * math.Sqrt(bpy) * 100)
 	if sd > 0 {
@@ -97,12 +110,22 @@ func computeMetrics(r *Result, cfg Config) Metrics {
 	// Annualize over elapsed wall-clock time rather than bar count, so gaps in
 	// the data (weekends, market holidays) do not inflate the growth rate.
 	if years := m.EndTime.Sub(m.StartTime).Hours() / (365 * 24); years > 0 && last.Equity > 0 {
-		m.CAGRPct = Num((math.Pow(last.Equity/cfg.InitialCash, 1/years) - 1) * 100)
+		m.CAGRPct = Num((math.Pow(last.Equity/startCash, 1/years) - 1) * 100)
 	}
 
 	var wins, grossWin, grossLoss, barsSum float64
 	best, worst := math.Inf(-1), math.Inf(1)
-	for _, t := range r.Trades {
+	for _, t := range trades {
+		switch t.Exit {
+		case ExitStop:
+			m.StopExits++
+		case ExitTarget:
+			m.TargetExits++
+		}
+		if t.Risk > 0 {
+			m.RTrades++
+			m.TotalR += Num(t.R)
+		}
 		if t.PnL > 0 {
 			wins++
 			grossWin += t.PnL
@@ -113,7 +136,10 @@ func computeMetrics(r *Result, cfg Config) Metrics {
 		best = math.Max(best, t.ReturnPct)
 		worst = math.Min(worst, t.ReturnPct)
 	}
-	if n := float64(len(r.Trades)); n > 0 {
+	if m.RTrades > 0 {
+		m.AvgR = m.TotalR / Num(m.RTrades)
+	}
+	if n := float64(len(trades)); n > 0 {
 		m.WinRatePct = Num(wins / n * 100)
 		m.AvgBarsInTrade = Num(barsSum / n)
 		m.BestTradePct, m.WorstTradePct = Num(best), Num(worst)
@@ -131,8 +157,32 @@ func computeMetrics(r *Result, cfg Config) Metrics {
 		m.ProfitFactor = Num(math.Inf(1)) // every trade won; serialized as null
 	}
 
-	m.FeesPaid = Num(r.feesPaid())
+	m.FeesPaid = Num(feesPaid(trades))
 	return m
+}
+
+// split scores the development and test periods apart. The test period is the
+// last TestPct of the bars; each period starts from the equity and buy-and-hold
+// value the curve had when it began, and a trade counts where it was entered.
+func split(eq []EquityPoint, trades []Trade, cfg Config) *Split {
+	k := int(math.Round(float64(len(eq)) * (1 - cfg.TestPct/100)))
+	if k < 1 || k >= len(eq) {
+		return nil
+	}
+	at := eq[k].Time
+	var dev, test []Trade
+	for _, t := range trades {
+		if t.EntryTime.Before(at) {
+			dev = append(dev, t)
+		} else {
+			test = append(test, t)
+		}
+	}
+	return &Split{
+		Time: at,
+		Dev:  computeMetrics(eq[:k], dev, cfg.InitialCash, cfg.InitialCash, cfg.Interval),
+		Test: computeMetrics(eq[k:], test, eq[k-1].Equity, eq[k-1].BuyHold, cfg.Interval),
+	}
 }
 
 // barsPerYear measures how densely the series actually trades instead of
@@ -160,9 +210,9 @@ func barsPerYear(eq []EquityPoint, iv market.Interval) float64 {
 
 // feesPaid re-derives total commission from the gap between gross trade results
 // and the net P&L recorded on each round trip.
-func (r *Result) feesPaid() float64 {
+func feesPaid(trades []Trade) float64 {
 	var total float64
-	for _, t := range r.Trades {
+	for _, t := range trades {
 		gross := (t.ExitPrice - t.EntryPrice) * t.Qty
 		if t.Side == "short" {
 			gross = -gross

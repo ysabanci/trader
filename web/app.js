@@ -544,6 +544,11 @@ $("#bt-form").addEventListener("submit", guard(async (ev) => {
       feeBps: Number($("#bt-fee").value) || 0,
       slippageBps: Number($("#bt-slip").value) || 0,
       allowShort: $("#bt-short").checked,
+      stopAtr: Number($("#bt-stop").value) || 0,
+      takeProfitR: Number($("#bt-tp").value) || 0,
+      riskPct: Number($("#bt-risk").value) || 0,
+      maxLeverage: Number($("#bt-lev").value) || 0,
+      testPct: Number($("#bt-test").value) || 0,
       propProfileId: Number($("#bt-prop").value) || 0,
     });
     renderBacktest(res);
@@ -570,7 +575,9 @@ function renderBacktest(res) {
   $("#bt-metrics").hidden = false;
   $("#bt-trades-panel").hidden = false;
   const pf = m.profitFactor == null ? (m.trades > 0 ? "∞" : "—") : money(m.profitFactor);
-  $("#bt-metrics").replaceChildren(
+  // replaceChildren would print a null as the text "null"; the optional cards
+  // are dropped before it sees them.
+  $("#bt-metrics").replaceChildren(...[
     stat("Toplam getiri", pct(m.totalReturnPct), `al-tut ${pct(m.buyHoldPct)}`, signClass(m.totalReturnPct)),
     stat("Son sermaye", money(m.finalEquity), `başlangıç ${money(res.config.initialCash)}`),
     stat("Yıllık (CAGR)", pct(m.cagrPct), null, signClass(m.cagrPct)),
@@ -579,7 +586,13 @@ function renderBacktest(res) {
     stat("İşlem", num0(m.trades), `kazanan %${num1(m.winRatePct)}`),
     stat("Kâr faktörü", pf, `ort. kazanç ${money(m.avgWin)} / kayıp ${money(m.avgLoss)}`),
     stat("Ödenen komisyon", money(m.feesPaid), `%${num1(m.exposurePct)} süre piyasada`),
-  );
+    m.rTrades > 0
+      ? stat("Beklenti", `${money(m.avgR)}R`,
+        `toplam ${num1(m.totalR)}R · stop ${num0(m.stopExits)} / hedef ${num0(m.targetExits)}`,
+        signClass(m.avgR))
+      : null,
+    ...splitStats(res.split),
+  ].filter(Boolean));
 
   $("#bt-trade-count").textContent = `${res.trades.length} tur işlem`;
   const host = $("#bt-trades");
@@ -587,7 +600,9 @@ function renderBacktest(res) {
     host.replaceChildren(el("p", { class: "empty", text: "Strateji hiç işlem açmadı." }));
     return;
   }
-  const cols = ["Yön", "Giriş", "Çıkış", "Giriş fiyatı", "Çıkış fiyatı", "K/Z", "Getiri", "Bar"];
+  const withR = res.trades.some((t) => t.risk > 0);
+  const cols = ["Yön", "Giriş", "Çıkış", "Giriş fiyatı", "Çıkış fiyatı", "Neden", "K/Z", "Getiri",
+    ...(withR ? ["R"] : []), "Bar"];
   host.replaceChildren(el("table", {}, [
     el("thead", {}, el("tr", {}, cols.map((c) => el("th", { text: c })))),
     el("tbody", {}, res.trades.map((t) => el("tr", {}, [
@@ -596,11 +611,33 @@ function renderBacktest(res) {
       el("td", { text: stamp(t.exitTime) }),
       el("td", { text: price(t.entryPrice) }),
       el("td", { text: price(t.exitPrice) }),
+      el("td", { text: EXIT_LABELS[t.exit] || t.exit || "—" }),
       el("td", { class: signClass(t.pnl), text: money(t.pnl) }),
       el("td", { class: signClass(t.returnPct), text: pct(t.returnPct) }),
+      withR ? el("td", { class: signClass(t.r), text: t.risk > 0 ? `${money(t.r)}R` : "—" }) : null,
       el("td", { text: num0(t.bars) }),
     ]))),
   ]));
+}
+
+const EXIT_LABELS = {
+  signal: "Sinyal", stop: "Stop", target: "Hedef", end: "Açık (son bar)", bust: "Hesap battı",
+};
+
+// splitStats sets the held-out test period beside the development period. The
+// test card carries the verdict that matters: a result that only holds on the
+// bars it was tuned on is a fit to the past, not an edge.
+function splitStats(split) {
+  if (!split) return [];
+  const card = (label, m) => stat(label, pct(m.totalReturnPct),
+    [`Sharpe ${money(m.sharpe)}`, `${num0(m.trades)} işlem`,
+      m.rTrades > 0 ? `${money(m.avgR)}R ort.` : null,
+      `düşüş -${money(m.maxDrawdownPct)}%`].filter(Boolean).join(" · "),
+    signClass(m.totalReturnPct));
+  return [
+    card("Geliştirme dönemi", split.dev),
+    card(`Sınav dönemi (${stamp(split.time)} sonrası)`, split.test),
+  ];
 }
 
 /* ── boot ───────────────────────────────────────────────────────────── */

@@ -123,6 +123,32 @@ func Lowest(xs []float64, period int) []float64 {
 	return out
 }
 
+// ATR returns Wilder's average true range. The first value, at index period,
+// is the plain mean of the first period true ranges; every later one is
+// smoothed with k = 1/period, the same scheme RSI uses. Bar 0 has no previous
+// close, so its true range is not defined and the series starts after it.
+func ATR(high, low, close []float64, period int) []float64 {
+	n := len(close)
+	out := fill(n)
+	if period <= 0 || len(high) != n || len(low) != n || n <= period {
+		return out
+	}
+	tr := func(i int) float64 {
+		return max(high[i]-low[i], math.Abs(high[i]-close[i-1]), math.Abs(low[i]-close[i-1]))
+	}
+	var sum float64
+	for i := 1; i <= period; i++ {
+		sum += tr(i)
+	}
+	atr := sum / float64(period)
+	out[period] = atr
+	for i := period + 1; i < n; i++ {
+		atr = (atr*float64(period-1) + tr(i)) / float64(period)
+		out[i] = atr
+	}
+	return out
+}
+
 // Stdev returns the rolling population standard deviation over period bars.
 func Stdev(xs []float64, period int) []float64 {
 	out := fill(len(xs))

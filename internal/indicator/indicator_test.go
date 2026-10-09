@@ -95,6 +95,22 @@ func TestStdev(t *testing.T) {
 	approx(t, got[7], 2, 1e-9, "population stdev")
 }
 
+func TestATRUsesTrueRangeAndWilderSmoothing(t *testing.T) {
+	// Bar 2 gaps up: its own range is 1, but measured from the previous close
+	// it moved 5, which is what the true range counts.
+	high := []float64{11, 11, 16, 16}
+	low := []float64{9, 9, 15, 14}
+	close := []float64{10, 10, 15.5, 15}
+	got := ATR(high, low, close, 2)
+	if !math.IsNaN(got[0]) || !math.IsNaN(got[1]) {
+		t.Fatalf("ısınma barları tanımsız olmalı: %v", got)
+	}
+	// TR1 = 2, TR2 = max(1, 6, 5) = 6 → first ATR = 4.
+	approx(t, got[2], 4, 1e-12, "ilk ATR")
+	// TR3 = max(2, 0.5, 1.5) = 2 → (4·1 + 2)/2 = 3.
+	approx(t, got[3], 3, 1e-12, "Wilder yumuşatması")
+}
+
 // A lookback of zero or less has no previous bars to read. It used to index
 // before the start of the slice and panic.
 func TestRollingExtremesWithoutALookbackAreUndefined(t *testing.T) {

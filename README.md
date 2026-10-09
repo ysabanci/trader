@@ -129,7 +129,33 @@ olarak çıkar.
 
 Metrikler: toplam getiri, al-tut karşılaştırması, CAGR, maksimum düşüş, Sharpe,
 Sortino, yıllık oynaklık, piyasada kalma oranı, kazanma oranı, kâr faktörü,
-en iyi/en kötü işlem, ödenen komisyon.
+en iyi/en kötü işlem, ödenen komisyon; stop'lu işlemlerde R beklentisi ve
+stop/hedef çıkış sayıları.
+
+### Risk ve çıkışlar (isteğe bağlı)
+
+Hepsi sıfırken simülasyon yukarıdaki gibidir: tüm sermaye sinyal yönünde,
+çıkış yalnız sinyal değişince. Bu kip bir sinyalin avantajı olup olmadığını
+sorar. Aşağıdakiler bir prop hesabının sorusunu sorar: işlem başına sabit bir
+pay riske eden, stop'lu bir hesaba bu sinyal ne yapar?
+
+| Alan | Ne yapar |
+|---|---|
+| `stopAtr` | Girişten bu kadar ATR uzağa stop. ATR sinyal barının kapanışındaki değerdir; ısınma bitmeden giriş yapılmaz |
+| `atrPeriod` | ATR periyodu (Wilder), varsayılan 14 |
+| `takeProfitR` | Stop mesafesinin bu katında hedef |
+| `riskPct` | Stop çalışırsa equity'nin bu yüzdesi kaybedilecek şekilde boyut; stop ister |
+| `maxLeverage` | Risk boyutlamasında pozisyon / equity üst sınırı (varsayılan 30) |
+| `testPct` | Son bu yüzde bar sınav dönemi olarak ayrı raporlanır (`split.dev`, `split.test`) |
+
+- Stop ve hedef giriş barından itibaren barın aralığına karşı denetlenir.
+  Aynı bar ikisine de değerse **stop** sayılır (bar içi sıra bilinemez; kötümser okuma).
+- Seviyenin ötesinden açılan bar **açılıştan** dolar: boşluk seviyenin değil, hesabın kaybıdır.
+- Stop ya da hedeften sonra aynı sinyal yeniden girmez; strateji fikrini değiştirene kadar beklenir.
+- Bir short bar içinde hesabı aşan zarar ederse hesap o barın kapanışında
+  sıfırda kapanır; eğri sıfırın altına inmez.
+- Sınav dönemi kendi başladığı equity'den ölçülür. Parametreler yalnız geçmişe
+  uyuyorsa fark orada görünür.
 
 ## Portföy
 

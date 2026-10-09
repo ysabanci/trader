@@ -355,6 +355,13 @@ type backtestRequest struct {
 	FeeBps      float64         `json:"feeBps"`
 	SlippageBps float64         `json:"slippageBps"`
 	AllowShort  bool            `json:"allowShort"`
+	// Risk and exits; all optional. See backtest.Config.
+	StopATR     float64 `json:"stopAtr"`
+	ATRPeriod   int     `json:"atrPeriod"`
+	TakeProfitR float64 `json:"takeProfitR"`
+	RiskPct     float64 `json:"riskPct"`
+	MaxLeverage float64 `json:"maxLeverage"`
+	TestPct     float64 `json:"testPct"`
 	// PropProfileID asks for the simulation to be judged against a stored firm
 	// rule set as well as scored on its own terms. A strategy can be profitable
 	// and still have closed the account on the way.
@@ -411,6 +418,12 @@ func (s *Server) backtest(w http.ResponseWriter, r *http.Request) {
 		FeeBps:      req.FeeBps,
 		SlippageBps: req.SlippageBps,
 		AllowShort:  req.AllowShort,
+		StopATR:     req.StopATR,
+		ATRPeriod:   req.ATRPeriod,
+		TakeProfitR: req.TakeProfitR,
+		RiskPct:     req.RiskPct,
+		MaxLeverage: req.MaxLeverage,
+		TestPct:     req.TestPct,
 	})
 	if err != nil {
 		writeErr(w, http.StatusBadRequest, err)
