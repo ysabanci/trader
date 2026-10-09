@@ -161,6 +161,49 @@ func TestRejectsTooFewCandles(t *testing.T) {
 	}
 }
 
+// A parameter outside its declared range used to reach the indicators as is: a
+// negative Donchian lookback panicked on a negative index, and a huge one cost
+// minutes of CPU. Both are refused now, with the range in the message.
+func TestRejectsParamsOutsideTheirRange(t *testing.T) {
+	cs := series(100, 101, 102, 103, 104, 105)
+	for _, c := range []struct {
+		strategy string
+		params   Params
+	}{
+		{"donchian_breakout", Params{"entry": -5, "exit": 10}},
+		{"donchian_breakout", Params{"entry": 20, "exit": 0}},
+		{"sma_cross", Params{"fast": 20, "slow": 1e9}},
+		{"rsi_reversion", Params{"period": 14, "oversold": 30, "overbought": 120}},
+		{"bollinger_reversion", Params{"period": 20, "k": math.Inf(1)}},
+	} {
+		cfg := baseCfg(c.strategy)
+		cfg.Params = c.params
+		if _, err := Run(cs, cfg); err == nil {
+			t.Errorf("%s %v kabul edildi", c.strategy, c.params)
+		}
+	}
+}
+
+func TestAcceptsParamsAtTheEdgesOfTheirRange(t *testing.T) {
+	cs := series(100, 101, 102, 103, 104, 105)
+	for _, s := range Strategies() {
+		for _, pick := range []func(ParamSpec) float64{
+			func(p ParamSpec) float64 { return p.Min },
+			func(p ParamSpec) float64 { return p.Max },
+		} {
+			params := Params{}
+			for _, spec := range s.Params {
+				params[spec.Name] = pick(spec)
+			}
+			cfg := baseCfg(s.Key)
+			cfg.Params = params
+			if _, err := Run(cs, cfg); err != nil {
+				t.Errorf("%s %v reddedildi: %v", s.Key, params, err)
+			}
+		}
+	}
+}
+
 func TestRejectsUnknownStrategy(t *testing.T) {
 	if _, err := Run(series(100, 110), baseCfg("does_not_exist")); err == nil {
 		t.Fatal("want an error for an unknown strategy")

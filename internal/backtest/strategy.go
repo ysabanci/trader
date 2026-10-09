@@ -48,6 +48,27 @@ type Strategy struct {
 	Signals func(cs []market.Candle, p Params) []float64 `json:"-"`
 }
 
+// Check rejects a parameter outside the range its spec declares.
+//
+// The ranges were only ever enforced by the panel's form, and the API accepted
+// anything: a negative lookback indexed before the start of the series and
+// panicked, and an enormous one turned the O(bars × period) rolling windows
+// into minutes of CPU per request. A value left out is fine — Get falls back to
+// the default — but one that is sent has to be finite and inside its range.
+func (s Strategy) Check(p Params) error {
+	for _, spec := range s.Params {
+		v, ok := p[spec.Name]
+		if !ok {
+			continue
+		}
+		if math.IsNaN(v) || math.IsInf(v, 0) || v < spec.Min || v > spec.Max {
+			return fmt.Errorf("%s (%s) %g ile %g arasında olmalı, %g verildi",
+				spec.Label, spec.Name, spec.Min, spec.Max, v)
+		}
+	}
+	return nil
+}
+
 // Defaults returns the strategy's default parameter set.
 func (s Strategy) Defaults() Params {
 	p := Params{}

@@ -97,6 +97,9 @@ func Run(cs []market.Candle, cfg Config) (*Result, error) {
 	if cfg.Params == nil {
 		cfg.Params = strat.Defaults()
 	}
+	if err := strat.Check(cfg.Params); err != nil {
+		return nil, err
+	}
 
 	signals := strat.Signals(cs, cfg.Params)
 	if len(signals) != len(cs) {

@@ -93,6 +93,9 @@ func rsiFrom(gain, loss float64) float64 {
 // current one, so a breakout test never compares a bar against itself.
 func Highest(xs []float64, period int) []float64 {
 	out := fill(len(xs))
+	if period <= 0 {
+		return out
+	}
 	for i := period; i < len(xs); i++ {
 		m := xs[i-period]
 		for j := i - period + 1; j < i; j++ {
@@ -107,6 +110,9 @@ func Highest(xs []float64, period int) []float64 {
 // current one.
 func Lowest(xs []float64, period int) []float64 {
 	out := fill(len(xs))
+	if period <= 0 {
+		return out
+	}
 	for i := period; i < len(xs); i++ {
 		m := xs[i-period]
 		for j := i - period + 1; j < i; j++ {

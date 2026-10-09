@@ -95,6 +95,26 @@ func TestStdev(t *testing.T) {
 	approx(t, got[7], 2, 1e-9, "population stdev")
 }
 
+// A lookback of zero or less has no previous bars to read. It used to index
+// before the start of the slice and panic.
+func TestRollingExtremesWithoutALookbackAreUndefined(t *testing.T) {
+	xs := []float64{1, 2, 3, 4}
+	for _, period := range []int{0, -1, -5} {
+		for name, got := range map[string][]float64{
+			"Highest": Highest(xs, period), "Lowest": Lowest(xs, period),
+		} {
+			if len(got) != len(xs) {
+				t.Fatalf("%s(%d): %d değer", name, period, len(got))
+			}
+			for i, v := range got {
+				if !math.IsNaN(v) {
+					t.Fatalf("%s(%d)[%d] = %v, NaN olmalı", name, period, i, v)
+				}
+			}
+		}
+	}
+}
+
 func TestAllReturnFullLengthSlices(t *testing.T) {
 	xs := []float64{1, 2, 3, 4, 5, 6, 7, 8}
 	for name, got := range map[string][]float64{
