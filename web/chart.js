@@ -218,6 +218,24 @@ export function initChart() {
     state.layer.resize();
   });
   ro.observe($("#chart-stage"));
+  // Pixel density changes without any size change — the window moved to a
+  // Retina screen, or the page was zoomed — and the observer above never
+  // hears of it. The drawing canvas then kept its old resolution and every
+  // object turned soft. A media query on the current density fires exactly
+  // then; it is re-armed for the new density each time.
+  // The query object is kept: a MediaQueryList nothing refers to can be
+  // garbage collected, and its listener with it — it worked once and then,
+  // on the way back to the first screen, never again.
+  const watchDensity = () => {
+    try {
+      state.densityQuery = matchMedia(`(resolution: ${devicePixelRatio}dppx)`);
+      state.densityQuery.addEventListener("change", () => {
+        state.layer.resize();
+        watchDensity();
+      }, { once: true });
+    } catch { /* no matchMedia: the size observer still covers resizes */ }
+  };
+  watchDensity();
   // Size it now as well: the observer's first callback is asynchronous, and
   // anything drawn before it would land on a canvas that still has no size.
   state.layer.resize();
@@ -471,17 +489,21 @@ function applySeriesData() {
   } else {
     state.main.setData(src);
   }
-  state.volume.setData(bars.map((b) => ({
+  // Forex from the public feeds carries no volume at all. Drawing it anyway
+  // left an empty panel with its averages as a flat line along the bottom —
+  // furniture that says nothing — so an instrument without volume has none.
+  state.hasVolume = bars.some((b) => b.volume > 0);
+  state.volume.setData(state.hasVolume ? bars.map((b) => ({
     time: b.time,
     value: b.volume,
     color: (b.close >= b.open ? c.up : c.down) + "40",
-  })));
+  })) : []);
   const vols = bars.map((b) => b.volume || 0);
   for (const m of state.volMA || []) {
     const avg = sma(vols, m.period);
-    m.series.setData(bars
+    m.series.setData(state.hasVolume ? bars
       .map((b, i) => ({ time: b.time, value: avg[i] }))
-      .filter((p) => isFinite(p.value)));
+      .filter((p) => isFinite(p.value)) : []);
   }
   if (state.layer) state.layer.setData(bars, TF_SECONDS[state.interval] || 60);
   updateFlatWarning();
@@ -535,8 +557,12 @@ function onBar(bar) {
     state.main.update(b);
   }
   const c = seriesColors();
-  state.volume.update({ time: t, value: b.volume, color: (b.close >= b.open ? c.up : c.down) + "40" });
-  updateVolumeMA();
+  if (!state.hasVolume && b.volume > 0) {
+    applySeriesData(); // volume turned up: the panel comes back with the history
+  } else if (state.hasVolume) {
+    state.volume.update({ time: t, value: b.volume, color: (b.close >= b.open ? c.up : c.down) + "40" });
+    updateVolumeMA();
+  }
   syncBlocks();
   state.layer.syncTimes();
   updateIndicatorsLast();

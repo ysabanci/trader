@@ -373,6 +373,15 @@ export class DrawingLayer {
       this.resize();
       return;
     }
+    // The same for pixel density: a canvas sized for another density draws
+    // in the right place but soft. Browsers announce a density change, but
+    // not always in both directions, so the canvas is also checked here — a
+    // comparison per frame, and a live chart repaints every second or so.
+    const dpr = window.devicePixelRatio || 1;
+    if (this.canvas.width !== Math.max(1, Math.round(this.w * dpr))) {
+      this.resize();
+      return;
+    }
 
     const ctx = this.ctx;
     ctx.clearRect(0, 0, this.w, this.h);
