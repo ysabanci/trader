@@ -162,7 +162,11 @@ export function ago(t) {
 // XAUUSD ticker — but the row a trader reads should say what the instrument is
 // in the industry's own vocabulary, not the data provider's.
 const DISPLAY_NAMES = {
-  "GC=F": "XAUUSD", "SI=F": "XAGUSD", "HG=F": "COPPER",
+  // Gold in real time is Binance's PAXG, a token redeemable for one ounce of
+  // London gold, which trades within a fraction of spot every second. The
+  // COMEX future reaches the public feed ten minutes late and at a premium to
+  // spot, so it keeps a name that says so rather than passing for XAUUSD.
+  "PAXGUSDT": "XAUUSD", "GC=F": "GC·vadeli", "SI=F": "XAGUSD", "HG=F": "COPPER",
   "CL=F": "USOIL", "BZ=F": "UKOIL", "NG=F": "NATGAS",
   "^GSPC": "US500", "^NDX": "NAS100", "^DJI": "US30",
   "^GDAXI": "GER40", "^FTSE": "UK100", "^N225": "JP225",

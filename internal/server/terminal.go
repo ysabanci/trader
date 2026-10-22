@@ -37,7 +37,7 @@ var defaultWatchlist = []string{
 	"binance:BTCUSDT", "binance:ETHUSDT", "binance:SOLUSDT",
 	"yahoo:EURUSD=X", "yahoo:GBPUSD=X", "yahoo:USDJPY=X",
 	"yahoo:AUDUSD=X", "yahoo:USDCAD=X", "yahoo:USDCHF=X", "yahoo:USDTRY=X",
-	"yahoo:GC=F", "yahoo:SI=F", "yahoo:CL=F",
+	"binance:PAXGUSDT", "yahoo:SI=F", "yahoo:CL=F",
 	"yahoo:^GSPC", "yahoo:^NDX",
 }
 
@@ -59,6 +59,10 @@ func (s *Server) seedWatchlist(owner string) {
 				break
 			}
 		}
+		// The collectors only learn of a list when told: without this a new
+		// account opened onto a list whose prices never moved until the
+		// service happened to restart.
+		s.resubscribe()
 	}
 	// News sources come from the same starting point. Seeding is recorded in
 	// the store rather than inferred from row count, so an account that cleared
