@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# Panelin yeni sürümünü A1 sunucusuna kurar.
+# Panelin yeni sürümünü sunucuya kurar (varsayılan: hestia; TRADER_HOST ile
+# değişir). İlk kurulum için önce deploy/kurulum.sh çalıştırılır.
 #
 # Sıra önemli: testler önce koşar, çünkü kırık bir binary'yi kurmaktansa hiç
 # kurmamak yeğdir. Veritabanı yedeği servis DURDUKTAN sonra alınır — SQLite
@@ -7,11 +8,20 @@
 # dosya yarım kalmış bir yedektir.
 set -euo pipefail
 
-HOST="${TRADER_HOST:-a1}"
+HOST="${TRADER_HOST:-hestia}"
 BIN=/usr/local/bin/trader
 BACKUP=/var/backups/trader
 STAMP="$(date +%Y%m%d-%H%M%S)"
-OUT="$(mktemp -d)/trader-arm64"
+
+# Mimari sunucudan okunur: A1 arm64'tü, hestia amd64. Yanlış mimarideki binary
+# kurulumdan sonra "exec format error" ile servisi düşürür, o yüzden tahmin
+# edilmez.
+case "$(ssh "$HOST" uname -m)" in
+  x86_64)  ARCH=amd64 ;;
+  aarch64) ARCH=arm64 ;;
+  *) echo "bilinmeyen sunucu mimarisi"; exit 1 ;;
+esac
+OUT="$(mktemp -d)/trader-$ARCH"
 
 say() { printf '\n\033[1m%s\033[0m\n' "$*"; }
 
@@ -36,8 +46,8 @@ if [ "${SKIP_VULN:-0}" != "1" ]; then
   echo "  açık yok"
 fi
 
-say "2/5  arm64 derleme"
-CGO_ENABLED=0 GOOS=linux GOARCH=arm64 go build -trimpath -ldflags="-s -w" -o "$OUT" ./cmd/trader
+say "2/5  $ARCH derleme ($HOST)"
+CGO_ENABLED=0 GOOS=linux GOARCH=$ARCH go build -trimpath -ldflags="-s -w" -o "$OUT" ./cmd/trader
 ls -la "$OUT"
 
 say "3/5  yükleme"
@@ -54,8 +64,10 @@ ssh "$HOST" "
   sudo systemctl stop trader.service
   sleep 2
   sudo mkdir -p $BACKUP
-  sudo cp -a /var/lib/trader/trader.db $BACKUP/trader.db-$STAMP
-  sudo cp -a $BIN $BACKUP/trader.bin-$STAMP
+  # İlk kurulumda ikisi de henüz yok: servis hiç çalışmadığı için systemd
+  # /var/lib/trader bağlantısını da kurmamıştır.
+  if sudo test -e /var/lib/trader/trader.db; then sudo cp -a /var/lib/trader/trader.db $BACKUP/trader.db-$STAMP; fi
+  if sudo test -e $BIN; then sudo cp -a $BIN $BACKUP/trader.bin-$STAMP; fi
   sudo install -m 0755 -o root -g root /tmp/trader-new $BIN
   rm -f /tmp/trader-new
   sudo systemctl start trader.service
@@ -72,7 +84,12 @@ ssh "$HOST" "
 "
 
 say "5/5  doğrulama"
-sleep 4
+# Sabit bir bekleme yetmiyor: açılışta yarım kalmış WAL birleştirilip göçler
+# koşuyor ve küçük makinede bu ~10 sn sürüyor. Hazır olana kadar beklenir.
+ssh "$HOST" 'for i in $(seq 60); do
+  curl -sf -o /dev/null -H "Host: 127.0.0.1" http://127.0.0.1:8711/api/health && { echo "  servis ${i} sn içinde hazır"; exit 0; }
+  sleep 1
+done; echo "  servis 60 sn içinde açılmadı"; exit 1'
 ssh "$HOST" '
   set -e
   systemctl is-active trader.service
