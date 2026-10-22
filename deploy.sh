@@ -16,7 +16,11 @@ STAMP="$(date +%Y%m%d-%H%M%S)"
 # Mimari sunucudan okunur: A1 arm64'tü, hestia amd64. Yanlış mimarideki binary
 # kurulumdan sonra "exec format error" ile servisi düşürür, o yüzden tahmin
 # edilmez.
-case "$(ssh "$HOST" uname -m)" in
+# Bağlanamamak ayrı söylenir: bazı ağlar dışarıya 22. portu kapatıyor ve bu
+# durumda boş bir cevap "bilinmeyen mimari" gibi yanıltıcı bir hata veriyordu.
+remote_arch="$(ssh -o ConnectTimeout=15 "$HOST" uname -m)" || {
+  echo "sunucuya bağlanılamadı ($HOST) — bu ağ SSH'yi (22) engelliyor olabilir"; exit 1; }
+case "$remote_arch" in
   x86_64)  ARCH=amd64 ;;
   aarch64) ARCH=arm64 ;;
   *) echo "bilinmeyen sunucu mimarisi"; exit 1 ;;
