@@ -35,7 +35,9 @@ LockPersonality=yes
 MemoryDenyWriteExecute=yes
 CapabilityBoundingSet=
 AmbientCapabilities=
-MemoryMax=512M
+# Sunucu 1 GB RAM'i panelle paylaşıyor. Kişisel kullanımda ~100 MB yetiyor
+# (şifre özeti anlık +40 MB); tavan, bir sızıntının paneli boğmasını önler.
+MemoryMax=300M
 
 [Install]
 WantedBy=multi-user.target

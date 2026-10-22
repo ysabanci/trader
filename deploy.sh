@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# Panelin yeni sürümünü A1 sunucusuna kurar.
+# Panelin yeni sürümünü sunucuya kurar (varsayılan: hestia; TRADER_HOST ile
+# değişir). İlk kurulum için önce deploy/kurulum.sh çalıştırılır.
 #
 # Sıra önemli: testler önce koşar, çünkü kırık bir binary'yi kurmaktansa hiç
 # kurmamak yeğdir. Veritabanı yedeği servis DURDUKTAN sonra alınır — SQLite
@@ -7,11 +8,20 @@
 # dosya yarım kalmış bir yedektir.
 set -euo pipefail
 
-HOST="${TRADER_HOST:-a1}"
+HOST="${TRADER_HOST:-hestia}"
 BIN=/usr/local/bin/trader
 BACKUP=/var/backups/trader
 STAMP="$(date +%Y%m%d-%H%M%S)"
-OUT="$(mktemp -d)/trader-arm64"
+
+# Mimari sunucudan okunur: A1 arm64'tü, hestia amd64. Yanlış mimarideki binary
+# kurulumdan sonra "exec format error" ile servisi düşürür, o yüzden tahmin
+# edilmez.
+case "$(ssh "$HOST" uname -m)" in
+  x86_64)  ARCH=amd64 ;;
+  aarch64) ARCH=arm64 ;;
+  *) echo "bilinmeyen sunucu mimarisi"; exit 1 ;;
+esac
+OUT="$(mktemp -d)/trader-$ARCH"
 
 say() { printf '\n\033[1m%s\033[0m\n' "$*"; }
 
@@ -36,8 +46,8 @@ if [ "${SKIP_VULN:-0}" != "1" ]; then
   echo "  açık yok"
 fi
 
-say "2/5  arm64 derleme"
-CGO_ENABLED=0 GOOS=linux GOARCH=arm64 go build -trimpath -ldflags="-s -w" -o "$OUT" ./cmd/trader
+say "2/5  $ARCH derleme ($HOST)"
+CGO_ENABLED=0 GOOS=linux GOARCH=$ARCH go build -trimpath -ldflags="-s -w" -o "$OUT" ./cmd/trader
 ls -la "$OUT"
 
 say "3/5  yükleme"
