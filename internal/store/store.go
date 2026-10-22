@@ -65,7 +65,7 @@ CREATE TABLE IF NOT EXISTS migrations (
 // (candles, candle_ranges) and headlines (news) stay shared: two people
 // following the same instrument should not cause it to be downloaded twice.
 var ownedTables = []string{
-	"watchlist", "drawings", "journal_trades", "prop_profiles", "snapshots", "trades",
+	"watchlist", "drawings", "journal_trades", "prop_profiles", "snapshots", "trades", "alerts",
 }
 
 // Store is the application's SQLite database.
@@ -83,7 +83,7 @@ func Open(path string) (*Store, error) {
 	}
 	// The driver serializes writes anyway; a small pool avoids SQLITE_BUSY churn.
 	db.SetMaxOpenConns(4)
-	if _, err := db.Exec(schema + terminalSchema + propSchema + journalSchema + newsSourceSchema + usersSchema + registrationsSchema); err != nil {
+	if _, err := db.Exec(schema + terminalSchema + propSchema + journalSchema + newsSourceSchema + usersSchema + registrationsSchema + alertsSchema); err != nil {
 		db.Close()
 		return nil, fmt.Errorf("schema: %w", err)
 	}

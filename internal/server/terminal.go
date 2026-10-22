@@ -178,6 +178,11 @@ func (s *Server) live(w http.ResponseWriter, r *http.Request) {
 			if !ok {
 				return
 			}
+			// The hub fans out to every stream; one addressed to an account
+			// goes no further than that account's.
+			if ev.Owner != "" && ev.Owner != owner(r) {
+				continue
+			}
 			if !send(ev) {
 				return
 			}
@@ -334,6 +339,11 @@ func (s *Server) resubscribe() {
 	symbols, err := s.store.AllWatchedSymbols()
 	if err != nil {
 		return
+	}
+	// An armed alert needs its price live even when no list or chart shows
+	// the symbol: an alert on a pair nobody is looking at is the usual case.
+	if extra, err := s.store.AlertSymbols(); err == nil {
+		symbols = append(symbols, extra...)
 	}
 	s.manager.SetWatchlist(symbols)
 }
@@ -562,6 +572,8 @@ func (s *Server) drawingPut(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, http.StatusBadRequest, err)
 		return
 	}
+	// A drawing that carries an alert takes the alert with it when moved.
+	s.syncDrawingAlerts(owner(r), d)
 	writeJSON(w, http.StatusOK, map[string]string{"id": d.ID})
 }
 
@@ -571,6 +583,10 @@ func (s *Server) drawingDelete(w http.ResponseWriter, r *http.Request) {
 		if err := s.store.DeleteDrawing(owner(r), drawingSpace(r), id); err != nil {
 			writeErr(w, http.StatusNotFound, err)
 			return
+		}
+		// An alert on a line that is gone would watch a level nobody can see.
+		if n, _ := s.store.DeleteDrawingAlerts(owner(r), id); n > 0 {
+			s.alertsChanged()
 		}
 		w.WriteHeader(http.StatusNoContent)
 		return
@@ -584,6 +600,9 @@ func (s *Server) drawingDelete(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		writeErr(w, http.StatusInternalServerError, err)
 		return
+	}
+	if gone, _ := s.store.DeleteOrphanAlerts(owner(r)); gone > 0 {
+		s.alertsChanged()
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"deleted": n})
 }

@@ -1,0 +1,368 @@
+// Price alerts on the chart: setting them, listing them, marking them on the
+// chart, and telling the trader when one is met.
+//
+// The server does the watching (internal/alerts): an alert keeps working with
+// this page closed and reaches the phone over Telegram. What happens here is
+// the part that needs a screen.
+
+import { $, el, svg, api, post, patch, del, toast, guard, onLive, placeMenu, price, ticker } from "./core.js";
+import { TOOLS } from "./tools.js";
+
+// Tools an alert can sit on, by the shape of the condition they make.
+const LEVEL_TOOLS = ["horizontal", "horizontalRay", "liquidity", "levelLine", "priceLabel"];
+const LINE_TOOLS = ["trend", "ray", "extended", "infoLine", "arrow"];
+const ZONE_TOOLS = ["rectangle", "fvg", "orderBlock", "breaker"];
+
+export function canAlert(tool) {
+  return LEVEL_TOOLS.includes(tool) || LINE_TOOLS.includes(tool) || ZONE_TOOLS.includes(tool);
+}
+
+const BELL = "M6 10a6 6 0 0112 0c0 5 2 6 2 6H4s2-1 2-6M10 20a2 2 0 004 0";
+const AMBER = "#e0a93b";
+
+const state = {
+  all: [],          // every alert of this account, newest first
+  telegram: false,
+  ctx: null,        // what the chart hands over: symbol, layer, series, redraw
+  scope: "symbol",  // the list shows this symbol's alerts, or all of them
+};
+
+/* ── wiring ─────────────────────────────────────────────────────────── */
+
+// attachAlerts connects the module to the chart. ctx supplies the chart's
+// current symbol, its drawing layer and series, and a redraw.
+export function attachAlerts(ctx) {
+  state.ctx = ctx;
+  onLive("alert", onFired);
+  onLive("alerts", () => refresh());
+  $("#btn-alerts")?.addEventListener("click", (ev) => openAlertList(ev.currentTarget));
+  refresh();
+}
+
+export async function refresh() {
+  try {
+    const res = await api("/api/alerts");
+    state.all = res?.alerts || [];
+    state.telegram = !!res?.telegram;
+  } catch { /* the list stays as it was; the next event retries */ }
+  updateBadge();
+  state.ctx?.redraw();
+  if (!$("#alert-pop")?.hidden) renderList();
+}
+
+function forSymbol(sym) {
+  return state.all.filter((a) => a.symbol === sym);
+}
+
+// alertsSymbolChanged follows the chart to another instrument.
+export function alertsSymbolChanged() {
+  updateBadge();
+  if (!$("#alert-pop")?.hidden) renderList();
+}
+
+function updateBadge() {
+  const btn = $("#btn-alerts");
+  if (!btn) return;
+  const n = forSymbol(state.ctx?.symbol()).filter((a) => a.active).length;
+  btn.classList.toggle("on", n > 0);
+  btn.dataset.count = n ? String(n) : "";
+  btn.title = n ? `${n} alarm kurulu · ⌥A: imleçteki fiyata alarm` : "Alarmlar · ⌥A: imleçteki fiyata alarm";
+}
+
+/* ── firing ─────────────────────────────────────────────────────────── */
+
+function onFired(ev) {
+  const text = ev.text || "";
+  const [head, ...rest] = text.split("\n");
+  toast(ev.test ? "Deneme bildirimi geldi ✓" : [head, rest[0]].filter(Boolean).join(" · "));
+  chime();
+  try {
+    if ("Notification" in window && Notification.permission === "granted") {
+      new Notification(head.replace(/^🔔\s*/, "") || "trader", { body: rest.join("\n"), tag: `alert-${ev.id || "test"}` });
+    }
+  } catch { /* notifications unavailable: the toast and the sound remain */ }
+  if (!ev.test) refresh();
+}
+
+// chime is two soft notes, made on the spot rather than shipped as a file.
+// Browsers keep audio locked until the page has been interacted with; until
+// then this is silent, and the toast alone carries the news.
+let audio = null;
+function chime() {
+  try {
+    audio = audio || new (window.AudioContext || window.webkitAudioContext)();
+    const t = audio.currentTime;
+    for (const [f, at] of [[880, 0], [1320, 0.13]]) {
+      const o = audio.createOscillator(), g = audio.createGain();
+      o.frequency.value = f;
+      o.type = "sine";
+      g.gain.setValueAtTime(0.0001, t + at);
+      g.gain.exponentialRampToValueAtTime(0.12, t + at + 0.02);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + at + 0.35);
+      o.connect(g).connect(audio.destination);
+      o.start(t + at);
+      o.stop(t + at + 0.4);
+    }
+  } catch { /* no audio: fine */ }
+}
+
+// askPermission asks for browser notifications on a click that set an alert —
+// the one moment the question makes sense to whoever is asked.
+function askPermission() {
+  try {
+    if ("Notification" in window && Notification.permission === "default") Notification.requestPermission();
+  } catch { /* unsupported */ }
+}
+
+/* ── describing an alert ────────────────────────────────────────────── */
+
+const COND = { up: "yukarı keserse", down: "aşağı keserse", cross: "keserse", enter: "bölgeye girerse" };
+const MODE = { once: "bir kez", every: "her seferinde" };
+
+function subject(a) {
+  const name = TOOLS[a.tool]?.name;
+  switch (a.kind) {
+    case "price": return `${name || "Fiyat"} ${price(a.price)}`;
+    case "line": return name || "Çizgi";
+    case "zone": {
+      const [p, q] = a.points || [];
+      return `${name || "Bölge"} ${price(Math.min(p.price, q.price))}–${price(Math.max(p.price, q.price))}`;
+    }
+    case "sweep": return "ChartGo süpürme";
+  }
+  return a.kind;
+}
+
+function describe(a) {
+  return a.kind === "sweep" ? "seviye süpürülünce" : (COND[a.cond] || "");
+}
+
+function when(iso) {
+  const d = new Date(iso);
+  const now = new Date();
+  const sameDay = d.toDateString() === now.toDateString();
+  const hm = d.toLocaleTimeString("tr-TR", { hour: "2-digit", minute: "2-digit" });
+  return sameDay ? hm : `${d.toLocaleDateString("tr-TR", { day: "2-digit", month: "2-digit" })} ${hm}`;
+}
+
+/* ── setting an alert ───────────────────────────────────────────────── */
+
+// openAlertDialog sets an alert on a drawing, or on a price when there is no
+// drawing. anchor is anything placeMenu can measure.
+export function openAlertDialog({ symbol, drawing = null, space = "", at = null, anchor }) {
+  const pop = popover();
+  pop.dataset.mode = "dialog";
+  const layer = state.ctx.layer();
+  const tool = drawing?.tool;
+  const isZone = tool && ZONE_TOOLS.includes(tool);
+  const current = Number(state.ctx.lastPrice?.()) || null;
+  let level = at ?? drawing?.points?.[0]?.price ?? current ?? 0;
+
+  const form = {
+    cond: isZone ? "enter" : (tool && LINE_TOOLS.includes(tool)) ? "cross"
+      : current && level ? (level > current ? "up" : "down") : "cross",
+    mode: "once",
+    days: 0,
+    note: "",
+  };
+
+  const chips = (key, options) => el("div", { class: "tf-chips" }, options.map(([v, label]) => el("button", {
+    type: "button", class: "tf-chip" + (form[key] === v ? " on" : ""), text: label,
+    onclick: (ev) => {
+      form[key] = v;
+      ev.currentTarget.parentElement.querySelectorAll(".tf-chip").forEach((b) => b.classList.remove("on"));
+      ev.currentTarget.classList.add("on");
+    },
+  })));
+
+  const priceInput = drawing ? null : el("input", {
+    type: "number", step: "any", value: level ? String(+level.toPrecision(8)) : "",
+    class: "alert-price", oninput: (ev) => { level = Number(ev.target.value); },
+  });
+  const note = el("input", { type: "text", maxlength: "200", placeholder: "Not (isteğe bağlı) — ör. Londra'da short ara" });
+
+  const submit = guard(async () => {
+    const body = { symbol, mode: form.mode, note: note.value.trim() };
+    if (form.days) body.expires = new Date(Date.now() + form.days * 864e5).toISOString();
+    if (drawing) {
+      Object.assign(body, { drawingId: drawing.id, space, cond: form.cond });
+    } else {
+      if (!(level > 0)) throw new Error("Geçerli bir fiyat gir");
+      Object.assign(body, { kind: "price", price: level, cond: form.cond });
+    }
+    askPermission();
+    await post("/api/alerts", body);
+    pop.hidden = true;
+    toast(`Alarm kuruldu${state.telegram ? " · Telegram'a da gelecek" : ""}`);
+    await refresh();
+  });
+
+  pop.replaceChildren(
+    el("div", { class: "pop-head" }, [
+      el("span", { text: `Alarm · ${ticker(symbol)}` }),
+      el("button", { class: "ghost small", type: "button", text: "✕", onclick: () => { pop.hidden = true; } }),
+    ]),
+    el("div", { class: "style-grid alert-form" }, [
+      el("span", { text: "Konu" }),
+      drawing ? el("span", { class: "alert-subject", text: subject({ kind: isZone ? "zone" : LINE_TOOLS.includes(tool) ? "line" : "price", tool, price: level, points: drawing.points }) })
+        : priceInput,
+      isZone ? null : el("span", { text: "Koşul" }),
+      isZone ? null : chips("cond", [["up", "Yukarı keser"], ["down", "Aşağı keser"], ["cross", "İkisi de"]]),
+      el("span", { text: "Tekrar" }),
+      chips("mode", [["once", "Bir kez"], ["every", "Her seferinde"]]),
+      el("span", { text: "Süre" }),
+      chips("days", [[0, "Süresiz"], [1, "1 gün"], [7, "1 hafta"], [30, "1 ay"]]),
+      el("span", { text: "Not" }),
+      note,
+    ]),
+    el("div", { class: "alert-foot" }, [
+      el("span", { class: "muted", text: state.telegram ? "Telegram'a ve bu sayfaya gelir" : "Telegram bağlı değil — yalnız bu sayfada" }),
+      el("button", { class: "primary small", type: "button", text: "Kur", onclick: submit }),
+    ]),
+  );
+  placeMenu(pop, anchor, 2);
+  (priceInput || note).focus();
+  const onKey = (e) => { if (e.key === "Enter") submit(); if (e.key === "Escape") pop.hidden = true; e.stopPropagation(); };
+  pop.querySelectorAll("input").forEach((i) => i.addEventListener("keydown", onKey));
+  layer?.redraw();
+}
+
+/* ── the list ───────────────────────────────────────────────────────── */
+
+function popover() {
+  let pop = $("#alert-pop");
+  if (!pop) {
+    pop = el("div", { id: "alert-pop", class: "popover alert-pop", hidden: "" });
+    document.body.append(pop);
+    // Clicking outside closes it, as the other chart popovers do.
+    document.addEventListener("pointerdown", (ev) => {
+      if (!pop.hidden && !pop.contains(ev.target) && !ev.target.closest?.("#btn-alerts, .draw-ctx")) pop.hidden = true;
+    }, true);
+  }
+  return pop;
+}
+
+export function openAlertList(anchor) {
+  const pop = popover();
+  if (!pop.hidden && pop.dataset.mode === "list") { pop.hidden = true; return; }
+  pop.dataset.mode = "list";
+  state.listAnchor = anchor;
+  renderList();
+  placeMenu(pop, anchor, 4);
+  refresh();
+}
+
+function renderList() {
+  const pop = $("#alert-pop");
+  if (!pop || pop.dataset.mode !== "list") return;
+  const sym = state.ctx.symbol();
+  const items = state.scope === "symbol" ? forSymbol(sym) : state.all;
+  const sweep = forSymbol(sym).find((a) => a.kind === "sweep");
+
+  const row = (a) => el("div", { class: "alert-row" + (a.active ? "" : " off") }, [
+    el("span", { class: "alert-dot" + (a.active ? " on" : a.triggered ? " fired" : "") }),
+    el("div", { class: "alert-text" }, [
+      el("div", { class: "alert-main", text: `${state.scope === "all" ? ticker(a.symbol) + " · " : ""}${subject(a)} ${describe(a)}` }),
+      el("div", { class: "alert-meta", text: [
+        MODE[a.mode],
+        a.triggered ? `son ${when(a.triggered)}` : null,
+        a.expires && a.active ? `bitiş ${when(a.expires)}` : null,
+        a.note || null,
+      ].filter(Boolean).join(" · ") }),
+    ]),
+    el("button", {
+      type: "button", class: "dl-btn" + (a.active ? " on" : ""), title: a.active ? "Durdur" : "Yeniden kur",
+      onclick: guard(async () => { await patch(`/api/alerts?id=${a.id}`, { active: !a.active }); await refresh(); }),
+    }, svg(a.active ? "M8 5v14M16 5v14" : "M7 4l13 8-13 8z")),
+    el("button", {
+      type: "button", class: "dl-btn", title: "Sil",
+      onclick: guard(async () => { await del(`/api/alerts?id=${a.id}`); await refresh(); }),
+    }, svg("M6 6l12 12M18 6L6 18")),
+  ]);
+
+  pop.replaceChildren(
+    el("div", { class: "pop-head" }, [
+      el("span", { text: "Alarmlar" }),
+      el("div", { class: "tf-chips" }, [["symbol", ticker(sym)], ["all", "Hepsi"]].map(([v, label]) => el("button", {
+        type: "button", class: "tf-chip" + (state.scope === v ? " on" : ""), text: label,
+        onclick: () => { state.scope = v; renderList(); },
+      }))),
+    ]),
+    el("div", { class: "alert-body" }, items.length ? items.filter((a) => a.kind !== "sweep" || state.scope === "all").map(row)
+      : [el("div", { class: "muted alert-empty", text: "Alarm yok. Çizime sağ tıkla → Alarm kur, ya da imleç bir fiyattayken ⌥A." })]),
+    el("label", { class: "alert-sweep" }, [
+      el("input", {
+        type: "checkbox", checked: sweep?.active ? "" : null,
+        onchange: guard(async (ev) => {
+          if (ev.target.checked) {
+            askPermission();
+            if (sweep) await patch(`/api/alerts?id=${sweep.id}`, { active: true });
+            else await post("/api/alerts", { symbol: sym, kind: "sweep", mode: "every" });
+          } else if (sweep) {
+            await del(`/api/alerts?id=${sweep.id}`);
+          }
+          await refresh();
+        }),
+      }),
+      el("span", { text: `${ticker(sym)}: PDH/PDL, Asya ve hafta seviyeleri süpürülünce haber ver` }),
+    ]),
+    el("div", { class: "alert-foot" }, [
+      el("span", { class: "muted", text: state.telegram ? "Telegram bağlı" : "Telegram bağlı değil" }),
+      el("button", {
+        class: "ghost small", type: "button", text: "Deneme bildirimi",
+        onclick: guard(async () => {
+          askPermission();
+          const r = await post("/api/alerts/test", {});
+          if (!r?.telegram) toast("Bu sayfaya gönderildi; Telegram bağlı değil");
+        }),
+      }),
+    ]),
+  );
+}
+
+/* ── on the chart ───────────────────────────────────────────────────── */
+
+// paintAlerts marks this symbol's armed alerts at their level: a free price
+// alert as a faint dashed line with its price, an alert on a drawing as a
+// small dot where the drawing is — the drawing itself already shows where.
+export function paintAlerts(ctx, env) {
+  const c = state.ctx;
+  if (!c) return;
+  const series = c.series();
+  const axis = c.axisWidth?.() || 0;
+  const right = env.w - axis;
+  const nowSec = Date.now() / 1000;
+  for (const a of forSymbol(c.symbol())) {
+    if (!a.active || a.kind === "sweep") continue;
+    let level;
+    if (a.kind === "price") level = a.price;
+    else if (a.kind === "line" && a.points?.length === 2) {
+      const [p, q] = a.points;
+      level = p.price + (q.price - p.price) * (nowSec - p.time) / ((q.time - p.time) || 1);
+    } else if (a.kind === "zone" && a.points?.length === 2) {
+      level = Math.max(a.points[0].price, a.points[1].price);
+    }
+    const y = series.priceToCoordinate(level);
+    if (y === null || !isFinite(y) || y < 0 || y > env.h) continue;
+    ctx.save();
+    ctx.strokeStyle = AMBER;
+    ctx.fillStyle = AMBER;
+    if (!a.drawingId) {
+      ctx.globalAlpha = 0.55;
+      ctx.setLineDash([3, 4]);
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.moveTo(0, Math.round(y) + 0.5);
+      ctx.lineTo(right, Math.round(y) + 0.5);
+      ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.globalAlpha = 1;
+    }
+    // A small bell at the right edge, by the price axis.
+    ctx.translate(right - 16, y - 6);
+    ctx.scale(0.5, 0.5);
+    ctx.lineWidth = 2.4;
+    ctx.stroke(new Path2D(BELL));
+    ctx.restore();
+  }
+}
