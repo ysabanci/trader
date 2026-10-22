@@ -12,8 +12,11 @@ import (
 
 // Event is one message on the wire to the panel.
 type Event struct {
-	Type string `json:"type"` // "quote", "bar", "status", "news"
+	Type string `json:"type"` // "quote", "bar", "status", "news", "alert", "alerts"
 	Data any    `json:"data"`
+	// Owner, when set, restricts the event to that account's streams: an
+	// alert someone set is theirs, unlike a price, which everyone shares.
+	Owner string `json:"-"`
 }
 
 // Quote is the state of an instrument, carrying the columns a watchlist row is

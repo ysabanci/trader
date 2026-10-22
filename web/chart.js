@@ -10,6 +10,7 @@ import { DrawingLayer } from "./drawings.js";
 import { Extremes } from "./extremes.js";
 import { killzoneAt } from "./sessions.js";
 import { logicalToX } from "./coords.js";
+import { attachAlerts, paintAlerts, openAlertDialog, canAlert, alertsSymbolChanged } from "./alerts.js";
 
 const LWC = window.LightweightCharts;
 
@@ -197,9 +198,18 @@ export function initChart() {
     onChange: () => renderDrawList(),
   });
   bindDrawingMenu($("#chart-stage"));
+  attachAlerts({
+    symbol: () => state.symbol,
+    layer: () => state.layer,
+    series: () => state.main,
+    redraw: () => state.layer?.redraw(),
+    lastPrice: () => quotes.get(state.symbol)?.price ?? state.candles[state.candles.length - 1]?.close,
+    axisWidth: () => state.chart.priceScale("right").width(),
+  });
   state.layer.background = (ctx, env) => {
     paintKillzones(ctx, env);
     paintExtremes(ctx, env);
+    paintAlerts(ctx, env);
   };
 
   const ro = new ResizeObserver(() => {
@@ -390,6 +400,7 @@ export const loadSymbol = guard(async (symbol, interval) => {
 
   await state.layer.setContext(state.symbol, state.interval);
   if (superseded()) return;
+  alertsSymbolChanged();
   // Drawing labels format prices themselves; without this a EURUSD level would
   // be rounded to two decimals and read 1.16 instead of 1.15734.
   state.layer.priceDigits = state.digits;
@@ -1396,11 +1407,26 @@ function pointAnchor(x, y) {
 }
 
 function bindDrawingMenu(stage) {
+  stage.addEventListener("pointermove", (ev) => { lastPointer = { x: ev.clientX, y: ev.clientY }; }, true);
+  stage.addEventListener("pointerleave", () => { lastPointer = null; });
   stage.addEventListener("contextmenu", (ev) => {
     if (state.layer.tool) return;
     const r = stage.getBoundingClientRect();
-    const item = state.layer.hitItem(ev.clientX - r.left, ev.clientY - r.top);
-    if (!item) return; // the browser's own menu, as on any other part of the page
+    const x = ev.clientX - r.left, y = ev.clientY - r.top;
+    const item = state.layer.hitItem(x, y);
+    if (!item) {
+      // On the plot, off any object, the one thing worth offering is an alert
+      // at that price. Over the axes the browser keeps its own menu.
+      const axis = state.chart.priceScale("right").width();
+      const timeAxis = state.chart.timeScale().height();
+      if (x > r.width - axis || y > r.height - timeAxis) return;
+      const at = state.main.coordinateToPrice(y);
+      if (at === null || !(at > 0)) return;
+      ev.preventDefault();
+      ev.stopPropagation();
+      openPriceMenu(at, ev.clientX, ev.clientY);
+      return;
+    }
     ev.preventDefault();
     ev.stopPropagation();
     state.layer.selected = item.id;
@@ -1421,6 +1447,9 @@ function openDrawingMenu(item, x, y) {
   const anchor = pointAnchor(x, y);
   const menu = el("div", { class: "rail-menu draw-ctx" }, [
     el("div", { class: "grp", text: def.name || item.tool }),
+    canAlert(item.tool)
+      ? row("Alarm kur…", "", () => openAlertDialog({ symbol: state.symbol, drawing: item, space: L.space, anchor }))
+      : null,
     row("Ayarlar…", "", () => openStylePanel(anchor)),
     def.prompt ? row("Metni düzenle", "çift tık", () => L.editText(item.id)) : null,
     row("Kopyala", "⌘C", () => copyDrawing()),
@@ -1438,6 +1467,24 @@ function openDrawingMenu(item, x, y) {
   openMenu = menu;
   setTimeout(() => document.addEventListener("pointerdown", closeOnOutside, true), 0);
 }
+
+function openPriceMenu(at, x, y) {
+  closeMenu();
+  const anchor = pointAnchor(x, y);
+  const menu = el("div", { class: "rail-menu draw-ctx" }, [
+    el("button", {
+      type: "button",
+      onclick: () => { closeMenu(); openAlertDialog({ symbol: state.symbol, at, anchor }); },
+    }, [el("span", { text: `Alarm kur · ${price(at)}` }), el("span", { class: "kbd", text: "⌥A" })]),
+  ]);
+  document.body.append(menu);
+  placeMenu(menu, anchor, 2);
+  openMenu = menu;
+  setTimeout(() => document.addEventListener("pointerdown", closeOnOutside, true), 0);
+}
+
+// lastPointer is where the pointer was over the chart, for ⌥A.
+let lastPointer = null;
 
 /* ── drawing list ───────────────────────────────────────────────────── */
 
@@ -2056,6 +2103,16 @@ function bindKeys() {
     if (mod && k === "d" && state.layer.selected) {
       ev.preventDefault(); // the browser's own ⌘D bookmarks the page
       guard(() => state.layer.cloneSelected())();
+      return;
+    }
+    // ⌥A: an alert at the price under the pointer. By code, not key: on a Mac
+    // keyboard Option+A types "å".
+    if (ev.altKey && !mod && ev.code === "KeyA") {
+      ev.preventDefault();
+      const stage = $("#chart-stage").getBoundingClientRect();
+      const p = lastPointer || { x: stage.left + stage.width / 2, y: stage.top + stage.height / 2 };
+      const at = state.main.coordinateToPrice(p.y - stage.top);
+      openAlertDialog({ symbol: state.symbol, at: at > 0 ? at : undefined, anchor: pointAnchor(p.x, p.y) });
       return;
     }
     if (ev.altKey || mod) return;

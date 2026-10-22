@@ -14,6 +14,7 @@ import (
 	"strings"
 	"sync"
 	"time"
+	"trader/internal/alerts"
 
 	"trader/internal/backtest"
 	"trader/internal/feed"
@@ -53,6 +54,10 @@ type Server struct {
 
 	seedMu sync.Mutex
 	seeded map[string]bool // accounts already given their starting watchlist
+
+	// alerts watches live prices for the alerts people set (alerts.go). Nil
+	// in handler tests; its methods are nil-safe.
+	alerts *alerts.Engine
 }
 
 // New returns a server serving the panel from webFS. addr is the listen address,
@@ -92,6 +97,7 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /api/resolve", s.resolve)
 	s.routeTerminal(mux)
 	s.routeChartGo(mux)
+	s.routeAlerts(mux)
 	s.routeAuth(mux)
 	mux.Handle("/", s.assets)
 	return logging(s.guardHost(crossOrigin(securityHeaders(compress(s.withOwner(mux))))))

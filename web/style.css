@@ -509,6 +509,42 @@ input::placeholder, textarea::placeholder { color: var(--text-muted); }
 .swatches button { width: 18px; height: 18px; border-radius: 3px; border: 1px solid var(--border-2); cursor: pointer; }
 .swatches button.on { outline: 2px solid var(--text); outline-offset: 1px; }
 
+/* alerts: the bell in the toolbar carries its count; the popover reuses the
+   chart popover's look */
+.bell-btn { position: relative; display: inline-flex; align-items: center; justify-content: center; }
+.bell-btn svg { width: 15px; height: 15px; }
+.bell-btn[data-count]:not([data-count=""])::after {
+  content: attr(data-count); position: absolute; top: -5px; right: -5px;
+  min-width: 14px; height: 14px; padding: 0 3px; border-radius: 7px;
+  background: #e0a93b; color: #111; font: 600 9px/14px var(--mono); text-align: center;
+}
+.alert-pop { width: 340px; }
+.alert-pop .pop-head { gap: 8px; }
+.alert-form input[type="text"], .alert-form .alert-price { width: 100%; min-width: 0; }
+.alert-subject { color: var(--text); font-family: var(--mono); font-size: 12px; }
+.alert-foot {
+  display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  padding: 8px 10px; border-top: 1px solid var(--border);
+}
+.alert-body { padding: 4px; max-height: 46vh; overflow: auto; }
+.alert-empty { padding: 14px 8px; text-align: center; }
+.alert-row { display: flex; align-items: center; gap: 8px; padding: 6px 4px 6px 8px; border-radius: 3px; }
+.alert-row:hover { background: var(--surface-3); }
+.alert-row.off .alert-text { opacity: .55; }
+.alert-row .dl-btn { opacity: 0; }
+.alert-row:hover .dl-btn, .alert-row .dl-btn.on { opacity: 1; }
+.alert-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--text-muted); flex: none; }
+.alert-dot.on { background: #e0a93b; box-shadow: 0 0 0 3px #e0a93b26; }
+.alert-dot.fired { background: var(--up); }
+.alert-text { flex: 1; min-width: 0; }
+.alert-main { color: var(--text-2); font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.alert-meta { color: var(--text-muted); font-size: 11px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.alert-sweep {
+  display: flex; align-items: flex-start; gap: 8px; padding: 8px 10px; border-top: 1px solid var(--border);
+  font-size: 12px; color: var(--text-2); cursor: pointer;
+}
+.alert-sweep input { margin-top: 2px; }
+
 /* drawing context menu — the rail menu's look, opened at the pointer */
 .draw-ctx { min-width: 196px; }
 .rail-menu .menu-sep { height: 1px; background: var(--border); margin: 4px 2px; }

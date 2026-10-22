@@ -17,6 +17,7 @@ import (
 	"path/filepath"
 	"syscall"
 	"time"
+	"trader/internal/alerts"
 
 	// Prop firm rules are anchored to a named zone — a daily limit resets at
 	// midnight in Prague, not in UTC — and time.LoadLocation reads the host's
@@ -83,7 +84,8 @@ func main() {
 	// locally" is not a protection here: everything arrives from 127.0.0.1.
 	ctx, stopCollectors := context.WithCancel(context.Background())
 	defer stopCollectors()
-	srv.EnableSessions(notify.FromEnv(ctx))
+	tg := notify.FromEnv(ctx)
+	srv.EnableSessions(tg)
 	// Links in mails point at TRADER_PUBLIC_URL; the fallback only suits a
 	// local run, where the panel is reached on the listen address itself.
 	mc := mail.FromEnv(ctx, "http://"+*addr)
@@ -100,9 +102,18 @@ func main() {
 		hub.Publish(live.Event{Type: "news", Data: map[string]any{"added": added}})
 	}
 	srv.Attach(hub, manager, newsCollector)
+	// A nil *Telegram in the interface would not compare equal to nil, and the
+	// engine would report a phone it cannot reach.
+	var phone alerts.Notifier
+	if tg != nil {
+		phone = tg
+	}
+	alertEngine := alerts.New(st, hub, phone, srv.TelegramOwner, srv.SweepLevels)
+	srv.SetAlerts(alertEngine)
 	srv.Resubscribe()
 
 	go manager.Run(ctx)
+	go alertEngine.Run(ctx)
 	go newsCollector.Run(ctx, 5*time.Minute)
 	go srv.RunAuthHousekeeping(ctx)
 	go func() {
