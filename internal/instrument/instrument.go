@@ -84,7 +84,9 @@ func (s Spec) Validate() error {
 func isJPYQuote(sym string) bool { return strings.HasSuffix(sym, "JPY") }
 
 var metalSymbols = map[string]bool{
-	"XAUUSD": true, "GC=F": true, "GOLD": true,
+	// PAXGUSDT is the real-time gold the panel charts; sized as XAUUSD, so a
+	// position measured on it means what it would at the broker.
+	"XAUUSD": true, "GC=F": true, "GOLD": true, "PAXGUSDT": true,
 	"XAGUSD": true, "SI=F": true, "SILVER": true,
 }
 

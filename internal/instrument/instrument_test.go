@@ -43,6 +43,7 @@ func TestInferPicksTheRightClass(t *testing.T) {
 		{"yahoo:USDTRY=X", ClassForex, 0.0001},
 		{"yahoo:USDJPY=X", ClassForexJPY, 0.01},
 		{"yahoo:GC=F", ClassMetal, 0.1},
+		{"binance:PAXGUSDT", ClassMetal, 0.1}, // real-time gold, sized as XAUUSD
 		{"yahoo:SI=F", ClassMetal, 0.01},
 		{"yahoo:CL=F", ClassEnergy, 0.01},
 		{"yahoo:^GSPC", ClassIndex, 1},

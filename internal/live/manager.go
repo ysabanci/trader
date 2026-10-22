@@ -351,6 +351,9 @@ func (p *Poller) round(ctx context.Context) {
 // the last two across a short gap in trading, few enough to stay in the cache.
 const barLookback = 4
 
+// barMinWindow is the shortest look back for a delayed feed's newest bar.
+const barMinWindow = 30 * time.Minute
+
 // bars publishes the latest two bars of every open chart that has no stream.
 //
 // Without it a polled chart never moved: the panel only advances its candles on
@@ -366,7 +369,15 @@ func (p *Poller) bars(ctx context.Context) {
 		}
 		now := p.now().UTC()
 		dur := c.interval.Duration()
-		cs, err := p.src.Candles(ctx, c.symbol, c.interval, now.Add(-barLookback*dur), now)
+		// At least half an hour back, whatever the timeframe: futures on the
+		// public feed arrive ten minutes late (CME licensing), so a window of a
+		// few one-minute bars held nothing and the chart's last candle never
+		// moved. The newest two bars found are what is sent, however old.
+		back := barLookback * dur
+		if back < barMinWindow {
+			back = barMinWindow
+		}
+		cs, err := p.src.Candles(ctx, c.symbol, c.interval, now.Add(-back), now)
 		if err != nil {
 			log.Printf("live/poller: %s %s bar: %v", c.symbol, c.interval, err)
 			continue
