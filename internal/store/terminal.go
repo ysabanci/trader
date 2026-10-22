@@ -468,15 +468,19 @@ type Drawing struct {
 	Updated  time.Time       `json:"updated"`
 }
 
-// Drawings returns everything drawn on a symbol that is visible on interval:
-// the timeframe's own objects plus the ones marked for all timeframes. Spaces
-// never see each other, which is what keeps generated levels out of the chart
+// Drawings returns what is drawn on a symbol. An empty interval returns all of
+// it, whatever timeframe each object was drawn on: the panel shows every
+// object on every timeframe and decides per object, from its own data, where
+// it is hidden — a level marked on the hourly has to still be there when the
+// entry is taken on the five-minute. A named interval keeps the older answer
+// (that timeframe's objects plus the ones stored for all of them). Spaces never
+// see each other, which is what keeps generated levels out of the chart
 // somebody draws on by hand.
 func (s *Store) Drawings(owner, space, symbol, interval string) ([]Drawing, error) {
 	rows, err := s.db.Query(
 		`SELECT id, symbol, interval, tool, data, updated FROM drawings
-		 WHERE owner=? AND space=? AND symbol=? AND (interval='' OR interval=?) ORDER BY updated`,
-		owner, space, symbol, interval)
+		 WHERE owner=? AND space=? AND symbol=? AND (?='' OR interval='' OR interval=?) ORDER BY updated`,
+		owner, space, symbol, interval, interval)
 	if err != nil {
 		return nil, err
 	}
@@ -556,11 +560,12 @@ func (s *Store) ClearSpace(owner, space, symbol string) (int64, error) {
 	return n, nil
 }
 
-// ClearDrawings removes every object on a symbol's timeframe.
+// ClearDrawings removes the objects Drawings would return for the same
+// arguments: with an empty interval, everything on the symbol.
 func (s *Store) ClearDrawings(owner, space, symbol, interval string) (int64, error) {
 	res, err := s.db.Exec(
-		`DELETE FROM drawings WHERE owner=? AND space=? AND symbol=? AND (interval='' OR interval=?)`,
-		owner, space, symbol, interval)
+		`DELETE FROM drawings WHERE owner=? AND space=? AND symbol=? AND (?='' OR interval='' OR interval=?)`,
+		owner, space, symbol, interval, interval)
 	if err != nil {
 		return 0, err
 	}

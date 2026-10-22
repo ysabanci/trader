@@ -16,7 +16,7 @@ const HIT = 7;      // px tolerance for hitting a line
 const HANDLE = 4.5; // px half-size of a control handle
 
 export class DrawingLayer {
-  constructor({ canvas, stage, chart, series, space, onCountChange, onToolDone }) {
+  constructor({ canvas, stage, chart, series, space, onCountChange, onToolDone, onChange }) {
     this.canvas = canvas;
     // Which chart these objects belong to. Empty is the one drawn on by hand;
     // the detector owns a named one, and the two never see each other.
@@ -27,8 +27,17 @@ export class DrawingLayer {
     this.ctx = canvas.getContext("2d");
     this.onCountChange = onCountChange || (() => {});
     this.onToolDone = onToolDone || (() => {});
+    // onChange fires after anything about the objects changed — added, moved,
+    // restyled, hidden — so a list of them can stay in step without polling.
+    this.onChange = onChange || (() => {});
 
-    this.items = [];        // {id, tool, points:[{time,price}], style}
+    // {id, tool, points:[{time,price}], style, visible, hidden, locked, z}
+    //   visible  timeframes the object shows on; null is every one
+    //   hidden   kept but not painted (the object list can bring it back)
+    //   locked   selectable, so it can be unlocked, but never dragged
+    //   z        paint order; bring-to-front / send-to-back move it
+    this.items = [];
+    this.saveTimers = new Map(); // id -> pending debounced save
     this.times = [];        // sorted bar times, for logical<->time mapping
     this.barSeconds = 60;
     this.symbol = "";
@@ -80,44 +89,75 @@ export class DrawingLayer {
   }
 
   async setContext(symbol, interval) {
+    const sameSymbol = symbol === this.symbol && this.items.length > 0;
     this.symbol = symbol;
     this.interval = interval;
     this.selected = null;
     this.cancel();
+    // Every object of a symbol is already in hand whatever the timeframe, so a
+    // timeframe change only changes which of them show. Reloading would also
+    // have thrown away the undo history on every timeframe click — exactly
+    // when one goes looking at another timeframe to check what was just drawn.
+    if (sameSymbol) {
+      // Fill searches were indexed against the old timeframe's bars.
+      this.fillCache.clear();
+      this.changed();
+      return;
+    }
     await this.load();
   }
 
   async load() {
     if (!this.symbol) return;
     const rows = await api(`/api/drawings?${this.query()}`);
-    this.items = (rows || []).map((r) => {
-      const data = typeof r.data === "string" ? JSON.parse(r.data) : r.data;
-      return { id: r.id, tool: r.tool, points: data.points || [], style: { ...DEFAULT_STYLE, ...(data.style || {}) } };
-    });
+    this.items = sortByZ((rows || []).map(fromRow));
     this.undoStack = [];
     this.redoStack = [];
     this.fillCache.clear();
-    this.redraw();
-    this.onCountChange(this.items.length);
+    this.changed();
   }
 
   async save(item) {
+    clearTimeout(this.saveTimers.get(item.id));
+    this.saveTimers.delete(item.id);
     await put(`/api/drawings?${this.spaceParam()}`, {
       id: item.id,
       symbol: this.symbol,
-      // Tools that mark a specific bar range only make sense on the timeframe
-      // they were drawn on; a level is meant to hold across all of them.
-      interval: allTimeframes(item.tool) ? "" : this.interval,
+      // Where it was drawn, kept for reference only: which timeframes show the
+      // object is decided by its own `visible` list, not by this column.
+      interval: this.interval,
       tool: item.tool,
-      data: JSON.stringify({ points: item.points, style: item.style }),
+      data: JSON.stringify(toData(item)),
     });
+  }
+
+  // saveSoon coalesces the saves a slider fires on every step of a drag into
+  // one, a moment after it settles.
+  saveSoon(item) {
+    clearTimeout(this.saveTimers.get(item.id));
+    this.saveTimers.set(item.id, setTimeout(() => {
+      this.saveTimers.delete(item.id);
+      this.save(item).catch((e) => toast(e.message, true));
+    }, 350));
   }
 
   // query and spaceParam keep the space on every request. Leaving it off any
   // one of them would let a write land in the wrong chart, which is the single
-  // thing this separation exists to prevent.
+  // thing this separation exists to prevent. No interval: every object of the
+  // symbol comes back, and shown() decides which belong on this timeframe.
   query() {
-    return new URLSearchParams({ symbol: this.symbol, interval: this.interval, space: this.space });
+    return new URLSearchParams({ symbol: this.symbol, space: this.space });
+  }
+
+  // shown reports whether an object belongs on the timeframe being viewed.
+  shown(item) {
+    return !item.hidden && (!item.visible || item.visible.includes(this.interval));
+  }
+
+  changed() {
+    this.onCountChange(this.items.length);
+    this.onChange();
+    this.redraw();
   }
 
   spaceParam() {
@@ -346,7 +386,9 @@ export class DrawingLayer {
     }
 
     if (!this.hidden) {
-      for (const item of this.items) this.paint(ctx, item, env, item.id === this.selected);
+      for (const item of this.items) {
+        if (this.shown(item)) this.paint(ctx, item, env, item.id === this.selected);
+      }
     }
 
     // The one being placed, plus a rubber band to the cursor.
@@ -379,12 +421,15 @@ export class DrawingLayer {
     }
     ctx.restore();
     if (selected) {
+      // A locked object shows it is selected with round, muted handles: it can
+      // be reached through the menu, but nothing suggests it can be dragged.
       ctx.fillStyle = css("--surface-1");
-      ctx.strokeStyle = css("--accent");
+      ctx.strokeStyle = item.locked ? css("--text-muted") : css("--accent");
       ctx.lineWidth = 1.5;
       for (const p of pts) {
         ctx.beginPath();
-        ctx.rect(p.x - HANDLE, p.y - HANDLE, HANDLE * 2, HANDLE * 2);
+        if (item.locked) ctx.arc(p.x, p.y, HANDLE - 1, 0, Math.PI * 2);
+        else ctx.rect(p.x - HANDLE, p.y - HANDLE, HANDLE * 2, HANDLE * 2);
         ctx.fill();
         ctx.stroke();
       }
@@ -399,6 +444,9 @@ export class DrawingLayer {
 
   setTool(key) {
     this.cancel();
+    // Each tool starts with the look it was last given: an order block drawn
+    // the way the previous one was finished, not reset to the default blue.
+    this.activeStyle = key ? recallStyle(key) : null;
     this.tool = key;
     this.stage.style.cursor = key ? "crosshair" : "";
     this.stage.classList.toggle("placing", !!key);
@@ -419,25 +467,71 @@ export class DrawingLayer {
       tool: this.tool,
       points,
       style: this.style(),
+      visible: null, hidden: false, locked: false,
+      z: this.topZ() + 1,
     };
+    const finished = this.tool;
     if (def.prompt) {
-      const text = window.prompt(def.prompt + ":", "");
-      if (text === null) { this.cancel(); return; }
-      item.style = { ...item.style, text };
+      // Typed in place, at the anchor, rather than in a browser dialog that
+      // covers the chart and cannot be edited afterwards. The tool is put down
+      // first: a click elsewhere while the box is open closes the box, and it
+      // must not also be taken as the first point of another object.
+      this.tool = null;
+      this.pending = [];
+      this.stage.classList.remove("placing");
+      const at = this.toXY(points[0]);
+      const text = await this.askText(at, "", def.prompt);
+      if (text === null || !text.trim()) { this.cancel(); this.onToolDone(finished); return; }
+      item.style = { ...item.style, text: text.trim() };
     }
     this.items.push(item);
-    this.pushUndo({ type: "add", id: item.id });
+    this.record({ op: "remove", id: item.id });
     this.selected = item.id;
-    const finished = this.tool;
     this.cancel();
-    this.onCountChange(this.items.length);
-    this.redraw();
+    this.changed();
     this.onToolDone(finished);
     try {
       await this.save(item);
     } catch (err) {
       toast(`Çizim kaydedilemedi: ${err.message}`, true);
     }
+  }
+
+  // askText puts a text box on the chart at a point and resolves with what was
+  // typed: Enter or leaving the box keeps it, Escape gives null.
+  askText(at, value, placeholder) {
+    return new Promise((resolve) => {
+      const input = document.createElement("input");
+      input.className = "draw-text-edit";
+      input.value = value || "";
+      input.placeholder = placeholder || "Metin";
+      input.maxLength = 200;
+      input.spellcheck = false;
+      const x = isFinite(at.x) ? at.x : this.w / 2;
+      const y = isFinite(at.y) ? at.y : this.h / 2;
+      input.style.left = `${Math.max(4, Math.min((this.w || 300) - 190, x))}px`;
+      input.style.top = `${Math.max(4, Math.min((this.h || 200) - 32, y - 14))}px`;
+      let done = false;
+      const finish = (v) => {
+        if (done) return;
+        done = true;
+        input.remove();
+        resolve(v);
+      };
+      input.addEventListener("keydown", (e) => {
+        e.stopPropagation(); // the page's own shortcuts must not fire while typing
+        if (e.key === "Enter") finish(input.value);
+        else if (e.key === "Escape") finish(null);
+      });
+      input.addEventListener("blur", () => finish(input.value));
+      this.stage.append(input);
+      input.focus();
+      input.select();
+    });
+  }
+
+  topZ() {
+    return this.items.reduce((m, i) => Math.max(m, i.z || 0), 0);
   }
 
   /* ── hit testing ─────────────────────────────────────────────────── */
@@ -482,6 +576,8 @@ export class DrawingLayer {
     // Topmost first, so the most recently drawn object wins an overlap.
     for (let i = this.items.length - 1; i >= 0; i--) {
       const item = this.items[i];
+      // Not on this timeframe, or put away: it is not there to be clicked.
+      if (!this.shown(item)) continue;
       const pts = item.points.map((p) => this.toXY(p));
       if (pts.some((p) => !isFinite(p.x))) continue;
       if (this.hitHandle(item, x, y) >= 0) return item;
@@ -542,9 +638,14 @@ export class DrawingLayer {
       return { x: ev.clientX - r.left, y: ev.clientY - r.top };
     };
 
+    // Controls the layer puts over the chart (the text box, the object list)
+    // sit inside the stage, so its capture listeners see their clicks first.
+    // Those belong to the control, not to the chart.
+    const onControl = (ev) => !!ev.target?.closest?.(".draw-text-edit, .draw-list, .draw-ctx");
+
     // Capture phase: decide before the chart sees the event.
     this.stage.addEventListener("pointerdown", (ev) => {
-      if (ev.button !== 0) return;
+      if (ev.button !== 0 || onControl(ev)) return;
       const { x, y } = local(ev);
 
       if (this.tool) {
@@ -567,12 +668,19 @@ export class DrawingLayer {
 
       const item = this.hitItem(x, y);
       if (!item) {
-        if (this.selected) { this.selected = null; this.redraw(); }
+        if (this.selected) { this.selected = null; this.redraw(); this.onChange(); }
         return; // let the chart pan
+      }
+      if (item.locked) {
+        // Selected, so its menu can unlock it — but the press still goes to
+        // the chart, which pans as if the object were not there.
+        if (this.selected !== item.id) { this.selected = item.id; this.redraw(); this.onChange(); }
+        return;
       }
       ev.preventDefault();
       ev.stopPropagation();
       this.selected = item.id;
+      this.onChange();
       const handle = this.hitHandle(item, x, y);
       this.drag = {
         item,
@@ -581,6 +689,7 @@ export class DrawingLayer {
         edge: handle >= 0 ? null : this.edgeOf(item, x, y),
         start: { x, y },
         before: item.points.map((p) => ({ ...p })),
+        state: stateOf(item),
         moved: false,
       };
       this.stage.setPointerCapture?.(ev.pointerId);
@@ -588,6 +697,7 @@ export class DrawingLayer {
     }, true);
 
     this.stage.addEventListener("pointermove", (ev) => {
+      if (onControl(ev) && !this.drag && !this.freehand) return;
       const { x, y } = local(ev);
 
       if (this.freehand) {
@@ -658,24 +768,36 @@ export class DrawingLayer {
         return;
       }
       if (this.drag) {
-        const { item, before, moved } = this.drag;
+        const { item, state, moved } = this.drag;
         this.drag = null;
         ev?.stopPropagation();
         if (moved) {
-          this.pushUndo({ type: "move", id: item.id, before });
+          this.record({ op: "set", id: item.id, state });
           guard(() => this.save(item))();
+          this.onChange();
         }
       }
     };
     this.stage.addEventListener("pointerup", finish, true);
     this.stage.addEventListener("pointercancel", finish, true);
 
-    // Double click finishes an open-ended polyline.
+    // Double click finishes an open-ended polyline, and on a text object opens
+    // its text for editing in place.
     this.stage.addEventListener("dblclick", (ev) => {
+      if (onControl(ev)) return;
       if (this.tool && TOOLS[this.tool].points === -1 && this.pending.length >= 2) {
         ev.preventDefault();
         ev.stopPropagation();
         guard(() => this.commit(this.pending.slice()))();
+        return;
+      }
+      if (this.tool) return;
+      const { x, y } = local(ev);
+      const item = this.hitItem(x, y);
+      if (item && TOOLS[item.tool]?.prompt) {
+        ev.preventDefault();
+        ev.stopPropagation();
+        guard(() => this.editText(item.id))();
       }
     }, true);
 
@@ -713,84 +835,203 @@ export class DrawingLayer {
 
   /* ── editing ─────────────────────────────────────────────────────── */
 
-  pushUndo(entry) {
-    this.undoStack.push(entry);
-    if (this.undoStack.length > 80) this.undoStack.shift();
+  // Every edit records the operation that takes it back, and applying an
+  // operation returns the one that takes *that* back. Undo and redo are then
+  // the same walk in two directions, and a kind of edit added later — a new
+  // flag, a reorder — is undoable by recording one "set", nothing more.
+  //
+  //   {op:"remove", id}        delete the object
+  //   {op:"insert", item}      put an object back, whole
+  //   {op:"set", id, state}    give an object an earlier state
+  //   {op:"batch", ops}        several at once (clearing everything)
+  record(op) {
+    this.undoStack.push(op);
+    if (this.undoStack.length > 100) this.undoStack.shift();
     this.redoStack = [];
   }
 
-  async undo() {
-    const entry = this.undoStack.pop();
-    if (!entry) return;
-    if (entry.type === "add") {
-      const item = this.items.find((i) => i.id === entry.id);
-      this.items = this.items.filter((i) => i.id !== entry.id);
-      this.redoStack.push({ type: "removed", item });
-      await del(`/api/drawings?id=${encodeURIComponent(entry.id)}&${this.spaceParam()}`).catch(() => {});
-    } else if (entry.type === "move") {
-      const item = this.items.find((i) => i.id === entry.id);
-      if (item) {
-        this.redoStack.push({ type: "move", id: item.id, before: item.points.map((p) => ({ ...p })) });
-        item.points = entry.before;
-        await this.save(item).catch(() => {});
+  async apply(op) {
+    switch (op.op) {
+      case "remove": {
+        const item = this.items.find((i) => i.id === op.id);
+        if (!item) return null;
+        this.items = this.items.filter((i) => i.id !== op.id);
+        if (this.selected === op.id) this.selected = null;
+        await this.deleteRemote(op.id);
+        return { op: "insert", item: copyItem(item) };
       }
-    } else if (entry.type === "delete") {
-      this.items.push(entry.item);
-      this.redoStack.push({ type: "added", id: entry.item.id });
-      await this.save(entry.item).catch(() => {});
+      case "insert": {
+        const item = copyItem(op.item);
+        this.items = sortByZ([...this.items.filter((i) => i.id !== item.id), item]);
+        await this.save(item).catch((e) => toast(e.message, true));
+        return { op: "remove", id: item.id };
+      }
+      case "set": {
+        const item = this.items.find((i) => i.id === op.id);
+        if (!item) return null;
+        const now = stateOf(item);
+        Object.assign(item, copyState(op.state));
+        this.items = sortByZ(this.items);
+        this.fillCache.delete(item.id);
+        await this.save(item).catch((e) => toast(e.message, true));
+        return { op: "set", id: item.id, state: now };
+      }
+      case "batch": {
+        const inverse = [];
+        for (const o of op.ops) {
+          const inv = await this.apply(o);
+          if (inv) inverse.unshift(inv);
+        }
+        return { op: "batch", ops: inverse };
+      }
     }
-    this.onCountChange(this.items.length);
-    this.redraw();
+    return null;
+  }
+
+  async undo() { return this.walk(this.undoStack, this.redoStack); }
+  async redo() { return this.walk(this.redoStack, this.undoStack); }
+
+  async walk(from, to) {
+    const op = from.pop();
+    if (!op) return false;
+    const inverse = await this.apply(op);
+    if (inverse) to.push(inverse);
+    this.changed();
+    return true;
+  }
+
+  async deleteRemote(id) {
+    await del(`/api/drawings?id=${encodeURIComponent(id)}&${this.spaceParam()}`)
+      .catch((e) => toast(e.message, true));
   }
 
   async deleteSelected() {
-    if (!this.selected) return;
-    const item = this.items.find((i) => i.id === this.selected);
-    if (!item) return;
-    this.items = this.items.filter((i) => i.id !== this.selected);
-    this.pushUndo({ type: "delete", item });
+    const item = this.selectedItem();
+    if (!item) return null;
+    this.items = this.items.filter((i) => i.id !== item.id);
+    this.record({ op: "insert", item: copyItem(item) });
     this.selected = null;
-    this.onCountChange(this.items.length);
-    this.redraw();
-    await del(`/api/drawings?id=${encodeURIComponent(item.id)}&${this.spaceParam()}`).catch((e) => toast(e.message, true));
+    this.changed();
+    await this.deleteRemote(item.id);
+    return item;
   }
 
   async cloneSelected() {
-    const item = this.items.find((i) => i.id === this.selected);
+    const item = this.selectedItem();
     if (!item) return;
     const copy = {
+      ...copyItem(item),
       id: uid(),
-      tool: item.tool,
-      style: { ...item.style },
+      locked: false,
+      z: this.topZ() + 1,
       points: item.points.map((p) => ({ time: p.time + this.barSeconds * 3, price: p.price })),
     };
-    this.items.push(copy);
-    this.selected = copy.id;
-    this.pushUndo({ type: "add", id: copy.id });
-    this.onCountChange(this.items.length);
-    this.redraw();
-    await this.save(copy).catch((e) => toast(e.message, true));
+    await this.adopt(copy);
   }
 
-  async restyleSelected(patch) {
-    const item = this.items.find((i) => i.id === this.selected);
-    if (!item) return;
-    item.style = { ...item.style, ...patch };
-    this.redraw();
+  // copySelected hands back what a paste needs: the object without its
+  // identity, so pasting twice makes two.
+  copySelected() {
+    const item = this.selectedItem();
+    if (!item) return null;
+    const c = copyItem(item);
+    delete c.id;
+    return { ...c, locked: false, hidden: false, symbol: this.symbol };
+  }
+
+  // paste places a copied object on this chart. Its times and prices are kept,
+  // which is right on the same symbol and on a twin quoted at the same level
+  // (XAUUSD and gold futures). On a symbol trading somewhere else entirely the
+  // copy would land off-screen, so it is carried into the middle of the
+  // visible range by ratio rather than by difference: a 0.6% swing on BTC stays
+  // a 0.6% swing on ETH, where the same dollar distance would be several times
+  // the height of the chart.
+  async paste(clip) {
+    if (!clip || !TOOLS[clip.tool]) return;
+    let points = clip.points.map((p) => ({ ...p }));
+    const top = this.series.coordinateToPrice(0);
+    const bottom = this.series.coordinateToPrice(this.h || 0);
+    if (top !== null && bottom !== null) {
+      const lo = Math.min(top, bottom), hi = Math.max(top, bottom);
+      const prices = points.map((p) => p.price);
+      const pLo = Math.min(...prices), pHi = Math.max(...prices);
+      if (pHi < lo || pLo > hi) {
+        const from = (pLo + pHi) / 2, to = (lo + hi) / 2;
+        points = from > 0 && to > 0
+          ? points.map((p) => ({ ...p, price: p.price * (to / from) }))
+          : points.map((p) => ({ ...p, price: p.price + (to - from) }));
+      }
+    }
+    await this.adopt({ ...copyItem(clip), id: uid(), z: this.topZ() + 1, points });
+  }
+
+  // adopt adds a ready-made object (a clone, a paste) as one undoable step.
+  async adopt(item) {
+    this.items.push(item);
+    this.items = sortByZ(this.items);
+    this.selected = item.id;
+    this.record({ op: "remove", id: item.id });
+    this.changed();
     await this.save(item).catch((e) => toast(e.message, true));
+  }
+
+  // update changes an object as one undoable step. Repeated small changes to
+  // the same object — every step of a slider — fold into the step already
+  // recorded, so one undo takes back the whole adjustment, not its last pixel.
+  async update(id, patch, { fold = false, debounce = false } = {}) {
+    const item = this.items.find((i) => i.id === id);
+    if (!item) return;
+    const last = this.undoStack[this.undoStack.length - 1];
+    const folds = fold && last && last.op === "set" && last.id === id && last.fold && Date.now() - last.at < 1500;
+    if (folds) last.at = Date.now();
+    else this.record({ op: "set", id, state: stateOf(item), fold, at: Date.now() });
+    Object.assign(item, patch);
+    if (patch.style) rememberStyle(item.tool, item.style);
+    if ("z" in patch) this.items = sortByZ(this.items);
+    if ("hidden" in patch && patch.hidden && this.selected === id) this.selected = null;
+    this.fillCache.delete(id);
+    this.changed();
+    if (debounce) this.saveSoon(item);
+    else await this.save(item).catch((e) => toast(e.message, true));
+  }
+
+  async restyleSelected(patch, opts = { fold: true, debounce: true }) {
+    const item = this.selectedItem();
+    if (!item) return;
+    await this.update(item.id, { style: { ...item.style, ...patch } }, opts);
+  }
+
+  async editText(id) {
+    const item = this.items.find((i) => i.id === id);
+    if (!item) return;
+    this.selected = id;
+    this.redraw();
+    const text = await this.askText(this.toXY(item.points[0]), item.style.text || "", TOOLS[item.tool]?.prompt);
+    if (text === null || !text.trim() || text.trim() === item.style.text) return;
+    await this.update(id, { style: { ...item.style, text: text.trim() } });
+  }
+
+  async bringToFront(id) { await this.update(id, { z: this.topZ() + 1 }); }
+
+  async sendToBack(id) {
+    const bottom = this.items.reduce((m, i) => Math.min(m, i.z || 0), 0);
+    await this.update(id, { z: bottom - 1 });
   }
 
   selectedItem() {
     return this.items.find((i) => i.id === this.selected) || null;
   }
 
+  // clearAll removes every object of the symbol, on every timeframe, as one
+  // step that a single undo brings back.
   async clearAll() {
+    const removed = this.items.map(copyItem);
     await del(`/api/drawings?${this.query()}`);
     this.items = [];
     this.selected = null;
-    this.undoStack = [];
-    this.onCountChange(0);
-    this.redraw();
+    if (removed.length) this.record({ op: "batch", ops: removed.map((item) => ({ op: "insert", item })) });
+    this.changed();
+    return removed.length;
   }
 
   // exportItems hands the current objects to a snapshot so a saved chart can be
@@ -806,10 +1047,86 @@ function isBox(tool) {
   return ["rectangle", "fvg", "orderBlock", "breaker", "measure", "dataRange", "priceRange", "dateRange", "flatChannel", "gannBox", "gannSquare"].includes(tool);
 }
 
-// Levels and zones are meant to hold on every timeframe; everything else is
-// pinned to the one it was drawn on.
-function allTimeframes(tool) {
-  return ["horizontal", "horizontalRay", "liquidity", "equalLevels", "fvg", "orderBlock", "breaker", "priceLabel"].includes(tool);
+// fromRow reads a stored object. Fields added later are absent on objects
+// saved before them, and absent means the old behaviour: shown everywhere,
+// not hidden, not locked, painted in the order it was saved.
+function fromRow(r) {
+  let data = {};
+  try { data = (typeof r.data === "string" ? JSON.parse(r.data) : r.data) || {}; } catch { /* unreadable: draw nothing odd */ }
+  return {
+    id: r.id,
+    tool: r.tool,
+    points: data.points || [],
+    style: { ...DEFAULT_STYLE, ...(data.style || {}) },
+    visible: Array.isArray(data.visible) && data.visible.length ? data.visible : null,
+    hidden: !!data.hidden,
+    locked: !!data.locked,
+    z: Number.isFinite(data.z) ? data.z : 0,
+  };
+}
+
+// toData is what is stored. Defaults are left out so an object that was never
+// touched looks exactly as it did before these fields existed.
+function toData(item) {
+  const d = { points: item.points, style: item.style };
+  if (item.visible) d.visible = item.visible;
+  if (item.hidden) d.hidden = true;
+  if (item.locked) d.locked = true;
+  if (item.z) d.z = item.z;
+  return d;
+}
+
+// stateOf is everything about an object an edit can change.
+function stateOf(item) {
+  return copyState(item);
+}
+
+function copyState(s) {
+  return {
+    points: s.points.map((p) => ({ ...p })),
+    style: { ...s.style, dash: [...(s.style?.dash || [])] },
+    visible: s.visible ? [...s.visible] : null,
+    hidden: !!s.hidden,
+    locked: !!s.locked,
+    z: s.z || 0,
+  };
+}
+
+function copyItem(item) {
+  return { id: item.id, tool: item.tool, ...copyState(item) };
+}
+
+// Stable: objects with the same z keep the order the server gave them, which
+// is the order they were saved in.
+function sortByZ(items) {
+  return items
+    .map((it, i) => [it, i])
+    .sort((a, b) => (a[0].z || 0) - (b[0].z || 0) || a[1] - b[1])
+    .map(([it]) => it);
+}
+
+/* ── per-tool style memory ────────────────────────────────────────── */
+
+// A convenience of this browser only, so localStorage: losing it costs
+// nothing but the default colour coming back. Every access is guarded —
+// private windows and blocked site data throw on it.
+const STYLE_KEYS = ["color", "width", "dash", "fill", "fontSize"];
+
+function rememberStyle(tool, style) {
+  try {
+    const keep = {};
+    for (const k of STYLE_KEYS) if (style[k] !== undefined) keep[k] = style[k];
+    localStorage.setItem(`draw-style:${tool}`, JSON.stringify(keep));
+  } catch { /* storage unavailable */ }
+}
+
+function recallStyle(tool) {
+  try {
+    const raw = localStorage.getItem(`draw-style:${tool}`);
+    return raw ? JSON.parse(raw) : null;
+  } catch {
+    return null;
+  }
 }
 
 function padPoints(pts, want) {
