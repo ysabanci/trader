@@ -64,8 +64,10 @@ ssh "$HOST" "
   sudo systemctl stop trader.service
   sleep 2
   sudo mkdir -p $BACKUP
-  sudo cp -a /var/lib/trader/trader.db $BACKUP/trader.db-$STAMP
-  sudo cp -a $BIN $BACKUP/trader.bin-$STAMP
+  # İlk kurulumda ikisi de henüz yok: servis hiç çalışmadığı için systemd
+  # /var/lib/trader bağlantısını da kurmamıştır.
+  if sudo test -e /var/lib/trader/trader.db; then sudo cp -a /var/lib/trader/trader.db $BACKUP/trader.db-$STAMP; fi
+  if sudo test -e $BIN; then sudo cp -a $BIN $BACKUP/trader.bin-$STAMP; fi
   sudo install -m 0755 -o root -g root /tmp/trader-new $BIN
   rm -f /tmp/trader-new
   sudo systemctl start trader.service
@@ -82,7 +84,12 @@ ssh "$HOST" "
 "
 
 say "5/5  doğrulama"
-sleep 4
+# Sabit bir bekleme yetmiyor: açılışta yarım kalmış WAL birleştirilip göçler
+# koşuyor ve küçük makinede bu ~10 sn sürüyor. Hazır olana kadar beklenir.
+ssh "$HOST" 'for i in $(seq 60); do
+  curl -sf -o /dev/null -H "Host: 127.0.0.1" http://127.0.0.1:8711/api/health && { echo "  servis ${i} sn içinde hazır"; exit 0; }
+  sleep 1
+done; echo "  servis 60 sn içinde açılmadı"; exit 1'
 ssh "$HOST" '
   set -e
   systemctl is-active trader.service

@@ -58,7 +58,10 @@ ssh "$HOST" '
   rm -f /tmp/trader.service /tmp/trader.conf /tmp/cloudflare-realip.conf
 
   if sudo nginx -t 2>/tmp/nginx-t.log; then
-    sudo systemctl reload nginx && echo "  nginx yeniden yüklendi"
+    # reload değil restart: panel 443ü yalnız 10.0.0.50ye bağlamışken eski
+    # soket açık kalır ve yeni 0.0.0.0:443 "Address already in use" ile açılamaz;
+    # reload bunu yalnız hata loguna yazıp eski ayarla sürer, site hiç gelmez.
+    sudo systemctl restart nginx && echo "  nginx yeniden başlatıldı"
   else
     cat /tmp/nginx-t.log; sudo rm -f /etc/nginx/conf.d/trader.conf
     echo "  nginx testi geçmedi, trader sitesi geri alındı"; exit 1
