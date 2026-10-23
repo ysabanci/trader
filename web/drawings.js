@@ -64,6 +64,10 @@ export class DrawingLayer {
     this.fillCache = new Map();
     this.following = false;   // a pointer gesture is moving the scales
     this.pendingFrame = 0;
+    // snapshot is set while a saved chart's own objects stand in for the live
+    // ones — {name, at}. They are a record of what was seen, so none of them
+    // can be changed and nothing is stored until the live ones come back.
+    this.snapshot = null;
 
     this._bind();
   }
@@ -74,6 +78,9 @@ export class DrawingLayer {
     this.candles = candles;
     this.times = candles.map((c) => c.time);
     this.barSeconds = intervalSeconds || 60;
+    // Fill searches remember how far they got as a bar index, and older
+    // history arriving in front of the bars moves every index along.
+    this.fillCache.clear();
     this.redraw();
   }
 
@@ -89,7 +96,11 @@ export class DrawingLayer {
   }
 
   async setContext(symbol, interval) {
-    const sameSymbol = symbol === this.symbol && this.items.length > 0;
+    // A saved chart's objects belong to its symbol: they stay through a
+    // timeframe change, which is how a record is checked on another timeframe,
+    // and give way to the live objects the moment the symbol changes.
+    if (symbol !== this.symbol) this.snapshot = null;
+    const sameSymbol = symbol === this.symbol && (this.items.length > 0 || !!this.snapshot);
     this.symbol = symbol;
     this.interval = interval;
     this.selected = null;
@@ -109,6 +120,7 @@ export class DrawingLayer {
 
   async load() {
     if (!this.symbol) return;
+    this.snapshot = null;
     const rows = await api(`/api/drawings?${this.query()}`);
     this.items = sortByZ((rows || []).map(fromRow));
     this.undoStack = [];
@@ -120,6 +132,9 @@ export class DrawingLayer {
   async save(item) {
     clearTimeout(this.saveTimers.get(item.id));
     this.saveTimers.delete(item.id);
+    // The last line behind readOnly: a record's objects never reach the live
+    // set, whatever path an edit found.
+    if (this.snapshot) return;
     await put(`/api/drawings?${this.spaceParam()}`, {
       id: item.id,
       symbol: this.symbol,
@@ -452,6 +467,7 @@ export class DrawingLayer {
   /* ── tool lifecycle ──────────────────────────────────────────────── */
 
   setTool(key) {
+    if (key && this.readOnly()) key = null;
     this.cancel();
     // Each tool starts with the look it was last given: an order block drawn
     // the way the previous one was finished, not reset to the default blue.
@@ -910,13 +926,14 @@ export class DrawingLayer {
   }
 
   async deleteRemote(id) {
+    if (this.snapshot) return;
     await del(`/api/drawings?id=${encodeURIComponent(id)}&${this.spaceParam()}`)
       .catch((e) => toast(e.message, true));
   }
 
   async deleteSelected() {
     const item = this.selectedItem();
-    if (!item) return null;
+    if (!item || this.readOnly()) return null;
     this.items = this.items.filter((i) => i.id !== item.id);
     this.record({ op: "insert", item: copyItem(item) });
     this.selected = null;
@@ -927,7 +944,7 @@ export class DrawingLayer {
 
   async cloneSelected() {
     const item = this.selectedItem();
-    if (!item) return;
+    if (!item || this.readOnly()) return;
     const copy = {
       ...copyItem(item),
       id: uid(),
@@ -956,7 +973,7 @@ export class DrawingLayer {
   // a 0.6% swing on ETH, where the same dollar distance would be several times
   // the height of the chart.
   async paste(clip) {
-    if (!clip || !TOOLS[clip.tool]) return;
+    if (!clip || !TOOLS[clip.tool] || this.readOnly()) return;
     let points = clip.points.map((p) => ({ ...p }));
     const top = this.series.coordinateToPrice(0);
     const bottom = this.series.coordinateToPrice(this.h || 0);
@@ -976,6 +993,7 @@ export class DrawingLayer {
 
   // adopt adds a ready-made object (a clone, a paste) as one undoable step.
   async adopt(item) {
+    if (this.readOnly()) return;
     this.items.push(item);
     this.items = sortByZ(this.items);
     this.selected = item.id;
@@ -989,7 +1007,7 @@ export class DrawingLayer {
   // recorded, so one undo takes back the whole adjustment, not its last pixel.
   async update(id, patch, { fold = false, debounce = false } = {}) {
     const item = this.items.find((i) => i.id === id);
-    if (!item) return;
+    if (!item || this.readOnly()) return;
     const last = this.undoStack[this.undoStack.length - 1];
     const folds = fold && last && last.op === "set" && last.id === id && last.fold && Date.now() - last.at < 1500;
     if (folds) last.at = Date.now();
@@ -1012,7 +1030,7 @@ export class DrawingLayer {
 
   async editText(id) {
     const item = this.items.find((i) => i.id === id);
-    if (!item) return;
+    if (!item || this.readOnly()) return;
     this.selected = id;
     this.redraw();
     const text = await this.askText(this.toXY(item.points[0]), item.style.text || "", TOOLS[item.tool]?.prompt);
@@ -1034,6 +1052,7 @@ export class DrawingLayer {
   // clearAll removes every object of the symbol, on every timeframe, as one
   // step that a single undo brings back.
   async clearAll() {
+    if (this.readOnly()) return 0;
     const removed = this.items.map(copyItem);
     await del(`/api/drawings?${this.query()}`);
     this.items = [];
@@ -1043,10 +1062,45 @@ export class DrawingLayer {
     return removed.length;
   }
 
-  // exportItems hands the current objects to a snapshot so a saved chart can be
-  // reopened live with its analysis intact.
+  // exportItems hands a saved chart the objects on screen — the ones that were
+  // seen, in the order they were painted. Hidden objects and those kept for
+  // other timeframes were not part of the picture and are not part of the
+  // record either.
   exportItems() {
-    return this.items.map((i) => ({ tool: i.tool, points: i.points, style: i.style }));
+    if (this.hidden) return [];
+    return this.items.filter((i) => this.shown(i)).map((i) => ({ tool: i.tool, points: i.points, style: i.style }));
+  }
+
+  // showSnapshot puts a saved chart's objects on screen in place of the live
+  // ones. Editing them would either change nothing that is kept or write a
+  // record's lines into the live chart, so they arrive locked and every edit
+  // is refused until load() brings the live objects back.
+  showSnapshot(items, info) {
+    this.cancel();
+    this.snapshot = info || {};
+    this.selected = null;
+    this.items = (items || []).filter((it) => it && TOOLS[it.tool]).map((it, i) => ({
+      id: `kayit-${i}`,
+      tool: it.tool,
+      points: (it.points || []).map((p) => ({ ...p })),
+      style: { ...DEFAULT_STYLE, ...(it.style || {}) },
+      visible: null,
+      hidden: false,
+      locked: true,
+      z: i,
+    }));
+    this.undoStack = [];
+    this.redoStack = [];
+    this.fillCache.clear();
+    this.changed();
+  }
+
+  // readOnly answers every edit while a saved chart is on screen, and says why
+  // nothing happened rather than leaving a click to look broken.
+  readOnly() {
+    if (!this.snapshot) return false;
+    toast("Kayıtlı görünüm salt okunur — düzenlemek için canlı çizimlere dön");
+    return true;
   }
 }
 

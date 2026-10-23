@@ -45,6 +45,7 @@ func TestYahooWidensShortIntradayWindows(t *testing.T) {
 
 	y := NewYahoo(srv.Client())
 	y.base = srv.URL
+	y.now = func() time.Time { return end }
 	cs, err := y.Candles(context.Background(), "EURUSD=X", Min1, start, end)
 	if err != nil {
 		t.Fatal(err)
@@ -319,15 +320,44 @@ func TestYahooSurfacesChartErrors(t *testing.T) {
 	}
 }
 
-func TestYahooHasNoFourHourBar(t *testing.T) {
+// TestYahooFourHourIsBuiltFromHourly: Yahoo has no 4h bar of its own. The
+// panel offers one anyway — forex and gold traders read 4h first — built from
+// hourly bars, so the request that reaches Yahoo must be an hourly one.
+func TestYahooFourHourIsBuiltFromHourly(t *testing.T) {
 	y := NewYahoo(http.DefaultClient)
+	offered := false
 	for _, iv := range y.Intervals() {
-		if iv == Hour4 {
-			t.Fatal("Yahoo must not advertise a 4h bar")
-		}
+		offered = offered || iv == Hour4
 	}
-	if _, err := y.Candles(context.Background(), "EURUSD=X", Hour4, dayAt(0), dayAt(1)); err == nil {
-		t.Fatal("asking for 4h must fail rather than return something else")
+	if !offered {
+		t.Fatal("4h sunulmuyor")
+	}
+	var asked string
+	base := time.Date(2026, 10, 22, 0, 0, 0, 0, time.UTC)
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		asked = r.URL.Query().Get("interval")
+		var ts, px []string
+		for h := 0; h < 8; h++ {
+			ts = append(ts, strconv.FormatInt(base.Add(time.Duration(h)*time.Hour).Unix(), 10))
+			px = append(px, strconv.Itoa(100+h))
+		}
+		j := "[" + strings.Join(px, ",") + "]"
+		fmt.Fprintf(w, `{"chart":{"result":[{"timestamp":[%s],"indicators":{"quote":[{"open":%s,"high":%s,"low":%s,"close":%s,"volume":%s}]}}],"error":null}}`,
+			strings.Join(ts, ","), j, j, j, j, j)
+	}))
+	defer srv.Close()
+	y = NewYahoo(srv.Client())
+	y.base = srv.URL
+	y.now = func() time.Time { return base.Add(8 * time.Hour) }
+	cs, err := y.Candles(context.Background(), "EURUSD=X", Hour4, base, base.Add(8*time.Hour))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if asked != "60m" {
+		t.Fatalf("Yahoo'ya %q soruldu, 60m beklenirdi", asked)
+	}
+	if len(cs) != 2 || cs[0].Open != 100 || cs[0].Close != 103 || cs[1].Open != 104 || cs[1].High != 107 {
+		t.Fatalf("4h barlar yanlış: %+v", cs)
 	}
 }
 
@@ -552,5 +582,78 @@ func TestEmptyQueryReturnsTheWholeForexCatalogue(t *testing.T) {
 	out := r.Search("", 100)
 	if len(out) < len(forexCatalogue) {
 		t.Fatalf("boş sorgu tüm kataloğu döndürmeli: %d / %d", len(out), len(forexCatalogue))
+	}
+}
+
+// TestYahooHistoryBeyondItsWindowIsEmpty: scrolling back asks for windows that
+// end in the past. Yahoo keeps intraday bars only for a window ending now, so a
+// request entirely before it must come back empty without a call — asking
+// anyway is answered with a refusal, and the chart showed an error.
+func TestYahooHistoryBeyondItsWindowIsEmpty(t *testing.T) {
+	calls := 0
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		calls++
+		w.Write([]byte(`{"chart":{"result":[],"error":null}}`))
+	}))
+	defer srv.Close()
+	y := NewYahoo(srv.Client())
+	y.base = srv.URL
+	now := time.Date(2026, 10, 23, 12, 0, 0, 0, time.UTC)
+	y.now = func() time.Time { return now }
+	end := now.AddDate(0, 0, -70)
+	cs, err := y.Candles(context.Background(), "EURUSD=X", Min15, end.AddDate(0, 0, -30), end)
+	if err != nil || len(cs) != 0 || calls != 0 {
+		t.Fatalf("pencere dışı istek: %d bar, %v hata, %d çağrı", len(cs), err, calls)
+	}
+}
+
+// TestHour4BuildsUTCBarsFromHourly: four hourly bars make one 4h bar on the
+// 00/04/08… grid, open from the first, close from the last, extremes across.
+func TestHour4BuildsUTCBarsFromHourly(t *testing.T) {
+	at := func(h int) time.Time { return time.Date(2026, 10, 22, h, 0, 0, 0, time.UTC) }
+	in := []Candle{
+		{Time: at(3), Open: 1, High: 2, Low: 0.5, Close: 1.5, Volume: 1},
+		{Time: at(4), Open: 10, High: 12, Low: 9, Close: 11, Volume: 1},
+		{Time: at(5), Open: 11, High: 15, Low: 10, Close: 14, Volume: 2},
+		{Time: at(6), Open: 14, High: 14, Low: 7, Close: 8, Volume: 3},
+		{Time: at(7), Open: 8, High: 9, Low: 8, Close: 9, Volume: 4},
+		{Time: at(8), Open: 9, High: 10, Low: 9, Close: 10, Volume: 5},
+	}
+	out := hour4(in)
+	if len(out) != 3 {
+		t.Fatalf("%d bar, 3 bekleniyordu: %v", len(out), out)
+	}
+	b := out[1]
+	if !b.Time.Equal(at(4)) || b.Open != 10 || b.High != 15 || b.Low != 7 || b.Close != 9 || b.Volume != 10 {
+		t.Fatalf("04:00 barı yanlış: %+v", b)
+	}
+	if !out[0].Time.Equal(at(0)) || !out[2].Time.Equal(at(8)) {
+		t.Fatalf("UTC 4 saat ızgarası tutmadı: %v %v", out[0].Time, out[2].Time)
+	}
+}
+
+// TestYahooFourHourAsksForWholeBuckets: a window that starts or ends inside a
+// 4h bucket must still fetch every hour of it, or the bucket is built partial.
+func TestYahooFourHourAsksForWholeBuckets(t *testing.T) {
+	var p1, p2 int64
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		p1, _ = strconv.ParseInt(r.URL.Query().Get("period1"), 10, 64)
+		p2, _ = strconv.ParseInt(r.URL.Query().Get("period2"), 10, 64)
+		w.Write([]byte(`{"chart":{"result":[],"error":null}}`))
+	}))
+	defer srv.Close()
+	y := NewYahoo(srv.Client())
+	y.base = srv.URL
+	base := time.Date(2026, 10, 1, 0, 0, 0, 0, time.UTC)
+	y.now = func() time.Time { return base.AddDate(0, 0, 20) }
+	start, end := base.Add(5*time.Hour+30*time.Minute), base.AddDate(0, 0, 3).Add(9*time.Hour)
+	if _, err := y.Candles(context.Background(), "EURUSD=X", Hour4, start, end); err != nil {
+		t.Fatal(err)
+	}
+	if got, want := time.Unix(p1, 0).UTC(), base.Add(4*time.Hour); got.After(want) {
+		t.Fatalf("başlangıç %v, en geç %v olmalıydı", got, want)
+	}
+	if got, want := time.Unix(p2, 0).UTC(), base.AddDate(0, 0, 3).Add(12*time.Hour); got.Before(want) {
+		t.Fatalf("bitiş %v, en erken %v olmalıydı", got, want)
 	}
 }
