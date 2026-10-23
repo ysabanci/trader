@@ -110,7 +110,9 @@ ssh "$HOST" '
   # Tarayıcının izlediği yol nginx üzerinden geçer, uygulamaya doğrudan sormak
   # onu atlar. nginx bir varlığı kestiğinde uygulama logu tertemiz görünür ve
   # panel yine de açılmaz: chart kütüphanesi bir kez tam böyle kaybolmuştu,
-  # bilinen-kötü-yol listesindeki "/vendor/" deseni onu da 444 ile keserek.
+  # bilinen-kötü-yol listesindeki "/vendor/" deseni onu da 444 ile keserek
+  # (kütüphane bu yüzden artık /lib/ altında). Sayfalar dosyaları /v/<sürüm>/
+  # altından bağlar; o yollar da burada yoklanır.
   # Oturumsuz: giriş sayfası ve onun dosyaları 200, panelin kendisi 401.
   # 401 iki şeyi birden kanıtlar: nginx isteği geçirdi (444 kesişi curl
   # çıktısında 000 görünür) ve uygulamanın kapısı kapalı. 200 gelirse panel girişsiz
@@ -121,8 +123,8 @@ ssh "$HOST" '
     echo "  nginx $1: $c"
     [ "$c" = "$2" ] || { echo "  BEKLENEN $2 — $1 yanlış yanıt veriyor"; exit 1; }
   }
-  for p in /login /login.js /register /forgot /authpages.js /style.css; do check "$p" 200; done
-  for p in /app.js /chart.js /vendor/lightweight-charts.js /api/watchlist; do check "$p" 401; done
+  for p in /login /login.js /register /forgot /authpages.js /style.css /v/0/login.js /v/0/style.css; do check "$p" 200; done
+  for p in /app.js /chart.js /lib/lightweight-charts.js /v/0/app.js /v/0/lib/lightweight-charts.js /api/watchlist; do check "$p" 401; done
   check / 302
 
   sudo journalctl -u trader.service --since "1 minute ago" --no-pager | tail -3
