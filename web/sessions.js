@@ -55,11 +55,16 @@ function rangeFor(t) {
   return cached.range;
 }
 
+// nyOffsetHours is New York's offset from UTC at epoch second t: -4 while
+// daylight saving is in force, -5 otherwise.
+export function nyOffsetHours(t) {
+  const r = rangeFor(t);
+  return t >= r.start && t < r.end ? -4 : -5;
+}
+
 // nyHour is the hour on the New York clock at epoch second t.
 export function nyHour(t) {
-  const r = rangeFor(t);
-  const offset = t >= r.start && t < r.end ? -4 : -5;
-  return (((Math.floor(t / 3600) + offset) % 24) + 24) % 24;
+  return (((Math.floor(t / 3600) + nyOffsetHours(t)) % 24) + 24) % 24;
 }
 
 function inWindow(z, h) {

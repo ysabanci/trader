@@ -9,7 +9,8 @@
 // edge of the pane.
 //
 // Integer indices map linearly, so a fraction is interpolated between its two
-// integer neighbours.
+// integer neighbours. That relies only on integer indices, so it stays exact
+// on 5.x whatever the library does with fractions there.
 //
 //   deno run --allow-read web/tests/coords_test.js
 
