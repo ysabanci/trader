@@ -65,7 +65,7 @@ func (s *Server) withOwner(next http.Handler) http.Handler {
 		case s.sessions != nil:
 			u, ss, ok := s.sessions.resolve(r)
 			if !ok {
-				if publicPaths[r.URL.Path] {
+				if publicPaths[unversioned(r.URL.Path)] {
 					next.ServeHTTP(w, r)
 					return
 				}

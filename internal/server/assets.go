@@ -1,12 +1,15 @@
 package server
 
 import (
+	"bytes"
 	"crypto/sha256"
 	"encoding/hex"
 	"io"
 	"io/fs"
 	"net/http"
 	"path"
+	"regexp"
+	"sort"
 	"strings"
 	"time"
 )
@@ -15,58 +18,121 @@ import (
 //
 // http.FileServer is not enough here: files inside an embed.FS have a zero
 // modification time, so it sends no Last-Modified, no ETag and no Cache-Control
-// at all. With none of those a browser is free to cache heuristically, and it
-// will happily keep serving a stale app.js after a rebuild — which looks exactly
-// like a fix that did not work. Hashing the contents once at startup gives every
-// asset a strong ETag, and "no-cache" makes the browser revalidate rather than
-// guess. Unchanged files still cost only a 304.
+// at all. Hashing the contents once at startup gives every asset a strong
+// ETag, and "no-cache" asks the browser to revalidate rather than guess.
+//
+// That request is not always honoured. Cloudflare, in front of the panel,
+// replaces a short Cache-Control with its own browser TTL — four hours — so a
+// browser kept a script from before a deploy and ran it against the new page:
+// the new "?" button was there and did nothing. So the pages no longer link
+// /app.js but /v/<version>/app.js, where the version is a digest of every
+// asset. A deploy that changes anything changes every address, no cache
+// anywhere has the new one, and the modules a page imports — all relative —
+// come from the same version as the page.
 type assetHandler struct {
-	fsys  fs.FS
-	etags map[string]string
+	fsys    fs.FS
+	etags   map[string]string
+	version string            // digest of every asset; part of every address a page links
+	pages   map[string][]byte // the HTML files, their asset links pointed at the version
 }
 
+// assetLink is an absolute script or stylesheet link in a page.
+var assetLink = regexp.MustCompile(`(src|href)="/([A-Za-z0-9_./-]+\.(?:js|css))"`)
+
 func newAssetHandler(fsys fs.FS) *assetHandler {
-	h := &assetHandler{fsys: fsys, etags: map[string]string{}}
+	h := &assetHandler{fsys: fsys, etags: map[string]string{}, pages: map[string][]byte{}}
 	fs.WalkDir(fsys, ".", func(p string, d fs.DirEntry, err error) error {
 		if err != nil || d.IsDir() {
 			return nil
 		}
-		f, err := fsys.Open(p)
+		b, err := fs.ReadFile(fsys, p)
 		if err != nil {
 			return nil
 		}
-		defer f.Close()
-		sum := sha256.New()
-		if _, err := io.Copy(sum, f); err != nil {
-			return nil
-		}
-		h.etags[p] = `"` + hex.EncodeToString(sum.Sum(nil)[:12]) + `"`
+		h.etags[p] = digest(b)
 		return nil
 	})
+
+	names := make([]string, 0, len(h.etags))
+	for n := range h.etags {
+		names = append(names, n)
+	}
+	sort.Strings(names)
+	all := sha256.New()
+	for _, n := range names {
+		io.WriteString(all, n+" "+h.etags[n]+"\n")
+	}
+	h.version = hex.EncodeToString(all.Sum(nil))[:12]
+
+	for _, n := range names {
+		if !strings.HasSuffix(n, ".html") {
+			continue
+		}
+		b, err := fs.ReadFile(fsys, n)
+		if err != nil {
+			continue
+		}
+		page := assetLink.ReplaceAll(b, []byte(`$1="/v/`+h.version+`/$2"`))
+		h.pages[n] = page
+		h.etags[n] = digest(page)
+	}
 	return h
 }
 
+func digest(b []byte) string {
+	sum := sha256.Sum256(b)
+	return `"` + hex.EncodeToString(sum[:12]) + `"`
+}
+
+// splitVersion takes /v/<version>/<name> apart. Any other path is a name with
+// no version.
+func splitVersion(p string) (name, version string) {
+	p = path.Clean(p)
+	if rest, ok := strings.CutPrefix(p, "/v/"); ok {
+		if i := strings.IndexByte(rest, '/'); i > 0 {
+			return rest[i+1:], rest[:i]
+		}
+	}
+	return strings.TrimPrefix(p, "/"), ""
+}
+
+// unversioned is the path an asset address stands for, so that checks keyed by
+// path (which files the sign-in page may load without a session) treat
+// /v/<version>/login.js as /login.js.
+func unversioned(p string) string {
+	if name, v := splitVersion(p); v != "" {
+		return "/" + name
+	}
+	return p
+}
+
 func (h *assetHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
-	name := strings.TrimPrefix(path.Clean(r.URL.Path), "/")
+	name, version := splitVersion(r.URL.Path)
 	if name == "" || name == "." {
 		name = "index.html"
 	}
 
-	f, err := h.fsys.Open(name)
-	if err != nil {
-		http.NotFound(w, r)
-		return
-	}
-	defer f.Close()
-	info, err := f.Stat()
-	if err != nil || info.IsDir() {
-		http.NotFound(w, r)
-		return
-	}
-	rs, ok := f.(io.ReadSeeker)
-	if !ok {
-		http.Error(w, "varlık okunamadı", http.StatusInternalServerError)
-		return
+	var content io.ReadSeeker
+	if page, ok := h.pages[name]; ok {
+		content = bytes.NewReader(page)
+	} else {
+		f, err := h.fsys.Open(name)
+		if err != nil {
+			http.NotFound(w, r)
+			return
+		}
+		defer f.Close()
+		info, err := f.Stat()
+		if err != nil || info.IsDir() {
+			http.NotFound(w, r)
+			return
+		}
+		rs, ok := f.(io.ReadSeeker)
+		if !ok {
+			http.Error(w, "varlık okunamadı", http.StatusInternalServerError)
+			return
+		}
+		content = rs
 	}
 
 	if tag := h.etags[name]; tag != "" {
@@ -76,8 +142,18 @@ func (h *assetHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
-	w.Header().Set("Cache-Control", "no-cache")
+	switch {
+	case version != "" && version == h.version:
+		// The address changes whenever the content does, so this one can be
+		// kept for good. Private: shared caches — Cloudflare's — keep none of
+		// it, as most of these files are only for a signed-in browser.
+		w.Header().Set("Cache-Control", "private, max-age=31536000, immutable")
+	case w.Header().Get("Cache-Control") == "":
+		// Pages, unversioned addresses, and a page from before a deploy asking
+		// for its old version (it gets today's file, and must not keep it).
+		w.Header().Set("Cache-Control", "no-cache")
+	}
 	// A zero modtime tells ServeContent to skip Last-Modified entirely, which is
 	// what we want: the ETag is the authority.
-	http.ServeContent(w, r, name, time.Time{}, rs)
+	http.ServeContent(w, r, name, time.Time{}, content)
 }
