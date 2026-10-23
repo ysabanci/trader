@@ -17,6 +17,7 @@ import (
 type Yahoo struct {
 	hc   *http.Client
 	base string
+	now  func() time.Time // Yahoo's intraday limits count back from now; replaced in tests
 }
 
 // yahooUserAgent is browser-like because Yahoo answers 429 without one.
@@ -24,7 +25,7 @@ const yahooUserAgent = "Mozilla/5.0 (compatible; trader/1.0)"
 
 // NewYahoo returns a provider backed by query1.finance.yahoo.com.
 func NewYahoo(hc *http.Client) *Yahoo {
-	return &Yahoo{hc: hc, base: "https://query1.finance.yahoo.com"}
+	return &Yahoo{hc: hc, base: "https://query1.finance.yahoo.com", now: time.Now}
 }
 
 // Name identifies the provider in symbol references.
@@ -33,10 +34,10 @@ func (y *Yahoo) Name() string { return "yahoo" }
 // Supports claims every symbol: Yahoo is the registry's fallback provider.
 func (y *Yahoo) Supports(string) bool { return true }
 
-// Intervals lists the bar sizes Yahoo serves. It has no 4-hour bar, which is
-// why the panel asks per symbol rather than offering one global list.
+// Intervals lists the bar sizes served for Yahoo symbols. Yahoo itself has no
+// 4-hour bar; it is built here from hourly ones (see hour4).
 func (y *Yahoo) Intervals() []Interval {
-	return []Interval{Min1, Min5, Min15, Min30, Hour1, Day1, Week1}
+	return []Interval{Min1, Min5, Min15, Min30, Hour1, Hour4, Day1, Week1}
 }
 
 var yahooInterval = map[Interval]string{
@@ -84,16 +85,45 @@ type yahooResponse struct {
 // Candles fetches the requested window in one call; Yahoo returns whole series
 // rather than pages.
 func (y *Yahoo) Candles(ctx context.Context, symbol string, interval Interval, start, end time.Time) ([]Candle, error) {
+	if interval == Hour4 {
+		// The hourly window is widened to whole 4h buckets at both ends. The
+		// feed asks for windows that start and end anywhere, and a bucket built
+		// from only some of its hours is stored as if it were the whole bar —
+		// with the open or close of the wrong hour, never corrected.
+		from := start.Truncate(4 * time.Hour)
+		to := end
+		if !end.IsZero() {
+			if to = end.Truncate(4 * time.Hour); to.Before(end) {
+				to = to.Add(4 * time.Hour)
+			}
+		}
+		hourly, err := y.Candles(ctx, symbol, Hour1, from, to)
+		if err != nil {
+			return nil, err
+		}
+		return hour4(hourly), nil
+	}
 	native, ok := yahooInterval[interval]
 	if !ok {
 		return nil, fmt.Errorf("Yahoo %q periyodunu sunmuyor", interval)
 	}
-	if end.IsZero() {
-		end = time.Now().UTC()
+	now := time.Now
+	if y.now != nil {
+		now = y.now
 	}
+	if end.IsZero() {
+		end = now().UTC()
+	}
+	// Yahoo keeps intraday bars for a window that ends now, not at the end of
+	// the request: scrolling back asks for windows that end in the past, and
+	// measuring the limit from there sent requests Yahoo refuses outright. Past
+	// the window there is simply nothing, and that is the answer.
 	if max, ok := yahooMaxRange[interval]; ok {
-		if earliest := end.Add(-max); start.Before(earliest) {
+		if earliest := now().Add(-max); start.Before(earliest) {
 			start = earliest
+		}
+		if !start.Before(end) {
+			return nil, nil
 		}
 	}
 	// Daily and weekly bars are placed from the bars Yahoo has already
@@ -333,4 +363,24 @@ func at(s []*float64, i int) *float64 {
 		return s[i]
 	}
 	return nil
+}
+
+// hour4 builds 4-hour bars from hourly ones on the UTC grid (00, 04, 08 …),
+// the same grid Binance uses, so a 4h chart reads alike on both providers.
+func hour4(hourly []Candle) []Candle {
+	var out []Candle
+	for _, c := range hourly {
+		at := c.Time.Truncate(4 * time.Hour)
+		if n := len(out); n > 0 && out[n-1].Time.Equal(at) {
+			b := &out[n-1]
+			b.High = max(b.High, c.High)
+			b.Low = min(b.Low, c.Low)
+			b.Close = c.Close
+			b.Volume += c.Volume
+			continue
+		}
+		c.Time = at
+		out = append(out, c)
+	}
+	return out
 }

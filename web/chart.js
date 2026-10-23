@@ -47,6 +47,8 @@ const state = {
   watch: [],
   intervals: Object.keys(TF_SECONDS),
   digits: 2,
+  history: freshHistory(),
+  placing: false, // new bars are going in and the view is not placed yet
 };
 
 /* ── theme-aware chart options ──────────────────────────────────────── */
@@ -195,7 +197,7 @@ export function initChart() {
     series: state.main,
     onCountChange: (n) => { $("#draw-count").textContent = n ? `${n} çizim` : ""; },
     onToolDone: () => setActiveTool(null),
-    onChange: () => renderDrawList(),
+    onChange: () => { renderDrawList(); renderSnapshotBanner(); },
   });
   bindDrawingMenu($("#chart-stage"));
   attachAlerts({
@@ -236,6 +238,10 @@ export function initChart() {
     } catch { /* no matchMedia: the size observer still covers resizes */ }
   };
   watchDensity();
+
+  // Older history is fetched as the view nears the left edge of what is
+  // loaded, so scrolling back reads as one continuous chart.
+  state.chart.timeScale().subscribeVisibleLogicalRangeChange(pageIfNearEdge);
   // Size it now as well: the observer's first callback is asynchronous, and
   // anything drawn before it would land on a canvas that still has no size.
   state.layer.resize();
@@ -373,6 +379,9 @@ let inFlight = null;
 export const loadSymbol = guard(async (symbol, interval) => {
   const seq = ++loadSeq;
   const superseded = () => seq !== loadSeq;
+  // A timeframe change on the same instrument keeps the moment being read; a
+  // new instrument starts at its present.
+  const anchor = symbol === state.symbol && interval && interval !== state.interval ? viewAnchor() : null;
 
   inFlight?.abort();
   const ctl = new AbortController();
@@ -405,6 +414,7 @@ export const loadSymbol = guard(async (symbol, interval) => {
 
   state.symbol = res.symbol;
   state.candles = (res.candles || []).map(toBar);
+  state.history = freshHistory();
 
   if (state.candles.length) {
     state.digits = digitsFor(state.candles[state.candles.length - 1].close);
@@ -413,8 +423,23 @@ export const loadSymbol = guard(async (symbol, interval) => {
     });
   }
 
-  applySeriesData();
-  resetView();
+  // Between the new bars going in and the view being placed, the chart applies
+  // the old scroll position to them — often far to the left — and announces
+  // it. That passing view must not fetch a page nobody asked for.
+  //
+  // The indicators are rebuilt before the view is placed, not after. The chart
+  // numbers its bars across every series together, and an indicator still
+  // holding the previous timeframe's times adds months of extra slots: a view
+  // placed by bar index then lands far from the moment it was aimed at.
+  let placed;
+  state.placing = true;
+  try {
+    applySeriesData();
+    recomputeIndicators();
+    placed = anchor ? placeAnchor(anchor) : (resetView(), true);
+  } finally {
+    state.placing = false;
+  }
 
   await state.layer.setContext(state.symbol, state.interval);
   if (superseded()) return;
@@ -424,7 +449,18 @@ export const loadSymbol = guard(async (symbol, interval) => {
   state.layer.priceDigits = state.digits;
   state.layer.setData(state.candles, TF_SECONDS[state.interval] || 60);
   rebuildBlocks();
-  recomputeIndicators();
+  // The moment was before this timeframe's first page: fetch back to it, then
+  // go there. Done after the chart is up, so the switch itself is not held.
+  if (!placed) {
+    const reached = await ensureHistoryTo(anchor.time);
+    if (superseded()) return;
+    placeAnchor(anchor, true);
+    if (!reached) toast(`${state.interval} için o tarihte veri yok — en eski veri gösteriliyor`);
+  }
+
+  // A short history placed at the left edge would otherwise wait for the
+  // first scroll to fill in.
+  pageIfNearEdge();
 
   $("#chart-symbol").textContent = ticker(state.symbol);
   renderWatchlist();
@@ -459,6 +495,194 @@ function resetView() {
   const n = state.candles.length;
   if (n > VISIBLE_BARS) ts.setVisibleLogicalRange({ from: n - VISIBLE_BARS, to: n + 6 });
   else ts.fitContent();
+}
+
+// viewAnchor is what a timeframe change keeps: the moment in the middle of the
+// view and how many bars wide the view is — or, when the newest bar is on
+// screen, that the view follows the present, which the next timeframe should
+// then do as well.
+function viewAnchor() {
+  const n = state.candles.length;
+  const r = state.chart.timeScale().getVisibleLogicalRange();
+  if (!n || !r) return null;
+  const width = r.to - r.from;
+  if (r.to >= n - 1) return { live: true, width, offset: r.to - (n - 1) };
+  const i = Math.max(0, Math.min(n - 1, Math.round((r.from + r.to) / 2)));
+  return { time: state.candles[i].time, width };
+}
+
+// placeAnchor puts the view back on an anchor at the same width in bars, which
+// is the same bar spacing: a higher timeframe shows more time around the same
+// moment, a lower one less. It reports false when the moment is older than the
+// bars loaded, so the caller can fetch back to it first; force places it at
+// the oldest bar there is instead.
+function placeAnchor(anchor, force = false) {
+  state.chart.priceScale("right").applyOptions({ autoScale: true });
+  const ts = state.chart.timeScale();
+  const n = state.candles.length;
+  if (!n) return true;
+  // Five thousand minute bars wide is fine on a minute chart; on a weekly one
+  // with four hundred bars it would squeeze them all against the right edge.
+  anchor = { ...anchor, width: Math.min(anchor.width, n + 10) };
+  if (anchor.live) {
+    const to = n - 1 + anchor.offset;
+    ts.setVisibleLogicalRange({ from: to - anchor.width, to });
+    return true;
+  }
+  // Older than the bars loaded: the view is left where it is — sending it to
+  // the left edge would start a page of its own alongside the fetch that is
+  // about to bring the moment in.
+  if (!force && anchor.time < state.candles[0].time && !state.history.done) return false;
+  const i = indexAtOrBefore(anchor.time);
+  const half = anchor.width / 2;
+  // Never past the present: a moment near it lands with the newest bar at the
+  // right edge rather than with empty future filling half the pane.
+  const to = Math.min(i + half, n - 1 + 6);
+  ts.setVisibleLogicalRange({ from: to - anchor.width, to });
+  return true;
+}
+
+// indexAtOrBefore finds the last bar opening at or before a time, or the
+// first bar when the time is earlier than all of them.
+function indexAtOrBefore(time) {
+  const c = state.candles;
+  let lo = 0, hi = c.length - 1;
+  if (!c.length || time <= c[0].time) return 0;
+  while (lo < hi) {
+    const mid = (lo + hi + 1) >> 1;
+    if (c[mid].time <= time) lo = mid; else hi = mid - 1;
+  }
+  return lo;
+}
+
+/* ── history paging ─────────────────────────────────────────────────── */
+
+// The first load is enough to read the present. Everything before it arrives
+// a page at a time as the chart is scrolled towards the left edge of what is
+// loaded — the same page size the first load used, so a page is never a
+// download anyone waits on.
+const HISTORY_MARGIN = 40;        // bars left of the view that start the next page
+const HISTORY_MAX_BARS = 150_000; // a ceiling for the page, not for any one chart
+
+// history: done — nothing older exists (or the ceiling is reached); loading —
+// the page in flight, shared by everyone who asks meanwhile; retryAt — after a
+// failure, when to try again; empty/cursor — how many pages in a row came back
+// empty, and where the next one ends.
+function freshHistory() {
+  return { done: false, loading: null, retryAt: 0, empty: 0, cursor: null };
+}
+
+// pageIfNearEdge is the trigger: the view has come within a few bars of the
+// oldest one loaded. The chart announces some range changes a frame late —
+// after a load, first the old scroll position applied to the new bars, then
+// the view actually placed — so the decision waits a moment and reads the
+// range as it is then, not as an event said it was. The wait does not restart
+// on every event, so a long drag still pages as it goes.
+let pageTimer = 0;
+function pageIfNearEdge() {
+  if (pageTimer) return;
+  pageTimer = setTimeout(() => {
+    pageTimer = 0;
+    if (state.placing || !state.chart) return;
+    const r = state.chart.timeScale().getVisibleLogicalRange();
+    if (r && r.from < HISTORY_MARGIN) loadOlder();
+  }, 100);
+}
+
+function pageSeconds() {
+  const hours = TF_HOURS[state.interval];
+  return hours ? hours * 3600 : (TF_DAYS[state.interval] || 365) * 86400;
+}
+
+// loadOlder fetches the page before the oldest loaded bar — or, given a start,
+// everything back to it in one request — and puts it in front of the series
+// without moving the view.
+function loadOlder(start) {
+  const h = state.history;
+  if (h.loading) return h.loading;
+  if (h.done || state.replay !== null || !state.candles.length || Date.now() < h.retryAt) return Promise.resolve(false);
+  if (state.candles.length >= HISTORY_MAX_BARS) { h.done = true; return Promise.resolve(false); }
+
+  const seq = loadSeq;
+  const first = state.candles[0].time;
+  const end = start ? first : (h.cursor ?? first);
+  const from = start ?? end - pageSeconds();
+  const q = new URLSearchParams({
+    symbol: state.symbol,
+    interval: state.interval,
+    start: new Date(from * 1000).toISOString(),
+    end: new Date(end * 1000).toISOString(),
+  });
+  h.loading = (async () => {
+    try {
+      const res = await api(`/api/candles?${q}`);
+      // Anything that replaced the bars meanwhile — another symbol, another
+      // timeframe — makes this page belong to a chart no longer on screen.
+      if (seq !== loadSeq || state.candles[0]?.time !== first) return false;
+      const older = (res.candles || []).map(toBar).filter((b) => b.time < first);
+      if (!older.length) {
+        // An empty page is a closed market as often as the start of history —
+        // a long holiday on a minute chart. One more page further back tells
+        // the two apart; an explicit start has no further back to try.
+        h.empty++;
+        h.cursor = from;
+        if (start || h.empty >= 2) h.done = true;
+        return false;
+      }
+      h.empty = 0;
+      h.cursor = null;
+      prependBars(older);
+      return true;
+    } catch {
+      h.retryAt = Date.now() + 15_000;
+      return false;
+    } finally {
+      h.loading = null;
+      // An empty or short page can leave the view still at the edge, with
+      // nothing to scroll that would ask again.
+      if (state.history === h && !start) pageIfNearEdge();
+    }
+  })();
+  return h.loading;
+}
+
+// prependBars puts older bars in front of the series while the bars on screen
+// stay exactly where they are. The chart mostly keeps its view across a
+// setData by itself, but not always — a view placed a moment before was seen
+// to stay at its old indexes and land months back — so the view is moved on by
+// the number of bars that arrived, which is right in every case.
+function prependBars(older) {
+  const ts = state.chart.timeScale();
+  const r = ts.getVisibleLogicalRange();
+  state.placing = true;
+  try {
+    state.candles = older.concat(state.candles);
+    if (state.replay !== null) state.replay += older.length;
+    applySeriesData();
+    state.layer.setData(state.candles, TF_SECONDS[state.interval] || 60);
+    rebuildBlocks();
+    recomputeIndicators();
+    if (r) ts.setVisibleLogicalRange({ from: r.from + older.length, to: r.to + older.length });
+  } finally {
+    state.placing = false;
+  }
+}
+
+// ensureHistoryTo fetches back to a moment in one request — a saved chart from
+// last month, a date kept across a timeframe change — rather than paging
+// towards it, with a little of what came before for context. It reports
+// whether the bars now reach that far.
+const LEAD_BARS = 200;
+async function ensureHistoryTo(time) {
+  const reached = () => state.candles.length > 0 && state.candles[0].time <= time;
+  for (let tries = 0; tries < 3 && !reached() && !state.history.done; tries++) {
+    if (!state.candles.length) return false;
+    const sec = TF_SECONDS[state.interval] || 60;
+    const start = time - LEAD_BARS * sec;
+    if ((state.candles[0].time - start) / sec + state.candles.length > HISTORY_MAX_BARS) return false;
+    await loadOlder(start);
+  }
+  return reached();
 }
 
 function toBar(c) {
@@ -1471,7 +1695,14 @@ function openDrawingMenu(item, x, y) {
     onclick: guard(async () => { closeMenu(); await action(); }),
   }, [el("span", { text }), kbd ? el("span", { class: "kbd", text: kbd }) : null]);
   const anchor = pointAnchor(x, y);
-  const menu = el("div", { class: "rail-menu draw-ctx" }, [
+  // A saved chart's objects are a record: they can be copied onto the live
+  // chart, and nothing else.
+  const menu = L.snapshot ? el("div", { class: "rail-menu draw-ctx" }, [
+    el("div", { class: "grp", text: def.name || item.tool }),
+    row("Kopyala", "⌘C", () => copyDrawing()),
+    el("div", { class: "menu-sep" }),
+    row("Canlı çizimlere dön", "", () => leaveSnapshot()),
+  ]) : el("div", { class: "rail-menu draw-ctx" }, [
     el("div", { class: "grp", text: def.name || item.tool }),
     canAlert(item.tool)
       ? row("Alarm kur…", "", () => openAlertDialog({ symbol: state.symbol, drawing: item, space: L.space, anchor }))
@@ -1644,6 +1875,7 @@ function closeMenu() {
 }
 
 function setActiveTool(key) {
+  if (key && state.layer.readOnly()) key = null;
   activeTool = key;
   state.layer.setTool(key);
   $$(".rail-btn").forEach((b) => b.classList.remove("on"));
@@ -1864,7 +2096,7 @@ function bindToolbar() {
   $("#btn-screenshot").addEventListener("click", guard(takeSnapshot));
   $("#btn-clear-draw").addEventListener("click", guard(async () => {
     const n = state.layer.items.length;
-    if (!n) return;
+    if (!n || state.layer.readOnly()) return;
     if (!confirm(`${ticker(state.symbol)} üzerindeki ${n} çizimin hepsi, bütün periyotlarda silinsin mi?`)) return;
     const gone = await state.layer.clearAll();
     toast(`${gone} çizim silindi · geri al ⌘Z`);
@@ -2195,12 +2427,62 @@ export const setChartSpace = guard(async (space) => {
 // price hides the spread, which is a real cost of entering.
 export function liveQuote(symbol) { return quotes.get(symbol || state.symbol) || null; }
 
-// openSaved reopens a saved chart live: same symbol, timeframe and window.
+// openSaved reopens a saved chart on live data: same symbol, timeframe and
+// window, with the objects that were on it when it was saved — not today's,
+// which may have moved or gone since. The live objects come back from the
+// banner, or by themselves on the next symbol.
 export const openSaved = guard(async (snap) => {
-  await loadSymbol(snap.symbol, snap.interval);
-  if (snap.from && snap.to) {
-    const from = Math.floor(new Date(snap.from).getTime() / 1000);
-    const to = Math.floor(new Date(snap.to).getTime() / 1000);
-    if (from && to && to > from) state.chart.timeScale().setVisibleRange({ from, to });
+  const full = snap.id ? await api(`/api/snapshots/${snap.id}`) : snap;
+  // loadSymbol takes the next sequence number before its first await; any
+  // other number afterwards means a later click has the chart now.
+  const seq = loadSeq + 1;
+  await loadSymbol(full.symbol, full.interval);
+  if (loadSeq !== seq) return;
+  // An unsaved window comes back as the zero time, far before 1970.
+  const from = Math.floor(new Date(full.from || 0).getTime() / 1000);
+  const to = Math.floor(new Date(full.to || 0).getTime() / 1000);
+  if (from > 0 && to > from) {
+    const reached = await ensureHistoryTo(from);
+    if (loadSeq !== seq) return;
+    state.chart.timeScale().setVisibleRange({ from, to });
+    if (!reached) toast(`${state.interval} verisi kaydın başına kadar uzanmıyor — en eski veri gösteriliyor`);
   }
+  state.layer.showSnapshot(snapshotItems(full.drawings), { name: full.name, at: full.created || "" });
 });
+
+// snapshotItems reads a saved chart's objects. They were posted as a JSON
+// string, which the server keeps verbatim, so they come back as one.
+function snapshotItems(raw) {
+  try {
+    let v = raw;
+    for (let i = 0; i < 2 && typeof v === "string"; i++) v = JSON.parse(v);
+    return Array.isArray(v) ? v : [];
+  } catch {
+    return [];
+  }
+}
+
+const leaveSnapshot = guard(async () => {
+  await state.layer.load();
+  toast("Canlı çizimler geri geldi");
+});
+
+// renderSnapshotBanner says, while a saved chart's objects are on screen, that
+// they are a record and not the live set — otherwise an edit refused, or a
+// level missing that was drawn yesterday, would look like a fault.
+function renderSnapshotBanner() {
+  const host = $("#snap-banner");
+  if (!host) return;
+  const snap = state.layer?.snapshot;
+  host.hidden = !snap;
+  if (!snap) { host.replaceChildren(); return; }
+  const when = snap.at ? new Date(snap.at) : null;
+  const date = when && !isNaN(when) ? when.toLocaleDateString("tr-TR", { day: "numeric", month: "short", year: "numeric" }) : "";
+  host.replaceChildren(
+    el("span", { class: "snap-dot" }),
+    el("span", { text: "Kayıtlı görünüm" }),
+    snap.name ? el("b", { text: snap.name }) : null,
+    date ? el("span", { class: "muted", text: date }) : null,
+    el("button", { type: "button", class: "snap-leave", text: "Canlı çizimlere dön", onclick: leaveSnapshot }),
+  );
+}
