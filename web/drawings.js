@@ -68,6 +68,7 @@ export class DrawingLayer {
     // ones — {name, at}. They are a record of what was seen, so none of them
     // can be changed and nothing is stored until the live ones come back.
     this.snapshot = null;
+    this.plotHeight = null; // the price pane's height when panes sit below it
 
     this._bind();
   }
@@ -241,12 +242,25 @@ export class DrawingLayer {
   resize() {
     const r = this.stage.getBoundingClientRect();
     const dpr = window.devicePixelRatio || 1;
+    const height = this.plotHeight || r.height;
     this.canvas.width = Math.max(1, Math.round(r.width * dpr));
-    this.canvas.height = Math.max(1, Math.round(r.height * dpr));
+    this.canvas.height = Math.max(1, Math.round(height * dpr));
     this.ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     this.w = r.width;
-    this.h = r.height;
+    this.h = height;
     this.redraw();
+  }
+
+  // setPlotHeight confines the layer to the price pane when oscillator panes
+  // sit below it — objects are priced in the candles' scale and have no
+  // business over an RSI — and null gives it the whole chart again. Presses
+  // below that line belong to the panes and are left to the chart.
+  setPlotHeight(h) {
+    const next = h ? Math.round(h) : null;
+    if (next === this.plotHeight) return;
+    this.plotHeight = next;
+    this.canvas.style.height = next ? `${next}px` : "";
+    this.resize();
   }
 
   env() {
@@ -672,6 +686,7 @@ export class DrawingLayer {
     this.stage.addEventListener("pointerdown", (ev) => {
       if (ev.button !== 0 || onControl(ev)) return;
       const { x, y } = local(ev);
+      if (y > this.h) return; // an oscillator pane's press
 
       if (this.tool) {
         ev.preventDefault();
@@ -762,6 +777,11 @@ export class DrawingLayer {
         return;
       }
 
+      if (y > this.h) {
+        if (!this.tool) this.stage.style.cursor = "";
+        return;
+      }
+
       if (this.tool) {
         this.cursor = { x, y };
         this.scheduleRedraw();
@@ -818,6 +838,7 @@ export class DrawingLayer {
       }
       if (this.tool) return;
       const { x, y } = local(ev);
+      if (y > this.h) return;
       const item = this.hitItem(x, y);
       if (item && TOOLS[item.tool]?.prompt) {
         ev.preventDefault();

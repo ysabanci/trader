@@ -134,7 +134,7 @@
             <option value="area">Alan</option>
             <option value="baseline">Taban çizgisi</option>
           </select>
-          <button class="ghost" id="btn-indicators" title="Göstergeler">ƒx</button>
+          <button class="ghost" id="btn-indicators" title="Gösterge ekle · ⌥H: hepsini gizle/göster">ƒx</button>
           <button class="ghost" id="btn-killzone" title="ICT Killzone bantları">KZ</button>
           <button class="ghost bell-btn" id="btn-alerts" title="Alarmlar · ⌥A: imleçteki fiyata alarm" aria-label="Alarmlar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M6 10a6 6 0 0112 0c0 5 2 6 2 6H4s2-1 2-6M10 20a2 2 0 004 0"/></svg></button>
           <button class="ghost" id="btn-magnet" title="Mıknatıs: çizimi OHLC'ye yapıştır">🧲</button>
@@ -154,7 +154,10 @@
         <div class="chart-stage" id="chart-stage">
           <div id="chart-host" class="chart-host"></div>
           <canvas id="draw-layer" class="draw-layer"></canvas>
-          <div id="chart-legend" class="chart-legend"></div>
+          <div id="chart-legend" class="chart-legend">
+            <div id="legend-main"></div>
+            <div id="ind-legend" class="ind-legend"></div>
+          </div>
           <div id="bar-timer" class="bar-timer" title="Bar kapanışına kalan"></div>
           <div id="draw-hint" class="draw-hint" hidden></div>
           <div id="snap-banner" class="snap-banner" hidden></div>
@@ -171,10 +174,6 @@
   </div>
 
   <!-- indicator panel -->
-  <div id="indicator-pop" class="popover" hidden>
-    <div class="pop-head">Göstergeler</div>
-    <div id="indicator-list" class="pop-body"></div>
-  </div>
 
   <!-- drawing style panel -->
   <div id="style-pop" class="popover" hidden>

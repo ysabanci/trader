@@ -465,8 +465,71 @@ input::placeholder, textarea::placeholder { color: var(--text-muted); }
   font-family: var(--mono); font-size: 11px; line-height: 1.7; color: var(--text-2);
   text-shadow: 0 1px 2px var(--bg);
 }
-.chart-legend .row { display: flex; gap: 8px; }
+.chart-legend .row { display: flex; gap: 8px; align-items: center; }
 .chart-legend b { color: var(--text); font-weight: 600; }
+
+/* indicators: a quiet row each, its controls only under the pointer. The
+   legend lets presses through to the chart; the rows themselves take them. */
+.ind-legend { display: flex; flex-direction: column; margin-top: 1px; }
+.ind-row {
+  display: flex; align-items: center; gap: 7px; width: max-content; max-width: 100%;
+  pointer-events: auto; border-radius: 3px; padding-right: 2px;
+}
+.ind-row:hover { background: color-mix(in srgb, var(--surface-1) 82%, transparent); }
+.ind-row .ind-name {
+  all: unset; cursor: pointer; color: var(--text-2); font: inherit; white-space: nowrap;
+}
+.ind-row .ind-name:hover { color: var(--text); }
+.ind-row .ind-name.static { cursor: default; }
+.ind-row .ind-vals { display: inline-flex; gap: 6px; font-variant-numeric: tabular-nums; }
+.ind-row .ind-acts { display: inline-flex; gap: 1px; opacity: 0; transition: opacity .12s; }
+.ind-row:hover .ind-acts, .ind-row:focus-within .ind-acts { opacity: 1; }
+.ind-row.off .ind-name, .ind-row.off .ind-vals { opacity: .45; }
+.ind-act {
+  all: unset; display: inline-flex; align-items: center; justify-content: center;
+  width: 18px; height: 18px; border-radius: 3px; color: var(--text-muted); cursor: pointer;
+}
+.ind-act svg { width: 13px; height: 13px; }
+.ind-act:hover { background: var(--surface-3); color: var(--text); }
+.ind-act.danger:hover { color: var(--down); }
+.ind-act:focus-visible { outline: 1px solid var(--accent); }
+.chart-legend .ind-hide-all { pointer-events: auto; opacity: .5; }
+.chart-legend .ind-hide-all:hover { opacity: 1; }
+.ind-pill .ind-show-all {
+  all: unset; cursor: pointer; font: inherit; color: var(--text-muted);
+  border: 1px dashed var(--border-2); border-radius: 999px; padding: 0 8px; margin-top: 2px;
+}
+.ind-pill .ind-show-all:hover { color: var(--text); border-color: var(--text-muted); }
+.chart-legend.ind-sub { top: 0; }
+
+.ind-search { width: 380px; }
+.ind-search .pop-head { padding: 8px; }
+.ind-search .ind-q { width: 100%; box-sizing: border-box; }
+.ind-results { max-height: 52vh; overflow: auto; padding: 2px 6px 6px; }
+.ind-group {
+  font-size: 10.5px; letter-spacing: .06em; text-transform: uppercase; color: var(--text-muted);
+  padding: 9px 6px 3px;
+}
+.ind-item {
+  all: unset; box-sizing: border-box; width: 100%; cursor: pointer; border-radius: 4px;
+  display: grid; grid-template-columns: auto 1fr auto auto; gap: 8px; align-items: baseline; padding: 6px 8px;
+}
+.ind-item b { font-weight: 600; color: var(--text); }
+.ind-item .muted { font-size: 11.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ind-item:hover, .ind-item.active { background: var(--surface-3); }
+.ind-badge {
+  font-size: 10px; color: var(--text-muted); border: 1px solid var(--border-2);
+  border-radius: 999px; padding: 0 6px; white-space: nowrap;
+}
+.ind-count { font: 600 10px var(--mono); color: var(--accent); }
+.ind-empty { padding: 14px 8px; text-align: center; }
+.ind-hint { font-size: 10.5px; padding: 6px 10px 8px; border-top: 1px solid var(--border); }
+.ind-settings { width: 310px; }
+.ind-settings .pop-sub { font-size: 11px; padding: 6px 10px 0; }
+.ind-settings .style-grid input[type="number"] { width: 80px; }
+.ind-set-foot { display: flex; gap: 6px; padding: 8px; border-top: 1px solid var(--border); }
+.ind-set-foot .spacer { flex: 1; }
+.ind-set-foot .danger:hover { color: var(--down); }
 .bar-timer {
   position: absolute; right: 74px; top: 8px; z-index: 4; pointer-events: none;
   font-family: var(--mono); font-size: 11px; color: var(--text-muted);

@@ -11,6 +11,8 @@ import { Extremes } from "./extremes.js";
 import { killzoneAt } from "./sessions.js";
 import { logicalToX } from "./coords.js";
 import { attachAlerts, paintAlerts, openAlertDialog, canAlert, alertsSymbolChanged } from "./alerts.js";
+import { IndicatorSet, ICON, closePanel as closeIndicatorPanel } from "./indicators.js";
+import { sma } from "./indmath.js";
 
 const LWC = window.LightweightCharts;
 
@@ -36,7 +38,9 @@ const state = {
   volume: null,
   layer: null,
   candles: [],
-  indicators: new Map(), // key -> {def, series[]}
+  ind: null, // the indicators on this chart — see indicators.js
+  volumeOn: localStorage.getItem("volume") !== "0",
+  hovering: false, // the crosshair is on a bar, so the legend reads that bar
   killzones: localStorage.getItem("kz") === "1",
   log: false,
   // Minutes east of UTC. Bars stay in UTC internally; only the labels move, so
@@ -61,6 +65,9 @@ function chartOptions() {
       fontFamily: "ui-monospace, SF Mono, Menlo, monospace",
       fontSize: 11,
       attributionLogo: false,
+      // Oscillator panes are divided by a hairline in the border colour and
+      // can be resized by dragging it.
+      panes: { separatorColor: css("--border"), separatorHoverColor: css("--surface-3"), enableResize: true },
     },
     grid: {
       vertLines: { color: css("--grid") },
@@ -200,6 +207,25 @@ export function initChart() {
     onChange: () => { renderDrawList(); renderSnapshotBanner(); },
   });
   bindDrawingMenu($("#chart-stage"));
+  state.ind = new IndicatorSet({
+    chart: state.chart,
+    stage: $("#chart-stage"),
+    legend: $("#ind-legend"),
+    bars: visibleCandles,
+    digits: () => state.digits,
+    onLayout: (h) => state.layer?.setPlotHeight(h),
+    onChange: () => { applyVolume(); renderLegend(); },
+    extras: [{
+      key: "volume", name: "Hacim", title: "Hacim çubukları ve 10/30 ortalaması", group: "Hacim",
+      on: () => state.volumeOn,
+      available: () => state.hasVolume,
+      set: (on) => {
+        state.volumeOn = on;
+        try { localStorage.setItem("volume", on ? "1" : "0"); } catch { /* a preference */ }
+        applyVolume();
+      },
+    }],
+  });
   attachAlerts({
     symbol: () => state.symbol,
     layer: () => state.layer,
@@ -461,6 +487,8 @@ export const loadSymbol = guard(async (symbol, interval) => {
   // A short history placed at the left edge would otherwise wait for the
   // first scroll to fill in.
   pageIfNearEdge();
+  state.ind?.values();
+  renderLegend();
 
   $("#chart-symbol").textContent = ticker(state.symbol);
   renderWatchlist();
@@ -719,7 +747,21 @@ function applySeriesData() {
   // left an empty panel with its averages as a flat line along the bottom —
   // furniture that says nothing — so an instrument without volume has none.
   state.hasVolume = bars.some((b) => b.volume > 0);
-  state.volume.setData(state.hasVolume ? bars.map((b) => ({
+  applyVolume(bars);
+  if (state.layer) state.layer.setData(bars, TF_SECONDS[state.interval] || 60);
+  updateFlatWarning();
+}
+
+// volumeShown: there is volume to show, it is switched on, and the indicators
+// have not all been put away.
+const volumeShown = () => state.hasVolume && state.volumeOn && !state.ind?.allHidden;
+
+// applyVolume (re)writes the volume bars and their averages, or clears them.
+function applyVolume(bars = visibleCandles()) {
+  if (!state.volume) return;
+  const c = seriesColors();
+  const on = volumeShown();
+  state.volume.setData(on ? bars.map((b) => ({
     time: b.time,
     value: b.volume,
     color: (b.close >= b.open ? c.up : c.down) + "40",
@@ -727,12 +769,10 @@ function applySeriesData() {
   const vols = bars.map((b) => b.volume || 0);
   for (const m of state.volMA || []) {
     const avg = sma(vols, m.period);
-    m.series.setData(state.hasVolume ? bars
+    m.series.setData(on ? bars
       .map((b, i) => ({ time: b.time, value: avg[i] }))
       .filter((p) => isFinite(p.value)) : []);
   }
-  if (state.layer) state.layer.setData(bars, TF_SECONDS[state.interval] || 60);
-  updateFlatWarning();
 }
 
 function heikinAshi(bars) {
@@ -785,13 +825,14 @@ function onBar(bar) {
   const c = seriesColors();
   if (!state.hasVolume && b.volume > 0) {
     applySeriesData(); // volume turned up: the panel comes back with the history
-  } else if (state.hasVolume) {
+  } else if (volumeShown()) {
     state.volume.update({ time: t, value: b.volume, color: (b.close >= b.open ? c.up : c.down) + "40" });
     updateVolumeMA();
   }
   syncBlocks();
   state.layer.syncTimes();
   updateIndicatorsLast();
+  if (!state.hovering) renderLegend();
 }
 
 function onQuote(q) {
@@ -1248,88 +1289,13 @@ function buildTimeframes() {
 
 /* ── indicators ─────────────────────────────────────────────────────── */
 
-const INDICATORS = {
-  ema20: { name: "EMA 20", color: "--series-1", calc: (b) => ema(closes(b), 20) },
-  ema50: { name: "EMA 50", color: "--series-2", calc: (b) => ema(closes(b), 50) },
-  ema200: { name: "EMA 200", color: "--series-4", calc: (b) => ema(closes(b), 200) },
-  sma50: { name: "SMA 50", color: "--series-3", calc: (b) => sma(closes(b), 50) },
-  vwap: { name: "VWAP (gün)", color: "--series-6", calc: vwapDaily },
-  bb: { name: "Bollinger (20, 2)", color: "--series-8", calc: bollinger, multi: true },
-};
-
-function buildIndicatorMenu() {
-  const host = $("#indicator-list");
-  host.replaceChildren(...Object.entries(INDICATORS).map(([key, def]) =>
-    el("label", { class: "pop-row" }, [
-      el("input", {
-        type: "checkbox", checked: state.indicators.has(key) ? "checked" : null,
-        onchange: (ev) => toggleIndicator(key, ev.target.checked),
-      }),
-      el("span", { class: "sw", style: `background:${css(def.color)}` }),
-      el("span", { class: "nm", text: def.name }),
-    ])));
-}
-
-function toggleIndicator(key, on) {
-  const existing = state.indicators.get(key);
-  if (existing) {
-    existing.series.forEach((s) => state.chart.removeSeries(s));
-    state.indicators.delete(key);
-  }
-  if (!on) { persistIndicators(); return; }
-  const def = INDICATORS[key];
-  const count = def.multi ? 3 : 1;
-  const series = [];
-  for (let i = 0; i < count; i++) {
-    series.push(state.chart.addSeries(LWC.LineSeries, {
-      color: css(def.color),
-      lineWidth: i === 0 ? 1.5 : 1,
-      lineStyle: def.multi && i > 0 ? 2 : 0,
-      priceLineVisible: false,
-      lastValueVisible: !def.multi,
-      crosshairMarkerVisible: false,
-    }));
-  }
-  state.indicators.set(key, { def, series });
-  recomputeIndicators();
-  persistIndicators();
-}
-
-function persistIndicators() {
-  localStorage.setItem("indicators", JSON.stringify([...state.indicators.keys()]));
-}
-
 function recomputeIndicators() {
-  const bars = visibleCandles();
-  for (const { def, series } of state.indicators.values()) {
-    const out = def.calc(bars);
-    const sets = def.multi ? out : [out];
-    sets.forEach((vals, i) => {
-      if (!series[i]) return;
-      series[i].setData(bars
-        .map((b, k) => ({ time: b.time, value: vals[k] }))
-        .filter((p) => isFinite(p.value)));
-    });
-  }
+  state.ind?.recompute();
 }
 
-// updateIndicatorsLast writes only the newest point of each indicator.
-//
-// The maths stays a full pass because it is cheap — six indicators over ten
-// thousand bars measure well under a millisecond. What is not cheap is handing
-// the chart a fresh array every second, so only the last value is pushed.
+// updateIndicatorsLast is the live-tick path: see IndicatorSet.updateLast.
 function updateIndicatorsLast() {
-  const bars = visibleCandles();
-  if (!bars.length) return;
-  const t = bars[bars.length - 1].time;
-  for (const { def, series } of state.indicators.values()) {
-    const out = def.calc(bars);
-    const sets = def.multi ? out : [out];
-    sets.forEach((vals, i) => {
-      const v = vals[vals.length - 1];
-      if (series[i] && isFinite(v)) series[i].update({ time: t, value: v });
-    });
-  }
+  state.ind?.updateLast();
 }
 
 function updateVolumeMA() {
@@ -1360,60 +1326,6 @@ function heikinNext(b) {
     high: Math.max(b.high, open, close),
     low: Math.min(b.low, open, close),
   };
-}
-
-const closes = (b) => b.map((x) => x.close);
-
-function sma(xs, n) {
-  const out = new Array(xs.length).fill(NaN);
-  let sum = 0;
-  for (let i = 0; i < xs.length; i++) {
-    sum += xs[i];
-    if (i >= n) sum -= xs[i - n];
-    if (i >= n - 1) out[i] = sum / n;
-  }
-  return out;
-}
-
-function ema(xs, n) {
-  const out = new Array(xs.length).fill(NaN);
-  if (xs.length < n) return out;
-  const k = 2 / (n + 1);
-  let seed = 0;
-  for (let i = 0; i < n; i++) seed += xs[i];
-  out[n - 1] = seed / n;
-  for (let i = n; i < xs.length; i++) out[i] = (xs[i] - out[i - 1]) * k + out[i - 1];
-  return out;
-}
-
-function bollinger(bars) {
-  const xs = closes(bars), n = 20, k = 2;
-  const mid = sma(xs, n);
-  const up = new Array(xs.length).fill(NaN);
-  const low = new Array(xs.length).fill(NaN);
-  for (let i = n - 1; i < xs.length; i++) {
-    let ss = 0;
-    for (let j = i - n + 1; j <= i; j++) ss += (xs[j] - mid[i]) ** 2;
-    const sd = Math.sqrt(ss / n);
-    up[i] = mid[i] + k * sd;
-    low[i] = mid[i] - k * sd;
-  }
-  return [mid, up, low];
-}
-
-// vwapDaily restarts at each UTC day, which is how an intraday VWAP is read.
-function vwapDaily(bars) {
-  const out = new Array(bars.length).fill(NaN);
-  let pv = 0, vol = 0, dayKey = null;
-  bars.forEach((b, i) => {
-    const key = Math.floor(b.time / 86400);
-    if (key !== dayKey) { dayKey = key; pv = 0; vol = 0; }
-    const typical = (b.high + b.low + b.close) / 3;
-    pv += typical * (b.volume || 0);
-    vol += b.volume || 0;
-    out[i] = vol > 0 ? pv / vol : NaN;
-  });
-  return out;
 }
 
 /* ── killzones ──────────────────────────────────────────────────────── */
@@ -1521,20 +1433,42 @@ function paintKillzones(ctx, env) {
 /* ── crosshair readout ──────────────────────────────────────────────── */
 
 function onCrosshair(param) {
-  const legend = $("#chart-legend");
   const readout = $("#chart-hover");
-  if (!param.time || !param.seriesData) { legend.replaceChildren(); readout.textContent = ""; return; }
+  const bar = param.time && param.seriesData ? param.seriesData.get(state.main) : null;
+  state.hovering = !!bar;
+  state.ind?.setHover(bar ? param.time : null);
+  renderLegend(bar);
+  if (!bar) { readout.textContent = ""; return; }
 
-  const bar = param.seriesData.get(state.main);
-  if (!bar) return;
+  const vol = param.seriesData.get(state.volume);
+  readout.innerHTML = "";
+  readout.append(
+    el("span", { text: `${tzStamp(param.time)} ${tzSuffix()}` }),
+    el("span", { text: vol ? `  ·  hacim ${compact(vol.value)}` : "" }),
+  );
+}
+
+// renderLegend writes the instrument line and the bar's OHLC — the bar under
+// the crosshair, or the newest one, so the legend is never empty when looked
+// at. The indicators' rows below it are written by the indicator set.
+function renderLegend(bar = null) {
+  const host = $("#legend-main");
+  if (!host || !state.symbol) return;
+  if (!bar) bar = state.type === "heikin" ? state.haLast : visibleCandles().at(-1);
+  if (!bar) { host.replaceChildren(); return; }
   const o = bar.open ?? bar.value, c = bar.close ?? bar.value;
   const chg = o ? ((c - o) / o) * 100 : 0;
   const cls = c >= o ? "pos" : "neg";
+  const any = state.ind && !state.ind.allHidden && (state.ind.list.length > 0 || volumeShown());
 
-  legend.replaceChildren(
+  host.replaceChildren(
     el("div", { class: "row" }, [
       el("b", { text: ticker(state.symbol) }),
       el("span", { text: state.interval }),
+      any ? el("button", {
+        type: "button", class: "ind-act ind-hide-all", title: "Göstergeleri gizle (⌥H)", "aria-label": "Göstergeleri gizle",
+        onclick: () => toggleAllIndicators(),
+      }, [svg(ICON.eyeOff)]) : null,
     ]),
     el("div", { class: `row ${cls}` }, [
       el("span", { text: `A ${fmt(bar.open)}` }),
@@ -1543,20 +1477,13 @@ function onCrosshair(param) {
       el("span", { text: `K ${fmt(bar.close ?? bar.value)}` }),
       el("span", { text: `${chg >= 0 ? "+" : ""}${chg.toFixed(2)}%` }),
     ]),
-    ...[...state.indicators.values()].map(({ def, series }) => {
-      const v = param.seriesData.get(series[0]);
-      return el("div", { class: "row" }, [
-        el("span", { style: `color:${css(def.color)}`, text: `${def.name} ${v ? fmt(v.value) : "—"}` }),
-      ]);
-    }),
   );
+}
 
-  const vol = param.seriesData.get(state.volume);
-  readout.innerHTML = "";
-  readout.append(
-    el("span", { text: `${tzStamp(param.time)} ${tzSuffix()}` }),
-    el("span", { text: vol ? `  ·  hacim ${compact(vol.value)}` : "" }),
-  );
+// toggleAllIndicators puts every indicator away, volume with them, or brings
+// them back: the chart on its own in one press.
+function toggleAllIndicators() {
+  state.ind?.setAllHidden(!state.ind.allHidden);
 }
 
 const fmt = (v) => (isFinite(v) ? Number(v).toFixed(state.digits) : "—");
@@ -1665,6 +1592,7 @@ function bindDrawingMenu(stage) {
     if (state.layer.tool) return;
     const r = stage.getBoundingClientRect();
     const x = ev.clientX - r.left, y = ev.clientY - r.top;
+    if (y > state.layer.h) return; // an oscillator pane: the browser keeps its menu
     const item = state.layer.hitItem(x, y);
     if (!item) {
       // On the plot, off any object, the one thing worth offering is an alert
@@ -2041,12 +1969,7 @@ function bindToolbar() {
     buildMainSeries();
   }
 
-  $("#btn-indicators").addEventListener("click", (ev) => {
-    const pop = $("#indicator-pop");
-    if (!pop.hidden) { pop.hidden = true; return; }
-    buildIndicatorMenu();
-    placeMenu(pop, ev.currentTarget);
-  });
+  $("#btn-indicators").addEventListener("click", (ev) => state.ind.openSearch(ev.currentTarget));
 
   $("#btn-killzone").addEventListener("click", (ev) => {
     state.killzones = !state.killzones;
@@ -2252,8 +2175,12 @@ async function takeSnapshot() {
   out.height = base.height;
   const ctx = out.getContext("2d");
   ctx.drawImage(base, 0, 0);
+  // Scaled by width only: with oscillator panes open the layer covers the
+  // price pane alone, and stretching it to the whole picture would move
+  // every object off its price.
   const overlay = $("#draw-layer");
-  ctx.drawImage(overlay, 0, 0, out.width, out.height);
+  const scale = out.width / overlay.width;
+  ctx.drawImage(overlay, 0, 0, out.width, overlay.height * scale);
 
   // A stamp keeps the picture self-describing once it is out of context.
   ctx.font = "600 13px ui-monospace, monospace";
@@ -2319,7 +2246,7 @@ function bindKeys() {
       setActiveTool(null);
       closeMenu();
       $("#style-pop").hidden = true;
-      $("#indicator-pop").hidden = true;
+      closeIndicatorPanel();
       return;
     }
     if (state.replay !== null && (ev.key === "ArrowRight" || ev.key === "ArrowLeft")) {
@@ -2371,8 +2298,16 @@ function bindKeys() {
       ev.preventDefault();
       const stage = $("#chart-stage").getBoundingClientRect();
       const p = lastPointer || { x: stage.left + stage.width / 2, y: stage.top + stage.height / 2 };
-      const at = state.main.coordinateToPrice(p.y - stage.top);
+      // Below the price pane the pointer is over an oscillator, whose scale is
+      // not a price.
+      const at = p.y - stage.top <= state.layer.h ? state.main.coordinateToPrice(p.y - stage.top) : null;
       openAlertDialog({ symbol: state.symbol, at: at > 0 ? at : undefined, anchor: pointAnchor(p.x, p.y) });
+      return;
+    }
+    // ⌥H: every indicator off the chart and back. By code, as ⌥A.
+    if (ev.altKey && !mod && ev.code === "KeyH") {
+      ev.preventDefault();
+      toggleAllIndicators();
       return;
     }
     if (ev.altKey || mod) return;
@@ -2394,19 +2329,12 @@ export function refreshChartTheme() {
   state.chart.applyOptions(chartOptions());
   buildMainSeries();
   applySeriesData();
-  for (const [key, entry] of [...state.indicators]) {
-    entry.series.forEach((s) => state.chart.removeSeries(s));
-    state.indicators.delete(key);
-    toggleIndicator(key, true);
-  }
+  state.ind?.remount();
   state.layer.redraw();
 }
 
 export function restoreIndicators() {
-  try {
-    const saved = JSON.parse(localStorage.getItem("indicators") || "[]");
-    for (const key of saved) if (INDICATORS[key]) toggleIndicator(key, true);
-  } catch { /* ignore malformed preference */ }
+  state.ind?.restore();
 }
 
 export function chartState() { return state; }
