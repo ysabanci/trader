@@ -199,30 +199,52 @@ func (s *Server) live(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
-// chartActive tells the collectors which chart is open so its candle stream is
-// subscribed and the others are dropped.
+// chartActive tells the collectors which charts are open so their candle
+// streams are subscribed and the others are dropped. It takes one chart
+// ({symbol, interval}) or a layout's worth ({charts: [...]}, at most four).
 func (s *Server) chartActive(w http.ResponseWriter, r *http.Request) {
-	var req struct {
+	type ref struct {
 		Symbol   string `json:"symbol"`
 		Interval string `json:"interval"`
+	}
+	var req struct {
+		ref
+		Charts []ref `json:"charts"`
 	}
 	if err := decode(w, r, &req, 1<<14); err != nil {
 		writeErr(w, http.StatusBadRequest, err)
 		return
 	}
-	canon := ""
-	if req.Symbol != "" {
-		c, err := s.feed.Canonical(req.Symbol)
+	list := req.Charts
+	if len(list) == 0 && req.Symbol != "" {
+		list = []ref{req.ref}
+	}
+	if len(list) > live.MaxViewerCharts {
+		writeErr(w, http.StatusBadRequest, fmt.Errorf("en fazla %d chart açık olabilir", live.MaxViewerCharts))
+		return
+	}
+	var refs []live.ChartRef
+	var out []ref
+	for _, c := range list {
+		if c.Symbol == "" {
+			continue
+		}
+		canon, err := s.feed.Canonical(c.Symbol)
 		if err != nil {
 			writeErr(w, http.StatusBadRequest, err)
 			return
 		}
-		canon = c
+		refs = append(refs, live.ChartRef{Symbol: canon, Interval: c.Interval})
+		out = append(out, ref{Symbol: canon, Interval: c.Interval})
 	}
 	if s.manager != nil {
-		s.manager.SetChart(viewerKey(r), canon, req.Interval)
+		s.manager.SetCharts(viewerKey(r), refs)
 	}
-	writeJSON(w, http.StatusOK, map[string]any{"symbol": canon, "interval": req.Interval})
+	resp := map[string]any{"charts": out}
+	if len(out) > 0 {
+		resp["symbol"], resp["interval"] = out[0].Symbol, out[0].Interval
+	}
+	writeJSON(w, http.StatusOK, resp)
 }
 
 // symbolSearch backs the watchlist's search box. Without it a symbol has to be

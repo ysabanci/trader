@@ -33,14 +33,15 @@ type Manager struct {
 
 	mu     sync.Mutex
 	watch  []string // canonical provider:symbol
-	charts map[string]chartSub
+	charts map[string][]chartSub
 	now    func() time.Time
 }
 
-// chartSub is the chart one viewer has open. Viewers are keyed by session, so
+// chartSub is one chart a viewer has open. Viewers are keyed by session, so
 // two people looking at different instruments each get their own candle
 // stream; with a single "the open chart" field the second one to switch
-// silently cut the first one's live bars off.
+// silently cut the first one's live bars off. A viewer may have several —
+// a multi-chart layout shows the same instrument on several timeframes.
 type chartSub struct {
 	symbol   string
 	interval string
@@ -55,7 +56,16 @@ const (
 	// maxCharts bounds how many distinct candle streams viewers can make the
 	// server hold open at once. Past it the least recently seen are dropped.
 	maxCharts = 50
+	// MaxViewerCharts is how many charts one viewer's layout may stream: the
+	// largest layout has four.
+	MaxViewerCharts = 4
 )
+
+// ChartRef names one open chart.
+type ChartRef struct {
+	Symbol   string
+	Interval string
+}
 
 // NewManager wires a manager over hub, polling src for non-streaming symbols.
 func NewManager(hub *Hub, src PriceSource) *Manager {
@@ -63,7 +73,7 @@ func NewManager(hub *Hub, src PriceSource) *Manager {
 		Hub:     hub,
 		binance: NewBinance(hub),
 		poller:  NewPoller(hub, src),
-		charts:  map[string]chartSub{},
+		charts:  map[string][]chartSub{},
 		now:     time.Now,
 	}
 }
@@ -100,29 +110,51 @@ func (m *Manager) SetWatchlist(symbols []string) {
 	m.apply()
 }
 
-// SetChart records which chart viewer has open so its candle stream is
+// SetChart records the one chart viewer has open so its candle stream is
 // subscribed. An empty symbol means that viewer has no chart open.
 func (m *Manager) SetChart(viewer, symbol, interval string) {
-	m.mu.Lock()
-	cur, had := m.charts[viewer]
 	if symbol == "" {
+		m.SetCharts(viewer, nil)
+		return
+	}
+	m.SetCharts(viewer, []ChartRef{{Symbol: symbol, Interval: interval}})
+}
+
+// SetCharts records every chart viewer has open — all the cells of a layout —
+// replacing what it had before. Beyond MaxViewerCharts the rest are ignored;
+// empty symbols are skipped.
+func (m *Manager) SetCharts(viewer string, refs []ChartRef) {
+	now := m.now()
+	var next []chartSub
+	for _, r := range refs {
+		if r.Symbol == "" || len(next) == MaxViewerCharts {
+			continue
+		}
+		next = append(next, chartSub{symbol: r.Symbol, interval: r.Interval, seen: now})
+	}
+	m.mu.Lock()
+	cur := m.charts[viewer]
+	if len(next) == 0 {
 		delete(m.charts, viewer)
 	} else {
-		m.charts[viewer] = chartSub{symbol: symbol, interval: interval, seen: m.now()}
+		m.charts[viewer] = next
 	}
-	changed := had != (symbol != "") || cur.symbol != symbol || cur.interval != interval
+	changed := len(cur) != len(next)
+	for i := 0; !changed && i < len(next); i++ {
+		changed = cur[i].symbol != next[i].symbol || cur[i].interval != next[i].interval
+	}
 	m.mu.Unlock()
 	if changed {
 		m.apply()
 	}
 }
 
-// KeepChart marks viewer as still looking at its chart.
+// KeepChart marks viewer as still looking at its charts.
 func (m *Manager) KeepChart(viewer string) {
 	m.mu.Lock()
-	if c, ok := m.charts[viewer]; ok {
-		c.seen = m.now()
-		m.charts[viewer] = c
+	now := m.now()
+	for i := range m.charts[viewer] {
+		m.charts[viewer][i].seen = now
 	}
 	m.mu.Unlock()
 }
@@ -132,8 +164,8 @@ func (m *Manager) expireCharts() bool {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	now, gone := m.now(), false
-	for k, c := range m.charts {
-		if now.Sub(c.seen) > chartIdle {
+	for k, cs := range m.charts {
+		if len(cs) == 0 || now.Sub(cs[0].seen) > chartIdle {
 			delete(m.charts, k)
 			gone = true
 		}
@@ -145,10 +177,12 @@ func (m *Manager) expireCharts() bool {
 // at most maxCharts of them. The caller holds m.mu.
 func (m *Manager) openCharts() []chartSub {
 	byKey := map[string]chartSub{}
-	for _, c := range m.charts {
-		k := c.symbol + "|" + c.interval
-		if prev, ok := byKey[k]; !ok || c.seen.After(prev.seen) {
-			byKey[k] = c
+	for _, cs := range m.charts {
+		for _, c := range cs {
+			k := c.symbol + "|" + c.interval
+			if prev, ok := byKey[k]; !ok || c.seen.After(prev.seen) {
+				byKey[k] = c
+			}
 		}
 	}
 	out := make([]chartSub, 0, len(byKey))

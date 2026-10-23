@@ -13,6 +13,7 @@ import { logicalToX } from "./coords.js";
 import { attachAlerts, paintAlerts, openAlertDialog, canAlert, alertsSymbolChanged } from "./alerts.js";
 import { IndicatorSet, ICON, closePanel as closeIndicatorPanel } from "./indicators.js";
 import { sma } from "./indmath.js";
+import { MiniChart } from "./minichart.js";
 
 const LWC = window.LightweightCharts;
 
@@ -41,6 +42,12 @@ const state = {
   ind: null, // the indicators on this chart — see indicators.js
   volumeOn: localStorage.getItem("volume") !== "0",
   hovering: false, // the crosshair is on a bar, so the legend reads that bar
+  // Multi-chart: the companion charts beside this one, the layout they sit
+  // in, and whether the crosshair and the scroll position are shared.
+  cells: [],
+  layout: localStorage.getItem("layout") || "1",
+  syncCross: localStorage.getItem("sync-cross") !== "0",
+  syncTime: localStorage.getItem("sync-time") !== "0",
   killzones: localStorage.getItem("kz") === "1",
   log: false,
   // Minutes east of UTC. Bars stay in UTC internally; only the labels move, so
@@ -204,7 +211,7 @@ export function initChart() {
     series: state.main,
     onCountChange: (n) => { $("#draw-count").textContent = n ? `${n} çizim` : ""; },
     onToolDone: () => setActiveTool(null),
-    onChange: () => { renderDrawList(); renderSnapshotBanner(); },
+    onChange: () => { renderDrawList(); renderSnapshotBanner(); mirrorCells(); },
   });
   bindDrawingMenu($("#chart-stage"));
   state.ind = new IndicatorSet({
@@ -268,6 +275,7 @@ export function initChart() {
   // Older history is fetched as the view nears the left edge of what is
   // loaded, so scrolling back reads as one continuous chart.
   state.chart.timeScale().subscribeVisibleLogicalRangeChange(pageIfNearEdge);
+  state.chart.timeScale().subscribeVisibleLogicalRangeChange(followSoon);
   // Size it now as well: the observer's first callback is asynchronous, and
   // anything drawn before it would land on a canvas that still has no size.
   state.layer.resize();
@@ -287,6 +295,11 @@ export function initChart() {
   onLive("bar", onBar);
   onLive("snapshot", () => renderWatchlist());
   setInterval(sweepFreshness, 5000);
+
+  applyLayout(state.layout);
+  // A window narrowed to phone width drops to one chart, and gets the
+  // layout back when it widens again.
+  try { matchMedia("(max-width: 720px)").addEventListener("change", () => applyLayout(state.layout)); } catch { /* old engine */ }
 }
 
 function buildMainSeries() {
@@ -495,7 +508,8 @@ export const loadSymbol = guard(async (symbol, interval) => {
   updateHeaderQuote();
 
   // Tell the collectors which chart is open so its candle stream is live.
-  post("/api/chart/active", { symbol: state.symbol, interval: state.interval }).catch(() => {});
+  announceCharts();
+  followMainSymbol();
   localStorage.setItem("last-symbol", state.symbol);
   localStorage.setItem("last-interval", state.interval);
   // Anything reading alongside the chart — the ChartGo strip, for one — needs
@@ -795,6 +809,7 @@ function heikinAshi(bars) {
 /* ── live updates ───────────────────────────────────────────────────── */
 
 function onBar(bar) {
+  for (const c of state.cells) c.onBar(bar);
   if (bar.symbol !== state.symbol || bar.interval !== state.interval) return;
   if (state.replay !== null) return; // replay owns the view
 
@@ -1263,6 +1278,20 @@ function updateWatchRow(q) {
 // every switch.
 const intervalCache = new Map();
 
+// intervalsFor answers a symbol's timeframes for a companion chart, from the
+// same cache, without touching the main chart's buttons.
+async function intervalsFor(symbol) {
+  let ivs = intervalCache.get(symbol);
+  if (!ivs) {
+    try {
+      const res = await api(`/api/resolve?symbol=${encodeURIComponent(symbol)}`);
+      ivs = res?.intervals?.length ? res.intervals : null;
+      if (ivs) intervalCache.set(symbol, ivs);
+    } catch { /* fall back to the full list */ }
+  }
+  return ivs || Object.keys(TF_SECONDS);
+}
+
 async function refreshIntervals(symbol, signal) {
   try {
     let ivs = intervalCache.get(symbol);
@@ -1435,6 +1464,10 @@ function paintKillzones(ctx, env) {
 function onCrosshair(param) {
   const readout = $("#chart-hover");
   const bar = param.time && param.seriesData ? param.seriesData.get(state.main) : null;
+  if (param.sourceEvent && state.syncCross && state.cells.length) {
+    const price = bar && param.point ? state.main.coordinateToPrice(param.point.y) : null;
+    for (const c of state.cells) c.showCrosshair(bar ? param.time : null, c.symbol === state.symbol ? price : null);
+  }
   state.hovering = !!bar;
   state.ind?.setHover(bar ? param.time : null);
   renderLegend(bar);
@@ -1970,6 +2003,7 @@ function bindToolbar() {
   }
 
   $("#btn-indicators").addEventListener("click", (ev) => state.ind.openSearch(ev.currentTarget));
+  $("#btn-layout").addEventListener("click", (ev) => openLayoutMenu(ev.currentTarget));
 
   $("#btn-killzone").addEventListener("click", (ev) => {
     state.killzones = !state.killzones;
@@ -1989,6 +2023,7 @@ function bindToolbar() {
     ev.currentTarget.classList.toggle("on", state.layer.hidden);
     ev.currentTarget.textContent = state.layer.hidden ? "🚫" : "👁";
     state.layer.redraw();
+    mirrorCells();
   });
 
   $("#btn-lock-draw").addEventListener("click", (ev) => {
@@ -2322,6 +2357,206 @@ function bindKeys() {
   });
 }
 
+/* ── multi-chart layout ─────────────────────────────────────────────── */
+
+// The main chart is always the first cell: it carries the toolbar, the drawing
+// rail and everything else. Companions (minichart.js) sit beside it, by
+// default the same instrument on higher timeframes — the usual ICT read of
+// one pair top-down.
+const LAYOUTS = {
+  "1": { cells: 0, name: "Tek grafik" },
+  "2v": { cells: 1, name: "2 · yan yana" },
+  "2h": { cells: 1, name: "2 · alt alta" },
+  "3": { cells: 2, name: "3 · bir büyük, iki küçük" },
+  "4": { cells: 3, name: "4 · 2 × 2" },
+};
+
+// The timeframes a companion opens on, for the main chart's timeframe.
+const HIGHER = {
+  "1s": ["1m", "5m", "15m"], "1m": ["15m", "1h", "4h"], "5m": ["1h", "4h", "1d"],
+  "15m": ["1h", "4h", "1d"], "30m": ["4h", "1d", "1w"], "1h": ["4h", "1d", "1w"],
+  "4h": ["1d", "1w", "1h"], "1d": ["1w", "4h", "1h"], "1w": ["1d", "4h", "1h"],
+};
+
+const cellEnv = {
+  chartOptions: () => chartOptions(),
+  colors: () => seriesColors(),
+  tfSeconds: TF_SECONDS,
+  tfDays: TF_DAYS,
+  tfHours: TF_HOURS,
+  toBar,
+  intervals: (symbol) => intervalsFor(symbol),
+  mainLayer: () => state.layer,
+};
+
+const cellHooks = {
+  activate: (cell) => guard(swapWithMain)(cell),
+  announce: () => { announceCharts(); followCell(); },
+  crosshair: (cell, time, price) => syncCrosshairFrom(cell, time, price),
+  relink: (cell) => {
+    if (cell.linked && state.symbol && cell.symbol !== state.symbol) guard(() => cell.load(state.symbol, cell.interval))();
+    announceCharts();
+  },
+};
+
+function readCells() {
+  try { const v = JSON.parse(localStorage.getItem("layout-cells") || "[]"); return Array.isArray(v) ? v : []; } catch { return []; }
+}
+
+// saveCells remembers each companion's timeframe, and its instrument when it
+// is not following the main chart. Slots beyond the current layout keep what
+// they had, so going from four charts to two and back loses nothing.
+function saveCells() {
+  const saved = readCells();
+  state.cells.forEach((c, i) => { if (c.interval) saved[i] = { interval: c.interval, symbol: c.linked ? null : c.symbol }; });
+  try { localStorage.setItem("layout-cells", JSON.stringify(saved.slice(0, 3))); } catch { /* a preference */ }
+}
+
+function applyLayout(name) {
+  if (!LAYOUTS[name]) name = "1";
+  // A phone gets one chart: four on a 390-pixel screen are four unreadable ones.
+  const narrow = window.matchMedia?.("(max-width: 720px)").matches ?? false;
+  const want = narrow ? 0 : LAYOUTS[name].cells;
+  state.layout = name;
+  try { localStorage.setItem("layout", name); } catch { /* a preference */ }
+  $("#chart-grid").className = `chart-grid layout-${want ? name : "1"}`;
+  const saved = readCells();
+  while (state.cells.length > want) state.cells.pop().destroy();
+  while (state.cells.length < want) {
+    const slot = state.cells.length + 1;
+    const conf = saved[slot - 1] || {};
+    const cell = new MiniChart({ slot, host: $("#chart-grid"), env: cellEnv, linked: !conf.symbol, on: cellHooks });
+    state.cells.push(cell);
+    const symbol = conf.symbol || state.symbol;
+    if (symbol) guard(() => cell.load(symbol, conf.interval || defaultCellInterval(slot)))();
+  }
+  $("#btn-layout")?.classList.toggle("on", want > 0);
+  announceCharts();
+}
+
+function defaultCellInterval(slot) {
+  const ladder = HIGHER[state.interval] || HIGHER["15m"];
+  const ok = state.intervals?.length ? ladder.filter((iv) => state.intervals.includes(iv)) : ladder;
+  return ok[slot - 1] || ok[ok.length - 1] || "1h";
+}
+
+// followMainSymbol brings the linked companions to the main chart's
+// instrument after it changed.
+function followMainSymbol() {
+  state.cells.forEach((c, i) => {
+    if (!c.linked) { c.mirrorFrom(state.layer); return; }
+    if (c.symbol !== state.symbol || !c.candles.length) {
+      guard(() => c.load(state.symbol, c.interval || defaultCellInterval(i + 1)))();
+    } else {
+      c.mirrorFrom(state.layer);
+    }
+  });
+}
+
+function mirrorCells() {
+  for (const c of state.cells) c.mirrorFrom(state.layer);
+}
+
+// announceCharts tells the server every chart on screen, so each gets its
+// live candles. Companions load at their own pace, so the calls are gathered.
+let announceTimer = 0;
+function announceCharts() {
+  clearTimeout(announceTimer);
+  announceTimer = setTimeout(() => {
+    if (!state.symbol) return;
+    const charts = [{ symbol: state.symbol, interval: state.interval },
+      ...state.cells.filter((c) => c.symbol).map((c) => ({ symbol: c.symbol, interval: c.interval }))];
+    post("/api/chart/active", { charts }).catch(() => {});
+    saveCells();
+  }, 120);
+}
+
+// swapWithMain makes a companion the main chart: the two exchange instrument
+// and timeframe, so the tools act on what was the companion's view.
+async function swapWithMain(cell) {
+  if (!cell.symbol) return;
+  const was = { symbol: state.symbol, interval: state.interval };
+  const to = { symbol: cell.symbol, interval: cell.interval };
+  cell.symbol = was.symbol; // so following the main chart does not reload it twice
+  await loadSymbol(to.symbol, to.interval);
+  await cell.load(was.symbol, was.interval);
+  toast(`${ticker(to.symbol)} ${to.interval} ana grafikte`);
+}
+
+// syncCrosshairFrom shows a companion's crosshair moment on the main chart
+// and the other companions.
+function syncCrosshairFrom(source, time, price) {
+  if (!state.syncCross) return;
+  if (time === null) state.chart.clearCrosshairPosition();
+  else if (state.candles.length) {
+    const bar = state.candles[indexAtOrBefore(time)];
+    const same = source.symbol === state.symbol && Number.isFinite(price);
+    state.chart.setCrosshairPosition(same ? price : bar.close, bar.time, state.main);
+  }
+  for (const c of state.cells) if (c !== source) c.showCrosshair(time, c.symbol === source.symbol ? price : null);
+}
+
+// Time sync: the companions keep their right edge where the main chart's is —
+// at the present while it is there, at the same moment when it is scrolled
+// back. One frame at most, however fast the scroll.
+let followFrame = 0;
+function followSoon() {
+  if (followFrame || !state.syncTime || !state.cells.length || state.placing) return;
+  followFrame = requestAnimationFrame(() => { followFrame = 0; followCells(); });
+}
+
+function mainRightEdge() {
+  const r = state.chart.timeScale().getVisibleLogicalRange();
+  const n = state.candles.length;
+  if (!r || !n) return null;
+  const live = r.to >= n - 3;
+  const i = Math.max(0, Math.min(n - 1, Math.floor(r.to)));
+  return { time: state.candles[i].time, live };
+}
+
+function followCells() {
+  const edge = mainRightEdge();
+  if (!edge) return;
+  for (const c of state.cells) if (c.symbol === state.symbol || !c.linked) guard(() => c.follow(edge.time, edge.live))();
+}
+
+// followCell lines a freshly loaded companion up with the main chart.
+function followCell() {
+  if (state.syncTime) followSoon();
+}
+
+function openLayoutMenu(anchor) {
+  closeMenu();
+  const icon = (name) => el("span", { class: `lay-ico lay-${name}` }, Array.from({ length: LAYOUTS[name].cells + 1 }, () => el("i")));
+  const toggle = (label, key, prop) => el("label", { class: "lay-opt" }, [
+    el("input", {
+      type: "checkbox", checked: state[prop] ? "checked" : null,
+      onchange: (ev) => {
+        state[prop] = ev.target.checked;
+        try { localStorage.setItem(key, ev.target.checked ? "1" : "0"); } catch { /* a preference */ }
+        if (prop === "syncTime" && state[prop]) followCells();
+        if (prop === "syncCross" && !state[prop]) for (const c of state.cells) c.showCrosshair(null);
+      },
+    }),
+    el("span", { text: label }),
+  ]);
+  const menu = el("div", { class: "rail-menu draw-ctx lay-menu" }, [
+    el("div", { class: "grp", text: "Grafik düzeni" }),
+    ...Object.entries(LAYOUTS).map(([name, l]) => el("button", {
+      type: "button", class: state.layout === name ? "on" : "",
+      onclick: () => { closeMenu(); applyLayout(name); },
+    }, [icon(name), el("span", { text: l.name })])),
+    el("div", { class: "menu-sep" }),
+    toggle("İmleç eşitle", "sync-cross", "syncCross"),
+    toggle("Zaman eşitle (sağ kenar)", "sync-time", "syncTime"),
+    el("div", { class: "lay-note muted", text: "Yan grafikler ana grafiğin sembolünü izler (🔗). ⤢ ya da başlığa çift tık: o grafiği ana grafik yapar." }),
+  ]);
+  document.body.append(menu);
+  placeMenu(menu, anchor, 4);
+  openMenu = menu;
+  setTimeout(() => document.addEventListener("pointerdown", closeOnOutside, true), 0);
+}
+
 /* ── theme refresh ──────────────────────────────────────────────────── */
 
 export function refreshChartTheme() {
@@ -2331,6 +2566,7 @@ export function refreshChartTheme() {
   applySeriesData();
   state.ind?.remount();
   state.layer.redraw();
+  for (const c of state.cells) c.refreshTheme();
 }
 
 export function restoreIndicators() {
