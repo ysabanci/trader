@@ -161,7 +161,7 @@ export function initChart() {
 
   buildMainSeries();
 
-  state.volume = state.chart.addHistogramSeries({
+  state.volume = state.chart.addSeries(LWC.HistogramSeries, {
     priceFormat: { type: "volume" },
     priceScaleId: "vol",
     priceLineVisible: false,
@@ -176,7 +176,7 @@ export function initChart() {
   // pair says whether participation is picking up or drying out.
   state.volMA = [10, 30].map((n, i) => ({
     period: n,
-    series: state.chart.addLineSeries({
+    series: state.chart.addSeries(LWC.LineSeries, {
       priceScaleId: "vol",
       color: css(i === 0 ? "--series-2" : "--series-1"),
       lineWidth: 1,
@@ -269,31 +269,31 @@ function buildMainSeries() {
   const common = { priceLineWidth: 1, priceLineStyle: 2 };
   switch (state.type) {
     case "line":
-      state.main = state.chart.addLineSeries({ ...common, color: c.accent, lineWidth: 2 });
+      state.main = state.chart.addSeries(LWC.LineSeries, { ...common, color: c.accent, lineWidth: 2 });
       break;
     case "area":
-      state.main = state.chart.addAreaSeries({
+      state.main = state.chart.addSeries(LWC.AreaSeries, {
         ...common, lineColor: c.accent, topColor: c.accent + "55", bottomColor: c.accent + "05", lineWidth: 2,
       });
       break;
     case "baseline":
-      state.main = state.chart.addBaselineSeries({
+      state.main = state.chart.addSeries(LWC.BaselineSeries, {
         ...common, topLineColor: c.up, bottomLineColor: c.down,
         topFillColor1: c.up + "44", topFillColor2: c.up + "05",
         bottomFillColor1: c.down + "05", bottomFillColor2: c.down + "44",
       });
       break;
     case "bars":
-      state.main = state.chart.addBarSeries({ ...common, upColor: c.up, downColor: c.down, thinBars: false });
+      state.main = state.chart.addSeries(LWC.BarSeries, { ...common, upColor: c.up, downColor: c.down, thinBars: false });
       break;
     case "hollow":
-      state.main = state.chart.addCandlestickSeries({
+      state.main = state.chart.addSeries(LWC.CandlestickSeries, {
         ...common, upColor: "transparent", downColor: c.down,
         borderUpColor: c.up, borderDownColor: c.down, wickUpColor: c.up, wickDownColor: c.down,
       });
       break;
     default:
-      state.main = state.chart.addCandlestickSeries({
+      state.main = state.chart.addSeries(LWC.CandlestickSeries, {
         ...common, upColor: c.up, downColor: c.down, borderVisible: false,
         wickUpColor: c.up, wickDownColor: c.down,
       });
@@ -506,7 +506,9 @@ function viewAnchor() {
   const r = state.chart.timeScale().getVisibleLogicalRange();
   if (!n || !r) return null;
   const width = r.to - r.from;
-  if (r.to >= n - 1) return { live: true, width, offset: r.to - (n - 1) };
+  // A couple of bars of slack: a pan back to the present rarely stops exactly
+  // on the newest bar, and the chart's own scroll to it stops a bar short.
+  if (r.to >= n - 3) return { live: true, width, offset: Math.max(0, r.to - (n - 1)) };
   const i = Math.max(0, Math.min(n - 1, Math.round((r.from + r.to) / 2)));
   return { time: state.candles[i].time, width };
 }
@@ -1279,7 +1281,7 @@ function toggleIndicator(key, on) {
   const count = def.multi ? 3 : 1;
   const series = [];
   for (let i = 0; i < count; i++) {
-    series.push(state.chart.addLineSeries({
+    series.push(state.chart.addSeries(LWC.LineSeries, {
       color: css(def.color),
       lineWidth: i === 0 ? 1.5 : 1,
       lineStyle: def.multi && i > 0 ? 2 : 0,
