@@ -27,6 +27,7 @@
   <div class="topbar-right">
     <span class="conn" id="conn-state" title="Canlı bağlantı durumu"><i class="dot"></i><span id="conn-text">bağlanıyor…</span></span>
     <span class="clock" id="utc-clock" title="UTC saat">--:--:--</span>
+    <button id="help-btn" class="ghost help-btn" title="Kılavuz (?)" aria-label="Kılavuz">?</button>
     <button id="theme-toggle" class="ghost" title="Tema değiştir" aria-label="Tema değiştir">◐</button>
     <div class="account">
       <button id="account-btn" class="ghost" title="Hesap" aria-label="Hesap" aria-haspopup="menu" aria-expanded="false">👤</button>
@@ -364,6 +365,11 @@
       <div class="pf-body" id="ss-list"></div>
     </section>
   </div>
+</section>
+
+<!-- ═══════════════════════════ KILAVUZ ═══════════════════════════ -->
+<section id="view-guide" class="view" hidden>
+  <div id="guide-root" class="guide"></div>
 </section>
 
 </main>

@@ -16,12 +16,12 @@ import { loadProfile } from "./profile.js";
 
 /* ── routing ────────────────────────────────────────────────────────── */
 
-const VIEWS = ["news", "chart", "chartgo", "saved", "journal", "research", "profile"];
+const VIEWS = ["news", "chart", "chartgo", "saved", "journal", "research", "profile", "guide"];
 
 // ChartGo renders in the chart section rather than one of its own: it is the
 // same chart reading a different drawing space, so giving it a second section
 // would have meant a second chart to keep in step with the first.
-const SECTION = { news: "news", chart: "chart", chartgo: "chart", saved: "saved", journal: "journal", research: "research", profile: "profile" };
+const SECTION = { news: "news", chart: "chart", chartgo: "chart", saved: "saved", journal: "journal", research: "research", profile: "profile", guide: "guide" };
 const SECTIONS = [...new Set(Object.values(SECTION))];
 let current = "chart";
 
@@ -36,12 +36,26 @@ function show(view) {
   if (view === "journal") loadJournal();
   if (view === "research") loadMeta();
   if (view === "profile") loadProfile();
+  // The guide's code and words load the first time it is opened, not with
+  // every page.
+  if (view === "guide") import("./guide.js").then((m) => m.renderGuide($("#guide-root"))).catch((err) => toast(err.message, true));
   if (SECTION[view] === "chart") window.dispatchEvent(new Event("resize"));
   if (view === "chartgo") enterChartGo();
   else if (leavingGo) leaveChartGo();
 }
 
 $$(".tab").forEach((tab) => tab.addEventListener("click", () => show(tab.dataset.view)));
+$("#help-btn").addEventListener("click", () => show("guide"));
+
+// "?" opens the guide from anywhere — but not while typing, where it is a
+// question mark, and not over an open dialog.
+document.addEventListener("keydown", (ev) => {
+  if (ev.key !== "?" || ev.metaKey || ev.ctrlKey || ev.altKey) return;
+  if (/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName || "")) return;
+  if (document.querySelector("dialog[open]")) return;
+  ev.preventDefault();
+  show("guide");
+});
 
 /* ── 1 · news ───────────────────────────────────────────────────────── */
 
