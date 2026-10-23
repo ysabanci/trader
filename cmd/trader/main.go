@@ -18,6 +18,7 @@ import (
 	"syscall"
 	"time"
 	"trader/internal/alerts"
+	"trader/internal/calendar"
 
 	// Prop firm rules are anchored to a named zone — a daily limit resets at
 	// midnight in Prague, not in UTC — and time.LoadLocation reads the host's
@@ -112,8 +113,19 @@ func main() {
 	srv.SetAlerts(alertEngine)
 	srv.Resubscribe()
 
+	// The economic calendar is the same for everyone; what each account
+	// watches, and the warning ahead of it, is per account.
+	cal := calendar.New(st)
+	cal.OnUpdate = func() {
+		hub.Publish(live.Event{Type: "calendar", Data: map[string]any{"updated": time.Now().UTC()}})
+	}
+	srv.SetCalendar(cal)
+	newsWarner := calendar.NewWarner(st, phone, srv.TelegramOwners)
+
 	go manager.Run(ctx)
 	go alertEngine.Run(ctx)
+	go cal.Run(ctx)
+	go newsWarner.Run(ctx)
 	go newsCollector.Run(ctx, 5*time.Minute)
 	go srv.RunAuthHousekeeping(ctx)
 	go func() {

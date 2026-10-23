@@ -13,6 +13,7 @@ import { initProp, renderPropReport, subscribeProfiles } from "./prop.js";
 import { loadJournal, openDialog as openTradeDialog, fillPropSelect } from "./journal.js";
 import { initAccount } from "./account.js";
 import { loadProfile } from "./profile.js";
+import { initCalendar } from "./calendar.js";
 
 /* ── routing ────────────────────────────────────────────────────────── */
 
@@ -681,6 +682,11 @@ try {
   toast(`Grafik başlatılamadı: ${err.message}`, true);
   console.error(err);
 }
+// After the chart: the calendar reads its clock and repaints its lines on it.
+initCalendar({
+  tz: () => chartState()?.tz ?? -new Date().getTimezoneOffset(),
+  onChange: () => chartState()?.layer?.redraw(),
+});
 
 
 /* ── recording a trade from the chart ───────────────────────────────── */
