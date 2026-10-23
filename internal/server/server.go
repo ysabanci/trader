@@ -17,6 +17,7 @@ import (
 	"trader/internal/alerts"
 
 	"trader/internal/backtest"
+	"trader/internal/calendar"
 	"trader/internal/feed"
 	"trader/internal/live"
 	"trader/internal/market"
@@ -58,6 +59,10 @@ type Server struct {
 	// alerts watches live prices for the alerts people set (alerts.go). Nil
 	// in handler tests; its methods are nil-safe.
 	alerts *alerts.Engine
+
+	// calendar downloads the economic calendar (calendar.go). Nil in handler
+	// tests; the endpoints then serve whatever the store holds.
+	calendar *calendar.Collector
 }
 
 // New returns a server serving the panel from webFS. addr is the listen address,
@@ -98,6 +103,7 @@ func (s *Server) Handler() http.Handler {
 	s.routeTerminal(mux)
 	s.routeChartGo(mux)
 	s.routeAlerts(mux)
+	s.routeCalendar(mux)
 	s.routeAuth(mux)
 	mux.Handle("/", s.assets)
 	return logging(s.guardHost(crossOrigin(securityHeaders(compress(s.withOwner(mux))))))

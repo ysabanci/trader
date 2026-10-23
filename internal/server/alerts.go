@@ -21,9 +21,28 @@ func (s *Server) SetAlerts(e *alerts.Engine) { s.alerts = e }
 // TelegramOwner reports whether an account's alerts may go to the configured
 // Telegram chat. The chat is one person's — the administrator's — so another
 // account's alerts must not land in it.
+//
+// owner is the key every row is filed under ("user:<id>"), not an address:
+// looking it up as an address found nobody, and no alert ever reached the
+// phone.
 func (s *Server) TelegramOwner(owner string) bool {
-	u, err := s.store.UserByEmail(owner)
+	u, err := s.store.UserByOwner(owner)
 	return err == nil && u.IsAdmin()
+}
+
+// TelegramOwners lists the accounts whose messages may go to the chat.
+func (s *Server) TelegramOwners() []string {
+	users, err := s.store.Users()
+	if err != nil {
+		return nil
+	}
+	var out []string
+	for _, u := range users {
+		if u.IsAdmin() {
+			out = append(out, u.Owner())
+		}
+	}
+	return out
 }
 
 // SweepLevels is the detector's reading of a symbol right now, for sweep alerts.

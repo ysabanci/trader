@@ -88,7 +88,7 @@ function onFired(ev) {
 // Browsers keep audio locked until the page has been interacted with; until
 // then this is silent, and the toast alone carries the news.
 let audio = null;
-function chime() {
+export function chime() {
   try {
     audio = audio || new (window.AudioContext || window.webkitAudioContext)();
     const t = audio.currentTime;

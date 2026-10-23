@@ -60,6 +60,7 @@ export const SECTIONS = [
           { ui: "Günlük", t: "Günlük sekmesi", d: "İşlem günlüğün, R cinsinden istatistiklerin ve prop firma değerlendirmen." },
           { ui: "Araştırma", t: "Araştırma sekmesi", d: "Strateji testleri (backtest) ve prop firma profilleri." },
           { ui: "Profil", t: "Profil sekmesi", d: "Hesap bilgilerin, şifren ve açık oturumların." },
+          { ui: "● USD CPI 2s 14dk", t: "Haber geri sayımı", d: "Seçtiğin para birimlerinin bir sonraki önemli haberine kalan süre. Uyarı süresine girince sarıya, haberin öncesi ve sonrasındaki **yasak penceresinde** kırmızıya döner ve işlem açabileceğin ana kadar geri sayar. Tıklayınca haftanın takvimi açılır; ayrıntılar **Ekonomik takvim** bölümünde." },
           { ui: "● canlı", t: "Bağlantı durumu", d: "**canlı** yazıyorsa fiyatlar akıyor demektir. **bağlanıyor…** ya da **yeniden bağlanıyor…** yazıyorsa bağlantı kuruluyordur; site kendiliğinden yeniden dener, sayfayı yenilemen gerekmez." },
           { ui: "12:00:00 UTC", t: "Saat", d: "Şu anki UTC saati. Grafikteki saatler araç çubuğundaki saat dilimine göre yazılır; bu saat ise hep UTC'dir." },
           { ui: "◐", t: "Tema", d: "Koyu ve açık tema arasında geçiş yapar. Seçimin bu tarayıcıda hatırlanır." },
@@ -418,6 +419,42 @@ export const SECTIONS = [
   },
 
   {
+    id: "takvim",
+    title: "Ekonomik takvim ve haber penceresi",
+    lead: "Prop firmaların çoğu yüksek etkili (kırmızı) haberin birkaç dakika öncesinde ve sonrasında işlem açmayı yasaklar. Terminal haftanın takvimini indirir, bir sonraki haberi üst çubukta geri sayar, zamanı gelince sayfada ve Telegram'da haber verir ve haberleri grafikte gösterir.",
+    blocks: [
+      { h: "Geri sayım" },
+      {
+        items: [
+          { ui: "● USD CPI 2s 14dk", t: "Sıradaki haber", d: "Gri nokta: yaklaşan önemli haber yok. Kırmızı nokta: sıradaki kırmızı haber; turuncu nokta: turuncu haber (yalnız **kırmızı + turuncu** seçiliyse). Aynı dakikadaki birden çok haber tek satırda **+2** gibi sayılır." },
+          { ui: "sarı", t: "Uyarı süresi", d: "Haberden **Uyarı** ayarı kadar önce hap sarıya döner; sayfada bir bildirim ve ses, Telegram açıksa telefona bir mesaj gelir." },
+          { ui: "⛔ −0:42", t: "Yasak penceresi", d: "Haberden önceki ve sonraki birkaç dakika (varsayılan ±2 dk). Hap kırmızı yanıp söner; önce habere, yayımlandıktan sonra pencerenin bitişine kalan süreyi sayar. Bu sürede yeni işlem açma." },
+        ],
+      },
+      { h: "Takvim penceresi" },
+      {
+        items: [
+          { t: "Günler", d: "Haftanın olayları gün gün, grafiğin saat dilimine göre. Bugün mavi yazılır, geçmiş olaylar soluk durur, sıradaki haber vurgulanır ve yanında geri sayım vardır." },
+          { t: "Satır", d: "Saat, etki rengi (kırmızı = yüksek, turuncu = orta, sarı = düşük, gri = tatil), para birimi, olayın adı (tıklayınca ForexFactory'de açılır) ve **T** tahmin, **Ö** önceki değer. Saati belli olmayan olaylar **gün boyu** ya da **belirsiz** yazar ve geri sayılmaz." },
+          { ui: "Kırmızı · +Turuncu · Hepsi", t: "Etki süzgeci", d: "Listede hangi etki düzeyinin görüneceği. Yalnız listeyi değiştirir; geri sayımı ve uyarıları ⚙ ayarları belirler." },
+          { ui: "Hepsi · USD · EUR…", t: "Para birimleri", d: "Hangi ülkelerin haberleri senin için önemli. Seçimin listeyi, geri sayımı, uyarıları ve grafikteki çizgileri birlikte belirler. **Hepsi** her para birimini sayar; IMF, G20 gibi tüm piyasaları ilgilendiren olaylar her seçimde görünür. Başlangıçta USD, EUR ve GBP seçilidir." },
+        ],
+      },
+      { h: "Ayarlar (⚙)" },
+      {
+        items: [
+          { ui: "Geri sayım", t: "Etki düzeyi", d: "**yalnız kırmızı** ya da **kırmızı + turuncu**: hangi haberler geri sayılır, uyarılır ve grafikte çizilir." },
+          { ui: "Uyarı", t: "Uyarı süresi", d: "Haberden ne kadar önce haber verilsin: kapalı, 5, 10, 15, 30 dakika ya da 1 saat. Başlangıçta 15 dakika." },
+          { ui: "Yasak penceresi", t: "Haber penceresi", d: "Haberin iki yanında işlem açılmaması gereken süre. FTMO ve çoğu firma ±2 dakika der; kendi firmanın kuralını seç." },
+          { ui: "☐ Telegram", t: "Telefona uyarı", d: "Uyarı Telegram'a da gönderilir. Aynı dakikadaki haberler tek mesajda gelir; mesajda tahmin, önceki değer ve işlem açmaman gereken saat aralığı yazar. Telegram yalnız yönetici hesabına bağlıdır; bağlı değilse kutu soluktur." },
+          { ui: "☐ Grafikte çizgi", t: "Grafikte haberler", d: "Gün içi grafiklerde (4 saatlik ve altı) her haberin anına kesikli dikey çizgi, yasak penceresine ince bir bant ve altta kısa adı çizilir. Çizgiler gelecekteki haberler için de, son mumun sağında görünür." },
+        ],
+      },
+      { tip: "Takvim ForexFactory'den saatte bir indirilir. Kaynak haftalık yayımlar: gelecek haftanın takvimi pazar günü gelir, o yüzden cuma akşamı pazartesinin haberleri henüz görünmez." },
+    ],
+  },
+
+  {
     id: "gunluk",
     title: "İşlem günlüğü",
     lead: "İşlemlerini R cinsinden kaydedip ölçmek için. **R**, stopa kadar olan risktir: 1R kazanmak, riske ettiğin kadar kazanmak demektir.",
@@ -592,6 +629,7 @@ export const SECTIONS = [
           { t: "4 saatlik barlar", d: "Yahoo 4 saatlik bar vermez; terminal bunları saatlik barlardan UTC 00, 04, 08… saatlerine göre kurar." },
           { t: "Geçmiş sınırları", d: "Yahoo'da **1m** için son ~7 gün, **5m–30m** için ~59 gün, **1h** ve **4h** için ~2 yıl. Günlük ve haftalıkta sınır yok." },
           { t: "Hacim", d: "Forex'te hacim verisi yoktur; hacim çubukları ve VWAP boş kalır." },
+          { t: "Ekonomik takvim (ForexFactory)", d: "Haftalık takvim saatte bir indirilir. Etki dereceleri prop firmaların \"kırmızı haber\" dediği ForexFactory derecelendirmesidir. Gerçekleşen değerler kaynakta yoktur; olayın adına tıklayıp ForexFactory'de bakabilirsin." },
           { t: "Saatler", d: "Barlar UTC'de saklanır. Saat dilimi seçimi yalnız gösterimi değiştirir; killzone'lar New York saatine göre çizilir." },
         ],
       },
@@ -619,6 +657,7 @@ export const SECTIONS = [
           { t: "CHoCH", d: "Karakter değişimi: trendin tersine ilk yapı kırılımı." },
           { t: "Düşüş (drawdown)", d: "Bakiyenin zirvesinden ne kadar aşağıda olduğu." },
           { t: "FVG", d: "Adil değer boşluğu: üç mumluk dizide fiyatın boş geçtiği alan." },
+          { t: "Haber penceresi", d: "Yüksek etkili bir haberin öncesi ve sonrasında prop firmanın işlem açmayı yasakladığı süre; çoğu firmada ±2 dakika." },
           { t: "Heikin Ashi", d: "Önceki mumla ortalanarak kurulan, trendi daha düzgün gösteren mum türü." },
           { t: "Hedef (TP)", d: "Kâr al seviyesi." },
           { t: "Kâr faktörü", d: "Toplam kâr bölü toplam zarar." },

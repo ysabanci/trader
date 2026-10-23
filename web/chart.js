@@ -14,6 +14,7 @@ import { attachAlerts, paintAlerts, openAlertDialog, canAlert, alertsSymbolChang
 import { IndicatorSet, ICON, closePanel as closeIndicatorPanel } from "./indicators.js";
 import { sma } from "./indmath.js";
 import { MiniChart } from "./minichart.js";
+import { paintCalendar } from "./calendar.js";
 
 const LWC = window.LightweightCharts;
 
@@ -243,6 +244,11 @@ export function initChart() {
   });
   state.layer.background = (ctx, env) => {
     paintKillzones(ctx, env);
+    paintCalendar(ctx, env, {
+      timeScale: state.chart.timeScale(),
+      logicalFromTime: (t) => state.layer.logicalFromTime(t),
+      barSeconds: TF_SECONDS[state.interval],
+    });
     paintExtremes(ctx, env);
     paintAlerts(ctx, env);
   };

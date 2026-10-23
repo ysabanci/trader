@@ -537,6 +537,8 @@ func (s *Store) SchemaCheck() error {
 		`SELECT COUNT(*) FROM password_resets WHERE used IS NULL`,
 		`SELECT COUNT(*) FROM sessions WHERE expires = 0`,
 		`SELECT COUNT(*) FROM auth_events WHERE kind = ''`,
+		`SELECT COUNT(*) FROM calendar_events WHERE tentative = 0 AND all_day = 0 AND url = ''`,
+		`SELECT COUNT(*) FROM user_prefs WHERE key = ''`,
 	} {
 		var n int
 		if err := s.db.QueryRow(q).Scan(&n); err != nil {
