@@ -16,7 +16,11 @@ const HIT = 7;      // px tolerance for hitting a line
 const HANDLE = 4.5; // px half-size of a control handle
 
 export class DrawingLayer {
-  constructor({ canvas, stage, chart, series, space, onCountChange, onToolDone, onChange }) {
+  // interactive false makes a view-only layer: it paints the objects but takes
+  // no presses — the companion charts of a multi-chart layout, where editing
+  // happens on the main chart.
+  constructor({ canvas, stage, chart, series, space, onCountChange, onToolDone, onChange, interactive = true }) {
+    this.interactive = interactive;
     this.canvas = canvas;
     // Which chart these objects belong to. Empty is the one drawn on by hand;
     // the detector owns a named one, and the two never see each other.
@@ -664,7 +668,7 @@ export class DrawingLayer {
   }
 
   _bind() {
-    if (this.coarsePointer) {
+    if (this.coarsePointer || !this.interactive) {
       this.chart.timeScale().subscribeVisibleLogicalRangeChange(() => this.scheduleRedraw());
       return;
     }
@@ -1081,6 +1085,18 @@ export class DrawingLayer {
     if (removed.length) this.record({ op: "batch", ops: removed.map((item) => ({ op: "insert", item })) });
     this.changed();
     return removed.length;
+  }
+
+  // mirror shows another layer's objects — the main chart's, on a companion
+  // chart of the same instrument. The items are shared, not copied: they are
+  // only read here, and the owner calls this again after each change.
+  mirror(from) {
+    this.symbol = from.symbol;
+    this.items = from.items;
+    this.snapshot = from.snapshot;
+    this.hidden = from.hidden;
+    this.fillCache.clear();
+    this.redraw();
   }
 
   // exportItems hands a saved chart the objects on screen — the ones that were

@@ -77,3 +77,41 @@ func TestChartStreamsAreCapped(t *testing.T) {
 		t.Fatal("en yeni chart sınırda düştü")
 	}
 }
+
+// TestOneViewerStreamsEveryChartOfItsLayout: a multi-chart layout is one
+// viewer with several charts; announcing the layout must open every one of
+// them, and a smaller layout must close the ones it no longer shows.
+func TestOneViewerStreamsEveryChartOfItsLayout(t *testing.T) {
+	m := NewManager(NewHub(), &fakeSource{})
+	m.SetCharts("ali", []ChartRef{
+		{"binance:BTCUSDT", "15m"}, {"binance:BTCUSDT", "1h"}, {"binance:BTCUSDT", "4h"}, {"binance:ETHUSDT", "1d"},
+		{"binance:SOLUSDT", "1m"}, // a fifth is past the limit
+	})
+	got := strings.Join(klines(m), ",")
+	for _, want := range []string{"btcusdt@kline_15m", "btcusdt@kline_1h", "btcusdt@kline_4h", "ethusdt@kline_1d"} {
+		if !strings.Contains(got, want) {
+			t.Fatalf("%s açılmadı: %s", want, got)
+		}
+	}
+	if strings.Contains(got, "solusdt") {
+		t.Fatalf("sınırın ötesindeki chart açıldı: %s", got)
+	}
+	m.SetCharts("ali", []ChartRef{{"binance:BTCUSDT", "15m"}})
+	if ks := klines(m); len(ks) != 1 || ks[0] != "btcusdt@kline_15m" {
+		t.Fatalf("küçülen düzen eski akışları kapatmadı: %v", ks)
+	}
+	// KeepChart keeps every chart of the viewer alive, not only the first.
+	now := time.Now()
+	m.now = func() time.Time { return now }
+	m.SetCharts("ali", []ChartRef{{"binance:BTCUSDT", "15m"}, {"binance:BTCUSDT", "4h"}})
+	for i := 0; i < 10; i++ {
+		now = now.Add(time.Minute)
+		m.KeepChart("ali")
+		if m.expireCharts() {
+			m.apply()
+		}
+	}
+	if n := len(klines(m)); n != 2 {
+		t.Fatalf("canlı tutulan düzenin akış sayısı %d, 2 olmalı", n)
+	}
+}

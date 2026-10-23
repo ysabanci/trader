@@ -501,7 +501,10 @@ export class IndicatorSet {
   /* ── search ────────────────────────────────────────────────────── */
 
   openSearch(anchor) {
-    if (closePanel() === "ind-search") return; // the button toggles
+    // The button toggles its own chart's search; another chart's ƒx closes
+    // this one and opens its own.
+    const was = closePanel();
+    if (was?.kind === "ind-search" && was.owner === this) return;
     const input = el("input", { type: "search", class: "ind-q", placeholder: "Gösterge ara — RSI, ortalama, ATR…", autocomplete: "off", spellcheck: "false" });
     const results = el("div", { class: "ind-results" });
     let items = [];
@@ -581,7 +584,7 @@ export class IndicatorSet {
       el("div", { class: "ind-hint muted", text: "↵ ekle · ↑↓ seç · Esc kapat · ⌥H tümünü gizle" }),
     ]);
     draw();
-    openPanel(panel, anchor);
+    openPanel(panel, anchor, this);
     input.focus();
   }
 }
@@ -594,29 +597,33 @@ const shownExtra = (x) => x.on() && (x.available ? x.available() : true);
 
 // One panel at a time, closed by a click anywhere else or by Escape.
 let panel = null;
+let panelOwner = null;
 
-function openPanel(node, anchor) {
+function openPanel(node, anchor, owner = null) {
   document.body.append(node);
   placeMenu(node, anchor, 6);
   panel = node;
+  panelOwner = owner;
   setTimeout(() => document.addEventListener("pointerdown", outside, true), 0);
   document.addEventListener("keydown", escape, true);
 }
 
-// closePanel reports which panel it closed, so a toggle button can tell
-// "close mine" from "open mine".
+// closePanel reports which panel it closed and whose it was, so a toggle
+// button can tell "close mine" from "open mine".
 export function closePanel() {
   if (!panel) return null;
-  const kind = panel.dataset.kind || "";
+  const was = { kind: panel.dataset.kind || "", owner: panelOwner };
   panel.remove();
   panel = null;
+  panelOwner = null;
   document.removeEventListener("pointerdown", outside, true);
   document.removeEventListener("keydown", escape, true);
-  return kind;
+  return was;
 }
 
+// A press on an ƒx button is left to its click, which toggles.
 function outside(ev) {
-  if (panel && !panel.contains(ev.target) && !ev.target.closest?.("#btn-indicators")) closePanel();
+  if (panel && !panel.contains(ev.target) && !ev.target.closest?.("[data-ind-toggle]")) closePanel();
 }
 
 function escape(ev) {
