@@ -1,0 +1,729 @@
+// The guide's words: every tab, button, panel and idea in the terminal, in
+// plain Turkish. Data only — guide.js renders it — so the coverage test can
+// check without a browser that each drawing tool and indicator is explained:
+//
+//   deno run --allow-read web/tests/guide_test.js
+//
+// Block shapes, rendered in order within a section:
+//   {p}        a paragraph               {h}      a sub-heading
+//   {steps}    numbered steps            {items}  term → description rows
+//   {keys}     shortcut rows             {tip} / {warn}  call-outs
+//   {tools}    the drawing tools, from tools.js with TOOL_NOTES
+//   {indicators} the indicators, from indmath.js with INDICATOR_NOTES
+// An item is {ui, t, d}: ui is what the control looks like on screen (text,
+// or "svg:name" for one of guide.js's icons), t its name, d what it does.
+// **bold** and `code` work inside any text.
+
+export const SECTIONS = [
+  {
+    id: "baslarken",
+    title: "Başlarken",
+    lead: "Terminal; canlı grafikleri, çizimleri, göstergeleri, alarmları, işlem günlüğünü ve strateji testlerini tek ekranda toplayan işlem panelin. Bu kılavuz sitedeki her düğmeyi ve kavramı, nerede durduğu ve nasıl kullanıldığıyla anlatır. Aradığını hızlıca bulmak için yukarıdaki arama kutusunu kullan.",
+    blocks: [
+      { h: "Ekranın bölümleri" },
+      {
+        items: [
+          { t: "Üst çubuk", d: "Sekmeler, bağlantı durumu, saat, tema, kılavuz ve hesap menüsü." },
+          { t: "İzleme listesi", d: "Solda; takip ettiğin semboller ve anlık fiyatları." },
+          { t: "Araç çubuğu", d: "Grafiğin üstünde; sembol, periyot, saat dilimi, grafik tipi ve grafik araçları." },
+          { t: "Çizim rayı", d: "Grafiğin solundaki dikey şerit; çizim araçları, geri al/ileri al ve çizim listesi." },
+          { t: "Grafik alanı", d: "Mumlar, göstergeler ve çizimler. Sol üstte bilgi satırları, sağ üstte bar sayacı durur." },
+          { t: "Durum çubuğu", d: "Grafiğin altında; imlecin üzerindeki barın zamanı ve hacmi, çizim sayısı, **Çizimleri temizle**." },
+        ],
+      },
+      { h: "İlk beş dakika" },
+      {
+        steps: [
+          "Soldaki izleme listesinden bir sembole tıkla; grafik o sembolle açılır.",
+          "Araç çubuğundaki periyot düğmelerinden (**1m**, **15m**, **1h**, **4h**…) bakacağın zaman dilimini seç.",
+          "Önemli bir seviyeyi işaretlemek için **H** tuşuna bas ve grafikte o fiyata tıkla.",
+          "Çizgiye sağ tıklayıp **Alarm kur…**'u seç; fiyat o seviyeye gelince sayfaya ve Telegram'a haber gelir.",
+          "Bir işleme girdiğinde **J** tuşuyla (ya da **✎** düğmesiyle) günlüğe kaydet; sonuçları **Günlük** sekmesinde izle.",
+        ],
+      },
+      { tip: "Kılavuzu her yerden **?** tuşuyla açabilirsin. Kapatmak için üstteki sekmelerden birine tıkla." },
+    ],
+  },
+
+  {
+    id: "ust-cubuk",
+    title: "Üst çubuk",
+    lead: "Ekranın en üstündeki şerit, her sekmede aynıdır.",
+    blocks: [
+      {
+        items: [
+          { ui: "☰", t: "İzleme listesi", d: "Soldaki izleme listesini açar ya da kapatır. Kısayolu **W**. Dar ekranlarda liste grafiğin üstüne açılır, **Esc** ile kapanır." },
+          { ui: "Haberler", t: "Haberler sekmesi", d: "Piyasa haberleri, kurumların duyuruları ve gündemdeki semboller." },
+          { ui: "Canlı Chart", t: "Canlı Chart sekmesi", d: "Ana çalışma ekranı: izleme listesi, grafik, çizimler, göstergeler ve alarmlar." },
+          { ui: "ChartGo", t: "ChartGo sekmesi", d: "Aynı grafik, bu kez makinenin bulduğu seviyelerle (önceki gün ve hafta yüksek/düşükleri, Asya seansı). Senin çizimlerin ayrı tutulur." },
+          { ui: "Kayıtlı Chartlar", t: "Kayıtlı Chartlar sekmesi", d: "**⤓** ile kaydettiğin grafik görünümleri." },
+          { ui: "Günlük", t: "Günlük sekmesi", d: "İşlem günlüğün, R cinsinden istatistiklerin ve prop firma değerlendirmen." },
+          { ui: "Araştırma", t: "Araştırma sekmesi", d: "Strateji testleri (backtest) ve prop firma profilleri." },
+          { ui: "Profil", t: "Profil sekmesi", d: "Hesap bilgilerin, şifren ve açık oturumların." },
+          { ui: "● canlı", t: "Bağlantı durumu", d: "**canlı** yazıyorsa fiyatlar akıyor demektir. **bağlanıyor…** ya da **yeniden bağlanıyor…** yazıyorsa bağlantı kuruluyordur; site kendiliğinden yeniden dener, sayfayı yenilemen gerekmez." },
+          { ui: "12:00:00 UTC", t: "Saat", d: "Şu anki UTC saati. Grafikteki saatler araç çubuğundaki saat dilimine göre yazılır; bu saat ise hep UTC'dir." },
+          { ui: "◐", t: "Tema", d: "Koyu ve açık tema arasında geçiş yapar. Seçimin bu tarayıcıda hatırlanır." },
+          { ui: "?", t: "Kılavuz", d: "Bu sayfayı açar. Kısayolu **?**." },
+          { ui: "👤", t: "Hesap menüsü", d: "E-posta adresin, **Profil**, **Çıkış yap** (yalnız bu cihazdan) ve **Tüm cihazlardan çık**. Yöneticiysen **Kayıt istekleri** de buradadır; bekleyen başvuru sayısı yanında yazar." },
+        ],
+      },
+    ],
+  },
+
+  {
+    id: "izleme-listesi",
+    title: "İzleme listesi",
+    lead: "Takip ettiğin sembollerin anlık fiyatı ve günlük değişimi. Bir satıra tıklamak o sembolü grafikte açar.",
+    blocks: [
+      {
+        items: [
+          { ui: "+", t: "Sembol ekle", d: "Arama kutusunu açar. `btc`, `eur`, `altin`, `nasdaq` gibi yazman yeter; sonuçlardan birini seç ya da **Ekle**'ye bas. Kripto paralar Binance'ten; forex, emtia ve endeksler Yahoo'dan gelir." },
+          { ui: "Düzenle", t: "Düzenle", d: "Sembolleri sürükleyerek sıralarsın, **−** ile listeden çıkarırsın. Düzenleme sırasında listenin tamamı görünür." },
+          { ui: "Hepsi", t: "Varlık sınıfı", d: "**Hepsi**, **Kripto**, **FX**, **Emtia** ve **Endeks** listeyi süzer. Seçimin hatırlanır." },
+          { ui: "Sembol · Son · Değ%", t: "Sütunlar", d: "Sembolün adı, son fiyatı ve günlük yüzde değişimi. Yeşil yükselişi, kırmızı düşüşü gösterir." },
+          { ui: "☆", t: "Favori", d: "Yıldızladığın semboller listenin başında **Favoriler** başlığı altında toplanır." },
+          { ui: "▸", t: "Ayrıntı", d: "Satırın altında bir gün aralığı çubuğu açar: fiyatın günün dibinden ne kadar yukarıda olduğunu gösterir. Altında açılış, önceki kapanış, değişim ve varsa alış ve satış fiyatları yer alır." },
+          { t: "Soluk satır", d: "Fiyatı bir süredir gelmeyen sembol. Kripto 30 saniye, diğerleri 70 saniye boyunca güncellenmezse canlı sayılmaz." },
+          { t: "Alt satır", d: "Listede ya da süzgeçte kaç sembol olduğu." },
+        ],
+      },
+      { tip: "**XAUUSD** gerçek zamanlı altındır; Binance'teki PAXG (altına endeksli token) fiyatından gelir. **GC·vadeli** ise CME altın vadeli kontratıdır ve 10 dakika gecikmelidir." },
+    ],
+  },
+
+  {
+    id: "arac-cubugu",
+    title: "Grafik araç çubuğu",
+    lead: "Grafiğin hemen üstündeki şerit; soldan sağa sırayla:",
+    blocks: [
+      {
+        items: [
+          { ui: "BTCUSDT", t: "Sembol, fiyat, değişim", d: "Açık grafiğin sembolü, son fiyatı ve günlük değişimi." },
+          { ui: "⚠", t: "Güncelleme uyarısı", d: "Fiyat bir süredir gelmiyorsa “⚠ … önce güncellendi” yazar. Piyasa kapalı olabilir ya da veri kaynağı yavaşlamıştır." },
+          { ui: "⚠", t: "Düz bar uyarısı", d: "Ekrandaki barların çoğu gövdesiz ve fitilsiz (açılış = yüksek = düşük = kapanış) geldiyse görünür. Veri sağlayıcı o periyotta gerçek hareketi vermiyor demektir; başka bir periyoda geç." },
+          { ui: "1m 15m 1h 4h", t: "Periyot", d: "Her barın kapsadığı süre. Yalnız sembolün desteklediği periyotlar görünür: **1s** (saniyelik) yalnız Binance sembollerinde vardır, Yahoo sembollerinde **4h** saatlik barlardan kurulur. Periyot değişince ekranın ortasında baktığın an korunur; en yeni barlara bakıyorsan yeni periyot da en yenide açılır." },
+          { ui: "UTC+3 (TR)", t: "Saat dilimi", d: "Zaman ekseninin ve etiketlerin hangi saate göre yazılacağı. Veri değişmez, yalnız gösterim değişir. Killzone bantları her zaman New York saatine göre çizilir." },
+          { ui: "Mum ▾", t: "Grafik tipi", d: "**Mum**; **İçi boş mum** (yükselen mumun içi boş); **Heikin Ashi** (ortalamalarla kurulan, gürültüsü azaltılmış mumlar); **Bar (OHLC)**; **Çizgi** (kapanışlar); **Alan**; **Taban çizgisi** (bir seviyenin üstü yeşil, altı kırmızı)." },
+          { ui: "svg:layout", t: "Çoklu grafik düzeni", d: "Tek, iki, üç ya da dört grafik yan yana. Ayrıntısı **Çoklu grafik** bölümünde." },
+          { ui: "ƒx", t: "Göstergeler", d: "Gösterge arama penceresini açar. **⌥H** bütün göstergeleri gizler ve geri getirir. Ayrıntısı **Göstergeler** bölümünde." },
+          { ui: "KZ", t: "Killzone bantları", d: "ICT seans pencerelerini (Asya, Londra, New York sabahı, Londra kapanışı) grafiğin arka planında renkli şeritler olarak gösterir. 4 saatlik ve daha kısa periyotlarda çalışır." },
+          { ui: "svg:bell", t: "Alarmlar", d: "Kurulu alarmlarının listesi. Üzerindeki sayı bu sembolün etkin alarmlarıdır. **⌥A** imlecin altındaki fiyata alarm kurar. Ayrıntısı **Alarmlar** bölümünde." },
+          { ui: "🧲", t: "Mıknatıs", d: "Açıkken çizim noktaları en yakın barın açılış, yüksek, düşük ya da kapanış fiyatına yapışır. Bir seviyeyi fitilin tam ucuna koymak için." },
+          { ui: "👁", t: "Çizimleri gizle", d: "Çizimleri silmeden ekrandan kaldırır; tekrar basınca geri gelir." },
+          { ui: "🔒", t: "Çizimleri kilitle", d: "Açıkken çizimler sürüklenemez; bir seviyeyi yanlışlıkla kaydırmanı önler." },
+          { ui: "log", t: "Logaritmik ölçek", d: "Eşit yüzde değişimleri eşit yükseklikte gösterir. Büyük hareketlerde (kripto, uzun vadeli grafikler) eski barları ezilmekten kurtarır." },
+          { ui: "▶︎", t: "Geri oynatma", d: "Grafiğin sağını gizler, barları tek tek açarsın. Ayrıntısı **Geri oynatma** bölümünde." },
+          { ui: "✎", t: "İşlem kaydet", d: "Kısayolu **J**. İşlem penceresini son barın (geri oynatmadaysan gösterilen son barın) fiyatı ve zamanıyla doldurup açar." },
+          { ui: "⤓", t: "Grafiği kaydet", d: "Grafiği önizleme, isim, not ve etiketlerle **Kayıtlı Chartlar**'a ekler." },
+        ],
+      },
+    ],
+  },
+
+  {
+    id: "grafik",
+    title: "Grafikte gezinmek",
+    lead: "Grafik fareyle, dokunmatik yüzeyle ve klavyeyle yönetilir.",
+    blocks: [
+      {
+        items: [
+          { ui: "Sürükle", t: "Kaydırmak", d: "Grafiği tutup sola ya da sağa çek. Sola, yüklenen en eski barlara yaklaşınca daha eski veri kendiliğinden gelir." },
+          { ui: "Tekerlek", t: "Yakınlaştırmak", d: "Fare tekerleği ya da iki parmak; barları büyütür veya küçültür." },
+          { ui: "Zaman ekseni", t: "Alttaki tarih şeridi", d: "Sola-sağa sürüklemek barları sıkıştırır ya da genişletir. **Çift tık**: varsayılan genişliğe ve en yeni barlara döner, fiyat ölçeği yeniden otomatik olur." },
+          { ui: "Fiyat ekseni", t: "Sağdaki fiyat şeridi", d: "Yukarı-aşağı sürüklemek dikey ölçeği değiştirir. Sembol değiştirince ölçek yeniden otomatiğe döner." },
+          { t: "Bilgi satırı", d: "Sol üstte sembol ve periyot; altında imlecin üzerindeki barın **A**çılış, **Y**üksek, **D**üşük ve **K**apanış değerleri ile yüzde değişimi. İmleç grafikte değilse en son barı gösterir. Göstergelerin satırları bunun altındadır." },
+          { ui: "5:40", t: "Bar sayacı", d: "Sağ üstte; açık barın kapanmasına kalan süre." },
+          { t: "En yüksek ve en düşük", d: "Ekranda görünen aralığın en yüksek ve en düşük fiyatı ilgili barın üstüne ve altına yazılır." },
+          { t: "Durum çubuğu", d: "Grafiğin altında imlecin üzerindeki barın tarihi ve hacmi; sağda bu semboldeki çizim sayısı." },
+          { ui: "Çizimleri temizle", t: "Hepsini silmek", d: "Bu sembolün **bütün periyotlardaki** çizimlerini onay aldıktan sonra siler. Tek bir **⌘Z** hepsini geri getirir." },
+        ],
+      },
+      { tip: "Yahoo'nun dakikalık geçmişi sınırlıdır: **1m** için son ~7 gün, **5m–30m** için ~59 gün, **1h** ve **4h** için ~2 yıl. Sınıra gelince sola kaydırmak yeni veri getirmez. Binance'te böyle bir sınır yok." },
+    ],
+  },
+
+  {
+    id: "cizim",
+    title: "Çizim araçları",
+    lead: "Çizimler sembole bağlıdır ve varsayılan olarak bütün periyotlarda görünür: 1h'te çizdiğin bir seviye 15m'de de yerindedir. Sunucuda saklanır; başka bir cihazdan girdiğinde de oradadır.",
+    blocks: [
+      { h: "Çizmek" },
+      {
+        steps: [
+          "Soldaki raydan bir grup düğmesine bas ve açılan menüden aracı seç. Sık kullanılanların tek harfli kısayolu var: **T** trend, **H** yatay, **V** dikey, **F** Fib düzeltme, **R** dikdörtgen, **M** ölçüm.",
+          "Grafikte aracın istediği kadar noktaya tıkla. Kaç tık gerektiği aşağıdaki listede yazar; grafiğin altındaki ipucu da hatırlatır.",
+          "**Çoklu çizgi** ve **Kapalı alan**'da istediğin kadar tıkla, bitirmek için çift tıkla. **Fırça** ve **Fosforlu**'da basılı tutup çiz.",
+          "**Metin**, **Balon not** ve **Bayrak**'ta tıkladığın yerde bir yazı kutusu açılır; yaz ve **Enter**'a bas.",
+          "Vazgeçmek için **Esc** ya da raydaki imleç düğmesi.",
+        ],
+      },
+      { h: "Düzenlemek" },
+      {
+        items: [
+          { ui: "Tık", t: "Seçmek", d: "Çizime tıkla; uçlarında tutamaçlar belirir." },
+          { ui: "Sürükle", t: "Taşımak", d: "Seçili çizimi gövdesinden tutup sürükle; şekli bozulmadan taşınır." },
+          { ui: "Tutamaç", t: "Uç ve kenar", d: "Tutamaçtan tutarsan yalnız o nokta, bir kutunun kenarından tutarsan yalnız o kenar hareket eder. İmlecin biçimi hangisini tuttuğunu gösterir." },
+          { ui: "Çift tık", t: "Yazıyı düzenlemek", d: "Metin, balon not ve bayrakta yazıyı yerinde düzenler." },
+          { ui: "Sağ tık", t: "Çizim menüsü", d: "**Alarm kur…** (çizgi ve bölge araçlarında), **Ayarlar…**, **Metni düzenle**, **Kopyala** (⌘C), **Çoğalt** (⌘D), **Öne getir**, **Arkaya gönder**, **Kilitle / Kilidi aç**, **Gizle**, **Sil** (⌫)." },
+        ],
+      },
+      { h: "Çizim ayarı" },
+      { p: "Raydaki dişli düğmesi ya da sağ tık → **Ayarlar…** seçili çizimin ayar panelini açar:" },
+      {
+        items: [
+          { t: "Renk", d: "Dokuz renkten biri. Her aracın son görünümü hatırlanır; bir sonraki çizim aynı renkle başlar." },
+          { t: "Kalınlık", d: "Çizgi kalınlığı." },
+          { t: "Çizgi", d: "Düz, kesik ya da noktalı." },
+          { t: "Dolgu", d: "Kutu, bölge ve kanalların iç renginin yoğunluğu." },
+          { t: "Yazı", d: "Yazı içeren araçlarda harf boyutu." },
+          { t: "Periyot", d: "Çizimin hangi periyotlarda görüneceği. **Tümü** her periyotta gösterir; tek tek seçersen yalnız seçtiklerinde görünür. Örneğin bir günlük seviyeyi yalnız 4h ve 1h'te görmek için." },
+          { t: "Kilitle · Çoğalt · Sil", d: "Panelin altındaki kısayollar." },
+        ],
+      },
+      { h: "Raydaki düğmeler" },
+      {
+        items: [
+          { ui: "svg:cursor", t: "İmleç", d: "Seçili aracı bırakır, normal imlece döner (**Esc**)." },
+          { ui: "svg:groups", t: "Araç grupları", d: "Çizgiler, Kanallar, Çatal, Fibonacci, Gann, Şekiller, Pozisyon, Ölçüm, Dalga, ICT / SMC ve Not. Grup düğmesinde o grupta en son kullandığın aracın simgesi görünür." },
+          { ui: "svg:gear", t: "Seçili çizimin ayarı", d: "Ayar panelini açar." },
+          { ui: "svg:undo", t: "Geri al", d: "**⌘Z**. Çizme, taşıma, silme, renk değiştirme… son 100 adım geri alınabilir." },
+          { ui: "svg:redo", t: "İleri al", d: "**⇧⌘Z** ya da **⌘Y**." },
+          { ui: "svg:list", t: "Çizim listesi", d: "Bu sembolün bütün çizimleri; gizlenenler, başka periyoda ait olanlar ve ekran dışında kalanlar dahil. Satıra tıklamak çizimi seçer ve ekrana getirir. Satırdaki düğmelerle gizler/gösterir, kilitler ya da silersin." },
+          { ui: "svg:trash", t: "Seçiliyi sil", d: "**⌫** ya da **Delete**. Silinen çizim **⌘Z** ile geri gelir." },
+        ],
+      },
+      { h: "Kopyalamak ve yapıştırmak" },
+      { p: "Seçili çizimi **⌘C** ile kopyala, başka bir sembole geçip **⌘V** ile yapıştır. Kopyanın fiyatı o grafikte ekranın dışında kalıyorsa çizim, aynı yüzde hareketi koruyarak görünen alana taşınır: BTC'deki %0,6'lık bir salınım ETH'de de %0,6 olur." },
+      { h: "Araçların tamamı" },
+      { tools: true },
+    ],
+  },
+
+  {
+    id: "ict",
+    title: "ICT kavramları",
+    lead: "Terminal, ICT ve Smart Money çalışmasına göre kuruldu. Kavramlar ve hangi araçla işaretlendikleri:",
+    blocks: [
+      {
+        items: [
+          { t: "Killzone", d: "Kurumsal işlemlerin yoğunlaştığı seans pencereleri (New York saatiyle): **Asya** 19:00–01:00, **Londra** 02:00–05:00, **NY AM** 07:00–10:00, **Londra kapanış** 10:00–12:00. Yaz ve kış saati geçişleri kendiliğinden hesaba katılır. Araç çubuğundaki **KZ** ile grafikte gösterilir." },
+          { t: "FVG (adil değer boşluğu)", d: "Üç mumluk bir dizide birinci mumun fitiliyle üçüncü mumun fitili arasında kalan, fiyatın hızla geçip boş bıraktığı alan. Fiyat çoğu zaman bu boşluğa geri döner. **FVG** aracıyla kutula; fiyat sonradan içine girerse etiket **FVG · dolu** olur ve kutu o mumda biter." },
+          { t: "Order block (OB)", d: "Güçlü bir hareketten önceki son karşı yönlü mum. Fiyat geri geldiğinde tepki beklenen bölge. **Order block** aracı; dolunca **OB · dolu** olur." },
+          { t: "Breaker block", d: "Kırılıp görevi tersine dönmüş order block: eski destek dirence, eski direnç desteğe dönüşür. **Breaker block** aracı kesik kenarla çizer." },
+          { t: "Likidite (BSL / SSL)", d: "Tepelerin üstünde (buy-side, BSL) ve diplerin altında (sell-side, SSL) biriken stop emirleri. Fiyat çoğu zaman önce bu likiditeyi alır. **Likidite** aracı tek tıkla seviyeyi işaretler." },
+          { t: "Eşit tepe / dip", d: "Aynı seviyede oluşmuş iki tepe ya da dip; üstünde ya da altında yoğun likidite vardır. **Eşit tepe/dip** aracı." },
+          { t: "BOS ve CHoCH", d: "**BOS** (yapı kırılımı): trend yönünde son tepenin ya da dibin aşılması. **CHoCH** (karakter değişimi): trendin tersine ilk kırılım. **Yapı kırılımı** aracı kırılan seviyeden bir ok çizer ve **BOS ↑** ya da **BOS ↓** yazar; CHoCH için yanına **Metin** ekleyebilirsin." },
+          { t: "OTE (optimal giriş)", d: "Bir hareketin %62 ile %79 arasındaki düzeltme bölgesi. **Fib düzeltme** aracı 0,705 ve 0,79 seviyelerini de çizer; 0,618–0,79 arası OTE bölgesidir." },
+          { t: "Süpürme (sweep)", d: "Fiyatın bir seviyeyi kısa süreliğine aşıp geri dönmesi; oradaki stoplar alınmıştır. ChartGo seviyelerinden biri süpürülünce alarm alabilirsin." },
+          { t: "PDH / PDL / PDC", d: "Önceki günün yükseği, düşüğü ve kapanışı. **ChartGo** bunları kendisi çizer." },
+          { t: "PWH / PWL", d: "Önceki haftanın yükseği ve düşüğü." },
+          { t: "Asya H / L", d: "Asya seansının yükseği ve düşüğü. Londra seansında çoğu zaman bunlardan biri süpürülür." },
+          { t: "Gün açılışı", d: "Günün açılış fiyatı; fiyatın günün pahalı mı ucuz mu bölgesinde olduğunu okumak için referans." },
+        ],
+      },
+    ],
+  },
+
+  {
+    id: "gostergeler",
+    title: "Göstergeler",
+    lead: "Göstergeler ya fiyat panelinin üstüne ya da kendi alt panellerine çizilir. Sen eklemedikçe hiçbiri ekranda görünmez.",
+    blocks: [
+      { h: "Eklemek" },
+      {
+        steps: [
+          "Araç çubuğunda **ƒx**'e bas.",
+          "Ara: “rsi”, “ortalama”, “oynaklık”… Türkçe harfleri yazmasan da bulur (“goreceli” RSI'yı getirir).",
+          "Listeden tıkla ya da **Enter**'a bas. **↑↓** ile listede gezinirsin. Pencere açık kalır, art arda birkaç gösterge ekleyebilirsin; **Esc** kapatır.",
+        ],
+      },
+      { p: "Aynı göstergeyi birden çok kez ekleyebilirsin: ikinci EMA 50, üçüncüsü 200 uzunluğunda ve ayrı bir renkte gelir. Listede göstergenin yanında kaç kez eklendiği (**×2**) yazar." },
+      { h: "Gösterge satırı" },
+      { p: "Her göstergenin sol üstte, fiyat bilgisinin altında bir satırı vardır; alt paneldeki göstergelerin satırı kendi panelinin başında durur. Değerler imlecin üzerindeki bara, imleç grafikte değilse en son bara aittir. Düğmeler ekran sade kalsın diye yalnız satırın üstüne gelince görünür." },
+      {
+        items: [
+          { ui: "EMA 20", t: "Göstergenin adı", d: "Tıklayınca ayarları açılır." },
+          { ui: "svg:eye", t: "Gizle / göster", d: "Göstergeyi silmeden kaldırır; satırı soluk kalır, tekrar basınca geri gelir. Alt paneldeki bir gösterge gizlenince paneli de kapanır." },
+          { ui: "svg:gear", t: "Ayarlar", d: "Uzunluk, kaynak ve benzeri parametreler ile renkler. Değişiklikler anında uygulanır. **Varsayılan** ilk ayarlara döndürür, **Kaldır** göstergeyi siler." },
+          { ui: "svg:close", t: "Kaldır", d: "Göstergeyi siler." },
+        ],
+      },
+      { h: "Hepsini gizlemek" },
+      { p: "Fiyatla baş başa kalmak istediğinde **⌥H**'ye bas ya da sembol satırının yanındaki üstü çizili göz simgesine tıkla: hacim dahil bütün göstergeler ekrandan kalkar, köşede “ƒx N gösterge gizli · göster” yazar. Tekrar **⌥H** ya da bu yazıya tıklamak hepsini geri getirir." },
+      { h: "Alt paneller" },
+      { p: "RSI, MACD, Stoch, CCI, ATR ve ADR fiyat panelinin altında kendi panellerinde açılır. Paneller arasındaki ince çizgiyi sürükleyerek yüksekliklerini değiştirebilirsin. Çizim araçları yalnız fiyat panelinde çalışır." },
+      { h: "Hacim" },
+      { p: "Hacim çubukları ve 10 ile 30 barlık ortalamaları fiyat panelinin alt kısmında durur. Kapatmak için gösterge aramasında **Hacim**'i seç ya da satırındaki **✕**'e bas. Forex'te veri kaynağı hacim vermediği için hacim hiç gösterilmez." },
+      { h: "Göstergelerin tamamı" },
+      { indicators: true },
+    ],
+  },
+
+  {
+    id: "coklu",
+    title: "Çoklu grafik",
+    lead: "Aynı sembolü birkaç periyotta birlikte görmek için; örneğin 15m'de giriş ararken 1h ve 4h yapısını göz önünde tutmak.",
+    blocks: [
+      {
+        steps: [
+          "Araç çubuğundaki düzen düğmesine bas.",
+          "Düzeni seç: **Tek grafik**, **2 · yan yana**, **2 · alt alta**, **3 · bir büyük, iki küçük** ya da **4 · 2 × 2**.",
+        ],
+      },
+      { p: "İlk hücre **ana grafiktir**: araç çubuğu, çizim rayı, alarmlar ve diğer bütün araçlar ona etki eder; birden çok grafik varken üst kenarında ince bir vurgu çizgisi bulunur. Diğerleri **yan grafiklerdir** ve ana grafikten büyük periyotlarda açılır (ana grafik 1h ise 4h, 1d ve 1w)." },
+      { h: "Yan grafiğin başlığı" },
+      {
+        items: [
+          { ui: "🔗", t: "Bağlantı", d: "Bağlıyken yan grafik ana grafiğin sembolünü izler; ana grafikte sembol değişince o da değişir. Tıklarsan bağ kopar ve bir sembol kutusu açılır: istediğin sembolü yazıp **Enter**'a bas." },
+          { ui: "4h ▾", t: "Periyot", d: "Yan grafiğin periyodu." },
+          { ui: "ƒx", t: "Göstergeler", d: "Yan grafiğe kendi göstergelerini eklersin; ana grafiğinkilerden bağımsızdır." },
+          { ui: "⤢", t: "Ana grafik yap", d: "Bu grafikle ana grafik yer değiştirir (sembol ve periyot). Başlığa çift tıklamak da aynı işi görür. Yan grafikte çizim yapmak ya da alarm kurmak istediğinde bunu kullan." },
+        ],
+      },
+      { p: "Yan grafikler aynı semboldeyse ana grafiğin çizimlerini gösterir ama düzenlemez; düzenleme ana grafikte yapılır." },
+      { h: "Eşitleme" },
+      {
+        items: [
+          { t: "İmleç eşitle", d: "Bir grafikte imleci gezdirince diğerlerinde de aynı an işaretlenir; aynı sembolde aynı fiyat da gösterilir. Bilgi satırları o barın değerlerini yazar." },
+          { t: "Zaman eşitle", d: "Ana grafiği geçmişe kaydırınca yan grafiklerin sağ kenarı aynı ana gelir. Ana grafik en yeni barlardaysa hepsi en yenide kalır." },
+        ],
+      },
+      { p: "İkisi de düzen menüsünden kapatılabilir. Düzenin, yan grafiklerin periyotları ve sembolleri hatırlanır. Telefon genişliğindeki ekranlarda tek grafiğe geçilir; ekran genişleyince düzen geri gelir." },
+    ],
+  },
+
+  {
+    id: "alarmlar",
+    title: "Alarmlar",
+    lead: "Alarmlar sunucuda izlenir; sayfa kapalıyken de çalışır. Tetiklenince açık sayfaya bildirim düşer ve kısa bir ses çalar. İzin verdiysen tarayıcı bildirimi de gelir, Telegram bağlıysa yönetici hesabının alarmları Telegram'a da gönderilir.",
+    blocks: [
+      { h: "Alarm kurmanın üç yolu" },
+      {
+        items: [
+          { ui: "Sağ tık", t: "Çizime alarm", d: "Çizime sağ tıkla → **Alarm kur…**. Yatay çizgi, yatay ışın, likidite, fiyat etiketi, trend, ışın, sonsuz çizgi, bilgi çizgisi, ok, dikdörtgen, FVG, order block ve breaker'da çalışır. Alarm çizime bağlanır: çizimi taşırsan alarm da taşınır, silersen alarm da silinir." },
+          { ui: "Sağ tık", t: "Fiyata alarm", d: "Grafikte boş bir yere sağ tıkla → **Alarm kur · fiyat**: tıkladığın fiyata alarm." },
+          { ui: "⌥A", t: "İmleçteki fiyat", d: "İmlecin altındaki fiyata alarm penceresi açar." },
+        ],
+      },
+      { h: "Alarm penceresi" },
+      {
+        items: [
+          { t: "Konu", d: "Alarmın neye kurulduğu: bir fiyat ya da bir çizim." },
+          { t: "Koşul", d: "**Yukarı keser**, **Aşağı keser** ya da **İkisi de**. Eğimli çizgilerde kesişim, çizginin o anki fiyatına göre hesaplanır. Bölgelerde koşul fiyatın **bölgeye girmesidir**." },
+          { t: "Tekrar", d: "**Bir kez**: tetiklenince kapanır. **Her seferinde**: her kesişimde yeniden haber verir, en fazla dakikada bir." },
+          { t: "Süre", d: "**Süresiz**, **1 gün**, **1 hafta** ya da **1 ay**; süre dolunca alarm kapanır." },
+          { t: "Not", d: "Bildirimde görünecek hatırlatma; örneğin “Londra'da short ara”." },
+        ],
+      },
+      { h: "Alarm listesi" },
+      { p: "Araç çubuğundaki zil düğmesi alarmlarının listesini açar:" },
+      {
+        items: [
+          { ui: "BTCUSDT · Hepsi", t: "Kapsam", d: "Yalnız bu sembolün ya da bütün sembollerin alarmları." },
+          { ui: "●", t: "Durum noktası", d: "Alarmın etkin, tetiklenmiş ya da durdurulmuş olduğunu gösterir." },
+          { ui: "❚❚ / ▶", t: "Durdur / yeniden kur", d: "Alarmı silmeden durdurur ya da yeniden etkinleştirir." },
+          { ui: "✕", t: "Sil", d: "Alarmı siler." },
+          { ui: "☐", t: "Süpürme alarmı", d: "“…PDH/PDL, Asya ve hafta seviyeleri süpürülünce haber ver” kutusu: ChartGo'nun bu sembolde bulduğu seviyelerden biri süpürüldüğünde haber verir." },
+          { t: "Telegram bağlı / bağlı değil", d: "Bildirimlerin Telegram'a gidip gitmediği." },
+          { ui: "Deneme bildirimi", t: "Deneme", d: "Bildirim yollarını sınar: sayfaya ve Telegram bağlıysa Telegram'a deneme mesajı gönderir." },
+        ],
+      },
+      { tip: "Site ilk alarmda tarayıcı bildirimi için izin ister. İzin verirsen sekme arka plandayken de bildirim alırsın." },
+    ],
+  },
+
+  {
+    id: "geri-oynatma",
+    title: "Geri oynatma",
+    lead: "Bir setup'ı sonucunu bilmeden yeniden okumak için: grafiğin sağ tarafı gizlenir, barları tek tek açarsın.",
+    blocks: [
+      {
+        steps: [
+          "Grafiği incelemek istediğin yere kaydır.",
+          "Araç çubuğunda **▶︎**'ye bas: ekranın sağ kenarındaki bardan sonrası gizlenir.",
+          "**→** ile bir bar ileri, **←** ile bir bar geri git.",
+          "Girmek istediğin anda **J**'ye bas (ya da **✎**): işlem penceresi o barın kapanışı ve zamanıyla açılır.",
+          "Çıkmak için **Esc** ya da yeniden **▶︎**.",
+        ],
+      },
+      { warn: "Geri oynatma sürerken canlı barlar ve geçmiş yükleme durur. Göstergeler yalnız açılmış barlarla hesaplanır, geleceği görmezler." },
+    ],
+  },
+
+  {
+    id: "kayitli",
+    title: "Kayıtlı chartlar",
+    lead: "Bir analizi, o anki görüntüsü ve çizimleriyle saklamak için.",
+    blocks: [
+      { h: "Kaydetmek" },
+      {
+        steps: [
+          "Grafikte **⤓**'ya bas.",
+          "Önizlemeye bak; **İsim**, **Not** (ne gördün, tezin neydi) ve **Etiketler** (virgülle: fvg, ob, killzone) yaz.",
+          "**Kaydet**'e bas.",
+        ],
+      },
+      { p: "Kayda o an ekranda görünen çizimler ve görünen zaman aralığı yazılır. Gizlediğin ya da başka periyotlara ait çizimler kayda girmez." },
+      { h: "Kayıtlı Chartlar sekmesi" },
+      {
+        items: [
+          { ui: "Ara", t: "Arama", d: "İsimde, notta, etiketlerde ve sembolde arar." },
+          { t: "Kart", d: "Resim, isim, sembol, periyot, ne zaman kaydedildiği ve etiketler. Karta tıklamak ayrıntı penceresini açar." },
+          { ui: "Aç", t: "Aç", d: "Kaydı canlı grafikte açar." },
+          { ui: "Düzenle", t: "Düzenle", d: "İsmi, notu ve etiketleri değiştirir." },
+          { ui: "Sil", t: "Sil", d: "Kaydı onay aldıktan sonra siler." },
+          { t: "Ayrıntı penceresi", d: "Büyük resim, kaydedilen zaman aralığı ve **o aralıkta çıkmış haberler**. Buradan da **Canlı chart'ta aç**, **Kaydet** ve **Sil**." },
+        ],
+      },
+      { h: "Kayıtlı görünüm" },
+      { p: "Bir kaydı açınca grafik kaydın sembolü, periyodu ve zaman aralığıyla, **kaydettiğin andaki çizimlerle** açılır; üstte “Kayıtlı görünüm · isim · tarih” bandı belirir. Bu görünüm salt okunurdur: çizimler değiştirilemez, yeni çizim yapılamaz. Ama bir çizimi **⌘C** ile kopyalayıp canlı grafiğe yapıştırabilirsin. Banttaki **Canlı çizimlere dön** ya da başka bir sembole geçmek canlı çizimlerini geri getirir; periyot değiştirmek kayıtlı görünümü kapatmaz." },
+    ],
+  },
+
+  {
+    id: "chartgo",
+    title: "ChartGo",
+    lead: "ChartGo canlı grafiğin ta kendisidir; tek farkı çizim alanıdır. Burada seviyeleri sen değil makine çizer; senin çizimlerin ayrı saklanır ve karışmaz.",
+    blocks: [
+      {
+        items: [
+          { ui: "PDH 4321,5", t: "Seviye çipleri", d: "Üst şeritte bulunan seviyeler ve fiyatları: **PDH**, **PDL**, **PDC**, **PWH**, **PWL**, **Asya H**, **Asya L**, **Gün açılışı**. Süpürülmüş seviye soluk ve adının üstü çizili görünür; üzerine gelince ne zamandan beri durduğu ya da ne zaman süpürüldüğü yazar." },
+          { ui: "Yeniden oluştur", t: "Yeniden oluştur", d: "Seviyeleri güncel veriyle yeniden hesaplar ve grafiğe yazar." },
+        ],
+      },
+      { p: "Seviyeler bilerek ince ve soluk çizilir: analizin kendisi değil, analizin üzerine kurulduğu zemindir. Bir seviye süpürülünce haber almak için alarm listesindeki süpürme kutusunu işaretle." },
+    ],
+  },
+
+  {
+    id: "haberler",
+    title: "Haberler",
+    lead: "Piyasayı oynatan haberler, kaynaklarına göre süzülebilir.",
+    blocks: [
+      {
+        items: [
+          { t: "Kaynaklar", d: "Kaynaklar dört grupta: **Birincil kaynak** (kurumların kendi duyuruları), **Piyasa masası**, **Ajans** ve **Kripto**. Kutularla kaynak seçersin; grup başlığındaki **tümünü seç / tümünü kaldır** o grubun hepsini birden değiştirir. Yandaki sayı kaynaktaki haber sayısıdır." },
+          { ui: "↻", t: "Yenile", d: "Kaynakları hemen yeniden tarar." },
+          { ui: "Başlıkta ara…", t: "Arama", d: "Başlıklarda arar." },
+          { ui: "☐", t: "Yalnız favoriler", d: "Yalnız yıldızladığın haberleri gösterir." },
+          { ui: "hepsi ▾", t: "Enstrüman", d: "Bir enstrümanla ilgili haberleri gösterir." },
+          { t: "Birincil şerit", d: "Her birincil kaynağın en son duyurusu, en üstte ve sabit sırada. Bu kurumlar ayda birkaç duyuru yapar ama piyasayı en çok onlar oynatır; zaman sırasında kaybolmasınlar diye ayrı dururlar." },
+          { t: "Gündemdeki semboller", d: "Son 7 günde en az 5 haberde geçen, izleme listende olmayan semboller. **Ekle** sembolü listene ekler." },
+          { t: "Haber satırı", d: "Ne kadar önce yayımlandığı (üzerine gelince tam tarih), başlık (tıklayınca kaynağında açılır), özet, kaynak ve haberde geçen semboller. Sembol rozetine tıklamak o sembolün grafiğini açar." },
+          { ui: "☆", t: "Favori", d: "Haberi favorilere ekler ya da çıkarır." },
+        ],
+      },
+      { p: "Sayfa açıkken yeni haberler gelince liste kendiliğinden yenilenir." },
+    ],
+  },
+
+  {
+    id: "gunluk",
+    title: "İşlem günlüğü",
+    lead: "İşlemlerini R cinsinden kaydedip ölçmek için. **R**, stopa kadar olan risktir: 1R kazanmak, riske ettiğin kadar kazanmak demektir.",
+    blocks: [
+      { h: "İşlem kaydetmek" },
+      { p: "Grafikte **J** ya da **✎**, ya da **Günlük** sekmesinde **+ İşlem**. Pencerenin alanları:" },
+      {
+        items: [
+          { ui: "SEMBOL", t: "Sembol", d: "Yaz ve listeden seç. Yanında sözleşme bilgileri görünür: sözleşme büyüklüğü, pip, lot aralığı, para birimi ve kaldıraç." },
+          { ui: "tf", t: "Periyot", d: "İşlemi hangi periyotta aldığın." },
+          { ui: "SAT · AL", t: "Yön", d: "Short ya da long. Pencere canlı grafikten açıldıysa düğmelerin altında satış ve alış fiyatları yazar; long'da giriş alış fiyatından gelir." },
+          { t: "Giriş · Stop (SL) · Hedef (TP)", d: "Fiyat seviyeleri. Stop ve hedef isteğe bağlıdır ama stop girilmezse işlem R ile puanlanamaz. Stop yanlış taraftaysa pencere uyarır." },
+          { t: "Giriş zamanı", d: "Saniyesine kadar." },
+          { t: "Pozisyon büyüklüğü", d: "Açılır bölüm. **Riskten lot hesapla** seçiliyken hesap bakiyesi, risk yüzdesi ve stoptan lotu hesaplar; **Lotu ben gireyim** seçiliyken lotu sen yazarsın, lot kutusundaki **−** ve **+** lot adımı kadar değiştirir. Stop ve hedefi fiyat yerine pip mesafesiyle de girebilirsin. Altta stop mesafesi, pip değeri, risk tutarı, kâr ve R:R, nominal değer ve teminat görünür. Hesap para birimine çevirmek için gereken kur alınamazsa uyarır." },
+          { t: "Setup", d: "Örneğin FVG, Order block, BOS. Daha önce yazdıkların öneri olarak gelir; günlükteki dağılım tablosu bu alana göre gruplar." },
+          { t: "Not", d: "Neden girdiğin, ne öğrendiğin." },
+          { ui: "▶ İşlemi ileri sar", t: "İleri sar", d: "Girişten sonraki mumları tarar: stop mu hedef mi önce geldi, çıkış fiyatı ve zamanı neydi, işlem sırasında gördüğün en kötü fiyat (MAE) neydi, hepsini bulur. Sembol, giriş zamanı, giriş fiyatı ve stop gerekir." },
+          { t: "Sonucu elle gir", d: "Açılır bölüm: sonuç (**Açık**, **Hedefte kapandı**, **Stop oldu**, **Elle kapatıldı**), çıkış fiyatı ve zamanı, en kötü fiyat (MAE)." },
+        ],
+      },
+      { h: "Günlük sekmesi" },
+      {
+        items: [
+          { ui: "Prop profili ▾", t: "Prop profili", d: "Seçersen işlemlerin bu firmanın kurallarına göre de değerlendirilir; rapor istatistiklerin altında çıkar." },
+          { ui: "Varsayılan risk %", t: "Risk", d: "Lot hesabında kullanılan risk yüzdesi." },
+          { ui: "+ İşlem", t: "Yeni işlem", d: "Boş işlem penceresini açar." },
+          { t: "İstatistikler", d: "**Beklenti** (kapanan işlem başına ortalama R), **Toplam R**, **Kazanma oranı** (kazanan, kaybeden ve başabaş sayısıyla), **Ort. kazanç** ve kayıp, **Kâr faktörü** (R cinsinden), **En iyi / en kötü** işlem ve **En uzun kayıp serisi**. Stopsuz işlemler **Puanlanmayan** olarak ayrıca sayılır." },
+          { t: "Kırılım", d: "Sonuçların **Setup**, **Seans** (girişin düştüğü killzone) ve **Sembol**'e göre dağılımı. Hangi setup'ın ya da seansın kazandırdığını gösterir." },
+          { t: "İşlemler tablosu", d: "Giriş zamanı, sembol, yön, setup, seans, giriş, stop, çıkış, **R** (stop yoksa “R yok”), **Plan** (hedefin stopa göre planlanan R'si) ve sonuç. Satırdaki **✎** işlemi düzenler, **✕** siler." },
+        ],
+      },
+    ],
+  },
+
+  {
+    id: "arastirma",
+    title: "Araştırma (backtest)",
+    lead: "Bir stratejiyi geçmiş veride çalıştırıp ne kazandıracağını ve ne kadar riskli olduğunu ölçer.",
+    blocks: [
+      { h: "Ayarlar" },
+      {
+        items: [
+          { t: "Sembol", d: "Kripto doğrudan yazılır (`BTCUSDT`), diğerleri `yahoo:` önekiyle (`yahoo:EURUSD=X`)." },
+          { t: "Periyot ve geçmiş", d: "Barların periyodu ve kaç günlük veriyle çalışılacağı." },
+          { t: "Strateji", d: "Aşağıdaki stratejilerden biri; parametreleri altında açılır." },
+          { ui: "Gelişmiş", t: "Gelişmiş ayarlar", d: "Sermaye, komisyon, kayma, stop, hedef ve risk ayarları bu açılır bölümdedir; açmazsan varsayılanlarla çalışır." },
+          { t: "Başlangıç sermayesi", d: "Simülasyonun başladığı bakiye." },
+          { t: "Komisyon ve kayma", d: "İşlem başına maliyet, **bps** cinsinden (on binde bir): 10 bps = %0,1." },
+          { t: "Açığa satışa izin ver", d: "Strateji short sinyallerinde de pozisyon açar." },
+          { t: "Stop (ATR katı)", d: "Stop, sinyal barındaki ATR'nin bu katı kadar uzağa konur. 0 = stop yok." },
+          { t: "Hedef (R)", d: "Kâr al, stop mesafesinin bu katı kadar ileride. 0 = hedef yok. Aynı bar hem stopa hem hedefe değerse stop sayılır." },
+          { t: "İşlem başı risk %", d: "Stop varken her işlemde sermayenin bu yüzdesi riske edilir. 0 = her işlemde tüm sermaye." },
+          { t: "Maks. kaldıraç", d: "Pozisyon büyüklüğünün üst sınırı." },
+          { t: "Sınav dönemi %", d: "Verinin son kısmı ayrıca raporlanır. Parametreler yalnız geçmişe uydurulmuşsa sonuç sınav döneminde bozulur; gerçek bir avantaj iki dönemde de görünür." },
+          { t: "Prop firma profili", d: "Seçilirse simülasyon bu firmanın kurallarına göre de değerlendirilir." },
+          { ui: "Backtest çalıştır", t: "Çalıştırmak", d: "Veriyi indirir ve simülasyonu çalıştırır; düğmenin yanında kaç bar simüle edildiği yazar. Sonuçlar formun altında çıkar." },
+        ],
+      },
+      { h: "Stratejiler" },
+      {
+        items: [
+          { t: "Al ve Tut", d: "İlk bardan itibaren tam pozisyon. Diğer stratejiler için karşılaştırma çizgisi." },
+          { t: "SMA Kesişimi", d: "Hızlı SMA yavaş SMA'nın üstündeyken long, altındayken pozisyonsuz (ya da short)." },
+          { t: "EMA Kesişimi", d: "SMA kesişiminin üssel ortalamayla, daha çabuk tepki veren hâli." },
+          { t: "RSI Ortalamaya Dönüş", d: "RSI aşırı satım eşiğinin altına inince long açar, aşırı alım eşiğini geçince kapatır." },
+          { t: "Donchian Kırılımı", d: "Fiyat son N barın en yükseğini aşınca long açar, son M barın en düşüğüne inince çıkar." },
+          { t: "Bollinger Bandı Dönüşü", d: "Fiyat alt bandın altına sarkınca long açar, orta banda dönünce kapatır." },
+        ],
+      },
+      { h: "Sonuçlar" },
+      {
+        items: [
+          { t: "Toplam getiri", d: "Stratejinin getirisi; altında aynı dönemde al-tut'un getirisi." },
+          { t: "Son sermaye", d: "Dönem sonundaki bakiye." },
+          { t: "Yıllık (CAGR)", d: "Getirinin yıllığa çevrilmiş bileşik oranı." },
+          { t: "Maks. düşüş", d: "Zirveden dibe en büyük kayıp." },
+          { t: "Sharpe / Sortino", d: "Oynaklık başına getiri. Sortino yalnız aşağı yönlü oynaklığı sayar. 1'in üstü iyidir." },
+          { t: "İşlem", d: "Toplam işlem sayısı ve kazananların oranı." },
+          { t: "Kâr faktörü", d: "Toplam kâr / toplam zarar; ortalama kazanç ve kayıpla birlikte. 1'in altı kaybettirir." },
+          { t: "Ödenen komisyon", d: "Toplam maliyet ve sürenin yüzde kaçında piyasada kalındığı." },
+          { t: "Beklenti", d: "Stop kullanılınca işlem başına ortalama R; toplam R ile stop ve hedefle kapanan işlem sayıları." },
+          { t: "Geliştirme / sınav dönemi", d: "Sınav dönemi seçildiyse iki dönemin sonuçları yan yana." },
+          { t: "İşlem listesi", d: "Her işlemin yönü, giriş ve çıkış zamanı ve fiyatı, çıkış nedeni (**Sinyal**, **Stop**, **Hedef**, **Açık (son bar)**, **Hesap battı**), kâr/zarar, getiri, R ve kaç bar sürdüğü." },
+        ],
+      },
+    ],
+  },
+
+  {
+    id: "prop",
+    title: "Prop firma profilleri",
+    lead: "Prop firmalarının kurallarını tanımlayıp backtest'ini ve günlüğünü bu kurallara göre değerlendirmek için. **Araştırma** sekmesinin altında durur.",
+    blocks: [
+      {
+        items: [
+          { ui: "+ Yeni profil", t: "Profil eklemek", d: "Profil penceresini açar. Listedeki her profilde **Düzenle** ve **Sil** düğmeleri vardır." },
+          { t: "Hazır profilden başla", d: "FTMO, Finotive ve diğer firmaların 18 Ağustos 2026'da yayımladığı kurallar düzenlenebilir bir kopya olarak yüklenir. Firmalar kurallarını değiştirebilir; geçerli olan her zaman firmanın kendi panelidir." },
+          { t: "Kâr hedefi (%)", d: "Geçmen gereken kâr. 0 = hedef yok (fonlanmış hesap)." },
+          { t: "Günlük zarar limiti (%)", d: "Bir günde kaybedebileceğin en fazla tutar. **Sıfırlama saati** ve **saat dilimi** günün ne zaman başladığını belirler." },
+          { t: "Toplam zarar limiti (%)", d: "Hesabın toplamda düşebileceği en alt sınır." },
+          { t: "Düşüş türü", d: "**Statik**: başlangıç bakiyesinden ölçülür. **Gün sonu takipli**: en yüksek gün sonu bakiyesini izler. **Anlık takipli**: en yüksek özsermayeyi anında izler. **Takip başlangıç bakiyesinde dursun** seçiliyse takip eden limit başlangıç bakiyesine ulaşınca orada sabitlenir." },
+          { t: "Asgari işlem günü", d: "Pozisyon açman gereken en az gün sayısı." },
+          { t: "Asgari kârlı gün ve eşik", d: "En az kaç günün, bakiyenin en az yüzde kaçı kadar kârla kapanması gerektiği." },
+          { t: "Tutarlılık", d: "En iyi günün toplam kâr içindeki payının üst sınırı. İhlal sayılmaz, ödemeyi bekletir." },
+          { t: "Değerlendirme raporu", d: "Backtest'te ya da günlükte profil seçince çıkar: **Kurallar sağlandı** ya da **Hesap kuralları ihlal etti**; son bakiye, zirve özsermaye, işlem günü, kârlı gün sayısı ve hangi kuralın ne zaman çiğnendiği." },
+        ],
+      },
+    ],
+  },
+
+  {
+    id: "hesap",
+    title: "Profil ve hesap",
+    lead: "Hesabınla ilgili her şey **Profil** sekmesinde ve sağ üstteki hesap menüsündedir.",
+    blocks: [
+      {
+        items: [
+          { t: "Profil", d: "E-posta (giriş ve şifre sıfırlama adresin; buradan değiştirilemez), **Kullanıcı adı** (3–20 karakter: küçük harf, rakam, _ ve .), **Ad**, **Soyad**. **Kaydet** ile kaydedilir." },
+          { t: "Şifre değiştir", d: "Mevcut şifren ve iki kez yeni şifren. En az 12 karakter olmalı; kelimelerden kurulmuş bir cümle de olur. Şifre değişince diğer cihazlardaki oturumlar kapanır." },
+          { t: "Oturumlar", d: "Hesabının açık olduğu cihazlar. **Diğer cihazlardan çık** bu cihaz dışındaki bütün oturumları kapatır." },
+          { t: "Giriş", d: "E-posta ya da kullanıcı adınla ve şifrenle. Art arda çok sayıda hatalı deneme o hesap için girişi bir süre durdurur." },
+          { t: "Şifremi unuttum", d: "E-posta adresine bir şifre sıfırlama bağlantısı gelir." },
+          { t: "Kayıt ol", d: "Başvuru yöneticinin onayına gider. Onaylanınca e-postana 7 gün geçerli bir etkinleştirme bağlantısı gelir." },
+          { t: "Kayıt istekleri", d: "Yalnız yöneticiler görür (hesap menüsünde). Bekleyen başvuruları **Onayla** ya da **Reddet**." },
+          { t: "Telegram bildirimleri", d: "Yönetici hesabının alarmları ve hesaba yapılan yeni girişler Telegram'a bildirilir." },
+        ],
+      },
+    ],
+  },
+
+  {
+    id: "kisayollar",
+    title: "Klavye kısayolları",
+    lead: "Kısayollar Canlı Chart'ta çalışır; bir yazı kutusundayken devre dışıdır. **⌘** Windows'ta **Ctrl**, **⌥** Windows'ta **Alt** tuşudur.",
+    blocks: [
+      {
+        keys: [
+          { k: "?", d: "Kılavuzu aç" },
+          { k: "W", d: "İzleme listesini aç / kapat" },
+          { k: "Esc", d: "Aracı bırak, menüyü ya da paneli kapat, geri oynatmadan çık" },
+          { k: "T", d: "Trend çizgisi" },
+          { k: "H", d: "Yatay çizgi" },
+          { k: "V", d: "Dikey çizgi" },
+          { k: "F", d: "Fib düzeltme" },
+          { k: "R", d: "Dikdörtgen" },
+          { k: "M", d: "Ölçüm" },
+          { k: "⌘ Z", d: "Geri al" },
+          { k: "⇧ ⌘ Z", d: "İleri al (⌘Y de olur)" },
+          { k: "⌘ C", d: "Seçili çizimi kopyala" },
+          { k: "⌘ V", d: "Kopyalanan çizimi yapıştır" },
+          { k: "⌘ D", d: "Seçili çizimi çoğalt" },
+          { k: "⌫", d: "Seçili çizimi sil (Delete da olur)" },
+          { k: "⌥ A", d: "İmlecin altındaki fiyata alarm" },
+          { k: "⌥ H", d: "Bütün göstergeleri gizle / göster" },
+          { k: "J", d: "İşlem kaydet" },
+          { k: "→ ←", d: "Geri oynatmada bir bar ileri / geri" },
+        ],
+      },
+    ],
+  },
+
+  {
+    id: "veri",
+    title: "Veri kaynakları ve sınırlar",
+    lead: "Fiyatların nereden geldiğini ve nerede sınırlandığını bilmek, grafiği doğru okumanın parçasıdır.",
+    blocks: [
+      {
+        items: [
+          { t: "Binance (kripto)", d: "Gerçek zamanlı. Saniyelik (**1s**) periyot da vardır. Geçmişte sınır yok." },
+          { t: "Yahoo (forex, emtia, endeks)", d: "Fiyatlar 15 saniyede bir yenilenir. Vadeli kontratlar (GC=F altın, SI=F gümüş, CL=F petrol) borsa lisansı nedeniyle 10 dakika gecikmelidir." },
+          { t: "XAUUSD", d: "Gerçek zamanlı altın: Binance'teki PAXG fiyatı. PAXG fiziki altına endeksli bir token'dır; fiyatı spot altına çok yakındır." },
+          { t: "4 saatlik barlar", d: "Yahoo 4 saatlik bar vermez; terminal bunları saatlik barlardan UTC 00, 04, 08… saatlerine göre kurar." },
+          { t: "Geçmiş sınırları", d: "Yahoo'da **1m** için son ~7 gün, **5m–30m** için ~59 gün, **1h** ve **4h** için ~2 yıl. Günlük ve haftalıkta sınır yok." },
+          { t: "Hacim", d: "Forex'te hacim verisi yoktur; hacim çubukları ve VWAP boş kalır." },
+          { t: "Saatler", d: "Barlar UTC'de saklanır. Saat dilimi seçimi yalnız gösterimi değiştirir; killzone'lar New York saatine göre çizilir." },
+        ],
+      },
+    ],
+  },
+
+  {
+    id: "sozluk",
+    title: "Sözlük",
+    lead: "Sitede ve bu kılavuzda geçen terimler, alfabe sırasıyla.",
+    blocks: [
+      {
+        glossary: true,
+        items: [
+          { t: "ADR", d: "Ortalama günlük aralık: son günlerin yüksek–düşük farklarının ortalaması." },
+          { t: "Alış / satış (bid / ask)", d: "Piyasanın senden alacağı (bid) ve sana satacağı (ask) fiyat. Arasındaki fark spread'dir." },
+          { t: "ATR", d: "Ortalama gerçek aralık: bir barın boşluklar dahil ortalama hareket genişliği. Stop mesafesi ayarlamak için kullanılır." },
+          { t: "Backtest", d: "Bir stratejiyi geçmiş veride çalıştırarak sınamak." },
+          { t: "Beklenti", d: "İşlem başına ortalama kazanç; bu sitede R cinsinden." },
+          { t: "BOS", d: "Yapı kırılımı: trend yönünde son tepenin ya da dibin aşılması." },
+          { t: "bps", d: "Baz puan, on binde bir: 10 bps = %0,1." },
+          { t: "Breaker block", d: "Kırılıp görevi tersine dönen order block." },
+          { t: "BSL / SSL", d: "Buy-side / sell-side likidite: tepelerin üstündeki ve diplerin altındaki stop emirleri." },
+          { t: "CAGR", d: "Bileşik yıllık büyüme oranı." },
+          { t: "CHoCH", d: "Karakter değişimi: trendin tersine ilk yapı kırılımı." },
+          { t: "Düşüş (drawdown)", d: "Bakiyenin zirvesinden ne kadar aşağıda olduğu." },
+          { t: "FVG", d: "Adil değer boşluğu: üç mumluk dizide fiyatın boş geçtiği alan." },
+          { t: "Heikin Ashi", d: "Önceki mumla ortalanarak kurulan, trendi daha düzgün gösteren mum türü." },
+          { t: "Hedef (TP)", d: "Kâr al seviyesi." },
+          { t: "Kâr faktörü", d: "Toplam kâr bölü toplam zarar." },
+          { t: "Killzone", d: "Kurumsal işlemlerin yoğunlaştığı seans penceresi." },
+          { t: "Likidite", d: "Belli seviyelerde biriken emirler; fiyatın yönelmeye eğilimli olduğu yerler." },
+          { t: "Lot", d: "Pozisyon büyüklüğü birimi. Forex'te 1 lot genellikle 100.000 birim baz para birimidir." },
+          { t: "MAE", d: "İşlem açıkken görülen en kötü fiyat; stopun ne kadar zorlandığını gösterir." },
+          { t: "Order block", d: "Güçlü hareketten önceki son karşı yönlü mum bölgesi." },
+          { t: "OTE", d: "Optimal giriş: bir hareketin %62–%79 düzeltme bölgesi." },
+          { t: "PDH / PDL / PDC", d: "Önceki günün yükseği, düşüğü ve kapanışı." },
+          { t: "Periyot", d: "Bir barın kapsadığı süre: 1m, 15m, 1h, 4h…" },
+          { t: "Pip", d: "Fiyatın standart en küçük adımı. Çoğu forex çiftinde 0,0001; JPY çiftlerinde 0,01." },
+          { t: "Prop firma", d: "Kurallarına uyarak sınavı geçen yatırımcıya kendi sermayesiyle hesap veren şirket." },
+          { t: "PWH / PWL", d: "Önceki haftanın yükseği ve düşüğü." },
+          { t: "R", d: "Risk birimi: girişle stop arasındaki mesafe. +2R, riske edilenin iki katı kazanç demektir." },
+          { t: "R:R", d: "Ödül/risk oranı: hedef mesafesinin stop mesafesine oranı." },
+          { t: "Sharpe", d: "Getirinin oynaklığa oranı; riske göre düzeltilmiş getiri." },
+          { t: "Spread", d: "Alış ile satış fiyatı arasındaki fark; işlem maliyetinin bir parçası." },
+          { t: "Stop (SL)", d: "Zararı kes seviyesi." },
+          { t: "Süpürme (sweep)", d: "Fiyatın bir seviyeyi kısa süre aşıp geri dönmesi; oradaki stopların alınması." },
+          { t: "Takipli düşüş", d: "Zarar limitinin sabit değil, ulaşılan en yüksek bakiyeye göre yukarı kayması." },
+          { t: "VWAP", d: "Hacim ağırlıklı ortalama fiyat; günün ortalama işlem fiyatı." },
+        ],
+      },
+    ],
+  },
+];
+
+// TOOL_NOTES explains every drawing tool in the rail. The coverage test fails
+// when a tool is added to tools.js without a line here.
+export const TOOL_NOTES = {
+  trend: "İki noktayı birleştiren düz çizgi. Tepeleri ya da dipleri birleştirip eğilimi göstermek için.",
+  ray: "İlk noktadan başlar, ikincisinden geçerek sağa doğru uzar. Geleceğe uzanan eğilim çizgisi için.",
+  extended: "İki noktadan geçen ve iki yöne de sonsuza uzanan çizgi.",
+  horizontal: "Tek tıkla bir fiyata yatay çizgi; fiyatı çizginin üstüne yazılır. Destek ve direnç için en çok kullanılan araç; alarm kurulabilir.",
+  horizontalRay: "Tıkladığın noktadan sağa uzanan yatay çizgi; seviyenin nerede oluştuğunu da gösterir.",
+  vertical: "Bir ana dikey çizgi: haber anı, seans başlangıcı gibi zamanları işaretler.",
+  crossLine: "Yatay ve dikey çizgi bir arada: bir barın hem fiyatını hem zamanını işaretler.",
+  arrow: "Yön göstermek için ok.",
+  infoLine: "İki nokta arasındaki fiyat farkını, yüzdesini ve bar sayısını üzerine yazan çizgi.",
+  parallelChannel: "İlk iki tık ana çizgiyi, üçüncü tık paralel kenarı belirler. Eğimli kanallar için.",
+  flatChannel: "Yatay sınırlı kanal: bir yatay seyrin (konsolidasyon) aralığını işaretler.",
+  disjointChannel: "Kenarları birbirine paralel olmayan, dört noktalı kanal; daralan ya da genişleyen yapılar için.",
+  regression: "Seçtiğin aralığa doğrusal regresyon çizgisini ve ±2 standart sapmalık bandı oturtur.",
+  pitchfork: "Üç pivotla bir orta eksen ve iki kenar çizer; fiyatın orta eksene dönme eğilimini izlemek için.",
+  schiff: "Ekseni ilk iki noktanın ortasından başlayan çatal; daha yatay piyasalar için.",
+  modifiedSchiff: "Başlangıç noktası yarı yola kaydırılmış Schiff çatalı.",
+  insidePitchfork: "Başlangıcı yalnız dikeyde ortalanan çatal.",
+  fibRetracement: "Hareketin başına ve sonuna tıkla; %23,6, %38,2, %50, %61,8, %70,5, %79 ve %100 seviyeleri çizilir. 0,618–0,79 arası ICT'nin OTE bölgesidir.",
+  fibExtension: "Hareketin başı, sonu ve düzeltmenin bittiği yer; hedef seviyelerini (%127,2, %161,8, %261,8…) yansıtır.",
+  fibProjection: "Bir hareketin uzunluğunu üçüncü noktadan itibaren %61,8 ile %261,8 arası oranlarla yansıtır.",
+  fibFan: "Başlangıç noktasından Fibonacci oranlarında açılan yelpaze çizgileri.",
+  fibArc: "Merkezden Fibonacci oranlarında çizilen yaylar.",
+  fibTimezone: "Fibonacci sayılarına (1, 2, 3, 5, 8…) denk gelen gelecekteki zamanlara dikey çizgiler; olası dönüş zamanları için.",
+  fibChannel: "Fibonacci oranlarıyla bölünmüş paralel kanal.",
+  fibSpeedResistance: "Fiyat ve zamanın Fibonacci oranlarından çizilen hız/direnç yelpazesi.",
+  fibCircle: "Merkezden Fibonacci oranlarında tam çemberler.",
+  gannBox: "Fiyatı ve zamanı sekizde birlik oranlarla bölen kutu.",
+  gannFan: "Gann açılarıyla (1×1, 1×2…) açılan yelpaze.",
+  gannSquare: "Fiyat ile zamanın dengesini kare bir ızgarayla gösterir.",
+  rectangle: "İki köşeye tıklayarak kutu: bir bölge, aralık ya da birikim alanı. Alarm kurulabilir (fiyat kutuya girince).",
+  ellipse: "Bir formasyonu ya da alanı çevrelemek için elips.",
+  triangle: "Üç noktalı üçgen formasyon.",
+  polyline: "İstediğin kadar noktadan geçen çizgi; çift tıklayınca biter. Zikzak ya da elle çizilen formasyonlar için.",
+  path: "Çoklu çizginin kapalı hâli; bir alanı işaretler. Çift tıklayınca biter.",
+  curve: "Üç noktalı eğri: başlangıç, bükülme ve bitiş.",
+  longPosition: "Üç tık: giriş, stop, hedef. Risk (kırmızı) ve kazanç (yeşil) alanlarını ve R:R oranını gösterir.",
+  shortPosition: "Short için aynı araç: giriş, stop (üstte), hedef (altta).",
+  measure: "İki nokta arasındaki fiyat farkını, yüzdesini ve bar sayısını ölçer.",
+  priceRange: "Yalnız fiyat farkını ve yüzdesini ölçer.",
+  dateRange: "Yalnız iki an arasındaki bar sayısını ölçer; grafiğin bütün yüksekliğini kaplar.",
+  dataRange: "Fiyat farkını ve bar sayısını birlikte ölçer.",
+  elliottImpulse: "Altı tıkla 0'dan 5'e itki dalgalarını numaralar.",
+  elliottCorrection: "Dört tıkla 0-A-B-C düzeltmesini etiketler.",
+  elliottTriangle: "Altı tıkla A-B-C-D-E üçgen düzeltmesini etiketler.",
+  cycleLines: "İki nokta arasındaki süreyi ileriye doğru eşit aralıklarla tekrarlayan dikey çizgiler.",
+  timeCycles: "Eşit aralıklı yaylarla zaman döngülerini gösterir.",
+  fvg: "Adil değer boşluğu. Üç mumluk dizide birinci mumun fitili ile üçüncü mumun fitili arasını kutula. Fiyat sonradan bu bölgeye girerse etiket **FVG · dolu** olur ve kutu o mumda biter. Alarm kurulabilir.",
+  orderBlock: "Güçlü hareketten önceki son karşı yönlü mumun bölgesi. Fiyat geri dönüp değerse **OB · dolu** olur. Alarm kurulabilir.",
+  breaker: "Kırılıp görevi tersine dönmüş order block; kesik kenarla çizilir. Alarm kurulabilir.",
+  liquidity: "Tek tıkla likidite seviyesi (tepelerin üstü BSL, diplerin altı SSL). Sağa uzanır ve fiyatı yazar. Alarm kurulabilir.",
+  equalLevels: "İki eşit tepeyi ya da dibi işaretle; aralarından sağa **EQ** çizgisi uzanır. Eşit seviyeler birer likidite havuzudur.",
+  marketStructure: "Kırılan seviyeden kırılma noktasına ok çizer; yukarı kırılımda **BOS ↑**, aşağıda **BOS ↓** yazar.",
+  text: "Grafiğe yazı ekler; tıkladığın yerde bir yazı kutusu açılır. Çift tıklayınca yeniden düzenlenir.",
+  callout: "Oklu balon not: ilk tık okun ucu, ikinci tık balonun yeri.",
+  priceLabel: "Bir noktaya fiyatıyla birlikte küçük etiket. Alarm kurulabilir.",
+  flag: "Bayrak işareti; istersen yanına kısa bir etiket yazarsın.",
+  brush: "Basılı tutup serbestçe çiz.",
+  highlighter: "Yarı saydam, kalın fırça; bir alanı vurgulamak için.",
+};
+
+// INDICATOR_NOTES says what each indicator is for and how to read it. The
+// coverage test fails when one is added to indmath.js without a line here.
+export const INDICATOR_NOTES = {
+  ema: "Son fiyatlara daha çok ağırlık veren hareketli ortalama. Fiyat üstündeyse eğilim yukarı, altındaysa aşağı okunur. 20, 50 ve 200 en yaygın uzunluklardır.",
+  sma: "Son N kapanışın düz ortalaması. EMA'dan daha yavaş tepki verir; büyük resimdeki eğilimi gösterir.",
+  wma: "Yakın fiyatlara doğrusal ağırlık veren ortalama; EMA ile SMA arasında bir tepki hızındadır.",
+  vwap: "Kurumların referans aldığı “adil fiyat”: fiyat VWAP'ın üstündeyse pahalı, altındaysa ucuz bölgededir. Gün başını (UTC, New York gece yarısı ya da 17:00 New York) seçebilirsin. Hacmi olmayan sembollerde (forex) çizilmez.",
+  bb: "Ortalamanın iki yanında standart sapma bantları. Bantların daralması sıkışmayı, genişlemesi hareketi gösterir; banda değmek tek başına sinyal değildir.",
+  kc: "EMA'nın iki yanında ATR'ye dayalı bantlar. Bollinger'dan daha düzgündür; kanalın dışında kapanış güçlü harekete işaret eder.",
+  dc: "Son N barın en yükseği ve en düşüğü. Aralığın sınırlarını ve kırılımları açıkça gösterir.",
+  rsi: "0 ile 100 arasında salınır. 70 üstü aşırı alım, 30 altı aşırı satım bölgesidir. Fiyatla RSI'nın ters yönde gitmesi (uyumsuzluk) zayıflayan hareketin işaretidir.",
+  macd: "Hızlı ve yavaş EMA arasındaki fark (MACD çizgisi), onun ortalaması (sinyal) ve ikisinin farkı (histogram). Histogramın sıfırın üstüne çıkması momentumun yukarı döndüğünü gösterir.",
+  stoch: "Kapanışın son N barın aralığındaki yeri, 0–100 arası. 80 üstü aşırı alım, 20 altı aşırı satım; %K ile %D'nin kesişmesi dönüş sinyali olarak okunur.",
+  cci: "Fiyatın ortalamasından ne kadar saptığı. +100 üstü güçlü yukarı, −100 altı güçlü aşağı hareket.",
+  atr: "Bir barın, boşluklar dahil ortalama hareket genişliği. Stop mesafesini oynaklığa göre ayarlamak için kullanılır; örneğin stopu 1,5 ATR uzağa koymak.",
+  adr: "İki çizgi: son N günün ortalama yüksek–düşük farkı (ADR) ve bugünün şu ana kadarki aralığı. Bugünkü çizgi ADR'ye yaklaştıysa günün beklenen hareketi büyük ölçüde gerçekleşmiştir; hedefini buna göre koy. Gün başı varsayılan olarak forex'in 17:00 New York dönüşüdür.",
+};
