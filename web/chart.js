@@ -24,6 +24,7 @@ import {
   initKeyLevels, keyLevelsExtras, keyLevelsChanged, paintKeyLevels,
   keyLevelsBar, keyLevelsQuote, keyLevelsReplay,
 } from "./keylevels.js";
+import { initICT, paintICT, ictBarClosed, ictReplay } from "./ict.js";
 
 const LWC = window.LightweightCharts;
 
@@ -300,9 +301,25 @@ export function initChart() {
     allHidden: () => !!state.ind?.allHidden,
     redraw: () => state.layer?.redraw(),
   });
+  initICT({
+    host: $("#go-ict"),
+    symbol: () => state.symbol,
+    interval: () => state.interval,
+    redraw: () => state.layer?.redraw(),
+    fmt: (v) => chartPrice(v),
+    openPanel: openIndicatorPanel,
+    closePanel: closeIndicatorPanel,
+  });
   state.layer.background = (ctx, env) => {
     readLegendBox();
     paintSessions(ctx, env);
+    paintICT(ctx, env, {
+      ts: state.chart.timeScale(),
+      series: state.main,
+      logicalFromTime: (t) => state.layer.logicalFromTime(t),
+      lastIndex: (state.replay === null ? state.candles.length : state.replay) - 1,
+      font: CHART_FONT,
+    });
     paintKeyLevels(ctx, env, {
       ts: state.chart.timeScale(),
       series: state.main,
@@ -1036,6 +1053,8 @@ function onBar(bar) {
   else if (opened) state.candles.push(b);
   else return;
   keyLevelsBar(b, TF_SECONDS[state.interval]);
+  // A new bar means the one before it closed: the ICT reading can change.
+  if (opened && last) ictBarClosed();
 
   // Everything below is deliberately incremental. setData is a full replace: on
   // a per-second tick it would re-ingest the whole series — six indicator lines
@@ -2535,6 +2554,7 @@ function toggleReplay(btn) {
     applySeriesData();
     recomputeIndicators();
     keyLevelsReplay(null);
+    ictReplay(null);
     return;
   }
   const range = state.chart.timeScale().getVisibleLogicalRange();
@@ -2546,6 +2566,7 @@ function toggleReplay(btn) {
   applySeriesData();
   recomputeIndicators();
   keyLevelsReplay(replayMoment());
+  ictReplay(replayMoment());
 }
 
 function stepReplay(delta) {
@@ -2554,6 +2575,7 @@ function stepReplay(delta) {
   applySeriesData();
   recomputeIndicators();
   keyLevelsReplay(replayMoment());
+  ictReplay(replayMoment());
 }
 
 // replayMoment is when the bar at the replay cursor closed: everything the

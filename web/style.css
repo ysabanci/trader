@@ -50,6 +50,12 @@
   --kl-quarter: #f06292;
   --kl-year:    #b2b5be;
 
+  /* ChartGo's ICT layer (web/ict.js). Gaps and breaks wear the candles' own
+     up/down; liquidity is quiet furniture, a sweep the one loud mark — a
+     cross on the wick, so it is never told by colour alone. */
+  --ict-liq:    #8fa3bf;
+  --ict-sweep:  #ff6d00;
+
   /* One face throughout, with tabular figures so numbers still line up in
      columns; true monospace is kept for code. */
   --sans: -apple-system, BlinkMacSystemFont, "Trebuchet MS", Roboto, Ubuntu, sans-serif;
@@ -95,6 +101,9 @@
   --kl-month:   #7b4fd6;
   --kl-quarter: #d6336c;
   --kl-year:    #5d606b;
+
+  --ict-liq:    #5a6a85;
+  --ict-sweep:  #d84315;
 }
 
 /* Mixed: a white chart in a dark frame. The page is the light theme — the
@@ -1367,6 +1376,31 @@ td { font-family: var(--mono); font-variant-numeric: tabular-nums; }
    — but it is no longer something to wait for. */
 .go-chip.taken { opacity: .5; }
 .go-chip.taken b { text-decoration: line-through; }
+
+/* The ICT reading's switches: one chip per kind, lit while it is drawn, with
+   how many are live now. */
+.go-ict { display: flex; align-items: center; gap: 4px; flex-wrap: wrap; }
+.go-ict-tag { font-size: 10px; font-weight: 700; letter-spacing: .06em; color: var(--text-muted); margin-right: 2px; }
+.go-ict-chip {
+  font: 500 11px var(--sans); font-variant-numeric: tabular-nums; cursor: pointer;
+  padding: 1px 8px; border-radius: 999px; border: 1px solid var(--border-2);
+  background: none; color: var(--text-muted);
+}
+.go-ict-chip:hover { color: var(--text); border-color: var(--text-muted); }
+.go-ict-chip.on { color: var(--text); border-color: var(--accent); background: var(--accent-dim); }
+.go-ict-chip:focus-visible, .go-ict-gear:focus-visible { outline: 1px solid var(--accent); outline-offset: 1px; }
+.go-ict-gear {
+  display: inline-flex; align-items: center; justify-content: center; width: 22px; height: 22px;
+  border: 0; border-radius: 4px; background: none; color: var(--text-muted); cursor: pointer; padding: 0;
+}
+.go-ict-gear svg { width: 14px; height: 14px; }
+.go-ict-gear:hover { color: var(--text); background: var(--surface-3); }
+.go-ict-err { font-size: 11px; color: var(--down); }
+.go-ict-settings { width: 360px; }
+.go-ict-grid label[title] { cursor: help; }
+.go-ict-field { display: inline-flex; align-items: center; gap: 6px; }
+.go-ict-field input { width: 72px; }
+.go-ict-check { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: var(--text-2); cursor: pointer; }
 
 /* ── E · dar ekran: kart akışı ──────────────────────────────────────── */
 
