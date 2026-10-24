@@ -1507,3 +1507,14 @@ td { font-family: var(--mono); font-variant-numeric: tabular-nums; }
 @media (max-width: 720px) {
   .chart-legend .lg-v, .chart-legend .lg-venue, .chart-legend .lg-sep { display: none; }
 }
+
+/* navigation: the hand while the chart is dragged, and the way back to now */
+.chart-stage.panning { cursor: grabbing; }
+.realtime-btn {
+  position: absolute; z-index: 5; width: 28px; height: 28px; border-radius: 50%;
+  display: flex; align-items: center; justify-content: center; cursor: pointer;
+  background: var(--chart-bg); color: var(--chart-text); border: 1px solid var(--chart-border);
+  box-shadow: 0 2px 8px #0000002e;
+}
+.realtime-btn:hover { color: var(--accent); border-color: var(--accent); }
+.realtime-btn svg { width: 16px; height: 16px; }

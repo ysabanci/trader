@@ -138,12 +138,16 @@ export const SECTIONS = [
   {
     id: "grafik",
     title: "Grafikte gezinmek",
-    lead: "Grafik fareyle, dokunmatik yüzeyle ve klavyeyle yönetilir.",
+    lead: "Grafik TradingView'deki gibi yönetilir: aynı sürükleme, aynı tekerlek, aynı kısayollar.",
     blocks: [
       {
         items: [
-          { ui: "Sürükle", t: "Kaydırmak", d: "Grafiği tutup sola ya da sağa çek. Sola, yüklenen en eski barlara yaklaşınca daha eski veri kendiliğinden gelir." },
-          { ui: "Tekerlek", t: "Yakınlaştırmak", d: "Fare tekerleği ya da iki parmak; barları büyütür veya küçültür." },
+          { ui: "Sürükle", t: "Kaydırmak", d: "Grafiği tutup her yöne çek. Sağa-sola zamanda gezersin; sola, yüklenen en eski barlara yaklaşınca daha eski veri kendiliğinden gelir. Yukarı-aşağı çekmek fiyatı da kaydırır ve **auto**'yu kapatır (TradingView'deki gibi)." },
+          { ui: "Tekerlek", t: "Yakınlaştırmak", d: "Fare tekerleği ya da iki parmakla yukarı-aşağı; barları büyütür veya küçültür. Sağ kenar yerinde kalır, en yeni barlar ekranda durur." },
+          { ui: "⌘ + tekerlek", t: "İmleçte yakınlaştırmak", d: "Ctrl (Mac'te ⌘) basılıyken tekerlek, ya da trackpad'de iki parmakla sıkıştırma: imlecin altındaki bar yerinde kalarak yakınlaştırır." },
+          { ui: "⇧ + tekerlek", t: "Tekerlekle kaydırmak", d: "Shift basılıyken tekerlek zamanda sağa-sola kaydırır. Trackpad'de iki parmakla yana kaydırmak da aynısını yapar." },
+          { ui: "auto", t: "Otomatik ölçek", d: "Alt çubukta; açıkken fiyat ekseni görünen barlara göre kendini ayarlar. Grafiği yukarı-aşağı sürükleyince ya da fiyat eksenini çekince kapanır; tıklayınca ya da fiyat eksenine çift tıklayınca geri açılır." },
+          { ui: "svg:replay", t: "En yeni bara git", d: "Geçmişe kaydırınca grafiğin sağ altında yuvarlak **»** düğmesi belirir; tıklayınca en yeni bara kayar." },
           { ui: "Zaman ekseni", t: "Alttaki tarih şeridi", d: "Sola-sağa sürüklemek barları sıkıştırır ya da genişletir. **Çift tık**: varsayılan genişliğe ve en yeni barlara döner, fiyat ölçeği yeniden otomatik olur." },
           { ui: "Fiyat ekseni", t: "Sağdaki fiyat şeridi", d: "Yukarı-aşağı sürüklemek dikey ölçeği değiştirir. Sembol değiştirince ölçek yeniden otomatiğe döner." },
           { t: "Bilgi satırı", d: "Sol üstte tek satır: sembol · periyot · kaynak, sonra imlecin üzerindeki barın **A**çılış, **Y**üksek, **D**üşük ve **K**apanış değerleri ile barın değişimi. İmleç grafikte değilse en son barı gösterir. Göstergelerin satırları bunun altındadır." },
@@ -657,7 +661,10 @@ export const SECTIONS = [
           { k: "⌥ A", d: "İmlecin altındaki fiyata alarm" },
           { k: "⌥ H", d: "Bütün göstergeleri gizle / göster" },
           { k: "J", d: "İşlem kaydet" },
-          { k: "→ ←", d: "Geri oynatmada bir bar ileri / geri" },
+          { k: "→ ←", d: "Grafiği bir bar sağa / sola kaydır (geri oynatmada bir bar ileri / geri)" },
+          { k: "⌘ → ←", d: "Grafiği daha uzağa kaydır (ekranın beşte biri)" },
+          { k: "⌘ ↑ ↓", d: "Yakınlaştır / uzaklaştır" },
+          { k: "⌥ R", d: "Grafiği sıfırla: auto ölçek, varsayılan bar genişliği, en yeni barlar" },
         ],
       },
     ],

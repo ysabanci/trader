@@ -114,8 +114,11 @@ function chartOptions() {
       borderColor: css("--chart-border"),
       timeVisible: true,
       secondsVisible: false,
-      rightOffset: 6,
-      barSpacing: 8,
+      rightOffset: DEFAULT_RIGHT_OFFSET,
+      barSpacing: DEFAULT_BAR_SPACING,
+      // TradingView's wheel zoom keeps the right edge where it is; zooming on
+      // the bar under the pointer is Ctrl/⌘ + wheel (bindNavigation).
+      rightBarStaysOnScroll: true,
       tickMarkFormatter: (time, tickType) => tzLabel(time, tickType),
     },
     handleScroll: { mouseWheel: true, pressedMouseMove: true },
@@ -238,6 +241,9 @@ export function initChart() {
     onChange: () => { renderDrawList(); renderSnapshotBanner(); mirrorCells(); },
   });
   bindDrawingMenu($("#chart-stage"));
+  // After the drawing layer: its capture listener decides first whether a
+  // press is an object's.
+  bindNavigation($("#chart-stage"));
   state.ind = new IndicatorSet({
     chart: state.chart,
     stage: $("#chart-stage"),
@@ -433,6 +439,139 @@ function bindTimeAxisDrag(stage) {
   }, true);
 }
 
+/* ── navigation, as TradingView does it ─────────────────────────────── */
+
+// TradingView's chart is moved in every direction by dragging; the price scale
+// follows a vertical drag by leaving auto. The wheel zooms on the right edge,
+// Ctrl/⌘ + wheel (and a trackpad pinch, which arrives as one) on the pointer,
+// Shift + wheel scrolls. These are the gestures a trader's hand already knows.
+const DEFAULT_RIGHT_OFFSET = 6;
+const DEFAULT_BAR_SPACING = 8;
+// A vertical drag shorter than this is the hand's wobble on a sideways one,
+// not a request to move the price scale.
+const VERTICAL_DRAG_PX = 6;
+
+function bindNavigation(stage) {
+  const ts = () => state.chart.timeScale();
+  const scale = () => state.chart.priceScale("right");
+  const inPane = (ev) => {
+    const r = stage.getBoundingClientRect();
+    const x = ev.clientX - r.left, y = ev.clientY - r.top;
+    return x >= 0 && x < ts().width() && y >= 0 && y < (state.layer?.h || r.height) && y < r.height - AXIS_BAND;
+  };
+
+  // Drag: the library scrolls the price scale with the pointer but only once
+  // auto is off. TradingView switches it off as soon as the drag goes up or
+  // down, so a vertical move moves the chart instead of doing nothing.
+  let press = null;
+  stage.addEventListener("pointerdown", (ev) => {
+    press = null;
+    if (ev.button !== 0 || !inPane(ev) || ev.target.closest?.(".realtime-btn")) return;
+    // The drawing layer listens first; a press it took is an object being
+    // moved or placed, not the chart.
+    const L = state.layer;
+    if (L?.tool || L?.drag || L?.freehand) return;
+    press = { y: ev.clientY, x: ev.clientX };
+  }, true);
+  stage.addEventListener("pointermove", (ev) => {
+    if (!press || !(ev.buttons & 1)) return;
+    stage.classList.add("panning");
+    if (Math.abs(ev.clientY - press.y) < VERTICAL_DRAG_PX) return;
+    if (scale().options().autoScale) {
+      scale().applyOptions({ autoScale: false });
+      syncAutoButton();
+    }
+  }, true);
+  const release = () => {
+    press = null;
+    stage.classList.remove("panning");
+    // Dragging the price axis takes the scale off auto too, inside the library.
+    setTimeout(syncAutoButton, 0);
+  };
+  stage.addEventListener("pointerup", release, true);
+  stage.addEventListener("pointercancel", release, true);
+  // A double click on the price axis puts auto back, inside the library.
+  stage.addEventListener("dblclick", () => setTimeout(syncAutoButton, 0), true);
+
+  // Wheel. Seen before the library, which does the work: only the anchor and
+  // the axis change.
+  stage.addEventListener("wheel", (ev) => {
+    if (ev.shiftKey && Math.abs(ev.deltaY) > Math.abs(ev.deltaX)) {
+      // Shift + wheel scrolls through time. Browsers that turn it into a
+      // horizontal wheel already do; the others send it as vertical, which
+      // the library would read as a zoom.
+      ev.preventDefault();
+      ev.stopPropagation();
+      const px = ev.deltaMode === 1 ? ev.deltaY * 16 : ev.deltaY;
+      ts().scrollToPosition(ts().scrollPosition() - px / ts().options().barSpacing, false);
+      return;
+    }
+    if (ev.ctrlKey || ev.metaKey) {
+      ts().applyOptions({ rightBarStaysOnScroll: false });
+      setTimeout(() => ts().applyOptions({ rightBarStaysOnScroll: true }), 0);
+    }
+  }, { capture: true, passive: false });
+
+  // The way back to the present when the newest bar has gone off the right.
+  const live = $("#btn-realtime");
+  ts().subscribeVisibleLogicalRangeChange((r) => {
+    const n = state.candles.length;
+    live.hidden = !r || !n || state.replay !== null || r.to >= n - 1;
+    if (live.hidden) return;
+    // Just inside the corner the axes make, where TradingView puts it.
+    live.style.right = `${scale().width() + 10}px`;
+    live.style.bottom = `${(ts().height ? ts().height() : AXIS_BAND) + 10}px`;
+  });
+  live.addEventListener("click", () => scrollToNow());
+
+  $("#btn-auto").addEventListener("click", () => {
+    scale().applyOptions({ autoScale: !scale().options().autoScale });
+    syncAutoButton();
+  });
+  syncAutoButton();
+}
+
+function syncAutoButton() {
+  const on = !!state.chart?.priceScale("right").options().autoScale;
+  $("#btn-auto")?.classList.toggle("on", on);
+}
+
+// scrollToNow glides to the newest bar. Not the library's scrollToRealTime:
+// its animation stops a bar short of the edge on this version.
+function scrollToNow() {
+  const ts = state.chart.timeScale();
+  const from = ts.scrollPosition(), to = DEFAULT_RIGHT_OFFSET;
+  const t0 = performance.now(), ms = 260;
+  const step = (now) => {
+    const k = Math.min(1, (now - t0) / ms);
+    const e = 1 - Math.pow(1 - k, 3);
+    ts.scrollToPosition(from + (to - from) * e, false);
+    if (k < 1) requestAnimationFrame(step);
+  };
+  requestAnimationFrame(step);
+}
+
+// nudge moves the view by whole bars: positive is towards the present.
+function nudge(bars) {
+  const ts = state.chart.timeScale();
+  ts.scrollToPosition(ts.scrollPosition() + bars, false);
+}
+
+// zoomBy changes the bar width around the right edge, as the wheel does.
+function zoomBy(factor) {
+  const ts = state.chart.timeScale();
+  const next = Math.min(140, Math.max(0.4, ts.options().barSpacing * factor));
+  ts.applyOptions({ barSpacing: next });
+  state.layer?.redraw();
+}
+
+// resetChart is Alt+R: auto scale, the default width, the present.
+function resetChart() {
+  state.chart.timeScale().applyOptions({ barSpacing: DEFAULT_BAR_SPACING });
+  resetView();
+  syncAutoButton();
+}
+
 /* ── data ───────────────────────────────────────────────────────────── */
 
 // Loading a symbol is three round trips and a full re-render, and clicking down
@@ -566,6 +705,7 @@ const VISIBLE_BARS = 160;
 // symbol switch landing on the price.
 function resetView() {
   state.chart.priceScale("right").applyOptions({ autoScale: true });
+  syncAutoButton();
   const ts = state.chart.timeScale();
   const n = state.candles.length;
   if (n > VISIBLE_BARS) ts.setVisibleLogicalRange({ from: n - VISIBLE_BARS, to: n + 6 });
@@ -595,6 +735,7 @@ function viewAnchor() {
 // the oldest bar there is instead.
 function placeAnchor(anchor, force = false) {
   state.chart.priceScale("right").applyOptions({ autoScale: true });
+  syncAutoButton();
   const ts = state.chart.timeScale();
   const n = state.candles.length;
   if (!n) return true;
@@ -2162,6 +2303,7 @@ function bindToolbar() {
     recomputeIndicators();
     // Heikin Ashi and a line series cover different ranges than candles do.
     state.chart.priceScale("right").applyOptions({ autoScale: true });
+    syncAutoButton();
     localStorage.setItem("chart-type", state.type);
   });
   const savedType = localStorage.getItem("chart-type");
@@ -2457,6 +2599,27 @@ function bindKeys() {
     if (state.replay !== null && (ev.key === "ArrowRight" || ev.key === "ArrowLeft")) {
       ev.preventDefault();
       stepReplay(ev.key === "ArrowRight" ? 1 : -1);
+      return;
+    }
+    // TradingView's keys for moving through the chart: ←/→ a bar, with Ctrl/⌘
+    // a stretch of the screen; Ctrl/⌘ + ↑/↓ zoom; Alt+R (by code: on a Mac
+    // keyboard Option+R types "®") resets.
+    const ctrl = ev.metaKey || ev.ctrlKey;
+    if ((ev.key === "ArrowLeft" || ev.key === "ArrowRight") && !ev.altKey) {
+      ev.preventDefault();
+      const r = state.chart.timeScale().getVisibleLogicalRange();
+      const far = r ? Math.max(10, Math.round((r.to - r.from) / 5)) : 10;
+      nudge((ev.key === "ArrowRight" ? 1 : -1) * (ctrl ? far : 1));
+      return;
+    }
+    if (ctrl && (ev.key === "ArrowUp" || ev.key === "ArrowDown")) {
+      ev.preventDefault();
+      zoomBy(ev.key === "ArrowUp" ? 1.25 : 0.8);
+      return;
+    }
+    if (ev.altKey && !ctrl && ev.code === "KeyR") {
+      ev.preventDefault();
+      resetChart();
       return;
     }
     // Backspace stays: on a Mac keyboard it *is* the delete key. What makes a

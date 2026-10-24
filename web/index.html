@@ -168,6 +168,9 @@
             <div id="ind-legend" class="ind-legend"></div>
           </div>
           <div id="draw-hint" class="draw-hint" hidden></div>
+          <!-- TradingView's way back to the present, shown once the newest bar
+               has scrolled off the right. -->
+          <button type="button" id="btn-realtime" class="realtime-btn" title="En yeni bara git" aria-label="En yeni bara git" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 7l5 5-5 5M13 7l5 5-5 5"/></svg></button>
           <div id="snap-banner" class="snap-banner" hidden></div>
         </div>
         </div>
@@ -186,6 +189,7 @@
         <select id="tz-select" class="status-select" title="Saat dilimi" aria-label="Saat dilimi"></select>
         <span class="tb-sep"></span>
         <button class="status-btn" id="btn-log" title="Logaritmik ölçek">log</button>
+        <button class="status-btn" id="btn-auto" title="Otomatik ölçek: fiyatı ekrana sığdırır. Grafiği yukarı-aşağı sürükleyince kapanır.">auto</button>
       </div>
     </div>
   </div>
