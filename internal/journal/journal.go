@@ -165,28 +165,29 @@ func (t *Trade) Closed() bool {
 
 /* ── sessions ───────────────────────────────────────────────────────────── */
 
-// Session is an ICT killzone. The windows are hours on the New York clock, as
-// ICT defines them, and match the shading the chart paints (web/sessions.js),
-// so a trade's tag and the band it was taken in cannot disagree.
+// Session is an ICT killzone. The windows are minutes of the day on the New
+// York clock, as ICT defines them, and match the boxes the chart draws
+// (web/sessions.js), so a trade's tag and the box it was taken in cannot
+// disagree. They are the TFO "ICT Killzones" windows the trader reads on
+// TradingView; minutes, because New York's morning killzone opens at 09:30.
 //
 // They used to be fixed UTC hours, which is right only while New York is on
 // standard time: from March to November every band sat an hour late, and so
-// did every trade's session tag. The hours below are those same windows read
-// on the New York clock, so winter behaviour is unchanged.
+// did every trade's session tag.
 //
-// To < From means the window crosses New York midnight.
+// To <= From means the window crosses New York midnight.
 type Session struct {
 	Name string `json:"name"`
-	From int    `json:"from"`
+	From int    `json:"from"` // minutes after New York midnight
 	To   int    `json:"to"`
 }
 
-// contains reports whether hour h (New York) falls in the window.
-func (s Session) contains(h int) bool {
-	if s.From <= s.To {
-		return h >= s.From && h < s.To
+// contains reports whether minute m of the New York day falls in the window.
+func (s Session) contains(m int) bool {
+	if s.From < s.To {
+		return m >= s.From && m < s.To
 	}
-	return h >= s.From || h < s.To
+	return m >= s.From || m < s.To
 }
 
 // newYork anchors the killzones. The zone database is embedded (time/tzdata)
@@ -202,10 +203,11 @@ var newYork = func() *time.Location {
 // Sessions lists the killzones in the order the trading day meets them.
 func Sessions() []Session {
 	return []Session{
-		{"Asya", 19, 1},
-		{"Londra", 2, 5},
-		{"NY AM", 7, 10},
-		{"Londra kapanış", 10, 12},
+		{"Asya", 20 * 60, 0},
+		{"Londra", 2 * 60, 5 * 60},
+		{"NY AM", 9*60 + 30, 11 * 60},
+		{"NY öğle", 12 * 60, 13 * 60},
+		{"NY PM", 13*60 + 30, 16 * 60},
 	}
 }
 
@@ -214,9 +216,10 @@ func SessionAt(t time.Time) string {
 	if t.IsZero() {
 		return ""
 	}
-	h := t.In(newYork).Hour()
+	ny := t.In(newYork)
+	m := ny.Hour()*60 + ny.Minute()
 	for _, s := range Sessions() {
-		if s.contains(h) {
+		if s.contains(m) {
 			return s.Name
 		}
 	}

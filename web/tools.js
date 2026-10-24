@@ -84,7 +84,7 @@ function poly(ctx, pts, style, { close = false, fill = 0 } = {}) {
 function label(ctx, x, y, text, style, env, align = "left") {
   if (!text) return;
   const size = style.fontSize || 11;
-  ctx.font = `${size}px ui-monospace, SF Mono, Menlo, monospace`;
+  ctx.font = `${size}px -apple-system, BlinkMacSystemFont, "Trebuchet MS", Roboto, sans-serif`;
   ctx.textBaseline = "middle";
   const pad = 4;
   const w = ctx.measureText(text).width + pad * 2;
@@ -109,7 +109,7 @@ function label(ctx, x, y, text, style, env, align = "left") {
 function tag(ctx, x, y, text, style, env, align = "left") {
   if (!text) return;
   const size = 9;
-  ctx.font = `${size}px ui-monospace, SF Mono, Menlo, monospace`;
+  ctx.font = `${size}px -apple-system, BlinkMacSystemFont, "Trebuchet MS", Roboto, sans-serif`;
   ctx.textBaseline = "middle";
   const spaced = "letterSpacing" in ctx;
   if (spaced) ctx.letterSpacing = "0.06em";
@@ -193,7 +193,7 @@ const zoneTagY = (y0, y1) => (y1 - y0 >= 20 ? y0 + 8 : y0 - 7);
 // read a level, so that is where it is written.
 function levelChip(ctx, y, text, style, env, faded) {
   const size = 9;
-  ctx.font = `${size}px ui-monospace, SF Mono, Menlo, monospace`;
+  ctx.font = `${size}px -apple-system, BlinkMacSystemFont, "Trebuchet MS", Roboto, sans-serif`;
   ctx.textBaseline = "middle";
   const w = ctx.measureText(text).width;
   const padX = 5, h = size + 7;

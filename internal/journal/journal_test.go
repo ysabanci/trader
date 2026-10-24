@@ -96,22 +96,22 @@ func TestValidateRejectsIncompleteExits(t *testing.T) {
 // both sides of daylight saving. Fixed UTC hours are right only in winter; the
 // summer cases are the ones that used to come out an hour late.
 func TestSessionFollowsNewYorkClock(t *testing.T) {
-	winter := func(h int) time.Time { return time.Date(2026, 1, 14, h, 0, 0, 0, time.UTC) } // EST, UTC-5
-	summer := func(h int) time.Time { return time.Date(2026, 7, 15, h, 0, 0, 0, time.UTC) } // EDT, UTC-4
+	winter := func(h, m int) time.Time { return time.Date(2026, 1, 14, h, m, 0, 0, time.UTC) } // EST, UTC-5
+	summer := func(h, m int) time.Time { return time.Date(2026, 7, 15, h, m, 0, 0, time.UTC) } // EDT, UTC-4
 	for _, tc := range []struct {
 		at   time.Time
 		want string
 	}{
-		// Winter: identical to the old UTC table.
-		{winter(0), "Asya"}, {winter(5), "Asya"}, {winter(6), "seans dışı"},
-		{winter(7), "Londra"}, {winter(9), "Londra"}, {winter(10), "seans dışı"},
-		{winter(12), "NY AM"}, {winter(14), "NY AM"},
-		{winter(15), "Londra kapanış"}, {winter(16), "Londra kapanış"}, {winter(17), "seans dışı"},
+		// Winter: New York is UTC-5.
+		{winter(1, 0), "Asya"}, {winter(4, 59), "Asya"}, {winter(5, 0), "seans dışı"},
+		{winter(7, 0), "Londra"}, {winter(9, 59), "Londra"}, {winter(10, 0), "seans dışı"},
+		{winter(14, 29), "seans dışı"}, {winter(14, 30), "NY AM"}, {winter(15, 59), "NY AM"},
+		{winter(16, 0), "seans dışı"}, {winter(17, 0), "NY öğle"}, {winter(18, 0), "seans dışı"},
+		{winter(18, 30), "NY PM"}, {winter(20, 59), "NY PM"}, {winter(21, 0), "seans dışı"},
 		// Summer: every window one UTC hour earlier.
-		{summer(23), "Asya"}, {summer(4), "Asya"}, {summer(5), "seans dışı"},
-		{summer(6), "Londra"}, {summer(8), "Londra"}, {summer(9), "seans dışı"},
-		{summer(11), "NY AM"}, {summer(13), "NY AM"},
-		{summer(14), "Londra kapanış"}, {summer(15), "Londra kapanış"}, {summer(16), "seans dışı"},
+		{summer(0, 0), "Asya"}, {summer(3, 59), "Asya"}, {summer(4, 0), "seans dışı"},
+		{summer(6, 0), "Londra"}, {summer(13, 30), "NY AM"}, {summer(16, 0), "NY öğle"},
+		{summer(17, 30), "NY PM"}, {summer(20, 0), "seans dışı"},
 	} {
 		if got := SessionAt(tc.at); got != tc.want {
 			t.Errorf("%s -> %q, beklenen %q", tc.at.Format(time.RFC3339), got, tc.want)
@@ -210,7 +210,7 @@ func TestSummariseGroupsBySetupAndSession(t *testing.T) {
 	fvg.Setup = "FVG"
 	ob := mk("long", 100, 90, 90)
 	ob.Setup = "Order block"
-	ob.EntryTime = ts(1, 13) // NY AM
+	ob.EntryTime = ts(1, 14) // 10:00 New York: NY AM
 	ob.Enrich()
 
 	sum := Summarise([]Trade{fvg, ob})

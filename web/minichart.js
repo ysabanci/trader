@@ -337,7 +337,9 @@ export class MiniChart {
     this.hovering = !!bar;
     if (!bar) bar = this.candles[this.candles.length - 1];
     if (!bar) { this.legendMain.replaceChildren(); return; }
-    const f = (v) => (Number.isFinite(v) ? v.toFixed(this.digits) : "—");
+    const f = (v) => (Number.isFinite(v)
+      ? v.toLocaleString("en-US", { minimumFractionDigits: this.digits, maximumFractionDigits: this.digits })
+      : "—");
     const cls = bar.close >= bar.open ? "pos" : "neg";
     this.legendMain.replaceChildren(el("div", { class: `row ${cls}` }, [
       el("span", { text: `A ${f(bar.open)}` }),

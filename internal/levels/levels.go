@@ -79,27 +79,28 @@ type Level struct {
 	Swept *time.Time `json:"swept,omitempty"`
 }
 
-// Session is the window of a trading session in whole hours on the clock of
-// Options.Location. UntilHour at or before FromHour means the window crosses
-// midnight: it opens on the evening before the day it belongs to.
+// Session is the window of a trading session in minutes after midnight on the
+// clock of Options.Location. UntilMin at or before FromMin means the window
+// crosses midnight: it opens on the evening before the day it belongs to.
 type Session struct {
-	Name      string
-	FromHour  int
-	UntilHour int
+	Name     string
+	FromMin  int
+	UntilMin int
 }
 
 // crossesMidnight reports whether the window opens on the previous evening.
-func (s Session) crossesMidnight() bool { return s.UntilHour <= s.FromHour }
+func (s Session) crossesMidnight() bool { return s.UntilMin <= s.FromMin }
 
-// AsiaSession is the Asian range as internal/journal defines it: 19:00–01:00
-// New York, the band the chart shades. It is read from there rather than
+// AsiaSession is the Asian range as internal/journal defines it: 20:00 to
+// midnight New York, the evening before the day it belongs to — the box the
+// chart draws. It is read from there rather than
 // restated, so a level and the band it was measured in cannot disagree. They
 // once did: the band moved to the New York clock and this stayed at 00–06
 // UTC, an hour off all summer.
 var AsiaSession = func() Session {
 	for _, s := range journal.Sessions() {
 		if s.Name == "Asya" {
-			return Session{Name: s.Name, FromHour: s.From, UntilHour: s.To}
+			return Session{Name: s.Name, FromMin: s.From, UntilMin: s.To}
 		}
 	}
 	panic("levels: journal.Sessions() Asya seansını içermiyor")
@@ -144,7 +145,7 @@ func Find(cs []market.Candle, opts Options) ([]Level, error) {
 		loc = newYork
 	}
 	sess := opts.Session
-	if sess.UntilHour == 0 && sess.FromHour == 0 {
+	if sess.UntilMin == 0 && sess.FromMin == 0 {
 		sess = AsiaSession
 	}
 	now := opts.Now
@@ -382,8 +383,8 @@ func sessionBars(cs []market.Candle, midnight time.Time, s Session, loc *time.Lo
 	if s.crossesMidnight() {
 		fromDay--
 	}
-	start := time.Date(y, m, fromDay, s.FromHour, 0, 0, 0, loc)
-	end := time.Date(y, m, d, s.UntilHour, 0, 0, 0, loc)
+	start := time.Date(y, m, fromDay, 0, s.FromMin, 0, 0, loc)
+	end := time.Date(y, m, d, 0, s.UntilMin, 0, 0, loc)
 	var in []market.Candle
 	for _, c := range cs {
 		if !c.Time.Before(start) && c.Time.Before(end) {

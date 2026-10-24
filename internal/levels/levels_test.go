@@ -109,21 +109,21 @@ func TestPreviousDaySkipsDaysThatDidNotTrade(t *testing.T) {
 func TestAsianRangeWaitsForTheSessionToClose(t *testing.T) {
 	cs := bars(at(2026, time.August, 18, 19), 10, func(int) float64 { return 100 })
 
-	mid := find(t, cs, at(2026, time.August, 19, 0)) // session still running
+	mid := find(t, cs, at(2026, time.August, 18, 23)) // session still running
 	if _, ok := mid[AsiaHigh]; ok {
 		t.Fatal("Asya seansı kapanmadan seviye yayınlandı")
 	}
-	after := find(t, cs, at(2026, time.August, 19, 3))
+	after := find(t, cs, at(2026, time.August, 19, 1))
 	if _, ok := after[AsiaHigh]; !ok {
 		t.Fatal("seans kapandıktan sonra Asya seviyesi gelmedi")
 	}
 }
 
 func TestAsianRangeCoversOnlyItsOwnHours(t *testing.T) {
-	// Spikes at 18:00 and at 01:00 New York sit just outside the 19:00–01:00
+	// Spikes at 19:00 and at midnight New York sit just outside the 20:00–00:00
 	// window and must not widen it.
-	cs := bars(at(2026, time.August, 18, 18), 12, func(i int) float64 {
-		if i == 0 || i == 7 {
+	cs := bars(at(2026, time.August, 18, 19), 12, func(i int) float64 {
+		if i == 0 || i == 5 {
 			return 500
 		}
 		return 100
@@ -336,54 +336,54 @@ func spikes(at map[time.Time]float64) func(time.Time) float64 {
 	}
 }
 
-// TestAsianRangeFollowsNewYorkInSummer: under EDT the 19:00–01:00 New York
-// window is 23:00–05:00 UTC. The old fixed 00:00–06:00 UTC window missed the
-// first hour of the session and took in an hour of London's.
+// TestAsianRangeFollowsNewYorkInSummer: under EDT the 20:00–00:00 New York
+// window is 00:00–04:00 UTC. A fixed UTC window is right in one season only.
 func TestAsianRangeFollowsNewYorkInSummer(t *testing.T) {
 	cs := bars15(utcAt(2026, time.August, 18, 20, 0), 48, spikes(map[time.Time]float64{
-		utcAt(2026, time.August, 18, 23, 30): 300, // inside: 19:30 New York
-		utcAt(2026, time.August, 19, 5, 30):  900, // outside: 01:30 New York
-		utcAt(2026, time.August, 19, 4, 45):  50,  // inside, the low
+		utcAt(2026, time.August, 18, 23, 45): 800, // outside: 19:45 New York
+		utcAt(2026, time.August, 19, 0, 30):  300, // inside: 20:30 New York
+		utcAt(2026, time.August, 19, 3, 45):  50,  // inside, the low
+		utcAt(2026, time.August, 19, 4, 0):   900, // outside: midnight New York
 	}))
 	got := find(t, cs, utcAt(2026, time.August, 19, 7, 0))
 
 	hi, lo := got[AsiaHigh], got[AsiaLow]
 	if hi.Price != 301 {
-		t.Errorf("Asya tepesi %v, 301 olmalıydı (23:30 UTC dahil, 05:30 UTC hariç)", hi.Price)
+		t.Errorf("Asya tepesi %v, 301 olmalıydı (00:30 UTC dahil, 23:45 ve 04:00 UTC hariç)", hi.Price)
 	}
 	if lo.Price != 49 {
 		t.Errorf("Asya dibi %v, 49 olmalıydı", lo.Price)
 	}
-	if want := utcAt(2026, time.August, 19, 5, 0); !hi.From.Equal(want) {
+	if want := utcAt(2026, time.August, 19, 4, 0); !hi.From.Equal(want) {
 		t.Errorf("Asya seviyesi %v'de bilinir oldu, %v olmalıydı", hi.From, want)
 	}
-	if want := utcAt(2026, time.August, 18, 23, 0); !hi.WindowStart.Equal(want) {
+	if want := utcAt(2026, time.August, 19, 0, 0); !hi.WindowStart.Equal(want) {
 		t.Errorf("pencere %v'de başladı, %v olmalıydı", hi.WindowStart, want)
 	}
-	// Not before the session closes at 01:00 New York.
-	if _, ok := find(t, cs, utcAt(2026, time.August, 19, 4, 59))[AsiaHigh]; ok {
+	// Not before the session closes at midnight New York.
+	if _, ok := find(t, cs, utcAt(2026, time.August, 19, 3, 59))[AsiaHigh]; ok {
 		t.Error("Asya seviyesi seans kapanmadan yayınlandı")
 	}
 }
 
-// TestAsianRangeFollowsNewYorkInWinter: under EST the same window is 00:00–
-// 06:00 UTC, which is where the old fixed hours happened to be right.
+// TestAsianRangeFollowsNewYorkInWinter: under EST the same window is 01:00–
+// 05:00 UTC.
 func TestAsianRangeFollowsNewYorkInWinter(t *testing.T) {
 	cs := bars15(utcAt(2026, time.January, 13, 20, 0), 48, spikes(map[time.Time]float64{
-		utcAt(2026, time.January, 13, 23, 45): 900, // outside: 18:45 New York
-		utcAt(2026, time.January, 14, 0, 15):  300, // inside
-		utcAt(2026, time.January, 14, 5, 45):  250, // inside: 00:45 New York
-		utcAt(2026, time.January, 14, 6, 0):   800, // outside: 01:00 New York
+		utcAt(2026, time.January, 14, 0, 45): 900, // outside: 19:45 New York
+		utcAt(2026, time.January, 14, 1, 15): 300, // inside
+		utcAt(2026, time.January, 14, 4, 45): 250, // inside: 23:45 New York
+		utcAt(2026, time.January, 14, 5, 0):  800, // outside: midnight New York
 	}))
 	got := find(t, cs, utcAt(2026, time.January, 14, 8, 0))
 	hi := got[AsiaHigh]
 	if hi.Price != 301 {
 		t.Errorf("kış Asya tepesi %v, 301 olmalıydı", hi.Price)
 	}
-	if want := utcAt(2026, time.January, 14, 6, 0); !hi.From.Equal(want) {
+	if want := utcAt(2026, time.January, 14, 5, 0); !hi.From.Equal(want) {
 		t.Errorf("kış Asya seviyesi %v'de bilinir oldu, %v olmalıydı", hi.From, want)
 	}
-	if want := utcAt(2026, time.January, 14, 0, 0); !hi.WindowStart.Equal(want) {
+	if want := utcAt(2026, time.January, 14, 1, 0); !hi.WindowStart.Equal(want) {
 		t.Errorf("kış penceresi %v'de başladı, %v olmalıydı", hi.WindowStart, want)
 	}
 }
@@ -462,8 +462,8 @@ func TestAsiaSessionIsTheJournalOne(t *testing.T) {
 		if s.Name != "Asya" {
 			continue
 		}
-		if AsiaSession.FromHour != s.From || AsiaSession.UntilHour != s.To {
-			t.Fatalf("Asya penceresi %d–%d, journal'da %d–%d", AsiaSession.FromHour, AsiaSession.UntilHour, s.From, s.To)
+		if AsiaSession.FromMin != s.From || AsiaSession.UntilMin != s.To {
+			t.Fatalf("Asya penceresi %d–%d, journal'da %d–%d", AsiaSession.FromMin, AsiaSession.UntilMin, s.From, s.To)
 		}
 		return
 	}

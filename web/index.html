@@ -14,7 +14,7 @@
   <!-- Direction B's toggle lives here, not in the chart toolbar: the summoned
        panel covers the toolbar, so a button placed there is unreachable exactly
        when it is needed. -->
-  <button class="ghost" id="btn-watch" title="İzleme listesi (W)" aria-pressed="false">☰</button>
+  <button class="ghost icon-btn" id="btn-watch" title="İzleme listesi (W)" aria-label="İzleme listesi" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M9 6h11M9 12h11M9 18h11M4.5 6h.01M4.5 12h.01M4.5 18h.01"/></svg></button>
   <nav class="tabs" role="tablist">
     <button class="tab" role="tab" data-view="news" aria-selected="false">Haberler</button>
     <button class="tab" role="tab" data-view="chart" aria-selected="true">Canlı Chart</button>
@@ -28,14 +28,14 @@
     <!-- The next release that matters, counted down; red inside the window a
          prop firm forbids opening trades in. Opens the week's calendar. -->
     <!-- How far the live prop account is from its nearest loss floor. -->
-    <button type="button" class="guard-pill idle" id="guard-pill" aria-haspopup="dialog"><span class="gp-icon">🛡</span><span class="gp-label">Prop</span></button>
+    <button type="button" class="guard-pill idle" id="guard-pill" aria-haspopup="dialog"><svg class="gp-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"><path d="M12 3l7 3v5.5c0 4.4-3 8-7 9.5-4-1.5-7-5.1-7-9.5V6z"/></svg><span class="gp-label">Prop</span></button>
     <button type="button" class="cal-pill idle" id="cal-pill" aria-haspopup="dialog"><span class="cp-dot"></span><span class="cp-label">Takvim</span></button>
     <span class="conn" id="conn-state" title="Canlı bağlantı durumu"><i class="dot"></i><span id="conn-text">bağlanıyor…</span></span>
     <span class="clock" id="utc-clock" title="UTC saat">--:--:--</span>
     <button id="help-btn" class="ghost help-btn" title="Kılavuz (?)" aria-label="Kılavuz">?</button>
-    <button id="theme-toggle" class="ghost" title="Tema değiştir" aria-label="Tema değiştir">◐</button>
+    <button id="theme-toggle" class="ghost icon-btn" title="Tema değiştir" aria-label="Tema değiştir"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="12" cy="12" r="8"/><path d="M12 4a8 8 0 010 16z" fill="currentColor"/></svg></button>
     <div class="account">
-      <button id="account-btn" class="ghost" title="Hesap" aria-label="Hesap" aria-haspopup="menu" aria-expanded="false">👤</button>
+      <button id="account-btn" class="ghost" title="Hesap" aria-label="Hesap" aria-haspopup="menu" aria-expanded="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><circle cx="12" cy="8.5" r="3.5"/><path d="M5 20c.8-3.6 3.6-5.5 7-5.5s6.2 1.9 7 5.5"/></svg></button>
       <div id="account-menu" class="account-menu panel" role="menu" hidden>
         <div class="who muted" id="account-email"></div>
         <button type="button" role="menuitem" id="profile-btn">Profil</button>
@@ -127,11 +127,14 @@
           <span class="stale-flag" id="chart-stale" hidden></span>
           <span class="stale-flag" id="chart-flat" title="Görünen barların çoğu sağlayıcıdan gövdesiz/fitilsiz (O=H=L=C) geldi — bu periyotta gerçek fiyat hareketi kaybolmuş olabilir" hidden></span>
         </div>
+        <span class="tb-sep"></span>
         <div class="tf-group" id="tf-group" role="group" aria-label="Periyot"></div>
-        <select id="tz-select" title="Saat dilimi" aria-label="Saat dilimi"></select>
-        <div class="spacer"></div>
-        <div class="tool-group">
-          <select id="chart-type" title="Grafik tipi">
+        <span class="tb-sep"></span>
+        <!-- TradingView's toolbar: line icons, a word beside the ones used most,
+             a hairline between groups. -->
+        <label class="tb-type" title="Grafik tipi">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><path d="M7 3v3M7 16v5M17 3v6M17 17v4M5 6h4v10H5zM15 9h4v8h-4z"/></svg>
+          <select id="chart-type" title="Grafik tipi" aria-label="Grafik tipi">
             <option value="candles">Mum</option>
             <option value="hollow">İçi boş mum</option>
             <option value="heikin">Heikin Ashi</option>
@@ -140,18 +143,16 @@
             <option value="area">Alan</option>
             <option value="baseline">Taban çizgisi</option>
           </select>
-          <button class="ghost" id="btn-layout" title="Çoklu grafik düzeni" aria-label="Çoklu grafik düzeni"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="3.5" y="4.5" width="17" height="15" rx="1.5"/><path d="M12 4.5v15M12 12h8.5"/></svg></button>
-          <button class="ghost" id="btn-indicators" data-ind-toggle title="Gösterge ekle · ⌥H: hepsini gizle/göster">ƒx</button>
-          <button class="ghost" id="btn-killzone" title="ICT Killzone bantları">KZ</button>
-          <button class="ghost bell-btn" id="btn-alerts" title="Alarmlar · ⌥A: imleçteki fiyata alarm" aria-label="Alarmlar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M6 10a6 6 0 0112 0c0 5 2 6 2 6H4s2-1 2-6M10 20a2 2 0 004 0"/></svg></button>
-          <button class="ghost" id="btn-magnet" title="Mıknatıs: çizimi OHLC'ye yapıştır">🧲</button>
-          <button class="ghost" id="btn-hide-draw" title="Çizimleri gizle / göster">👁</button>
-          <button class="ghost" id="btn-lock-draw" title="Çizimleri kilitle (kazara taşımayı engeller)">🔒</button>
-          <button class="ghost" id="btn-log" title="Logaritmik ölçek">log</button>
-          <button class="ghost" id="btn-replay" title="Geri oynatma">▶︎</button>
-          <button class="ghost" id="btn-journal" title="Bu bardan işlem kaydet (J)">✎</button>
-          <button class="ghost" id="btn-screenshot" title="Chart'ı kaydet (screenshot)">⤓</button>
-        </div>
+        </label>
+        <button class="tb" id="btn-indicators" data-ind-toggle title="Gösterge ekle · ⌥H: hepsini gizle/göster"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19h16M5 15l4-5 4 3 6-8"/><path d="M16 5h3v3"/></svg><span>Göstergeler</span></button>
+        <button class="tb" id="btn-layout" title="Çoklu grafik düzeni" aria-label="Çoklu grafik düzeni"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="3.5" y="4.5" width="17" height="15" rx="1.5"/><path d="M12 4.5v15M12 12h8.5"/></svg></button>
+        <span class="tb-sep"></span>
+        <button class="tb bell-btn" id="btn-alerts" title="Alarmlar · ⌥A: imleçteki fiyata alarm" aria-label="Alarmlar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M6 10a6 6 0 0112 0c0 5 2 6 2 6H4s2-1 2-6M10 20a2 2 0 004 0"/></svg><span>Alarm</span></button>
+        <button class="tb" id="btn-replay" title="Geri oynatma"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"><path d="M11 6.5L4.5 12l6.5 5.5zM19.5 6.5L13 12l6.5 5.5z"/></svg><span>Geri oynat</span></button>
+        <button class="tb" id="btn-killzone" title="ICT seans kutuları (Asya, Londra, NY AM, NY öğle, NY PM)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="3.5" y="6" width="7" height="8" rx="1"/><rect x="13.5" y="10" width="7" height="8" rx="1"/></svg><span>Seanslar</span></button>
+        <div class="spacer"></div>
+        <button class="tb" id="btn-screenshot" title="Grafiği kaydet (ekran görüntüsü)" aria-label="Grafiği kaydet"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"><path d="M4 8.5h3.2L9 6h6l1.8 2.5H20V18H4z"/><circle cx="12" cy="13" r="3.2"/></svg></button>
+        <button class="tb tb-trade" id="btn-journal" title="Bu bardan işlem kaydet (J)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h4L19 9l-4-4L4 16zM13.5 6.5l4 4"/></svg><span>İşlem</span></button>
       </div>
 
       <div class="chart-body">
@@ -166,18 +167,25 @@
             <div id="legend-main"></div>
             <div id="ind-legend" class="ind-legend"></div>
           </div>
-          <div id="bar-timer" class="bar-timer" title="Bar kapanışına kalan"></div>
           <div id="draw-hint" class="draw-hint" hidden></div>
           <div id="snap-banner" class="snap-banner" hidden></div>
         </div>
         </div>
       </div>
 
+      <!-- The bottom bar, as on TradingView: ranges on the left, the clock and
+           the scale on the right. -->
       <div class="chart-status">
+        <div class="range-group" id="range-group" role="group" aria-label="Tarih aralığı"></div>
         <span id="chart-hover" class="hover-readout"></span>
         <span class="spacer"></span>
         <span id="draw-count" class="muted"></span>
-        <button class="ghost small" id="btn-clear-draw" title="Bu grafikteki tüm çizimleri sil">Çizimleri temizle</button>
+        <button class="status-btn" id="btn-clear-draw" title="Bu grafikteki tüm çizimleri sil">Çizimleri temizle</button>
+        <span class="tb-sep"></span>
+        <span class="chart-clock" id="chart-clock" title="Grafiğin saat dilimindeki saat"></span>
+        <select id="tz-select" class="status-select" title="Saat dilimi" aria-label="Saat dilimi"></select>
+        <span class="tb-sep"></span>
+        <button class="status-btn" id="btn-log" title="Logaritmik ölçek">log</button>
       </div>
     </div>
   </div>
