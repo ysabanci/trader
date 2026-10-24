@@ -3,7 +3,7 @@
 //
 //   deno run --allow-read web/tests/ict_test.js
 
-import { readPrefs, shapes, counts, DEFAULTS } from "../ict.js";
+import { readPrefs, shapes, counts, shortName, DEFAULTS } from "../ict.js";
 
 let failures = 0;
 function check(name, got, want) {
@@ -31,6 +31,13 @@ const reading = {
     { kind: "mss", dir: "down", price: 95, from: 40, at: 60, strong: false },
   ],
   trend: "down",
+  crtFrame: "4h",
+  crt: [
+    { dir: "down", frame: "4h", start: 0, mid: 14400, end: 28800, high: 110, low: 100, sweep: 112, target: 100, state: "open" },
+    { dir: "up", frame: "4h", start: 28800, mid: 43200, end: 57600, high: 120, low: 105, sweep: 104, target: 120, state: "hit", at: 60000 },
+  ],
+  smtWith: "binance:ETHUSDT",
+  smt: [{ dir: "down", with: "binance:ETHUSDT", from: 10, to: 20, priceFrom: 110, priceTo: 112, otherFrom: 50, otherTo: 49, known: 26 }],
 };
 
 check("kayıt yoksa varsayılanlar", readPrefs(null), DEFAULTS);
@@ -51,8 +58,17 @@ check("geçmiş açık: alınmış likidite alındığı bara kadar", s.lines.ma
 s = shapes(reading, readPrefs({ show: { fvg: false, ifvg: false, liq: false, sweep: false, structure: false } }));
 check("hepsi kapalı: hiçbir şey", [s.boxes.length, s.lines.length, s.marks.length, s.breaks.length], [0, 0, 0, 0]);
 
-check("çip sayıları: açık FVG, süren IFVG, alınmamış havuz, süpürme, kırılım", counts(reading), { fvg: 1, ifvg: 1, liq: 2, sweep: 1, structure: 2 });
-check("okuma yoksa sıfır", counts(null), { fvg: 0, ifvg: 0, liq: 0, sweep: 0, structure: 0 });
+check("çip sayıları", counts(reading), { fvg: 1, ifvg: 1, liq: 2, sweep: 1, structure: 2, crt: 1, smt: 1 });
+check("okuma yoksa sıfır", counts(null), { fvg: 0, ifvg: 0, liq: 0, sweep: 0, structure: 0, crt: 0, smt: 0 });
+
+s = shapes(reading, readPrefs(null));
+check("CRT: yalnız açık olan, adıyla", s.ranges.map((r) => r.label), ["CRT 4h"]);
+check("SMT: eşin kısa adıyla", s.smts.map((d) => d.label), ["SMT · ETH"]);
+check("geçmiş açık: sonuçlanan CRT işaretiyle", shapes(reading, readPrefs({ history: true })).ranges.map((r) => r.label), ["CRT 4h", "CRT 4h ✓"]);
+check("kısa adlar", ["yahoo:GBPUSD=X", "yahoo:SI=F", "yahoo:^NDX", "yahoo:DX-Y.NYB"].map(shortName), ["GBPUSD", "SI", "NDX", "DX-Y"]);
+const pf = readPrefs({ crtFrame: "1d", smtWith: "yahoo:DX-Y.NYB", smtInverse: true });
+check("CRT/SMT ayarları okunur", [pf.crtFrame, pf.smtWith, pf.smtInverse], ["1d", "yahoo:DX-Y.NYB", true]);
+check("geçersiz CRT periyodu ve eş yok sayılır", [readPrefs({ crtFrame: "3h", smtWith: "a b;c" }).crtFrame, readPrefs({ smtWith: "a b;c" }).smtWith], ["auto", ""]);
 
 if (failures) { console.log(`\n${failures} kontrol başarısız`); Deno.exit(1); }
 console.log("\nhepsi geçti");

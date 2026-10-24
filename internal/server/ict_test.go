@@ -47,6 +47,31 @@ func TestICTReadsClosedBarsOnly(t *testing.T) {
 	}
 }
 
+func TestICTCRTAndSMTSettings(t *testing.T) {
+	h := klServer(t)
+	get := func(q string) map[string]any {
+		w, body := do(t, h, "GET", "/api/ict?symbol=BTCUSDT&"+q, "")
+		wantStatus(t, w, http.StatusOK)
+		return body
+	}
+	b := get("interval=15m")
+	if b["crtFrame"] != "4h" || b["smtWith"] != "binance:ETHUSDT" || b["smtInverse"] != false {
+		t.Errorf("15m reads 4h ranges and pairs BTC with ETH: %v %v %v", b["crtFrame"], b["smtWith"], b["smtInverse"])
+	}
+	if _, ok := b["crt"].([]any); !ok {
+		t.Errorf("crt must be a list: %v", b["crt"])
+	}
+	if b = get("interval=15m&crt=off&smt=off"); b["crtFrame"] != "" || b["smtWith"] != "" {
+		t.Errorf("both can be turned off: %v %v", b["crtFrame"], b["smtWith"])
+	}
+	if b = get("interval=1h&crt=1h"); b["crtFrame"] != "" {
+		t.Errorf("a CRT frame not above the chart's is no CRT: %v", b["crtFrame"])
+	}
+	if b = get("interval=15m&smt=SOLUSDT&inv=1"); b["smtWith"] != "binance:SOLUSDT" || b["smtInverse"] != true {
+		t.Errorf("a pair named by hand, inverted: %v %v", b["smtWith"], b["smtInverse"])
+	}
+}
+
 func TestICTRejectsBadInput(t *testing.T) {
 	h := klServer(t)
 	w, _ := do(t, h, "GET", "/api/ict?symbol=BTCUSDT", "")
