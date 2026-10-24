@@ -7,10 +7,12 @@
 // the first change made to either one.
 //
 // What differs is which drawings are loaded, and this strip: the reading the
-// server found, and the button that writes it.
+// server found, and the button that writes it — and, drawn over the chart
+// while ChartGo is open, the ICT reading (ict.js).
 
 import { $, el, api, post, toast, guard, ticker } from "./core.js";
 import { chartState, setChartSpace } from "./chart.js";
+import { setICTActive } from "./ict.js";
 
 export const GO_SPACE = "go";
 
@@ -22,6 +24,7 @@ let levels = [];
 // strip. Nothing about the chart itself changes.
 export const enterChartGo = guard(async () => {
   $("#go-bar").hidden = false;
+  setICTActive(true);
   await setChartSpace(GO_SPACE);
   await refreshLevels();
 });
@@ -29,6 +32,7 @@ export const enterChartGo = guard(async () => {
 // leaveChartGo puts the chart back on the drawings made by hand.
 export const leaveChartGo = guard(async () => {
   $("#go-bar").hidden = true;
+  setICTActive(false);
   await setChartSpace("");
 });
 

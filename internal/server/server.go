@@ -104,6 +104,7 @@ func (s *Server) Handler() http.Handler {
 	s.routeTerminal(mux)
 	s.routeChartGo(mux)
 	s.routeKeyLevels(mux)
+	s.routeICT(mux)
 	s.routeAlerts(mux)
 	s.routeCalendar(mux)
 	s.routeAuth(mux)
