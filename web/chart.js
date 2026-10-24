@@ -16,10 +16,14 @@ import { Extremes } from "./extremes.js";
 import { killzoneAt } from "./sessions.js";
 import { logicalToX } from "./coords.js";
 import { attachAlerts, paintAlerts, openAlertDialog, canAlert, alertsSymbolChanged } from "./alerts.js";
-import { IndicatorSet, ICON, closePanel as closeIndicatorPanel } from "./indicators.js";
+import { IndicatorSet, ICON, closePanel as closeIndicatorPanel, openPanel as openIndicatorPanel } from "./indicators.js";
 import { sma } from "./indmath.js";
 import { MiniChart } from "./minichart.js";
 import { paintCalendar } from "./calendar.js";
+import {
+  initKeyLevels, keyLevelsExtras, keyLevelsChanged, paintKeyLevels,
+  keyLevelsBar, keyLevelsQuote, keyLevelsReplay,
+} from "./keylevels.js";
 
 const LWC = window.LightweightCharts;
 
@@ -84,6 +88,20 @@ export function chartPrice(v, digits = state.digits) {
   if (!f) {
     f = new Intl.NumberFormat("en-US", { minimumFractionDigits: digits, maximumFractionDigits: digits });
     priceFormats.set(digits, f);
+  }
+  return f.format(v);
+}
+
+// chartRange writes a distance in price the way TradingView's tables do:
+// grouped, to the instrument's precision, without trailing zeros — 4,385 and
+// 432.45 side by side.
+const rangeFormats = new Map(); // digits -> Intl.NumberFormat
+function chartRange(v, digits = state.digits) {
+  if (!Number.isFinite(v)) return "—";
+  let f = rangeFormats.get(digits);
+  if (!f) {
+    f = new Intl.NumberFormat("en-US", { minimumFractionDigits: 0, maximumFractionDigits: digits });
+    rangeFormats.set(digits, f);
   }
   return f.format(v);
 }
@@ -251,8 +269,8 @@ export function initChart() {
     bars: visibleCandles,
     digits: () => state.digits,
     onLayout: (h) => state.layer?.setPlotHeight(h),
-    onChange: () => { applyVolume(); renderLegend(); },
-    extras: [{
+    onChange: () => { applyVolume(); renderLegend(); keyLevelsChanged(); },
+    extras: [...keyLevelsExtras({ openPanel: openIndicatorPanel, closePanel: closeIndicatorPanel }), {
       key: "volume", name: "Hacim", title: "Hacim çubukları ve 10/30 ortalaması", group: "Hacim",
       on: () => state.volumeOn,
       available: () => state.hasVolume,
@@ -271,9 +289,30 @@ export function initChart() {
     lastPrice: () => quotes.get(state.symbol)?.price ?? state.candles[state.candles.length - 1]?.close,
     axisWidth: () => state.chart.priceScale("right").width(),
   });
+  initKeyLevels({
+    stage: $("#chart-stage"),
+    bars: visibleCandles,
+    barSeconds: () => TF_SECONDS[state.interval] || 60,
+    digits: () => state.digits,
+    fmt: (v, digits) => chartRange(v, digits),
+    axisWidth: () => state.chart.priceScale("right").width(),
+    timeHeight: () => state.chart.timeScale().height(),
+    allHidden: () => !!state.ind?.allHidden,
+    redraw: () => state.layer?.redraw(),
+  });
   state.layer.background = (ctx, env) => {
     readLegendBox();
     paintSessions(ctx, env);
+    paintKeyLevels(ctx, env, {
+      ts: state.chart.timeScale(),
+      series: state.main,
+      logicalFromTime: (t) => state.layer.logicalFromTime(t),
+      lastIndex: (state.replay === null ? state.candles.length : state.replay) - 1,
+      barSeconds: TF_SECONDS[state.interval] || 60,
+      digits: state.digits,
+      font: CHART_FONT,
+      fmt: (v) => chartPrice(v),
+    });
     paintCalendar(ctx, env, {
       timeScale: state.chart.timeScale(),
       logicalFromTime: (t) => state.layer.logicalFromTime(t),
@@ -996,6 +1035,7 @@ function onBar(bar) {
   if (last && last.time === t) state.candles[state.candles.length - 1] = b;
   else if (opened) state.candles.push(b);
   else return;
+  keyLevelsBar(b, TF_SECONDS[state.interval]);
 
   // Everything below is deliberately incremental. setData is a full replace: on
   // a per-second tick it would re-ingest the whole series — six indicator lines
@@ -1029,7 +1069,10 @@ function onBar(bar) {
 function onQuote(q) {
   lastSeen.set(q.symbol, Date.now());
   updateWatchRow(q);
-  if (q.symbol === state.symbol) updateHeaderQuote();
+  if (q.symbol === state.symbol) {
+    updateHeaderQuote();
+    keyLevelsQuote(q);
+  }
 }
 
 function updateHeaderQuote() {
@@ -2491,6 +2534,7 @@ function toggleReplay(btn) {
     $("#draw-hint").hidden = true;
     applySeriesData();
     recomputeIndicators();
+    keyLevelsReplay(null);
     return;
   }
   const range = state.chart.timeScale().getVisibleLogicalRange();
@@ -2501,6 +2545,7 @@ function toggleReplay(btn) {
   hint.textContent = "Geri oynatma: → ileri, ← geri, Esc çık";
   applySeriesData();
   recomputeIndicators();
+  keyLevelsReplay(replayMoment());
 }
 
 function stepReplay(delta) {
@@ -2508,6 +2553,14 @@ function stepReplay(delta) {
   state.replay = Math.max(2, Math.min(state.candles.length, state.replay + delta));
   applySeriesData();
   recomputeIndicators();
+  keyLevelsReplay(replayMoment());
+}
+
+// replayMoment is when the bar at the replay cursor closed: everything the
+// key levels read must have happened by then.
+function replayMoment() {
+  const bar = state.candles[state.replay - 1];
+  return bar ? bar.time + (TF_SECONDS[state.interval] || 60) : null;
 }
 
 /* ── snapshot ───────────────────────────────────────────────────────── */

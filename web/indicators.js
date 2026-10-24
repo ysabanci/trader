@@ -36,7 +36,8 @@ export class IndicatorSet {
   //          have changed; null when it fills the chart
   // onChange () => called after the set changed (added, removed, hidden…)
   // extras   switches that sit in the same list but are not computed here
-  //          (volume): {key, name, title, group, on(), set(on)}
+  //          (volume, key levels): {key, name, title, group, on(), set(on),
+  //          settings?(anchor)}
   constructor({ chart, stage, legend, bars, digits, store = "indicators", onLayout, onChange, extras = [] }) {
     this.chart = chart;
     this.stage = stage;
@@ -360,7 +361,7 @@ export class IndicatorSet {
       main.push(el("div", { class: "ind-row ind-pill" }, [
         el("button", {
           type: "button", class: "ind-show-all", title: "Göstergeleri göster (⌥H)",
-          text: `ƒx ${this.list.length} gösterge gizli · göster`,
+          text: `ƒx ${this.list.length + this.extras.filter(shownExtra).length} gösterge gizli · göster`,
           onclick: () => this.setAllHidden(false),
         }),
       ]));
@@ -400,9 +401,17 @@ export class IndicatorSet {
   }
 
   extraRow(x) {
+    // A switch with settings of its own opens them the way an indicator does.
+    const settings = x.settings || null;
     return el("div", { class: "ind-row", "data-extra": x.key }, [
-      el("span", { class: "ind-name static", text: x.name }),
+      settings
+        ? el("button", { type: "button", class: "ind-name", title: `${x.name} — ayarlar`, text: x.name, onclick: (ev) => settings(ev.currentTarget) })
+        : el("span", { class: "ind-name static", text: x.name }),
       el("span", { class: "ind-acts" }, [
+        settings ? el("button", {
+          type: "button", class: "ind-act", title: "Ayarlar", "aria-label": `${x.name}: ayarlar`,
+          onclick: (ev) => { ev.stopPropagation(); settings(ev.currentTarget.closest(".ind-row")); },
+        }, [svg(ICON.gear)]) : null,
         el("button", {
           type: "button", class: "ind-act danger", title: `${x.name}: kapat`, "aria-label": `${x.name}: kapat`,
           onclick: (ev) => { ev.stopPropagation(); x.set(false); this.render(); },
@@ -599,7 +608,7 @@ const shownExtra = (x) => x.on() && (x.available ? x.available() : true);
 let panel = null;
 let panelOwner = null;
 
-function openPanel(node, anchor, owner = null) {
+export function openPanel(node, anchor, owner = null) {
   document.body.append(node);
   placeMenu(node, anchor, 6);
   panel = node;
