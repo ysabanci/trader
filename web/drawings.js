@@ -684,7 +684,7 @@ export class DrawingLayer {
     // Controls the layer puts over the chart (the text box, the object list)
     // sit inside the stage, so its capture listeners see their clicks first.
     // Those belong to the control, not to the chart.
-    const onControl = (ev) => !!ev.target?.closest?.(".draw-text-edit, .draw-list, .draw-ctx");
+    const onControl = (ev) => !!ev.target?.closest?.(".draw-text-edit, .draw-list, .draw-ctx, .realtime-btn");
 
     // Capture phase: decide before the chart sees the event.
     this.stage.addEventListener("pointerdown", (ev) => {
