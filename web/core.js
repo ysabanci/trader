@@ -219,13 +219,25 @@ export const onTheme = (fn) => themeListeners.add(fn);
 export function initTheme() {
   const saved = localStorage.getItem("terminal-theme");
   if (saved) document.documentElement.dataset.theme = saved;
+  // Three looks, in turn: dark, light, and TradingView's dark frame around a
+  // white chart.
+  const ORDER = ["dark", "light", "mixed"];
+  const LABEL = { dark: "Koyu tema", light: "Açık tema", mixed: "Koyu çerçeve, beyaz grafik" };
+  const button = $("#theme-toggle");
+  const label = () => {
+    const cur = document.documentElement.dataset.theme || "dark";
+    const next = ORDER[(ORDER.indexOf(cur) + 1) % ORDER.length];
+    if (button) button.title = `${LABEL[cur] || cur} · tıkla: ${LABEL[next].toLocaleLowerCase("tr")}`;
+  };
+  label();
   $("#theme-toggle")?.addEventListener("click", () => {
-    const dark = (document.documentElement.dataset.theme || "dark") === "dark";
-    const next = dark ? "light" : "dark";
+    const cur = document.documentElement.dataset.theme || "dark";
+    const next = ORDER[(ORDER.indexOf(cur) + 1) % ORDER.length];
     document.documentElement.dataset.theme = next;
     localStorage.setItem("terminal-theme", next);
     clearCssCache();
     themeListeners.forEach((fn) => fn(next));
+    label();
   });
   // With no explicit choice stored the palette follows the OS, so a change
   // there has to invalidate the cache too or the chart keeps painting the

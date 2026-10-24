@@ -1,20 +1,21 @@
-// ICT killzones on the New York clock.
+// ICT sessions on the New York clock.
 //
-// The windows are New York hours because that is how ICT defines them, and
-// they match internal/journal Sessions() so a band on the chart and a trade's
-// session tag cannot disagree. They used to be fixed UTC hours, which is right
-// only while New York is on standard time: from March to November every band
-// sat an hour late.
+// The windows are New York times because that is how ICT defines them, and
+// they are the ones the TFO "ICT Killzones" indicator draws on TradingView —
+// the boxes a trader here already reads every day. They match internal/journal
+// Sessions() so a box on the chart and a trade's session tag cannot disagree.
+// Minutes, not hours: New York's morning killzone opens at 09:30.
 //
 // to < from means the window crosses New York midnight.
 //
 //   deno run --allow-read web/tests/sessions_test.js
 
 export const KILLZONES = [
-  { name: "Asya", from: 19, to: 1, color: "#4dd0e1" },
-  { name: "Londra", from: 2, to: 5, color: "#26a69a" },
-  { name: "NY AM", from: 7, to: 10, color: "#e0a93b" },
-  { name: "Londra kapanış", from: 10, to: 12, color: "#c77dff" },
+  { name: "Asya", from: 20 * 60, to: 0, color: "#2962ff" },
+  { name: "Londra", from: 2 * 60, to: 5 * 60, color: "#f23645" },
+  { name: "NY AM", from: 9 * 60 + 30, to: 11 * 60, color: "#089981" },
+  { name: "NY öğle", from: 12 * 60, to: 13 * 60, color: "#f9a825" },
+  { name: "NY PM", from: 13 * 60 + 30, to: 16 * 60, color: "#9c27b0" },
 ];
 
 // US daylight saving, as in force since 2007: from the second Sunday of March
@@ -64,15 +65,20 @@ export function nyOffsetHours(t) {
 
 // nyHour is the hour on the New York clock at epoch second t.
 export function nyHour(t) {
-  return (((Math.floor(t / 3600) + nyOffsetHours(t)) % 24) + 24) % 24;
+  return Math.floor(nyMinute(t) / 60);
 }
 
-function inWindow(z, h) {
-  return z.from <= z.to ? h >= z.from && h < z.to : h >= z.from || h < z.to;
+// nyMinute is the minute of the day on the New York clock at epoch second t.
+export function nyMinute(t) {
+  return (((Math.floor(t / 60) + nyOffsetHours(t) * 60) % 1440) + 1440) % 1440;
 }
 
-// killzoneAt returns the killzone epoch second t falls in, or undefined.
+function inWindow(z, m) {
+  return z.from <= z.to ? m >= z.from && m < z.to : m >= z.from || m < z.to;
+}
+
+// killzoneAt returns the session epoch second t falls in, or undefined.
 export function killzoneAt(t) {
-  const h = nyHour(t);
-  return KILLZONES.find((z) => inWindow(z, h));
+  const m = nyMinute(t);
+  return KILLZONES.find((z) => inWindow(z, m));
 }

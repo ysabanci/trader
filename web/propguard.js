@@ -6,7 +6,7 @@
 // after it (internal/prop, Stand), and the open journal trades are priced here
 // against the live quotes — so the floors move with the market, tick by tick.
 
-import { $, el, api, post, del, toast, guard, onLive, quotes, money, ticker } from "./core.js";
+import { $, el, svg, api, post, del, toast, guard, onLive, quotes, money, ticker } from "./core.js";
 import { chime } from "./alerts.js";
 
 const state = {
@@ -150,7 +150,8 @@ function paintPill(m) {
   if (!pill) return;
   const lv = level(m);
   pill.className = `guard-pill ${lv}`;
-  const shield = el("span", { class: "gp-icon", text: "🛡" });
+  const shield = svg("M12 3l7 3v5.5c0 4.4-3 8-7 9.5-4-1.5-7-5.1-7-9.5V6z");
+  shield.classList.add("gp-icon");
   if (!m) {
     const why = state.view?.error;
     pill.replaceChildren(shield, el("span", { class: "gp-label", text: "Prop" }));

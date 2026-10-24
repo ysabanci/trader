@@ -3,8 +3,13 @@
 
 import {
   $, $$, el, svg, api, post, del, css, toast, guard, onLive, quotes,
-  price, digitsFor, pct, compact, ticker, venue, signClass, hhmm, placeMenu,
+  digitsFor, compact, ticker, venue, signClass, hhmm, placeMenu,
 } from "./core.js";
+
+// The chart page writes prices the way the chart's axis does (80,712.04), so
+// the watchlist, the header and the axis never show one number two ways.
+const price = (v) => (Number.isFinite(v) ? chartPrice(v, digitsFor(v)) : "—");
+const pct = (v) => (Number.isFinite(v) ? `${v >= 0 ? "+" : ""}${v.toFixed(2)}%` : "—");
 import { TOOLS, TOOL_GROUPS, PALETTE, DEFAULT_STYLE } from "./tools.js";
 import { DrawingLayer } from "./drawings.js";
 import { Extremes } from "./extremes.js";
@@ -41,7 +46,9 @@ const state = {
   layer: null,
   candles: [],
   ind: null, // the indicators on this chart — see indicators.js
-  volumeOn: localStorage.getItem("volume") !== "0",
+  // Off unless asked for, as on TradingView: the bars took a quarter of the
+  // pane on every chart, whether or not anyone was reading them.
+  volumeOn: localStorage.getItem("volume") === "1",
   hovering: false, // the crosshair is on a bar, so the legend reads that bar
   // Multi-chart: the companion charts beside this one, the layout they sit
   // in, and whether the crosshair and the scroll position are shared.
@@ -49,7 +56,7 @@ const state = {
   layout: localStorage.getItem("layout") || "1",
   syncCross: localStorage.getItem("sync-cross") !== "0",
   syncTime: localStorage.getItem("sync-time") !== "0",
-  killzones: localStorage.getItem("kz") === "1",
+  killzones: localStorage.getItem("kz") !== "0",
   log: false,
   // Minutes east of UTC. Bars stay in UTC internally; only the labels move, so
   // a drawing keeps its anchor when the display timezone changes.
@@ -65,30 +72,46 @@ const state = {
 
 /* ── theme-aware chart options ──────────────────────────────────────── */
 
+// The chart speaks TradingView's typography and number style: a proportional
+// face with tabular figures, and prices grouped the way every platform prints
+// them (80,712.04). A monospace terminal font made the same chart read dated.
+export const CHART_FONT = '-apple-system, BlinkMacSystemFont, "Trebuchet MS", Roboto, Ubuntu, sans-serif';
+
+const priceFormats = new Map(); // digits -> Intl.NumberFormat
+export function chartPrice(v, digits = state.digits) {
+  if (!Number.isFinite(v)) return "—";
+  let f = priceFormats.get(digits);
+  if (!f) {
+    f = new Intl.NumberFormat("en-US", { minimumFractionDigits: digits, maximumFractionDigits: digits });
+    priceFormats.set(digits, f);
+  }
+  return f.format(v);
+}
+
 function chartOptions() {
   return {
     layout: {
-      background: { type: "solid", color: css("--surface-1") },
-      textColor: css("--text-muted"),
-      fontFamily: "ui-monospace, SF Mono, Menlo, monospace",
-      fontSize: 11,
+      background: { type: "solid", color: css("--chart-bg") },
+      textColor: css("--chart-text"),
+      fontFamily: CHART_FONT,
+      fontSize: 12,
       attributionLogo: false,
       // Oscillator panes are divided by a hairline in the border colour and
       // can be resized by dragging it.
-      panes: { separatorColor: css("--border"), separatorHoverColor: css("--surface-3"), enableResize: true },
+      panes: { separatorColor: css("--chart-border"), separatorHoverColor: css("--chart-grid"), enableResize: true },
     },
     grid: {
-      vertLines: { color: css("--grid") },
-      horzLines: { color: css("--grid") },
+      vertLines: { color: css("--chart-grid") },
+      horzLines: { color: css("--chart-grid") },
     },
     crosshair: {
       mode: LWC.CrosshairMode.Normal,
-      vertLine: { color: css("--text-muted"), width: 1, style: 3, labelBackgroundColor: css("--surface-3") },
-      horzLine: { color: css("--text-muted"), width: 1, style: 3, labelBackgroundColor: css("--surface-3") },
+      vertLine: { color: css("--chart-crosshair"), width: 1, style: 3, labelBackgroundColor: css("--chart-label") },
+      horzLine: { color: css("--chart-crosshair"), width: 1, style: 3, labelBackgroundColor: css("--chart-label") },
     },
-    rightPriceScale: { borderColor: css("--border"), scaleMargins: { top: 0.08, bottom: 0.24 } },
+    rightPriceScale: { borderColor: css("--chart-border"), scaleMargins: { top: 0.08, bottom: volumeShown() ? 0.24 : 0.08 } },
     timeScale: {
-      borderColor: css("--border"),
+      borderColor: css("--chart-border"),
       timeVisible: true,
       secondsVisible: false,
       rightOffset: 6,
@@ -104,8 +127,8 @@ function chartOptions() {
       axisPressedMouseMove: { time: false, price: true },
     },
     localization: {
-      locale: "tr-TR",
-      priceFormatter: (v) => v.toFixed(state.digits),
+      locale: "en-US",
+      priceFormatter: (v) => chartPrice(v),
       timeFormatter: (time) => tzStamp(time),
     },
   };
@@ -243,7 +266,8 @@ export function initChart() {
     axisWidth: () => state.chart.priceScale("right").width(),
   });
   state.layer.background = (ctx, env) => {
-    paintKillzones(ctx, env);
+    readLegendBox();
+    paintSessions(ctx, env);
     paintCalendar(ctx, env, {
       timeScale: state.chart.timeScale(),
       logicalFromTime: (t) => state.layer.logicalFromTime(t),
@@ -251,6 +275,7 @@ export function initChart() {
     });
     paintExtremes(ctx, env);
     paintAlerts(ctx, env);
+    paintCountdown(ctx);
   };
 
   const ro = new ResizeObserver(() => {
@@ -292,10 +317,12 @@ export function initChart() {
   // The list comes back the way it was left; closed unless opened before.
   try { if (localStorage.getItem("draw-list") === "1") toggleDrawList(true); } catch { /* storage unavailable */ }
   buildTimeframes();
+  buildRanges();
   bindToolbar();
   restoreWatchFold();
   bindKeys();
   startBarTimer();
+  startChartClock();
 
   onLive("quote", onQuote);
   onLive("bar", onBar);
@@ -793,6 +820,8 @@ function applyVolume(bars = visibleCandles()) {
       .map((b, i) => ({ time: b.time, value: avg[i] }))
       .filter((p) => isFinite(p.value)) : []);
   }
+  // The candles keep the room the bars would take only while the bars show.
+  state.chart.priceScale("right").applyOptions({ scaleMargins: { top: 0.08, bottom: on ? 0.24 : 0.08 } });
 }
 
 function heikinAshi(bars) {
@@ -866,8 +895,9 @@ function updateHeaderQuote() {
   const q = quotes.get(state.symbol);
   const px = $("#chart-price"), ch = $("#chart-change");
   if (!q) { px.textContent = "—"; ch.textContent = ""; return; }
-  px.textContent = price(q.price);
-  ch.textContent = `${price(q.change)} (${pct(q.changePct)})`;
+  const d = digitsFor(q.price);
+  px.textContent = chartPrice(q.price, d);
+  ch.textContent = `${q.change >= 0 ? "+" : ""}${chartPrice(q.change, d)} (${q.changePct >= 0 ? "+" : ""}${Number(q.changePct || 0).toFixed(2)}%)`;
   ch.className = "sym-chg " + signClass(q.changePct);
   px.className = "sym-price " + signClass(q.changePct);
   updateHeaderFreshness();
@@ -1322,6 +1352,61 @@ function buildTimeframes() {
     })));
 }
 
+/* ── date ranges (bottom bar) ───────────────────────────────────────── */
+
+// RANGES are TradingView's: a span of time, shown at the timeframe that fits
+// it — a day at one minute, a year at one day. The timeframe changes with the
+// range, as it does there, and each pairing stays inside what TF_DAYS loads.
+const RANGES = [
+  { label: "1G", title: "1 gün (1m)", days: 1, iv: "1m" },
+  { label: "5G", title: "5 gün (5m)", days: 5, iv: "5m" },
+  { label: "1A", title: "1 ay (30m)", days: 30, iv: "30m" },
+  { label: "3A", title: "3 ay (1h)", days: 91, iv: "1h" },
+  { label: "6A", title: "6 ay (4h)", days: 182, iv: "4h" },
+  { label: "YTD", title: "Yılbaşından bugüne (1d)", ytd: true, iv: "1d" },
+  { label: "1Y", title: "1 yıl (1d)", days: 365, iv: "1d" },
+  { label: "Tümü", title: "Yüklenen bütün geçmiş (1w)", all: true, iv: "1w" },
+];
+
+function buildRanges() {
+  const host = $("#range-group");
+  if (!host) return;
+  host.replaceChildren(...RANGES.map((r) => el("button", {
+    type: "button", class: "rng", text: r.label, title: r.title, onclick: () => applyRange(r),
+  })));
+}
+
+const applyRange = guard(async (r) => {
+  if (!state.symbol) return;
+  // A provider without the paired timeframe gets the nearest longer one.
+  const order = Object.keys(TF_SECONDS);
+  const iv = state.intervals.includes(r.iv) ? r.iv
+    : state.intervals.find((x) => order.indexOf(x) > order.indexOf(r.iv)) || state.interval;
+  if (iv !== state.interval) await loadSymbol(state.symbol, iv);
+  // The view is placed a frame after the data lands; the range goes on top.
+  await new Promise((res) => requestAnimationFrame(() => requestAnimationFrame(res)));
+  const bars = state.candles;
+  if (!bars.length) return;
+  const now = bars[bars.length - 1].time + (TF_SECONDS[state.interval] || 60);
+  let from = now - (r.days || 0) * 86400;
+  if (r.ytd) from = Date.UTC(new Date().getUTCFullYear(), 0, 1) / 1000;
+  if (r.all) from = bars[0].time;
+  state.chart.timeScale().setVisibleRange({ from: Math.max(from, bars[0].time), to: now });
+});
+
+// The clock in the bottom bar reads the chart's own zone, so a bar's time
+// and the time now are read off the same dial.
+function startChartClock() {
+  const node = $("#chart-clock");
+  if (!node) return;
+  const tick = () => {
+    const d = shifted(Date.now() / 1000);
+    node.textContent = `${pad(d.getUTCHours())}:${pad(d.getUTCMinutes())}:${pad(d.getUTCSeconds())} ${tzSuffix()}`;
+  };
+  tick();
+  setInterval(tick, 1000);
+}
+
 /* ── indicators ─────────────────────────────────────────────────────── */
 
 function recomputeIndicators() {
@@ -1399,11 +1484,11 @@ function paintExtremes(ctx, env) {
     const x = ts.logicalToCoordinate(idx);
     const y = state.main.priceToCoordinate(price);
     if (x === null || y === null) return;
-    const text = price.toFixed(state.digits);
-    ctx.font = "11px ui-monospace, SF Mono, Menlo, monospace";
+    const text = chartPrice(price);
+    ctx.font = `11px ${CHART_FONT}`;
     ctx.textBaseline = "middle";
     const w = ctx.measureText(text).width;
-    const ty = above ? y - 14 : y + 14;
+    let ty = above ? y - 14 : y + 14;
     ctx.strokeStyle = env.chipBg;
     ctx.fillStyle = css("--text-muted");
     ctx.beginPath();
@@ -1412,7 +1497,11 @@ function paintExtremes(ctx, env) {
     ctx.strokeStyle = css("--text-muted");
     ctx.lineWidth = 1;
     ctx.stroke();
-    const bx = Math.max(2, Math.min(x - w / 2 - 3, env.w - w - 8));
+    let bx = Math.max(2, Math.min(x - w / 2 - 3, env.w - w - 8));
+    // Under the legend the label moves beside the wick instead of behind the
+    // instrument line, where neither could be read.
+    if (legendBottom() > ty - 8 && bx < legendRight()) { bx = x + 6; ty = y; }
+    if (legendBottom() > ty - 8 && bx < legendRight()) return; // still under it: the axis says it
     ctx.fillStyle = env.chipBg;
     ctx.fillRect(bx, ty - 8, w + 6, 16);
     ctx.fillStyle = css("--text-2");
@@ -1422,8 +1511,15 @@ function paintExtremes(ctx, env) {
   mark(bottomIdx, bars[bottomIdx].low, false);
 }
 
-function paintKillzones(ctx, env) {
+// paintSessions draws each ICT session as a box from its first bar to its
+// last and from its high to its low — the way TradingView's killzone
+// indicator does — rather than a band down the whole pane. A box says where
+// the session's range sits, which is the thing a trader reads it for; a band
+// only said when it was.
+function paintSessions(ctx, env) {
   if (!state.killzones || !state.candles.length) return;
+  const sec = TF_SECONDS[state.interval] || 60;
+  if (sec > 3600) return; // a session spans a bar or two at 4h and up
   const ts = state.chart.timeScale();
   const range = ts.getVisibleLogicalRange();
   if (!range) return;
@@ -1431,37 +1527,47 @@ function paintKillzones(ctx, env) {
   // runs on every frame of every pan.
   const bars = state.candles;
   const last = (state.replay === null ? bars.length : state.replay) - 1;
-  const sec = TF_SECONDS[state.interval] || 60;
-  if (sec > 14400) return; // daily and up have no intraday sessions to shade
+  if (last < 0) return;
+  const paneW = ts.width ? ts.width() : env.w;
+  // Two bars of the same session belong to one box only if nothing but the
+  // bar length separates them; a gap in the data ends the box.
+  const same = (a, b, zone) => b && killzoneAt(b.time) === zone && b.time - a.time <= sec;
 
-  let i = Math.max(0, Math.floor(range.from));
+  // A session cut by the left edge is walked back to its start, so its box
+  // keeps the session's real high and low rather than the visible part's.
+  let i = Math.max(0, Math.min(last, Math.floor(range.from)));
+  const first = killzoneAt(bars[i].time);
+  if (first) while (i > 0 && same(bars[i - 1], bars[i], first)) i--;
   const end = Math.min(last, Math.ceil(range.to));
-  // killzoneAt reads the New York clock; see sessions.js for why that is not
-  // a plain UTC hour and why it stays cheap enough to call per bar per frame.
+
   while (i <= end) {
-    const b = bars[i];
-    if (!b) break;
-    const zone = killzoneAt(b.time);
-    if (zone) {
-      let j = i;
-      while (j <= end && bars[j] && killzoneAt(bars[j].time) === zone) j++;
-      // Band edges sit between bars. logicalToX, not logicalToCoordinate:
-      // the library answers 0 for a fractional index, which drew every band
-      // with no width at the left edge (see coords.js).
-      const x0 = logicalToX(ts, i - 0.5);
-      const x1 = logicalToX(ts, j - 0.5);
-      if (x0 !== null && x1 !== null) {
-        ctx.fillStyle = zone.color + "16";
-        ctx.fillRect(x0, 0, x1 - x0, env.h);
-        ctx.fillStyle = zone.color + "cc";
-        ctx.font = "10px ui-monospace, monospace";
-        ctx.textBaseline = "top";
-        ctx.fillText(zone.name, x0 + 3, 3);
-      }
-      i = j;
-      continue;
+    const zone = killzoneAt(bars[i].time);
+    if (!zone) { i++; continue; }
+    let j = i, hi = bars[i].high, lo = bars[i].low;
+    while (j + 1 <= last && same(bars[j], bars[j + 1], zone)) {
+      j++;
+      if (bars[j].high > hi) hi = bars[j].high;
+      if (bars[j].low < lo) lo = bars[j].low;
     }
-    i++;
+    // Box edges sit between bars. logicalToX, not logicalToCoordinate: the
+    // library answers 0 for a fractional index (see coords.js).
+    const x0 = logicalToX(ts, i - 0.5);
+    const x1 = logicalToX(ts, j + 0.5);
+    const y0 = state.main.priceToCoordinate(hi);
+    const y1 = state.main.priceToCoordinate(lo);
+    if (x0 !== null && x1 !== null && y0 !== null && y1 !== null && x1 > 0 && x0 < paneW) {
+      const left = Math.max(0, x0), right = Math.min(paneW, x1);
+      ctx.fillStyle = zone.color + "2e";
+      ctx.fillRect(left, y0, right - left, Math.max(1, y1 - y0));
+      // The name only where the box is wide enough to carry it.
+      if (right - left > 30) {
+        ctx.font = `10px ${CHART_FONT}`;
+        ctx.textBaseline = "bottom";
+        ctx.fillStyle = zone.color + "cc";
+        ctx.fillText(zone.name, left + 3, y0 - 2);
+      }
+    }
+    i = j + 1;
   }
 }
 
@@ -1500,21 +1606,23 @@ function renderLegend(bar = null) {
   const cls = c >= o ? "pos" : "neg";
   const any = state.ind && !state.ind.allHidden && (state.ind.list.length > 0 || volumeShown());
 
+  // One line, as TradingView writes it: the instrument, then each figure with
+  // its letter muted and its value in the bar's colour.
+  const v = (k, val) => el("span", { class: "lg-v" }, [el("i", { text: k }), el("span", { class: cls, text: val })]);
+  const move = (c ?? 0) - (o ?? 0);
   host.replaceChildren(
     el("div", { class: "row" }, [
       el("b", { text: ticker(state.symbol) }),
+      el("span", { class: "lg-sep", text: "·" }),
       el("span", { text: state.interval }),
+      el("span", { class: "lg-sep", text: "·" }),
+      el("span", { class: "lg-venue", text: venue(state.symbol) === "binance" ? "Binance" : "Yahoo" }),
+      v("A", fmt(bar.open)), v("Y", fmt(bar.high)), v("D", fmt(bar.low)), v("K", fmt(bar.close ?? bar.value)),
+      el("span", { class: cls, text: `${move >= 0 ? "+" : ""}${fmt(move)} (${chg >= 0 ? "+" : ""}${chg.toFixed(2)}%)` }),
       any ? el("button", {
         type: "button", class: "ind-act ind-hide-all", title: "Göstergeleri gizle (⌥H)", "aria-label": "Göstergeleri gizle",
         onclick: () => toggleAllIndicators(),
       }, [svg(ICON.eyeOff)]) : null,
-    ]),
-    el("div", { class: `row ${cls}` }, [
-      el("span", { text: `A ${fmt(bar.open)}` }),
-      el("span", { text: `Y ${fmt(bar.high)}` }),
-      el("span", { text: `D ${fmt(bar.low)}` }),
-      el("span", { text: `K ${fmt(bar.close ?? bar.value)}` }),
-      el("span", { text: `${chg >= 0 ? "+" : ""}${chg.toFixed(2)}%` }),
     ]),
   );
 }
@@ -1525,26 +1633,59 @@ function toggleAllIndicators() {
   state.ind?.setAllHidden(!state.ind.allHidden);
 }
 
-const fmt = (v) => (isFinite(v) ? Number(v).toFixed(state.digits) : "—");
+const fmt = (v) => chartPrice(Number(v));
 
 /* ── bar countdown ──────────────────────────────────────────────────── */
 
 // The seconds to the next bar close: traders time entries off it, and no chart
-// that calls itself live should make you compute it in your head.
+// that calls itself live should make you compute it in your head. It sits
+// under the last-price label on the axis, where TradingView puts it, instead
+// of in a box of its own over the chart.
+function barLeft() {
+  const sec = TF_SECONDS[state.interval];
+  if (!sec || !state.candles.length || state.replay !== null) return null;
+  const last = state.candles[state.candles.length - 1].time;
+  const left = Math.max(0, Math.floor(((last + sec) * 1000 - Date.now()) / 1000));
+  const h = Math.floor(left / 3600), m = Math.floor((left % 3600) / 60), s = left % 60;
+  const pad = (n) => String(n).padStart(2, "0");
+  return h ? `${pad(h)}:${pad(m)}:${pad(s)}` : `${pad(m)}:${pad(s)}`;
+}
+
+function paintCountdown(ctx) {
+  const text = barLeft();
+  if (!text) return;
+  const bar = state.candles[state.candles.length - 1];
+  const y = state.main.priceToCoordinate(bar.close);
+  const axisW = state.chart.priceScale("right").width();
+  const paneW = state.chart.timeScale().width();
+  if (y === null || !axisW) return;
+  ctx.fillStyle = bar.close >= bar.open ? css("--up") : css("--down");
+  ctx.fillRect(paneW, Math.round(y) + 10, axisW, 15);
+  ctx.fillStyle = "#ffffff";
+  ctx.font = `11px ${CHART_FONT}`;
+  ctx.textBaseline = "middle";
+  ctx.fillText(text, paneW + 6, Math.round(y) + 18);
+}
+
+// startBarTimer repaints once a second so the count runs between ticks too —
+// a quiet market sends no price to redraw on.
 function startBarTimer() {
-  const node = $("#bar-timer");
   setInterval(() => {
-    const sec = TF_SECONDS[state.interval];
-    if (!sec || !state.candles.length || state.replay !== null) { node.textContent = ""; return; }
-    const last = state.candles[state.candles.length - 1].time;
-    const closeAt = (last + sec) * 1000;
-    let left = Math.floor((closeAt - Date.now()) / 1000);
-    if (left < 0) left = 0;
-    const h = Math.floor(left / 3600), m = Math.floor((left % 3600) / 60), s = left % 60;
-    node.textContent = h ? `${h}:${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}`
-                         : `${m}:${String(s).padStart(2, "0")}`;
+    if (!document.hidden && barLeft()) state.layer?.redraw();
   }, 1000);
 }
+
+// legendBox is where the legend sits over the chart, read once per frame so
+// labels painted under it can step aside.
+let legendBox = { right: 0, bottom: 0 };
+function readLegendBox() {
+  const lg = $("#chart-legend"), st = $("#chart-stage");
+  if (!lg || !st) return;
+  const a = lg.getBoundingClientRect(), b = st.getBoundingClientRect();
+  legendBox = { right: a.right - b.left, bottom: a.bottom - b.top };
+}
+const legendBottom = () => legendBox.bottom;
+const legendRight = () => legendBox.right;
 
 /* ── drawing rail ───────────────────────────────────────────────────── */
 
@@ -1594,7 +1735,29 @@ function buildRail() {
     name: "Seçiliyi sil (⌫)", icon: "M4 7h16M9 7V4h6v3M6 7l1 14h10l1-14",
     onclick: () => deleteSelectedDrawing(),
   }));
+
+  // The drawing modes sit at the foot of the rail, as on TradingView: they
+  // change how every tool above behaves, so they belong with the tools.
+  rail.append(el("div", { class: "rail-sep" }));
+  for (const [id, name, icon] of [
+    ["btn-magnet", "Mıknatıs (çizimi OHLC'ye yapıştırır)", RAIL_ICON.magnet],
+    ["btn-lock-draw", "Çizimleri kilitle (kazara taşımayı engeller)", RAIL_ICON.unlock],
+    ["btn-hide-draw", "Çizimleri gizle (tekrar basınca geri gelir)", RAIL_ICON.eye],
+  ]) {
+    const b = railButton({ name, icon });
+    b.id = id;
+    rail.append(b);
+  }
 }
+
+// RAIL_ICON is line art at the rail's 24-unit scale.
+const RAIL_ICON = {
+  magnet: "M6 4v8a6 6 0 0012 0V4h-4v8a2 2 0 01-4 0V4zM6 8h4M14 8h4",
+  lock: "M6 11h12v9H6zM8.5 11V8a3.5 3.5 0 017 0v3",
+  unlock: "M6 11h12v9H6zM8.5 11V8a3.5 3.5 0 016.8-1.2",
+  eye: "M2.5 12s3.5-6.5 9.5-6.5 9.5 6.5 9.5 6.5-3.5 6.5-9.5 6.5S2.5 12 2.5 12zM12 14.8a2.8 2.8 0 100-5.6 2.8 2.8 0 000 5.6z",
+  eyeOff: "M3 3l18 18M10.6 10.6a2 2 0 002.8 2.8M9.9 5.6A9 9 0 0112 5.5c6 0 9.5 6.5 9.5 6.5a16 16 0 01-3 3.8M6.7 6.7C4.2 8.3 2.5 12 2.5 12s3.5 6.5 9.5 6.5a8.8 8.8 0 004.6-1.3",
+};
 
 // deleteSelectedDrawing says what went and how to get it back: a stray key on
 // the delete key is the common way an object disappears, and the undo that
@@ -2027,7 +2190,7 @@ function bindToolbar() {
   $("#btn-hide-draw").addEventListener("click", (ev) => {
     state.layer.hidden = !state.layer.hidden;
     ev.currentTarget.classList.toggle("on", state.layer.hidden);
-    ev.currentTarget.textContent = state.layer.hidden ? "🚫" : "👁";
+    ev.currentTarget.replaceChildren(svg(state.layer.hidden ? RAIL_ICON.eyeOff : RAIL_ICON.eye));
     state.layer.redraw();
     mirrorCells();
   });
@@ -2035,6 +2198,7 @@ function bindToolbar() {
   $("#btn-lock-draw").addEventListener("click", (ev) => {
     state.layer.locked = !state.layer.locked;
     ev.currentTarget.classList.toggle("on", state.layer.locked);
+    ev.currentTarget.replaceChildren(svg(state.layer.locked ? RAIL_ICON.lock : RAIL_ICON.unlock));
     if (state.layer.locked) state.layer.selected = null;
     state.layer.redraw();
   });
@@ -2224,7 +2388,7 @@ async function takeSnapshot() {
   ctx.drawImage(overlay, 0, 0, out.width, overlay.height * scale);
 
   // A stamp keeps the picture self-describing once it is out of context.
-  ctx.font = "600 13px ui-monospace, monospace";
+  ctx.font = `600 13px ${CHART_FONT}`;
   ctx.fillStyle = css("--text");
   ctx.textBaseline = "bottom";
   const stampText = `${ticker(state.symbol)} · ${state.interval} · ${new Date().toISOString().slice(0, 16).replace("T", " ")} UTC`;

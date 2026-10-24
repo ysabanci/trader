@@ -1,61 +1,103 @@
-/* Terminal panel: dark-first, dense, tabular. Colours live as tokens so the
-   chart engine can read them and both themes stay in step. */
+/* Terminal panel. Colours live as tokens so the chart engine can read them
+   and the themes stay in step. The palette and the type are TradingView's —
+   the platform a trader here reads every day — so the chart looks like the
+   one they already know rather than like a terminal. */
 
 :root {
   color-scheme: dark;
-  --bg:          #0b0f14;
-  --surface-1:   #121821;
-  --surface-2:   #18202b;
-  --surface-3:   #1f2836;
-  --border:      #232d3b;
-  --border-2:    #31405280;
-  --text:        #e2e8f0;
-  --text-2:      #b3c0d0;
-  --text-muted:  #7d8b9d;
-  --accent:      #4c8dff;
-  --accent-dim:  #4c8dff2e;
-  --up:          #26a69a;
-  --down:        #ef5350;
-  --warn:        #e0a93b;
-  --grid:        #1c2532;
-  --shadow:      0 8px 28px #00000066;
+  --bg:          #0c0e14;
+  --surface-1:   #131722;
+  --surface-2:   #1e222d;
+  --surface-3:   #2a2e39;
+  --border:      #2a2e39;
+  --border-2:    #434651;
+  --text:        #d1d4dc;
+  --text-2:      #b2b5be;
+  --text-muted:  #787b86;
+  --accent:      #2962ff;
+  --accent-dim:  #2962ff26;
+  --up:          #089981;
+  --down:        #f23645;
+  --warn:        #ff9800;
+  --grid:        #1c2030;
+  --shadow:      0 8px 28px #00000080;
 
-  --series-1: #4c8dff;
-  --series-2: #e0a93b;
-  --series-3: #26a69a;
-  --series-4: #c77dff;
-  --series-5: #ef5350;
-  --series-6: #4dd0e1;
-  --series-7: #a3be8c;
-  --series-8: #8b98a8;
+  /* The chart pane. Its own tokens, so a theme can dress the chrome and the
+     chart differently — TradingView's dark frame around a white chart. */
+  --chart-bg:        var(--surface-1);
+  --chart-text:      #b2b5be;
+  --chart-grid:      #1b1f2b;
+  --chart-border:    #2a2e39;
+  --chart-crosshair: #9598a1;
+  --chart-label:     #363a45;
 
-  --mono: ui-monospace, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace;
-  --sans: ui-sans-serif, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  --series-1: #2962ff;
+  --series-2: #ff9800;
+  --series-3: #089981;
+  --series-4: #9c27b0;
+  --series-5: #f23645;
+  --series-6: #00bcd4;
+  --series-7: #8bc34a;
+  --series-8: #787b86;
+
+  /* One face throughout, with tabular figures so numbers still line up in
+     columns; true monospace is kept for code. */
+  --sans: -apple-system, BlinkMacSystemFont, "Trebuchet MS", Roboto, Ubuntu, sans-serif;
+  --mono: var(--sans);
+  --code: ui-monospace, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace;
 
   --topbar-h: 44px;
   --r: 4px;
 }
 
-:root[data-theme="light"] {
+:root[data-theme="light"],
+:root[data-theme="mixed"] {
   color-scheme: light;
-  --bg:          #eef1f5;
+  --bg:          #e0e3eb;
   --surface-1:   #ffffff;
-  --surface-2:   #f4f6f9;
-  --surface-3:   #e8ecf2;
-  --border:      #d5dce5;
-  --border-2:    #c2ccd980;
-  --text:        #131920;
-  --text-2:      #3b4653;
-  --text-muted:  #6b7686;
-  --accent:      #1f6feb;
-  --accent-dim:  #1f6feb1f;
-  --up:          #0d9488;
-  --down:        #d64541;
-  --warn:        #a06a00;
-  --grid:        #e3e8ee;
+  --surface-2:   #f0f3fa;
+  --surface-3:   #e0e3eb;
+  --border:      #e0e3eb;
+  --border-2:    #d1d4dc;
+  --text:        #131722;
+  --text-2:      #434651;
+  --text-muted:  #787b86;
+  --accent:      #2962ff;
+  --accent-dim:  #2962ff1a;
+  --up:          #089981;
+  --down:        #f23645;
+  --warn:        #b26a00;
+  --grid:        #f3f5f9;
   --shadow:      0 8px 28px #0d182b1f;
-  --series-8:    #6b7686;
+  --series-8:    #787b86;
+
+  --chart-bg:        #ffffff;
+  --chart-text:      #131722;
+  --chart-grid:      #f3f5f9;
+  --chart-border:    #e0e3eb;
+  --chart-crosshair: #9598a1;
+  --chart-label:     #131722;
 }
+
+/* Mixed: a white chart in a dark frame. The page is the light theme — the
+   chart canvas reads its colours from the root — and the frame around it
+   takes the dark tokens back. */
+:root[data-theme="mixed"] :is(.topbar, .chart-toolbar, .draw-rail, .chart-status, .watch, .go-bar) {
+  color-scheme: dark;
+  --surface-1:   #131722;
+  --surface-2:   #1e222d;
+  --surface-3:   #2a2e39;
+  --border:      #2a2e39;
+  --border-2:    #434651;
+  --text:        #d1d4dc;
+  --text-2:      #b2b5be;
+  --text-muted:  #787b86;
+  --accent-dim:  #2962ff26;
+  --warn:        #ff9800;
+  color: var(--text);
+  background: var(--surface-1);
+}
+:root[data-theme="mixed"] main { background: #0c0e14; }
 
 * { box-sizing: border-box; }
 
@@ -74,6 +116,7 @@ body {
   font-family: var(--sans);
   font-size: 13px;
   line-height: 1.5;
+  font-variant-numeric: tabular-nums;
   -webkit-font-smoothing: antialiased;
   overflow: hidden;
 }
@@ -115,11 +158,11 @@ button, input, select, textarea { font: inherit; color: inherit; }
   border: 1px solid var(--border); background: var(--surface-2); color: var(--text-2); font-size: 12px; cursor: pointer;
 }
 .guard-pill:hover { background: var(--surface-3); color: var(--text); }
-.guard-pill .gp-icon { font-size: 11px; filter: grayscale(1); opacity: .7; }
+.guard-pill .gp-icon { color: var(--text-muted); }
 .guard-pill .gp-label { color: var(--text-muted); }
 .guard-pill .gp-val { font-family: var(--mono); font-variant-numeric: tabular-nums; color: var(--text); }
 .guard-pill.ok { border-color: #26a69a66; }
-.guard-pill.ok .gp-icon, .guard-pill.warn .gp-icon, .guard-pill.danger .gp-icon, .guard-pill.breach .gp-icon { filter: none; opacity: 1; }
+.guard-pill.ok .gp-icon { color: var(--up); } .guard-pill.warn .gp-icon { color: var(--warn); } .guard-pill.danger .gp-icon, .guard-pill.breach .gp-icon { color: var(--down); }
 .guard-pill.warn { border-color: var(--warn); }
 .guard-pill.warn .gp-val { color: var(--warn); }
 .guard-pill.danger, .guard-pill.breach { border-color: var(--down); background: #ef53501f; }
@@ -377,7 +420,7 @@ input::placeholder, textarea::placeholder { color: var(--text-muted); }
 /* ── 2 · chart page ────────────────────────────────────────────────────── */
 
 .chart-layout {
-  display: grid; grid-template-columns: 262px 1fr; gap: 8px; padding: 8px; height: 100%;
+  display: grid; grid-template-columns: 262px 1fr; gap: 4px; padding: 4px; height: 100%;
   position: relative;
 }
 
@@ -506,42 +549,64 @@ input::placeholder, textarea::placeholder { color: var(--text-muted); }
 }
 
 /* chart column */
-.chart-area { display: flex; flex-direction: column; min-width: 0; background: var(--surface-1); border: 1px solid var(--border); border-radius: var(--r); }
+.chart-area {
+  display: flex; flex-direction: column; min-width: 0; background: var(--chart-bg);
+  border-radius: 6px; overflow: hidden;
+}
 
+/* The toolbar is TradingView's: one quiet row of line icons, a word beside
+   the controls used most, hairlines between the groups. */
 .chart-toolbar {
-  display: flex; align-items: center; gap: 10px; padding: 6px 8px;
-  border-bottom: 1px solid var(--border); flex-wrap: wrap;
+  display: flex; align-items: center; gap: 2px; padding: 0 6px; height: 40px; flex: none;
+  border-bottom: 1px solid var(--border); background: var(--surface-1);
+  overflow-x: auto; overflow-y: hidden; scrollbar-width: none;
 }
-.sym-block { display: flex; align-items: baseline; gap: 8px; }
-.sym { font-weight: 650; font-size: 14px; }
-.sym-price { font-family: var(--mono); font-variant-numeric: tabular-nums; font-size: 14px; }
-.sym-chg { font-family: var(--mono); font-size: 12px; }
+.chart-toolbar::-webkit-scrollbar { display: none; }
+.sym-block { display: flex; align-items: baseline; gap: 8px; padding: 0 6px; white-space: nowrap; }
+.sym { font-weight: 600; font-size: 14px; color: var(--text); }
+.sym-price { font-size: 13px; }
+.sym-chg { font-size: 12px; }
+.tb-sep { width: 1px; height: 20px; background: var(--border); margin: 0 4px; flex: none; }
+.tb {
+  display: inline-flex; align-items: center; gap: 6px; height: 30px; padding: 0 8px; flex: none;
+  background: none; border: 0; border-radius: 4px; color: var(--text-2); cursor: pointer;
+  font: 13px var(--sans); white-space: nowrap;
+}
+.tb svg { width: 18px; height: 18px; flex: none; }
+.tb:hover { background: var(--surface-2); color: var(--text); }
+.tb.on { color: var(--accent); }
+.tb.on:hover { background: var(--accent-dim); }
+.tb-trade { border: 1px solid var(--border-2); border-radius: 999px; padding: 0 12px; height: 28px; margin-left: 4px; }
+.tb-type { display: inline-flex; align-items: center; gap: 2px; height: 30px; padding: 0 2px 0 8px; border-radius: 4px; color: var(--text-2); flex: none; }
+.tb-type:hover { background: var(--surface-2); }
+.tb-type svg { width: 18px; height: 18px; }
+.tb-type select { background: none; border: 0; color: inherit; font: 13px var(--sans); padding: 2px 2px; cursor: pointer; field-sizing: content; max-width: 130px; }
 
-.tf-group { display: flex; gap: 1px; background: var(--surface-2); border-radius: var(--r); padding: 2px; }
+.tf-group { display: flex; gap: 1px; flex: none; }
 .tf {
-  background: none; border: 0; color: var(--text-muted); cursor: pointer;
-  padding: 3px 8px; border-radius: 3px; font-family: var(--mono); font-size: 12px;
+  background: none; border: 0; color: var(--text-2); cursor: pointer;
+  padding: 4px 7px; border-radius: 4px; font: 13px var(--sans);
 }
-.tf:hover { color: var(--text); }
-.tf.on { background: var(--surface-3); color: var(--text); }
+.tf:hover { background: var(--surface-2); color: var(--text); }
+.tf.on { background: var(--surface-2); color: var(--text); font-weight: 600; }
 .tool-group { display: flex; gap: 4px; align-items: center; }
 
 .chart-body { flex: 1; display: flex; min-height: 0; }
 
 /* drawing rail */
 .draw-rail {
-  width: 40px; flex: none; border-right: 1px solid var(--border);
+  width: 44px; flex: none; border-right: 1px solid var(--border);
   display: flex; flex-direction: column; padding: 4px 0; overflow-y: auto; gap: 1px;
   background: var(--surface-1);
 }
 .draw-rail::-webkit-scrollbar { width: 0; }
 .rail-btn {
-  height: 32px; display: flex; align-items: center; justify-content: center;
-  background: none; border: 0; color: var(--text-muted); cursor: pointer; position: relative;
+  height: 34px; margin: 0 4px; border-radius: 4px; display: flex; align-items: center; justify-content: center;
+  background: none; border: 0; color: var(--text-2); cursor: pointer; position: relative;
 }
 .rail-btn:hover { background: var(--surface-2); color: var(--text); }
 .rail-btn.on { background: var(--accent-dim); color: var(--accent); }
-.rail-btn svg { width: 18px; height: 18px; }
+.rail-btn svg { width: 20px; height: 20px; }
 .rail-btn.has-menu::after {
   content: ""; position: absolute; right: 3px; bottom: 3px;
   border: 3px solid transparent; border-right-color: var(--text-muted); border-bottom-color: var(--text-muted);
@@ -560,7 +625,7 @@ input::placeholder, textarea::placeholder { color: var(--text-muted); }
 .rail-menu button:hover { background: var(--surface-3); color: var(--text); }
 .rail-menu button.on { color: var(--accent); }
 .rail-menu svg { width: 16px; height: 16px; flex: none; }
-.rail-menu .kbd { margin-left: auto; font-family: var(--mono); font-size: 10px; color: var(--text-muted); }
+.rail-menu .kbd { margin-left: auto; font-family: var(--code); font-size: 10px; color: var(--text-muted); }
 .rail-menu .grp {
   padding: 6px 8px 3px; font-size: 10px; text-transform: uppercase;
   letter-spacing: .07em; color: var(--text-muted);
@@ -624,12 +689,17 @@ input::placeholder, textarea::placeholder { color: var(--text-muted); }
   z-index: 3;
 }
 .chart-legend {
-  position: absolute; left: 10px; top: 8px; z-index: 4; pointer-events: none;
-  font-family: var(--mono); font-size: 11px; line-height: 1.7; color: var(--text-2);
-  text-shadow: 0 1px 2px var(--bg);
+  position: absolute; left: 10px; top: 6px; z-index: 4; pointer-events: none;
+  font-size: 13px; line-height: 1.7; color: var(--text-2);
 }
-.chart-legend .row { display: flex; gap: 8px; align-items: center; }
+.chart-legend .row { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
 .chart-legend b { color: var(--text); font-weight: 600; }
+.chart-legend .lg-sep, .chart-legend .lg-venue { color: var(--text-muted); }
+.chart-legend .lg-v { display: inline-flex; gap: 1px; }
+.chart-legend .lg-v:first-of-type { margin-left: 6px; }
+.chart-legend .lg-v i { font-style: normal; color: var(--text-muted); }
+.chart-legend .pos { color: var(--up); }
+.chart-legend .neg { color: var(--down); }
 
 /* indicators: a quiet row each, its controls only under the pointer. The
    legend lets presses through to the chart; the rows themselves take them. */
@@ -693,12 +763,6 @@ input::placeholder, textarea::placeholder { color: var(--text-muted); }
 .ind-set-foot { display: flex; gap: 6px; padding: 8px; border-top: 1px solid var(--border); }
 .ind-set-foot .spacer { flex: 1; }
 .ind-set-foot .danger:hover { color: var(--down); }
-.bar-timer {
-  position: absolute; right: 74px; top: 8px; z-index: 4; pointer-events: none;
-  font-family: var(--mono); font-size: 11px; color: var(--text-muted);
-  background: var(--surface-2); border: 1px solid var(--border);
-  border-radius: 2px; padding: 1px 5px;
-}
 .draw-hint {
   position: absolute; left: 50%; transform: translateX(-50%); bottom: 12px; z-index: 6;
   background: var(--surface-3); border: 1px solid var(--border); border-radius: var(--r);
@@ -725,9 +789,23 @@ input::placeholder, textarea::placeholder { color: var(--text-muted); }
   .snap-banner .muted { display: none; }
 }
 
+/* The bottom bar: ranges on the left, the clock and the scale on the right. */
 .chart-status {
-  display: flex; align-items: center; gap: 10px; padding: 4px 8px;
-  border-top: 1px solid var(--border); font-size: 11px; color: var(--text-muted);
+  display: flex; align-items: center; gap: 4px; padding: 0 6px; height: 32px; flex: none;
+  border-top: 1px solid var(--border); font-size: 12px; color: var(--text-muted);
+  background: var(--surface-1); overflow: hidden;
+}
+.range-group { display: flex; gap: 1px; flex: none; }
+.rng, .status-btn {
+  background: none; border: 0; color: var(--text-2); cursor: pointer; white-space: nowrap;
+  padding: 3px 7px; border-radius: 4px; font: 12px var(--sans);
+}
+.rng:hover, .status-btn:hover { background: var(--surface-2); color: var(--text); }
+.status-btn.on { color: var(--accent); }
+.chart-clock { color: var(--text-2); white-space: nowrap; padding: 0 2px 0 4px; }
+.chart-status .status-select {
+  background: none; border: 0; color: var(--text-2); font: 12px var(--sans); padding: 2px 2px; cursor: pointer;
+  field-sizing: content; max-width: 120px;
 }
 .hover-readout { font-family: var(--mono); font-variant-numeric: tabular-nums; }
 .hover-readout b { color: var(--text-2); font-weight: 500; }
@@ -982,7 +1060,7 @@ td { font-family: var(--mono); font-variant-numeric: tabular-nums; }
 .wtab.on { background: var(--surface-3); color: var(--text); }
 
 /* timezone selector sits with the timeframes */
-#tz-select { font-size: 11px; padding: 3px 6px; font-family: var(--mono); }
+
 
 /* freshness: a price that stopped updating must not look live */
 .watch-row.stale .last,
@@ -1356,7 +1434,7 @@ td { font-family: var(--mono); font-variant-numeric: tabular-nums; }
 .g-p { margin: 8px 0; }
 .guide-body b { color: var(--text); font-weight: 600; }
 .guide-body code {
-  font-family: var(--mono); font-size: 12.5px; background: var(--surface-2);
+  font-family: var(--code); font-size: 12.5px; background: var(--surface-2);
   border: 1px solid var(--border); border-radius: 3px; padding: 0 4px;
 }
 .g-steps { margin: 8px 0 8px 2px; padding-left: 22px; }
@@ -1416,4 +1494,16 @@ td { font-family: var(--mono); font-variant-numeric: tabular-nums; }
   .guide-bar { position: static; padding: 10px 16px; }
   .guide-body { padding: 0 16px 60px; font-size: 14.5px; }
   .g-item, .g-keytable .g-item { grid-template-columns: 1fr; gap: 6px; }
+}
+
+/* topbar icons drawn as line art rather than emoji */
+.icon-btn svg, #account-btn svg { width: 16px; height: 16px; display: block; }
+#btn-watch svg { width: 16px; height: 16px; display: block; }
+#account-btn, #theme-toggle { display: inline-flex; align-items: center; justify-content: center; }
+.guard-pill .gp-icon { width: 13px; height: 13px; flex: none; }
+
+/* On a phone the legend keeps the instrument and the move; the four prices
+   would wrap over the candles they describe. */
+@media (max-width: 720px) {
+  .chart-legend .lg-v, .chart-legend .lg-venue, .chart-legend .lg-sep { display: none; }
 }

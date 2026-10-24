@@ -457,7 +457,7 @@ export function paintCalendar(ctx, env, view) {
   const x = (sec) => logicalToX(ts, view.logicalFromTime(sec) - 0.5);
   const red = env.down || "#ef5350";
 
-  ctx.font = "10px ui-monospace, monospace";
+  ctx.font = '10px -apple-system, BlinkMacSystemFont, "Trebuchet MS", Roboto, sans-serif';
   ctx.textBaseline = "bottom";
   let labelEnd = -Infinity;
   for (const g of state.groups) {

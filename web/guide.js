@@ -25,6 +25,17 @@ const ICONS = {
   trash: ["M4 7h16M9 7V4h6v3M6 7l1 14h10l1-14"],
   eye: ICON.eye,
   close: ICON.close,
+  magnet: ["M6 4v8a6 6 0 0012 0V4h-4v8a2 2 0 01-4 0V4zM6 8h4M14 8h4"],
+  lock: ["M6 11h12v9H6zM8.5 11V8a3.5 3.5 0 017 0v3"],
+  camera: ["M4 8.5h3.2L9 6h6l1.8 2.5H20V18H4z", "M15.2 13a3.2 3.2 0 11-6.4 0 3.2 3.2 0 016.4 0z"],
+  replay: ["M11 6.5L4.5 12l6.5 5.5zM19.5 6.5L13 12l6.5 5.5z"],
+  indicators: ["M4 19h16M5 15l4-5 4 3 6-8", "M16 5h3v3"],
+  sessions: ["M3.5 6h7v8h-7zM13.5 10h7v8h-7z"],
+  candles: ["M7 3v3M7 16v5M17 3v6M17 17v4M5 6h4v10H5zM15 9h4v8h-4z"],
+  pencil: ["M4 20h4L19 9l-4-4L4 16zM13.5 6.5l4 4"],
+  shield: ["M12 3l7 3v5.5c0 4.4-3 8-7 9.5-4-1.5-7-5.1-7-9.5V6z"],
+  user: ["M15.5 8.5a3.5 3.5 0 11-7 0 3.5 3.5 0 017 0zM5 20c.8-3.6 3.6-5.5 7-5.5s6.2 1.9 7 5.5"],
+  theme: ["M12 4a8 8 0 100 16 8 8 0 000-16zM12 4v16"],
 };
 
 // rich turns **bold** and `code` into nodes. Text only — never HTML — so the
