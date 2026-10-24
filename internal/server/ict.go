@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"trader/internal/ict"
+	"trader/internal/keylevels"
 	"trader/internal/market"
 )
 
@@ -90,14 +91,70 @@ func (s *Server) ictReading(w http.ResponseWriter, r *http.Request) {
 	if len(cs) > 0 {
 		first = cs[0].Time.Unix()
 	}
+
+	// Candle ranges on the higher timeframe, built from hours on the
+	// market's own clock and followed on this chart's bars.
+	frame := q.Get("crt")
+	if frame == "" || frame == "auto" {
+		frame = ict.FrameFor(iv)
+	}
+	if fd := crtFrames[frame]; fd <= d {
+		frame = "" // off, unknown, or not above the chart's own timeframe
+	}
+	crt, crtErr := []ict.Range{}, ""
+	if frame != "" && len(cs) > 0 {
+		from := cs[0].Time.Add(-2*crtFrames[frame] - 72*time.Hour)
+		h1, herr := s.feed.Candles(ctx, canon, market.Hour1, from, at)
+		if herr != nil {
+			crtErr = herr.Error()
+		} else {
+			htf := ict.Resample(closedBy(h1, time.Hour, at), frame, keylevels.ClockFor(canon), at)
+			crt = ict.FindCRT(htf, frame, cs)
+		}
+	}
+
+	// SMT against the instrument's natural pair, or one named by hand.
+	with, inverse := ict.Pair(canon)
+	switch v := strings.TrimSpace(q.Get("smt")); v {
+	case "", "auto":
+	case "off":
+		with = ""
+	default:
+		if c, cerr := s.feed.Canonical(v); cerr == nil {
+			with, inverse = c, q.Get("inv") == "1"
+		}
+	}
+	if with == canon {
+		with = ""
+	}
+	smt, smtErr := []ict.Divergence{}, ""
+	if with != "" && len(cs) > 0 {
+		bs, berr := s.feed.Candles(ctx, with, iv, cs[0].Time, at)
+		if berr != nil {
+			smtErr = berr.Error()
+		} else {
+			smt = ict.FindSMT(cs, closedBy(bs, d, at), d, opts, with, inverse)
+		}
+	}
+
 	writeJSON(w, http.StatusOK, struct {
-		Symbol   string      `json:"symbol"`
-		Interval string      `json:"interval"`
-		At       int64       `json:"at"`
-		Replay   bool        `json:"replay"`
-		Bars     int         `json:"bars"`
-		First    int64       `json:"first"`
-		Options  ict.Options `json:"options"`
+		Symbol     string           `json:"symbol"`
+		Interval   string           `json:"interval"`
+		At         int64            `json:"at"`
+		Replay     bool             `json:"replay"`
+		Bars       int              `json:"bars"`
+		First      int64            `json:"first"`
+		Options    ict.Options      `json:"options"`
+		CRT        []ict.Range      `json:"crt"`
+		CRTFrame   string           `json:"crtFrame"`
+		CRTError   string           `json:"crtError,omitempty"`
+		SMT        []ict.Divergence `json:"smt"`
+		SMTWith    string           `json:"smtWith"`
+		SMTInverse bool             `json:"smtInverse"`
+		SMTError   string           `json:"smtError,omitempty"`
 		ict.Result
-	}{canon, string(iv), at.Unix(), replay, len(cs), first, opts, res})
+	}{canon, string(iv), at.Unix(), replay, len(cs), first, opts, crt, frame, crtErr, smt, with, inverse, smtErr, res})
 }
+
+// crtFrames are the higher timeframes a CRT can be read on.
+var crtFrames = map[string]time.Duration{"1h": time.Hour, "4h": 4 * time.Hour, "1d": 24 * time.Hour}

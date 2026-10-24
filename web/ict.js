@@ -20,7 +20,12 @@ export const KINDS = [
   { key: "liq", label: "Likidite", title: "Alınmamış BSL/SSL: swing tepe ve diplerin ötesindeki stoplar; EQH/EQL eşit tepe ve dipler" },
   { key: "sweep", label: "Süpürme", title: "Likiditeyi aşıp aynı barda geri kapanan mumlar" },
   { key: "structure", label: "Yapı", title: "Yapı kırılımları: BOS trend yönünde, MSS trendin tersine" },
+  { key: "crt", label: "CRT", title: "Mum aralığı: üst periyotta 2. mum 1.'nin bir ucunu süpürüp aralığın içinde kapanır; hedef öbür uç" },
+  { key: "smt", label: "SMT", title: "Eşiyle uyumsuzluk: iki ardışık tepede (dipte) biri yenisini yapar, öteki yapamaz" },
 ];
+
+// CRT_FRAMES are the choices for the higher timeframe; auto follows the chart.
+export const CRT_FRAMES = [["auto", "Otomatik"], ["1h", "1 saat"], ["4h", "4 saat"], ["1d", "Günlük"], ["off", "Kapalı"]];
 
 export const OPTION_DEFAULTS = { swing: 5, equalAtr: 0.1, minGapAtr: 0.1, displaceAtr: 1 };
 export const OPTION_RANGES = {
@@ -28,9 +33,12 @@ export const OPTION_RANGES = {
 };
 
 export const DEFAULTS = {
-  show: { fvg: true, ifvg: true, liq: true, sweep: true, structure: true },
+  show: { fvg: true, ifvg: true, liq: true, sweep: true, structure: true, crt: true, smt: true },
   history: false,
   opts: { ...OPTION_DEFAULTS },
+  crtFrame: "auto",
+  smtWith: "",       // empty: the instrument's natural pair
+  smtInverse: false, // only for a pair named by hand
 };
 
 const STORE = "ict.v1";
@@ -44,6 +52,9 @@ export function readPrefs(raw) {
   if (!saved || typeof saved !== "object") return p;
   for (const k of Object.keys(p.show)) if (typeof saved.show?.[k] === "boolean") p.show[k] = saved.show[k];
   if (typeof saved.history === "boolean") p.history = saved.history;
+  if (CRT_FRAMES.some(([k]) => k === saved.crtFrame)) p.crtFrame = saved.crtFrame;
+  if (typeof saved.smtWith === "string" && /^[\w:.=^-]{0,40}$/.test(saved.smtWith)) p.smtWith = saved.smtWith;
+  if (typeof saved.smtInverse === "boolean") p.smtInverse = saved.smtInverse;
   for (const [k, [lo, hi]] of Object.entries(OPTION_RANGES)) {
     const v = Number(saved.opts?.[k]);
     if (Number.isFinite(v) && v >= lo && v <= hi) p.opts[k] = v;
@@ -58,7 +69,7 @@ export function readPrefs(raw) {
 // (end: null); finished ones, drawn only with history on, stop where they
 // finished.
 export function shapes(data, prefs) {
-  const out = { boxes: [], lines: [], marks: [], breaks: [] };
+  const out = { boxes: [], lines: [], marks: [], breaks: [], ranges: [], smts: [] };
   if (!data) return out;
   const { show, history } = prefs;
   for (const g of data.gaps || []) {
@@ -91,13 +102,31 @@ export function shapes(data, prefs) {
   if (show.structure) {
     for (const b of data.breaks || []) out.breaks.push({ ...b, label: b.kind === "mss" ? "MSS" : "BOS" });
   }
+  if (show.crt) {
+    for (const r of data.crt || []) {
+      if (r.state !== "open" && !history) continue;
+      const mark = { hit: " ✓", failed: " ✕", mixed: " ?" }[r.state] || "";
+      out.ranges.push({ ...r, live: r.state === "open", label: `CRT ${r.frame}${mark}` });
+    }
+  }
+  if (show.smt) {
+    for (const d of data.smt || []) out.smts.push({ ...d, label: `SMT · ${shortName(d.with)}` });
+  }
   return out;
+}
+
+// shortName is a pair as the label writes it: ETH, GBPUSD, SI, NDX.
+export function shortName(ref) {
+  const bare = String(ref || "").split(":").pop();
+  return bare.replace(/^\^/, "").replace(/=X$|=F$|\.NYB$/, "").replace(/USDT$/, "") || bare;
 }
 
 // counts is what the strip's chips say: how many of each are live now.
 export function counts(data) {
-  const c = { fvg: 0, ifvg: 0, liq: 0, sweep: 0, structure: 0 };
+  const c = { fvg: 0, ifvg: 0, liq: 0, sweep: 0, structure: 0, crt: 0, smt: 0 };
   if (!data) return c;
+  c.crt = (data.crt || []).filter((r) => r.state === "open").length;
+  c.smt = (data.smt || []).length;
   for (const g of data.gaps || []) {
     if (g.state === "open") c.fvg++;
     if (g.inversion && !g.inversion.end) c.ifvg++;
@@ -126,7 +155,7 @@ const S = {
   error: "",
   host: null,      // the strip's ICT group
   env: null,
-  painted: { boxes: 0, lines: 0, marks: 0, breaks: 0 }, // for the browser tests
+  painted: { boxes: 0, lines: 0, marks: 0, breaks: 0, ranges: 0, smts: 0 }, // for the browser tests
 };
 
 function savePrefs() {
@@ -174,7 +203,11 @@ const load = async () => {
   if (!symbol || !interval) return;
   const seq = ++S.seq;
   const o = S.prefs.opts;
-  const q = new URLSearchParams({ symbol, interval, swing: o.swing, eq: o.equalAtr, gap: o.minGapAtr, disp: o.displaceAtr });
+  const q = new URLSearchParams({
+    symbol, interval, swing: o.swing, eq: o.equalAtr, gap: o.minGapAtr, disp: o.displaceAtr,
+    crt: S.prefs.crtFrame, smt: S.prefs.smtWith || "auto",
+  });
+  if (S.prefs.smtWith && S.prefs.smtInverse) q.set("inv", "1");
   if (S.replayAt !== null) q.set("at", String(S.replayAt));
   S.lastLoad = Date.now();
   let res;
@@ -225,7 +258,7 @@ export function ictReplay(at) {
 //   view.ts, view.series, view.logicalFromTime, view.font
 //   view.lastIndex  the newest bar on screen (replay-aware)
 export function paintICT(ctx, env, view) {
-  S.painted = { boxes: 0, lines: 0, marks: 0, breaks: 0 };
+  S.painted = { boxes: 0, lines: 0, marks: 0, breaks: 0, ranges: 0, smts: 0 };
   if (!S.active || !S.data || S.data.symbol !== S.env.symbol() || S.data.interval !== S.env.interval()) return;
   const sh = shapes(S.data, S.prefs);
   const ts = view.ts;
@@ -364,6 +397,64 @@ export function paintICT(ctx, env, view) {
     ctx.textAlign = "left";
     S.painted.breaks++;
   }
+
+  // Candle ranges: the first candle's range as a dashed frame over the two
+  // higher-timeframe candles, the second's run past it dotted, and the target
+  // — the far end — carried on until it is reached or the read fails.
+  for (const r of sh.ranges) {
+    const xs = left(r.start), xe = left(r.end);
+    const xt = r.at ? right(r.at) : now;
+    const yh = y(r.high), yl = y(r.low), ys = y(r.sweep), yt = y(r.target);
+    if (xs === null || xe === null || xt === null || yh === null || yl === null || !visible(xs, xt)) continue;
+    const color = r.dir === "up" ? up : down;
+    const a = r.live ? "" : "66";
+    const top = Math.round(Math.min(yh, yl)) + 0.5, h = Math.round(Math.abs(yl - yh));
+    ctx.fillStyle = color + "0d";
+    ctx.fillRect(Math.max(0, xs), top, Math.min(paneW, xe) - Math.max(0, xs), h);
+    ctx.strokeStyle = color + (a || "99");
+    ctx.lineWidth = 1;
+    ctx.setLineDash([3, 3]);
+    ctx.strokeRect(Math.round(xs) + 0.5, top, Math.round(xe - xs), h);
+    if (ys !== null) {
+      const xm = left(r.mid);
+      ctx.setLineDash([1, 2]);
+      ctx.beginPath(); ctx.moveTo(xm ?? xs, Math.round(ys) + 0.5); ctx.lineTo(xe, Math.round(ys) + 0.5); ctx.stroke();
+    }
+    if (yt !== null) {
+      const ty = Math.round(yt) + 0.5;
+      ctx.setLineDash([6, 3]);
+      ctx.lineWidth = 1.5;
+      ctx.strokeStyle = color + (a || "d9");
+      ctx.beginPath(); ctx.moveTo(xe, ty); ctx.lineTo(Math.min(paneW, xt), ty); ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.font = font(10, 700);
+      ctx.fillStyle = color + a;
+      ctx.textBaseline = r.dir === "up" ? "bottom" : "top";
+      halo(r.label, Math.max(0, xe) + 4, r.dir === "up" ? ty - 3 : ty + 3);
+    }
+    ctx.setLineDash([]);
+    S.painted.ranges++;
+  }
+
+  // SMT: the chart's two swings joined, the pair's name where the second is.
+  for (const d of sh.smts) {
+    const x0 = lx(d.from), x1 = lx(d.to);
+    const y0 = y(d.priceFrom), y1 = y(d.priceTo);
+    if (x0 === null || x1 === null || y0 === null || y1 === null || !visible(x0, x1)) continue;
+    const color = d.dir === "up" ? up : down;
+    ctx.strokeStyle = color + "cc";
+    ctx.lineWidth = 1.5;
+    ctx.setLineDash([2, 2]);
+    ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.font = font(10, 700);
+    ctx.fillStyle = color;
+    ctx.textAlign = "center";
+    ctx.textBaseline = d.dir === "down" ? "bottom" : "top";
+    halo(d.label, x1, d.dir === "down" ? y1 - 14 : y1 + 14);
+    ctx.textAlign = "left";
+    S.painted.smts++;
+  }
 }
 
 /* ── the strip ──────────────────────────────────────────────────────── */
@@ -416,6 +507,17 @@ function chipTitle(k, n) {
   if (k.key === "structure") {
     const b = last(S.data.breaks);
     return `${k.title}\n${n.structure} kırılım okundu${b ? ` · son: ${b.kind === "mss" ? "MSS" : "BOS"} ${ARROW[b.dir]} ${fmt(b.price)}, ${when(b.at)}${b.strong ? " (hareket mumuyla)" : ""}` : ""}`;
+  }
+  if (k.key === "crt") {
+    if (!S.data.crtFrame) return `${k.title}\nBu periyotta kapalı${S.data.crtError ? ` (${S.data.crtError})` : ""}`;
+    const all = S.data.crt || [];
+    const hit = all.filter((r) => r.state === "hit").length, failed = all.filter((r) => r.state === "failed").length;
+    return `${k.title}\n${S.data.crtFrame} mumlarında ${all.length} CRT: ${n.crt} açık, ${hit} hedefe vardı, ${failed} geçersiz oldu`;
+  }
+  if (k.key === "smt") {
+    if (!S.data.smtWith) return `${k.title}\nBu sembolün varsayılan eşi yok; ayarlardan bir eş yaz`;
+    const d = last(S.data.smt);
+    return `${k.title}\nEş: ${shortName(S.data.smtWith)}${S.data.smtInverse ? " (ters)" : ""} · ${n.smt} uyumsuzluk okundu${d ? ` · son: ${d.dir === "down" ? "tepelerde" : "diplerde"}, ${when(d.to)}` : ""}${S.data.smtError ? `\n${S.data.smtError}` : ""}`;
   }
   return `${k.title}\n${n[k.key]} tane şu an açık`;
 }
@@ -470,6 +572,32 @@ function openSettings(anchor) {
       el("span", { class: "muted", text: f.unit }),
     ]));
   }
+  grid.append(el("label", { text: "CRT periyodu", title: "İki mumun okunduğu üst periyot. Otomatik: 1m/5m'de 1 saat, 15m/30m'de 4 saat, 1h/4h'te günlük." }));
+  grid.append(el("select", {
+    onchange: (ev) => { S.prefs.crtFrame = ev.target.value; savePrefs(); load(); },
+  }, CRT_FRAMES.map(([k, label]) => el("option", { value: k, text: label, selected: S.prefs.crtFrame === k ? "selected" : null }))));
+  const auto = S.data?.smtWith && !S.prefs.smtWith ? shortName(S.data.smtWith) : "";
+  grid.append(el("label", { text: "SMT eşi", title: "Boş bırakılırsa sembolün doğal eşi: BTC↔ETH, EURUSD↔GBPUSD, altın↔gümüş, S&P↔Nasdaq, USD çiftleri↔DXY." }));
+  grid.append(el("span", { class: "go-ict-field" }, [
+    el("input", {
+      type: "text", value: S.prefs.smtWith, placeholder: auto ? `otomatik: ${auto}` : "ör. ETHUSDT, DX-Y.NYB", spellcheck: "false",
+      onchange: (ev) => {
+        const v = ev.target.value.trim();
+        if (!/^[\w:.=^-]{0,40}$/.test(v)) return;
+        S.prefs.smtWith = v;
+        savePrefs();
+        load();
+      },
+    }),
+  ]));
+  grid.append(el("label", { text: "" }));
+  grid.append(el("label", { class: "go-ict-check" }, [
+    el("input", {
+      type: "checkbox", checked: S.prefs.smtInverse ? "checked" : null,
+      onchange: (ev) => { S.prefs.smtInverse = ev.target.checked; savePrefs(); if (S.prefs.smtWith) load(); },
+    }),
+    el("span", { text: "Ters ilişki (EURUSD'ye karşı DXY gibi)" }),
+  ]));
   grid.append(el("label", { text: "Geçmiş" }));
   grid.append(el("label", { class: "go-ict-check" }, [
     el("input", {
@@ -488,6 +616,9 @@ function openSettings(anchor) {
         onclick: () => {
           S.prefs.opts = { ...OPTION_DEFAULTS };
           S.prefs.history = DEFAULTS.history;
+          S.prefs.crtFrame = DEFAULTS.crtFrame;
+          S.prefs.smtWith = DEFAULTS.smtWith;
+          S.prefs.smtInverse = DEFAULTS.smtInverse;
           savePrefs();
           load();
           S.env.redraw();
