@@ -103,6 +103,7 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /api/resolve", s.resolve)
 	s.routeTerminal(mux)
 	s.routeChartGo(mux)
+	s.routeKeyLevels(mux)
 	s.routeAlerts(mux)
 	s.routeCalendar(mux)
 	s.routeAuth(mux)

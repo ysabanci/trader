@@ -40,6 +40,16 @@
   --series-7: #8bc34a;
   --series-8: #787b86;
 
+  /* Key levels, one hue per period (web/keylevels.js). Validated as a set on
+     both chart surfaces: day, week, month and quarter stay apart for every
+     eye, and each line carries its name, so colour is never the only cue.
+     Brighter than a fill would be: these are hairlines and 11px text. */
+  --kl-day:     #22b8cf;
+  --kl-week:    #f5b82e;
+  --kl-month:   #b18cff;
+  --kl-quarter: #f06292;
+  --kl-year:    #b2b5be;
+
   /* One face throughout, with tabular figures so numbers still line up in
      columns; true monospace is kept for code. */
   --sans: -apple-system, BlinkMacSystemFont, "Trebuchet MS", Roboto, Ubuntu, sans-serif;
@@ -77,6 +87,14 @@
   --chart-border:    #e0e3eb;
   --chart-crosshair: #9598a1;
   --chart-label:     #131722;
+
+  /* Darker steps of the same hues: TradingView's pale yellow weekly line is
+     all but invisible on white. */
+  --kl-day:     #0089a8;
+  --kl-week:    #b7790f;
+  --kl-month:   #7b4fd6;
+  --kl-quarter: #d6336c;
+  --kl-year:    #5d606b;
 }
 
 /* Mixed: a white chart in a dark frame. The page is the light theme — the
@@ -763,6 +781,75 @@ input::placeholder, textarea::placeholder { color: var(--text-muted); }
 .ind-set-foot { display: flex; gap: 6px; padding: 8px; border-top: 1px solid var(--border); }
 .ind-set-foot .spacer { flex: 1; }
 .ind-set-foot .danger:hover { color: var(--down); }
+/* The session table (web/keylevels.js): TradingView's statistics table, in
+   the chart's corner beside the price axis. Hairline grid, the row's colour on
+   its name, and the same colour on a cell when it has happened this time. */
+.kl-table {
+  position: absolute; top: 8px; right: 64px; z-index: 4;
+  font: 11px/1.45 var(--sans); font-variant-numeric: tabular-nums; color: var(--text);
+  background: color-mix(in srgb, var(--chart-bg) 94%, transparent);
+  border: 1px solid var(--chart-border); border-radius: 4px; overflow: hidden;
+  box-shadow: 0 1px 3px #0000001a;
+}
+.kl-table[hidden] { display: none; }
+.kl-table.replay { border-style: dashed; }
+/* The page's data tables are full-width with sticky upper-case headers; this
+   one is a compact grid, so those are undone here. */
+.kl-table table { border-collapse: collapse; margin: -1px; width: auto; font-size: inherit; }
+.kl-table th, .kl-table td {
+  border: 1px solid var(--chart-border); padding: 1px 7px; white-space: nowrap;
+  font-family: var(--sans); font-size: inherit;
+}
+.kl-table th { position: static; text-transform: none; letter-spacing: normal; z-index: auto; background: none; }
+.kl-table thead th { font-weight: 500; font-size: 10.5px; color: var(--text-muted); text-align: center; padding: 2px 7px; }
+.kl-table tbody th {
+  text-align: left; font-weight: 600; color: var(--text);
+  background: color-mix(in srgb, var(--c) 24%, transparent);
+}
+.kl-table td { text-align: right; min-width: 38px; color: var(--text-2); cursor: default; border-bottom: 1px solid var(--chart-border); }
+.kl-table td.on { background: color-mix(in srgb, var(--c) 28%, transparent); color: var(--text); }
+.kl-table .kl-corner { min-width: 0; }
+.kl-dot {
+  display: inline-block; width: 5px; height: 5px; border-radius: 50%; margin: 0 5px 1px 0;
+  background: var(--c); vertical-align: middle; animation: kl-pulse 2s ease-in-out infinite;
+}
+@keyframes kl-pulse { 50% { opacity: .35; } }
+@media (prefers-reduced-motion: reduce) { .kl-dot { animation: none; } }
+.kl-wait { padding: 4px 9px; color: var(--text-muted); }
+.kl-table.folded { border-radius: 999px; }
+.kl-chip, .kl-fold {
+  all: unset; cursor: pointer; font: 500 11px var(--sans); color: var(--text-2);
+}
+.kl-chip { display: block; padding: 2px 10px; }
+.kl-chip:hover, .kl-fold:hover { color: var(--text); }
+.kl-fold { padding: 0 2px; font-size: 10px; }
+@media (max-width: 720px) {
+  .kl-table { font-size: 10px; }
+  .kl-table th, .kl-table td { padding: 0 4px; }
+  .kl-table td { min-width: 30px; }
+}
+
+.kl-settings { width: 340px; }
+.kl-grid {
+  display: grid; grid-template-columns: 64px 1fr; gap: 7px 10px; align-items: start;
+  padding: 9px 10px; border-bottom: 1px solid var(--border);
+}
+.kl-frame { color: var(--c); font-weight: 600; font-size: 11.5px; padding-top: 1px; }
+.kl-opts { display: flex; flex-wrap: wrap; gap: 3px 12px; }
+.kl-rows { display: grid; grid-template-columns: 1fr 1fr; gap: 3px 12px; }
+.kl-check { display: inline-flex; align-items: center; gap: 5px; font-size: 12px; color: var(--text-2); cursor: pointer; }
+.kl-check:hover { color: var(--text); }
+.kl-check input { margin: 0; }
+.kl-sw { width: 9px; height: 9px; border-radius: 2px; flex: none; }
+.kl-seg { display: inline-flex; border: 1px solid var(--border-2); border-radius: 4px; overflow: hidden; width: max-content; }
+.kl-seg button {
+  all: unset; padding: 2px 9px; font-size: 11.5px; color: var(--text-2); cursor: pointer;
+}
+.kl-seg button + button { border-left: 1px solid var(--border-2); }
+.kl-seg button:hover { color: var(--text); background: var(--surface-3); }
+.kl-seg button.on { background: var(--accent); color: #fff; }
+.kl-seg button:focus-visible { outline: 1px solid var(--accent); outline-offset: -1px; }
+
 .draw-hint {
   position: absolute; left: 50%; transform: translateX(-50%); bottom: 12px; z-index: 6;
   background: var(--surface-3); border: 1px solid var(--border); border-radius: var(--r);
