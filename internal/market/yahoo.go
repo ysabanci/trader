@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"net/url"
 	"strconv"
+	"strings"
 	"time"
 	_ "time/tzdata" // exchange zones must resolve on a host without zoneinfo
 )
@@ -30,6 +31,21 @@ func NewYahoo(hc *http.Client) *Yahoo {
 
 // Name identifies the provider in symbol references.
 func (y *Yahoo) Name() string { return "yahoo" }
+
+// futuresDelay is how late Yahoo's futures can be. CME licensing puts the
+// public feed ten minutes behind; measured, it runs later than that at times,
+// so the margin is doubled. Gold opened after a while came back with a 91-minute
+// hole in its 1m bars and a 15m bar holding one price where the market had
+// moved ten dollars — both cached as final from a source still catching up.
+const futuresDelay = 20 * time.Minute
+
+// Delay reports how late Yahoo publishes a symbol.
+func (y *Yahoo) Delay(symbol string) time.Duration {
+	if strings.HasSuffix(strings.ToUpper(symbol), "=F") {
+		return futuresDelay
+	}
+	return 0
+}
 
 // Supports claims every symbol: Yahoo is the registry's fallback provider.
 func (y *Yahoo) Supports(string) bool { return true }

@@ -155,6 +155,15 @@ func (f *Feed) Candles(ctx context.Context, ref string, iv market.Interval, star
 	// always refreshed rather than frozen half-formed. A bar that starts before
 	// that boundary but has not finished is refreshed through windowStart.
 	settled := end.Truncate(iv.Duration())
+	// A delayed source has not published its last minutes yet; what it would
+	// answer for them now is not what it will answer later.
+	if d, ok := p.(market.Delayed); ok {
+		if lag := d.Delay(sym); lag > 0 {
+			if s := end.Add(-lag).Truncate(iv.Duration()); s.Before(settled) {
+				settled = s
+			}
+		}
+	}
 	now := f.clock()
 	tailFresh := f.tailWindow(iv)
 

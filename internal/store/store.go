@@ -162,6 +162,18 @@ var onceMigrations = []struct {
 		},
 	},
 	{
+		// Yahoo's futures arrive late, and their newest minutes were recorded
+		// as downloaded before Yahoo had published them: holes in the 1m bars
+		// and intraday bars cut short, kept for good. The feed now waits out
+		// the delay; forgetting what was covered refills what is still inside
+		// Yahoo's window. The bars stay and are overwritten by the download.
+		name: "yahoo-futures-delay",
+		stmts: []string{
+			`DELETE FROM candle_ranges WHERE provider='yahoo' AND symbol LIKE '%=F'
+			 AND interval IN ('1m','5m','15m','30m','1h','4h')`,
+		},
+	},
+	{
 		// Headlines used to be visible to everyone and filed under the source's
 		// name, which every account picks for itself. They are now filed under
 		// the feed's address and shown only to accounts that follow it.
