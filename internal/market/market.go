@@ -86,6 +86,14 @@ type Provider interface {
 	Candles(ctx context.Context, symbol string, interval Interval, start, end time.Time) ([]Candle, error)
 }
 
+// Delayed is implemented by a provider whose data for some symbols arrives
+// late. Bars that recent are not final at the source yet, so the cache must not
+// record them as downloaded: a bar fetched the moment the clock passed its end
+// holds only what the source had published by then, and would be kept that way.
+type Delayed interface {
+	Delay(symbol string) time.Duration
+}
+
 // Registry routes symbol references to providers.
 type Registry struct {
 	providers []Provider
