@@ -60,6 +60,7 @@ export const SECTIONS = [
           { ui: "Günlük", t: "Günlük sekmesi", d: "İşlem günlüğün, R cinsinden istatistiklerin ve prop firma değerlendirmen." },
           { ui: "Araştırma", t: "Araştırma sekmesi", d: "Strateji testleri (backtest) ve prop firma profilleri." },
           { ui: "Profil", t: "Profil sekmesi", d: "Hesap bilgilerin, şifren ve açık oturumların." },
+          { ui: "🛡 gün 4.580", t: "Prop bekçisi", d: "Canlı prop hesabının en yakın zarar tabanına (günlük ya da toplam) kalan tutarı. Yeşil: limitin yarısından fazlası duruyor; sarı: yarıdan az; kırmızı: beşte birden az ya da **İHLAL**. Tıklayınca hesap paneli açılır; ayrıntılar **Prop bekçisi** bölümünde." },
           { ui: "● USD CPI 2s 14dk", t: "Haber geri sayımı", d: "Seçtiğin para birimlerinin bir sonraki önemli haberine kalan süre. Uyarı süresine girince sarıya, haberin öncesi ve sonrasındaki **yasak penceresinde** kırmızıya döner ve işlem açabileceğin ana kadar geri sayar. Tıklayınca haftanın takvimi açılır; ayrıntılar **Ekonomik takvim** bölümünde." },
           { ui: "● canlı", t: "Bağlantı durumu", d: "**canlı** yazıyorsa fiyatlar akıyor demektir. **bağlanıyor…** ya da **yeniden bağlanıyor…** yazıyorsa bağlantı kuruluyordur; site kendiliğinden yeniden dener, sayfayı yenilemen gerekmez." },
           { ui: "12:00:00 UTC", t: "Saat", d: "Şu anki UTC saati. Grafikteki saatler araç çubuğundaki saat dilimine göre yazılır; bu saat ise hep UTC'dir." },
@@ -455,6 +456,38 @@ export const SECTIONS = [
   },
 
   {
+    id: "prop-bekci",
+    title: "Prop bekçisi (günlük kayıp)",
+    lead: "Canlı prop hesabının firmanın günlük ve toplam zarar tabanlarına ne kadar uzak olduğunu anlık gösterir. MT5 köprüsü gelene kadar bakiye senin platformdan okuyup girdiğin bakiyedir; sonrasını günlükteki işlemlerinden ben eklerim, açık işlemlerini canlı fiyatla değerlerim.",
+    blocks: [
+      { h: "Kurmak" },
+      {
+        steps: [
+          "Önce **Araştırma → Prop firma profilleri**'nden hesabının profilini kaydet (hazır FTMO / Finotive profilleri var).",
+          "Üst çubukta **🛡 Prop**'a tıkla, profili seç ve platformda gördüğün **güncel bakiyeyi** yaz.",
+          "Gün başı bakiyesi bugünkünden farklıysa (bugün işlem yaptıysan) **Gün başı bakiye**'yi de gir; takipli limitte zirve bakiyen başlangıçtan yüksekse **Zirve bakiye**'yi gir.",
+          "İşlemlerini **J** ile, **lot** girerek günlüğe kaydet: açık işlemler canlı fiyatla değerlenir, kapattıkların bakiyeye eklenir.",
+        ],
+      },
+      { h: "Panel" },
+      {
+        items: [
+          { t: "Özsermaye · Bakiye · Açık K/Z · Bugün kapanan", d: "Özsermaye = bakiye + açık pozisyonların canlı kâr/zararı (long satış fiyatından, short alış fiyatından). **Bugün kapanan**, firmanın gününde kapanan işlemlerin toplamı." },
+          { t: "Günlük zarar", d: "Firmanın sıfırlama saatindeki bakiyeden (gün başı) başlangıç bakiyesinin yüzdesi kadar aşağısı tabandır. Çubuk kullanılan kısmı gösterir; özsermaye tabanın altına inerse **İHLAL**." },
+          { t: "Toplam zarar", d: "Statik limitte başlangıç bakiyesinden, takipli limitte ulaşılan zirveden ölçülür. **Başlangıçta durur** seçiliyse taban yukarı kayar ama başlangıç bakiyesini geçmez." },
+          { t: "Kâr hedefi", d: "Hedefe kalan tutar ve ilerleme." },
+          { t: "Stoplar vurursa", d: "Açık pozisyonların hepsi stop olsa hangi limite ne kalır. Stopsuz pozisyon varsa uyarır: zararı sınırsızdır." },
+          { t: "Pozisyonlar", d: "Günlükte açık ve lotlu işlemler: sembol, yön, lot, giriş ve canlı kâr/zarar." },
+          { ui: "Bakiye", t: "Bakiyeyi güncelle", d: "Platformdaki bakiyeyi yeniden yaz. Yeni bakiye, o ana kadar kapanan işlemleri zaten içerir; gün başı bakiyesi aynı gün içinde değişmez." },
+          { t: "Gün dönümü", d: "Firmanın sıfırlama saati gelince gün başı bakiyesi o anki bakiye olur; gün sonu takipli limitte zirve de ona yükselir. Hiçbir şey yapman gerekmez." },
+          { t: "Uyarılar", d: "Günlük limitin %50'si, %80'i ve tamamı kullanıldığında sayfada bildirim ve ses. Her eşik günde bir kez." },
+        ],
+      },
+      { warn: "Geri oynatmada kaydedilen işlemler hesaba girmez: kaydı girişinden bir günden daha sonra yapılan işlem geçmişte alınmış sayılır. Lotsuz işlemler paraya çevrilemez ve panelde ayrıca sayılır. Gerçek rakamlar firmanın panelidir; burası onun canlı tahminidir." },
+    ],
+  },
+
+  {
     id: "gunluk",
     title: "İşlem günlüğü",
     lead: "İşlemlerini R cinsinden kaydedip ölçmek için. **R**, stopa kadar olan risktir: 1R kazanmak, riske ettiğin kadar kazanmak demektir.",
@@ -468,7 +501,8 @@ export const SECTIONS = [
           { ui: "SAT · AL", t: "Yön", d: "Short ya da long. Pencere canlı grafikten açıldıysa düğmelerin altında satış ve alış fiyatları yazar; long'da giriş alış fiyatından gelir." },
           { t: "Giriş · Stop (SL) · Hedef (TP)", d: "Fiyat seviyeleri. Stop ve hedef isteğe bağlıdır ama stop girilmezse işlem R ile puanlanamaz. Stop yanlış taraftaysa pencere uyarır." },
           { t: "Giriş zamanı", d: "Saniyesine kadar." },
-          { t: "Pozisyon büyüklüğü", d: "Açılır bölüm. **Riskten lot hesapla** seçiliyken hesap bakiyesi, risk yüzdesi ve stoptan lotu hesaplar; **Lotu ben gireyim** seçiliyken lotu sen yazarsın, lot kutusundaki **−** ve **+** lot adımı kadar değiştirir. Stop ve hedefi fiyat yerine pip mesafesiyle de girebilirsin. Altta stop mesafesi, pip değeri, risk tutarı, kâr ve R:R, nominal değer ve teminat görünür. Hesap para birimine çevirmek için gereken kur alınamazsa uyarır." },
+          { t: "Pozisyon büyüklüğü", d: "Açılır bölüm. **Riskten lot hesapla** seçiliyken hesap bakiyesi, risk yüzdesi ve stoptan lotu hesaplar; **Lotu ben gireyim** seçiliyken lotu sen yazarsın, lot kutusundaki **−** ve **+** lot adımı kadar değiştirir. Stop ve hedefi fiyat yerine pip mesafesiyle de girebilirsin. Altta stop mesafesi, pip değeri, risk tutarı, kâr ve R:R, nominal değer ve teminat görünür. Hesap para birimine çevirmek için gereken kur alınamazsa uyarır. Prop hesabı kuruluysa bakiye alanı canlı özsermayeyle dolar (sen yazmadıysan)." },
+          { ui: "Limitten %38", t: "Limitten", d: "Prop hesabı kuruluysa: bu stop vurursa, firmanın bugün (ya da toplamda) hâlâ izin verdiği zararın yüzde kaçını harcar. **AŞAR** yazıyorsa bu stop tek başına hesabı kapatır." },
           { t: "Setup", d: "Örneğin FVG, Order block, BOS. Daha önce yazdıkların öneri olarak gelir; günlükteki dağılım tablosu bu alana göre gruplar." },
           { t: "Not", d: "Neden girdiğin, ne öğrendiğin." },
           { ui: "▶ İşlemi ileri sar", t: "İleri sar", d: "Girişten sonraki mumları tarar: stop mu hedef mi önce geldi, çıkış fiyatı ve zamanı neydi, işlem sırasında gördüğün en kötü fiyat (MAE) neydi, hepsini bulur. Sembol, giriş zamanı, giriş fiyatı ve stop gerekir." },
@@ -657,6 +691,7 @@ export const SECTIONS = [
           { t: "CHoCH", d: "Karakter değişimi: trendin tersine ilk yapı kırılımı." },
           { t: "Düşüş (drawdown)", d: "Bakiyenin zirvesinden ne kadar aşağıda olduğu." },
           { t: "FVG", d: "Adil değer boşluğu: üç mumluk dizide fiyatın boş geçtiği alan." },
+          { t: "Gün başı bakiyesi", d: "Prop firmasının sıfırlama saatindeki bakiye; günlük zarar limiti bundan ölçülür." },
           { t: "Haber penceresi", d: "Yüksek etkili bir haberin öncesi ve sonrasında prop firmanın işlem açmayı yasakladığı süre; çoğu firmada ±2 dakika." },
           { t: "Heikin Ashi", d: "Önceki mumla ortalanarak kurulan, trendi daha düzgün gösteren mum türü." },
           { t: "Hedef (TP)", d: "Kâr al seviyesi." },

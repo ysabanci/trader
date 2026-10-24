@@ -109,6 +109,61 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .conn.down .dot { background: var(--down); }
 .clock { font-family: var(--mono); font-size: 12px; color: var(--text-muted); font-variant-numeric: tabular-nums; }
 
+/* prop guard: the pill shows what is left before the nearest loss floor */
+.guard-pill {
+  display: inline-flex; align-items: center; gap: 5px; padding: 3px 9px; border-radius: 999px;
+  border: 1px solid var(--border); background: var(--surface-2); color: var(--text-2); font-size: 12px; cursor: pointer;
+}
+.guard-pill:hover { background: var(--surface-3); color: var(--text); }
+.guard-pill .gp-icon { font-size: 11px; filter: grayscale(1); opacity: .7; }
+.guard-pill .gp-label { color: var(--text-muted); }
+.guard-pill .gp-val { font-family: var(--mono); font-variant-numeric: tabular-nums; color: var(--text); }
+.guard-pill.ok { border-color: #26a69a66; }
+.guard-pill.ok .gp-icon, .guard-pill.warn .gp-icon, .guard-pill.danger .gp-icon, .guard-pill.breach .gp-icon { filter: none; opacity: 1; }
+.guard-pill.warn { border-color: var(--warn); }
+.guard-pill.warn .gp-val { color: var(--warn); }
+.guard-pill.danger, .guard-pill.breach { border-color: var(--down); background: #ef53501f; }
+.guard-pill.danger .gp-val, .guard-pill.breach .gp-val { color: var(--down); font-weight: 600; }
+.guard-pill.breach { animation: calPulse 1.4s ease-in-out infinite; }
+@media (prefers-reduced-motion: reduce) { .guard-pill.breach { animation: none; } }
+@media (max-width: 760px) { .guard-pill .gp-label { display: none; } }
+
+.guard-pop { width: 420px; max-width: calc(100vw - 16px); }
+.guard-head { gap: 10px; align-items: flex-start; }
+.guard-sub { font-weight: 400; color: var(--text-muted); font-size: 11px; margin-top: 2px; }
+.guard-figures { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; padding: 10px; border-bottom: 1px solid var(--border); }
+.gf-k { font-size: 10px; text-transform: uppercase; letter-spacing: .05em; color: var(--text-muted); }
+.gf-v { font-family: var(--mono); font-variant-numeric: tabular-nums; font-size: 13px; color: var(--text); margin-top: 2px; }
+.gf-v.pos { color: var(--up); } .gf-v.neg { color: var(--down); }
+.gf-s { font-size: 10px; color: var(--text-muted); }
+.guard-meter { padding: 8px 10px 6px; border-bottom: 1px solid var(--border); }
+.gm-head { display: flex; justify-content: space-between; font-size: 12px; color: var(--text-2); }
+.gm-left { font-family: var(--mono); font-variant-numeric: tabular-nums; color: var(--text); }
+.gm-bar { height: 6px; border-radius: 3px; background: var(--surface-3); margin: 5px 0 4px; overflow: hidden; }
+.gm-fill { height: 100%; background: var(--up); border-radius: 3px; }
+.guard-meter.warn .gm-fill { background: var(--warn); }
+.guard-meter.danger .gm-fill, .guard-meter.breach .gm-fill { background: var(--down); }
+.guard-meter.breach .gm-left { color: var(--down); font-weight: 600; }
+.guard-meter.target .gm-fill { background: var(--accent); }
+.gm-sub { font-size: 11px; color: var(--text-muted); }
+.guard-stops { padding: 7px 10px; font-size: 12px; color: var(--text-2); border-bottom: 1px solid var(--border); }
+.guard-stops.bad { color: var(--down); }
+.guard-pos { padding: 4px 0; border-bottom: 1px solid var(--border); }
+.guard-pos-empty { padding: 8px 10px; border-bottom: 1px solid var(--border); }
+.gp-row { display: grid; grid-template-columns: 70px 34px minmax(0, 1fr) auto; gap: 6px; align-items: center; padding: 3px 10px; font-size: 12px; }
+.gp-sym { font-family: var(--mono); color: var(--text); }
+.gp-side { font-size: 10px; font-weight: 600; } .gp-side.long { color: var(--up); } .gp-side.short { color: var(--down); }
+.gp-lots { color: var(--text-muted); font-family: var(--mono); font-size: 11px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.gp-pnl { font-family: var(--mono); font-variant-numeric: tabular-nums; text-align: right; }
+.gp-pnl.pos { color: var(--up); } .gp-pnl.neg { color: var(--down); }
+.guard-foot { padding: 7px 10px; font-size: 11px; display: flex; flex-direction: column; gap: 3px; }
+.guard-warn { color: var(--warn); }
+.guard-form { padding: 10px; display: flex; flex-direction: column; gap: 8px; }
+.guard-field { display: flex; flex-direction: column; gap: 3px; font-size: 12px; color: var(--text-2); }
+.guard-field input, .guard-field select { width: 100%; }
+.guard-actions { display: flex; justify-content: space-between; align-items: center; }
+@media (max-width: 520px) { .guard-figures { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+
 /* economic calendar: the pill counts down to the next release that counts,
    amber inside the warning time, red inside the stand-aside window */
 .cal-pill {

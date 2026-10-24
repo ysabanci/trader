@@ -196,3 +196,24 @@ func (s *Store) JournalSetups(owner string) ([]string, error) {
 	}
 	return out, rows.Err()
 }
+
+// OpenJournalSymbols lists the symbols of open, sized trades entered since
+// since, across every account. A live position has to be priced even when no
+// list or chart shows its symbol: that is what the prop panel floats.
+func (s *Store) OpenJournalSymbols(since time.Time) ([]string, error) {
+	rows, err := s.db.Query(`SELECT DISTINCT symbol FROM journal_trades
+		WHERE outcome = 'open' AND lots > 0 AND entry_ts >= ?`, since.UnixMilli())
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []string
+	for rows.Next() {
+		var sym string
+		if err := rows.Scan(&sym); err != nil {
+			return nil, err
+		}
+		out = append(out, sym)
+	}
+	return out, rows.Err()
+}

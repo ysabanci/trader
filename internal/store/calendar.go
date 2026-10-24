@@ -196,6 +196,12 @@ func (s *Store) SetPref(owner, key string, v any, now time.Time) error {
 	return err
 }
 
+// DeletePref forgets one preference.
+func (s *Store) DeletePref(owner, key string) error {
+	_, err := s.db.Exec(`DELETE FROM user_prefs WHERE owner=? AND key=?`, owner, key)
+	return err
+}
+
 // UserByOwner resolves an owner key ("user:<id>") to its account.
 func (s *Store) UserByOwner(owner string) (User, error) {
 	id, ok := strings.CutPrefix(owner, "user:")

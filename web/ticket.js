@@ -5,6 +5,7 @@
 // what does the stop cost — and by refusing to let the arithmetic be guessed.
 
 import { $, $$, el, api, post, guard, money, ok } from "./core.js";
+import { propRisk } from "./propguard.js";
 
 let spec = null;          // contract terms for the current symbol
 let rate = 1;             // quote currency -> account currency
@@ -162,6 +163,9 @@ const runSize = guard(async () => {
   }
 
   const cur = spec.quoteCurrency === "USDT" ? "USD" : "USD";
+  // With a live prop account the stop is also read against what the firm
+  // still allows today: the question before every trade under a daily limit.
+  const pr = propRisk(size.riskAmount);
   // Filtered rather than passed through: replaceChildren takes (Node or
   // DOMString), so a null argument is not skipped — it is stringified and lands
   // in the grid as the literal word "null". Without a target price there is no
@@ -175,6 +179,8 @@ const runSize = guard(async () => {
     size.rewardRatio
       ? cell("Kâr / R:R", `${money(size.reward)} ${cur}`, "pos", `${size.rewardRatio.toFixed(2)}R`)
       : null,
+    pr ? cell("Limitten", pr.share >= 1 ? "AŞAR" : `%${Math.round(pr.share * 100)}`,
+      pr.share >= 0.5 ? "neg" : "", `${pr.kind} kalanı ${money(pr.left)}`) : null,
     cell("Nominal", money(size.notional)),
     cell("Teminat", money(size.margin), "", `1:${spec.leverage}`),
   ].filter(Boolean));

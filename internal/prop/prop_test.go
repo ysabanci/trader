@@ -132,24 +132,58 @@ func TestTrailingEODFloorRatchetsUpWithProfit(t *testing.T) {
 	}
 }
 
+// The trail rises with the peak until the floor reaches the deposit, and
+// stops there: the account doubles, the floor is 100,000 — not 190,000, and not
+// the 90,000 it started at.
 func TestTrailStopsAtInitialFreezesTheFloor(t *testing.T) {
 	p := ftmo2Step()
 	p.DailyLossPct = 0
 	p.MaxLossMode = TrailingEOD
 	p.TrailStopsAtInitial = true
-	// The account doubles, but the trail was capped at the deposit, so the floor
-	// stays at 90,000 rather than climbing to 190,000.
-	pts := []Point{
-		at(2, 1, 100000, 100000),
-		at(2, 23, 200000, 200000),
-		at(3, 12, 95000, 95000),
+	run := func(last float64) *Report {
+		t.Helper()
+		rep, err := Evaluate(p, []Point{
+			at(2, 1, 100000, 100000),
+			at(2, 23, 200000, 200000),
+			at(3, 12, last, last),
+		}, nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return rep
 	}
-	rep, err := Evaluate(p, pts, nil)
-	if err != nil {
-		t.Fatal(err)
+	if rep := run(101000); rep.Breach != nil {
+		t.Fatalf("taban 100.000'de donmalıydı, 101.000 ihlal değil: %+v", rep.Breach)
 	}
-	if rep.Breach != nil {
-		t.Fatalf("takip başlangıç bakiyesinde donmalıydı: %+v", rep.Breach)
+	rep := run(99000)
+	if rep.Breach == nil || rep.Breach.Rule != "max_loss" {
+		t.Fatalf("99.000 donmuş tabanın (100.000) altında, ihlal beklendi: %+v", rep.Breach)
+	}
+	if rep.Breach.Value != 11000 {
+		t.Fatalf("ihlal değeri referanstan (110.000) ölçülmeli: %v", rep.Breach.Value)
+	}
+}
+
+func TestMaxFloorByMode(t *testing.T) {
+	p := ftmo2Step() // 100k, 10%
+	cases := []struct {
+		mode  DrawdownMode
+		stop  bool
+		peak  float64
+		floor float64
+	}{
+		{Static, false, 150000, 90000},
+		{TrailingEOD, false, 105000, 95000},
+		{TrailingEOD, false, 150000, 140000},
+		{TrailingEOD, true, 105000, 95000},  // still trailing below the deposit
+		{TrailingEOD, true, 150000, 100000}, // frozen at the deposit
+		{TrailingLive, false, 99000, 90000}, // a peak below the deposit is the deposit
+	}
+	for _, c := range cases {
+		p.MaxLossMode, p.TrailStopsAtInitial = c.mode, c.stop
+		if got := MaxFloor(p, c.peak); got != c.floor {
+			t.Errorf("%s dur=%v zirve %.0f: taban %.0f, beklenen %.0f", c.mode, c.stop, c.peak, got, c.floor)
+		}
 	}
 }
 
