@@ -93,6 +93,7 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /api/quote", s.quote)
 	mux.HandleFunc("POST /api/backtest", s.backtest)
 	s.routeProp(mux)
+	s.routePropAccount(mux)
 	s.routeJournal(mux)
 	s.routeInstrument(mux)
 	mux.HandleFunc("GET /api/trades", s.listTrades)

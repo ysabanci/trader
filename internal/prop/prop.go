@@ -59,7 +59,8 @@ type Profile struct {
 	// TrailStopsAtInitial freezes a trailing floor once it reaches the opening
 	// deposit, so profit past that point is no longer at risk from the trail.
 	// Several firms do this and several do not; it changes the outcome, so it is
-	// stated rather than assumed.
+	// stated rather than assumed. The floor still trails up to the deposit:
+	// on 100k with a 10% limit it starts at 90k and stops at 100k.
 	TrailStopsAtInitial bool `json:"trailStopsAtInitial"`
 
 	// MinTradingDays counts days on which at least one position was opened.
@@ -269,7 +270,7 @@ func Evaluate(p Profile, points []Point, entries []Entry) (*Report, error) {
 		}
 
 		if p.MaxLossPct > 0 {
-			rep.worstMaxLoss = math.Max(rep.worstMaxLoss, maxReference(p, peak)-pt.Equity)
+			rep.worstMaxLoss = math.Max(rep.worstMaxLoss, MaxFloor(p, peak)+maxLimit-pt.Equity)
 		}
 
 		if b := checkFloors(p, pt, cur, dailyLimit, maxLimit, peak); b != nil {
@@ -298,7 +299,7 @@ func Evaluate(p Profile, points []Point, entries []Entry) (*Report, error) {
 		}
 	}
 
-	rep.Objectives = objectives(p, rep, best, positive, maxFloor(p, peak, maxLimit))
+	rep.Objectives = objectives(p, rep, best, positive, MaxFloor(p, peak))
 	for _, o := range rep.Objectives {
 		if !o.OK && o.Hard {
 			rep.Passed = false
@@ -321,11 +322,11 @@ func checkFloors(p Profile, pt Point, cur *Day, dailyLimit, maxLimit, peak float
 		}
 	}
 	if p.MaxLossPct > 0 {
-		floor := maxFloor(p, peak, maxLimit)
+		floor := MaxFloor(p, peak)
 		if pt.Equity < floor {
 			return &Breach{
 				Rule: "max_loss", Label: "Toplam zarar limiti",
-				Time: pt.Time, Value: peak - pt.Equity, Limit: maxLimit,
+				Time: pt.Time, Value: floor + maxLimit - pt.Equity, Limit: maxLimit,
 				Detail: fmt.Sprintf("özsermaye %.2f, taban %.2f (%s)",
 					pt.Equity, floor, modeLabel(p.MaxLossMode)),
 			}
@@ -334,23 +335,27 @@ func checkFloors(p Profile, pt Point, cur *Day, dailyLimit, maxLimit, peak float
 	return nil
 }
 
-func maxFloor(p Profile, peak, maxLimit float64) float64 {
+// MaxFloor is the equity below which the overall limit closes the account,
+// given the highest balance (or equity, for a live trail) the account reached.
+//
+// A static limit hangs from the deposit. A trailing one hangs from the peak and
+// only ever rises; with TrailStopsAtInitial it rises no further than the
+// deposit itself. It used to cap the peak at the deposit instead, which left
+// the floor at deposit minus limit for good — a trailing rule that never
+// trailed, and an account the firm had already closed reported as alive.
+func MaxFloor(p Profile, peak float64) float64 {
 	if p.MaxLossPct == 0 {
 		return math.Inf(-1)
 	}
-	return maxReference(p, peak) - maxLimit
-}
-
-// maxReference is the level the overall loss is measured down from: the deposit
-// for a static limit, the ratcheted peak for a trailing one.
-func maxReference(p Profile, peak float64) float64 {
+	limit := p.InitialBalance * p.MaxLossPct / 100
 	if p.MaxLossMode == Static || p.MaxLossMode == "" {
-		return p.InitialBalance
+		return p.InitialBalance - limit
 	}
+	floor := math.Max(peak, p.InitialBalance) - limit
 	if p.TrailStopsAtInitial {
-		return math.Min(peak, p.InitialBalance)
+		floor = math.Min(floor, p.InitialBalance)
 	}
-	return peak
+	return floor
 }
 
 func closeDay(d *Day, p Profile) {

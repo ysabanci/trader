@@ -14,6 +14,7 @@ import { loadJournal, openDialog as openTradeDialog, fillPropSelect } from "./jo
 import { initAccount } from "./account.js";
 import { loadProfile } from "./profile.js";
 import { initCalendar } from "./calendar.js";
+import { initPropGuard } from "./propguard.js";
 
 /* ── routing ────────────────────────────────────────────────────────── */
 
@@ -687,6 +688,7 @@ initCalendar({
   tz: () => chartState()?.tz ?? -new Date().getTimezoneOffset(),
   onChange: () => chartState()?.layer?.redraw(),
 });
+initPropGuard({ tz: () => chartState()?.tz ?? -new Date().getTimezoneOffset() });
 
 
 /* ── recording a trade from the chart ───────────────────────────────── */

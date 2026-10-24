@@ -371,6 +371,10 @@ func (s *Server) resubscribe() {
 	if extra, err := s.store.AlertSymbols(); err == nil {
 		symbols = append(symbols, extra...)
 	}
+	// So does an open position the prop panel is floating.
+	if extra, err := s.store.OpenJournalSymbols(time.Now().Add(-livePositionAge)); err == nil {
+		symbols = append(symbols, extra...)
+	}
 	s.manager.SetWatchlist(symbols)
 }
 

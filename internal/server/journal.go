@@ -158,6 +158,7 @@ func (s *Server) journalSave(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, http.StatusBadRequest, err)
 		return
 	}
+	s.journalChanged(owner(r))
 	writeJSON(w, http.StatusOK, saved)
 }
 
@@ -171,6 +172,7 @@ func (s *Server) journalDelete(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, http.StatusNotFound, err)
 		return
 	}
+	s.journalChanged(owner(r))
 	w.WriteHeader(http.StatusNoContent)
 }
 
