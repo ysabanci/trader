@@ -37,10 +37,14 @@ type Options struct {
 	MinGapATR float64 `json:"minGapAtr"`
 	// DisplaceATR is the body a break candle needs to count as displacement.
 	DisplaceATR float64 `json:"displaceAtr"`
+	// HTFSwing is Swing on the higher timeframes. It is smaller because a bar
+	// there is a session or a day: five daily bars each side would leave the
+	// bias a week behind the market.
+	HTFSwing int `json:"htfSwing"`
 }
 
 // Defaults are the settings the chart opens with.
-var Defaults = Options{Swing: 5, EqualATR: 0.1, MinGapATR: 0.1, DisplaceATR: 1.0}
+var Defaults = Options{Swing: 5, EqualATR: 0.1, MinGapATR: 0.1, DisplaceATR: 1.0, HTFSwing: 3}
 
 // Clamp keeps settings inside ranges where the reading still means something,
 // filling any left at zero with its default.
@@ -49,6 +53,10 @@ func (o Options) Clamp() Options {
 		o.Swing = Defaults.Swing
 	}
 	o.Swing = min(max(o.Swing, 2), 20)
+	if o.HTFSwing <= 0 {
+		o.HTFSwing = Defaults.HTFSwing
+	}
+	o.HTFSwing = min(max(o.HTFSwing, 1), 10)
 	clamp := func(v, def, lo, hi float64) float64 {
 		if v <= 0 || math.IsNaN(v) || math.IsInf(v, 0) {
 			return def
@@ -90,12 +98,14 @@ type Gap struct {
 	// support a bullish gap gave becomes resistance, and it stays an IFVG
 	// until price trades through it the other way.
 	Inversion *Inversion `json:"inversion,omitempty"`
+	Tag       *Tag       `json:"tag,omitempty"`
 }
 
 // Inversion is when a gap turned and when it was traded through again.
 type Inversion struct {
 	At  int64 `json:"at"`
 	End int64 `json:"end,omitempty"`
+	Tag *Tag  `json:"tag,omitempty"`
 }
 
 // Pool is liquidity: the stops resting above a swing high (buy-side, BSL) or
@@ -113,6 +123,7 @@ type Pool struct {
 	TakenAt int64   `json:"takenAt,omitempty"`
 	Swept   bool    `json:"swept,omitempty"`
 	Reach   float64 `json:"reach,omitempty"` // how far the taking bar went
+	Tag     *Tag    `json:"tag,omitempty"`   // the sweep's place, when swept
 }
 
 // Break is a close through the most recent swing high or low. With the trend
@@ -125,6 +136,14 @@ type Break struct {
 	From   int64   `json:"from"`  // the swing's bar
 	At     int64   `json:"at"`    // the bar that closed through
 	Strong bool    `json:"strong"`
+	Tag    *Tag    `json:"tag,omitempty"`
+}
+
+// Point is a swing: its price, its bar, and the close that confirmed it.
+type Point struct {
+	Price float64 `json:"price"`
+	At    int64   `json:"at"`
+	Known int64   `json:"known"`
 }
 
 // Result is a reading of a series.
@@ -136,6 +155,15 @@ type Result struct {
 	Trend Dir `json:"trend,omitempty"`
 	// ATR is the latest average true range, the unit the options are in.
 	ATR float64 `json:"atr"`
+	// High and Low are the latest confirmed swing high and low, broken or
+	// not: with the bars since them, they bound the dealing range.
+	High *Point `json:"high,omitempty"`
+	Low  *Point `json:"low,omitempty"`
+	// Above and Below are the swings a close has yet to clear: the next break
+	// up and down, and so what confirms the trend and what turns it. Each is
+	// gone once broken, until a new swing forms on that side.
+	Above *Point `json:"above,omitempty"`
+	Below *Point `json:"below,omitempty"`
 }
 
 const atrPeriod = 14
@@ -145,14 +173,6 @@ const atrPeriod = 14
 // has not closed is one the next tick can take back.
 func Find(cs []market.Candle, d time.Duration, o Options) Result {
 	o = o.Clamp()
-	res := Result{Gaps: []Gap{}, Pools: []Pool{}, Breaks: []Break{}}
-	n := len(cs)
-	if n < 3 {
-		return res
-	}
-	atr := atrSeries(cs)
-	res.ATR = atr[n-1]
-	t := func(i int) int64 { return cs[i].Time.Unix() }
 	closeAt := func(i int) int64 { return cs[i].Time.Add(d).Unix() }
 	// A missing bar inside a day is the market shut — a holiday, a futures
 	// halt — and the jump across it is an opening gap, not a fair value gap.
@@ -163,6 +183,39 @@ func Find(cs []market.Candle, d time.Duration, o Options) Result {
 		}
 		return cs[i].Time.Sub(cs[i-1].Time) <= d+d/2
 	}
+	return read(cs, closeAt, contiguous, o)
+}
+
+// FindHTF reads closed higher-timeframe candles of a frame, with the
+// higher-timeframe swing. Each object is known at its candle's nominal close.
+func FindHTF(htf []HTF, frame string, o Options) Result {
+	o = o.Clamp()
+	o.Swing = o.HTFSwing
+	cs := make([]market.Candle, len(htf))
+	for i := range htf {
+		cs[i] = htf[i].Candle
+	}
+	closeAt := func(i int) int64 { return htf[i].End.Unix() }
+	d := frames[frame]
+	contiguous := func(i int) bool {
+		if d >= 24*time.Hour {
+			return true
+		}
+		return htf[i].Time.Sub(htf[i-1].End) <= d/2
+	}
+	return read(cs, closeAt, contiguous, o)
+}
+
+// read is the one pass both readings share, over clamped options.
+func read(cs []market.Candle, closeAt func(int) int64, contiguous func(int) bool, o Options) Result {
+	res := Result{Gaps: []Gap{}, Pools: []Pool{}, Breaks: []Break{}}
+	n := len(cs)
+	if n < 3 {
+		return res
+	}
+	atr := atrSeries(cs)
+	res.ATR = atr[n-1]
+	t := func(i int) int64 { return cs[i].Time.Unix() }
 
 	var gaps []*Gap   // every gap, in order
 	var live []*Gap   // gaps still open or inverted and not yet traded back
@@ -236,12 +289,24 @@ func Find(cs []market.Candle, d time.Duration, o Options) Result {
 		}
 		if isSwingHigh(cs, i, o.Swing) {
 			lastHigh = &swing{cs[i].High, i}
+			res.High = &Point{cs[i].High, t(i), closeAt(k)}
 			pools, open = addPool(pools, open, "bsl", cs[i].High, t(i), closeAt(k), o.EqualATR*atr[k])
 		}
 		if isSwingLow(cs, i, o.Swing) {
 			lastLow = &swing{cs[i].Low, i}
+			res.Low = &Point{cs[i].Low, t(i), closeAt(k)}
 			pools, open = addPool(pools, open, "ssl", cs[i].Low, t(i), closeAt(k), o.EqualATR*atr[k])
 		}
+	}
+	// An unbroken swing is always the latest one on its side: a newer swing
+	// replaces it, a close through it clears it.
+	if lastHigh != nil {
+		p := *res.High
+		res.Above = &p
+	}
+	if lastLow != nil {
+		p := *res.Low
+		res.Below = &p
 	}
 
 	for _, g := range gaps {

@@ -174,6 +174,19 @@ var onceMigrations = []struct {
 		},
 	},
 	{
+		// ChartGo's "rebuild" wrote the previous day's and week's highs and
+		// lows and the Asian range into its drawing space as lines, one
+		// snapshot of one moment. The key levels draw the same prices live on
+		// every chart, so ChartGo showed each of them twice, the stored copy
+		// going stale. The button is gone and so are the copies — only the
+		// detector's own lines, which it named go:<symbol>:<kind>; anything a
+		// person drew in ChartGo stays.
+		name: "chartgo-levels-removed",
+		stmts: []string{
+			`DELETE FROM drawings WHERE space='go' AND tool='levelLine' AND id LIKE 'go:%'`,
+		},
+	},
+	{
 		// Headlines used to be visible to everyone and filed under the source's
 		// name, which every account picks for itself. They are now filed under
 		// the feed's address and shown only to accounts that follow it.

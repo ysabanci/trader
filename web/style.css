@@ -49,12 +49,17 @@
   --kl-month:   #b18cff;
   --kl-quarter: #f06292;
   --kl-year:    #b2b5be;
+  /* The Asian range's lines take its killzone box's blue. */
+  --kl-asia:    #2962ff;
 
   /* ChartGo's ICT layer (web/ict.js). Gaps and breaks wear the candles' own
      up/down; liquidity is quiet furniture, a sweep the one loud mark — a
      cross on the wick, so it is never told by colour alone. */
   --ict-liq:    #8fa3bf;
   --ict-sweep:  #ff6d00;
+  /* The reference lines of the direction — the range's middle and New York's
+     midnight open — are a neutral grey, told apart by dash and name. */
+  --ict-eq:     #9ca3af;
 
   /* One face throughout, with tabular figures so numbers still line up in
      columns; true monospace is kept for code. */
@@ -101,9 +106,11 @@
   --kl-month:   #7b4fd6;
   --kl-quarter: #d6336c;
   --kl-year:    #5d606b;
+  --kl-asia:    #2962ff;
 
   --ict-liq:    #5a6a85;
   --ict-sweep:  #d84315;
+  --ict-eq:     #4b5563;
 }
 
 /* Mixed: a white chart in a dark frame. The page is the light theme — the
@@ -1364,22 +1371,18 @@ td { font-family: var(--mono); font-variant-numeric: tabular-nums; }
   color: var(--accent); border: 1px solid var(--accent);
   border-radius: 2px; padding: 1px 6px;
 }
-.go-levels { display: flex; gap: 5px; flex-wrap: wrap; align-items: center; }
-.go-chip {
-  display: inline-flex; gap: 6px; align-items: baseline;
-  font-family: var(--mono); font-size: 11px; font-variant-numeric: tabular-nums;
-  padding: 1px 7px; border-radius: 2px;
-  background: var(--surface-1); border: 1px solid var(--border);
-}
-.go-chip b { font-weight: 600; color: var(--text-2); }
-/* A level that has gone is still worth seeing — that it went is the information
-   — but it is no longer something to wait for. */
-.go-chip.taken { opacity: .5; }
-.go-chip.taken b { text-decoration: line-through; }
+.go-note { font-size: 11px; }
+@media (max-width: 720px) { .go-note { display: none; } }
 
-/* The ICT reading's switches: one chip per kind, lit while it is drawn, with
-   how many are live now. */
+/* The ICT reading's switches: the three views as one segmented group, then
+   the strict filter and history, each lit while on. */
 .go-ict { display: flex; align-items: center; gap: 4px; flex-wrap: wrap; }
+.go-ict-seg { display: inline-flex; gap: 0; margin-right: 4px; }
+.go-ict-seg .go-ict-chip { border-radius: 0; margin-left: -1px; }
+.go-ict-seg .go-ict-chip:first-child { border-radius: 999px 0 0 999px; margin-left: 0; }
+.go-ict-seg .go-ict-chip:last-child { border-radius: 0 999px 999px 0; }
+.go-ict-seg .go-ict-chip.on { position: relative; z-index: 1; }
+.go-ict-chip:disabled { opacity: .45; cursor: default; }
 .go-ict-tag { font-size: 10px; font-weight: 700; letter-spacing: .06em; color: var(--text-muted); margin-right: 2px; }
 .go-ict-chip {
   font: 500 11px var(--sans); font-variant-numeric: tabular-nums; cursor: pointer;
@@ -1396,11 +1399,56 @@ td { font-family: var(--mono); font-variant-numeric: tabular-nums; }
 .go-ict-gear svg { width: 14px; height: 14px; }
 .go-ict-gear:hover { color: var(--text); background: var(--surface-3); }
 .go-ict-err { font-size: 11px; color: var(--down); }
-.go-ict-settings { width: 360px; }
 .go-ict-grid label[title] { cursor: help; }
 .go-ict-field { display: inline-flex; align-items: center; gap: 6px; }
 .go-ict-field input { width: 72px; }
 .go-ict-check { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: var(--text-2); cursor: pointer; }
+.go-ict-settings { width: 400px; }
+.go-ict-layers { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px 12px; padding: 8px 12px; border-top: 1px solid var(--border); }
+.go-ict-layer { display: flex; flex-direction: column; gap: 3px; }
+.go-ict-layer b { font-size: 11px; font-weight: 600; color: var(--text-muted); margin-bottom: 2px; }
+@media (max-width: 480px) { .go-ict-settings { width: calc(100vw - 32px); } .go-ict-layers { grid-template-columns: 1fr 1fr; } }
+
+/* The reading card (web/ict.js): what the three timeframes add up to, in the
+   chart's corner — under the session table when that is there too. The
+   direction's colour runs down its edge; a dashed frame is a replayed
+   moment, as on the table. */
+.ict-card {
+  position: absolute; top: 8px; right: 64px; z-index: 4; width: 268px; max-width: calc(100% - 90px);
+  font: 11px/1.45 var(--sans); font-variant-numeric: tabular-nums; color: var(--text);
+  background: color-mix(in srgb, var(--chart-bg) 94%, transparent);
+  border: 1px solid var(--chart-border); border-left: 3px solid var(--text-muted); border-radius: 4px;
+  box-shadow: 0 1px 3px #0000001a; padding: 4px 8px 5px;
+}
+.ict-card[hidden] { display: none; }
+.ict-card[data-dir="up"] { border-left-color: var(--up); }
+.ict-card[data-dir="down"] { border-left-color: var(--down); }
+.ict-card.replay { border-style: dashed; }
+.ict-card.folded { width: auto; padding: 0; border-radius: 999px; }
+.ict-head { display: flex; align-items: center; gap: 6px; padding-bottom: 3px; margin-bottom: 2px; border-bottom: 1px solid var(--chart-border); }
+.ict-dir { font-size: 12px; font-weight: 700; }
+.ict-card[data-dir="up"] .ict-dir { color: var(--up); }
+.ict-card[data-dir="down"] .ict-dir { color: var(--down); }
+.ict-frame { color: var(--text-muted); font-weight: 600; }
+.ict-grade { font-weight: 700; font-size: 10.5px; padding: 0 5px; border-radius: 3px; border: 1px solid currentColor; }
+.ict-grade.g-a { color: var(--up); }
+.ict-grade.g-b { color: var(--ict-sweep); }
+.ict-grade.g-c { color: var(--text-muted); }
+.ict-bias { font: inherit; font-size: 10.5px; padding: 0 2px; height: 18px; background: none; color: var(--text-2); border: 1px solid var(--chart-border); border-radius: 3px; }
+.ict-fold, .ict-card-pill { all: unset; cursor: pointer; color: var(--text-2); font: 500 11px var(--sans); }
+.ict-fold { padding: 0 3px; font-size: 13px; line-height: 1; }
+.ict-card-pill { display: block; padding: 2px 10px; }
+.ict-card[data-dir="up"] .ict-card-pill { color: var(--up); }
+.ict-card[data-dir="down"] .ict-card-pill { color: var(--down); }
+.ict-fold:hover, .ict-card-pill:hover { color: var(--text); }
+.ict-fold:focus-visible, .ict-card-pill:focus-visible { outline: 1px solid var(--accent); outline-offset: 1px; }
+.ict-row { display: grid; grid-template-columns: 54px 1fr; gap: 6px; padding: 1px 0; }
+.ict-k { color: var(--text-muted); }
+.ict-v { color: var(--text-2); overflow-wrap: anywhere; }
+.ict-ok { color: var(--up); font-weight: 600; }
+.ict-no { color: var(--down); font-weight: 600; }
+.ict-cand { color: var(--ict-sweep); }
+@media (max-width: 720px) { .ict-card { width: 220px; font-size: 10px; } .ict-row { grid-template-columns: 46px 1fr; } }
 
 /* ── E · dar ekran: kart akışı ──────────────────────────────────────── */
 

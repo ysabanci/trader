@@ -33,24 +33,14 @@ type Range struct {
 	// State follows the chart's own bars after End: hit when the target was
 	// reached first, failed when the sweep was exceeded first, mixed when one
 	// bar did both and its order cannot be told.
-	State string `json:"state"` // open | hit | failed | mixed
+	// A pair read off a candle still forming is "forming" until it closes.
+	State string `json:"state"` // open | hit | failed | mixed | forming
 	At    int64  `json:"at,omitempty"`
 }
 
-// FrameFor is the higher timeframe a chart's CRT is read on: the pairing ICT
-// traders use, an hour under minutes, four hours under quarter hours, the day
-// over hours. Daily charts and up have none.
-func FrameFor(iv market.Interval) string {
-	switch iv {
-	case market.Sec1, market.Min1, market.Min5:
-		return "1h"
-	case market.Min15, market.Min30:
-		return "4h"
-	case market.Hour1, market.Hour4:
-		return "1d"
-	}
-	return ""
-}
+// FrameFor is the higher timeframe a chart's CRT is read on by default: the
+// setup rung of its ladder. The weekly chart's is the month.
+func FrameFor(iv market.Interval) string { return LadderFor(iv).Setup }
 
 var newYork = func() *time.Location {
 	loc, err := time.LoadLocation("America/New_York")
@@ -66,26 +56,32 @@ type HTF struct {
 	End time.Time
 }
 
-// Resample builds closed higher-timeframe candles from hourly ones, on the
+// Resample builds closed higher-timeframe candles from finer ones, on the
 // market's own clock: four-hour and daily candles of an FX pair start at
 // 17:00 New York, as at every FX broker, and a crypto's at midnight UTC. A
 // provider's own daily bar is not used for that reason — Yahoo's FX day
 // starts at London midnight, a different candle with a different range.
 //
 // A candle is returned only once its nominal close has passed by at. Its time
-// is its first traded hour, which is where it begins on the chart; the
+// is its first traded bar, which is where it begins on the chart; the
 // weekend an FX market is shut is no candle at all.
-func Resample(h1 []market.Candle, frame string, clock keylevels.Clock, at time.Time) []HTF {
-	var out []HTF
+func Resample(base []market.Candle, frame string, clock keylevels.Clock, at time.Time) []HTF {
+	closed, _ := ResampleForming(base, frame, clock, at)
+	return closed
+}
+
+// ResampleForming is Resample that also returns the candle still forming at
+// at, built from the finer bars closed by then — nil when none has begun.
+func ResampleForming(base []market.Candle, frame string, clock keylevels.Clock, at time.Time) (closed []HTF, forming *HTF) {
 	var cur *HTF
 	var key time.Time
 	flush := func() {
 		if cur != nil && !cur.End.After(at) {
-			out = append(out, *cur)
+			closed = append(closed, *cur)
 		}
 		cur = nil
 	}
-	for _, c := range h1 {
+	for _, c := range base {
 		if clock.Closed(c.Time) {
 			continue
 		}
@@ -102,24 +98,27 @@ func Resample(h1 []market.Candle, frame string, clock keylevels.Clock, at time.T
 		cur.Close = c.Close
 		cur.Volume += c.Volume
 	}
+	if cur != nil && cur.End.After(at) {
+		return closed, cur
+	}
 	flush()
-	return out
+	return closed, nil
 }
 
-// bucket names the higher-timeframe candle an hour belongs to and says when
+// bucket names the higher-timeframe candle a bar belongs to and says when
 // that candle closes.
 func bucket(t time.Time, frame string, clock keylevels.Clock) (key, end time.Time) {
 	switch frame {
-	case "1h":
-		s := t.Truncate(time.Hour)
-		return s, s.Add(time.Hour)
+	case "15m", "1h":
+		d := frames[frame]
+		s := t.Truncate(d)
+		return s, s.Add(d)
 	case "1d":
-		d := clock.Day(t)
-		if clock == keylevels.UTC {
-			return d, d.Add(24 * time.Hour)
-		}
-		// The FX day dated d ends at 17:00 New York on d.
-		return d, time.Date(d.Year(), d.Month(), d.Day(), 17, 0, 0, 0, newYork)
+		return clock.Period(keylevels.Daily, t)
+	case "1w":
+		return clock.Period(keylevels.Weekly, t)
+	case "1M":
+		return clock.Period(keylevels.Monthly, t)
 	}
 	// Four hours: from midnight UTC, or from 17:00 New York.
 	if clock == keylevels.UTC {
@@ -143,28 +142,37 @@ func FindCRT(htf []HTF, frame string, ltf []market.Candle) []Range {
 	}
 	first := ltf[0].Time
 	for i := 1; i < len(htf); i++ {
-		a, b := htf[i-1], htf[i]
-		if b.End.Before(first) {
+		if htf[i].End.Before(first) {
 			continue
 		}
-		above, below := b.High > a.High, b.Low < a.Low
-		inside := b.Close < a.High && b.Close > a.Low
-		if !inside || above == below {
+		r, ok := crtOf(htf[i-1], htf[i], frame)
+		if !ok {
 			continue
 		}
-		r := Range{
-			Frame: frame, Start: a.Time.Unix(), Mid: b.Time.Unix(), End: b.End.Unix(),
-			High: a.High, Low: a.Low, State: "open",
-		}
-		if above {
-			r.Dir, r.Sweep, r.Target = Down, b.High, a.Low
-		} else {
-			r.Dir, r.Sweep, r.Target = Up, b.Low, a.High
-		}
-		follow(&r, ltf, b.End)
+		follow(&r, ltf, htf[i].End)
 		out = append(out, r)
 	}
 	return out
+}
+
+// crtOf reads one pair of candles: b swept exactly one end of a's range and
+// closed back inside it.
+func crtOf(a, b HTF, frame string) (Range, bool) {
+	above, below := b.High > a.High, b.Low < a.Low
+	inside := b.Close < a.High && b.Close > a.Low
+	if !inside || above == below {
+		return Range{}, false
+	}
+	r := Range{
+		Frame: frame, Start: a.Time.Unix(), Mid: b.Time.Unix(), End: b.End.Unix(),
+		High: a.High, Low: a.Low, State: "open",
+	}
+	if above {
+		r.Dir, r.Sweep, r.Target = Down, b.High, a.Low
+	} else {
+		r.Dir, r.Sweep, r.Target = Up, b.Low, a.High
+	}
+	return r, true
 }
 
 // follow walks the bars after a range was known until one reaches its target

@@ -47,8 +47,7 @@ func (s *Server) TelegramOwners() []string {
 
 // SweepLevels is the detector's reading of a symbol right now, for sweep alerts.
 func (s *Server) SweepLevels(ctx context.Context, symbol string) ([]levels.Level, error) {
-	found, _, err := s.detect(ctx, symbol, "")
-	return found, err
+	return s.detect(ctx, symbol)
 }
 
 func (s *Server) routeAlerts(mux *http.ServeMux) {

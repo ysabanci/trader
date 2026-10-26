@@ -28,6 +28,8 @@ export const FRAMES = {
   month: { token: "--kl-month", name: "Aylık", row: "PM", rowTitle: "Ay" },
   quarter: { token: "--kl-quarter", name: "Çeyrek" },
   year: { token: "--kl-year", name: "Yıllık" },
+  // The Asian range wears its killzone's colour, as its box does.
+  asia: { token: "--kl-asia", name: "Asya" },
 };
 
 // Every line that can be drawn, in the order a merged label lists them. The
@@ -47,6 +49,8 @@ export const LEVELS = [
   { key: "pmm", frame: "month", part: "mid", short: "PMM", long: "Prev Month Mid" },
   { key: "qo", frame: "quarter", part: "open", short: "QO", long: "Quarterly Open" },
   { key: "yo", frame: "year", part: "open", short: "YO", long: "Yearly Open" },
+  { key: "ash", frame: "asia", part: "high", short: "AsH", long: "Asia High", sw: "asia" },
+  { key: "asl", frame: "asia", part: "low", short: "AsL", long: "Asia Low", sw: "asia" },
 ];
 
 // The switches in the settings panel. A high and its low go together: one
@@ -63,6 +67,7 @@ export const SWITCHES = [
   { key: "pmm", frame: "month", label: "Önceki orta" },
   { key: "qo", frame: "quarter", label: "Açılış" },
   { key: "yo", frame: "year", label: "Açılış" },
+  { key: "asia", frame: "asia", label: "Son seansın yüksek/düşüğü" },
 ];
 
 // The table's rows: four killzones by default, as on the trader's
@@ -77,7 +82,7 @@ const ROWS = [
 export const DEFAULTS = {
   levelsOn: true,
   tableOn: true,
-  levels: { do: true, pdhl: true, pdm: true, wo: true, pwhl: true, pwm: true, mo: true, pmhl: false, pmm: false, qo: true, yo: false },
+  levels: { do: true, pdhl: true, pdm: true, wo: true, pwhl: true, pwm: true, mo: true, pmhl: false, pmm: false, qo: true, yo: false, asia: false },
   labels: "long",
   prices: false,
   rows: { "Asya": true, "Londra": true, "NY AM": true, "NY öğle": false, "NY PM": true, day: true, week: true, month: true },
@@ -116,6 +121,15 @@ export function levelsFrom(data, prefs, barSeconds = 60) {
   for (const lv of LEVELS) {
     if (!prefs.levels[lv.sw || lv.key]) continue;
     if (lv.frame === "day" && barSeconds >= 604800) continue;
+    if (lv.frame === "asia") {
+      // The last Asian session's range, once it has closed — the liquidity
+      // London and New York reach for. A session is nothing on a daily bar.
+      const run = data.sessions?.find((s) => s.name === "Asya")?.last;
+      if (!run || run.active || barSeconds >= 86400) continue;
+      const price = lv.part === "high" ? run.high : run.low;
+      if (Number.isFinite(price)) out.push({ key: lv.key, frame: lv.frame, part: lv.part, price, start: run.end, short: lv.short, long: lv.long });
+      continue;
+    }
     const fr = frameOf(data, lv.frame);
     const cur = fr?.current, prev = fr?.prev;
     let price, start;
