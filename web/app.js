@@ -7,7 +7,7 @@ import {
   initTheme, onTheme, connectLive, startClock,
   price, pct, money, num0, num1, signClass, ago, stamp, ticker, ok,
 } from "./core.js";
-import { initChart, loadWatchlist, refreshChartTheme, restoreIndicators, openSaved, chartState, liveQuote } from "./chart.js";
+import { initChart, loadWatchlist, refreshChartTheme, restoreIndicators, openSaved, chartState, liveQuote, chartFocused, setFocus } from "./chart.js";
 import { enterChartGo, leaveChartGo } from "./chartgo.js";
 import { initProp, renderPropReport, subscribeProfiles } from "./prop.js";
 import { loadJournal, openDialog as openTradeDialog, fillPropSelect } from "./journal.js";
@@ -29,6 +29,9 @@ let current = "chart";
 
 function show(view) {
   const leavingGo = current === "chartgo" && view !== "chartgo";
+  // Focus belongs to the chart: another page with the app's bar hidden would
+  // have no way back.
+  if (SECTION[view] !== "chart" && chartFocused()) setFocus(false);
   current = view;
   for (const s of SECTIONS) $(`#view-${s}`).hidden = s !== SECTION[view];
   $$(".tab").forEach((t) => t.setAttribute("aria-selected", String(t.dataset.view === view)));

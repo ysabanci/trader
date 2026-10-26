@@ -355,6 +355,10 @@ const S = {
 // small companion window.
 const NARROW = 600;
 
+// COMPACT is the chart width below which the table tightens its type and
+// padding: a laptop's half screen, where it would otherwise cover the bars.
+const COMPACT = 1100;
+
 const shown = () => !S.env?.allHidden?.();
 const levelsShown = () => S.prefs.levelsOn && shown();
 const tableShown = () => S.prefs.tableOn && shown();
@@ -381,6 +385,7 @@ export function initKeyLevels(env) {
   env.stage.append(S.host);
   new ResizeObserver(() => {
     const narrow = env.stage.clientWidth < NARROW;
+    S.host.classList.toggle("compact", env.stage.clientWidth < COMPACT);
     if (narrow !== S.narrow) { S.narrow = narrow; renderTable(); }
   }).observe(env.stage);
   document.addEventListener("chart-symbol", (ev) => {

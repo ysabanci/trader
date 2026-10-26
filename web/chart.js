@@ -570,11 +570,15 @@ function bindNavigation(stage) {
     }
   }, { capture: true, passive: false });
 
-  // The way back to the present when the newest bar has gone off the right.
+  // The way back to the present when the newest bar has gone off the right —
+  // or when it is on screen with a third of the chart empty beside it, a
+  // stretch of future a drag or a zoom left behind.
   const live = $("#btn-realtime");
   ts().subscribeVisibleLogicalRangeChange((r) => {
     const n = state.candles.length;
-    live.hidden = !r || !n || state.replay !== null || r.to >= n - 1;
+    const gap = r ? r.to - (n - 1) : 0;
+    const wide = r && gap > Math.max(DEFAULT_RIGHT_OFFSET * 2, (r.to - r.from) / 3);
+    live.hidden = !r || !n || state.replay !== null || (r.to >= n - 1 && !wide);
     if (live.hidden) return;
     // Just inside the corner the axes make, where TradingView puts it.
     live.style.right = `${scale().width() + 10}px`;
@@ -1102,7 +1106,12 @@ function updateHeaderQuote() {
   if (!q) { px.textContent = "—"; ch.textContent = ""; return; }
   const d = digitsFor(q.price);
   px.textContent = chartPrice(q.price, d);
-  ch.textContent = `${q.change >= 0 ? "+" : ""}${chartPrice(q.change, d)} (${q.changePct >= 0 ? "+" : ""}${Number(q.changePct || 0).toFixed(2)}%)`;
+  // The amount in its own span: a narrow toolbar drops it and keeps the
+  // percentage (style.css).
+  ch.replaceChildren(
+    el("span", { class: "chg-abs", text: `${q.change >= 0 ? "+" : ""}${chartPrice(q.change, d)} ` }),
+    `(${q.changePct >= 0 ? "+" : ""}${Number(q.changePct || 0).toFixed(2)}%)`,
+  );
   ch.className = "sym-chg " + signClass(q.changePct);
   px.className = "sym-price " + signClass(q.changePct);
   updateHeaderFreshness();
@@ -2348,6 +2357,41 @@ function setWatchOpen(open) {
 
 const watchIsOpen = () => !$(".chart-layout").classList.contains("away");
 
+/* ── focus ──────────────────────────────────────────────────────────── */
+
+// Focus gives the chart the window: the app's bar, ChartGo's strip and the
+// bottom bar step aside, and the browser goes full screen when it allows —
+// on a laptop the frames around the chart were taking as much room as the
+// chart. It is a moment, not a setting: leaving the chart, a reload or
+// Escape ends it, and the browser leaving full screen ends it too.
+let focusFullscreen = false;
+
+export const chartFocused = () => document.body.classList.contains("chart-focus");
+
+export function setFocus(on) {
+  document.body.classList.toggle("chart-focus", on);
+  const btn = $("#btn-focus");
+  btn?.classList.toggle("on", on);
+  btn?.setAttribute("aria-pressed", String(on));
+  const root = document.documentElement;
+  try {
+    if (on && !document.fullscreenElement && root.requestFullscreen) {
+      root.requestFullscreen().then(() => { focusFullscreen = true; }, () => {});
+    } else if (!on && document.fullscreenElement && focusFullscreen) {
+      focusFullscreen = false;
+      document.exitFullscreen().catch(() => {});
+    }
+  } catch { /* a browser without the API keeps the window as it is */ }
+  // The chart's observer is asynchronous; the drawings follow the new size.
+  requestAnimationFrame(() => window.dispatchEvent(new Event("resize")));
+}
+
+document.addEventListener("fullscreenchange", () => {
+  if (document.fullscreenElement || !focusFullscreen) return;
+  focusFullscreen = false;
+  if (chartFocused()) setFocus(false);
+});
+
 function restoreWatchFold() {
   // Folded is the layout; away is whether the panel is currently up.
   $(".chart-layout").classList.add("folded");
@@ -2430,6 +2474,7 @@ function bindToolbar() {
 
   $("#btn-replay").addEventListener("click", (ev) => toggleReplay(ev.currentTarget));
   $("#btn-screenshot").addEventListener("click", guard(takeSnapshot));
+  $("#btn-focus").addEventListener("click", () => setFocus(!chartFocused()));
   $("#btn-clear-draw").addEventListener("click", guard(async () => {
     const n = state.layer.items.length;
     if (!n || state.layer.readOnly()) return;
@@ -2667,6 +2712,9 @@ function bindKeys() {
       // first thing Escape should take back.
       if (watchIsOpen()) return setWatchOpen(false);
       if (state.replay !== null) return toggleReplay($("#btn-replay"));
+      // Focus is the largest thing on screen, so it goes last: only once no
+      // tool or style panel is left to put away.
+      if (chartFocused() && !activeTool && $("#style-pop").hidden) return setFocus(false);
       setActiveTool(null);
       closeMenu();
       $("#style-pop").hidden = true;
@@ -2756,6 +2804,14 @@ function bindKeys() {
       return;
     }
     if (ev.altKey || mod) return;
+
+    // ⇧F: focus, TradingView's full-screen key. Ahead of the tools: F alone
+    // is the Fibonacci retracement, and Shift+F would otherwise pick it.
+    if (ev.shiftKey && ev.code === "KeyF") {
+      ev.preventDefault();
+      setFocus(!chartFocused());
+      return;
+    }
 
     // Single-letter shortcuts for the tools that get reached for constantly.
     const key = ev.key.toUpperCase();
