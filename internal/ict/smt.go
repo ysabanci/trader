@@ -27,6 +27,7 @@ type Divergence struct {
 	OtherFrom float64 `json:"otherFrom"`
 	OtherTo   float64 `json:"otherTo"`
 	Known     int64   `json:"known"`
+	Tag       *Tag    `json:"tag,omitempty"`
 }
 
 // Pair is the instrument SMT is read against by default, and whether it

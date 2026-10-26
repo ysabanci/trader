@@ -303,8 +303,10 @@ export function initChart() {
   });
   initICT({
     host: $("#go-ict"),
+    stage: $("#chart-stage"),
     symbol: () => state.symbol,
     interval: () => state.interval,
+    axisWidth: () => state.chart.priceScale("right").width(),
     redraw: () => state.layer?.redraw(),
     fmt: (v) => chartPrice(v),
     openPanel: openIndicatorPanel,

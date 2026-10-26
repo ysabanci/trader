@@ -67,6 +67,13 @@ check("haftalık grafikte günlük çizgi yok", levelsFrom(reading(), prefs, 604
 const off = readPrefs({ levels: { pdhl: false, pwm: false } });
 check("yüksek/düşük birlikte kapanır", levelsFrom(reading(), off, 900).map((l) => l.short).filter((s) => /^P[DW][HLM]$/.test(s)), ["PDM", "PWH", "PWL"]);
 check("veri yoksa çizgi yok", levelsFrom(null, prefs), []);
+const asiaOn = readPrefs({ levels: { asia: true } });
+check("Asya H/L sürerken çizilmez", levelsFrom(reading(), asiaOn, 900).some((l) => l.frame === "asia"), false);
+const closedAsia = reading();
+closedAsia.sessions[0].last.active = false;
+check("Asya H/L seans kapanınca, kapandığı andan", levelsFrom(closedAsia, asiaOn, 900).filter((l) => l.frame === "asia").map((l) => `${l.short}:${l.price}:${l.start}`),
+  ["AsH:81213.64:1792814400", "AsL:80601.99:1792814400"]);
+check("Asya H/L varsayılan kapalı, günlükte yok", [levelsFrom(closedAsia, prefs, 900).some((l) => l.frame === "asia"), levelsFrom(closedAsia, asiaOn, 86400).some((l) => l.frame === "asia")], [false, false]);
 
 const merged = mergeLevels(lines, 2);
 const mq = merged.find((m) => m.keys.includes("mo"));

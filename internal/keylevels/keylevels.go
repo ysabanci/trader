@@ -135,6 +135,13 @@ func (c Clock) periodEnd(f Frame, k time.Time) time.Time {
 	return c.dayStart(d)
 }
 
+// Period names the period of frame f that t trades in, keyed as the levels
+// key it, and says when that period closes on this clock.
+func (c Clock) Period(f Frame, t time.Time) (key, end time.Time) {
+	key = f.key(c.Day(t))
+	return key, c.periodEnd(f, key)
+}
+
 // nextDay is the first moment after t that belongs to a later trading day than
 // t does — or, for NY17 across a weekend, the next 17:00, which is harmless:
 // asking again then finds the same day.

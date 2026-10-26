@@ -123,11 +123,23 @@ func TestCRT(t *testing.T) {
 	}
 }
 
-func TestFrameFor(t *testing.T) {
-	cases := map[market.Interval]string{market.Min1: "1h", market.Min5: "1h", market.Min15: "4h", market.Hour1: "1d", market.Day1: ""}
+func TestLadder(t *testing.T) {
+	cases := map[market.Interval][3]string{
+		market.Min1: {"15m", "1d"}, market.Min5: {"1h", "1d"}, market.Min15: {"4h", "1d"}, market.Min30: {"4h", "1d"},
+		market.Hour1: {"1d", "1w"}, market.Hour4: {"1w", "1M"}, market.Day1: {"1w", "1M"}, market.Week1: {"1M", ""},
+	}
 	for iv, want := range cases {
-		if got := FrameFor(iv); got != want {
-			t.Errorf("FrameFor(%s) = %q, want %q", iv, got, want)
+		l := LadderFor(iv)
+		if l.Chart != string(iv) || l.Setup != want[0] || l.Bias != want[1] {
+			t.Errorf("LadderFor(%s) = %+v, want setup %q bias %q", iv, l, want[0], want[1])
+		}
+		if FrameFor(iv) != l.Setup {
+			t.Errorf("FrameFor(%s) is not the ladder's setup rung", iv)
+		}
+		for _, f := range []string{l.Setup, l.Bias} {
+			if f != "" && FrameDuration(f) <= iv.Duration() {
+				t.Errorf("%s: frame %s is not above the chart", iv, f)
+			}
 		}
 	}
 }
