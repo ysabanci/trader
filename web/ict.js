@@ -1,57 +1,23 @@
-// ChartGo's ICT layer: one reading over three timeframes — the one the
-// direction comes from, the one setups form on, and the chart's own, where an
-// entry is timed — found by the server (internal/ict) and drawn over ChartGo
-// in three views that add up: Yön, Kurulum, Tam.
+// ChartGo's ICT layer: one view, no switches. Under the price, the reading a
+// chart can be read by — the gaps and the liquidity nearest price, the latest
+// breaks, today's sweeps. Over it, formations: the whole story of model A
+// (liquidity run, a break the other way, a gap to enter from), drawn as a
+// position with its entry, stop and target, and only when it passed the
+// filter that held up over months of bars — in a killzone, with the daily
+// bias of its time, from the right half of the previous day's range. Beside
+// them, the same rules' measured record on this symbol and timeframe: a
+// formation means what its record says, no more.
 //
-// What an object shows as is decided by the timeframe it was found on, not by
-// its name. An MSS on the daily is the bias: it is on the card, with the
-// level that would turn it. On the hour it is a setup, drawn thick and
-// labelled 1h. On five minutes it is a trigger, drawn thin — and in the strict
-// view only when it formed inside a killzone at one of the setup timeframe's
-// zones. A trigger against the bias is drawn faded rather than hidden.
-//
-// Nothing here is stored or editable. It is a reading, redone at every bar
-// close and at every replay step, and it only exists while ChartGo is open:
-// the live chart stays the trader's own.
+// Found by the server (internal/ict, setups.go); nothing here is stored or
+// editable. It is a reading, redone at every bar close and replay step, and
+// only exists while ChartGo is open.
 //
 //   deno run --allow-read web/tests/ict_test.js
 
 import { el, api, css, onTheme } from "./core.js";
 import { logicalToX } from "./coords.js";
-import { layoutLabels } from "./keylevels.js";
 
 /* ── preferences ────────────────────────────────────────────────────── */
-
-export const MODES = [
-  { key: "bias", label: "Yön", title: "Yalnız yön: okuma kartı, denge (EQ) çizgisi, NY 00:00 açılışı ve yönü bozacak seviye" },
-  { key: "setup", label: "Kurulum", title: "Yön + kurulum periyodu: CRT, doğru yarıdaki FVG'ler, likidite, IPDA ve hedef — kalın, periyot etiketli" },
-  { key: "entry", label: "Tam", title: "Kurulum + grafiğin kendi periyodunda giriş tetikleri: süpürme, CISD, MSS, FVG, SMT — ince" },
-];
-const RANK = { bias: 1, setup: 2, entry: 3 };
-
-// LAYERS are what each view is made of, each one switchable in the settings.
-export const LAYERS = [
-  { key: "eq", layer: "bias", label: "Denge (EQ)", title: "Yön periyodunun dealing range'inin ortası: altı discount, üstü premium" },
-  { key: "midnight", layer: "bias", label: "NY 00:00", title: "New York gece yarısı açılışı: günün premium/discount çapası" },
-  { key: "invalid", layer: "bias", label: "Geçersiz seviye", title: "Yön periyodunda ötesinde kapanış yönü çevirecek swing" },
-  { key: "sfvg", layer: "setup", label: "FVG / IFVG", title: "Kurulum periyodunun açık boşlukları: yön varken yalnız onun yönünde ve doğru yarıda, fiyata en yakın dördü" },
-  { key: "sliq", layer: "setup", label: "Likidite", title: "Kurulum periyodunun alınmamış BSL/SSL'i: fiyatın üstünde ve altında en yakın ikişer" },
-  { key: "crt", layer: "setup", label: "CRT", title: "Kurulum periyodunda mum aralığı: 2. mum 1.'nin bir ucunu süpürüp içeride kapanır; hedef öbür uç" },
-  { key: "sstruct", layer: "setup", label: "MSS / BOS", title: "Kurulum periyodunun son yapı kırılımı" },
-  { key: "ipda", layer: "setup", label: "IPDA 20/40/60", title: "Son 20, 40, 60 işlem gününün tepe ve dipleri" },
-  { key: "target", layer: "setup", label: "Hedef", title: "Yönün çektiği en yakın alınmamış likidite" },
-  { key: "sweep", layer: "entry", label: "Süpürme", title: "Likiditeyi aşıp aynı barda geri kapanan mumlar" },
-  { key: "cisd", layer: "entry", label: "CISD", title: "Teslimat değişimi: son uca taşıyan mum dizisinin açılışının ötesinde kapanış — MSS'ten önce gelen erken uyarı" },
-  { key: "mss", layer: "entry", label: "MSS", title: "Trendin tersine yapı kırılımı — teyit" },
-  { key: "efvg", layer: "entry", label: "FVG / IFVG", title: "Grafik periyodunun boşlukları" },
-  { key: "smt", layer: "entry", label: "SMT", title: "Eşiyle uyumsuzluk: iki ardışık tepede (dipte) biri yenisini yapar, öteki yapamaz" },
-  { key: "bos", layer: "entry", label: "BOS", title: "Trend yönünde yapı kırılımı", def: false },
-  { key: "eliq", layer: "entry", label: "Likidite", title: "Grafik periyodunun alınmamış BSL/SSL'i", def: false },
-];
-
-// CRT_FRAMES are the choices for the candle-range timeframe; auto is the
-// ladder's setup rung.
-export const CRT_FRAMES = [["auto", "Otomatik"], ["15m", "15 dakika"], ["1h", "1 saat"], ["4h", "4 saat"], ["1d", "Günlük"], ["1w", "Haftalık"], ["off", "Kapalı"]];
 
 export const OPTION_DEFAULTS = { swing: 5, equalAtr: 0.1, minGapAtr: 0.1, displaceAtr: 1, htfSwing: 3 };
 export const OPTION_RANGES = {
@@ -59,43 +25,29 @@ export const OPTION_RANGES = {
 };
 
 export const DEFAULTS = {
-  mode: "entry",
-  strict: true,      // entries only in a killzone at a setup zone
-  history: false,
-  show: Object.fromEntries(LAYERS.map((l) => [l.key, l.def !== false])),
   opts: { ...OPTION_DEFAULTS },
-  crtFrame: "auto",
-  smtWith: "",       // empty: the instrument's natural pair
-  smtInverse: false, // only for a pair named by hand
-  bias: {},          // a direction set by hand, by symbol
   // The card opens folded to one line: unfolded it covers the newest bars
   // under the session table, which is where the eye needs to be.
   card: false,
 };
 
-const STORE = "ict.v2";
-const OLD_STORE = "ict.v1";
+const STORE = "ict.v3";
 
 export function readPrefs(raw) {
   let saved = raw;
   if (saved === undefined) {
     try {
-      saved = JSON.parse(localStorage.getItem(STORE) || "null") ?? JSON.parse(localStorage.getItem(OLD_STORE) || "null");
+      saved = JSON.parse(localStorage.getItem(STORE) || "null")
+        ?? JSON.parse(localStorage.getItem("ict.v2") || "null")
+        ?? JSON.parse(localStorage.getItem("ict.v1") || "null");
     } catch { saved = null; }
   }
   const p = structuredClone(DEFAULTS);
   if (!saved || typeof saved !== "object") return p;
-  if (MODES.some((m) => m.key === saved.mode)) p.mode = saved.mode;
-  for (const k of ["strict", "history", "card", "smtInverse"]) if (typeof saved[k] === "boolean") p[k] = saved[k];
-  for (const k of Object.keys(p.show)) if (typeof saved.show?.[k] === "boolean") p.show[k] = saved.show[k];
-  if (CRT_FRAMES.some(([k]) => k === saved.crtFrame)) p.crtFrame = saved.crtFrame;
-  if (typeof saved.smtWith === "string" && /^[\w:.=^-]{0,40}$/.test(saved.smtWith)) p.smtWith = saved.smtWith;
+  if (typeof saved.card === "boolean") p.card = saved.card;
   for (const [k, [lo, hi]] of Object.entries(OPTION_RANGES)) {
     const v = Number(saved.opts?.[k]);
     if (Number.isFinite(v) && v >= lo && v <= hi) p.opts[k] = v;
-  }
-  if (saved.bias && typeof saved.bias === "object") {
-    for (const [sym, d] of Object.entries(saved.bias)) if ((d === "up" || d === "down") && sym.length <= 60) p.bias[sym] = d;
   }
   return p;
 }
@@ -103,245 +55,124 @@ export function readPrefs(raw) {
 /* ── what to draw ───────────────────────────────────────────────────── */
 
 const ARROW = { up: "↑", down: "↓" };
-const MARK = { hit: " ✓", failed: " ✕", mixed: " ?" };
+const SIDE = { up: "long", down: "short" };
 const breakName = (b) => (b.kind === "mss" ? "MSS" : "BOS");
 const poolName = (p) => (p.side === "bsl" ? (p.points.length > 1 ? "EQH" : "BSL") : (p.points.length > 1 ? "EQL" : "SSL"));
 
-// passes says whether an entry object is drawn: in the strict view only what
-// formed at a setup zone, and — where killzones apply — inside one.
-export function passes(tag, data, strict) {
-  if (!strict) return true;
-  return !!tag?.zone && (!data.killzones || !!tag?.kz);
-}
+// STATE names what came of a formation, as its label says it.
+export const STATE = {
+  pending: "bekliyor", open: "açık", won: "hedef", lost: "stop", closed: "süre doldu", missed: "dolmadı", void: "bozuldu", expired: "dolmadı",
+};
+export const live = (s) => s.state === "pending" || s.state === "open";
 
-const against = (tag) => tag?.align === "against";
-
-// topFrame is the rung the direction is read on: the bias rung, or the setup
-// rung on a chart with nothing above that.
-const topFrame = (data) => data.bias || data.setup || null;
-
-// since is where "now" begins for the entry layer: the open of the bias
-// rung's candle still forming — today, on an intraday chart. Without history,
-// triggers before it are yesterday's story.
+// since is where today begins for the reading: the open of the bias candle
+// still forming, or a day before the reading's moment.
 export function since(data) {
-  const top = topFrame(data);
-  if (top?.forming) return top.forming.start;
-  const secs = { "1d": 86400, "1w": 604800, "1M": 2592000 }[top?.frame] || 86400;
-  return (data.at || 0) - secs;
+  const top = data.bias || data.setup;
+  return top?.forming?.start ?? (data.at || 0) - 86400;
 }
 
-// shapes turns a reading into the things to draw, in time and price, layer by
-// layer; the painter only maps them to pixels. Live objects run to the right
-// edge (end: null).
-export function shapes(data, prefs) {
-  const out = { boxes: [], lines: [], marks: [], breaks: [], ranges: [], smts: [], cisds: [], targets: [] };
+// result writes a formation's outcome as its label ends: ✓ +2,8R, ✕ −1R.
+export function result(s) {
+  const r = (v) => `${v >= 0 ? "+" : "−"}${Math.abs(v).toFixed(1).replace(".", ",")}R`;
+  if (s.state === "won") return `✓ ${r(s.result)}`;
+  if (s.state === "lost") return `✕ ${r(s.result)}`;
+  if (s.state === "closed") return `${r(s.result)} süre`;
+  return STATE[s.state] || s.state;
+}
+
+// shapes turns a reading into the things to draw, in time and price; the
+// painter only maps them to pixels.
+export function shapes(data) {
+  const out = { boxes: [], lines: [], marks: [], breaks: [], positions: [] };
   if (!data) return out;
-  const { show, history, strict } = prefs;
-  const rank = RANK[prefs.mode] || 3;
-  const dir = data.direction?.used || "";
-  const top = topFrame(data);
   const price = data.price;
+  const today = since(data);
 
-  /* Yön: where the range's middle is, the day's open, and the level that
-     would turn the direction — and a turn the forming candle is making. */
-  if (show.eq && top?.range) {
-    const r = top.range;
-    out.lines.push({ layer: "bias", tone: "eq", price: r.eq, start: Math.min(r.highAt, r.lowAt), label: `${top.frame} EQ`, dash: [6, 4], width: 1 });
+  // The open gaps nearest price, two each side.
+  const gaps = [];
+  for (const g of data.gaps || []) {
+    if (g.state === "open") gaps.push({ kind: "fvg", dir: g.dir, top: g.top, bottom: g.bottom, start: g.start, label: "FVG" });
+    if (g.inversion && !g.inversion.end) {
+      gaps.push({ kind: "ifvg", dir: g.dir === "up" ? "down" : "up", top: g.top, bottom: g.bottom, start: g.inversion.at, label: "IFVG" });
+    }
   }
-  if (show.midnight && data.midnight) {
-    out.lines.push({ layer: "bias", tone: "eq", price: data.midnight.price, start: data.midnight.at, label: "NY 00:00", dash: [1, 3], width: 1.25 });
+  const dist = (b) => (price >= b.bottom && price <= b.top ? 0 : Math.min(Math.abs(price - b.top), Math.abs(price - b.bottom)));
+  const above = gaps.filter((b) => b.bottom > price).sort((a, b) => dist(a) - dist(b)).slice(0, 2);
+  const below = gaps.filter((b) => b.bottom <= price).sort((a, b) => dist(a) - dist(b)).slice(0, 2);
+  out.boxes.push(...above, ...below);
+
+  // The liquidity nearest price, two each side, and today's sweeps.
+  const open = (data.pools || []).filter((p) => !p.takenAt);
+  const up = open.filter((p) => p.price > price).sort((a, b) => a.price - b.price).slice(0, 2);
+  const dn = open.filter((p) => p.price <= price).sort((a, b) => b.price - a.price).slice(0, 2);
+  for (const p of [...up, ...dn]) out.lines.push({ side: p.side, price: p.price, start: p.points[0], points: p.points, label: poolName(p) });
+  const swept = (data.pools || []).filter((p) => p.swept && p.takenAt >= today).sort((a, b) => a.takenAt - b.takenAt).slice(-3);
+  for (const p of swept) out.marks.push({ side: p.side, price: p.price, start: p.points[0], at: p.takenAt, reach: p.reach, label: poolName(p) });
+
+  // The latest break of each kind.
+  const brs = data.breaks || [];
+  for (const kind of ["mss", "bos"]) {
+    const b = brs.filter((x) => x.kind === kind).at(-1);
+    if (b) out.breaks.push({ ...b, label: breakName(b) });
   }
-  if (show.invalid && data.invalid && dir) {
-    out.lines.push({
-      layer: "bias", tone: dir === "up" ? "down" : "up", price: data.invalid.price, start: data.invalid.at,
-      label: `${data.direction.frame} geçersiz`, dash: [8, 4], width: 1.5,
+
+  // Formations, newest last: live ones run to the right edge; finished ones
+  // stop where they ended — an entry that never came, where its order lapsed.
+  const bar = BAR_SECONDS[data.interval] || 300;
+  for (const s of data.setups || []) {
+    out.positions.push({
+      ...s, live: live(s), end: live(s) ? null : s.closed || s.known + ENTRY_BARS * bar,
+      label: `${SIDE[s.dir]} · ${s.r.toFixed(1).replace(".", ",")}R · ${result(s)}`,
     });
-  }
-  if (top?.forming?.break) {
-    const b = top.forming.break;
-    out.breaks.push({ ...b, layer: "bias", candidate: true, label: `${top.frame} ${breakName(b)} adayı ${ARROW[b.dir]}` });
-  }
-  if (rank < 2) return out;
-
-  /* Kurulum: the setup rung's objects, thick and named with their frame. */
-  const s = data.setup;
-  if (s) {
-    if (show.sfvg) {
-      const eq = top?.range?.eq;
-      const cands = [];
-      for (const g of s.gaps || []) {
-        if (g.state === "open") cands.push({ kind: "fvg", dir: g.dir, top: g.top, bottom: g.bottom, start: g.start, label: `${s.frame} FVG` });
-        const inv = g.inversion;
-        if (inv && !inv.end) cands.push({ kind: "ifvg", dir: g.dir === "up" ? "down" : "up", top: g.top, bottom: g.bottom, start: inv.at, label: `${s.frame} IFVG` });
-      }
-      // With a direction, the arrays to enter from: its way, in its half of
-      // the range — discount for longs, premium for shorts.
-      const right = cands.filter((b) => !dir || (b.dir === dir && (eq == null || (dir === "up" ? b.bottom <= eq : b.top >= eq))));
-      const dist = (b) => (price >= b.bottom && price <= b.top ? 0 : Math.min(Math.abs(price - b.top), Math.abs(price - b.bottom)));
-      right.sort((a, b) => dist(a) - dist(b));
-      for (const b of right.slice(0, 4)) out.boxes.push({ ...b, layer: "setup", end: null, live: true });
-    }
-    if (show.sliq) {
-      const open = (s.pools || []).filter((p) => !p.takenAt);
-      const above = open.filter((p) => p.price > price).sort((a, b) => a.price - b.price).slice(0, 2);
-      const below = open.filter((p) => p.price <= price).sort((a, b) => b.price - a.price).slice(0, 2);
-      for (const p of [...above, ...below]) {
-        out.lines.push({ layer: "setup", tone: "liq", price: p.price, start: p.points[0], points: p.points, side: p.side, label: `${s.frame} ${poolName(p)}`, dash: [5, 3], width: 1.5, atStart: true });
-      }
-    }
-    if (show.sstruct) {
-      const b = (s.breaks || []).at(-1);
-      if (b) out.breaks.push({ ...b, layer: "setup", label: `${s.frame} ${breakName(b)}` });
-      const f = s.forming?.break;
-      if (f && s !== top) out.breaks.push({ ...f, layer: "setup", candidate: true, label: `${s.frame} ${breakName(f)} adayı ${ARROW[f.dir]}` });
-    }
-  }
-  if (show.crt) {
-    const all = data.crt || [];
-    for (const r of all) {
-      if (r.state === "open") out.ranges.push({ ...r, layer: "setup", live: true, label: `${r.frame} CRT` });
-    }
-    if (history) {
-      for (const r of all) if (r.state !== "open") out.ranges.push({ ...r, layer: "setup", live: false, label: `${r.frame} CRT${MARK[r.state] || ""}` });
-    }
-    if (data.crtForming) out.ranges.push({ ...data.crtForming, layer: "setup", live: true, candidate: true, label: `${data.crtForming.frame} CRT adayı` });
-  }
-  if (show.ipda) {
-    const merged = [];
-    for (const l of data.ipda || []) {
-      // A lookback extreme price has already traded through today is
-      // liquidity taken: it is no longer drawn.
-      for (const [side, p, at, taken] of [["bsl", l.high, l.highAt, l.highTaken], ["ssl", l.low, l.lowAt, l.lowTaken]]) {
-        if (taken) continue;
-        const m = merged.find((x) => x.price === p && x.side === side);
-        if (m) m.days.push(l.days);
-        else merged.push({ side, price: p, at, days: [l.days] });
-      }
-    }
-    for (const m of merged) {
-      out.lines.push({ layer: "setup", tone: "muted", price: m.price, start: m.at, side: m.side, label: `IPDA ${m.days.join("·")} ${m.side === "bsl" ? "tepe" : "dip"}`, dash: [1, 3], width: 1 });
-    }
-  }
-  if (show.target && dir && data.draws?.length) {
-    out.targets.push({ ...data.draws[0], dir });
-  }
-  if (rank < 3) return out;
-
-  /* Giriş: the chart's own triggers, filtered, faded when against the bias.
-     Without history only today's — since the bias candle opened. */
-  const from = history ? -Infinity : since(data);
-  const ok = (tag) => passes(tag, data, strict);
-  if (show.efvg) {
-    for (const g of data.gaps || []) {
-      if (ok(g.tag) && (g.state === "open" || (history && g.known >= from))) {
-        out.boxes.push({
-          kind: "fvg", layer: "entry", dir: g.dir, top: g.top, bottom: g.bottom, start: g.start,
-          end: g.state === "open" ? null : g.end, live: g.state === "open", dim: against(g.tag), label: "FVG", tag: g.tag,
-        });
-      }
-      const inv = g.inversion;
-      if (inv && ok(inv.tag) && (!inv.end || history)) {
-        out.boxes.push({
-          kind: "ifvg", layer: "entry", dir: g.dir === "up" ? "down" : "up", top: g.top, bottom: g.bottom, start: inv.at,
-          end: inv.end || null, live: !inv.end, dim: against(inv.tag), label: "IFVG", tag: inv.tag,
-        });
-      }
-    }
-  }
-  for (const p of data.pools || []) {
-    if (show.eliq && !p.takenAt) {
-      out.lines.push({ layer: "entry", tone: "liq", price: p.price, start: p.points[0], points: p.points, side: p.side, label: poolName(p), dash: [5, 3], width: 1, atStart: true });
-    }
-    if (show.sweep && p.swept && p.takenAt >= from && ok(p.tag)) {
-      out.marks.push({ side: p.side, price: p.price, start: p.points[0], at: p.takenAt, reach: p.reach, label: poolName(p), dim: against(p.tag), tag: p.tag });
-    }
-  }
-  for (const b of data.breaks || []) {
-    if (b.at < from || !ok(b.tag) || !(b.kind === "mss" ? show.mss : show.bos)) continue;
-    out.breaks.push({ ...b, layer: "entry", dim: against(b.tag), label: breakName(b) });
-  }
-  if (show.cisd) {
-    for (const c of data.cisd || []) {
-      if (c.at >= from && ok(c.tag)) out.cisds.push({ ...c, dim: against(c.tag), label: "CISD" });
-    }
-  }
-  if (show.smt) {
-    for (const d of data.smt || []) {
-      if (d.to >= from && ok(d.tag)) out.smts.push({ ...d, dim: against(d.tag), label: `SMT · ${shortName(d.with)}` });
-    }
   }
   return out;
 }
 
-// shortName is a pair as the label writes it: ETH, GBPUSD, SI, NDX.
-export function shortName(ref) {
-  const bare = String(ref || "").split(":").pop();
-  return bare.replace(/^\^/, "").replace(/=X$|=F$|\.NYB$/, "").replace(/USDT$/, "") || bare;
-}
+const BAR_SECONDS = { "1s": 1, "1m": 60, "5m": 300, "15m": 900, "30m": 1800, "1h": 3600 };
+// ENTRY_BARS is how long a formation's entry order works (SetupDefaults.Fill).
+const ENTRY_BARS = 12;
 
 /* ── the card ───────────────────────────────────────────────────────── */
 
-// cardModel is what the reading card says, worked out from a reading at a
-// moment (Unix seconds): the direction and why, how the three rungs line up,
-// where price is drawn, the latest trigger, what would turn it, and how long
-// until the candles that decide the candidates close.
+// cardModel is what the reading card says at a moment (Unix seconds): the
+// direction and why, the formation in play — or the last one — and the
+// record of the rules that found it.
 export function cardModel(data, now) {
   if (!data) return null;
   const d = data.direction || {};
-  const dir = d.used || "";
-  const top = topFrame(data);
-  const s = data.setup;
-  const m = { dir, frame: d.frame || "", manual: !!d.manual, auto: d.auto || "", why: "", checks: [], grade: "", target: null, trigger: null, invalid: null, closes: [], pending: [] };
-
-  const lastBreak = top?.breaks?.at(-1);
-  const reasons = [];
-  if (lastBreak) reasons.push({ text: `${top.frame} ${breakName(lastBreak)} ${ARROW[lastBreak.dir]}`, at: lastBreak.at });
-  if (d.zone) reasons.push({ text: `${d.zone} %${Math.round((d.position || 0) * 100)}` });
-  m.why = reasons;
-
-  // The latest trigger anywhere today that passes the strict filter.
-  const today = since(data);
-  const triggers = [
-    ...(data.cisd || []).map((c) => ({ kind: "CISD", dir: c.dir, at: c.at, tag: c.tag })),
-    ...(data.breaks || []).filter((b) => b.kind === "mss").map((b) => ({ kind: "MSS", dir: b.dir, at: b.at, tag: b.tag })),
-  ].filter((t) => passes(t.tag, data, true)).sort((a, b) => a.at - b.at);
-  const trig = triggers.at(-1) || null;
-  if (trig) m.trigger = { ...trig, frame: data.interval, today: trig.at >= today };
-
-  if (dir) {
-    const setupWith = !!s && (s.trend === dir || (data.crt || []).some((r) => r.state === "open" && r.dir === dir));
-    m.checks = [
-      { frame: m.frame, ok: true, title: "yön" },
-      ...(s && s !== top ? [{ frame: s.frame, ok: setupWith, title: "kurulum" }] : []),
-      { frame: data.interval, ok: !!m.trigger && m.trigger.today && m.trigger.dir === dir, title: "tetik" },
-    ];
-    const n = m.checks.filter((c) => c.ok).length;
-    m.grade = n === m.checks.length ? "A+" : n === m.checks.length - 1 ? "B" : "C";
-  }
-  if (data.draws?.length && dir) {
-    const t = data.draws[0];
-    m.target = { ...t, pct: data.price ? (t.price - data.price) / data.price * 100 : 0 };
-  }
-  if (data.invalid && dir) m.invalid = { price: data.invalid.price, side: dir === "up" ? "altında" : "üstünde" };
-
-  for (const r of [s, data.bias]) {
+  const top = data.bias || data.setup;
+  const m = { dir: d.used || "", frame: d.frame || "", why: [], setup: null, last: null, record: data.record || null, pending: !!data.recordPending, invalid: null, closes: [] };
+  const b = top?.breaks?.at(-1);
+  if (b) m.why.push({ text: `${top.frame} ${breakName(b)} ${ARROW[b.dir]}`, at: b.at });
+  if (d.zone) m.why.push({ text: `${d.zone} %${Math.round((d.position || 0) * 100)}` });
+  const ss = data.setups || [];
+  m.setup = ss.filter(live).at(-1) || null;
+  m.last = m.setup ? null : ss.at(-1) || null;
+  if (data.invalid && m.dir) m.invalid = { price: data.invalid.price, side: m.dir === "up" ? "altında" : "üstünde" };
+  for (const r of [data.setup, data.bias]) {
     if (r?.forming && r.forming.end > now) m.closes.push({ frame: r.frame, left: r.forming.end - now });
   }
-  for (const r of [data.bias, s]) {
-    const b = r?.forming?.break;
-    if (b) m.pending.push(`${r.frame} ${breakName(b)} ${ARROW[b.dir]} adayı`);
-  }
-  if (data.crtForming) m.pending.push(`${data.crtForming.frame} CRT ${ARROW[data.crtForming.dir]} adayı`);
   return m;
 }
 
-// cardLine is the card folded to one line: the direction and its grade,
-// where price is drawn, and the latest trigger with its time.
+// recordLine writes a record as the strip and the card say it.
+export function recordLine(rec, pct = (v) => `%${Math.round(v * 100)}`) {
+  if (!rec) return "";
+  if (!rec.filled) return `${rec.days} gün: ${rec.setups} formasyon, hiçbiri dolmadı`;
+  const avg = `${rec.avgR >= 0 ? "+" : "−"}${Math.abs(rec.avgR).toFixed(2).replace(".", ",")}R`;
+  return `${rec.days} gün: ${rec.filled} işlem · isabet ${pct(rec.winRate)} · ort. ${avg}`;
+}
+
+// cardLine is the card folded to one line.
 export function cardLine(m, fmt = String, when = String) {
   if (!m) return "";
-  const parts = [`${m.dir ? ARROW[m.dir] : "–"} ${m.frame}${m.grade ? ` ${m.grade}` : ""}`];
-  if (m.target) parts.push(`Hedef ${fmt(m.target.price)}`);
-  if (m.trigger) parts.push(`${m.trigger.frame} ${m.trigger.kind} ${ARROW[m.trigger.dir]} ${when(m.trigger.at)}`);
+  const parts = [`${m.dir ? ARROW[m.dir] : "–"} ${m.frame}`];
+  const s = m.setup || m.last;
+  if (m.setup) parts.push(`${SIDE[s.dir]} ${fmt(s.entry)} → ${fmt(s.target)} · ${STATE[s.state]}`);
+  else if (s) parts.push(`son formasyon ${when(s.known)} ${result(s)}`);
+  else parts.push("formasyon yok");
+  if (m.record) parts.push(`sicil ${m.record.filled} işlem ${m.record.avgR >= 0 ? "+" : "−"}${Math.abs(m.record.avgR).toFixed(2).replace(".", ",")}R`);
   return parts.join(" · ");
 }
 
@@ -366,13 +197,14 @@ const S = {
   seq: 0,
   timer: 0,
   replayTimer: 0,
+  recordTimer: 0,
   clock: 0,        // the card's countdown
   lastLoad: 0,
   error: "",
   host: null,      // the strip's ICT group
   card: null,      // the reading card
   env: null,
-  painted: { boxes: 0, lines: 0, marks: 0, breaks: 0, ranges: 0, smts: 0, cisds: 0, targets: 0 }, // for the browser tests
+  painted: { boxes: 0, lines: 0, marks: 0, breaks: 0, positions: 0 }, // for the browser tests
 };
 
 function savePrefs() {
@@ -380,7 +212,7 @@ function savePrefs() {
 }
 
 // initICT wires the layer to the main chart.
-//   host        the strip element the controls go in
+//   host        the strip element the summary goes in
 //   stage       the chart's stage element; the card goes in it
 //   symbol      () => the chart's symbol
 //   interval    () => the chart's timeframe
@@ -422,6 +254,7 @@ export function initICT(env) {
 export function setICTActive(on) {
   S.active = on;
   clearTimeout(S.timer);
+  clearTimeout(S.recordTimer);
   clearInterval(S.clock);
   if (on) {
     load();
@@ -437,17 +270,13 @@ export function setICTActive(on) {
 
 const load = async () => {
   clearTimeout(S.timer);
+  clearTimeout(S.recordTimer);
   if (!S.active || !S.env) return;
   const symbol = S.env.symbol(), interval = S.env.interval();
   if (!symbol || !interval) return;
   const seq = ++S.seq;
   const o = S.prefs.opts;
-  const q = new URLSearchParams({
-    symbol, interval, swing: o.swing, eq: o.equalAtr, gap: o.minGapAtr, disp: o.displaceAtr, htf: o.htfSwing,
-    crt: S.prefs.crtFrame, smt: S.prefs.smtWith || "auto",
-  });
-  if (S.prefs.smtWith && S.prefs.smtInverse) q.set("inv", "1");
-  if (S.prefs.bias[symbol]) q.set("bias", S.prefs.bias[symbol]);
+  const q = new URLSearchParams({ symbol, interval, swing: o.swing, eq: o.equalAtr, gap: o.minGapAtr, disp: o.displaceAtr, htf: o.htfSwing, smt: "off" });
   if (S.replayAt !== null) q.set("at", String(S.replayAt));
   S.lastLoad = Date.now();
   let res;
@@ -464,6 +293,8 @@ const load = async () => {
   S.data = res;
   S.symbol = res.symbol;
   S.interval = res.interval;
+  // The record is measured in the background the first time: ask again.
+  if (res.recordPending) S.recordTimer = setTimeout(load, 15_000);
   renderStrip();
   renderCard();
   S.env.redraw();
@@ -499,24 +330,20 @@ export function ictReplay(at) {
 //   view.ts, view.series, view.logicalFromTime, view.font
 //   view.lastIndex  the newest bar on screen (replay-aware)
 export function paintICT(ctx, env, view) {
-  S.painted = { boxes: 0, lines: 0, marks: 0, breaks: 0, ranges: 0, smts: 0, cisds: 0, targets: 0 };
+  S.painted = { boxes: 0, lines: 0, marks: 0, breaks: 0, positions: 0 };
   if (!S.active || !S.data || S.data.symbol !== S.env.symbol() || S.data.interval !== S.env.interval()) return;
-  const sh = shapes(S.data, S.prefs);
+  const sh = shapes(S.data);
   const ts = view.ts;
   const paneW = ts.width ? ts.width() : env.w;
   const bottom = env.h - (ts.height ? ts.height() : 26);
   const lx = (t) => logicalToX(ts, view.logicalFromTime(t));
-  // A bar's own span, so a box starts at its first candle's left edge and
-  // stops at its last candle's right edge.
   const left = (t) => logicalToX(ts, view.logicalFromTime(t) - 0.5);
   const right = (t) => logicalToX(ts, view.logicalFromTime(t) + 0.5);
   const y = (p) => view.series.priceToCoordinate(p);
-  const up = css("--up"), down = css("--down"), liq = css("--ict-liq"), sweep = css("--ict-sweep"), eqc = css("--ict-eq");
-  const tone = (t) => ({ up, down, liq, eq: eqc, muted: liq, sweep }[t] || liq);
+  const up = css("--up"), down = css("--down"), liq = css("--ict-liq"), sweep = css("--ict-sweep"), ink = css("--ict-eq");
   const bg = css("--chart-bg");
-  // Live objects run to just past the newest bar, not to the pane's edge: the
-  // space to the right is where the key levels write their names, and a
-  // dashed line through them read as a strike-through.
+  // Live objects run to just past the newest bar: the space to the right is
+  // where the key levels write their names.
   const now = Math.min(paneW, logicalToX(ts, view.lastIndex + 1) ?? paneW);
   const visible = (x0, x1) => x1 >= 0 && x0 <= paneW;
   const font = (px, weight = 500) => `${weight} ${px}px ${view.font}`;
@@ -527,114 +354,72 @@ export function paintICT(ctx, env, view) {
     ctx.strokeText(text, x, yy);
     ctx.fillText(text, x, yy);
   };
-  // The setup rung is drawn heavier than the chart's own: the eye should find
-  // the zone first and the trigger inside it second.
-  const heavy = (o) => o.layer === "setup" || o.layer === "bias";
-  const fade = (o, a) => (o.dim ? "4d" : a);
-  // Labels written at the right edge are spread so none sits on another.
-  const edge = [];
 
-  // Gaps: translucent boxes in the direction's colour, a hairline edge, and
-  // their name where the box is big enough to carry it.
+  // Gaps: translucent boxes in the direction's colour to the right edge.
   for (const b of sh.boxes) {
     const x0 = left(b.start);
-    const x1 = b.end === null ? now : right(b.end);
-    if (x0 === null || x1 === null || !visible(x0, x1)) continue;
+    if (x0 === null || !visible(x0, now)) continue;
     const yt = y(b.top), yb = y(b.bottom);
     if (yt === null || yb === null || Math.max(yt, yb) < 0 || Math.min(yt, yb) > bottom) continue;
     const color = b.dir === "up" ? up : down;
     const top = Math.min(yt, yb), h = Math.max(1, Math.abs(yb - yt));
-    const L = Math.max(0, x0), R = Math.min(paneW, x1);
-    ctx.fillStyle = color + (b.dim ? "0d" : b.live ? (heavy(b) ? "2e" : b.kind === "ifvg" ? "1a" : "1f") : "12");
+    const L = Math.max(0, x0), R = now;
+    ctx.fillStyle = color + "1c";
     ctx.fillRect(L, top, R - L, h);
-    if (b.live) {
-      ctx.strokeStyle = color + fade(b, heavy(b) ? "cc" : "8c");
-      ctx.lineWidth = heavy(b) ? 1.5 : 1;
-      ctx.setLineDash(b.kind === "ifvg" ? [4, 3] : []);
-      ctx.strokeRect(Math.round(L) + 0.5, Math.round(top) + 0.5, Math.round(R - L) - 1, Math.round(h) - 1);
-      ctx.setLineDash([]);
-      if (h >= 11 && R - L >= 34) {
-        ctx.font = font(heavy(b) ? 10.5 : 10, heavy(b) ? 700 : 600);
-        ctx.textBaseline = "middle";
-        ctx.fillStyle = color + fade(b, "");
-        halo(b.label, Math.max(L, x0) + 4, top + h / 2);
-      }
+    ctx.strokeStyle = color + "80";
+    ctx.lineWidth = 1;
+    ctx.setLineDash(b.kind === "ifvg" ? [4, 3] : []);
+    ctx.strokeRect(Math.round(L) + 0.5, Math.round(top) + 0.5, Math.round(R - L) - 1, Math.round(h) - 1);
+    ctx.setLineDash([]);
+    if (h >= 11 && R - L >= 34) {
+      ctx.font = font(10, 600);
+      ctx.textBaseline = "middle";
+      ctx.fillStyle = color;
+      halo(b.label, L + 4, top + h / 2);
     }
     S.painted.boxes++;
   }
 
-  // Levels: liquidity, the range's middle, the day's open, the invalidation
-  // and the IPDA extremes. A pool's name sits at its swing; the others are
-  // named at the right edge, where the eye reads a level's price.
+  // Liquidity: a dashed line from the swing that holds it, its name there.
   for (const l of sh.lines) {
     const x0 = lx(l.start);
-    const x1 = l.end == null ? now : lx(l.end);
     const yy = y(l.price);
-    if (x0 === null || x1 === null || yy === null || !visible(x0, x1) || yy < -4 || yy > bottom + 4) continue;
+    if (x0 === null || yy === null || !visible(x0, now) || yy < -4 || yy > bottom + 4) continue;
     const py = Math.round(yy) + 0.5;
-    const color = tone(l.tone);
-    ctx.strokeStyle = color + (l.tone === "muted" ? "8c" : "c0");
-    ctx.lineWidth = l.width || 1;
-    ctx.setLineDash(l.dash || []);
-    ctx.beginPath();
-    ctx.moveTo(Math.max(0, x0), py);
-    ctx.lineTo(Math.min(paneW, x1), py);
-    ctx.stroke();
+    ctx.strokeStyle = liq + "b3";
+    ctx.lineWidth = 1;
+    ctx.setLineDash([5, 3]);
+    ctx.beginPath(); ctx.moveTo(Math.max(0, x0), py); ctx.lineTo(now, py); ctx.stroke();
     ctx.setLineDash([]);
-    if (l.points?.length > 1) {
-      ctx.fillStyle = color;
+    if (l.points.length > 1) {
+      ctx.fillStyle = liq;
       for (const t of l.points) {
         const px = lx(t);
         if (px === null || px < 0 || px > paneW) continue;
         ctx.beginPath(); ctx.arc(px, py, 2.5, 0, Math.PI * 2); ctx.fill();
       }
     }
-    if (l.atStart && x0 >= 0) {
-      ctx.font = font(10, heavy(l) ? 700 : 600);
-      ctx.fillStyle = color;
-      ctx.textBaseline = l.side === "bsl" ? "bottom" : "top";
-      halo(l.label, x0 + 3, l.side === "bsl" ? py - 2 : py + 2);
-    } else {
-      edge.push({ y: py, x: Math.min(paneW, x1), text: l.label, color, weight: heavy(l) ? 700 : 600 });
-    }
+    ctx.font = font(10, 600);
+    ctx.fillStyle = liq;
+    ctx.textBaseline = l.side === "bsl" ? "bottom" : "top";
+    halo(l.label, Math.max(0, x0) + 3, l.side === "bsl" ? py - 2 : py + 2);
     S.painted.lines++;
   }
 
-  // The target: a short heavy stroke at the right edge in the direction's
-  // colour, so where price is drawn reads at a glance.
-  for (const t of sh.targets) {
-    const yy = y(t.price);
-    if (yy === null || yy < -4 || yy > bottom + 4) continue;
-    const py = Math.round(yy) + 0.5;
-    const color = t.dir === "up" ? up : down;
-    ctx.strokeStyle = color;
-    ctx.lineWidth = 2.5;
-    ctx.beginPath(); ctx.moveTo(Math.max(0, now - 46), py); ctx.lineTo(now, py); ctx.stroke();
-    edge.push({ y: py, x: now - 50, text: `Hedef · ${t.label.split(" · ")[0]}`, color, weight: 700 });
-    S.painted.targets++;
-  }
-
-  // Sweeps: the taken level up to the bar that took it, and a cross on the
-  // wick that went through.
+  // Sweeps: the taken level up to the bar that took it, a cross on the wick.
   for (const m of sh.marks) {
     const x0 = lx(m.start), xa = lx(m.at);
     const yp = y(m.price), yr = y(m.reach);
     if (x0 === null || xa === null || yp === null || yr === null || !visible(Math.min(x0, xa), xa)) continue;
     const py = Math.round(yp) + 0.5;
-    ctx.strokeStyle = sweep + fade(m, "99");
+    ctx.strokeStyle = sweep + "99";
     ctx.lineWidth = 1;
     ctx.setLineDash([2, 3]);
     ctx.beginPath(); ctx.moveTo(Math.max(0, x0), py); ctx.lineTo(xa, py); ctx.stroke();
     ctx.setLineDash([]);
-    ctx.strokeStyle = sweep + fade(m, "");
-    ctx.lineWidth = 1.5;
-    const s = 3.5;
-    ctx.beginPath();
-    ctx.moveTo(xa - s, yr - s); ctx.lineTo(xa + s, yr + s);
-    ctx.moveTo(xa + s, yr - s); ctx.lineTo(xa - s, yr + s);
-    ctx.stroke();
+    cross(ctx, xa, yr, sweep);
     ctx.font = font(10, 600);
-    ctx.fillStyle = sweep + fade(m, "");
+    ctx.fillStyle = sweep;
     ctx.textBaseline = m.side === "bsl" ? "bottom" : "top";
     ctx.textAlign = "center";
     halo(m.label, xa, m.side === "bsl" ? yr - 6 : yr + 6);
@@ -642,129 +427,82 @@ export function paintICT(ctx, env, view) {
     S.painted.marks++;
   }
 
-  // Breaks: from the swing broken to the bar that closed through it, solid
-  // when that bar was displacement, the name over the middle. A candidate —
-  // a close the forming candle has not made yet — runs dashed to the edge.
+  // Breaks: from the swing broken to the bar that closed through it.
   for (const b of sh.breaks) {
-    const x0 = lx(b.from), x1 = b.candidate ? now : lx(b.at);
+    const x0 = lx(b.from), x1 = lx(b.at);
     const yy = y(b.price);
     if (x0 === null || x1 === null || yy === null || !visible(x0, x1) || yy < -4 || yy > bottom + 4) continue;
     const color = b.dir === "up" ? up : down;
     const py = Math.round(yy) + 0.5;
-    const hv = heavy(b);
-    ctx.strokeStyle = color + fade(b, b.strong && !b.candidate ? "e6" : "99");
-    ctx.lineWidth = hv ? 2 : b.strong ? 1.5 : 1;
-    ctx.setLineDash(b.candidate ? [3, 3] : b.strong ? [] : [4, 3]);
-    ctx.beginPath(); ctx.moveTo(Math.max(0, x0), py); ctx.lineTo(Math.min(paneW, x1), py); ctx.stroke();
+    ctx.strokeStyle = color + (b.strong ? "e6" : "99");
+    ctx.lineWidth = b.strong ? 1.5 : 1;
+    ctx.setLineDash(b.strong ? [] : [4, 3]);
+    ctx.beginPath(); ctx.moveTo(x0, py); ctx.lineTo(x1, py); ctx.stroke();
     ctx.setLineDash([]);
-    ctx.font = font(hv ? 10.5 : 10, b.kind === "mss" || hv ? 700 : 600);
-    ctx.fillStyle = color + fade(b, "");
+    ctx.font = font(10, b.kind === "mss" ? 700 : 600);
+    ctx.fillStyle = color;
     ctx.textAlign = "center";
     ctx.textBaseline = b.dir === "up" ? "bottom" : "top";
-    halo(b.label, (Math.max(0, x0) + Math.min(paneW, x1)) / 2, b.dir === "up" ? py - 2 : py + 2);
+    halo(b.label, (x0 + x1) / 2, b.dir === "up" ? py - 2 : py + 2);
     ctx.textAlign = "left";
     S.painted.breaks++;
   }
 
-  // CISDs: the open of the run that was turned, from the run's first candle
-  // to the close through it.
-  for (const c of sh.cisds) {
-    const x0 = lx(c.from), x1 = lx(c.at);
-    const yy = y(c.level);
-    if (x0 === null || x1 === null || yy === null || !visible(x0, x1) || yy < -4 || yy > bottom + 4) continue;
-    const color = c.dir === "up" ? up : down;
-    const py = Math.round(yy) + 0.5;
-    ctx.strokeStyle = color + fade(c, "b3");
+  // Formations: TradingView's position tool — the reward above the entry in
+  // green, the risk below it in red for a long — from the close that made it
+  // to its end, the story's two marks on the bars that told it, and a label
+  // saying what it is and what came of it. Finished ones are faded.
+  for (const s of sh.positions) {
+    const xk = left(s.known);
+    const xe = s.end === null ? now : right(s.end);
+    if (xk === null || xe === null || !visible(xk, Math.max(xe, xk + 40))) continue;
+    const ye = y(s.entry), ys = y(s.stop), yt = y(s.target);
+    if (ye === null || ys === null || yt === null) continue;
+    const L = Math.max(0, xk), R = Math.min(paneW, Math.max(xe, xk + 40));
+    const a = s.live ? "" : "73";
+    ctx.fillStyle = up + (s.live ? "26" : "12");
+    ctx.fillRect(L, Math.min(ye, yt), R - L, Math.abs(yt - ye));
+    ctx.fillStyle = down + (s.live ? "26" : "12");
+    ctx.fillRect(L, Math.min(ye, ys), R - L, Math.abs(ys - ye));
     ctx.lineWidth = 1;
-    ctx.setLineDash([3, 2]);
-    ctx.beginPath(); ctx.moveTo(x0, py); ctx.lineTo(x1, py); ctx.stroke();
-    ctx.setLineDash([]);
-    ctx.beginPath(); ctx.arc(x1, py, 2.5, 0, Math.PI * 2); ctx.fillStyle = color + fade(c, ""); ctx.fill();
-    ctx.font = font(9.5, 600);
-    ctx.textAlign = "center";
-    ctx.textBaseline = c.dir === "up" ? "top" : "bottom";
-    halo(c.label, (x0 + x1) / 2, c.dir === "up" ? py + 2 : py - 2);
-    ctx.textAlign = "left";
-    S.painted.cisds++;
-  }
-
-  // Candle ranges: the first candle's range as a dashed frame over the two
-  // higher-timeframe candles, the second's run past it dotted, and the target
-  // — the far end — carried on until it is reached or the read fails. One the
-  // forming candle is making is drawn fainter, its frame open to the right.
-  for (const r of sh.ranges) {
-    const xs = left(r.start), xe = r.candidate ? now : left(r.end);
-    const xt = r.at ? right(r.at) : now;
-    const yh = y(r.high), yl = y(r.low), ys = y(r.sweep), yt = y(r.target);
-    if (xs === null || xe === null || xt === null || yh === null || yl === null || !visible(xs, Math.max(xe, xt))) continue;
-    const color = r.dir === "up" ? up : down;
-    const a = r.live ? "" : "66";
-    const top = Math.round(Math.min(yh, yl)) + 0.5, h = Math.round(Math.abs(yl - yh));
-    ctx.fillStyle = color + (r.candidate ? "08" : "0d");
-    ctx.fillRect(Math.max(0, xs), top, Math.min(paneW, xe) - Math.max(0, xs), h);
-    ctx.strokeStyle = color + (a || (r.candidate ? "73" : "99"));
-    ctx.lineWidth = 1.5;
-    ctx.setLineDash(r.candidate ? [2, 4] : [3, 3]);
-    ctx.strokeRect(Math.round(xs) + 0.5, top, Math.round(xe - xs), h);
-    if (ys !== null) {
-      const xm = left(r.mid);
-      ctx.setLineDash([1, 2]);
-      ctx.beginPath(); ctx.moveTo(xm ?? xs, Math.round(ys) + 0.5); ctx.lineTo(xe, Math.round(ys) + 0.5); ctx.stroke();
-    }
-    if (yt !== null && !r.candidate) {
-      const ty = Math.round(yt) + 0.5;
-      ctx.setLineDash([6, 3]);
-      ctx.lineWidth = 2;
-      ctx.strokeStyle = color + (a || "d9");
-      ctx.beginPath(); ctx.moveTo(xe, ty); ctx.lineTo(Math.min(paneW, xt), ty); ctx.stroke();
-      ctx.setLineDash([]);
-      ctx.font = font(10.5, 700);
-      ctx.fillStyle = color + a;
-      ctx.textBaseline = r.dir === "up" ? "bottom" : "top";
-      halo(r.label, Math.max(0, xe) + 4, r.dir === "up" ? ty - 3 : ty + 3);
-    } else if (r.candidate) {
-      ctx.setLineDash([]);
-      ctx.font = font(10, 600);
-      ctx.fillStyle = color + "b3";
-      ctx.textBaseline = "bottom";
-      halo(r.label, Math.max(0, xs) + 4, top - 2);
+    for (const [py, color, dash] of [[yt, up, []], [ys, down, []], [ye, ink, [4, 3]]]) {
+      ctx.strokeStyle = color + (a || "cc");
+      ctx.setLineDash(dash);
+      ctx.beginPath(); ctx.moveTo(L, Math.round(py) + 0.5); ctx.lineTo(R, Math.round(py) + 0.5); ctx.stroke();
     }
     ctx.setLineDash([]);
-    S.painted.ranges++;
-  }
-
-  // SMT: the chart's two swings joined, the pair's name where the second is.
-  for (const d of sh.smts) {
-    const x0 = lx(d.from), x1 = lx(d.to);
-    const y0 = y(d.priceFrom), y1 = y(d.priceTo);
-    if (x0 === null || x1 === null || y0 === null || y1 === null || !visible(x0, x1)) continue;
-    const color = d.dir === "up" ? up : down;
-    ctx.strokeStyle = color + fade(d, "cc");
-    ctx.lineWidth = 1.5;
-    ctx.setLineDash([2, 2]);
-    ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); ctx.stroke();
-    ctx.setLineDash([]);
+    // ① the run on the stops, ② the break that turned it.
+    const xs = lx(s.sweep), yx = y(s.sweepPx), xm = lx(s.shift), ym = y(s.shiftPx);
     ctx.font = font(10, 700);
-    ctx.fillStyle = color + fade(d, "");
     ctx.textAlign = "center";
-    ctx.textBaseline = d.dir === "down" ? "bottom" : "top";
-    halo(d.label, x1, d.dir === "down" ? y1 - 14 : y1 + 14);
+    if (xs !== null && yx !== null && xs >= 0) {
+      cross(ctx, xs, yx, sweep + a);
+      ctx.fillStyle = sweep + a;
+      ctx.textBaseline = s.dir === "up" ? "top" : "bottom";
+      halo("①", xs, s.dir === "up" ? yx + 6 : yx - 6);
+    }
+    if (xm !== null && ym !== null && xm >= 0) {
+      ctx.fillStyle = (s.dir === "up" ? up : down) + a;
+      ctx.textBaseline = s.dir === "up" ? "bottom" : "top";
+      halo("②", xm, s.dir === "up" ? ym - 3 : ym + 3);
+    }
     ctx.textAlign = "left";
-    S.painted.smts++;
+    ctx.font = font(10.5, 700);
+    ctx.fillStyle = (s.dir === "up" ? up : down) + a;
+    ctx.textBaseline = s.dir === "up" ? "bottom" : "top";
+    halo(s.label, L + 4, s.dir === "up" ? Math.min(ye, yt) - 3 : Math.max(ye, yt) + 3);
+    S.painted.positions++;
   }
+}
 
-  // The right-edge names, spread apart, each just above its own line.
-  if (edge.length) {
-    const ys = layoutLabels(edge.map((e) => e.y - 2), 12, bottom - 2);
-    ctx.textAlign = "right";
-    ctx.textBaseline = "bottom";
-    edge.forEach((e, i) => {
-      ctx.font = font(10, e.weight);
-      ctx.fillStyle = e.color;
-      halo(e.text, e.x - 4, ys[i]);
-    });
-    ctx.textAlign = "left";
-  }
+function cross(ctx, x, yy, color) {
+  const s = 3.5;
+  ctx.strokeStyle = color;
+  ctx.lineWidth = 1.5;
+  ctx.beginPath();
+  ctx.moveTo(x - s, yy - s); ctx.lineTo(x + s, yy + s);
+  ctx.moveTo(x + s, yy - s); ctx.lineTo(x - s, yy + s);
+  ctx.stroke();
 }
 
 /* ── the strip ──────────────────────────────────────────────────────── */
@@ -772,25 +510,24 @@ export function paintICT(ctx, env, view) {
 function renderStrip() {
   const host = S.host;
   if (!host) return;
-  const L = S.data?.ladder;
-  const toggle = (key, label, title, on, onclick, disabled = false) => el("button", {
-    type: "button", class: `go-ict-chip${on ? " on" : ""}`, "data-toggle": key, "aria-pressed": on ? "true" : "false",
-    title, text: label, disabled: disabled ? "disabled" : null, onclick,
-  });
+  const d = S.data;
+  let text = "", title = "";
+  if (d) {
+    if (d.record) {
+      text = `${d.interval} formasyon sicili · ${recordLine(d.record)}`;
+      title = "Aynı kurallarla bu sembol ve periyotta son aylarda bulunan formasyonların sonuçları (giriş, stop, hedef bar bar izlenerek). Geçmiş sonuç, gelecek garantisi değil.";
+    } else if (d.recordPending) {
+      text = `${d.interval} formasyon sicili ölçülüyor…`;
+    } else if (!d.killzones) {
+      text = "Formasyonlar 1 saat ve altı periyotlarda okunur";
+    }
+  }
   host.replaceChildren(
     el("span", {
       class: "go-ict-tag", text: "ICT",
-      title: L ? `Yön ${L.bias || L.setup} → kurulum ${L.setup || "—"} → giriş ${L.chart}${S.data.replay ? " · geri oynatılan an" : ""}` : "",
+      title: d?.ladder ? `Yön ${d.ladder.bias || d.ladder.setup} · grafik ${d.ladder.chart}${d.replay ? " · geri oynatılan an" : ""}` : "",
     }),
-    el("span", { class: "go-ict-seg", role: "group", "aria-label": "Görünüm" }, MODES.map((m) => el("button", {
-      type: "button", class: `go-ict-chip${S.prefs.mode === m.key ? " on" : ""}`, "data-mode": m.key,
-      "aria-pressed": S.prefs.mode === m.key ? "true" : "false", title: m.title, text: m.label,
-      onclick: () => { S.prefs.mode = m.key; savePrefs(); renderStrip(); S.env?.redraw(); },
-    }))),
-    toggle("strict", "Sıkı", "Giriş tetikleri yalnız killzone içinde ve kurulum periyodunun bir bölgesinde (FVG, likidite, CRT) oluştuysa çizilir. Kapalıyken hepsi çizilir; yöne ters olanlar soluk.",
-      S.prefs.strict, () => { S.prefs.strict = !S.prefs.strict; savePrefs(); renderStrip(); renderCard(); S.env?.redraw(); }, S.prefs.mode !== "entry"),
-    toggle("history", "Geçmiş", "Açıkken bugünden önceki tetikler, dolmuş boşluklar ve sonuçlanmış CRT'ler de çizilir",
-      S.prefs.history, () => { S.prefs.history = !S.prefs.history; savePrefs(); renderStrip(); S.env?.redraw(); }),
+    ...(text ? [el("span", { class: "go-ict-rec", text, title })] : []),
     el("button", {
       type: "button", class: "go-ict-gear", title: "ICT ayarları", "aria-label": "ICT ayarları",
       onclick: (ev) => openSettings(ev.currentTarget),
@@ -845,11 +582,10 @@ function renderCard() {
   card.hidden = false;
   card.dataset.dir = m.dir || "none";
   card.classList.toggle("replay", !!S.data.replay);
-  const head = m.dir ? `${ARROW[m.dir]} ${DIR_NAME[m.dir]}` : "Yön yok";
   if (!S.prefs.card) {
     card.classList.add("folded");
     card.replaceChildren(el("button", {
-      type: "button", class: "ict-card-pill", title: "Okuma kartını aç: neden, hiza, hedef, tetik, geçersiz seviye, kapanışa kalan süre",
+      type: "button", class: "ict-card-pill", title: "Okuma kartını aç: yön, formasyon, sicil",
       text: cardLine(m, fmt, when),
       onclick: () => { S.prefs.card = true; savePrefs(); renderCard(); },
     }));
@@ -857,49 +593,31 @@ function renderCard() {
     return;
   }
   card.classList.remove("folded");
-  const sym = S.data.symbol;
   const rows = [];
   const row = (label, kids, title) => rows.push(el("div", { class: "ict-row", title: title || null }, [el("span", { class: "ict-k", text: label }), el("span", { class: "ict-v" }, kids)]));
-  if (m.why.length) row("Neden", [m.why.map((r) => r.at ? `${r.text} · ${when(r.at)}` : r.text).join(" · ")]);
-  if (m.checks.length) {
-    row("Hiza", m.checks.map((c) => el("span", { class: c.ok ? "ict-ok" : "ict-no", title: c.title, text: `${c.ok ? "✓" : "✕"} ${c.frame} ` })),
-      "Yön, kurulum ve tetik periyotları aynı yönü gösteriyor mu: üçü de ✓ ise A+");
-  }
-  if (m.target) {
-    const pct = m.target.pct;
-    row("Hedef", [`${fmt(m.target.price)} · ${m.target.label.split(" · ").slice(0, 3).join(" · ")} (${pct >= 0 ? "+" : ""}${pct.toFixed(2).replace(".", ",")}%)`], m.target.label);
-  }
-  if (m.trigger) {
-    const t = m.trigger, tag = t.tag || {};
-    row("Tetik", [el("span", { class: m.dir && t.dir !== m.dir ? "ict-no" : "", text: `${t.frame} ${t.kind} ${ARROW[t.dir]} ${when(t.at)}${tag.kz ? ` · ${tag.kz}` : ""}${tag.zone ? ` · ${tag.zone}` : ""}` })],
-      "Sıkı süzgeçten geçen son CISD ya da MSS");
+  if (m.why.length) row("Neden", [m.why.map((r) => (r.at ? `${r.text} · ${when(r.at)}` : r.text)).join(" · ")]);
+  const s = m.setup || m.last;
+  if (m.setup) {
+    row("Formasyon", [el("span", { class: s.dir === "up" ? "ict-ok" : "ict-no", text: `${SIDE[s.dir]} · ${STATE[s.state]}` }), ` · ${when(s.known)}${s.kz ? ` · ${s.kz}` : ""}`],
+      "Model A: likidite süpürüldü (①), ters yönde MSS geldi (②), kırılan bacağın FVG'sinden giriş. Killzone içinde, günlük yönle, dünkü aralığın doğru yarısından.");
+    row("Giriş", [`${fmt(s.entry)} · stop ${fmt(s.stop)} · hedef ${fmt(s.target)} (${s.aim}, ${s.r.toFixed(1).replace(".", ",")}R)`]);
+  } else if (s) {
+    row("Formasyon", [el("span", { class: "muted", text: `şu an yok · son: ${when(s.known)} ${SIDE[s.dir]} ${result(s)}` })]);
   } else {
-    row("Tetik", [el("span", { class: "muted", text: "süzgeçten geçen tetik yok" })]);
+    row("Formasyon", [el("span", { class: "muted", text: "bu pencerede kalifiye formasyon yok" })]);
+  }
+  if (m.record) {
+    row("Sicil", [recordLine(m.record)], "Aynı kurallarla bu sembol ve periyotta son aylarda bulunan formasyonlar, bar bar izlendi: işlem = dolan giriş, isabet = hedefe varan, ort. = işlem başına R. Geçmiş sonuç, gelecek garantisi değil.");
+  } else if (m.pending) {
+    row("Sicil", [el("span", { class: "muted", text: "ölçülüyor…" })]);
   }
   if (m.invalid) row("Geçersiz", [`${fmt(m.invalid.price)} ${m.invalid.side} ${m.frame} kapanışı`], "Yön periyodunda bu swing'in ötesinde kapanış yönü çevirir");
-  if (m.closes.length) row("Kapanış", [m.closes.map((c) => `${c.frame} ${countdown(c.left)}`).join(" · ")], "Adayları kesinleştirecek mumların kapanışına kalan süre");
-  if (m.pending.length) row("Aday", [el("span", { class: "ict-cand", text: `${m.pending.join(" · ")} — kapanışta kesinleşir` })]);
-
-  const select = el("select", {
-    class: "ict-bias", title: "Yön: otomatik (yön periyodunun yapısı) ya da elle",
-    onchange: (ev) => {
-      const v = ev.target.value;
-      if (v === "auto") delete S.prefs.bias[sym]; else S.prefs.bias[sym] = v;
-      savePrefs();
-      load();
-    },
-  }, [
-    el("option", { value: "auto", text: `Oto${m.auto ? ` ${ARROW[m.auto]}` : ""}`, selected: !m.manual ? "selected" : null }),
-    el("option", { value: "up", text: "Elle ↑", selected: m.manual && m.dir === "up" ? "selected" : null }),
-    el("option", { value: "down", text: "Elle ↓", selected: m.manual && m.dir === "down" ? "selected" : null }),
-  ]);
+  if (m.closes.length) row("Kapanış", [m.closes.map((c) => `${c.frame} ${countdown(c.left)}`).join(" · ")]);
   card.replaceChildren(
     el("div", { class: "ict-head" }, [
-      el("b", { class: "ict-dir", text: head }),
+      el("b", { class: "ict-dir", text: m.dir ? `${ARROW[m.dir]} ${DIR_NAME[m.dir]}` : "Yön yok" }),
       el("span", { class: "ict-frame", text: m.frame }),
-      ...(m.grade ? [el("span", { class: `ict-grade g-${m.grade === "A+" ? "a" : m.grade.toLowerCase()}`, text: m.grade, title: "Hizalama notu" })] : []),
       el("span", { class: "spacer" }),
-      select,
       el("button", { type: "button", class: "ict-fold", text: "–", title: "Kartı katla", "aria-label": "Kartı katla", onclick: () => { S.prefs.card = false; savePrefs(); renderCard(); } }),
     ]),
     ...rows,
@@ -910,14 +628,12 @@ function renderCard() {
 /* ── settings ───────────────────────────────────────────────────────── */
 
 const FIELDS = [
-  { key: "swing", label: "Swing gücü", unit: "bar", hint: "Grafik periyodunda bir tepe/dibin her iki yanında kaç bar daha alçak/yüksek olmalı. Büyüdükçe daha az ve daha önemli seviye; o kadar bar sonra bilinir." },
-  { key: "htfSwing", label: "Üst periyot swing", unit: "bar", hint: "Kurulum ve yön periyotlarında swing gücü. Orada bir bar bir seans ya da gün olduğu için daha küçük: günlükte 5 bar yönü bir hafta geç bırakırdı." },
+  { key: "swing", label: "Swing gücü", unit: "bar", hint: "Bir tepe/dibin her iki yanında kaç bar daha alçak/yüksek olmalı. Büyüdükçe daha az ve daha önemli seviye; o kadar bar sonra bilinir." },
+  { key: "htfSwing", label: "Günlük swing", unit: "bar", hint: "Yönü veren günlük yapının swing gücü." },
   { key: "equalAtr", label: "Eşit tepe/dip", unit: "× ATR", hint: "İki tepe (dip) bu kadar yakınsa tek likidite havuzu (EQH/EQL) sayılır." },
   { key: "minGapAtr", label: "En küçük FVG", unit: "× ATR", hint: "Bundan küçük boşluklar gürültü sayılır, gösterilmez." },
   { key: "displaceAtr", label: "Hareket mumu", unit: "× ATR", hint: "Kırılım mumunun gövdesi en az bu kadarsa kırılım güçlü (displacement) sayılır, düz çizilir." },
 ];
-
-const LAYER_TITLE = { bias: "Yön", setup: "Kurulum", entry: "Giriş" };
 
 function openSettings(anchor) {
   const close = S.env.closePanel;
@@ -945,65 +661,20 @@ function openSettings(anchor) {
       el("span", { class: "muted", text: f.unit }),
     ]));
   }
-  const L = S.data?.ladder;
-  grid.append(el("label", { text: "CRT periyodu", title: "İki mumun okunduğu üst periyot. Otomatik: kurulum periyodu (1m→15m, 5m→1h, 15m/30m→4h, 1h→günlük, 4h/günlük→haftalık)." }));
-  grid.append(el("select", {
-    onchange: (ev) => { S.prefs.crtFrame = ev.target.value; savePrefs(); load(); },
-  }, CRT_FRAMES.map(([k, label]) => el("option", { value: k, text: k === "auto" && L?.setup ? `${label} (${L.setup})` : label, selected: S.prefs.crtFrame === k ? "selected" : null }))));
-  const auto = S.data?.smtWith && !S.prefs.smtWith ? shortName(S.data.smtWith) : "";
-  grid.append(el("label", { text: "SMT eşi", title: "Boş bırakılırsa sembolün doğal eşi: BTC↔ETH, EURUSD↔GBPUSD, altın↔gümüş, S&P↔Nasdaq, USD çiftleri↔DXY." }));
-  grid.append(el("span", { class: "go-ict-field" }, [
-    el("input", {
-      type: "text", value: S.prefs.smtWith, placeholder: auto ? `otomatik: ${auto}` : "ör. ETHUSDT, DX-Y.NYB", spellcheck: "false",
-      onchange: (ev) => {
-        const v = ev.target.value.trim();
-        if (!/^[\w:.=^-]{0,40}$/.test(v)) return;
-        S.prefs.smtWith = v;
-        savePrefs();
-        load();
-      },
-    }),
-  ]));
-  grid.append(el("label", { text: "" }));
-  grid.append(el("label", { class: "go-ict-check" }, [
-    el("input", {
-      type: "checkbox", checked: S.prefs.smtInverse ? "checked" : null,
-      onchange: (ev) => { S.prefs.smtInverse = ev.target.checked; savePrefs(); if (S.prefs.smtWith) load(); },
-    }),
-    el("span", { text: "Ters ilişki (EURUSD'ye karşı DXY gibi)" }),
-  ]));
-  // What each view is made of.
-  const layers = el("div", { class: "go-ict-layers" });
-  for (const group of ["bias", "setup", "entry"]) {
-    layers.append(el("div", { class: "go-ict-layer" }, [
-      el("b", { text: LAYER_TITLE[group] }),
-      ...LAYERS.filter((l) => l.layer === group).map((l) => el("label", { class: "go-ict-check", title: l.title }, [
-        el("input", {
-          type: "checkbox", "data-layer": l.key, checked: S.prefs.show[l.key] ? "checked" : null,
-          onchange: (ev) => { S.prefs.show[l.key] = ev.target.checked; savePrefs(); S.env.redraw(); },
-        }),
-        el("span", { text: l.label }),
-      ])),
-    ]));
-  }
   const panel = el("div", { class: "popover ind-settings go-ict-settings" }, [
-    el("div", { class: "pop-head" }, [el("span", { text: "ICT bulucu" }), el("button", { type: "button", class: "ghost", text: "✕", "aria-label": "Kapat", onclick: close })]),
+    el("div", { class: "pop-head" }, [el("span", { text: "ICT okuması" }), el("button", { type: "button", class: "ghost", text: "✕", "aria-label": "Kapat", onclick: close })]),
     el("div", {
       class: "pop-sub muted",
-      text: `${L ? `Bu grafikte yön ${L.bias || L.setup}, kurulum ${L.setup || "—"}, giriş ${L.chart}. ` : ""}Hepsi yalnız kapanmış barlardan okunur ve sonradan değişmez; adaylar (kesikli) üst periyot mumu kapanınca kesinleşir. ATR: son 14 barın ortalama gerçek aralığı.`,
+      text: "Hepsi yalnız kapanmış barlardan okunur ve sonradan değişmez. Sicil varsayılan ayarlarla ölçülür; ayarı değiştirirsen grafikteki formasyonlar değişir, sicil değişmez.",
     }),
     grid,
-    layers,
     el("div", { class: "ind-set-foot" }, [
       el("button", {
         type: "button", class: "ghost", text: "Varsayılan",
         onclick: () => {
-          const keep = S.prefs.bias;
-          S.prefs = { ...structuredClone(DEFAULTS), mode: S.prefs.mode, card: S.prefs.card, bias: keep };
+          S.prefs.opts = { ...OPTION_DEFAULTS };
           savePrefs();
           load();
-          renderStrip();
-          S.env.redraw();
           openSettings(anchor);
         },
       }),

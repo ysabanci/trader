@@ -1,10 +1,10 @@
-// Tests for ChartGo's ICT layer: which objects each view draws, what the
-// strict filter lets through, what the card says, and how saved preferences
-// are read.
+// Tests for ChartGo's ICT layer: what the one view draws, how a formation is
+// labelled, what the card and the strip say, and how saved preferences are
+// read.
 //
 //   deno run --allow-read web/tests/ict_test.js
 
-import { readPrefs, shapes, passes, since, cardModel, cardLine, countdown, shortName, DEFAULTS } from "../ict.js";
+import { readPrefs, shapes, since, result, cardModel, cardLine, recordLine, countdown, DEFAULTS } from "../ict.js";
 
 let failures = 0;
 function check(name, got, want) {
@@ -14,136 +14,72 @@ function check(name, got, want) {
   console.log(`  BAŞARISIZ  ${name}: ${g} geldi, ${w} bekleniyordu`);
 }
 
-// A 5m chart reading: bias 1d (down), setup 1h. "Today" opened at 1000.
-const inKZ = (zone = "1h FVG", align = "with") => ({ kz: "NY AM", zone, align });
+// A 5m reading at 100; "today" opened at 1000.
 const reading = {
-  symbol: "binance:BTCUSDT", interval: "5m", at: 5000, price: 100, killzones: true,
+  symbol: "binance:NEARUSDT", interval: "5m", at: 5000, price: 100,
   ladder: { chart: "5m", setup: "1h", bias: "1d" },
   direction: { frame: "1d", auto: "down", used: "down", position: 0.3, zone: "discount" },
-  bias: {
-    frame: "1d", trend: "down", breaks: [{ kind: "mss", dir: "down", price: 120, from: 10, at: 400, strong: true }],
-    forming: { start: 1000, end: 9000, close: 100, break: { kind: "mss", dir: "up", price: 104, from: 600, at: 1000, strong: false } },
-    range: { high: 130, highAt: 300, low: 90, lowAt: 500, eq: 110 },
-  },
-  setup: {
-    frame: "1h", trend: "down", forming: { start: 4800, end: 5400, close: 100 },
-    gaps: [
-      { dir: "down", top: 118, bottom: 115, start: 700, known: 800, state: "open" },  // premium, short: kept
-      { dir: "down", top: 108, bottom: 106, start: 710, known: 810, state: "open" },  // discount: not the right half
-      { dir: "up", top: 98, bottom: 96, start: 720, known: 820, state: "open" },      // against the bias
-      { dir: "up", top: 125, bottom: 122, start: 730, known: 830, state: "inverted", end: 900, inversion: { at: 900 } }, // IFVG facing down, premium
-    ],
-    pools: [
-      { side: "bsl", price: 103, points: [100], known: 200 },
-      { side: "bsl", price: 106, points: [110, 120], known: 210 },
-      { side: "bsl", price: 140, points: [130], known: 220 },
-      { side: "ssl", price: 95, points: [140], known: 230 },
-      { side: "ssl", price: 99, points: [150], known: 240, takenAt: 3000 },
-    ],
-    breaks: [{ kind: "bos", dir: "down", price: 101, from: 2000, at: 3000, strong: false }],
-  },
-  crtFrame: "1h",
-  crt: [
-    { dir: "down", frame: "1h", start: 3600, mid: 4000, end: 4400, high: 104, low: 99, sweep: 105, target: 99, state: "open" },
-    { dir: "up", frame: "1h", start: 100, mid: 200, end: 300, high: 120, low: 105, sweep: 104, target: 120, state: "hit", at: 600 },
-  ],
-  crtForming: { dir: "up", frame: "1h", start: 4400, mid: 4800, end: 5400, high: 101, low: 98, sweep: 97, target: 101, state: "forming" },
-  midnight: { price: 102, at: 1200 },
-  invalid: { price: 120, at: 10, known: 50 },
-  ipda: [{ days: 20, high: 130, highAt: 300, low: 90, lowAt: 500 }, { days: 40, high: 135, highAt: 50, low: 90, lowAt: 500 }],
-  draws: [{ price: 95, label: "1h SSL · PDL", side: "ssl", at: 140 }],
+  bias: { frame: "1d", breaks: [{ kind: "mss", dir: "down", price: 120, from: 10, at: 400 }], forming: { start: 1000, end: 9000 } },
+  setup: { frame: "1h", forming: { start: 4800, end: 5400 } },
+  invalid: { price: 120, at: 10 },
   gaps: [
-    { dir: "down", top: 101, bottom: 100.5, start: 3000, known: 3015, state: "open", tag: inKZ() },
-    { dir: "up", top: 99, bottom: 98, start: 3100, known: 3115, state: "open", tag: { zone: "1h FVG", align: "against" } }, // outside a killzone
-    { dir: "down", top: 103, bottom: 102, start: 500, known: 515, state: "filled", end: 900, tag: inKZ() },
+    { dir: "down", top: 104, bottom: 103, start: 100, known: 115, state: "open" },
+    { dir: "down", top: 108, bottom: 107, start: 110, known: 125, state: "open" },
+    { dir: "down", top: 112, bottom: 111, start: 120, known: 135, state: "open" },  // third above: left out
+    { dir: "up", top: 98, bottom: 97, start: 130, known: 145, state: "open" },
+    { dir: "up", top: 95, bottom: 94, start: 140, known: 155, state: "filled", end: 300 },
+    { dir: "up", top: 99.5, bottom: 99, start: 150, known: 165, state: "inverted", end: 400, inversion: { at: 400 } }, // IFVG facing down, at price
   ],
   pools: [
-    { side: "bsl", price: 104, points: [3200], known: 3300, takenAt: 3500, swept: true, reach: 104.5, tag: inKZ("1h BSL") },
-    { side: "ssl", price: 97, points: [3250], known: 3350 },
+    { side: "bsl", price: 101, points: [200], known: 260 },
+    { side: "bsl", price: 105, points: [210, 220], known: 270 },
+    { side: "bsl", price: 109, points: [230], known: 280 },          // third above: left out
+    { side: "ssl", price: 96, points: [240], known: 300 },
+    { side: "ssl", price: 90, points: [250], known: 310, takenAt: 2000, swept: true, reach: 89.5 },  // today's sweep
+    { side: "ssl", price: 91, points: [255], known: 320, takenAt: 900, swept: true, reach: 90.5 },   // yesterday's
   ],
   breaks: [
-    { kind: "mss", dir: "down", price: 101, from: 3400, at: 3600, strong: true, tag: inKZ() },
-    { kind: "bos", dir: "down", price: 100, from: 3700, at: 3800, strong: false, tag: inKZ() },
-    { kind: "mss", dir: "up", price: 99, from: 400, at: 600, strong: false, tag: inKZ("1h FVG", "against") }, // yesterday
+    { kind: "bos", dir: "down", price: 102, from: 500, at: 600 },
+    { kind: "mss", dir: "up", price: 99, from: 700, at: 800 },
+    { kind: "mss", dir: "down", price: 98, from: 900, at: 1100 },
   ],
-  cisd: [
-    { dir: "up", level: 99.5, from: 3700, extreme: 98, extremeAt: 3750, at: 3900, tag: inKZ("1h SSL", "against") },
-    { dir: "down", level: 100.5, from: 4000, extreme: 104.5, extremeAt: 4100, at: 4200, tag: inKZ("1h BSL") },
-    { dir: "up", level: 100.2, from: 4300, extreme: 99, extremeAt: 4350, at: 4400, tag: { align: "against" } }, // no zone
+  setups: [
+    { model: "A", dir: "down", known: 2100, sweep: 2000, sweepPx: 106, shift: 2050, shiftPx: 102, entry: 103, stop: 106.2, target: 95, aim: "SSL", r: 2.5, kz: "Londra", state: "won", result: 2.5, filled: 2200, closed: 2600 },
+    { model: "A", dir: "down", known: 3000, sweep: 2900, sweepPx: 104, shift: 2950, shiftPx: 101, entry: 102, stop: 104.5, target: 96, aim: "SSL", r: 2.4, kz: "NY AM", state: "expired", result: 0 },
+    { model: "A", dir: "down", known: 4700, sweep: 4600, sweepPx: 103, shift: 4650, shiftPx: 100.5, entry: 101, stop: 103.2, target: 96, aim: "SSL", r: 2.3, kz: "NY PM", state: "pending", result: 0 },
   ],
-  smtWith: "binance:ETHUSDT",
-  smt: [{ dir: "down", with: "binance:ETHUSDT", from: 3200, to: 3500, priceFrom: 103, priceTo: 104.5, known: 3600, tag: inKZ("1h BSL") }],
+  record: { days: 200, setups: 6, filled: 3, won: 2, lost: 1, closed: 0, sumR: 5.1, avgR: 1.7, winRate: 0.6667, maxDD: 1 },
 };
 
 /* preferences */
 check("kayıt yoksa varsayılanlar", readPrefs(null), DEFAULTS);
-const old = readPrefs({ show: { fvg: false }, history: true, opts: { swing: 8, equalAtr: 0.2 }, crtFrame: "4h", smtWith: "yahoo:DX-Y.NYB" });
-check("v1 kaydından ayarlar, CRT ve eş taşınır", [old.history, old.opts.swing, old.opts.equalAtr, old.opts.htfSwing, old.crtFrame, old.smtWith], [true, 8, 0.2, 3, "4h", "yahoo:DX-Y.NYB"]);
-const odd = readPrefs({ mode: "xx", opts: { swing: 99, htfSwing: 0 }, crtFrame: "3h", smtWith: "a b;c", bias: { "binance:BTCUSDT": "up", x: "yan" }, show: { cisd: false, eq: "x" } });
-check("geçersiz ayar yok sayılır", [odd.mode, odd.opts.swing, odd.opts.htfSwing, odd.crtFrame, odd.smtWith, odd.bias, odd.show.cisd, odd.show.eq],
-  ["entry", 5, 3, "auto", "", { "binance:BTCUSDT": "up" }, false, true]);
-check("BOS ve grafik likiditesi varsayılan kapalı", [DEFAULTS.show.bos, DEFAULTS.show.eliq, DEFAULTS.show.mss], [false, false, true]);
+check("eski kayıttan ayarlar taşınır, geçersizler yok sayılır", (() => { const p = readPrefs({ opts: { swing: 8, htfSwing: 0, equalAtr: 0.2 }, card: true, mode: "bias" }); return [p.opts.swing, p.opts.htfSwing, p.opts.equalAtr, p.card, "mode" in p]; })(), [8, 3, 0.2, true, false]);
 
-/* the filter */
-check("sıkı: killzone ve bölge birlikte", [passes(inKZ(), reading, true), passes({ zone: "1h FVG" }, reading, true), passes({ kz: "NY AM" }, reading, true), passes(undefined, reading, true)], [true, false, false, false]);
-check("killzone geçerli değilse (4h+) bölge yeter", passes({ zone: "1w FVG" }, { killzones: false }, true), true);
-check("gevşek: hepsi", passes(undefined, reading, false), true);
+/* the ground */
+const s = shapes(reading);
 check("bugün yön mumunun açılışından başlar", since(reading), 1000);
+check("fiyata en yakın açık boşluklar, iki yukarıda iki aşağıda, IFVG dahil", s.boxes.map((b) => `${b.label}:${b.top}`), ["FVG:104", "FVG:108", "IFVG:99.5", "FVG:98"]);
+check("en yakın alınmamış likidite ikişer, eşit tepeler EQH", s.lines.map((l) => `${l.label}@${l.price}`), ["BSL@101", "EQH@105", "SSL@96"]);
+check("yalnız bugünün süpürmeleri", s.marks.map((m) => `${m.label}@${m.at}`), ["SSL@2000"]);
+check("son MSS ve son BOS", s.breaks.map((b) => `${b.label}@${b.at}`), ["MSS@1100", "BOS@600"]);
 
-/* Yön */
-let s = shapes(reading, readPrefs({ mode: "bias" }));
-check("yön: EQ, NY 00:00, geçersiz", s.lines.map((l) => `${l.label}@${l.price}`), ["1d EQ@110", "NY 00:00@102", "1d geçersiz@120"]);
-check("yön: geçersiz çizgisi yönün tersi renginde", s.lines[2].tone, "up");
-check("yön: oluşan günlük mumun MSS adayı kesikli", s.breaks.map((b) => [b.label, b.candidate]), [["1d MSS adayı ↑", true]]);
-check("yön: başka hiçbir şey", [s.boxes.length, s.ranges.length, s.marks.length, s.cisds.length, s.targets.length], [0, 0, 0, 0, 0]);
+/* formations */
+check("formasyonlar sırayla, etiketiyle", s.positions.map((p) => p.label), ["short · 2,5R · ✓ +2,5R", "short · 2,4R · dolmadı", "short · 2,3R · bekliyor"]);
+check("canlı olan sağ kenara, biten bittiği yerde, dolmayan emir süresinde biter", s.positions.map((p) => p.end), [2600, 3000 + 12 * 300, null]);
+check("sonuç yazımı", [result({ state: "lost", result: -1 }), result({ state: "closed", result: 0.5 }), result({ state: "open" })], ["✕ −1,0R", "+0,5R süre", "açık"]);
 
-/* Kurulum */
-s = shapes(reading, readPrefs({ mode: "setup" }));
-check("kurulum: yalnız yön yönünde ve doğru yarıda FVG/IFVG, periyot etiketli", s.boxes.map((b) => `${b.label}:${b.top}`), ["1h FVG:118", "1h IFVG:125"]);
-check("kurulum: en yakın ikişer alınmamış likidite", s.lines.filter((l) => l.layer === "setup" && l.tone === "liq").map((l) => l.label + "@" + l.price), ["1h BSL@103", "1h EQH@106", "1h SSL@95"]);
-check("kurulum: son yapı kırılımı kalın katmanda", s.breaks.filter((b) => b.layer === "setup").map((b) => b.label), ["1h BOS"]);
-check("kurulum: açık CRT ve oluşan CRT adayı", s.ranges.map((r) => r.label), ["1h CRT", "1h CRT adayı"]);
-check("kurulum: IPDA aynı fiyatta birleşir", s.lines.filter((l) => l.label.startsWith("IPDA")).map((l) => l.label), ["IPDA 20 tepe", "IPDA 20·40 dip", "IPDA 40 tepe"]);
-check("kurulum: hedef yönle", s.targets.map((t) => `${t.label}:${t.dir}`), ["1h SSL · PDL:down"]);
-check("kurulum: giriş katmanı yok", [s.marks.length, s.cisds.length, s.smts.length], [0, 0, 0]);
-const noDir = shapes({ ...reading, direction: {}, draws: [] }, readPrefs({ mode: "setup" }));
-check("yön yokken bütün açık FVG'ler (en yakın dört)", noDir.boxes.map((b) => b.top), [98, 108, 118, 125]);
-check("geçmiş açık: sonuçlanan CRT işaretiyle", shapes(reading, readPrefs({ mode: "setup", history: true })).ranges.map((r) => r.label), ["1h CRT", "1h CRT ✓", "1h CRT adayı"]);
-
-/* Tam */
-s = shapes(reading, readPrefs(null));
-check("tam/sıkı: yalnız killzone + bölgedeki FVG", s.boxes.filter((b) => b.layer === "entry").map((b) => b.top), [101]);
-check("tam/sıkı: süpürme işaretlenir", s.marks.map((m) => `${m.label}@${m.at}`), ["BSL@3500"]);
-check("tam/sıkı: bugünkü MSS, BOS kapalı, dünkü yok", s.breaks.filter((b) => b.layer === "entry").map((b) => `${b.label}@${b.at}`), ["MSS@3600"]);
-check("tam/sıkı: bölgedeki CISD'ler, yöne ters olan soluk", s.cisds.map((c) => `${c.dir}:${c.dim}`), ["up:true", "down:false"]);
-check("tam: SMT eşin kısa adıyla", s.smts.map((d) => d.label), ["SMT · ETH"]);
-s = shapes(reading, readPrefs({ strict: false, show: { bos: true } }));
-check("tam/gevşek: hepsi, ters olan soluk", [s.boxes.filter((b) => b.layer === "entry").map((b) => `${b.top}:${!!b.dim}`), s.cisds.length], [["101:false", "99:true"], 3]);
-check("tam/gevşek: BOS açılınca çizilir", s.breaks.filter((b) => b.layer === "entry").map((b) => b.label), ["MSS", "BOS"]);
-s = shapes(reading, readPrefs({ history: true }));
-check("geçmiş açık: dünkü tetik ve dolmuş FVG de", [s.breaks.filter((b) => b.layer === "entry").map((b) => b.at), s.boxes.filter((b) => b.layer === "entry").map((b) => `${b.top}:${b.end}`)],
-  [[3600, 600], ["101:null", "103:900"]]);
-
-/* the card */
+/* the card and the strip */
 let m = cardModel(reading, 5000);
-check("kart: yön, periyot, neden", [m.dir, m.frame, m.why.map((r) => r.text)], ["down", "1d", ["1d MSS ↓", "discount %30"]]);
-check("kart: son süzgeçten geçen tetik", [m.trigger.kind, m.trigger.dir, m.trigger.at, m.trigger.today], ["CISD", "down", 4200, true]);
-check("kart: üç periyot hizalı → A+", [m.checks.map((c) => `${c.frame}:${c.ok}`), m.grade], [["1d:true", "1h:true", "5m:true"], "A+"]);
-check("kart: hedef ve uzaklığı", [m.target.price, Math.round(m.target.pct)], [95, -5]);
-check("kart: geçersiz seviye düşüşte üstünde", m.invalid, { price: 120, side: "üstünde" });
-check("kart: kapanışa kalan süre, önce kurulum", m.closes.map((c) => `${c.frame}:${c.left}`), ["1h:400", "1d:4000"]);
-check("kart: adaylar", m.pending, ["1d MSS ↑ adayı", "1h CRT ↑ adayı"]);
-m = cardModel({ ...reading, setup: { ...reading.setup, trend: "up" }, crt: [] }, 5000);
-check("kart: kurulum ters → B", m.grade, "B");
-m = cardModel({ ...reading, cisd: reading.cisd.slice(0, 1), breaks: [] }, 5000);
-check("kart: tetik yöne ters → kurulum ve yön tutar, not B", [m.trigger.dir, m.grade], ["up", "B"]);
-m = cardModel({ ...reading, direction: { frame: "1d" } }, 5000);
-check("kart: yön yoksa not ve hedef yok", [m.dir, m.grade, m.target, m.checks.length], ["", "", null, 0]);
-check("kart tek satır", cardLine(cardModel(reading, 5000), (v) => `${v}`, (t) => `@${t}`), "↓ 1d A+ · Hedef 95 · 5m CISD ↓ @4200");
-const takenIPDA = shapes({ ...reading, ipda: [{ days: 20, high: 130, highAt: 300, low: 90, lowAt: 500, lowTaken: true }] }, readPrefs({ mode: "setup" }));
-check("alınmış IPDA ucu çizilmez", takenIPDA.lines.filter((l) => l.label.startsWith("IPDA")).map((l) => l.label), ["IPDA 20 tepe"]);
+check("kart: yön, neden", [m.dir, m.frame, m.why.map((r) => r.text)], ["down", "1d", ["1d MSS ↓", "discount %30"]]);
+check("kart: oyundaki formasyon bekleyen olan", [m.setup.known, m.last], [4700, null]);
+check("kart: kapanışa kalan süre", m.closes.map((c) => `${c.frame}:${c.left}`), ["1h:400", "1d:4000"]);
+check("katlı kart tek satır", cardLine(m, (v) => `${v}`, (t) => `@${t}`), "↓ 1d · short 101 → 96 · bekliyor · sicil 3 işlem +1,70R");
+m = cardModel({ ...reading, setups: reading.setups.slice(0, 2) }, 5000);
+check("canlı yoksa son formasyon", cardLine(m, (v) => `${v}`, (t) => `@${t}`), "↓ 1d · son formasyon @3000 dolmadı · sicil 3 işlem +1,70R");
+check("hiç yoksa söyler, sicil ölçülürken yazılmaz", cardLine(cardModel({ ...reading, setups: [], record: null, recordPending: true }, 5000)), "↓ 1d · formasyon yok");
+check("sicil satırı", recordLine(reading.record), "200 gün: 3 işlem · isabet %67 · ort. +1,70R");
+check("dolmamış sicil", recordLine({ days: 200, setups: 4, filled: 0 }), "200 gün: 4 formasyon, hiçbiri dolmadı");
 check("geri sayım", [countdown(30), countdown(23 * 60 + 5), countdown(2 * 3600 + 14 * 60), countdown(26 * 3600)], ["<1 dk", "23 dk", "2 sa 14 dk", "1 g 2 sa"]);
-check("kısa adlar", ["yahoo:GBPUSD=X", "yahoo:SI=F", "yahoo:^NDX", "yahoo:DX-Y.NYB"].map(shortName), ["GBPUSD", "SI", "NDX", "DX-Y"]);
 
 if (failures) { console.log(`\n${failures} kontrol başarısız`); Deno.exit(1); }
 console.log("\nhepsi geçti");

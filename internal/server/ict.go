@@ -68,6 +68,13 @@ type ictResponse struct {
 	// Killzones says whether entries are placed in killzones at all; a bar of
 	// four hours or more spans most of them.
 	Killzones bool `json:"killzones"`
+	// Setups are the qualified formations in the chart's window, followed to
+	// what came of them; Record is the same rules' measured record on this
+	// symbol and timeframe, pending while it is first measured. Neither
+	// exists above the hour, where a killzone is less than a bar.
+	Setups        []ict.Setup      `json:"setups"`
+	Record        *formationRecord `json:"record,omitempty"`
+	RecordPending bool             `json:"recordPending,omitempty"`
 	ict.Result
 }
 
@@ -160,7 +167,7 @@ func (s *Server) ictReading(w http.ResponseWriter, r *http.Request) {
 	out := ictResponse{
 		Symbol: canon, Interval: string(iv), At: at.Unix(), Replay: replay, Bars: len(cs), Options: opts,
 		Result: ict.Find(cs, d, opts), CISD: ict.FindCISD(cs), Ladder: ict.LadderFor(iv),
-		CRT: []ict.Range{}, SMT: []ict.Divergence{}, IPDA: []ict.IPDA{}, Draws: []ict.Draw{},
+		CRT: []ict.Range{}, SMT: []ict.Divergence{}, IPDA: []ict.IPDA{}, Draws: []ict.Draw{}, Setups: []ict.Setup{},
 		Killzones: d <= time.Hour,
 	}
 	if len(cs) > 0 {
@@ -243,6 +250,12 @@ func (s *Server) ictReading(w http.ResponseWriter, r *http.Request) {
 		out.Draws = ict.Nearest(out.Direction.Used, out.Price, lr.draws(out.Direction.Used), 0.1*unit, 3)
 	}
 	ict.Classify(&out.Result, out.CISD, out.SMT, cs, d, lr.zones, 0.25*unit, out.Direction.Used, out.Killzones)
+	if d <= time.Hour {
+		out.Setups = formations(cs, d, out.Result, lr.days, opts)
+		if !replay {
+			out.Record, out.RecordPending = s.formationRecord(canon, iv)
+		}
+	}
 	if out.Setup != nil {
 		trimBefore(&out.Setup.Result, out.First)
 	}
@@ -267,6 +280,8 @@ type ladderReading struct {
 	// recent are the bars a level is checked against for having been taken
 	// since it formed: the finer base series and the chart's own.
 	recent [][]market.Candle
+	// days are the closed daily candles: the formations' bias and range.
+	days []ict.HTF
 }
 
 func (l ladderReading) draws(dir ict.Dir) []ict.Draw {
@@ -315,7 +330,7 @@ func (s *Server) readLadder(ctx context.Context, canon string, iv market.Interva
 	}
 	if iv.Duration() <= 24*time.Hour {
 		// The previous day and week, and the IPDA lookbacks.
-		want["1d"] = max(want["1d"], 61)
+		want["1d"] = max(want["1d"], 200)
 		want["1w"] = max(want["1w"], 2)
 	}
 	base := func(f string) market.Interval {
@@ -420,7 +435,8 @@ func (s *Server) readLadder(ctx context.Context, canon string, iv market.Interva
 	}
 	// The day's references stand from the close of the period that made
 	// them; anything traded beyond them since has taken them.
-	if days := frames["1d"].closed; len(days) > 0 {
+	out.days = frames["1d"].closed
+	if days := out.days; len(days) > 0 {
 		since := days[len(days)-1].End.Unix()
 		out.ipda = ict.Lookbacks(days)
 		for _, l := range out.ipda {
