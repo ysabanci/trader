@@ -171,11 +171,30 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .brand { font-weight: 650; letter-spacing: .02em; display: flex; align-items: center; gap: 7px; }
 .brand .mark { color: var(--accent); font-size: 15px; }
 
-.tabs { display: flex; gap: 2px; }
+.tabs { display: flex; gap: 2px; min-width: 0; overflow-x: auto; scrollbar-width: none; }
+.tabs::-webkit-scrollbar { display: none; }
 .tab {
   background: none; border: 0; padding: 6px 12px; border-radius: var(--r);
-  color: var(--text-muted); cursor: pointer; font-weight: 500;
+  color: var(--text-muted); cursor: pointer; font-weight: 500; white-space: nowrap;
 }
+.brand, .topbar-right { flex: none; }
+/* A narrow window keeps the bar to one line: a name never wraps, the tabs
+   scroll rather than push the right side off the screen, and what the chart
+   already shows — its clock, the connection's word — steps back first. */
+@media (max-width: 1280px) {
+  .topbar { gap: 10px; }
+  .tab { padding: 6px 9px; }
+  .topbar-right { gap: 8px; }
+}
+@media (max-width: 1100px) {
+  .brand-name, #conn-text, .clock { display: none; }
+}
+
+/* Focus (chart.js setFocus): the chart takes the window. The toolbar and the
+   drawing rail stay — they are the chart's own controls. */
+body.chart-focus { --topbar-h: 0px; }
+body.chart-focus .topbar, body.chart-focus #go-bar, body.chart-focus .chart-status { display: none; }
+#btn-focus.on { color: var(--accent); }
 .tab:hover { color: var(--text); background: var(--surface-2); }
 .tab[aria-selected="true"] { color: var(--text); background: var(--surface-3); }
 
@@ -609,6 +628,16 @@ input::placeholder, textarea::placeholder { color: var(--text-muted); }
 .tb svg { width: 18px; height: 18px; flex: none; }
 .tb:hover { background: var(--surface-2); color: var(--text); }
 .tb.on { color: var(--accent); }
+/* A narrow window keeps the icons and drops their words, as TradingView
+   does: every control stays in reach instead of scrolling off the right. The
+   names are in the tooltips. */
+@media (max-width: 1180px) {
+  .chart-toolbar .tb > span { display: none; }
+  .sym-chg .chg-abs { display: none; }
+  .tf { padding: 4px 5px; }
+  .chart-toolbar { gap: 0; }
+  .chart-toolbar .tb-sep { margin: 0 2px; }
+}
 .tb.on:hover { background: var(--accent-dim); }
 .tb-trade { border: 1px solid var(--border-2); border-radius: 999px; padding: 0 12px; height: 28px; margin-left: 4px; }
 .tb-type { display: inline-flex; align-items: center; gap: 2px; height: 30px; padding: 0 2px 0 8px; border-radius: 4px; color: var(--text-2); flex: none; }
@@ -833,6 +862,12 @@ input::placeholder, textarea::placeholder { color: var(--text-muted); }
 @media (prefers-reduced-motion: reduce) { .kl-dot { animation: none; } }
 .kl-wait { padding: 4px 9px; color: var(--text-muted); }
 .kl-table.folded { border-radius: 999px; }
+/* On a chart under 1100px wide the table tightens, so it covers less of the
+   newest bars it sits over. */
+.kl-table.compact { font-size: 10px; }
+.kl-table.compact th, .kl-table.compact td { padding: 0 4px; }
+.kl-table.compact thead th { font-size: 9.5px; padding: 1px 4px; }
+.kl-table.compact td { min-width: 30px; }
 .kl-chip, .kl-fold {
   all: unset; cursor: pointer; font: 500 11px var(--sans); color: var(--text-2);
 }
