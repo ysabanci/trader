@@ -14,6 +14,7 @@
 
 import { el, api, css, onTheme } from "./core.js";
 import { logicalToX } from "./coords.js";
+import { labelBoard } from "./labels.js";
 
 /* ── preferences ────────────────────────────────────────────────────── */
 
@@ -106,8 +107,21 @@ export function shapes(data) {
   const up = open.filter((l) => l.price > price).sort((a, b) => a.price - b.price).slice(0, 2);
   const dn = open.filter((l) => l.price <= price).sort((a, b) => b.price - a.price).slice(0, 2);
   out.lines.push(...up, ...dn);
-  const swept = liq.filter((l) => l.swept && l.takenAt >= today).sort((a, b) => a.takenAt - b.takenAt).slice(-3);
-  for (const l of swept) out.marks.push({ side: l.side, price: l.price, start: l.points[0], at: l.takenAt, reach: l.reach, label: l.kind });
+  // One bar sweeping two levels on a side — an equal high that is also the
+  // intermediate high — is one mark with both names, at the outermost level.
+  const swept = new Map();
+  for (const l of liq.filter((x) => x.swept && x.takenAt >= today)) {
+    const k = `${l.side}@${l.takenAt}`;
+    const m = swept.get(k);
+    if (!m) {
+      swept.set(k, { side: l.side, price: l.price, start: l.points[0], at: l.takenAt, reach: l.reach, label: l.kind });
+      continue;
+    }
+    if (!m.label.includes(l.kind)) m.label += ` · ${l.kind}`;
+    if (l.side === "bsl" ? l.price > m.price : l.price < m.price) m.price = l.price;
+    m.start = Math.min(m.start, l.points[0]);
+  }
+  out.marks.push(...[...swept.values()].sort((a, b) => a.at - b.at).slice(-3));
 
   // The latest market structure shift — liquidity run, then a displaced close
   // through the swing the run began from — and the latest break of structure.
@@ -186,7 +200,8 @@ const S = {
   host: null,      // the strip's ICT group
   card: null,      // the reading card
   env: null,
-  painted: { boxes: 0, lines: 0, marks: 0, breaks: 0, blocks: 0, entries: 0 }, // for the browser tests
+  flush: null,     // the frame's labels, written by paintICTLabels
+  painted: { boxes: 0, lines: 0, marks: 0, breaks: 0, blocks: 0, entries: 0, labels: 0, dropped: 0 }, // for the browser tests
 };
 
 function savePrefs() {
@@ -304,11 +319,30 @@ export function ictReplay(at) {
 
 /* ── painting ───────────────────────────────────────────────────────── */
 
+// placeLabel finds where a label's box r can go without covering one placed
+// before it: where it is, or moved up or down by step, once or twice. It
+// keeps the box it took and returns the move — null when every place
+// collides, and the label is better left out than written over another.
+export function placeLabel(taken, r, step) {
+  for (const dy of [0, -step, step, -2 * step, 2 * step]) {
+    const b = { x0: r.x0, x1: r.x1, y0: r.y0 + dy, y1: r.y1 + dy };
+    if (!taken.some((t) => b.x0 < t.x1 && t.x0 < b.x1 && b.y0 < t.y1 && t.y0 < b.y1)) {
+      taken.push(b);
+      return dy;
+    }
+  }
+  return null;
+}
+
+// Label priorities: what is placed first keeps its spot.
+const PRIO = { break: 0, sweep: 1, liquidity: 2, block: 3, gap: 4, ce: 5, ote: 6 };
+
 // paintICT draws the reading under the drawings and over the session boxes.
 //   view.ts, view.series, view.logicalFromTime, view.font
 //   view.lastIndex  the newest bar on screen (replay-aware)
 export function paintICT(ctx, env, view) {
-  S.painted = { boxes: 0, lines: 0, marks: 0, breaks: 0, blocks: 0, entries: 0 };
+  S.painted = { boxes: 0, lines: 0, marks: 0, breaks: 0, blocks: 0, entries: 0, labels: 0, dropped: 0 };
+  S.flush = null;
   if (!S.active || !S.data || S.data.symbol !== S.env.symbol() || S.data.interval !== S.env.interval()) return;
   const sh = shapes(S.data);
   const ts = view.ts;
@@ -331,6 +365,9 @@ export function paintICT(ctx, env, view) {
     ctx.strokeText(text, x, yy);
     ctx.fillText(text, x, yy);
   };
+  // Labels are written last, over every shape, in PRIO order (see below).
+  const labels = [];
+  const label = (text, x, yy, o) => labels.push({ text, x, y: yy, align: "left", base: "middle", px: 10, weight: 600, ...o });
 
   // Gaps: translucent boxes in the direction's colour to the right edge.
   for (const b of sh.boxes) {
@@ -356,21 +393,9 @@ export function paintICT(ctx, env, view) {
       ctx.setLineDash([2, 3]);
       ctx.beginPath(); ctx.moveTo(L, py); ctx.lineTo(R, py); ctx.stroke();
       ctx.setLineDash([]);
-      if (h >= 11 && R - L >= 70) {
-        ctx.font = font(9, 600);
-        ctx.textBaseline = "middle";
-        ctx.textAlign = "right";
-        ctx.fillStyle = color;
-        halo("CE", R - 3, py);
-        ctx.textAlign = "left";
-      }
+      if (h >= 11 && R - L >= 70) label("CE", R - 3, py, { px: 9, color, align: "right", prio: PRIO.ce });
     }
-    if (h >= 11 && R - L >= 34) {
-      ctx.font = font(10, 600);
-      ctx.textBaseline = "top";
-      ctx.fillStyle = color;
-      halo(b.label, L + 4, top + 1);
-    }
+    if (h >= 11 && R - L >= 34) label(b.label, L + 4, top + 1, { color, base: "top", prio: PRIO.gap });
     S.painted.boxes++;
   }
 
@@ -393,10 +418,7 @@ export function paintICT(ctx, env, view) {
         ctx.beginPath(); ctx.arc(px, py, 2.5, 0, Math.PI * 2); ctx.fill();
       }
     }
-    ctx.font = font(10, 600);
-    ctx.fillStyle = liq;
-    ctx.textBaseline = l.side === "bsl" ? "bottom" : "top";
-    halo(l.label, Math.max(0, x0) + 3, l.side === "bsl" ? py - 2 : py + 2);
+    label(l.label, Math.max(0, x0) + 3, l.side === "bsl" ? py - 2 : py + 2, { color: liq, base: l.side === "bsl" ? "bottom" : "top", prio: PRIO.liquidity });
     S.painted.lines++;
   }
 
@@ -412,12 +434,7 @@ export function paintICT(ctx, env, view) {
     ctx.beginPath(); ctx.moveTo(Math.max(0, x0), py); ctx.lineTo(xa, py); ctx.stroke();
     ctx.setLineDash([]);
     cross(ctx, xa, yr, sweep);
-    ctx.font = font(10, 600);
-    ctx.fillStyle = sweep;
-    ctx.textBaseline = m.side === "bsl" ? "bottom" : "top";
-    ctx.textAlign = "center";
-    halo(m.label, xa, m.side === "bsl" ? yr - 6 : yr + 6);
-    ctx.textAlign = "left";
+    label(m.label, xa, m.side === "bsl" ? yr - 6 : yr + 6, { color: sweep, align: "center", base: m.side === "bsl" ? "bottom" : "top", prio: PRIO.sweep });
     S.painted.marks++;
   }
 
@@ -433,12 +450,9 @@ export function paintICT(ctx, env, view) {
     ctx.setLineDash(b.strong ? [] : [4, 3]);
     ctx.beginPath(); ctx.moveTo(x0, py); ctx.lineTo(x1, py); ctx.stroke();
     ctx.setLineDash([]);
-    ctx.font = font(10, b.kind === "mss" ? 700 : 600);
-    ctx.fillStyle = color;
-    ctx.textAlign = "center";
-    ctx.textBaseline = b.dir === "up" ? "bottom" : "top";
-    halo(b.label, (x0 + x1) / 2, b.dir === "up" ? py - 2 : py + 2);
-    ctx.textAlign = "left";
+    label(b.label, (x0 + x1) / 2, b.dir === "up" ? py - 2 : py + 2, {
+      color, weight: b.kind === "mss" ? 700 : 600, align: "center", base: b.dir === "up" ? "bottom" : "top", prio: PRIO.break,
+    });
     S.painted.breaks++;
   }
 
@@ -452,18 +466,15 @@ export function paintICT(ctx, env, view) {
     const color = b.dir === "up" ? up : down;
     const L = Math.max(0, x0);
     ctx.lineWidth = 1;
-    for (const [yy, dash, label] of [[yo, [], "OB"], [ym, [5, 3], "MT"]]) {
+    for (const [yy, dash, name] of [[yo, [], "OB"], [ym, [5, 3], "MT"]]) {
       const py = Math.round(yy) + 0.5;
-      ctx.strokeStyle = color + (label === "OB" ? "d9" : "a6");
+      ctx.strokeStyle = color + (name === "OB" ? "d9" : "a6");
       ctx.setLineDash(dash);
       ctx.beginPath(); ctx.moveTo(L, py); ctx.lineTo(now, py); ctx.stroke();
       ctx.setLineDash([]);
-      ctx.font = font(9.5, 700);
-      ctx.fillStyle = color;
-      // The label sits on the side away from the other line.
-      const away = label === "OB" ? yo < ym : ym < yo;
-      ctx.textBaseline = away ? "bottom" : "top";
-      halo(label, L + 3, away ? py - 2 : py + 2);
+      // The name sits on the side away from the other line.
+      const away = name === "OB" ? yo < ym : ym < yo;
+      label(name, L + 3, away ? py - 2 : py + 2, { px: 9.5, weight: 700, color, base: away ? "bottom" : "top", prio: PRIO.block });
     }
     S.painted.blocks++;
   }
@@ -485,14 +496,40 @@ export function paintICT(ctx, env, view) {
     ctx.setLineDash([6, 4]);
     ctx.strokeRect(Math.round(L) + 0.5, Math.round(top) + 0.5, Math.round(now - L) - 1, Math.round(h) - 1);
     ctx.setLineDash([]);
-    if (h >= 11 && now - L >= 34) {
-      ctx.font = font(10, 600);
-      ctx.textBaseline = "top";
-      ctx.fillStyle = color;
-      halo("OTE", L + 4, top + 1);
-    }
+    if (h >= 11 && now - L >= 34) label("OTE", L + 4, top + 1, { color, base: "top", prio: PRIO.ote });
     S.painted.entries++;
   }
+
+  // Labels last, over every shape and after the key levels have written
+  // theirs (paintICTLabels): the more important first, each moved off the
+  // names already on the chart, or left out where there is no room — two
+  // names on one spot read as neither.
+  S.flush = () => {
+    const taken = labelBoard();
+    for (const q of labels.sort((a, b) => a.prio - b.prio)) {
+      ctx.font = font(q.px, q.weight);
+      const w = ctx.measureText(q.text).width, h = q.px + 2;
+      const x0 = q.align === "right" ? q.x - w : q.align === "center" ? q.x - w / 2 : q.x;
+      const y0 = q.base === "top" ? q.y : q.base === "bottom" ? q.y - h : q.y - h / 2;
+      // A little air either side: names that touch read as one.
+      const dy = placeLabel(taken, { x0: x0 - 3, y0, x1: x0 + w + 3, y1: y0 + h }, h);
+      if (dy === null) { S.painted.dropped++; continue; }
+      ctx.fillStyle = q.color;
+      ctx.textAlign = q.align;
+      ctx.textBaseline = q.base;
+      halo(q.text, q.x, q.y + dy);
+      S.painted.labels++;
+    }
+    ctx.textAlign = "left";
+  };
+}
+
+// paintICTLabels writes the layer's names, once the other layers have
+// written theirs.
+export function paintICTLabels() {
+  const flush = S.flush;
+  S.flush = null;
+  flush?.();
 }
 
 function cross(ctx, x, yy, color) {
