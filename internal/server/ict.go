@@ -68,13 +68,15 @@ type ictResponse struct {
 	// Killzones says whether entries are placed in killzones at all; a bar of
 	// four hours or more spans most of them.
 	Killzones bool `json:"killzones"`
-	// Setups are the qualified formations in the chart's window, followed to
-	// what came of them; Record is the same rules' measured record on this
-	// symbol and timeframe, pending while it is first measured. Neither
-	// exists above the hour, where a killzone is less than a bar.
-	Setups        []ict.Setup      `json:"setups"`
-	Record        *formationRecord `json:"record,omitempty"`
-	RecordPending bool             `json:"recordPending,omitempty"`
+	// The ICT objects as ICT defines them (internal/ict/REFERANS.md), only
+	// those the chart can still show: structure shifts that ran liquidity and
+	// displaced (the latest few), equal and intermediate highs and lows
+	// untaken or taken in the last two days, order blocks not closed
+	// through, and above the hour the optimal trade entries still standing.
+	MSS         []ict.Shift      `json:"mss"`
+	Liquidity   []ict.Liquidity  `json:"liquidity"`
+	OrderBlocks []ict.OrderBlock `json:"orderBlocks"`
+	OTE         []ict.OTE        `json:"ote"`
 	ict.Result
 }
 
@@ -167,13 +169,14 @@ func (s *Server) ictReading(w http.ResponseWriter, r *http.Request) {
 	out := ictResponse{
 		Symbol: canon, Interval: string(iv), At: at.Unix(), Replay: replay, Bars: len(cs), Options: opts,
 		Result: ict.Find(cs, d, opts), CISD: ict.FindCISD(cs), Ladder: ict.LadderFor(iv),
-		CRT: []ict.Range{}, SMT: []ict.Divergence{}, IPDA: []ict.IPDA{}, Draws: []ict.Draw{}, Setups: []ict.Setup{},
+		CRT: []ict.Range{}, SMT: []ict.Divergence{}, IPDA: []ict.IPDA{}, Draws: []ict.Draw{},
 		Killzones: d <= time.Hour,
 	}
 	if len(cs) > 0 {
 		out.First = cs[0].Time.Unix()
 		out.Price = cs[len(cs)-1].Close
 	}
+	out.MSS, out.Liquidity, out.OrderBlocks, out.OTE = ictObjects(cs, d, canon, at)
 
 	// Candle ranges are read on the setup rung unless one is named by hand.
 	out.CRTFrame = q.Get("crt")
@@ -250,12 +253,6 @@ func (s *Server) ictReading(w http.ResponseWriter, r *http.Request) {
 		out.Draws = ict.Nearest(out.Direction.Used, out.Price, lr.draws(out.Direction.Used), 0.1*unit, 3)
 	}
 	ict.Classify(&out.Result, out.CISD, out.SMT, cs, d, lr.zones, 0.25*unit, out.Direction.Used, out.Killzones)
-	if d <= time.Hour {
-		out.Setups = formations(cs, d, out.Result, lr.days, opts)
-		if !replay {
-			out.Record, out.RecordPending = s.formationRecord(canon, iv)
-		}
-	}
 	if out.Setup != nil {
 		trimBefore(&out.Setup.Result, out.First)
 	}
@@ -280,8 +277,6 @@ type ladderReading struct {
 	// recent are the bars a level is checked against for having been taken
 	// since it formed: the finer base series and the chart's own.
 	recent [][]market.Candle
-	// days are the closed daily candles: the formations' bias and range.
-	days []ict.HTF
 }
 
 func (l ladderReading) draws(dir ict.Dir) []ict.Draw {
@@ -435,8 +430,7 @@ func (s *Server) readLadder(ctx context.Context, canon string, iv market.Interva
 	}
 	// The day's references stand from the close of the period that made
 	// them; anything traded beyond them since has taken them.
-	out.days = frames["1d"].closed
-	if days := out.days; len(days) > 0 {
+	if days := frames["1d"].closed; len(days) > 0 {
 		since := days[len(days)-1].End.Unix()
 		out.ipda = ict.Lookbacks(days)
 		for _, l := range out.ipda {

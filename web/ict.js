@@ -1,16 +1,14 @@
-// ChartGo's ICT layer: one view, no switches. Under the price, the reading a
-// chart can be read by — the gaps and the liquidity nearest price, the latest
-// breaks, today's sweeps. Over it, formations: the whole story of model A
-// (liquidity run, a break the other way, a gap to enter from), drawn as a
-// position with its entry, stop and target, and only when it passed the
-// filter that held up over months of bars — in a killzone, with the daily
-// bias of its time, from the right half of the previous day's range. Beside
-// them, the same rules' measured record on this symbol and timeframe: a
-// formation means what its record says, no more.
+// ChartGo's ICT layer: one view, no switches. The ICT objects nearest price,
+// each drawn only where it is what ICT calls it (internal/ict/REFERANS.md):
+// the gaps with their consequent encroachment, the liquidity ICT names (equal
+// and intermediate highs and lows) and today's sweeps of it, the latest
+// market structure shift — liquidity run, then a displaced close through the
+// swing the run started from — and break of structure, the order blocks'
+// open and mean threshold, and from the hour up the optimal trade entry.
 //
-// Found by the server (internal/ict, setups.go); nothing here is stored or
-// editable. It is a reading, redone at every bar close and replay step, and
-// only exists while ChartGo is open.
+// Found by the server (internal/ict); nothing here is stored or editable. It
+// is a reading, redone at every bar close and replay step, and only exists
+// while ChartGo is open.
 //
 //   deno run --allow-read web/tests/ict_test.js
 
@@ -55,15 +53,9 @@ export function readPrefs(raw) {
 /* ── what to draw ───────────────────────────────────────────────────── */
 
 const ARROW = { up: "↑", down: "↓" };
-const SIDE = { up: "long", down: "short" };
-const breakName = (b) => (b.kind === "mss" ? "MSS" : "BOS");
-const poolName = (p) => (p.side === "bsl" ? (p.points.length > 1 ? "EQH" : "BSL") : (p.points.length > 1 ? "EQL" : "SSL"));
-
-// STATE names what came of a formation, as its label says it.
-export const STATE = {
-  pending: "bekliyor", open: "açık", won: "hedef", lost: "stop", closed: "süre doldu", missed: "dolmadı", void: "bozuldu", expired: "dolmadı",
-};
-export const live = (s) => s.state === "pending" || s.state === "open";
+// HOUR_UP are the timeframes the optimal trade entry is drawn on: below the
+// hour it measured no better than chance.
+const HOUR_UP = new Set(["1h", "2h", "4h", "1d", "1w", "1M"]);
 
 // since is where today begins for the reading: the open of the bias candle
 // still forming, or a day before the reading's moment.
@@ -72,27 +64,19 @@ export function since(data) {
   return top?.forming?.start ?? (data.at || 0) - 86400;
 }
 
-// result writes a formation's outcome as its label ends: ✓ +2,8R, ✕ −1R.
-export function result(s) {
-  const r = (v) => `${v >= 0 ? "+" : "−"}${Math.abs(v).toFixed(1).replace(".", ",")}R`;
-  if (s.state === "won") return `✓ ${r(s.result)}`;
-  if (s.state === "lost") return `✕ ${r(s.result)}`;
-  if (s.state === "closed") return `${r(s.result)} süre`;
-  return STATE[s.state] || s.state;
-}
-
 // shapes turns a reading into the things to draw, in time and price; the
 // painter only maps them to pixels.
 export function shapes(data) {
-  const out = { boxes: [], lines: [], marks: [], breaks: [], positions: [] };
+  const out = { boxes: [], lines: [], marks: [], breaks: [], blocks: [], entries: [] };
   if (!data) return out;
   const price = data.price;
   const today = since(data);
 
-  // The open gaps nearest price, two each side.
+  // The open gaps nearest price, two each side; a gap's consequent
+  // encroachment, its middle, is the line ICT reads it by.
   const gaps = [];
   for (const g of data.gaps || []) {
-    if (g.state === "open") gaps.push({ kind: "fvg", dir: g.dir, top: g.top, bottom: g.bottom, start: g.start, label: "FVG" });
+    if (g.state === "open") gaps.push({ kind: "fvg", dir: g.dir, top: g.top, bottom: g.bottom, ce: (g.top + g.bottom) / 2, start: g.start, label: "FVG" });
     if (g.inversion && !g.inversion.end) {
       gaps.push({ kind: "ifvg", dir: g.dir === "up" ? "down" : "up", top: g.top, bottom: g.bottom, start: g.inversion.at, label: "IFVG" });
     }
@@ -102,53 +86,66 @@ export function shapes(data) {
   const below = gaps.filter((b) => b.bottom <= price).sort((a, b) => dist(a) - dist(b)).slice(0, 2);
   out.boxes.push(...above, ...below);
 
-  // The liquidity nearest price, two each side, and today's sweeps.
-  const open = (data.pools || []).filter((p) => !p.takenAt);
-  const up = open.filter((p) => p.price > price).sort((a, b) => a.price - b.price).slice(0, 2);
-  const dn = open.filter((p) => p.price <= price).sort((a, b) => b.price - a.price).slice(0, 2);
-  for (const p of [...up, ...dn]) out.lines.push({ side: p.side, price: p.price, start: p.points[0], points: p.points, label: poolName(p) });
-  const swept = (data.pools || []).filter((p) => p.swept && p.takenAt >= today).sort((a, b) => a.takenAt - b.takenAt).slice(-3);
-  for (const p of swept) out.marks.push({ side: p.side, price: p.price, start: p.points[0], at: p.takenAt, reach: p.reach, label: poolName(p) });
+  // The liquidity ICT names, untaken, two each side of price — an equal high
+  // that is also the intermediate high is one line with both names — and
+  // today's sweeps of it.
+  const liq = data.liquidity || [];
+  const merged = new Map();
+  for (const l of liq.filter((x) => !x.takenAt)) {
+    const k = `${l.side}@${l.price}`;
+    const m = merged.get(k);
+    if (m) {
+      if (!m.label.includes(l.kind)) m.label += ` · ${l.kind}`;
+      if (l.points.length > m.points.length) m.points = l.points;
+      m.start = Math.min(m.start, l.points[0]);
+    } else {
+      merged.set(k, { side: l.side, price: l.price, start: l.points[0], points: l.points, label: l.kind });
+    }
+  }
+  const open = [...merged.values()];
+  const up = open.filter((l) => l.price > price).sort((a, b) => a.price - b.price).slice(0, 2);
+  const dn = open.filter((l) => l.price <= price).sort((a, b) => b.price - a.price).slice(0, 2);
+  out.lines.push(...up, ...dn);
+  const swept = liq.filter((l) => l.swept && l.takenAt >= today).sort((a, b) => a.takenAt - b.takenAt).slice(-3);
+  for (const l of swept) out.marks.push({ side: l.side, price: l.price, start: l.points[0], at: l.takenAt, reach: l.reach, label: l.kind });
 
-  // The latest break of each kind.
-  const brs = data.breaks || [];
-  for (const kind of ["mss", "bos"]) {
-    const b = brs.filter((x) => x.kind === kind).at(-1);
-    if (b) out.breaks.push({ ...b, label: breakName(b) });
+  // The latest market structure shift — liquidity run, then a displaced close
+  // through the swing the run began from — and the latest break of structure.
+  const mss = (data.mss || []).at(-1);
+  if (mss) out.breaks.push({ kind: "mss", dir: mss.dir, price: mss.level, from: mss.from, at: mss.at, strong: true, took: mss.took, label: "MSS" });
+  const bos = (data.breaks || []).filter((x) => x.kind === "bos").at(-1);
+  if (bos) out.breaks.push({ ...bos, label: "BOS" });
+
+  // The order blocks still standing nearest price, one each side, by their
+  // open: the open and the mean threshold are what ICT trades them by.
+  const obs = data.orderBlocks || [];
+  const near = (b) => Math.abs(b.open - price);
+  for (const side of [obs.filter((b) => b.open > price), obs.filter((b) => b.open <= price)]) {
+    const b = side.sort((a, c) => near(a) - near(c))[0];
+    if (b) out.blocks.push({ dir: b.dir, open: b.open, mt: b.mt, start: b.from });
   }
 
-  // Formations, newest last: live ones run to the right edge; finished ones
-  // stop where they ended — an entry that never came, where its order lapsed.
-  const bar = BAR_SECONDS[data.interval] || 300;
-  for (const s of data.setups || []) {
-    out.positions.push({
-      ...s, live: live(s), end: live(s) ? null : s.closed || s.known + ENTRY_BARS * bar,
-      label: `${SIDE[s.dir]} · ${s.r.toFixed(1).replace(".", ",")}R · ${result(s)}`,
-    });
-  }
+  // The optimal trade entry of the latest displaced leg, while it stands.
+  const ote = (data.ote || []).at(-1);
+  if (ote) out.entries.push({ dir: ote.dir, top: ote.top, bottom: ote.bottom, start: ote.from });
   return out;
 }
-
-const BAR_SECONDS = { "1s": 1, "1m": 60, "5m": 300, "15m": 900, "30m": 1800, "1h": 3600 };
-// ENTRY_BARS is how long a formation's entry order works (SetupDefaults.Fill).
-const ENTRY_BARS = 12;
 
 /* ── the card ───────────────────────────────────────────────────────── */
 
 // cardModel is what the reading card says at a moment (Unix seconds): the
-// direction and why, the formation in play — or the last one — and the
-// record of the rules that found it.
+// direction and why, the level that turns it, and how long until the candles
+// it is read on close.
 export function cardModel(data, now) {
   if (!data) return null;
   const d = data.direction || {};
   const top = data.bias || data.setup;
-  const m = { dir: d.used || "", frame: d.frame || "", why: [], setup: null, last: null, record: data.record || null, pending: !!data.recordPending, invalid: null, closes: [] };
+  const m = { dir: d.used || "", frame: d.frame || "", why: [], invalid: null, closes: [] };
+  // The direction frame's latest break of its own swings: what turned it, or
+  // kept it. Not a market structure shift in ICT's sense — no raid is asked.
   const b = top?.breaks?.at(-1);
-  if (b) m.why.push({ text: `${top.frame} ${breakName(b)} ${ARROW[b.dir]}`, at: b.at });
+  if (b) m.why.push({ text: `${top.frame} kırılım ${ARROW[b.dir]}`, at: b.at });
   if (d.zone) m.why.push({ text: `${d.zone} %${Math.round((d.position || 0) * 100)}` });
-  const ss = data.setups || [];
-  m.setup = ss.filter(live).at(-1) || null;
-  m.last = m.setup ? null : ss.at(-1) || null;
   if (data.invalid && m.dir) m.invalid = { price: data.invalid.price, side: m.dir === "up" ? "altında" : "üstünde" };
   for (const r of [data.setup, data.bias]) {
     if (r?.forming && r.forming.end > now) m.closes.push({ frame: r.frame, left: r.forming.end - now });
@@ -156,24 +153,10 @@ export function cardModel(data, now) {
   return m;
 }
 
-// recordLine writes a record as the strip and the card say it.
-export function recordLine(rec, pct = (v) => `%${Math.round(v * 100)}`) {
-  if (!rec) return "";
-  if (!rec.filled) return `${rec.days} gün: ${rec.setups} formasyon, hiçbiri dolmadı`;
-  const avg = `${rec.avgR >= 0 ? "+" : "−"}${Math.abs(rec.avgR).toFixed(2).replace(".", ",")}R`;
-  return `${rec.days} gün: ${rec.filled} işlem · isabet ${pct(rec.winRate)} · ort. ${avg}`;
-}
-
 // cardLine is the card folded to one line.
-export function cardLine(m, fmt = String, when = String) {
+export function cardLine(m) {
   if (!m) return "";
-  const parts = [`${m.dir ? ARROW[m.dir] : "–"} ${m.frame}`];
-  const s = m.setup || m.last;
-  if (m.setup) parts.push(`${SIDE[s.dir]} ${fmt(s.entry)} → ${fmt(s.target)} · ${STATE[s.state]}`);
-  else if (s) parts.push(`son formasyon ${when(s.known)} ${result(s)}`);
-  else parts.push("formasyon yok");
-  if (m.record) parts.push(`sicil ${m.record.filled} işlem ${m.record.avgR >= 0 ? "+" : "−"}${Math.abs(m.record.avgR).toFixed(2).replace(".", ",")}R`);
-  return parts.join(" · ");
+  return [`${m.dir ? ARROW[m.dir] : "–"} ${m.frame}`.trim(), ...m.why.map((r) => r.text)].join(" · ");
 }
 
 // countdown writes a span of seconds as the card does: 2 sa 14 dk, 23 dk.
@@ -197,14 +180,13 @@ const S = {
   seq: 0,
   timer: 0,
   replayTimer: 0,
-  recordTimer: 0,
   clock: 0,        // the card's countdown
   lastLoad: 0,
   error: "",
   host: null,      // the strip's ICT group
   card: null,      // the reading card
   env: null,
-  painted: { boxes: 0, lines: 0, marks: 0, breaks: 0, positions: 0 }, // for the browser tests
+  painted: { boxes: 0, lines: 0, marks: 0, breaks: 0, blocks: 0, entries: 0 }, // for the browser tests
 };
 
 function savePrefs() {
@@ -254,7 +236,6 @@ export function initICT(env) {
 export function setICTActive(on) {
   S.active = on;
   clearTimeout(S.timer);
-  clearTimeout(S.recordTimer);
   clearInterval(S.clock);
   if (on) {
     load();
@@ -270,7 +251,6 @@ export function setICTActive(on) {
 
 const load = async () => {
   clearTimeout(S.timer);
-  clearTimeout(S.recordTimer);
   if (!S.active || !S.env) return;
   const symbol = S.env.symbol(), interval = S.env.interval();
   if (!symbol || !interval) return;
@@ -293,8 +273,6 @@ const load = async () => {
   S.data = res;
   S.symbol = res.symbol;
   S.interval = res.interval;
-  // The record is measured in the background the first time: ask again.
-  if (res.recordPending) S.recordTimer = setTimeout(load, 15_000);
   renderStrip();
   renderCard();
   S.env.redraw();
@@ -330,7 +308,7 @@ export function ictReplay(at) {
 //   view.ts, view.series, view.logicalFromTime, view.font
 //   view.lastIndex  the newest bar on screen (replay-aware)
 export function paintICT(ctx, env, view) {
-  S.painted = { boxes: 0, lines: 0, marks: 0, breaks: 0, positions: 0 };
+  S.painted = { boxes: 0, lines: 0, marks: 0, breaks: 0, blocks: 0, entries: 0 };
   if (!S.active || !S.data || S.data.symbol !== S.env.symbol() || S.data.interval !== S.env.interval()) return;
   const sh = shapes(S.data);
   const ts = view.ts;
@@ -338,9 +316,8 @@ export function paintICT(ctx, env, view) {
   const bottom = env.h - (ts.height ? ts.height() : 26);
   const lx = (t) => logicalToX(ts, view.logicalFromTime(t));
   const left = (t) => logicalToX(ts, view.logicalFromTime(t) - 0.5);
-  const right = (t) => logicalToX(ts, view.logicalFromTime(t) + 0.5);
   const y = (p) => view.series.priceToCoordinate(p);
-  const up = css("--up"), down = css("--down"), liq = css("--ict-liq"), sweep = css("--ict-sweep"), ink = css("--ict-eq");
+  const up = css("--up"), down = css("--down"), liq = css("--ict-liq"), sweep = css("--ict-sweep");
   const bg = css("--chart-bg");
   // Live objects run to just past the newest bar: the space to the right is
   // where the key levels write their names.
@@ -371,11 +348,28 @@ export function paintICT(ctx, env, view) {
     ctx.setLineDash(b.kind === "ifvg" ? [4, 3] : []);
     ctx.strokeRect(Math.round(L) + 0.5, Math.round(top) + 0.5, Math.round(R - L) - 1, Math.round(h) - 1);
     ctx.setLineDash([]);
+    // The consequent encroachment: the gap's middle, dotted across it.
+    const yc = b.ce === undefined ? null : y(b.ce);
+    if (yc !== null && h >= 6) {
+      const py = Math.round(yc) + 0.5;
+      ctx.strokeStyle = color + "b3";
+      ctx.setLineDash([2, 3]);
+      ctx.beginPath(); ctx.moveTo(L, py); ctx.lineTo(R, py); ctx.stroke();
+      ctx.setLineDash([]);
+      if (h >= 11 && R - L >= 70) {
+        ctx.font = font(9, 600);
+        ctx.textBaseline = "middle";
+        ctx.textAlign = "right";
+        ctx.fillStyle = color;
+        halo("CE", R - 3, py);
+        ctx.textAlign = "left";
+      }
+    }
     if (h >= 11 && R - L >= 34) {
       ctx.font = font(10, 600);
-      ctx.textBaseline = "middle";
+      ctx.textBaseline = "top";
       ctx.fillStyle = color;
-      halo(b.label, L + 4, top + h / 2);
+      halo(b.label, L + 4, top + 1);
     }
     S.painted.boxes++;
   }
@@ -448,50 +442,56 @@ export function paintICT(ctx, env, view) {
     S.painted.breaks++;
   }
 
-  // Formations: TradingView's position tool — the reward above the entry in
-  // green, the risk below it in red for a long — from the close that made it
-  // to its end, the story's two marks on the bars that told it, and a label
-  // saying what it is and what came of it. Finished ones are faded.
-  for (const s of sh.positions) {
-    const xk = left(s.known);
-    const xe = s.end === null ? now : right(s.end);
-    if (xk === null || xe === null || !visible(xk, Math.max(xe, xk + 40))) continue;
-    const ye = y(s.entry), ys = y(s.stop), yt = y(s.target);
-    if (ye === null || ys === null || yt === null) continue;
-    const L = Math.max(0, xk), R = Math.min(paneW, Math.max(xe, xk + 40));
-    const a = s.live ? "" : "73";
-    ctx.fillStyle = up + (s.live ? "26" : "12");
-    ctx.fillRect(L, Math.min(ye, yt), R - L, Math.abs(yt - ye));
-    ctx.fillStyle = down + (s.live ? "26" : "12");
-    ctx.fillRect(L, Math.min(ye, ys), R - L, Math.abs(ys - ye));
+  // Order blocks: from the run's first candle to the newest bar, its open as
+  // a line and its mean threshold dashed — the two levels ICT trades it by.
+  for (const b of sh.blocks) {
+    const x0 = left(b.start);
+    const yo = y(b.open), ym = y(b.mt);
+    if (x0 === null || yo === null || ym === null || !visible(x0, now)) continue;
+    if (Math.max(yo, ym) < -4 || Math.min(yo, ym) > bottom + 4) continue;
+    const color = b.dir === "up" ? up : down;
+    const L = Math.max(0, x0);
     ctx.lineWidth = 1;
-    for (const [py, color, dash] of [[yt, up, []], [ys, down, []], [ye, ink, [4, 3]]]) {
-      ctx.strokeStyle = color + (a || "cc");
+    for (const [yy, dash, label] of [[yo, [], "OB"], [ym, [5, 3], "MT"]]) {
+      const py = Math.round(yy) + 0.5;
+      ctx.strokeStyle = color + (label === "OB" ? "d9" : "a6");
       ctx.setLineDash(dash);
-      ctx.beginPath(); ctx.moveTo(L, Math.round(py) + 0.5); ctx.lineTo(R, Math.round(py) + 0.5); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(L, py); ctx.lineTo(now, py); ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.font = font(9.5, 700);
+      ctx.fillStyle = color;
+      // The label sits on the side away from the other line.
+      const away = label === "OB" ? yo < ym : ym < yo;
+      ctx.textBaseline = away ? "bottom" : "top";
+      halo(label, L + 3, away ? py - 2 : py + 2);
     }
+    S.painted.blocks++;
+  }
+
+  // The optimal trade entry: 62–79% back into the latest displaced leg, a
+  // faint band from the leg's end on.
+  for (const e of sh.entries) {
+    const x0 = left(e.start);
+    const yt = y(e.top), yb = y(e.bottom);
+    if (x0 === null || yt === null || yb === null || !visible(x0, now)) continue;
+    if (Math.max(yt, yb) < 0 || Math.min(yt, yb) > bottom) continue;
+    const color = e.dir === "up" ? up : down;
+    const top = Math.min(yt, yb), h = Math.max(1, Math.abs(yb - yt));
+    const L = Math.max(0, x0);
+    ctx.fillStyle = color + "12";
+    ctx.fillRect(L, top, now - L, h);
+    ctx.strokeStyle = color + "66";
+    ctx.lineWidth = 1;
+    ctx.setLineDash([6, 4]);
+    ctx.strokeRect(Math.round(L) + 0.5, Math.round(top) + 0.5, Math.round(now - L) - 1, Math.round(h) - 1);
     ctx.setLineDash([]);
-    // ① the run on the stops, ② the break that turned it.
-    const xs = lx(s.sweep), yx = y(s.sweepPx), xm = lx(s.shift), ym = y(s.shiftPx);
-    ctx.font = font(10, 700);
-    ctx.textAlign = "center";
-    if (xs !== null && yx !== null && xs >= 0) {
-      cross(ctx, xs, yx, sweep + a);
-      ctx.fillStyle = sweep + a;
-      ctx.textBaseline = s.dir === "up" ? "top" : "bottom";
-      halo("①", xs, s.dir === "up" ? yx + 6 : yx - 6);
+    if (h >= 11 && now - L >= 34) {
+      ctx.font = font(10, 600);
+      ctx.textBaseline = "top";
+      ctx.fillStyle = color;
+      halo("OTE", L + 4, top + 1);
     }
-    if (xm !== null && ym !== null && xm >= 0) {
-      ctx.fillStyle = (s.dir === "up" ? up : down) + a;
-      ctx.textBaseline = s.dir === "up" ? "bottom" : "top";
-      halo("②", xm, s.dir === "up" ? ym - 3 : ym + 3);
-    }
-    ctx.textAlign = "left";
-    ctx.font = font(10.5, 700);
-    ctx.fillStyle = (s.dir === "up" ? up : down) + a;
-    ctx.textBaseline = s.dir === "up" ? "bottom" : "top";
-    halo(s.label, L + 4, s.dir === "up" ? Math.min(ye, yt) - 3 : Math.max(ye, yt) + 3);
-    S.painted.positions++;
+    S.painted.entries++;
   }
 }
 
@@ -513,14 +513,9 @@ function renderStrip() {
   const d = S.data;
   let text = "", title = "";
   if (d) {
-    if (d.record) {
-      text = `${d.interval} formasyon sicili · ${recordLine(d.record)}`;
-      title = "Aynı kurallarla bu sembol ve periyotta son aylarda bulunan formasyonların sonuçları (giriş, stop, hedef bar bar izlenerek). Geçmiş sonuç, gelecek garantisi değil.";
-    } else if (d.recordPending) {
-      text = `${d.interval} formasyon sicili ölçülüyor…`;
-    } else if (!d.killzones) {
-      text = "Formasyonlar 1 saat ve altı periyotlarda okunur";
-    }
+    // What the layer shows, as ICT names it; OTE only from the hour up.
+    text = `FVG · CE · EQH/EQL · ITH/ITL · MSS · BOS · OB/MT${HOUR_UP.has(d.interval) ? " · OTE" : ""}`;
+    title = "Her nesne ICT'nin tanımıyla çizilir. MSS: önce likidite alınmış, sonra kısa vadeli swing displacement'lı kapanışla kırılmış. Kriptoda ölçülen: PDH/PDL, ITH ve EQH değince çoğu zaman kırılır; CE ve OB'nin MT çizgisi zayıf destek/direnç verir.";
   }
   host.replaceChildren(
     el("span", {
@@ -585,8 +580,8 @@ function renderCard() {
   if (!S.prefs.card) {
     card.classList.add("folded");
     card.replaceChildren(el("button", {
-      type: "button", class: "ict-card-pill", title: "Okuma kartını aç: yön, formasyon, sicil",
-      text: cardLine(m, fmt, when),
+      type: "button", class: "ict-card-pill", title: "Okuma kartını aç: yön, neden, geçersiz seviye",
+      text: cardLine(m),
       onclick: () => { S.prefs.card = true; savePrefs(); renderCard(); },
     }));
     placeCard();
@@ -596,21 +591,6 @@ function renderCard() {
   const rows = [];
   const row = (label, kids, title) => rows.push(el("div", { class: "ict-row", title: title || null }, [el("span", { class: "ict-k", text: label }), el("span", { class: "ict-v" }, kids)]));
   if (m.why.length) row("Neden", [m.why.map((r) => (r.at ? `${r.text} · ${when(r.at)}` : r.text)).join(" · ")]);
-  const s = m.setup || m.last;
-  if (m.setup) {
-    row("Formasyon", [el("span", { class: s.dir === "up" ? "ict-ok" : "ict-no", text: `${SIDE[s.dir]} · ${STATE[s.state]}` }), ` · ${when(s.known)}${s.kz ? ` · ${s.kz}` : ""}`],
-      "Model A: likidite süpürüldü (①), ters yönde MSS geldi (②), kırılan bacağın FVG'sinden giriş. Killzone içinde, günlük yönle, dünkü aralığın doğru yarısından.");
-    row("Giriş", [`${fmt(s.entry)} · stop ${fmt(s.stop)} · hedef ${fmt(s.target)} (${s.aim}, ${s.r.toFixed(1).replace(".", ",")}R)`]);
-  } else if (s) {
-    row("Formasyon", [el("span", { class: "muted", text: `şu an yok · son: ${when(s.known)} ${SIDE[s.dir]} ${result(s)}` })]);
-  } else {
-    row("Formasyon", [el("span", { class: "muted", text: "bu pencerede kalifiye formasyon yok" })]);
-  }
-  if (m.record) {
-    row("Sicil", [recordLine(m.record)], "Aynı kurallarla bu sembol ve periyotta son aylarda bulunan formasyonlar, bar bar izlendi: işlem = dolan giriş, isabet = hedefe varan, ort. = işlem başına R. Geçmiş sonuç, gelecek garantisi değil.");
-  } else if (m.pending) {
-    row("Sicil", [el("span", { class: "muted", text: "ölçülüyor…" })]);
-  }
   if (m.invalid) row("Geçersiz", [`${fmt(m.invalid.price)} ${m.invalid.side} ${m.frame} kapanışı`], "Yön periyodunda bu swing'in ötesinde kapanış yönü çevirir");
   if (m.closes.length) row("Kapanış", [m.closes.map((c) => `${c.frame} ${countdown(c.left)}`).join(" · ")]);
   card.replaceChildren(
@@ -628,11 +608,10 @@ function renderCard() {
 /* ── settings ───────────────────────────────────────────────────────── */
 
 const FIELDS = [
-  { key: "swing", label: "Swing gücü", unit: "bar", hint: "Bir tepe/dibin her iki yanında kaç bar daha alçak/yüksek olmalı. Büyüdükçe daha az ve daha önemli seviye; o kadar bar sonra bilinir." },
+  { key: "swing", label: "BOS swing gücü", unit: "bar", hint: "BOS'un kırdığı tepe/dibin her iki yanında kaç bar daha alçak/yüksek olmalı. MSS, likidite, order block ve OTE ICT tanımıyla sabittir (3 mumluk swing)." },
   { key: "htfSwing", label: "Günlük swing", unit: "bar", hint: "Yönü veren günlük yapının swing gücü." },
-  { key: "equalAtr", label: "Eşit tepe/dip", unit: "× ATR", hint: "İki tepe (dip) bu kadar yakınsa tek likidite havuzu (EQH/EQL) sayılır." },
   { key: "minGapAtr", label: "En küçük FVG", unit: "× ATR", hint: "Bundan küçük boşluklar gürültü sayılır, gösterilmez." },
-  { key: "displaceAtr", label: "Hareket mumu", unit: "× ATR", hint: "Kırılım mumunun gövdesi en az bu kadarsa kırılım güçlü (displacement) sayılır, düz çizilir." },
+  { key: "displaceAtr", label: "Hareket mumu", unit: "× ATR", hint: "BOS mumunun gövdesi en az bu kadarsa kırılım güçlü (displacement) sayılır, düz çizilir." },
 ];
 
 function openSettings(anchor) {
@@ -665,7 +644,7 @@ function openSettings(anchor) {
     el("div", { class: "pop-head" }, [el("span", { text: "ICT okuması" }), el("button", { type: "button", class: "ghost", text: "✕", "aria-label": "Kapat", onclick: close })]),
     el("div", {
       class: "pop-sub muted",
-      text: "Hepsi yalnız kapanmış barlardan okunur ve sonradan değişmez. Sicil varsayılan ayarlarla ölçülür; ayarı değiştirirsen grafikteki formasyonlar değişir, sicil değişmez.",
+      text: "Hepsi yalnız kapanmış barlardan okunur ve sonradan değişmez. MSS, EQH/ITH, order block ve OTE ICT'nin tanımıyla sabittir; bu ayarlar FVG, BOS ve yönü etkiler.",
     }),
     grid,
     el("div", { class: "ind-set-foot" }, [

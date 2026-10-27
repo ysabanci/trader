@@ -297,8 +297,8 @@ func loadLab(path string) ([]market.Candle, error) {
 	}
 	var doc struct {
 		Candles []struct {
-			Time                   time.Time
-			Open, High, Low, Close float64
+			Time                           time.Time
+			Open, High, Low, Close, Volume float64
 		}
 	}
 	if err := json.Unmarshal(raw, &doc); err != nil {
@@ -306,7 +306,7 @@ func loadLab(path string) ([]market.Candle, error) {
 	}
 	out := make([]market.Candle, len(doc.Candles))
 	for i, c := range doc.Candles {
-		out[i] = market.Candle{Time: c.Time, Open: c.Open, High: c.High, Low: c.Low, Close: c.Close}
+		out[i] = market.Candle{Time: c.Time, Open: c.Open, High: c.High, Low: c.Low, Close: c.Close, Volume: c.Volume}
 	}
 	return out, nil
 }
