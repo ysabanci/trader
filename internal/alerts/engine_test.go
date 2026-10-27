@@ -111,6 +111,9 @@ func TestPriceAlertFiresOnceThenDisarms(t *testing.T) {
 	if !strings.Contains(r.ph.sent[0], "EURUSD") || !strings.Contains(r.ph.sent[0], "1.12500") || !strings.Contains(r.ph.sent[0], "yukarı") {
 		t.Fatalf("mesaj eksik: %q", r.ph.sent[0])
 	}
+	if !strings.Contains(r.ph.sent[0], "🕒") || !strings.Contains(r.ph.sent[0], "seans") {
+		t.Fatalf("mesajda saat ve seans yok: %q", r.ph.sent[0])
+	}
 	if r.ph.kinds[0] != notify.KindAlert {
 		t.Fatalf("fiyat alarmı %q türüyle gitti", r.ph.kinds[0])
 	}
@@ -254,7 +257,8 @@ func TestSweepAlertDoesNotReportOldSweeps(t *testing.T) {
 	old := r.clock.Add(-3 * time.Hour)
 	reading := []levels.Level{
 		{Kind: levels.PrevDayHigh, Label: "PDH", Price: 1.13, From: r.clock.Add(-10 * time.Hour), Swept: &old},
-		{Kind: levels.AsiaLow, Label: "Asya L", Price: 1.12, From: r.clock.Add(-6 * time.Hour)},
+		{Kind: levels.AsiaLow, Label: "Asya L", Price: 1.12, From: r.clock.Add(-6 * time.Hour),
+			WindowStart: r.clock.Add(-10 * time.Hour), WindowEnd: r.clock.Add(-6 * time.Hour)},
 	}
 	r.e.sweeps = func(context.Context, string) ([]levels.Level, error) { return reading, nil }
 	r.add(store.Alert{Symbol: "yahoo:EURUSD=X", Kind: store.AlertSweep, Mode: store.ModeEvery})
@@ -265,9 +269,18 @@ func TestSweepAlertDoesNotReportOldSweeps(t *testing.T) {
 	}
 	now := r.clock
 	reading[1].Swept = &now
+	r.prices("yahoo:EURUSD=X", 1.1210, 1.1215)
 	r.e.CheckSweeps(context.Background())
-	if r.ph.count() != 1 || !strings.Contains(r.ph.sent[0], "Asya L") {
+	if r.ph.count() != 1 {
 		t.Fatalf("yeni süpürme bildirilmedi: %v", r.ph.sent)
+	}
+	// The message says whose stops went, at which level and from which
+	// window, with the price now and the session it happened in.
+	for _, want := range []string{"EURUSD 1.12150", "Sell-side likidite alındı", "Asya seansı düşüğü 1.12000",
+		"satış stopları", "ölçüldüğü aralık", "tek başına sinyal değil", "🕒"} {
+		if !strings.Contains(r.ph.sent[0], want) {
+			t.Fatalf("süpürme mesajında %q yok:\n%s", want, r.ph.sent[0])
+		}
 	}
 	if r.ph.kinds[0] != notify.KindSweep {
 		t.Fatalf("süpürme %q türüyle gitti", r.ph.kinds[0])
