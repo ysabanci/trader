@@ -10,6 +10,7 @@ import (
 	"time"
 	_ "time/tzdata" // the message clock must resolve on a host without zoneinfo
 
+	"trader/internal/journal"
 	"trader/internal/levels"
 	"trader/internal/live"
 	"trader/internal/notify"
@@ -291,9 +292,14 @@ func (e *Engine) CheckSweeps(ctx context.Context) {
 			e.disarmLocked(a.ID, a.Symbol)
 			fresh = fresh[:1]
 		}
+		now := e.last[a.Symbol]
 		e.mu.Unlock()
 		for _, l := range fresh {
-			e.fire(a, l.Price, "", *l.Swept, fmt.Sprintf("%s %s süpürüldü", l.Label, fmtPrice(l.Price)))
+			price := now
+			if price <= 0 { // no live price yet: the level is the best there is
+				price = l.Price
+			}
+			e.fire(a, price, "", *l.Swept, sweepDetail(l, e.loc))
 		}
 	}
 }
@@ -320,16 +326,63 @@ func (e *Engine) message(a *store.Alert, price float64, dir string, at time.Time
 		what = fmt.Sprintf("%s bölgesine girdi (%s – %s)", nameOf(a, "Bölge"),
 			fmtPrice(minF(a.Points[0].Price, a.Points[1].Price)), fmtPrice(maxF(a.Points[0].Price, a.Points[1].Price)))
 	case a.Kind == store.AlertLine:
-		what = fmt.Sprintf("%s %s", nameOf(a, "Çizgi"), dirWord(dir))
+		what = fmt.Sprintf("%s %s", nameOf(a, "Çizgi"), dirWord(dir, "çizginin"))
 	default:
-		what = fmt.Sprintf("%s %s %s", nameOf(a, "Fiyat"), fmtPrice(a.Price), dirWord(dir))
+		what = fmt.Sprintf("%s %s %s", nameOf(a, "Fiyat"), fmtPrice(a.Price), dirWord(dir, "seviyenin"))
 	}
 	var b strings.Builder
 	fmt.Fprintf(&b, "🔔 %s %s\n%s", Display(a.Symbol), fmtPrice(price), what)
 	if a.Note != "" {
 		fmt.Fprintf(&b, "\nNot: %s", a.Note)
 	}
-	fmt.Fprintf(&b, "\n%s", at.In(e.loc).Format("02.01 15:04"))
+	fmt.Fprintf(&b, "\n🕒 %s · %s", at.In(e.loc).Format("02.01 15:04"), sessionWord(at))
+	return b.String()
+}
+
+// sessionWord names the session a moment fell in, as a message says it.
+func sessionWord(t time.Time) string {
+	s := journal.SessionAt(t)
+	if s == "" || s == "seans dışı" {
+		return "seans dışı"
+	}
+	return s + " seansı"
+}
+
+// levelNames spell out the swept levels; the chart's short labels (PDH,
+// Asya L) say little to someone reading a phone away from it.
+var levelNames = map[levels.Kind]string{
+	levels.PrevDayHigh:  "önceki gün yükseği (PDH)",
+	levels.PrevDayLow:   "önceki gün düşüğü (PDL)",
+	levels.PrevWeekHigh: "önceki hafta yükseği (PWH)",
+	levels.PrevWeekLow:  "önceki hafta düşüğü (PWL)",
+	levels.AsiaHigh:     "Asya seansı yükseği",
+	levels.AsiaLow:      "Asya seansı düşüğü",
+}
+
+// sweepDetail tells what a sweep was: whose stops were taken, at which
+// level and from which window it was measured, how price traded it, and what
+// that is usually read as — with the caveat that it is not a signal alone.
+func sweepDetail(l levels.Level, loc *time.Location) string {
+	name := levelNames[l.Kind]
+	if name == "" {
+		name = l.Label
+	}
+	var b strings.Builder
+	switch l.Kind {
+	case levels.PrevDayHigh, levels.PrevWeekHigh, levels.AsiaHigh:
+		fmt.Fprintf(&b, "💧 Buy-side likidite alındı: %s %s\n", name, fmtPrice(l.Price))
+		b.WriteString("Fiyat seviyenin üstüne çıkıp altında kapattı; üstteki alış stopları alındı.\n")
+		b.WriteString("Okuma: aşağı MSS ve FVG gelirse satış kurulumu olabilir; tek başına sinyal değil.")
+	case levels.PrevDayLow, levels.PrevWeekLow, levels.AsiaLow:
+		fmt.Fprintf(&b, "💧 Sell-side likidite alındı: %s %s\n", name, fmtPrice(l.Price))
+		b.WriteString("Fiyat seviyenin altına inip üstünde kapattı; alttaki satış stopları alındı.\n")
+		b.WriteString("Okuma: yukarı MSS ve FVG gelirse alış kurulumu olabilir; tek başına sinyal değil.")
+	default:
+		fmt.Fprintf(&b, "💧 %s %s süpürüldü", name, fmtPrice(l.Price))
+	}
+	if !l.WindowStart.IsZero() && !l.WindowEnd.IsZero() {
+		fmt.Fprintf(&b, "\nSeviyenin ölçüldüğü aralık: %s – %s", l.WindowStart.In(loc).Format("02.01 15:04"), l.WindowEnd.In(loc).Format("02.01 15:04"))
+	}
 	return b.String()
 }
 
@@ -340,12 +393,14 @@ func nameOf(a *store.Alert, fallback string) string {
 	return fallback
 }
 
-func dirWord(dir string) string {
+// dirWord says which way a level was crossed and what that means for price;
+// of is the level in the genitive ("seviyenin", "çizginin").
+func dirWord(dir, of string) string {
 	switch dir {
 	case store.CondUp:
-		return "yukarı kesildi"
+		return "yukarı kesildi: fiyat " + of + " üstüne geçti"
 	case store.CondDown:
-		return "aşağı kesildi"
+		return "aşağı kesildi: fiyat " + of + " altına indi"
 	}
 	return "kesildi"
 }
