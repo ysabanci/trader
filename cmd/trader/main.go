@@ -86,7 +86,8 @@ func main() {
 	ctx, stopCollectors := context.WithCancel(context.Background())
 	defer stopCollectors()
 	tg := notify.FromEnv(ctx)
-	srv.EnableSessions(tg)
+	srv.SetTelegram(tg)
+	srv.EnableSessions(tg.For(notify.KindSecurity)) // a nil tg's Sender sends nothing
 	// Links in mails point at TRADER_PUBLIC_URL; the fallback only suits a
 	// local run, where the panel is reached on the listen address itself.
 	mc := mail.FromEnv(ctx, "http://"+*addr)
@@ -106,8 +107,9 @@ func main() {
 	// A nil *Telegram in the interface would not compare equal to nil, and the
 	// engine would report a phone it cannot reach.
 	var phone alerts.Notifier
+	var newsPhone calendar.Notifier
 	if tg != nil {
-		phone = tg
+		phone, newsPhone = tg, tg.For(notify.KindNews)
 	}
 	alertEngine := alerts.New(st, hub, phone, srv.TelegramOwner, srv.SweepLevels)
 	srv.SetAlerts(alertEngine)
@@ -120,7 +122,7 @@ func main() {
 		hub.Publish(live.Event{Type: "calendar", Data: map[string]any{"updated": time.Now().UTC()}})
 	}
 	srv.SetCalendar(cal)
-	newsWarner := calendar.NewWarner(st, phone, srv.TelegramOwners)
+	newsWarner := calendar.NewWarner(st, newsPhone, srv.TelegramOwners)
 
 	go manager.Run(ctx)
 	go alertEngine.Run(ctx)

@@ -22,6 +22,7 @@ import (
 	"trader/internal/live"
 	"trader/internal/market"
 	"trader/internal/news"
+	"trader/internal/notify"
 	"trader/internal/portfolio"
 	"trader/internal/prop"
 	"trader/internal/store"
@@ -59,6 +60,10 @@ type Server struct {
 	// alerts watches live prices for the alerts people set (alerts.go). Nil
 	// in handler tests; its methods are nil-safe.
 	alerts *alerts.Engine
+
+	// tg sends to Telegram (telegram.go): the owner's chat and, when set up,
+	// a group. Nil when Telegram is not set up; its methods are nil-safe.
+	tg *notify.Telegram
 
 	// calendar downloads the economic calendar (calendar.go). Nil in handler
 	// tests; the endpoints then serve whatever the store holds.
@@ -109,6 +114,7 @@ func (s *Server) Handler() http.Handler {
 	s.routeKeyLevels(mux)
 	s.routeICT(mux)
 	s.routeAlerts(mux)
+	s.routeTelegram(mux)
 	s.routeCalendar(mux)
 	s.routeAuth(mux)
 	mux.Handle("/", s.assets)

@@ -348,7 +348,7 @@ export const SECTIONS = [
   {
     id: "alarmlar",
     title: "Alarmlar",
-    lead: "Alarmlar sunucuda izlenir; sayfa kapalıyken de çalışır. Tetiklenince açık sayfaya bildirim düşer ve kısa bir ses çalar. İzin verdiysen tarayıcı bildirimi de gelir, Telegram bağlıysa yönetici hesabının alarmları Telegram'a da gönderilir.",
+    lead: "Alarmlar sunucuda izlenir; sayfa kapalıyken de çalışır. Tetiklenince açık sayfaya bildirim düşer ve kısa bir ses çalar. İzin verdiysen tarayıcı bildirimi de gelir, Telegram bağlıysa yönetici hesabının alarmları Telegram'a da gönderilir: türüne göre sana, gruba ya da ikisine.",
     blocks: [
       { h: "Alarm kurmanın üç yolu" },
       {
@@ -377,8 +377,9 @@ export const SECTIONS = [
           { ui: "❚❚ / ▶", t: "Durdur / yeniden kur", d: "Alarmı silmeden durdurur ya da yeniden etkinleştirir." },
           { ui: "✕", t: "Sil", d: "Alarmı siler." },
           { ui: "☐", t: "Süpürme alarmı", d: "“…PDH/PDL, Asya ve hafta seviyeleri süpürülünce haber ver” kutusu: bu sembolün önceki gün ve hafta yüksek/düşüklerinden ya da son Asya seansının yüksek/düşüğünden biri süpürüldüğünde haber verir." },
+          { ui: "Telegram · Bana · Grup", t: "Telegram hedefleri", d: "Yalnız yöneticide görünür. Fiyat ve çizim alarmları, süpürme alarmları, haber uyarıları ve giriş/güvenlik bildirimleri için ayrı ayrı: **Bana** özel sohbetine, **Grup** Telegram grubuna gönderir. Değişiklik bir sonraki mesajdan geçerlidir. Grup sunucuda tanımlı değilse Grup sütunu soluktur. Giriş bildirimleri e-posta ve IP içerir; gruba açarsan gruptaki herkes görür." },
           { t: "Telegram bağlı / bağlı değil", d: "Bildirimlerin Telegram'a gidip gitmediği." },
-          { ui: "Deneme bildirimi", t: "Deneme", d: "Bildirim yollarını sınar: sayfaya ve Telegram bağlıysa Telegram'a deneme mesajı gönderir." },
+          { ui: "Deneme bildirimi", t: "Deneme", d: "Bildirim yollarını sınar: sayfaya ve Telegram bağlıysa hem sana hem gruba deneme mesajı gönderir; hangi türün nereye gittiğinden bağımsızdır." },
         ],
       },
       { tip: "Site ilk alarmda tarayıcı bildirimi için izin ister. İzin verirsen sekme arka plandayken de bildirim alırsın." },
@@ -512,7 +513,7 @@ export const SECTIONS = [
           { ui: "Geri sayım", t: "Etki düzeyi", d: "**yalnız kırmızı** ya da **kırmızı + turuncu**: hangi haberler geri sayılır, uyarılır ve grafikte çizilir." },
           { ui: "Uyarı", t: "Uyarı süresi", d: "Haberden ne kadar önce haber verilsin: kapalı, 5, 10, 15, 30 dakika ya da 1 saat. Başlangıçta 15 dakika." },
           { ui: "Yasak penceresi", t: "Haber penceresi", d: "Haberin iki yanında işlem açılmaması gereken süre. FTMO ve çoğu firma ±2 dakika der; kendi firmanın kuralını seç." },
-          { ui: "☐ Telegram", t: "Telefona uyarı", d: "Uyarı Telegram'a da gönderilir. Aynı dakikadaki haberler tek mesajda gelir; mesajda tahmin, önceki değer ve işlem açmaman gereken saat aralığı yazar. Telegram yalnız yönetici hesabına bağlıdır; bağlı değilse kutu soluktur." },
+          { ui: "☐ Telegram", t: "Telefona uyarı", d: "Uyarı Telegram'a da gönderilir. Aynı dakikadaki haberler tek mesajda gelir; mesajda tahmin, önceki değer ve işlem açmaman gereken saat aralığı yazar. Sana mı gruba mı gideceğini Alarmlar penceresindeki Telegram tablosu belirler. Telegram yalnız yönetici hesabına bağlıdır; bağlı değilse kutu soluktur." },
           { ui: "☐ Grafikte çizgi", t: "Grafikte haberler", d: "Gün içi grafiklerde (4 saatlik ve altı) her haberin anına kesikli dikey çizgi, yasak penceresine ince bir bant ve altta kısa adı çizilir. Çizgiler gelecekteki haberler için de, son mumun sağında görünür." },
         ],
       },
@@ -678,7 +679,7 @@ export const SECTIONS = [
           { t: "Şifremi unuttum", d: "E-posta adresine bir şifre sıfırlama bağlantısı gelir." },
           { t: "Kayıt ol", d: "Başvuru yöneticinin onayına gider. Onaylanınca e-postana 7 gün geçerli bir etkinleştirme bağlantısı gelir." },
           { t: "Kayıt istekleri", d: "Yalnız yöneticiler görür (hesap menüsünde). Bekleyen başvuruları **Onayla** ya da **Reddet**." },
-          { t: "Telegram bildirimleri", d: "Yönetici hesabının alarmları ve hesaba yapılan yeni girişler Telegram'a bildirilir." },
+          { t: "Telegram bildirimleri", d: "Yönetici hesabının alarmları ve hesaba yapılan yeni girişler Telegram'a bildirilir. Hangisinin özel sohbete, hangisinin gruba gideceği Alarmlar penceresinden seçilir; giriş bildirimleri varsayılan olarak yalnız sana gider." },
         ],
       },
     ],

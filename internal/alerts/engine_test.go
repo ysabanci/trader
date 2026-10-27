@@ -11,18 +11,21 @@ import (
 
 	"trader/internal/levels"
 	"trader/internal/live"
+	"trader/internal/notify"
 	"trader/internal/store"
 )
 
 type phone struct {
-	mu   sync.Mutex
-	sent []string
+	mu    sync.Mutex
+	sent  []string
+	kinds []string
 }
 
-func (p *phone) Notify(text string) {
+func (p *phone) Send(kind, text string) {
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	p.sent = append(p.sent, text)
+	p.kinds = append(p.kinds, kind)
 }
 
 func (p *phone) count() int {
@@ -107,6 +110,9 @@ func TestPriceAlertFiresOnceThenDisarms(t *testing.T) {
 	}
 	if !strings.Contains(r.ph.sent[0], "EURUSD") || !strings.Contains(r.ph.sent[0], "1.12500") || !strings.Contains(r.ph.sent[0], "yukarı") {
 		t.Fatalf("mesaj eksik: %q", r.ph.sent[0])
+	}
+	if r.ph.kinds[0] != notify.KindAlert {
+		t.Fatalf("fiyat alarmı %q türüyle gitti", r.ph.kinds[0])
 	}
 }
 
@@ -262,6 +268,9 @@ func TestSweepAlertDoesNotReportOldSweeps(t *testing.T) {
 	r.e.CheckSweeps(context.Background())
 	if r.ph.count() != 1 || !strings.Contains(r.ph.sent[0], "Asya L") {
 		t.Fatalf("yeni süpürme bildirilmedi: %v", r.ph.sent)
+	}
+	if r.ph.kinds[0] != notify.KindSweep {
+		t.Fatalf("süpürme %q türüyle gitti", r.ph.kinds[0])
 	}
 	r.e.CheckSweeps(context.Background())
 	if r.ph.count() != 1 {

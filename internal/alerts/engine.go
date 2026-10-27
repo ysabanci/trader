@@ -12,12 +12,14 @@ import (
 
 	"trader/internal/levels"
 	"trader/internal/live"
+	"trader/internal/notify"
 	"trader/internal/store"
 )
 
-// Notifier delivers a message to the owner's phone (Telegram).
+// Notifier delivers a message to Telegram. kind (notify.KindAlert or
+// notify.KindSweep) decides which chats it reaches.
 type Notifier interface {
-	Notify(text string)
+	Send(kind, text string)
 }
 
 // SweepSource reads a symbol's ChartGo levels, swept ones marked.
@@ -74,13 +76,6 @@ func New(st *store.Store, hub *live.Hub, tg Notifier, toTG func(string) bool, sw
 
 // Telegram reports whether alerts can reach a phone at all.
 func (e *Engine) Telegram() bool { return e != nil && e.tg != nil }
-
-// Notify sends a message to the configured chat, if there is one.
-func (e *Engine) Notify(text string) {
-	if e != nil && e.tg != nil {
-		e.tg.Notify(text)
-	}
-}
 
 // Reload asks the engine to read the alerts again after a change.
 func (e *Engine) Reload() {
@@ -207,7 +202,11 @@ func (e *Engine) fire(a *store.Alert, price float64, dir string, at time.Time, d
 	}
 	text := e.message(a, price, dir, at, detail)
 	if e.tg != nil && e.toTG(a.Owner) {
-		e.tg.Notify(text)
+		kind := notify.KindAlert
+		if a.Kind == store.AlertSweep {
+			kind = notify.KindSweep
+		}
+		e.tg.Send(kind, text)
 	}
 	e.hub.Publish(live.Event{Type: "alert", Owner: a.Owner, Data: map[string]any{
 		"id": a.ID, "symbol": a.Symbol, "kind": a.Kind, "drawingId": a.DrawingID,
