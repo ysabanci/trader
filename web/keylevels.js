@@ -15,6 +15,7 @@
 import { el, api, css, onTheme } from "./core.js";
 import { logicalToX } from "./coords.js";
 import { KILLZONES } from "./sessions.js";
+import { noteLabel } from "./labels.js";
 
 /* ── catalogue ──────────────────────────────────────────────────────── */
 
@@ -586,6 +587,7 @@ export function paintKeyLevels(ctx, env, view) {
     ctx.strokeText(r.t, x, ys[k]);
     ctx.fillStyle = r.color;
     ctx.fillText(r.t, x, ys[k]);
+    noteLabel(x, ys[k] - 7, x + r.w, ys[k] + 7);
     // What was drawn where, for the browser tests.
     S.painted.push({ keys: r.it.keys, text: r.t, x, y: ys[k], w: r.w, lineY: r.y, x0, x1, color: r.color });
   });

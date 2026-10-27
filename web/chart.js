@@ -24,7 +24,8 @@ import {
   initKeyLevels, keyLevelsExtras, keyLevelsChanged, paintKeyLevels,
   keyLevelsBar, keyLevelsQuote, keyLevelsReplay,
 } from "./keylevels.js";
-import { initICT, paintICT, ictBarClosed, ictReplay } from "./ict.js";
+import { initICT, paintICT, paintICTLabels, ictBarClosed, ictReplay } from "./ict.js";
+import { clearLabels, noteLabel } from "./labels.js";
 
 const LWC = window.LightweightCharts;
 
@@ -314,6 +315,7 @@ export function initChart() {
   });
   state.layer.background = (ctx, env) => {
     readLegendBox();
+    clearLabels();
     paintSessions(ctx, env);
     paintICT(ctx, env, {
       ts: state.chart.timeScale(),
@@ -332,6 +334,8 @@ export function initChart() {
       font: CHART_FONT,
       fmt: (v) => chartPrice(v),
     });
+    // The ICT layer's names go last, around the session and key level names.
+    paintICTLabels();
     paintCalendar(ctx, env, {
       timeScale: state.chart.timeScale(),
       logicalFromTime: (t) => state.layer.logicalFromTime(t),
@@ -1779,6 +1783,7 @@ function paintSessions(ctx, env) {
         ctx.textBaseline = "bottom";
         ctx.fillStyle = zone.color + "cc";
         ctx.fillText(zone.name, left + 3, y0 - 2);
+        noteLabel(left + 3, y0 - 14, left + 3 + ctx.measureText(zone.name).width, y0 - 2);
       }
     }
     i = j + 1;

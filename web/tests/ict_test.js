@@ -3,7 +3,7 @@
 //
 //   deno run --allow-read web/tests/ict_test.js
 
-import { readPrefs, shapes, since, cardModel, cardLine, countdown, DEFAULTS } from "../ict.js";
+import { readPrefs, shapes, since, cardModel, cardLine, countdown, placeLabel, DEFAULTS } from "../ict.js";
 
 let failures = 0;
 function check(name, got, want) {
@@ -38,6 +38,7 @@ const reading = {
     { kind: "EQH", side: "bsl", price: 109, points: [230, 235], known: 280 },  // third above: left out
     { kind: "ITL", side: "ssl", price: 96, points: [240], known: 300 },
     { kind: "EQL", side: "ssl", price: 90, points: [250, 252], known: 310, takenAt: 2000, swept: true, reach: 89.5 },  // today's sweep
+    { kind: "ITL", side: "ssl", price: 90.2, points: [251], known: 315, takenAt: 2000, swept: true, reach: 89.5 },    // the same bar: one mark
     { kind: "ITL", side: "ssl", price: 91, points: [255], known: 320, takenAt: 900, swept: true, reach: 90.5 },          // yesterday's
   ],
   breaks: [
@@ -69,11 +70,19 @@ check("bugün yön mumunun açılışından başlar", since(reading), 1000);
 check("fiyata en yakın açık boşluklar, iki yukarıda iki aşağıda, IFVG dahil", s.boxes.map((b) => `${b.label}:${b.top}`), ["FVG:104", "FVG:108", "IFVG:99.5", "FVG:98"]);
 check("FVG'nin CE'si ortası; IFVG'de yok", s.boxes.map((b) => b.ce ?? null), [103.5, 107.5, null, 97.5]);
 check("ICT likiditesi: alınmamış en yakın ikişer, aynı tepe tek çizgi iki adla", s.lines.map((l) => `${l.label}@${l.price}`), ["ITH@101", "EQH · ITH@105", "ITL@96"]);
-check("yalnız bugünün süpürmeleri", s.marks.map((m) => `${m.label}@${m.at}`), ["EQL@2000"]);
+check("yalnız bugünün süpürmeleri; aynı barda aynı taraf tek işaret, iki adla, en dıştaki seviyede", s.marks.map((m) => `${m.label}@${m.at}:${m.price}`), ["EQL · ITL@2000:90"]);
 check("MSS yalnız ICT'nin listesinden, son olanı; BOS grafiğin son BOS'u", s.breaks.map((b) => `${b.label}@${b.at}:${b.price}`), ["MSS@1600:101.5", "BOS@600:102"]);
 check("order block: fiyatın iki yanında açılışı en yakın olan", s.blocks.map((b) => `${b.dir}:${b.open}/${b.mt}@${b.start}`), ["down:102.8/103.5@1400", "up:97.2/96@600"]);
 check("OTE: son olan", s.entries.map((e) => `${e.dir}:${e.bottom}-${e.top}@${e.start}`), ["down:102-103@4000"]);
 check("boş okuma", shapes(null), { boxes: [], lines: [], marks: [], breaks: [], blocks: [], entries: [] });
+
+/* labels never written over one another */
+{
+  const taken = [], box = { x0: 10, y0: 50, x1: 40, y1: 62 };
+  const moves = [0, 1, 2, 3, 4, 5].map(() => placeLabel(taken, box, 12));
+  check("aynı yere gelen etiket önce yukarı, sonra aşağı kayar; yer kalmayınca çizilmez", moves, [0, -12, 12, -24, 24, null]);
+  check("çakışmayan etiket yerinde kalır", placeLabel(taken, { x0: 41, y0: 50, x1: 60, y1: 62 }, 12), 0);
+}
 
 /* the card */
 const m = cardModel(reading, 5000);
