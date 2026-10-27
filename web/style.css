@@ -1006,6 +1006,12 @@ input::placeholder, textarea::placeholder { color: var(--text-muted); }
   font-size: 12px; color: var(--text-2); cursor: pointer;
 }
 .alert-sweep input { margin-top: 2px; }
+.alert-tg {
+  display: grid; grid-template-columns: 1fr 40px 40px; align-items: center; gap: 4px 8px;
+  padding: 8px 10px; border-top: 1px solid var(--border); font-size: 12px; color: var(--text-2);
+}
+.alert-tg > :nth-child(3n+2), .alert-tg > :nth-child(3n) { justify-self: center; }
+.alert-tg-title { color: var(--text); }
 
 /* drawing context menu — the rail menu's look, opened at the pointer */
 .draw-ctx { min-width: 196px; }

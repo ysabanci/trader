@@ -5,7 +5,7 @@
 // this page closed and reaches the phone over Telegram. What happens here is
 // the part that needs a screen.
 
-import { $, el, svg, api, post, patch, del, toast, guard, onLive, placeMenu, price, ticker } from "./core.js";
+import { $, el, svg, api, post, put, patch, del, toast, guard, onLive, placeMenu, price, ticker } from "./core.js";
 import { TOOLS } from "./tools.js";
 
 // Tools an alert can sit on, by the shape of the condition they make.
@@ -23,7 +23,8 @@ const AMBER = "#e0a93b";
 const state = {
   all: [],          // every alert of this account, newest first
   telegram: false,
-  ctx: null,        // what the chart hands over: symbol, layer, series, redraw
+  tg: null,         // where each kind of message goes (/api/telegram), admin only
+  ctx: null,       // what the chart hands over: symbol, layer, series, redraw
   scope: "symbol",  // the list shows this symbol's alerts, or all of them
 };
 
@@ -44,6 +45,9 @@ export async function refresh() {
     const res = await api("/api/alerts");
     state.all = res?.alerts || [];
     state.telegram = !!res?.telegram;
+    // Only the account whose alerts reach Telegram — the admin — may see or
+    // change where they go.
+    state.tg = state.telegram ? await api("/api/telegram").catch(() => state.tg) : null;
   } catch { /* the list stays as it was; the next event retries */ }
   updateBadge();
   state.ctx?.redraw();
@@ -306,6 +310,7 @@ function renderList() {
       }),
       el("span", { text: `${ticker(sym)}: PDH/PDL, Asya ve hafta seviyeleri süpürülünce haber ver` }),
     ]),
+    ...(state.tg ? [telegramRoutes()] : []),
     el("div", { class: "alert-foot" }, [
       el("span", { class: "muted", text: state.telegram ? "Telegram bağlı" : "Telegram bağlı değil" }),
       el("button", {
@@ -314,10 +319,50 @@ function renderList() {
           askPermission();
           const r = await post("/api/alerts/test", {});
           if (!r?.telegram) toast("Bu sayfaya gönderildi; Telegram bağlı değil");
+          else toast(r.group ? "Deneme Telegram'da sana ve gruba gönderildi" : "Deneme Telegram'a gönderildi");
         }),
       }),
     ]),
   );
+}
+
+// The kinds of Telegram message, in the server's order (notify.Kinds).
+const TG_KINDS = [
+  ["alert", "Fiyat ve çizim alarmları"],
+  ["sweep", "Süpürme alarmları"],
+  ["news", "Haber uyarıları"],
+  ["security", "Giriş ve güvenlik"],
+];
+
+// telegramRoutes is the admin's table of which messages reach their own chat
+// and which the group. A change is saved at once and applies from the next
+// message.
+function telegramRoutes() {
+  const t = state.tg;
+  const box = (kind, to) => el("input", {
+    type: "checkbox",
+    checked: t.routes?.[kind]?.[to] ? "" : null,
+    disabled: to === "group" && !t.group ? "" : null,
+    title: to === "group" && !t.group ? "Grup ayarlı değil (sunucuda TRADER_TELEGRAM_GROUP)" : null,
+    onchange: guard(async (ev) => {
+      const on = ev.target.checked;
+      const routes = { ...t.routes, [kind]: { ...t.routes[kind], [to]: on } };
+      try {
+        state.tg = await put("/api/telegram", { routes });
+      } finally {
+        renderList();
+      }
+      if (kind === "security" && to === "group" && on) {
+        toast("Giriş bildirimleri e-posta ve IP içerir; gruptaki herkes görür");
+      }
+    }),
+  });
+  return el("div", { class: "alert-tg" }, [
+    el("span", { class: "alert-tg-title", text: "Telegram" }),
+    el("span", { class: "muted", text: "Bana" }),
+    el("span", { class: "muted", text: "Grup" }),
+    ...TG_KINDS.flatMap(([kind, label]) => [el("span", { text: label }), box(kind, "private"), box(kind, "group")]),
+  ]);
 }
 
 /* ── on the chart ───────────────────────────────────────────────────── */

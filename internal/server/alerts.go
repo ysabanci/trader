@@ -175,12 +175,14 @@ func (s *Server) alertDelete(w http.ResponseWriter, r *http.Request) {
 }
 
 // alertTest proves both delivery paths work before an alert depends on them:
-// a message on this page, and one on the phone when Telegram is set up.
+// a message on this page, and one in every Telegram chat when Telegram is set
+// up — whatever the routes say, so a chat no message is routed to yet can be
+// checked too.
 func (s *Server) alertTest(w http.ResponseWriter, r *http.Request) {
-	text := "🔔 trader bağlandı — alarmlar buraya gelecek."
-	telegram := false
-	if s.alerts.Telegram() && s.TelegramOwner(owner(r)) {
-		s.alerts.Notify(text)
+	text := "🔔 trader bağlandı — seçtiğin bildirimler buraya gelecek."
+	telegram, group := false, false
+	if s.tg != nil && s.TelegramOwner(owner(r)) {
+		group = s.tg.Broadcast(text)
 		telegram = true
 	}
 	if s.hub != nil {
@@ -188,7 +190,7 @@ func (s *Server) alertTest(w http.ResponseWriter, r *http.Request) {
 			"test": true, "text": text, "at": time.Now().UTC(),
 		}})
 	}
-	writeJSON(w, http.StatusOK, map[string]any{"telegram": telegram})
+	writeJSON(w, http.StatusOK, map[string]any{"telegram": telegram, "group": group})
 }
 
 // syncDrawingAlerts keeps a drawing's alerts on the drawing after it is saved.
