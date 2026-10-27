@@ -68,10 +68,6 @@ type Server struct {
 	// calendar downloads the economic calendar (calendar.go). Nil in handler
 	// tests; the endpoints then serve whatever the store holds.
 	calendar *calendar.Collector
-
-	// records keeps the formation model's measured record per symbol and
-	// timeframe (ictrecord.go).
-	records recordCache
 }
 
 // New returns a server serving the panel from webFS. addr is the listen address,

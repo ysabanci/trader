@@ -20,9 +20,16 @@ func TestICTReading(t *testing.T) {
 	if sw := body["options"].(map[string]any)["swing"].(float64); sw != 20 {
 		t.Errorf("swing is clamped to 20, got %v", sw)
 	}
-	for _, k := range []string{"gaps", "pools", "breaks"} {
+	for _, k := range []string{"gaps", "pools", "breaks", "mss", "liquidity", "orderBlocks", "ote"} {
 		if _, ok := body[k].([]any); !ok {
 			t.Errorf("%s must be a list, even empty: %v", k, body[k])
+		}
+	}
+	// The formations and their record are gone: measured blind, they held no
+	// edge (internal/ict/REFERANS.md).
+	for _, k := range []string{"setups", "record", "recordPending"} {
+		if _, ok := body[k]; ok {
+			t.Errorf("%s is still served", k)
 		}
 	}
 }
