@@ -5,10 +5,9 @@
 //
 // Built once, on first opening — nobody pays for it until they ask for help.
 
-import { el, svg } from "./core.js";
+import { el, svg, ICON } from "./core.js";
 import { TOOLS, TOOL_GROUPS } from "./tools.js";
 import { INDICATORS, GROUPS, fold } from "./indmath.js";
-import { ICON } from "./indicators.js";
 import { SECTIONS, TOOL_NOTES, INDICATOR_NOTES } from "./guidetext.js";
 
 // The icons the guide shows for controls that are icons on screen. Same paths

@@ -108,17 +108,6 @@
 
     <!-- chart -->
     <div class="chart-area">
-      <!-- ChartGo is not a second chart engine: it is this one, pointed at the
-           detector's drawing space. That is what makes it identical to the live
-           chart — same timeframes, same tools, same indicators — instead of a
-           second implementation that drifts. Only this strip differs. -->
-      <div class="go-bar" id="go-bar" hidden>
-        <span class="go-tag">ChartGo</span>
-        <!-- The ICT reading's switches: web/ict.js fills this. -->
-        <div id="go-ict" class="go-ict" role="group" aria-label="ICT bulucu"></div>
-        <span class="spacer"></span>
-        <span class="muted go-note">makinenin okuması · kendi çizimlerin ayrı tutulur</span>
-      </div>
       <div class="chart-toolbar">
         <div class="sym-block">
           <span class="sym" id="chart-symbol">—</span>
@@ -130,10 +119,12 @@
         <span class="tb-sep"></span>
         <div class="tf-group" id="tf-group" role="group" aria-label="Periyot"></div>
         <span class="tb-sep"></span>
-        <!-- TradingView's toolbar: line icons, a word beside the ones used most,
-             a hairline between groups. -->
+        <!-- TradingView's toolbar: line icons with their names in the
+             tooltips, a word only on the trade button, a hairline between
+             groups. The chart type is its icon; the menu lies over it. -->
         <label class="tb-type" title="Grafik tipi">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><path d="M7 3v3M7 16v5M17 3v6M17 17v4M5 6h4v10H5zM15 9h4v8h-4z"/></svg>
+          <svg class="tb-caret" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M8 10l4 4 4-4"/></svg>
           <select id="chart-type" title="Grafik tipi" aria-label="Grafik tipi">
             <option value="candles">Mum</option>
             <option value="hollow">İçi boş mum</option>
@@ -144,12 +135,12 @@
             <option value="baseline">Taban çizgisi</option>
           </select>
         </label>
-        <button class="tb" id="btn-indicators" data-ind-toggle title="Gösterge ekle · ⌥H: hepsini gizle/göster"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19h16M5 15l4-5 4 3 6-8"/><path d="M16 5h3v3"/></svg><span>Göstergeler</span></button>
+        <button class="tb" id="btn-indicators" data-ind-toggle title="Göstergeler · ⌥H: hepsini gizle/göster" aria-label="Göstergeler"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19h16M5 15l4-5 4 3 6-8"/><path d="M16 5h3v3"/></svg></button>
         <button class="tb" id="btn-layout" title="Çoklu grafik düzeni" aria-label="Çoklu grafik düzeni"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="3.5" y="4.5" width="17" height="15" rx="1.5"/><path d="M12 4.5v15M12 12h8.5"/></svg></button>
         <span class="tb-sep"></span>
-        <button class="tb bell-btn" id="btn-alerts" title="Alarmlar · ⌥A: imleçteki fiyata alarm" aria-label="Alarmlar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M6 10a6 6 0 0112 0c0 5 2 6 2 6H4s2-1 2-6M10 20a2 2 0 004 0"/></svg><span>Alarm</span></button>
-        <button class="tb" id="btn-replay" title="Geri oynatma"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"><path d="M11 6.5L4.5 12l6.5 5.5zM19.5 6.5L13 12l6.5 5.5z"/></svg><span>Geri oynat</span></button>
-        <button class="tb" id="btn-killzone" title="ICT seans kutuları (Asya, Londra, NY AM, NY öğle, NY PM)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="3.5" y="6" width="7" height="8" rx="1"/><rect x="13.5" y="10" width="7" height="8" rx="1"/></svg><span>Seanslar</span></button>
+        <button class="tb bell-btn" id="btn-alerts" title="Alarmlar · ⌥A: imleçteki fiyata alarm" aria-label="Alarmlar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M6 10a6 6 0 0112 0c0 5 2 6 2 6H4s2-1 2-6M10 20a2 2 0 004 0"/></svg></button>
+        <button class="tb" id="btn-replay" title="Geri oynatma" aria-label="Geri oynatma"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"><path d="M11 6.5L4.5 12l6.5 5.5zM19.5 6.5L13 12l6.5 5.5z"/></svg></button>
+        <button class="tb" id="btn-killzone" title="ICT seans kutuları, 30 dakika ve altında (Asya, Londra, NY AM, NY öğle, NY PM)" aria-label="Seans kutuları"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="3.5" y="6" width="7" height="8" rx="1"/><rect x="13.5" y="10" width="7" height="8" rx="1"/></svg></button>
         <div class="spacer"></div>
         <button class="tb" id="btn-focus" title="Odak modu: grafik bütün ekranı kaplar (⇧F) · çıkmak için Esc" aria-label="Odak modu" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/></svg></button>
         <button class="tb" id="btn-screenshot" title="Grafiği kaydet (ekran görüntüsü)" aria-label="Grafiği kaydet"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"><path d="M4 8.5h3.2L9 6h6l1.8 2.5H20V18H4z"/><circle cx="12" cy="13" r="3.2"/></svg></button>
@@ -166,6 +157,8 @@
           <canvas id="draw-layer" class="draw-layer"></canvas>
           <div id="chart-legend" class="chart-legend">
             <div id="legend-main"></div>
+            <!-- ChartGo's ICT reading, as an indicator's row: web/ict.js. -->
+            <div id="ict-legend" class="ind-legend"></div>
             <div id="ind-legend" class="ind-legend"></div>
           </div>
           <div id="draw-hint" class="draw-hint" hidden></div>
