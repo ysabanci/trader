@@ -6,15 +6,19 @@
 // swing the run started from — and break of structure, the order blocks'
 // open and mean threshold, and from the hour up the optimal trade entry.
 //
+// Drawn as TradingView draws an indicator: thin and faint, one of each kind
+// a side, their names past the newest bar where the candles are not, and the
+// reading itself as a row in the legend.
+//
 // Found by the server (internal/ict); nothing here is stored or editable. It
 // is a reading, redone at every bar close and replay step, and only exists
 // while ChartGo is open.
 //
 //   deno run --allow-read web/tests/ict_test.js
 
-import { el, api, css, onTheme } from "./core.js";
+import { el, api, css, svg, ICON } from "./core.js";
 import { logicalToX } from "./coords.js";
-import { labelBoard } from "./labels.js";
+import { labelBoard, coverOver, nameColumn } from "./labels.js";
 
 /* ── preferences ────────────────────────────────────────────────────── */
 
@@ -25,9 +29,8 @@ export const OPTION_RANGES = {
 
 export const DEFAULTS = {
   opts: { ...OPTION_DEFAULTS },
-  // The card opens folded to one line: unfolded it covers the newest bars
-  // under the session table, which is where the eye needs to be.
-  card: false,
+  // The eye on the legend row: the reading stays, its drawings go.
+  hidden: false,
 };
 
 const STORE = "ict.v3";
@@ -43,7 +46,7 @@ export function readPrefs(raw) {
   }
   const p = structuredClone(DEFAULTS);
   if (!saved || typeof saved !== "object") return p;
-  if (typeof saved.card === "boolean") p.card = saved.card;
+  if (typeof saved.hidden === "boolean") p.hidden = saved.hidden;
   for (const [k, [lo, hi]] of Object.entries(OPTION_RANGES)) {
     const v = Number(saved.opts?.[k]);
     if (Number.isFinite(v) && v >= lo && v <= hi) p.opts[k] = v;
@@ -66,14 +69,16 @@ export function since(data) {
 }
 
 // shapes turns a reading into the things to draw, in time and price; the
-// painter only maps them to pixels.
+// painter only maps them to pixels. One of each kind a side of price: the
+// next one is the one price meets, and two of each made a chart nobody could
+// read at a glance.
 export function shapes(data) {
   const out = { boxes: [], lines: [], marks: [], breaks: [], blocks: [], entries: [] };
   if (!data) return out;
   const price = data.price;
   const today = since(data);
 
-  // The open gaps nearest price, two each side; a gap's consequent
+  // The open gap nearest price on each side; a gap's consequent
   // encroachment, its middle, is the line ICT reads it by.
   const gaps = [];
   for (const g of data.gaps || []) {
@@ -83,13 +88,13 @@ export function shapes(data) {
     }
   }
   const dist = (b) => (price >= b.bottom && price <= b.top ? 0 : Math.min(Math.abs(price - b.top), Math.abs(price - b.bottom)));
-  const above = gaps.filter((b) => b.bottom > price).sort((a, b) => dist(a) - dist(b)).slice(0, 2);
-  const below = gaps.filter((b) => b.bottom <= price).sort((a, b) => dist(a) - dist(b)).slice(0, 2);
+  const above = gaps.filter((b) => b.bottom > price).sort((a, b) => dist(a) - dist(b)).slice(0, 1);
+  const below = gaps.filter((b) => b.bottom <= price).sort((a, b) => dist(a) - dist(b)).slice(0, 1);
   out.boxes.push(...above, ...below);
 
-  // The liquidity ICT names, untaken, two each side of price — an equal high
-  // that is also the intermediate high is one line with both names — and
-  // today's sweeps of it.
+  // The liquidity ICT names, untaken, the nearest on each side of price — an
+  // equal high that is also the intermediate high is one line with both
+  // names — and today's sweeps of it.
   const liq = data.liquidity || [];
   const merged = new Map();
   for (const l of liq.filter((x) => !x.takenAt)) {
@@ -104,8 +109,8 @@ export function shapes(data) {
     }
   }
   const open = [...merged.values()];
-  const up = open.filter((l) => l.price > price).sort((a, b) => a.price - b.price).slice(0, 2);
-  const dn = open.filter((l) => l.price <= price).sort((a, b) => b.price - a.price).slice(0, 2);
+  const up = open.filter((l) => l.price > price).sort((a, b) => a.price - b.price).slice(0, 1);
+  const dn = open.filter((l) => l.price <= price).sort((a, b) => b.price - a.price).slice(0, 1);
   out.lines.push(...up, ...dn);
   // One bar sweeping two levels on a side — an equal high that is also the
   // intermediate high — is one mark with both names, at the outermost level.
@@ -121,7 +126,7 @@ export function shapes(data) {
     if (l.side === "bsl" ? l.price > m.price : l.price < m.price) m.price = l.price;
     m.start = Math.min(m.start, l.points[0]);
   }
-  out.marks.push(...[...swept.values()].sort((a, b) => a.at - b.at).slice(-3));
+  out.marks.push(...[...swept.values()].sort((a, b) => a.at - b.at).slice(-2));
 
   // The latest market structure shift — liquidity run, then a displaced close
   // through the swing the run began from — and the latest break of structure.
@@ -145,21 +150,23 @@ export function shapes(data) {
   return out;
 }
 
-/* ── the card ───────────────────────────────────────────────────────── */
+/* ── the legend row ─────────────────────────────────────────────────── */
 
-// cardModel is what the reading card says at a moment (Unix seconds): the
-// direction and why, the level that turns it, and how long until the candles
-// it is read on close.
-export function cardModel(data, now) {
+const DIR_NAME = { up: "Yükseliş", down: "Düşüş" };
+
+// summary is what the reading says at a moment (Unix seconds): the
+// direction, the break that set it, where price sits in the range, the level
+// that turns it, and how long until the candles it is read on close.
+export function summary(data, now) {
   if (!data) return null;
   const d = data.direction || {};
   const top = data.bias || data.setup;
-  const m = { dir: d.used || "", frame: d.frame || "", why: [], invalid: null, closes: [] };
+  const m = { dir: d.used || "", frame: d.frame || "", turn: null, zone: "", invalid: null, closes: [] };
   // The direction frame's latest break of its own swings: what turned it, or
   // kept it. Not a market structure shift in ICT's sense — no raid is asked.
   const b = top?.breaks?.at(-1);
-  if (b) m.why.push({ text: `${top.frame} kırılım ${ARROW[b.dir]}`, at: b.at });
-  if (d.zone) m.why.push({ text: `${d.zone} %${Math.round((d.position || 0) * 100)}` });
+  if (b) m.turn = { text: `${top.frame} kırılım ${ARROW[b.dir]}`, at: b.at };
+  if (d.zone) m.zone = `${d.zone} %${Math.round((d.position || 0) * 100)}`;
   if (data.invalid && m.dir) m.invalid = { price: data.invalid.price, side: m.dir === "up" ? "altında" : "üstünde" };
   for (const r of [data.setup, data.bias]) {
     if (r?.forming && r.forming.end > now) m.closes.push({ frame: r.frame, left: r.forming.end - now });
@@ -167,13 +174,27 @@ export function cardModel(data, now) {
   return m;
 }
 
-// cardLine is the card folded to one line.
-export function cardLine(m) {
+// summaryLine is the row's value: the direction, its frame and where price
+// sits in the range — what a glance needs; the rest is in its tooltip.
+export function summaryLine(m) {
   if (!m) return "";
-  return [`${m.dir ? ARROW[m.dir] : "–"} ${m.frame}`.trim(), ...m.why.map((r) => r.text)].join(" · ");
+  return [`${m.dir ? ARROW[m.dir] : "–"} ${m.frame}`.trim(), m.zone].filter(Boolean).join(" · ");
 }
 
-// countdown writes a span of seconds as the card does: 2 sa 14 dk, 23 dk.
+// summaryText is the whole reading, a line a part, for the row's tooltip.
+//   when (t) => a moment as the chart writes it
+//   fmt  (v) => a price as the chart writes it
+export function summaryText(m, when, fmt) {
+  if (!m) return "";
+  const lines = [`Yön: ${m.dir ? `${ARROW[m.dir]} ${DIR_NAME[m.dir]}` : "yok"}${m.frame ? ` · ${m.frame}` : ""}`];
+  const why = [m.turn && `${m.turn.text} · ${when(m.turn.at)}`, m.zone].filter(Boolean);
+  if (why.length) lines.push(`Neden: ${why.join(" · ")}`);
+  if (m.invalid) lines.push(`Geçersiz: ${fmt(m.invalid.price)} ${m.invalid.side} ${m.frame} kapanışı`);
+  if (m.closes.length) lines.push(`Kapanış: ${m.closes.map((c) => `${c.frame} ${countdown(c.left)}`).join(" · ")}`);
+  return lines.join("\n");
+}
+
+// countdown writes a span of seconds as the row does: 2 sa 14 dk, 23 dk.
 export function countdown(secs) {
   const min = Math.floor(secs / 60);
   if (min < 1) return "<1 dk";
@@ -194,11 +215,11 @@ const S = {
   seq: 0,
   timer: 0,
   replayTimer: 0,
-  clock: 0,        // the card's countdown
+  clock: 0,        // the tooltip's countdown
   lastLoad: 0,
   error: "",
-  host: null,      // the strip's ICT group
-  card: null,      // the reading card
+  host: null,      // the legend's ICT row
+  sum: null,       // the row's value, whose tooltip the clock keeps current
   env: null,
   flush: null,     // the frame's labels, written by paintICTLabels
   painted: { boxes: 0, lines: 0, marks: 0, breaks: 0, blocks: 0, entries: 0, labels: 0, dropped: 0 }, // for the browser tests
@@ -208,43 +229,31 @@ function savePrefs() {
   try { localStorage.setItem(STORE, JSON.stringify(S.prefs)); } catch { /* a preference */ }
 }
 
+// current is the reading when it is the chart's: a symbol or timeframe
+// change leaves the last one in place until the next arrives.
+const current = () => (S.data && S.data.symbol === S.env.symbol() && S.data.interval === S.env.interval() ? S.data : null);
+
 // initICT wires the layer to the main chart.
-//   host        the strip element the summary goes in
-//   stage       the chart's stage element; the card goes in it
+//   host        the legend element the ICT row goes in
 //   symbol      () => the chart's symbol
 //   interval    () => the chart's timeframe
-//   axisWidth   () => the price axis's width, so the card sits beside it
 //   redraw      () => repaint the chart's overlay
 //   fmt         (v) => a price as the chart writes it
 //   openPanel / closePanel  the indicator set's single floating panel
 export function initICT(env) {
   S.env = env;
   S.host = env.host;
-  if (env.stage) {
-    S.card = el("div", { class: "ict-card", hidden: true, "aria-label": "ICT okuma kartı" });
-    env.stage.append(S.card);
-    // The card sits under the session table when that is in the same corner.
-    const ro = new ResizeObserver(() => placeCard());
-    ro.observe(env.stage);
-    const watch = () => {
-      const kl = env.stage.querySelector(".kl-table");
-      if (kl) { ro.observe(kl); new MutationObserver(() => placeCard()).observe(kl, { attributes: true }); } else setTimeout(watch, 1000);
-    };
-    watch();
-  }
   document.addEventListener("chart-symbol", () => {
     S.replayAt = null;
     if (!S.active) return;
     if (env.symbol() !== S.symbol || env.interval() !== S.interval) {
       S.data = null;
-      renderStrip();
-      renderCard();
+      renderRow();
       env.redraw();
     }
     load();
   });
-  onTheme(() => { renderStrip(); renderCard(); });
-  renderStrip();
+  renderRow();
 }
 
 // setICTActive is told when ChartGo opens and closes.
@@ -254,13 +263,12 @@ export function setICTActive(on) {
   clearInterval(S.clock);
   if (on) {
     load();
-    S.clock = setInterval(() => { if (S.replayAt === null) renderCard(); }, 30_000);
+    S.clock = setInterval(() => { if (S.replayAt === null) retitle(); }, 30_000);
   } else {
     S.data = null;
     S.replayAt = null;
   }
-  renderStrip();
-  renderCard();
+  renderRow();
   S.env?.redraw();
 }
 
@@ -280,7 +288,7 @@ const load = async () => {
   } catch (err) {
     if (seq !== S.seq) return;
     S.error = err.message || "okunamadı";
-    renderStrip();
+    renderRow();
     return;
   }
   if (seq !== S.seq || !S.active || res.symbol !== S.env.symbol() || res.interval !== S.env.interval()) return;
@@ -288,8 +296,7 @@ const load = async () => {
   S.data = res;
   S.symbol = res.symbol;
   S.interval = res.interval;
-  renderStrip();
-  renderCard();
+  renderRow();
   S.env.redraw();
 };
 
@@ -335,7 +342,7 @@ export function placeLabel(taken, r, step) {
 }
 
 // Label priorities: what is placed first keeps its spot.
-const PRIO = { break: 0, sweep: 1, liquidity: 2, block: 3, gap: 4, ce: 5, ote: 6 };
+const PRIO = { break: 0, sweep: 1, liquidity: 2, block: 3, gap: 4, ote: 5 };
 
 // paintICT draws the reading under the drawings and over the session boxes.
 //   view.ts, view.series, view.logicalFromTime, view.font
@@ -343,7 +350,7 @@ const PRIO = { break: 0, sweep: 1, liquidity: 2, block: 3, gap: 4, ce: 5, ote: 6
 export function paintICT(ctx, env, view) {
   S.painted = { boxes: 0, lines: 0, marks: 0, breaks: 0, blocks: 0, entries: 0, labels: 0, dropped: 0 };
   S.flush = null;
-  if (!S.active || !S.data || S.data.symbol !== S.env.symbol() || S.data.interval !== S.env.interval()) return;
+  if (!S.active || S.prefs.hidden || !S.env || !current()) return;
   const sh = shapes(S.data);
   const ts = view.ts;
   const paneW = ts.width ? ts.width() : env.w;
@@ -353,9 +360,10 @@ export function paintICT(ctx, env, view) {
   const y = (p) => view.series.priceToCoordinate(p);
   const up = css("--up"), down = css("--down"), liq = css("--ict-liq"), sweep = css("--ict-sweep");
   const bg = css("--chart-bg");
-  // Live objects run to just past the newest bar: the space to the right is
-  // where the key levels write their names.
-  const now = Math.min(paneW, logicalToX(ts, view.lastIndex + 1) ?? paneW);
+  // Live objects run past the newest bar up to their names, which stand in
+  // the key levels' column (labels.js): the candles stay clear.
+  const names = nameColumn(logicalToX(ts, view.lastIndex), ts.options?.().barSpacing || 8, paneW);
+  const now = Math.min(paneW, names - 5);
   const visible = (x0, x1) => x1 >= 0 && x0 <= paneW;
   const font = (px, weight = 500) => `${weight} ${px}px ${view.font}`;
   const halo = (text, x, yy) => {
@@ -368,8 +376,12 @@ export function paintICT(ctx, env, view) {
   // Labels are written last, over every shape, in PRIO order (see below).
   const labels = [];
   const label = (text, x, yy, o) => labels.push({ text, x, y: yy, align: "left", base: "middle", px: 10, weight: 600, ...o });
+  // A live object's name, at its right end.
+  const tag = (text, yy, o) => label(text, names, Math.max(7, Math.min(bottom - 7, yy)), { end: true, ...o });
 
-  // Gaps: translucent boxes in the direction's colour to the right edge.
+  // Gaps: faint boxes in the direction's colour up to the newest bar, the
+  // consequent encroachment dotted across. An inverted gap keeps a dashed
+  // frame: the same box, read the other way.
   for (const b of sh.boxes) {
     const x0 = left(b.start);
     if (x0 === null || !visible(x0, now)) continue;
@@ -378,36 +390,35 @@ export function paintICT(ctx, env, view) {
     const color = b.dir === "up" ? up : down;
     const top = Math.min(yt, yb), h = Math.max(1, Math.abs(yb - yt));
     const L = Math.max(0, x0), R = now;
-    ctx.fillStyle = color + "1c";
+    ctx.fillStyle = color + "1f";
     ctx.fillRect(L, top, R - L, h);
-    ctx.strokeStyle = color + "80";
     ctx.lineWidth = 1;
-    ctx.setLineDash(b.kind === "ifvg" ? [4, 3] : []);
-    ctx.strokeRect(Math.round(L) + 0.5, Math.round(top) + 0.5, Math.round(R - L) - 1, Math.round(h) - 1);
-    ctx.setLineDash([]);
-    // The consequent encroachment: the gap's middle, dotted across it.
+    if (b.kind === "ifvg") {
+      ctx.strokeStyle = color + "66";
+      ctx.setLineDash([4, 3]);
+      ctx.strokeRect(Math.round(L) + 0.5, Math.round(top) + 0.5, Math.round(R - L) - 1, Math.round(h) - 1);
+    }
     const yc = b.ce === undefined ? null : y(b.ce);
     if (yc !== null && h >= 6) {
       const py = Math.round(yc) + 0.5;
-      ctx.strokeStyle = color + "b3";
+      ctx.strokeStyle = color + "80";
       ctx.setLineDash([2, 3]);
       ctx.beginPath(); ctx.moveTo(L, py); ctx.lineTo(R, py); ctx.stroke();
-      ctx.setLineDash([]);
-      if (h >= 11 && R - L >= 70) label("CE", R - 3, py, { px: 9, color, align: "right", prio: PRIO.ce });
     }
-    if (h >= 11 && R - L >= 34) label(b.label, L + 4, top + 1, { color, base: "top", prio: PRIO.gap });
+    ctx.setLineDash([]);
+    tag(b.label, top + h / 2, { color, prio: PRIO.gap });
     S.painted.boxes++;
   }
 
-  // Liquidity: a dashed line from the swing that holds it, its name there.
+  // Liquidity: a dashed line from the swing that holds it.
   for (const l of sh.lines) {
     const x0 = lx(l.start);
     const yy = y(l.price);
     if (x0 === null || yy === null || !visible(x0, now) || yy < -4 || yy > bottom + 4) continue;
     const py = Math.round(yy) + 0.5;
-    ctx.strokeStyle = liq + "b3";
+    ctx.strokeStyle = liq + "99";
     ctx.lineWidth = 1;
-    ctx.setLineDash([5, 3]);
+    ctx.setLineDash([4, 4]);
     ctx.beginPath(); ctx.moveTo(Math.max(0, x0), py); ctx.lineTo(now, py); ctx.stroke();
     ctx.setLineDash([]);
     if (l.points.length > 1) {
@@ -415,10 +426,10 @@ export function paintICT(ctx, env, view) {
       for (const t of l.points) {
         const px = lx(t);
         if (px === null || px < 0 || px > paneW) continue;
-        ctx.beginPath(); ctx.arc(px, py, 2.5, 0, Math.PI * 2); ctx.fill();
+        ctx.beginPath(); ctx.arc(px, py, 2, 0, Math.PI * 2); ctx.fill();
       }
     }
-    label(l.label, Math.max(0, x0) + 3, l.side === "bsl" ? py - 2 : py + 2, { color: liq, base: l.side === "bsl" ? "bottom" : "top", prio: PRIO.liquidity });
+    tag(l.label, py, { color: liq, prio: PRIO.liquidity });
     S.painted.lines++;
   }
 
@@ -428,13 +439,13 @@ export function paintICT(ctx, env, view) {
     const yp = y(m.price), yr = y(m.reach);
     if (x0 === null || xa === null || yp === null || yr === null || !visible(Math.min(x0, xa), xa)) continue;
     const py = Math.round(yp) + 0.5;
-    ctx.strokeStyle = sweep + "99";
+    ctx.strokeStyle = sweep + "80";
     ctx.lineWidth = 1;
     ctx.setLineDash([2, 3]);
     ctx.beginPath(); ctx.moveTo(Math.max(0, x0), py); ctx.lineTo(xa, py); ctx.stroke();
     ctx.setLineDash([]);
     cross(ctx, xa, yr, sweep);
-    label(m.label, xa, m.side === "bsl" ? yr - 6 : yr + 6, { color: sweep, align: "center", base: m.side === "bsl" ? "bottom" : "top", prio: PRIO.sweep });
+    label(m.label, xa, m.side === "bsl" ? yr - 6 : yr + 6, { px: 9.5, color: sweep, align: "center", base: m.side === "bsl" ? "bottom" : "top", prio: PRIO.sweep });
     S.painted.marks++;
   }
 
@@ -445,7 +456,7 @@ export function paintICT(ctx, env, view) {
     if (x0 === null || x1 === null || yy === null || !visible(x0, x1) || yy < -4 || yy > bottom + 4) continue;
     const color = b.dir === "up" ? up : down;
     const py = Math.round(yy) + 0.5;
-    ctx.strokeStyle = color + (b.strong ? "e6" : "99");
+    ctx.strokeStyle = color + (b.strong ? "d9" : "80");
     ctx.lineWidth = b.strong ? 1.5 : 1;
     ctx.setLineDash(b.strong ? [] : [4, 3]);
     ctx.beginPath(); ctx.moveTo(x0, py); ctx.lineTo(x1, py); ctx.stroke();
@@ -466,15 +477,13 @@ export function paintICT(ctx, env, view) {
     const color = b.dir === "up" ? up : down;
     const L = Math.max(0, x0);
     ctx.lineWidth = 1;
-    for (const [yy, dash, name] of [[yo, [], "OB"], [ym, [5, 3], "MT"]]) {
+    for (const [yy, dash, name] of [[yo, [], "OB"], [ym, [4, 3], "MT"]]) {
       const py = Math.round(yy) + 0.5;
-      ctx.strokeStyle = color + (name === "OB" ? "d9" : "a6");
+      ctx.strokeStyle = color + (name === "OB" ? "b3" : "80");
       ctx.setLineDash(dash);
       ctx.beginPath(); ctx.moveTo(L, py); ctx.lineTo(now, py); ctx.stroke();
       ctx.setLineDash([]);
-      // The name sits on the side away from the other line.
-      const away = name === "OB" ? yo < ym : ym < yo;
-      label(name, L + 3, away ? py - 2 : py + 2, { px: 9.5, weight: 700, color, base: away ? "bottom" : "top", prio: PRIO.block });
+      tag(name, py, { px: 9.5, weight: 700, color, prio: PRIO.block });
     }
     S.painted.blocks++;
   }
@@ -489,35 +498,42 @@ export function paintICT(ctx, env, view) {
     const color = e.dir === "up" ? up : down;
     const top = Math.min(yt, yb), h = Math.max(1, Math.abs(yb - yt));
     const L = Math.max(0, x0);
-    ctx.fillStyle = color + "12";
+    ctx.fillStyle = color + "0f";
     ctx.fillRect(L, top, now - L, h);
-    ctx.strokeStyle = color + "66";
+    ctx.strokeStyle = color + "4d";
     ctx.lineWidth = 1;
     ctx.setLineDash([6, 4]);
     ctx.strokeRect(Math.round(L) + 0.5, Math.round(top) + 0.5, Math.round(now - L) - 1, Math.round(h) - 1);
     ctx.setLineDash([]);
-    if (h >= 11 && now - L >= 34) label("OTE", L + 4, top + 1, { color, base: "top", prio: PRIO.ote });
+    tag("OTE", top + h / 2, { color, prio: PRIO.ote });
     S.painted.entries++;
   }
 
   // Labels last, over every shape and after the key levels have written
   // theirs (paintICTLabels): the more important first, each moved off the
   // names already on the chart, or left out where there is no room — two
-  // names on one spot read as neither.
+  // names on one spot read as neither. A name past the newest bar that would
+  // run into the price axis — the newest bar scrolled off, or no room after
+  // it — goes back against the axis instead, and one the session table would
+  // cover steps out to its left, as the key levels' do.
   S.flush = () => {
     const taken = labelBoard();
     for (const q of labels.sort((a, b) => a.prio - b.prio)) {
       ctx.font = font(q.px, q.weight);
       const w = ctx.measureText(q.text).width, h = q.px + 2;
-      const x0 = q.align === "right" ? q.x - w : q.align === "center" ? q.x - w / 2 : q.x;
       const y0 = q.base === "top" ? q.y : q.base === "bottom" ? q.y - h : q.y - h / 2;
+      let x = q.x, align = q.align;
+      if (q.end && x + w > paneW - 4) { x = paneW - 4; align = "right"; }
+      const cover = q.end && coverOver({ x0: (align === "right" ? x - w : x) - 3, y0, x1: (align === "right" ? x : x + w) + 3, y1: y0 + h });
+      if (cover) { x = cover.x0 - 8; align = "right"; }
+      const x0 = align === "right" ? x - w : align === "center" ? x - w / 2 : x;
       // A little air either side: names that touch read as one.
       const dy = placeLabel(taken, { x0: x0 - 3, y0, x1: x0 + w + 3, y1: y0 + h }, h);
       if (dy === null) { S.painted.dropped++; continue; }
       ctx.fillStyle = q.color;
-      ctx.textAlign = q.align;
+      ctx.textAlign = align;
       ctx.textBaseline = q.base;
-      halo(q.text, q.x, q.y + dy);
+      halo(q.text, x, q.y + dy);
       S.painted.labels++;
     }
     ctx.textAlign = "left";
@@ -533,113 +549,80 @@ export function paintICTLabels() {
 }
 
 function cross(ctx, x, yy, color) {
-  const s = 3.5;
+  const s = 3;
   ctx.strokeStyle = color;
-  ctx.lineWidth = 1.5;
+  ctx.lineWidth = 1.25;
   ctx.beginPath();
   ctx.moveTo(x - s, yy - s); ctx.lineTo(x + s, yy + s);
   ctx.moveTo(x + s, yy - s); ctx.lineTo(x - s, yy + s);
   ctx.stroke();
 }
 
-/* ── the strip ──────────────────────────────────────────────────────── */
+/* ── the row ────────────────────────────────────────────────────────── */
 
-function renderStrip() {
+// What the layer draws and how far it was measured, for the row's tooltip.
+const ABOUT = "Her nesne ICT'nin tanımıyla çizilir. MSS: önce likidite alınmış, sonra kısa vadeli swing displacement'lı kapanışla kırılmış. Kriptoda ölçülen: PDH/PDL, ITH ve EQH değince çoğu zaman kırılır; CE ve OB'nin MT çizgisi zayıf destek/direnç verir.";
+
+// renderRow writes the reading as an indicator's row in the legend: its
+// name, which opens the settings; the direction, its frame and the range
+// position in the direction's colour, with the whole reading in the tooltip;
+// the eye and the gear under the pointer, as every row has them.
+function renderRow() {
   const host = S.host;
   if (!host) return;
-  const d = S.data;
-  let text = "", title = "";
-  if (d) {
-    // What the layer shows, as ICT names it; OTE only from the hour up.
-    text = `FVG · CE · EQH/EQL · ITH/ITL · MSS · BOS · OB/MT${HOUR_UP.has(d.interval) ? " · OTE" : ""}`;
-    title = "Her nesne ICT'nin tanımıyla çizilir. MSS: önce likidite alınmış, sonra kısa vadeli swing displacement'lı kapanışla kırılmış. Kriptoda ölçülen: PDH/PDL, ITH ve EQH değince çoğu zaman kırılır; CE ve OB'nin MT çizgisi zayıf destek/direnç verir.";
+  S.sum = null;
+  if (!S.active) { host.replaceChildren(); return; }
+  const d = S.env ? current() : null;
+  let value;
+  if (S.error) value = el("span", { class: "ict-err", text: S.error });
+  else if (!d) value = el("span", { class: "muted", text: "okunuyor…" });
+  else {
+    const m = summary(d, S.replayAt ?? Math.floor(Date.now() / 1000));
+    value = S.sum = el("span", { class: `ict-sum ${m.dir}`, text: summaryLine(m) });
+    retitle();
   }
-  host.replaceChildren(
-    el("span", {
-      class: "go-ict-tag", text: "ICT",
-      title: d?.ladder ? `Yön ${d.ladder.bias || d.ladder.setup} · grafik ${d.ladder.chart}${d.replay ? " · geri oynatılan an" : ""}` : "",
-    }),
-    ...(text ? [el("span", { class: "go-ict-rec", text, title })] : []),
-    el("button", {
-      type: "button", class: "go-ict-gear", title: "ICT ayarları", "aria-label": "ICT ayarları",
-      onclick: (ev) => openSettings(ev.currentTarget),
-    }, [gearIcon()]),
-    ...(S.error ? [el("span", { class: "go-ict-err", text: S.error })] : []),
-  );
+  const act = (icon, title, fn) => el("button", {
+    type: "button", class: "ind-act", title, "aria-label": `ICT: ${title}`,
+    onclick: (ev) => { ev.stopPropagation(); fn(ev); },
+  }, [svg(icon)]);
+  const hidden = S.prefs.hidden;
+  host.replaceChildren(el("div", { class: `ind-row${hidden ? " off" : ""}`, "data-ict": "" }, [
+    el("button", { type: "button", class: "ind-name", text: "ICT", title: "ICT okuması — ayarlar", onclick: (ev) => openSettings(ev.currentTarget) }),
+    el("span", { class: "ind-vals" }, [value]),
+    el("span", { class: "ind-acts" }, [
+      act(hidden ? ICON.eyeOff : ICON.eye, hidden ? "Göster" : "Gizle", () => setHidden(!hidden)),
+      act(ICON.gear, "Ayarlar", (ev) => openSettings(ev.currentTarget.closest(".ind-row"))),
+    ]),
+  ]));
 }
 
-function gearIcon() {
-  const ns = "http://www.w3.org/2000/svg";
-  const s = document.createElementNS(ns, "svg");
-  s.setAttribute("viewBox", "0 0 24 24");
-  s.setAttribute("fill", "none");
-  s.setAttribute("stroke", "currentColor");
-  s.setAttribute("stroke-width", "1.6");
-  for (const d of ["M12 15a3 3 0 100-6 3 3 0 000 6z", "M19.4 15a1.7 1.7 0 00.3 1.8l.1.1a2 2 0 11-2.8 2.8l-.1-.1a1.7 1.7 0 00-1.8-.3 1.7 1.7 0 00-1 1.5V21a2 2 0 11-4 0v-.1a1.7 1.7 0 00-1.1-1.5 1.7 1.7 0 00-1.8.3l-.1.1a2 2 0 11-2.8-2.8l.1-.1a1.7 1.7 0 00.3-1.8 1.7 1.7 0 00-1.5-1H3a2 2 0 110-4h.1a1.7 1.7 0 001.5-1.1 1.7 1.7 0 00-.3-1.8l-.1-.1a2 2 0 112.8-2.8l.1.1a1.7 1.7 0 001.8.3H9a1.7 1.7 0 001-1.5V3a2 2 0 114 0v.1a1.7 1.7 0 001 1.5 1.7 1.7 0 001.8-.3l.1-.1a2 2 0 112.8 2.8l-.1.1a1.7 1.7 0 00-.3 1.8V9a1.7 1.7 0 001.5 1H21a2 2 0 110 4h-.1a1.7 1.7 0 00-1.5 1z"]) {
-    const p = document.createElementNS(ns, "path");
-    p.setAttribute("d", d);
-    s.append(p);
-  }
-  return s;
-}
-
-/* ── the card ───────────────────────────────────────────────────────── */
-
-const DIR_NAME = { up: "Yükseliş", down: "Düşüş" };
-
-function placeCard() {
-  const card = S.card;
-  if (!card || card.hidden || !S.env) return;
-  const axis = Math.round(S.env.axisWidth?.() || 0);
-  let top = 8;
-  const kl = S.env.stage.querySelector(".kl-table");
-  // Under the session table when it holds the same corner.
-  if (kl && !kl.hidden && kl.style.top) top = kl.offsetTop + kl.offsetHeight + 6;
-  const style = { right: `${axis + 8}px`, top: `${top}px` };
-  for (const [k, v] of Object.entries(style)) if (card.style[k] !== v) card.style[k] = v;
-}
-
-function renderCard() {
-  const card = S.card;
-  if (!card) return;
-  if (!S.active || !S.data || S.data.symbol !== S.env.symbol() || S.data.interval !== S.env.interval()) { card.hidden = true; return; }
+// retitle writes the whole reading into the row's tooltip; the countdowns in
+// it run on between readings.
+function retitle() {
+  const d = S.env ? current() : null;
+  if (!S.sum || !d) return;
   const nowSec = S.replayAt ?? Math.floor(Date.now() / 1000);
-  const m = cardModel(S.data, nowSec);
   const fmt = (v) => (S.env.fmt ? S.env.fmt(v) : String(v));
   const when = (t) => {
-    const d = new Date(t * 1000), today = new Date(nowSec * 1000);
-    const hm = d.toLocaleTimeString("tr-TR", { hour: "2-digit", minute: "2-digit" });
-    return d.toDateString() === today.toDateString() ? hm : `${d.toLocaleDateString("tr-TR", { day: "numeric", month: "short" })} ${hm}`;
+    const at = new Date(t * 1000), today = new Date(nowSec * 1000);
+    const hm = at.toLocaleTimeString("tr-TR", { hour: "2-digit", minute: "2-digit" });
+    return at.toDateString() === today.toDateString() ? hm : `${at.toLocaleDateString("tr-TR", { day: "numeric", month: "short" })} ${hm}`;
   };
-  card.hidden = false;
-  card.dataset.dir = m.dir || "none";
-  card.classList.toggle("replay", !!S.data.replay);
-  if (!S.prefs.card) {
-    card.classList.add("folded");
-    card.replaceChildren(el("button", {
-      type: "button", class: "ict-card-pill", title: "Okuma kartını aç: yön, neden, geçersiz seviye",
-      text: cardLine(m),
-      onclick: () => { S.prefs.card = true; savePrefs(); renderCard(); },
-    }));
-    placeCard();
-    return;
-  }
-  card.classList.remove("folded");
-  const rows = [];
-  const row = (label, kids, title) => rows.push(el("div", { class: "ict-row", title: title || null }, [el("span", { class: "ict-k", text: label }), el("span", { class: "ict-v" }, kids)]));
-  if (m.why.length) row("Neden", [m.why.map((r) => (r.at ? `${r.text} · ${when(r.at)}` : r.text)).join(" · ")]);
-  if (m.invalid) row("Geçersiz", [`${fmt(m.invalid.price)} ${m.invalid.side} ${m.frame} kapanışı`], "Yön periyodunda bu swing'in ötesinde kapanış yönü çevirir");
-  if (m.closes.length) row("Kapanış", [m.closes.map((c) => `${c.frame} ${countdown(c.left)}`).join(" · ")]);
-  card.replaceChildren(
-    el("div", { class: "ict-head" }, [
-      el("b", { class: "ict-dir", text: m.dir ? `${ARROW[m.dir]} ${DIR_NAME[m.dir]}` : "Yön yok" }),
-      el("span", { class: "ict-frame", text: m.frame }),
-      el("span", { class: "spacer" }),
-      el("button", { type: "button", class: "ict-fold", text: "–", title: "Kartı katla", "aria-label": "Kartı katla", onclick: () => { S.prefs.card = false; savePrefs(); renderCard(); } }),
-    ]),
-    ...rows,
-  );
-  placeCard();
+  const drawn = `FVG · CE · EQH/EQL · ITH/ITL · MSS · BOS · OB/MT${HOUR_UP.has(d.interval) ? " · OTE" : ""}`;
+  const lines = [summaryText(summary(d, nowSec), when, fmt)];
+  if (d.replay) lines.push("Geri oynatılan anın okuması");
+  lines.push("", `Çizilenler: ${drawn}`);
+  if (d.ladder) lines.push(`Periyotlar: yön ${d.ladder.bias || d.ladder.setup} · grafik ${d.ladder.chart}`);
+  lines.push(ABOUT);
+  S.sum.title = lines.join("\n");
+}
+
+// setHidden puts the drawings away, or brings them back; the row stays.
+function setHidden(on) {
+  S.prefs.hidden = on;
+  savePrefs();
+  renderRow();
+  S.env?.redraw();
 }
 
 /* ── settings ───────────────────────────────────────────────────────── */
@@ -700,4 +683,4 @@ function openSettings(anchor) {
 }
 
 // For tests and the console.
-export const _ict = { S, load, renderCard };
+export const _ict = { S, load, renderRow };

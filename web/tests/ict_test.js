@@ -1,9 +1,9 @@
-// Tests for ChartGo's ICT layer: what the one view draws, what the card and
-// its folded line say, and how saved preferences are read.
+// Tests for ChartGo's ICT layer: what the one view draws, what its legend
+// row and the row's tooltip say, and how saved preferences are read.
 //
 //   deno run --allow-read web/tests/ict_test.js
 
-import { readPrefs, shapes, since, cardModel, cardLine, countdown, placeLabel, DEFAULTS } from "../ict.js";
+import { readPrefs, shapes, since, summary, summaryLine, summaryText, countdown, placeLabel, DEFAULTS } from "../ict.js";
 
 let failures = 0;
 function check(name, got, want) {
@@ -23,9 +23,9 @@ const reading = {
   invalid: { price: 120, at: 10 },
   gaps: [
     { dir: "down", top: 104, bottom: 103, start: 100, known: 115, state: "open" },
-    { dir: "down", top: 108, bottom: 107, start: 110, known: 125, state: "open" },
-    { dir: "down", top: 112, bottom: 111, start: 120, known: 135, state: "open" },  // third above: left out
-    { dir: "up", top: 98, bottom: 97, start: 130, known: 145, state: "open" },
+    { dir: "down", top: 108, bottom: 107, start: 110, known: 125, state: "open" },  // second above: left out
+    { dir: "down", top: 112, bottom: 111, start: 120, known: 135, state: "open" },
+    { dir: "up", top: 98, bottom: 97, start: 130, known: 145, state: "open" },     // further below than the IFVG: left out
     { dir: "up", top: 95, bottom: 94, start: 140, known: 155, state: "filled", end: 300 },
     { dir: "up", top: 99.5, bottom: 99, start: 150, known: 165, state: "inverted", end: 400, inversion: { at: 400 } }, // IFVG facing down, at price
   ],
@@ -33,9 +33,9 @@ const reading = {
   pools: [{ side: "bsl", price: 100.5, points: [190], known: 250 }],
   liquidity: [
     { kind: "ITH", side: "bsl", price: 101, points: [200], known: 260 },
-    { kind: "EQH", side: "bsl", price: 105, points: [210, 220], known: 270 },
-    { kind: "ITH", side: "bsl", price: 105, points: [220], known: 270 },        // the same high: one line, both names
-    { kind: "EQH", side: "bsl", price: 109, points: [230, 235], known: 280 },  // third above: left out
+    { kind: "EQH", side: "bsl", price: 105, points: [210, 220], known: 270 },  // second above: left out
+    { kind: "ITH", side: "bsl", price: 105, points: [220], known: 270 },
+    { kind: "EQH", side: "bsl", price: 109, points: [230, 235], known: 280 },
     { kind: "ITL", side: "ssl", price: 96, points: [240], known: 300 },
     { kind: "EQL", side: "ssl", price: 90, points: [250, 252], known: 310, takenAt: 2000, swept: true, reach: 89.5 },  // today's sweep
     { kind: "ITL", side: "ssl", price: 90.2, points: [251], known: 315, takenAt: 2000, swept: true, reach: 89.5 },    // the same bar: one mark
@@ -62,14 +62,15 @@ const reading = {
 
 /* preferences */
 check("kayıt yoksa varsayılanlar", readPrefs(null), DEFAULTS);
-check("eski kayıttan ayarlar taşınır, geçersizler yok sayılır", (() => { const p = readPrefs({ opts: { swing: 8, htfSwing: 0, equalAtr: 0.2 }, card: true, mode: "bias" }); return [p.opts.swing, p.opts.htfSwing, p.opts.equalAtr, p.card, "mode" in p]; })(), [8, 3, 0.2, true, false]);
+check("eski kayıttan ayarlar taşınır, geçersizler yok sayılır", (() => { const p = readPrefs({ opts: { swing: 8, htfSwing: 0, equalAtr: 0.2 }, hidden: true, card: true, mode: "bias" }); return [p.opts.swing, p.opts.htfSwing, p.opts.equalAtr, p.hidden, "card" in p, "mode" in p]; })(), [8, 3, 0.2, true, false, false]);
 
 /* what is drawn */
 const s = shapes(reading);
 check("bugün yön mumunun açılışından başlar", since(reading), 1000);
-check("fiyata en yakın açık boşluklar, iki yukarıda iki aşağıda, IFVG dahil", s.boxes.map((b) => `${b.label}:${b.top}`), ["FVG:104", "FVG:108", "IFVG:99.5", "FVG:98"]);
-check("FVG'nin CE'si ortası; IFVG'de yok", s.boxes.map((b) => b.ce ?? null), [103.5, 107.5, null, 97.5]);
-check("ICT likiditesi: alınmamış en yakın ikişer, aynı tepe tek çizgi iki adla", s.lines.map((l) => `${l.label}@${l.price}`), ["ITH@101", "EQH · ITH@105", "ITL@96"]);
+check("fiyata en yakın açık boşluk, biri yukarıda biri aşağıda, IFVG dahil", s.boxes.map((b) => `${b.label}:${b.top}`), ["FVG:104", "IFVG:99.5"]);
+check("FVG'nin CE'si ortası; IFVG'de yok", s.boxes.map((b) => b.ce ?? null), [103.5, null]);
+check("ICT likiditesi: alınmamış en yakın, biri yukarıda biri aşağıda", s.lines.map((l) => `${l.label}@${l.price}`), ["ITH@101", "ITL@96"]);
+check("aynı tepe tek çizgi, iki adla", shapes({ ...reading, liquidity: reading.liquidity.filter((l) => l.price !== 101) }).lines.map((l) => `${l.label}@${l.price}`), ["EQH · ITH@105", "ITL@96"]);
 check("yalnız bugünün süpürmeleri; aynı barda aynı taraf tek işaret, iki adla, en dıştaki seviyede", s.marks.map((m) => `${m.label}@${m.at}:${m.price}`), ["EQL · ITL@2000:90"]);
 check("MSS yalnız ICT'nin listesinden, son olanı; BOS grafiğin son BOS'u", s.breaks.map((b) => `${b.label}@${b.at}:${b.price}`), ["MSS@1600:101.5", "BOS@600:102"]);
 check("order block: fiyatın iki yanında açılışı en yakın olan", s.blocks.map((b) => `${b.dir}:${b.open}/${b.mt}@${b.start}`), ["down:102.8/103.5@1400", "up:97.2/96@600"]);
@@ -84,12 +85,18 @@ check("boş okuma", shapes(null), { boxes: [], lines: [], marks: [], breaks: [],
   check("çakışmayan etiket yerinde kalır", placeLabel(taken, { x0: 41, y0: 50, x1: 60, y1: 62 }, 12), 0);
 }
 
-/* the card */
-const m = cardModel(reading, 5000);
-check("kart: yön, neden", [m.dir, m.frame, m.why.map((r) => r.text)], ["down", "1d", ["1d kırılım ↓", "discount %30"]]);
-check("kart: kapanışa kalan süre", m.closes.map((c) => `${c.frame}:${c.left}`), ["1h:400", "1d:4000"]);
-check("katlı kart tek satır", cardLine(m), "↓ 1d · 1d kırılım ↓ · discount %30");
-check("yön yoksa", cardLine(cardModel({ ...reading, direction: {}, bias: null, setup: null }, 5000)), "–");
+/* the legend row */
+const m = summary(reading, 5000);
+check("okuma: yön, neden", [m.dir, m.frame, m.turn?.text, m.zone], ["down", "1d", "1d kırılım ↓", "discount %30"]);
+check("okuma: kapanışa kalan süre", m.closes.map((c) => `${c.frame}:${c.left}`), ["1h:400", "1d:4000"]);
+check("satır: yön, periyot, aralıktaki yer", summaryLine(m), "↓ 1d · discount %30");
+check("yön yoksa", summaryLine(summary({ ...reading, direction: {}, bias: null, setup: null }, 5000)), "–");
+check("ipucu: okumanın tamamı", summaryText(m, (t) => `t${t}`, String).split("\n"), [
+  "Yön: ↓ Düşüş · 1d",
+  "Neden: 1d kırılım ↓ · t400 · discount %30",
+  "Geçersiz: 120 üstünde 1d kapanışı",
+  "Kapanış: 1h 6 dk · 1d 1 sa 6 dk",
+]);
 check("geri sayım", [countdown(30), countdown(23 * 60 + 5), countdown(2 * 3600 + 14 * 60), countdown(26 * 3600)], ["<1 dk", "23 dk", "2 sa 14 dk", "1 g 2 sa"]);
 
 if (failures) { console.log(`\n${failures} kontrol başarısız`); Deno.exit(1); }

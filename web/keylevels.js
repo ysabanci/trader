@@ -15,7 +15,7 @@
 import { el, api, css, onTheme } from "./core.js";
 import { logicalToX } from "./coords.js";
 import { KILLZONES } from "./sessions.js";
-import { noteLabel } from "./labels.js";
+import { noteLabel, noteCover, nameColumn } from "./labels.js";
 
 /* ── catalogue ──────────────────────────────────────────────────────── */
 
@@ -356,10 +356,6 @@ const S = {
 // small companion window.
 const NARROW = 600;
 
-// COMPACT is the chart width below which the table tightens its type and
-// padding: a laptop's half screen, where it would otherwise cover the bars.
-const COMPACT = 1100;
-
 const shown = () => !S.env?.allHidden?.();
 const levelsShown = () => S.prefs.levelsOn && shown();
 const tableShown = () => S.prefs.tableOn && shown();
@@ -386,7 +382,6 @@ export function initKeyLevels(env) {
   env.stage.append(S.host);
   new ResizeObserver(() => {
     const narrow = env.stage.clientWidth < NARROW;
-    S.host.classList.toggle("compact", env.stage.clientWidth < COMPACT);
     if (narrow !== S.narrow) { S.narrow = narrow; renderTable(); }
   }).observe(env.stage);
   document.addEventListener("chart-symbol", (ev) => {
@@ -516,10 +511,6 @@ function after(r) {
 
 /* ── painting ───────────────────────────────────────────────────────── */
 
-// LABEL_GAP is the space between the last bar and the labels, in bars: far
-// enough that the newest candle is never under a label, as on TradingView.
-const LABEL_GAP_BARS = 3;
-
 // paintKeyLevels draws the lines and their labels behind the drawings.
 //   view.ts               the chart's time scale
 //   view.series           the price series (for price → y)
@@ -527,8 +518,11 @@ const LABEL_GAP_BARS = 3;
 //   view.lastIndex        the newest bar on screen (replay-aware)
 //   view.barSeconds, view.digits, view.font, view.fmt
 export function paintKeyLevels(ctx, env, view) {
-  // The table follows the axis's width, which changes with the prices on it.
+  // The table follows the axis's width, which changes with the prices on it,
+  // and the names written after these keep out from under it.
   placeTable();
+  const table = tableBox();
+  if (table) noteCover(table.left, table.top, table.right, table.bottom);
   S.painted = [];
   if (!levelsShown() || !S.data) return;
   const items = mergeLevels(levelsFrom(S.data, S.prefs, view.barSeconds), view.digits);
@@ -551,21 +545,19 @@ export function paintKeyLevels(ctx, env, view) {
   }
   if (!rows.length) return;
 
-  // One column of labels, after the newest bar — or against the axis when the
-  // bar is off to the right or there is no room past it.
+  // One column of labels, after the newest bar, far enough that the newest
+  // candle is never under one — or against the axis when the bar is off to
+  // the right or there is no room past it.
   const widest = Math.max(...rows.map((r) => r.w));
-  let lx = (lastX ?? paneW) + Math.max(12, LABEL_GAP_BARS * spacing);
-  lx = Math.min(lx, paneW - widest - 6);
+  const lx = Math.min(nameColumn(lastX, spacing, paneW), paneW - widest - 6);
   const ys = layoutLabels(rows.map((r) => r.y), 13, bottom - 7);
   const bg = css("--chart-bg");
   // A label the table would cover steps out to its left, and its line ends
   // there: the weekly open under the table is still read.
-  const box = tableBox();
-
   rows.forEach((r, k) => {
     let x = lx;
-    if (box && ys[k] + 7 > box.top - 3 && ys[k] - 7 < box.bottom + 3 && x + r.w > box.left - 4 && x < box.right) {
-      x = box.left - 8 - r.w;
+    if (table && ys[k] + 7 > table.top - 3 && ys[k] - 7 < table.bottom + 3 && x + r.w > table.left - 4 && x < table.right) {
+      x = table.left - 8 - r.w;
     }
     const x0 = Math.max(0, logicalToX(ts, view.logicalFromTime(r.it.start)) ?? 0);
     const x1 = x - 5;

@@ -5,7 +5,7 @@
 // A class rather than module state so that each chart of a multi-chart layout
 // can carry its own set. The maths and the catalogue live in indmath.js.
 
-import { el, css, svg, uid, placeMenu } from "./core.js";
+import { el, css, svg, uid, placeMenu, ICON } from "./core.js";
 import { PALETTE } from "./tools.js";
 import { INDICATORS, GROUPS, defaultParams, cleanParams, searchIndicators, migrateLegacy, matchScore, fold } from "./indmath.js";
 
@@ -17,13 +17,6 @@ const MAIN_STRETCH = 3.5;
 
 // The order further copies of an overlay take their colours in.
 const ROTATION = ["--series-1", "--series-2", "--series-4", "--series-6", "--series-3", "--series-7", "--series-5", "--series-8"];
-
-export const ICON = {
-  eye: ["M2 12s3.6-6.5 10-6.5S22 12 22 12s-3.6 6.5-10 6.5S2 12 2 12z", "M12 14.6a2.6 2.6 0 100-5.2 2.6 2.6 0 000 5.2z"],
-  eyeOff: ["M3 3l18 18", "M10.6 6.1A10 10 0 0112 6c6.4 0 10 6 10 6a17 17 0 01-3.2 3.9M6.6 6.6C3.8 8.4 2 12 2 12s3.6 6.5 10 6.5c1.6 0 3-.4 4.2-.9"],
-  gear: ["M12 15a3 3 0 100-6 3 3 0 000 6z", "M19.4 15a1.7 1.7 0 00.3 1.8l.1.1a2 2 0 11-2.8 2.8l-.1-.1a1.7 1.7 0 00-1.8-.3 1.7 1.7 0 00-1 1.5V21a2 2 0 11-4 0v-.1a1.7 1.7 0 00-1.1-1.5 1.7 1.7 0 00-1.8.3l-.1.1a2 2 0 11-2.8-2.8l.1-.1a1.7 1.7 0 00.3-1.8 1.7 1.7 0 00-1.5-1H3a2 2 0 110-4h.1a1.7 1.7 0 001.5-1.1 1.7 1.7 0 00-.3-1.8l-.1-.1a2 2 0 112.8-2.8l.1.1a1.7 1.7 0 001.8.3H9a1.7 1.7 0 001-1.5V3a2 2 0 114 0v.1a1.7 1.7 0 001 1.5 1.7 1.7 0 001.8-.3l.1-.1a2 2 0 112.8 2.8l-.1.1a1.7 1.7 0 00-.3 1.8V9a1.7 1.7 0 001.5 1H21a2 2 0 110 4h-.1a1.7 1.7 0 00-1.5 1z"],
-  close: ["M6 6l12 12", "M18 6L6 18"],
-};
 
 export class IndicatorSet {
   // chart    the lightweight-charts instance

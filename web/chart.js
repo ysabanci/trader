@@ -3,7 +3,7 @@
 
 import {
   $, $$, el, svg, api, post, del, css, toast, guard, onLive, quotes,
-  digitsFor, compact, ticker, venue, signClass, hhmm, placeMenu,
+  digitsFor, compact, ticker, venue, signClass, hhmm, placeMenu, ICON,
 } from "./core.js";
 
 // The chart page writes prices the way the chart's axis does (80,712.04), so
@@ -16,16 +16,16 @@ import { Extremes } from "./extremes.js";
 import { killzoneAt } from "./sessions.js";
 import { logicalToX } from "./coords.js";
 import { attachAlerts, paintAlerts, openAlertDialog, canAlert, alertsSymbolChanged } from "./alerts.js";
-import { IndicatorSet, ICON, closePanel as closeIndicatorPanel, openPanel as openIndicatorPanel } from "./indicators.js";
+import { IndicatorSet, closePanel as closeIndicatorPanel, openPanel as openIndicatorPanel } from "./indicators.js";
 import { sma } from "./indmath.js";
 import { MiniChart } from "./minichart.js";
-import { paintCalendar } from "./calendar.js";
+import { paintCalendar, calendarAt } from "./calendar.js";
 import {
   initKeyLevels, keyLevelsExtras, keyLevelsChanged, paintKeyLevels,
   keyLevelsBar, keyLevelsQuote, keyLevelsReplay,
 } from "./keylevels.js";
 import { initICT, paintICT, paintICTLabels, ictBarClosed, ictReplay } from "./ict.js";
-import { clearLabels, noteLabel } from "./labels.js";
+import { clearLabels } from "./labels.js";
 
 const LWC = window.LightweightCharts;
 
@@ -303,11 +303,9 @@ export function initChart() {
     redraw: () => state.layer?.redraw(),
   });
   initICT({
-    host: $("#go-ict"),
-    stage: $("#chart-stage"),
+    host: $("#ict-legend"),
     symbol: () => state.symbol,
     interval: () => state.interval,
-    axisWidth: () => state.chart.priceScale("right").width(),
     redraw: () => state.layer?.redraw(),
     fmt: (v) => chartPrice(v),
     openPanel: openIndicatorPanel,
@@ -507,7 +505,12 @@ function bindTimeAxisDrag(stage) {
 // follows a vertical drag by leaving auto. The wheel zooms on the right edge,
 // Ctrl/⌘ + wheel (and a trackpad pinch, which arrives as one) on the pointer,
 // Shift + wheel scrolls. These are the gestures a trader's hand already knows.
-const DEFAULT_RIGHT_OFFSET = 6;
+//
+// The empty space right of the newest bar is where the key levels and the ICT
+// objects write their names, as TradingView's level indicators do: thirty
+// bars, a sixth of a fresh view, holds the longest of them clear of the
+// candles.
+const DEFAULT_RIGHT_OFFSET = 30;
 const DEFAULT_BAR_SPACING = 8;
 // A vertical drag shorter than this is the hand's wobble on a sideways one,
 // not a request to move the price scale.
@@ -774,7 +777,7 @@ function resetView() {
   syncAutoButton();
   const ts = state.chart.timeScale();
   const n = state.candles.length;
-  if (n > VISIBLE_BARS) ts.setVisibleLogicalRange({ from: n - VISIBLE_BARS, to: n + 6 });
+  if (n > VISIBLE_BARS) ts.setVisibleLogicalRange({ from: n - VISIBLE_BARS, to: n - 1 + DEFAULT_RIGHT_OFFSET });
   else ts.fitContent();
 }
 
@@ -819,9 +822,9 @@ function placeAnchor(anchor, force = false) {
   if (!force && anchor.time < state.candles[0].time && !state.history.done) return false;
   const i = indexAtOrBefore(anchor.time);
   const half = anchor.width / 2;
-  // Never past the present: a moment near it lands with the newest bar at the
-  // right edge rather than with empty future filling half the pane.
-  const to = Math.min(i + half, n - 1 + 6);
+  // Never past the present: a moment near it lands with the newest bar where
+  // a fresh view puts it rather than with empty future filling half the pane.
+  const to = Math.min(i + half, n - 1 + DEFAULT_RIGHT_OFFSET);
   ts.setVisibleLogicalRange({ from: to - anchor.width, to });
   return true;
 }
@@ -1733,11 +1736,14 @@ function paintExtremes(ctx, env) {
 // last and from its high to its low — the way TradingView's killzone
 // indicator does — rather than a band down the whole pane. A box says where
 // the session's range sits, which is the thing a trader reads it for; a band
-// only said when it was.
+// only said when it was. Unnamed, as there: the session table's rows carry
+// the colours' names.
 function paintSessions(ctx, env) {
   if (!state.killzones || !state.candles.length) return;
   const sec = TF_SECONDS[state.interval] || 60;
-  if (sec > 3600) return; // a session spans a bar or two at 4h and up
+  // Above half an hour a session is a few bars, and the boxes cover the
+  // chart rather than mark it: the killzone indicator stops there too.
+  if (sec > 1800) return;
   const ts = state.chart.timeScale();
   const range = ts.getVisibleLogicalRange();
   if (!range) return;
@@ -1777,14 +1783,6 @@ function paintSessions(ctx, env) {
       const left = Math.max(0, x0), right = Math.min(paneW, x1);
       ctx.fillStyle = zone.color + "2e";
       ctx.fillRect(left, y0, right - left, Math.max(1, y1 - y0));
-      // The name only where the box is wide enough to carry it.
-      if (right - left > 30) {
-        ctx.font = `10px ${CHART_FONT}`;
-        ctx.textBaseline = "bottom";
-        ctx.fillStyle = zone.color + "cc";
-        ctx.fillText(zone.name, left + 3, y0 - 2);
-        noteLabel(left + 3, y0 - 14, left + 3 + ctx.measureText(zone.name).width, y0 - 2);
-      }
     }
     i = j + 1;
   }
@@ -1802,13 +1800,17 @@ function onCrosshair(param) {
   state.hovering = !!bar;
   state.ind?.setHover(bar ? param.time : null);
   renderLegend(bar);
-  if (!bar) { readout.textContent = ""; return; }
+  // A release's badge under the pointer is named here, where TradingView
+  // opens its event card: the future past the newest bar has no bar to read.
+  const release = param.point ? calendarAt(param.point.x, param.point.y) : "";
+  if (!bar) { readout.textContent = release; return; }
 
   const vol = param.seriesData.get(state.volume);
   readout.innerHTML = "";
   readout.append(
     el("span", { text: `${tzStamp(param.time)} ${tzSuffix()}` }),
     el("span", { text: vol ? `  ·  hacim ${compact(vol.value)}` : "" }),
+    el("span", { text: release ? `  ·  ${release}` : "" }),
   );
 }
 

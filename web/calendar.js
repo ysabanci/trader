@@ -1,5 +1,5 @@
 // Economic calendar: the countdown to the next release that matters, the
-// week's list, and the lines those releases leave on the chart.
+// week's list, and the badges those releases leave on the chart.
 //
 // The server downloads the calendar and sends the phone its warning
 // (internal/calendar). Everything here is the part that needs a screen: the
@@ -26,6 +26,7 @@ const state = {
   scrollToNext: false,
   tz: () => -new Date().getTimezoneOffset(),
   groups: [],       // matching timed events, one entry per moment
+  badges: [],       // where the last frame put each moment's badge
   lastTick: Date.now(),
   warned: new Set(),
   onChange: () => {},
@@ -412,7 +413,7 @@ function settings() {
     el("label", {}, ["Uyarı ", sel("leadMin", [[0, "kapalı"], [5, "5 dk önce"], [10, "10 dk önce"], [15, "15 dk önce"], [30, "30 dk önce"], [60, "1 saat önce"]], "Haberden ne kadar önce haber verilsin")]),
     el("label", {}, ["Yasak penceresi ", sel("windowMin", [[0, "yok"], [1, "±1 dk"], [2, "±2 dk"], [3, "±3 dk"], [5, "±5 dk"], [10, "±10 dk"], [15, "±15 dk"]], "Haberin öncesi ve sonrasında işlem açılmaması gereken süre (FTMO ve çoğu firma ±2 dk)")]),
     check("telegram", "Telegram", state.telegram ? "Uyarı telefona da gitsin" : "Telegram bu hesap için bağlı değil", !state.telegram),
-    check("chartLines", "Grafikte çizgi", "Haberler gün içi grafiklerde dikey çizgiyle görünsün"),
+    check("chartLines", "Grafikte işaret", "Haberler gün içi grafiklerin altında para birimi rozetiyle görünsün"),
   ]);
 }
 
@@ -439,15 +440,19 @@ function savePrefs(change) {
     });
 }
 
-/* ── chart lines ────────────────────────────────────────────────────── */
+/* ── chart badges ───────────────────────────────────────────────────── */
 
-// paintCalendar draws the matching releases on an intraday chart: a dashed
-// line at the moment and, when it is wide enough to see, the window around it.
-// view supplies the chart's time scale, its time→index mapping (which runs past
-// the last bar, so the rest of the week shows ahead of price) and bar length.
+// paintCalendar marks the matching releases on an intraday chart the way
+// TradingView marks its events: a small badge with the currency at the foot
+// of the pane, at the moment, and under it, when wide enough to see, the
+// window around it as a thin strip. The candles above stay clear; the badge
+// under the pointer names the release (calendarAt). view supplies the chart's
+// time scale, its time→index mapping (which runs past the last bar, so the
+// rest of the week shows ahead of price) and bar length.
 export function paintCalendar(ctx, env, view) {
+  state.badges = [];
   if (!state.prefs?.chartLines || !state.groups.length) return;
-  if (!view.barSeconds || view.barSeconds > 14400) return; // daily and up: every line would sit on one bar
+  if (!view.barSeconds || view.barSeconds > 14400) return; // daily and up: every badge would sit on one bar
   const ts = view.timeScale;
   const range = ts.getVisibleLogicalRange();
   if (!range) return;
@@ -457,9 +462,10 @@ export function paintCalendar(ctx, env, view) {
   const x = (sec) => logicalToX(ts, view.logicalFromTime(sec) - 0.5);
   const red = env.down || "#ef5350";
 
-  ctx.font = '10px -apple-system, BlinkMacSystemFont, "Trebuchet MS", Roboto, sans-serif';
-  ctx.textBaseline = "bottom";
-  let labelEnd = -Infinity;
+  ctx.font = '600 9px -apple-system, BlinkMacSystemFont, "Trebuchet MS", Roboto, sans-serif';
+  ctx.textBaseline = "middle";
+  ctx.textAlign = "center";
+  let badgeEnd = -Infinity;
   for (const g of state.groups) {
     const sec = g.ms / 1000;
     const lx = x(sec);
@@ -469,37 +475,42 @@ export function paintCalendar(ctx, env, view) {
     if (w) {
       const a = x(sec - w), b = x(sec + w);
       if (a !== null && b !== null && b - a >= 2) {
-        ctx.fillStyle = color + "14";
-        ctx.fillRect(Math.max(0, a), 0, Math.min(paneW, b) - Math.max(0, a), bottom);
+        ctx.fillStyle = color + "66";
+        ctx.fillRect(Math.max(0, a), bottom - 3, Math.min(paneW, b) - Math.max(0, a), 3);
       }
     }
     if (lx < 0 || lx > paneW) continue;
-    ctx.strokeStyle = color + "b0";
-    ctx.lineWidth = 1;
-    ctx.setLineDash([4, 3]);
+    // A badge that would run into the previous one is left out; the strip
+    // and the list still carry the release.
+    const text = badgeText(g);
+    const bw = Math.ceil(ctx.measureText(text).width) + 8, bh = 14;
+    const bx = Math.round(Math.max(0, Math.min(paneW - bw, lx - bw / 2)));
+    const by = bottom - 6 - bh;
+    if (bx < badgeEnd) continue;
+    ctx.fillStyle = color + "e6";
     ctx.beginPath();
-    ctx.moveTo(Math.round(lx) + 0.5, 0);
-    ctx.lineTo(Math.round(lx) + 0.5, bottom);
-    ctx.stroke();
-    ctx.setLineDash([]);
-    // A label that would run into the previous one is left out; the line and
-    // the list still carry the event.
-    const text = shortLabel(g);
-    const tw = ctx.measureText(text).width;
-    const tx = Math.min(lx + 3, paneW - tw - 4);
-    if (tx - 2 < labelEnd) continue;
-    ctx.fillStyle = env.chipBg || "#18202b";
-    ctx.fillRect(tx - 2, bottom - 15, tw + 4, 13);
-    ctx.fillStyle = color;
-    ctx.fillText(text, tx, bottom - 3);
-    labelEnd = tx + tw + 8;
+    if (ctx.roundRect) ctx.roundRect(bx, by, bw, bh, 7); else ctx.rect(bx, by, bw, bh);
+    ctx.fill();
+    ctx.fillStyle = "#ffffff";
+    ctx.fillText(text, bx + bw / 2, by + bh / 2 + 0.5);
+    state.badges.push({ x0: bx, x1: bx + bw, y0: by, y1: by + bh, g });
+    badgeEnd = bx + bw + 3;
   }
+  ctx.textAlign = "left";
 }
 
-function shortLabel(g) {
-  const e = g.events[0];
-  const t = e.title.length > 18 ? e.title.slice(0, 17) + "…" : e.title;
-  return `${e.currency} ${t}${g.events.length > 1 ? " +" + (g.events.length - 1) : ""}`;
+// badgeText is what a badge says: the currencies of the releases at that
+// moment.
+function badgeText(g) {
+  return [...new Set(g.events.map((e) => e.currency))].join(" ");
+}
+
+// calendarAt names the releases whose badge is under a point of the chart's
+// pane, for the status bar — or says nothing.
+export function calendarAt(x, y) {
+  const b = state.badges.find((r) => x >= r.x0 - 2 && x <= r.x1 + 2 && y >= r.y0 - 2 && y <= r.y1 + 2);
+  if (!b) return "";
+  return `${hm(b.g.ms)} ${b.g.events.map((e) => `${e.currency} ${e.title}`).join(" · ")}`;
 }
 
 // For tests and the console.
