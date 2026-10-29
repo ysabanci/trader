@@ -18,6 +18,17 @@ const LWC = window.LightweightCharts;
 const MARGIN = 40;            // bars left of the view that fetch the next page
 const MAX_BARS = 150_000;
 
+// candleColors dresses a cell's candles as the main chart's: the theme's
+// bodies, outlines and wicks, and its last price ("" is the bar's colour).
+function candleColors(c) {
+  return {
+    upColor: c.candleUp, downColor: c.candleDown,
+    borderUpColor: c.edgeUp, borderDownColor: c.edgeDown,
+    wickUpColor: c.edgeUp, wickDownColor: c.edgeDown,
+    priceLineColor: c.last || "",
+  };
+}
+
 export class MiniChart {
   // slot      1-based position after the main chart; keys its preferences
   // host      the grid cell to build in
@@ -84,11 +95,7 @@ export class MiniChart {
     host.append(this.root);
 
     this.chart = LWC.createChart(this.hostEl, { ...this.env.chartOptions(), autoSize: true });
-    const c = this.env.colors();
-    this.main = this.chart.addSeries(LWC.CandlestickSeries, {
-      upColor: c.up, downColor: c.down, borderUpColor: c.up, borderDownColor: c.down,
-      wickUpColor: c.up, wickDownColor: c.down, priceLineVisible: true,
-    });
+    this.main = this.chart.addSeries(LWC.CandlestickSeries, { ...candleColors(this.env.colors()), priceLineVisible: true, priceLineStyle: 1 });
     this.layer = new DrawingLayer({ canvas: this.canvas, stage: this.stage, chart: this.chart, series: this.main, interactive: false });
     this.ind = new IndicatorSet({
       chart: this.chart, stage: this.stage, legend: this.indLegend,
@@ -351,8 +358,7 @@ export class MiniChart {
 
   refreshTheme() {
     this.chart.applyOptions(this.env.chartOptions());
-    const c = this.env.colors();
-    this.main.applyOptions({ upColor: c.up, downColor: c.down, borderUpColor: c.up, borderDownColor: c.down, wickUpColor: c.up, wickDownColor: c.down });
+    this.main.applyOptions(candleColors(this.env.colors()));
     this.ind.remount();
     this.layer.redraw();
   }
