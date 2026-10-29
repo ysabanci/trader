@@ -98,7 +98,7 @@ let r = foldBar(d, 1792803100, 1792803100, 82100, 82100);
 check("canlı fiyat günün ve haftanın yükseğini taşır", [d.frames[0].current.high, d.frames[1].current.high, r.changed], [82100, 84898, true]);
 check("bitmiş Londra'nın yükseği zaten alınmıştı, NY AM'ninki şimdi alındı", [d.sessions[1].last.highHit, d.sessions[2].last.highHit], [true, true]);
 check("süren Asya seansı genişler", d.sessions[0].last.high, 82100);
-const pd = tableRows(d, prefs, String, () => "#000000").find((x) => x.key === "day");
+const pd = tableRows(d, prefs, String).find((x) => x.key === "day");
 check("PDH aşılınca PD yüksek hücresi yanar", pd.high.on, true);
 
 d = reading();
@@ -116,9 +116,8 @@ check("içerideki bar değişiklik yapmaz", [r.changed, r.stale], [false, false]
 
 /* ── the table ───────────────────────────────────────────────────────── */
 
-const color = (t) => ({ "--kl-day": "#22b8cf", "--kl-week": "#f5b82e", "--kl-month": "#b18cff" })[t];
-const rows = tableRows(reading(), prefs, (v) => v.toFixed(2), color);
-check("satırlar: dört killzone (öğle kapalı), PD, PW, PM", rows.map((x) => x.label), ["Asya", "Londra", "NY AM", "NY PM", "PD", "PW", "PM"]);
+const rows = tableRows(reading(), prefs, (v) => v.toFixed(2));
+check("satırlar TradingView'deki adlarıyla: dört killzone (öğle kapalı), PD, PW, PM", rows.map((x) => x.label), ["ASIA", "LNDN", "NYAM", "NYPM", "PD", "PW", "PM"]);
 const ldn = rows.find((x) => x.key === "Londra");
 check("Londra: son seansın aralığı ve oranlar", [ldn.range.text, ldn.high.text, ldn.low.text], ["432.45", "65%", "85%"]);
 check("Londra: iki taraf da alındı, aralık ortalamanın altında", [ldn.high.on, ldn.low.on, ldn.range.on], [true, true, false]);
@@ -130,9 +129,10 @@ const pw = rows.find((x) => x.key === "week");
 check("PW: bu haftanın aralığı, PWH aşıldı, PWL aşılmadı", [pw.range.text, pw.high.on, pw.low.on, pw.high.text], ["4385.00", true, false, "45%"]);
 const pmRow = rows.find((x) => x.key === "month");
 check("kısmi önceki ay: bayrak yakılmaz", [pmRow.high.on, pmRow.low.on], [false, false]);
-check("PD satırı gün rengini taşır", rows.find((x) => x.key === "day").color, "#22b8cf");
+check("PD, PW, PM satırları TFO tablosunun renklerini taşır", ["day", "week", "month"].map((k) => rows.find((x) => x.key === k).color), ["#2962ff", "#089981", "#f23645"]);
+check("ipucu seansın Türkçe adını kullanır", ldn.title.startsWith("Londra · 02:00–05:00 NY"), true);
 check("ipucu Türkçe ve sayısız ek yok", ldn.high.title.startsWith("Son 20 seansta 13 kez seansın yükseği seans bittikten sonra"), true);
-check("geçmişi olmayan oran tire", tableRows(reading(), readPrefs({ rows: { "NY öğle": true } }), String, color).find((x) => x.key === "NY öğle").high.text, "–");
+check("geçmişi olmayan oran tire", tableRows(reading(), readPrefs({ rows: { "NY öğle": true } }), String).find((x) => x.key === "NY öğle").high.text, "–");
 
 if (failures) {
   console.log(`\n${failures} kontrol başarısız`);

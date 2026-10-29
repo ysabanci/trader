@@ -40,17 +40,19 @@
   --series-7: #8bc34a;
   --series-8: #787b86;
 
-  /* Key levels, one hue per period (web/keylevels.js). Validated as a set on
-     both chart surfaces: day, week, month and quarter stay apart for every
-     eye, and each line carries its name, so colour is never the only cue.
-     Brighter than a fill would be: these are hairlines and 11px text. */
-  --kl-day:     #22b8cf;
-  --kl-week:    #f5b82e;
-  --kl-month:   #b18cff;
-  --kl-quarter: #f06292;
+  /* Key levels, one hue per period (web/keylevels.js): SpacemanBTC's Key
+     Levels colours as the trader's TradingView draws them — the day light
+     blue, the week pale yellow, the month green, the quarter red. Each line
+     carries its name, so colour is never the only cue. */
+  --kl-day:     #08bcd4;
+  --kl-week:    #fffcbc;
+  --kl-month:   #08d48c;
+  --kl-quarter: #ff5252;
   --kl-year:    #b2b5be;
-  /* The Asian range's lines take its killzone box's blue. */
-  --kl-asia:    #2962ff;
+  /* The Asian range's lines take its killzone box's colour. */
+  --kl-asia:    #8f9bb4;
+  /* The session table's grid. */
+  --kl-line:    #5d606b;
 
   /* ChartGo's ICT layer (web/ict.js). Gaps and breaks wear the candles' own
      up/down; liquidity is quiet furniture, a sweep the one loud mark — a
@@ -99,14 +101,15 @@
   --chart-crosshair: #9598a1;
   --chart-label:     #131722;
 
-  /* Darker steps of the same hues: TradingView's pale yellow weekly line is
-     all but invisible on white. */
-  --kl-day:     #0089a8;
-  --kl-week:    #b7790f;
-  --kl-month:   #7b4fd6;
-  --kl-quarter: #d6336c;
+  /* TradingView's own on white, but for the week: its pale yellow is all but
+     invisible there, so the week takes a yellow that can be read. */
+  --kl-day:     #08bcd4;
+  --kl-week:    #d4a800;
+  --kl-month:   #08d48c;
+  --kl-quarter: #ff5252;
   --kl-year:    #5d606b;
-  --kl-asia:    #2962ff;
+  --kl-asia:    #6b7a96;
+  --kl-line:    #131722;
 
   --ict-liq:    #5a6a85;
   --ict-sweep:  #d84315;
@@ -764,8 +767,12 @@ input::placeholder, textarea::placeholder { color: var(--text-muted); }
 .chart-legend .row { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
 .chart-legend b { color: var(--text); font-weight: 600; }
 .chart-legend .lg-sep, .chart-legend .lg-venue { color: var(--text-muted); }
+/* TradingView's title: the instrument, its timeframe and its venue, a size
+   up from the figures and in the text's own colour. */
+.chart-legend .lg-title { display: inline-flex; align-items: baseline; gap: 6px; margin-right: 6px; font-size: 15px; color: var(--text); }
+.chart-legend .lg-title b { font-weight: 500; }
+.chart-legend .lg-title .lg-venue { color: var(--text); }
 .chart-legend .lg-v { display: inline-flex; gap: 1px; }
-.chart-legend .lg-v:first-of-type { margin-left: 6px; }
 .chart-legend .lg-v i { font-style: normal; color: var(--text-muted); }
 .chart-legend .pos { color: var(--up); }
 .chart-legend .neg { color: var(--down); }
@@ -832,16 +839,15 @@ input::placeholder, textarea::placeholder { color: var(--text-muted); }
 .ind-set-foot { display: flex; gap: 6px; padding: 8px; border-top: 1px solid var(--border); }
 .ind-set-foot .spacer { flex: 1; }
 .ind-set-foot .danger:hover { color: var(--down); }
-/* The session table (web/keylevels.js): TradingView's statistics table at
-   its small size, in the chart's corner beside the price axis. Hairline grid,
-   the row's colour on its name, and the same colour on a cell when it has
-   happened this time. */
+/* The session table (web/keylevels.js): the TFO table as the trader's
+   TradingView draws it at its small size, in the chart's corner beside the
+   price axis. A dark grid, the row's colour at 40% on its name, and the same
+   colour on a cell when it has happened this time. */
 .kl-table {
   position: absolute; top: 8px; right: 64px; z-index: 4;
   font: 10px/1.45 var(--sans); font-variant-numeric: tabular-nums; color: var(--text);
   background: color-mix(in srgb, var(--chart-bg) 94%, transparent);
-  border: 1px solid var(--chart-border); border-radius: 4px; overflow: hidden;
-  box-shadow: 0 1px 3px #0000001a;
+  border: 1px solid var(--kl-line); border-radius: 2px; overflow: hidden;
 }
 .kl-table[hidden] { display: none; }
 .kl-table.replay { border-style: dashed; }
@@ -849,17 +855,17 @@ input::placeholder, textarea::placeholder { color: var(--text-muted); }
    one is a compact grid, so those are undone here. */
 .kl-table table { border-collapse: collapse; margin: -1px; width: auto; font-size: inherit; }
 .kl-table th, .kl-table td {
-  border: 1px solid var(--chart-border); padding: 0 4px; white-space: nowrap;
+  border: 1px solid var(--kl-line); padding: 0 4px; white-space: nowrap;
   font-family: var(--sans); font-size: inherit;
 }
 .kl-table th { position: static; text-transform: none; letter-spacing: normal; z-index: auto; background: none; }
-.kl-table thead th { font-weight: 500; font-size: 9.5px; color: var(--text-muted); text-align: center; padding: 1px 4px; }
+.kl-table thead th { font-weight: 500; font-size: 9.5px; color: var(--text); text-align: center; padding: 1px 4px; }
 .kl-table tbody th {
-  text-align: left; font-weight: 600; color: var(--text);
-  background: color-mix(in srgb, var(--c) 24%, transparent);
+  text-align: center; font-weight: 500; color: var(--text);
+  background: color-mix(in srgb, var(--c) 40%, transparent);
 }
-.kl-table td { text-align: right; min-width: 30px; color: var(--text-2); cursor: default; border-bottom: 1px solid var(--chart-border); }
-.kl-table td.on { background: color-mix(in srgb, var(--c) 28%, transparent); color: var(--text); }
+.kl-table td { text-align: center; min-width: 30px; color: var(--text); cursor: default; }
+.kl-table td.on { background: color-mix(in srgb, var(--c) 40%, transparent); }
 .kl-table .kl-corner { min-width: 0; }
 .kl-dot {
   display: inline-block; width: 5px; height: 5px; border-radius: 50%; margin: 0 5px 1px 0;
@@ -1646,3 +1652,14 @@ td { font-family: var(--mono); font-variant-numeric: tabular-nums; }
 }
 .realtime-btn:hover { color: var(--accent); border-color: var(--accent); }
 .realtime-btn svg { width: 16px; height: 16px; }
+/* The chart settings gear, in the corner the price and time axes make
+   (chart.js placeSettingsButton sizes it to the corner). */
+.axis-corner-btn {
+  position: absolute; right: 0; bottom: 0; z-index: 5; display: flex; align-items: center; justify-content: center;
+  background: none; border: 0; padding: 0; cursor: pointer; color: var(--chart-text); opacity: .55;
+}
+.axis-corner-btn:hover, .axis-corner-btn:focus-visible { opacity: 1; }
+.axis-corner-btn svg { width: 15px; height: 15px; }
+.chart-settings { width: 270px; }
+.cs-list { display: flex; flex-direction: column; gap: 2px; padding: 6px 12px 10px; }
+.cs-row { display: flex; align-items: center; gap: 8px; padding: 4px 0; cursor: pointer; }

@@ -19,14 +19,15 @@ import { noteLabel, noteCover, nameColumn } from "./labels.js";
 
 /* ── catalogue ──────────────────────────────────────────────────────── */
 
-// The periods, each with the colour its lines and its table row wear. Four
-// hues that stay apart for every eye in both themes (validated as a set);
-// the year, rarely switched on, takes the neutral ink rather than a fifth hue
-// that would sit too close to one of them.
+// The periods, each with the colour its lines wear — the families
+// SpacemanBTC's Key Levels draws them in on TradingView: the day light blue,
+// the week yellow, the month green, the quarter red — and the colour its
+// table row wears, which is the TFO table's own (blue, teal, red). The year,
+// rarely switched on, takes the neutral ink.
 export const FRAMES = {
-  day: { token: "--kl-day", name: "Günlük", row: "PD", rowTitle: "Gün" },
-  week: { token: "--kl-week", name: "Haftalık", row: "PW", rowTitle: "Hafta" },
-  month: { token: "--kl-month", name: "Aylık", row: "PM", rowTitle: "Ay" },
+  day: { token: "--kl-day", name: "Günlük", row: "PD", rowTitle: "Gün", rowColor: "#2962ff" },
+  week: { token: "--kl-week", name: "Haftalık", row: "PW", rowTitle: "Hafta", rowColor: "#089981" },
+  month: { token: "--kl-month", name: "Aylık", row: "PM", rowTitle: "Ay", rowColor: "#f23645" },
   quarter: { token: "--kl-quarter", name: "Çeyrek" },
   year: { token: "--kl-year", name: "Yıllık" },
   // The Asian range wears its killzone's colour, as its box does.
@@ -74,7 +75,7 @@ export const SWITCHES = [
 // The table's rows: four killzones by default, as on the trader's
 // TradingView, then the day, week and month.
 const ROWS = [
-  ...KILLZONES.map((z) => ({ key: z.name, label: z.name, color: z.color, session: true })),
+  ...KILLZONES.map((z) => ({ key: z.name, name: z.name, label: z.short, color: z.color, session: true })),
   { key: "day", frame: "day" },
   { key: "week", frame: "week" },
   { key: "month", frame: "month" },
@@ -247,7 +248,7 @@ const NY = (min) => `${String(Math.floor(min / 60)).padStart(2, "0")}:${String(m
 // each with the range, the two hit rates, and which cells to light — the
 // latest session's (or the current period's) high or low has been taken, or
 // its range has reached the average. color resolves a theme token.
-export function tableRows(data, prefs, fmt = (v) => String(v), color = css) {
+export function tableRows(data, prefs, fmt = (v) => String(v)) {
   const rows = [];
   if (!data) return rows;
   for (const def of ROWS) {
@@ -259,7 +260,7 @@ export function tableRows(data, prefs, fmt = (v) => String(v), color = css) {
     } else {
       const fr = frameOf(data, def.frame);
       if (!fr) continue;
-      rows.push(frameRow(def, fr, fmt, color(FRAMES[def.frame].token)));
+      rows.push(frameRow(def, fr, fmt, FRAMES[def.frame].rowColor));
     }
   }
   return rows;
@@ -275,16 +276,16 @@ function sessionRow(def, s, fmt) {
   const window = `${NY(s.from)}–${NY(s.to)} NY`;
   const avg = st.n ? `Son ${st.n} seans: ortalama ${fmt(st.avgRange)} · medyan ${fmt(st.medianRange)}` : "Henüz yeterli geçmiş yok.";
   const rate = (hits, side) => (st.hitN
-    ? `Son ${st.hitN} seansta ${hits} kez seansın ${side} seans bittikten sonra, bir sonraki ${def.label} başlamadan alındı (%${pctOf(hits, st.hitN)}).`
+    ? `Son ${st.hitN} seansta ${hits} kez seansın ${side} seans bittikten sonra, bir sonraki ${def.name} başlamadan alındı (%${pctOf(hits, st.hitN)}).`
     : "Henüz yeterli geçmiş yok.");
   const now = (hit, side, price) => (!r ? "" : r.active
     ? `\nSeans sürüyor (${side} şimdilik ${fmt(price)}); alınıp alınmadığı seans bitince sayılır.`
     : `\nBu seansın ${side} ${fmt(price)}: ${hit ? "alındı ✓" : "henüz alınmadı"}.`);
   return {
     key: def.key, label: def.label, color: def.color, active: !!r?.active,
-    title: `${def.label} · ${window}${r?.active ? " · şu an sürüyor" : ""}`,
+    title: `${def.name} · ${window}${r?.active ? " · şu an sürüyor" : ""}`,
     range: { text: range === null ? "–" : fmt(range), on: !!over,
-      title: `${r?.active ? "Süren" : "Son"} ${def.label} seansının aralığı: ${range === null ? "–" : fmt(range)}\n${avg}${over ? "\nBu seans ortalamanın üstünde." : ""}` },
+      title: `${r?.active ? "Süren" : "Son"} ${def.name} seansının aralığı: ${range === null ? "–" : fmt(range)}\n${avg}${over ? "\nBu seans ortalamanın üstünde." : ""}` },
     high: { text: pctText(st.highHits, st.hitN), on: !!(r && !r.active && r.highHit),
       title: rate(st.highHits, "yükseği") + now(r?.highHit, "yükseği", r?.high) },
     low: { text: pctText(st.lowHits, st.hitN), on: !!(r && !r.active && r.lowHit),
@@ -402,6 +403,13 @@ export function initKeyLevels(env) {
 }
 
 // keyLevelsChanged is told when the indicators were hidden or shown.
+// sessionShown says whether a killzone is on. As in the TFO indicator, one
+// switch shows its box on the chart and its row in the table: NY lunch, off
+// in both by default, is off on the trader's TradingView too.
+export function sessionShown(name) {
+  return S.prefs.rows[name] !== false;
+}
+
 export function keyLevelsChanged() {
   if (wanted() && !S.data && !S.loading) load();
   renderTable();
@@ -646,9 +654,9 @@ function renderTable() {
         type: "button", class: "kl-fold", text: "✕", title: "Tabloyu katla", "aria-label": "Tabloyu katla",
         onclick: () => { S.unfolded = false; renderTable(); },
       })] : []),
-      el("th", { text: "Aralık", title: "Seans satırlarında son seansın, PD/PW/PM satırlarında bugünün, bu haftanın, bu ayın aralığı" }),
-      el("th", { text: "Yüksek", title: "Yükseğin sonradan alınma oranı" }),
-      el("th", { text: "Düşük", title: "Düşüğün sonradan alınma oranı" }),
+      el("th", { text: "Range", title: "Aralık: seans satırlarında son seansın, PD/PW/PM satırlarında bugünün, bu haftanın, bu ayın aralığı" }),
+      el("th", { text: "High", title: "Yükseğin sonradan alınma oranı" }),
+      el("th", { text: "Low", title: "Düşüğün sonradan alınma oranı" }),
     ])]),
     el("tbody", {}, rows.map((r) => el("tr", { "data-row": r.key, class: r.active ? "live" : "" }, [
       el("th", { title: r.title, style: `--c:${r.color}` }, [r.active ? el("i", { class: "kl-dot" }) : null, r.label]),
@@ -752,10 +760,10 @@ function openLevelSettings(anchor, openPanel, closePanel) {
 function openTableSettings(anchor, openPanel, closePanel) {
   closePanel();
   const rows = el("div", { class: "kl-opts kl-rows" }, ROWS.map((r) => check(
-    r.session ? r.label : `${FRAMES[r.frame].row} · ${FRAMES[r.frame].rowTitle}`,
+    r.session ? `${r.label} · ${r.name}` : `${FRAMES[r.frame].row} · ${FRAMES[r.frame].rowTitle}`,
     S.prefs.rows[r.key],
-    (on) => { S.prefs.rows[r.key] = on; changed(false); },
-    r.session ? r.color : css(FRAMES[r.frame].token),
+    (on) => { S.prefs.rows[r.key] = on; changed(!!r.session); },
+    r.session ? r.color : FRAMES[r.frame].rowColor,
   )));
   const body = el("div", {}, [
     el("div", { class: "style-grid" }, [
