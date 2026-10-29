@@ -226,6 +226,13 @@ const themeListeners = new Set();
 export const onTheme = (fn) => themeListeners.add(fn);
 
 export function initTheme() {
+  // The trader's TradingView look — a black frame around a white chart — is
+  // where the panel starts, and it replaces an earlier choice once; the
+  // button still goes round all three.
+  if (!localStorage.getItem("theme.tv")) {
+    localStorage.setItem("terminal-theme", "mixed");
+    localStorage.setItem("theme.tv", "1");
+  }
   const saved = localStorage.getItem("terminal-theme");
   if (saved) document.documentElement.dataset.theme = saved;
   // Three looks, in turn: dark, light, and TradingView's dark frame around a

@@ -255,10 +255,19 @@ function tzSuffix() {
 }
 
 function seriesColors() {
+  const last = css("--last-price");
   return {
     up: css("--up"),
     down: css("--down"),
     accent: css("--accent"),
+    // The candles' own (style.css): on a white chart softer bodies with black
+    // outlines and wicks, as on the trader's TradingView.
+    candleUp: css("--candle-up"),
+    candleDown: css("--candle-down"),
+    edgeUp: css("--candle-edge-up"),
+    edgeDown: css("--candle-edge-down"),
+    // The last price's line, label and countdown; null is the bar's colour.
+    last: last && last !== "none" ? last : null,
   };
 }
 
@@ -454,7 +463,8 @@ export function initChart() {
 function buildMainSeries() {
   if (state.main) state.chart.removeSeries(state.main);
   const c = seriesColors();
-  const common = { priceLineWidth: 1, priceLineStyle: 2 };
+  // TradingView's last price line is dotted.
+  const common = { priceLineWidth: 1, priceLineStyle: 1, ...(c.last ? { priceLineColor: c.last } : {}) };
   switch (state.type) {
     case "line":
       state.main = state.chart.addSeries(LWC.LineSeries, { ...common, color: c.accent, lineWidth: 2 });
@@ -472,18 +482,20 @@ function buildMainSeries() {
       });
       break;
     case "bars":
-      state.main = state.chart.addSeries(LWC.BarSeries, { ...common, upColor: c.up, downColor: c.down, thinBars: false });
+      state.main = state.chart.addSeries(LWC.BarSeries, { ...common, upColor: c.candleUp, downColor: c.candleDown, thinBars: false });
       break;
     case "hollow":
+      // A hollow candle is its outline, so the outline keeps the body's colour.
       state.main = state.chart.addSeries(LWC.CandlestickSeries, {
-        ...common, upColor: "transparent", downColor: c.down,
-        borderUpColor: c.up, borderDownColor: c.down, wickUpColor: c.up, wickDownColor: c.down,
+        ...common, upColor: "transparent", downColor: c.candleDown,
+        borderUpColor: c.candleUp, borderDownColor: c.candleDown, wickUpColor: c.candleUp, wickDownColor: c.candleDown,
       });
       break;
     default:
       state.main = state.chart.addSeries(LWC.CandlestickSeries, {
-        ...common, upColor: c.up, downColor: c.down, borderVisible: false,
-        wickUpColor: c.up, wickDownColor: c.down,
+        ...common, upColor: c.candleUp, downColor: c.candleDown,
+        borderVisible: true, borderUpColor: c.edgeUp, borderDownColor: c.edgeDown,
+        wickUpColor: c.edgeUp, wickDownColor: c.edgeDown,
       });
   }
   if (state.layer) state.layer.series = state.main;
@@ -1943,7 +1955,9 @@ function paintCountdown(ctx) {
   const axisW = state.chart.priceScale("right").width();
   const paneW = state.chart.timeScale().width();
   if (y === null || !axisW) return;
-  ctx.fillStyle = bar.close >= bar.open ? css("--up") : css("--down");
+  // Under the last price's label and in its colour, so the two read as one.
+  const c = seriesColors();
+  ctx.fillStyle = c.last || (bar.close >= bar.open ? c.candleUp : c.candleDown);
   ctx.fillRect(paneW, Math.round(y) + 10, axisW, 15);
   ctx.fillStyle = "#ffffff";
   ctx.font = `11px ${CHART_FONT}`;

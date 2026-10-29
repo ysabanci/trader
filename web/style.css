@@ -31,6 +31,15 @@
   --chart-crosshair: #9598a1;
   --chart-label:     #363a45;
 
+  /* The candles and the last price. On a dark chart a candle wears up or
+     down whole and the last price its bar's colour ("none"); on a white one
+     they take the trader's TradingView colours (below). */
+  --candle-up:        var(--up);
+  --candle-down:      var(--down);
+  --candle-edge-up:   var(--up);
+  --candle-edge-down: var(--down);
+  --last-price:       none;
+
   --series-1: #2962ff;
   --series-2: #ff9800;
   --series-3: #089981;
@@ -101,6 +110,15 @@
   --chart-crosshair: #9598a1;
   --chart-label:     #131722;
 
+  /* The trader's TradingView on white, measured off a screenshot of it:
+     softer bodies, black outlines and wicks, and a black last price — its
+     dotted line, its label and the bar countdown under it. */
+  --candle-up:        #55a183;
+  --candle-down:      #fb5459;
+  --candle-edge-up:   #000000;
+  --candle-edge-down: #000000;
+  --last-price:       #000000;
+
   /* TradingView's own on white, but for the week: its pale yellow is all but
      invisible there, so the week takes a yellow that can be read. */
   --kl-day:     #08bcd4;
@@ -116,16 +134,17 @@
   --ict-eq:     #4b5563;
 }
 
-/* Mixed: a white chart in a dark frame. The page is the light theme — the
-   chart canvas reads its colours from the root — and the frame around it
-   takes the dark tokens back. */
+/* Mixed: a white chart in a dark frame, the trader's TradingView. The page is
+   the light theme — the chart canvas reads its colours from the root — and
+   the frame around it takes dark tokens back: TradingView's black, with its
+   #2b2b2b for what is picked or pressed. */
 :root[data-theme="mixed"] :is(.topbar, .chart-toolbar, .draw-rail, .chart-status, .watch) {
   color-scheme: dark;
-  --surface-1:   #131722;
-  --surface-2:   #1e222d;
-  --surface-3:   #2a2e39;
-  --border:      #2a2e39;
-  --border-2:    #434651;
+  --surface-1:   #000000;
+  --surface-2:   #2b2b2b;
+  --surface-3:   #363636;
+  --border:      #2b2b2b;
+  --border-2:    #434343;
   --text:        #d1d4dc;
   --text-2:      #b2b5be;
   --text-muted:  #787b86;
@@ -134,7 +153,7 @@
   color: var(--text);
   background: var(--surface-1);
 }
-:root[data-theme="mixed"] main { background: #0c0e14; }
+:root[data-theme="mixed"] main { background: #000000; }
 
 * { box-sizing: border-box; }
 

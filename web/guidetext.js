@@ -65,7 +65,7 @@ export const SECTIONS = [
           { ui: "● USD CPI 2s 14dk", t: "Haber geri sayımı", d: "Seçtiğin para birimlerinin bir sonraki önemli haberine kalan süre. Uyarı süresine girince sarıya, haberin öncesi ve sonrasındaki **yasak penceresinde** kırmızıya döner ve işlem açabileceğin ana kadar geri sayar. Tıklayınca haftanın takvimi açılır; ayrıntılar **Ekonomik takvim** bölümünde." },
           { ui: "● canlı", t: "Bağlantı durumu", d: "**canlı** yazıyorsa fiyatlar akıyor demektir. **bağlanıyor…** ya da **yeniden bağlanıyor…** yazıyorsa bağlantı kuruluyordur; site kendiliğinden yeniden dener, sayfayı yenilemen gerekmez." },
           { ui: "12:00:00 UTC", t: "Saat", d: "Şu anki UTC saati. Grafikteki saatler araç çubuğundaki saat dilimine göre yazılır; bu saat ise hep UTC'dir." },
-          { ui: "svg:theme", t: "Tema", d: "Sırayla **koyu**, **açık** ve **koyu çerçeve + beyaz grafik** (TradingView'deki karışık görünüm). Seçimin bu tarayıcıda hatırlanır." },
+          { ui: "svg:theme", t: "Tema", d: "Sırayla **koyu**, **açık** ve **siyah çerçeve + beyaz grafik**. Başlangıçta sonuncusu açıktır: senin TradingView'inin renkleri, ekran görüntüsünden ölçüldü — siyah çerçeve, beyaz grafik, yumuşak yeşil (#55A183) ve kırmızı (#FB5459) gövdeli mumlar, siyah kenar ve fitil, siyah noktalı son fiyat çizgisi ve etiketi. Koyu temada mumlar tek renk, son fiyat barın renginde kalır. Seçimin bu tarayıcıda hatırlanır." },
           { ui: "?", t: "Kılavuz", d: "Bu sayfayı açar. Kısayolu **?**." },
           { ui: "svg:user", t: "Hesap menüsü", d: "E-posta adresin, **Profil**, **Çıkış yap** (yalnız bu cihazdan) ve **Tüm cihazlardan çık**. Yöneticiysen **Kayıt istekleri** de buradadır; bekleyen başvuru sayısı yanında yazar." },
         ],
