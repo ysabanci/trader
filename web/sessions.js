@@ -6,16 +6,18 @@
 // Sessions() so a box on the chart and a trade's session tag cannot disagree.
 // Minutes, not hours: New York's morning killzone opens at 09:30.
 //
-// to < from means the window crosses New York midnight.
+// to < from means the window crosses New York midnight. The colours and the
+// short names are the ones that indicator shows on the trader's TradingView,
+// measured off a screenshot of it.
 //
 //   deno run --allow-read web/tests/sessions_test.js
 
 export const KILLZONES = [
-  { name: "Asya", from: 20 * 60, to: 0, color: "#2962ff" },
-  { name: "Londra", from: 2 * 60, to: 5 * 60, color: "#f23645" },
-  { name: "NY AM", from: 9 * 60 + 30, to: 11 * 60, color: "#089981" },
-  { name: "NY öğle", from: 12 * 60, to: 13 * 60, color: "#f9a825" },
-  { name: "NY PM", from: 13 * 60 + 30, to: 16 * 60, color: "#9c27b0" },
+  { name: "Asya", short: "ASIA", from: 20 * 60, to: 0, color: "#6b7a96" },
+  { name: "Londra", short: "LNDN", from: 2 * 60, to: 5 * 60, color: "#f23645" },
+  { name: "NY AM", short: "NYAM", from: 9 * 60 + 30, to: 11 * 60, color: "#089981" },
+  { name: "NY öğle", short: "NYL", from: 12 * 60, to: 13 * 60, color: "#f9a825" },
+  { name: "NY PM", short: "NYPM", from: 13 * 60 + 30, to: 16 * 60, color: "#e040fb" },
 ];
 
 // US daylight saving, as in force since 2007: from the second Sunday of March

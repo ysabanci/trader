@@ -26,7 +26,7 @@ const state = {
   scrollToNext: false,
   tz: () => -new Date().getTimezoneOffset(),
   groups: [],       // matching timed events, one entry per moment
-  badges: [],       // where the last frame put each moment's badge
+  badges: [],       // where the last frame put each moment's mark
   lastTick: Date.now(),
   warned: new Set(),
   onChange: () => {},
@@ -443,16 +443,17 @@ function savePrefs(change) {
 /* ── chart badges ───────────────────────────────────────────────────── */
 
 // paintCalendar marks the matching releases on an intraday chart the way
-// TradingView marks its events: a small badge with the currency at the foot
-// of the pane, at the moment, and under it, when wide enough to see, the
-// window around it as a thin strip. The candles above stay clear; the badge
-// under the pointer names the release (calendarAt). view supplies the chart's
-// time scale, its time→index mapping (which runs past the last bar, so the
-// rest of the week shows ahead of price) and bar length.
+// TradingView marks its events: the country's flag in a circle at the foot
+// of the pane, at the moment, ringed in the release's colour, one per
+// currency and overlapping; under them, when wide enough to see, the window
+// around it as a thin strip. The candles above stay clear; the flags under
+// the pointer name the release (calendarAt). view supplies the chart's time
+// scale, its time→index mapping (which runs past the last bar, so the rest of
+// the week shows ahead of price) and bar length.
 export function paintCalendar(ctx, env, view) {
   state.badges = [];
   if (!state.prefs?.chartLines || !state.groups.length) return;
-  if (!view.barSeconds || view.barSeconds > 14400) return; // daily and up: every badge would sit on one bar
+  if (!view.barSeconds || view.barSeconds > 14400) return; // daily and up: every flag would sit on one bar
   const ts = view.timeScale;
   const range = ts.getVisibleLogicalRange();
   if (!range) return;
@@ -461,11 +462,9 @@ export function paintCalendar(ctx, env, view) {
   const w = windowMs() / 1000;
   const x = (sec) => logicalToX(ts, view.logicalFromTime(sec) - 0.5);
   const red = env.down || "#ef5350";
+  const flags = flagsDrawn(ctx);
 
-  ctx.font = '600 9px -apple-system, BlinkMacSystemFont, "Trebuchet MS", Roboto, sans-serif';
-  ctx.textBaseline = "middle";
-  ctx.textAlign = "center";
-  let badgeEnd = -Infinity;
+  let end = -Infinity;
   for (const g of state.groups) {
     const sec = g.ms / 1000;
     const lx = x(sec);
@@ -480,32 +479,96 @@ export function paintCalendar(ctx, env, view) {
       }
     }
     if (lx < 0 || lx > paneW) continue;
-    // A badge that would run into the previous one is left out; the strip
+    // Marks that would run into the previous ones are left out; the strip
     // and the list still carry the release.
-    const text = badgeText(g);
-    const bw = Math.ceil(ctx.measureText(text).width) + 8, bh = 14;
-    const bx = Math.round(Math.max(0, Math.min(paneW - bw, lx - bw / 2)));
-    const by = bottom - 6 - bh;
-    if (bx < badgeEnd) continue;
-    ctx.fillStyle = color + "e6";
-    ctx.beginPath();
-    if (ctx.roundRect) ctx.roundRect(bx, by, bw, bh, 7); else ctx.rect(bx, by, bw, bh);
-    ctx.fill();
-    ctx.fillStyle = "#ffffff";
-    ctx.fillText(text, bx + bw / 2, by + bh / 2 + 0.5);
-    state.badges.push({ x0: bx, x1: bx + bw, y0: by, y1: by + bh, g });
-    badgeEnd = bx + bw + 3;
+    const box = flags ? flagMarks(ctx, g, lx, bottom, paneW, color, end) : badge(ctx, g, lx, bottom, paneW, color, end);
+    if (!box) continue;
+    state.badges.push({ ...box, g });
+    end = box.x1 + 3;
   }
   ctx.textAlign = "left";
 }
 
-// badgeText is what a badge says: the currencies of the releases at that
-// moment.
-function badgeText(g) {
-  return [...new Set(g.events.map((e) => e.currency))].join(" ");
+// The currencies' countries, for their flags; a release for every currency
+// takes the globe.
+const FLAG = {
+  USD: "🇺🇸", EUR: "🇪🇺", GBP: "🇬🇧", JPY: "🇯🇵", CAD: "🇨🇦", AUD: "🇦🇺", NZD: "🇳🇿", CHF: "🇨🇭",
+  CNY: "🇨🇳", TRY: "🇹🇷", ALL: "🌐",
+};
+const R = 8; // a flag's radius
+
+// flagsDrawn says whether this system draws a flag as one picture: Windows
+// writes the two letters instead, and a circle of letters reads as nothing —
+// there the badge with the currency's code is drawn.
+let flagSupport = null;
+function flagsDrawn(ctx) {
+  if (flagSupport === null) {
+    ctx.font = `20px ${EMOJI}`;
+    flagSupport = ctx.measureText("🇺🇸").width < 1.5 * ctx.measureText("🇺").width;
+  }
+  return flagSupport;
+}
+const EMOJI = '"Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif';
+
+function flagMarks(ctx, g, lx, bottom, paneW, color, end) {
+  const cur = [...new Set(g.events.map((e) => e.currency))];
+  const step = R + 3; // overlapping, as TradingView stacks them
+  const width = 2 * R + step * (cur.length - 1);
+  const x0 = Math.round(Math.max(0, Math.min(paneW - width, lx - width / 2)));
+  if (x0 < end) return null;
+  const cy = bottom - 8 - R;
+  cur.forEach((c, i) => {
+    const cx = x0 + R + i * step;
+    ctx.save();
+    ctx.beginPath();
+    ctx.arc(cx, cy, R, 0, Math.PI * 2);
+    ctx.fillStyle = "#ffffff";
+    ctx.fill();
+    ctx.clip();
+    if (FLAG[c]) {
+      // The flag drawn larger than the circle, so the circle is all flag.
+      ctx.font = `${Math.round(R * 2.6)}px ${EMOJI}`;
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText(FLAG[c], cx, cy + 1);
+    } else {
+      ctx.font = '600 7px -apple-system, BlinkMacSystemFont, "Trebuchet MS", Roboto, sans-serif';
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillStyle = "#131722";
+      ctx.fillText(c, cx, cy + 0.5);
+    }
+    ctx.restore();
+    ctx.beginPath();
+    ctx.arc(cx, cy, R, 0, Math.PI * 2);
+    ctx.strokeStyle = color;
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
+  });
+  return { x0, x1: x0 + width, y0: cy - R, y1: cy + R };
 }
 
-// calendarAt names the releases whose badge is under a point of the chart's
+// badge is the mark where flags are not drawn: the currencies' codes on the
+// release's colour.
+function badge(ctx, g, lx, bottom, paneW, color, end) {
+  ctx.font = '600 9px -apple-system, BlinkMacSystemFont, "Trebuchet MS", Roboto, sans-serif';
+  ctx.textBaseline = "middle";
+  ctx.textAlign = "center";
+  const text = [...new Set(g.events.map((e) => e.currency))].join(" ");
+  const bw = Math.ceil(ctx.measureText(text).width) + 8, bh = 14;
+  const bx = Math.round(Math.max(0, Math.min(paneW - bw, lx - bw / 2)));
+  const by = bottom - 6 - bh;
+  if (bx < end) return null;
+  ctx.fillStyle = color + "e6";
+  ctx.beginPath();
+  if (ctx.roundRect) ctx.roundRect(bx, by, bw, bh, 7); else ctx.rect(bx, by, bw, bh);
+  ctx.fill();
+  ctx.fillStyle = "#ffffff";
+  ctx.fillText(text, bx + bw / 2, by + bh / 2 + 0.5);
+  return { x0: bx, x1: bx + bw, y0: by, y1: by + bh };
+}
+
+// calendarAt names the releases whose mark is under a point of the chart's
 // pane, for the status bar — or says nothing.
 export function calendarAt(x, y) {
   const b = state.badges.find((r) => x >= r.x0 - 2 && x <= r.x1 + 2 && y >= r.y0 - 2 && y <= r.y1 + 2);
