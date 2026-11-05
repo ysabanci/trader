@@ -23,12 +23,14 @@ import (
 const (
 	KindAlert    = "alert"    // price, line and zone alerts
 	KindSweep    = "sweep"    // ChartGo sweep alerts
+	KindICT      = "ict"      // ICT events on a watched symbol: MSS, CISD, SMT, CRT
+	KindLiq      = "liq"      // price entering an estimated liquidation zone
 	KindNews     = "news"     // economic calendar warnings
 	KindSecurity = "security" // sign-ins, password changes, sign-up requests
 )
 
 // Kinds lists every kind, in the order the settings show them.
-var Kinds = []string{KindAlert, KindSweep, KindNews, KindSecurity}
+var Kinds = []string{KindAlert, KindSweep, KindICT, KindLiq, KindNews, KindSecurity}
 
 // Route is where one kind of message goes.
 type Route struct {
@@ -40,12 +42,15 @@ type Route struct {
 type Routes map[string]Route
 
 // DefaultRoutes sends everything to the owner and alerts to the group too.
-// Security notices carry e-mail and IP addresses, so they stay out of the
-// group until someone puts them there.
+// The ICT and liquidation messages were asked for by the owner, for the
+// owner; security notices carry e-mail and IP addresses. These stay out of
+// the group until someone puts them there.
 func DefaultRoutes() Routes {
 	return Routes{
 		KindAlert:    {Private: true, Group: true},
 		KindSweep:    {Private: true, Group: true},
+		KindICT:      {Private: true},
+		KindLiq:      {Private: true},
 		KindNews:     {Private: true},
 		KindSecurity: {Private: true},
 	}

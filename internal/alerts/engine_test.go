@@ -111,8 +111,9 @@ func TestPriceAlertFiresOnceThenDisarms(t *testing.T) {
 	if !strings.Contains(r.ph.sent[0], "EURUSD") || !strings.Contains(r.ph.sent[0], "1.12500") || !strings.Contains(r.ph.sent[0], "yukarı") {
 		t.Fatalf("mesaj eksik: %q", r.ph.sent[0])
 	}
-	if !strings.Contains(r.ph.sent[0], "🕒") || !strings.Contains(r.ph.sent[0], "seans") {
-		t.Fatalf("mesajda saat ve seans yok: %q", r.ph.sent[0])
+	// One line of what happened: no clock, no session, no reading of it.
+	if want := "🔔 EURUSD 1.12500 yukarı kırıldı"; r.ph.sent[0] != want {
+		t.Fatalf("mesaj %q, %q bekleniyordu", r.ph.sent[0], want)
 	}
 	if r.ph.kinds[0] != notify.KindAlert {
 		t.Fatalf("fiyat alarmı %q türüyle gitti", r.ph.kinds[0])
@@ -274,13 +275,9 @@ func TestSweepAlertDoesNotReportOldSweeps(t *testing.T) {
 	if r.ph.count() != 1 {
 		t.Fatalf("yeni süpürme bildirilmedi: %v", r.ph.sent)
 	}
-	// The message says whose stops went, at which level and from which
-	// window, with the price now and the session it happened in.
-	for _, want := range []string{"EURUSD 1.12150", "Sell-side likidite alındı", "Asya seansı düşüğü 1.12000",
-		"satış stopları", "ölçüldüğü aralık", "tek başına sinyal değil", "🕒"} {
-		if !strings.Contains(r.ph.sent[0], want) {
-			t.Fatalf("süpürme mesajında %q yok:\n%s", want, r.ph.sent[0])
-		}
+	// The message says which level was swept, at what price — nothing more.
+	if want := "💧 EURUSD Asya düşüğü 1.12000 süpürüldü"; r.ph.sent[0] != want {
+		t.Fatalf("süpürme mesajı %q, %q bekleniyordu", r.ph.sent[0], want)
 	}
 	if r.ph.kinds[0] != notify.KindSweep {
 		t.Fatalf("süpürme %q türüyle gitti", r.ph.kinds[0])

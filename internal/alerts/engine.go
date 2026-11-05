@@ -5,12 +5,9 @@ import (
 	"fmt"
 	"log"
 	"strconv"
-	"strings"
 	"sync"
 	"time"
-	_ "time/tzdata" // the message clock must resolve on a host without zoneinfo
 
-	"trader/internal/journal"
 	"trader/internal/levels"
 	"trader/internal/live"
 	"trader/internal/notify"
@@ -45,7 +42,6 @@ type Engine struct {
 	toTG   func(owner string) bool // whose alerts may go to that chat
 	sweeps SweepSource             // nil: sweep alerts never fire
 	now    func() time.Time
-	loc    *time.Location
 
 	mu       sync.Mutex
 	armed    map[string][]*store.Alert // symbol -> armed alerts
@@ -59,16 +55,12 @@ type Engine struct {
 // New returns an engine. tg may be nil; toTG decides per owner whether their
 // alerts go to the configured chat, which belongs to one person.
 func New(st *store.Store, hub *live.Hub, tg Notifier, toTG func(string) bool, sweeps SweepSource) *Engine {
-	loc, err := time.LoadLocation("Europe/Istanbul")
-	if err != nil {
-		loc = time.UTC
-	}
 	if toTG == nil {
 		toTG = func(string) bool { return false }
 	}
 	return &Engine{
 		store: st, hub: hub, tg: tg, toTG: toTG, sweeps: sweeps,
-		now: time.Now, loc: loc,
+		now:   time.Now,
 		armed: map[string][]*store.Alert{}, last: map[string]float64{},
 		lastFire: map[int64]time.Time{}, seen: map[int64]map[string]bool{},
 		reload: make(chan struct{}, 1),
@@ -201,7 +193,7 @@ func (e *Engine) fire(a *store.Alert, price float64, dir string, at time.Time, d
 	if err := e.store.MarkAlertFired(a.ID, at, once); err != nil {
 		log.Printf("alerts: %d kaydedilemedi: %v", a.ID, err)
 	}
-	text := e.message(a, price, dir, at, detail)
+	text := e.message(a, price, dir, detail)
 	if e.tg != nil && e.toTG(a.Owner) {
 		kind := notify.KindAlert
 		if a.Kind == store.AlertSweep {
@@ -299,7 +291,7 @@ func (e *Engine) CheckSweeps(ctx context.Context) {
 			if price <= 0 { // no live price yet: the level is the best there is
 				price = l.Price
 			}
-			e.fire(a, price, "", *l.Swept, sweepDetail(l, e.loc))
+			e.fire(a, price, "", *l.Swept, sweepDetail(l))
 		}
 	}
 }
@@ -317,73 +309,49 @@ var toolNames = map[string]string{
 	"rectangle": "Dikdörtgen", "fvg": "FVG", "orderBlock": "Order block", "breaker": "Breaker block",
 }
 
-func (e *Engine) message(a *store.Alert, price float64, dir string, at time.Time, detail string) string {
-	var what string
+// message says what happened in one line — the symbol, the level and which
+// way — and nothing about what it may mean: the chart is there for that, and
+// a phone is read at a glance. A note written on the alert follows it.
+func (e *Engine) message(a *store.Alert, price float64, dir string, detail string) string {
+	sym := notify.Symbol(a.Symbol)
+	var line string
 	switch {
 	case detail != "":
-		what = detail
+		line = fmt.Sprintf("💧 %s %s", sym, detail)
 	case a.Kind == store.AlertZone:
-		what = fmt.Sprintf("%s bölgesine girdi (%s – %s)", nameOf(a, "Bölge"),
-			fmtPrice(minF(a.Points[0].Price, a.Points[1].Price)), fmtPrice(maxF(a.Points[0].Price, a.Points[1].Price)))
+		lo, hi := minF(a.Points[0].Price, a.Points[1].Price), maxF(a.Points[0].Price, a.Points[1].Price)
+		line = fmt.Sprintf("🔔 %s %s–%s bölgesine girdi", sym, notify.Price(lo), notify.Price(hi))
+		if n := toolNames[a.Tool]; n != "" {
+			line += " (" + n + ")"
+		}
 	case a.Kind == store.AlertLine:
-		what = fmt.Sprintf("%s %s", nameOf(a, "Çizgi"), dirWord(dir, "çizginin"))
+		line = fmt.Sprintf("🔔 %s %s %s · %s", sym, nameOf(a, "Çizgi"), dirWord(dir), notify.Price(price))
 	default:
-		what = fmt.Sprintf("%s %s %s", nameOf(a, "Fiyat"), fmtPrice(a.Price), dirWord(dir, "seviyenin"))
+		line = fmt.Sprintf("🔔 %s %s %s", sym, notify.Price(a.Price), dirWord(dir))
 	}
-	var b strings.Builder
-	fmt.Fprintf(&b, "🔔 %s %s\n%s", Display(a.Symbol), fmtPrice(price), what)
 	if a.Note != "" {
-		fmt.Fprintf(&b, "\nNot: %s", a.Note)
+		line += "\n" + a.Note
 	}
-	fmt.Fprintf(&b, "\n🕒 %s · %s", at.In(e.loc).Format("02.01 15:04"), sessionWord(at))
-	return b.String()
+	return line
 }
 
-// sessionWord names the session a moment fell in, as a message says it.
-func sessionWord(t time.Time) string {
-	s := journal.SessionAt(t)
-	if s == "" || s == "seans dışı" {
-		return "seans dışı"
-	}
-	return s + " seansı"
-}
-
-// levelNames spell out the swept levels; the chart's short labels (PDH,
-// Asya L) say little to someone reading a phone away from it.
+// levelNames are the swept levels' names, as the chart writes them.
 var levelNames = map[levels.Kind]string{
-	levels.PrevDayHigh:  "önceki gün yükseği (PDH)",
-	levels.PrevDayLow:   "önceki gün düşüğü (PDL)",
-	levels.PrevWeekHigh: "önceki hafta yükseği (PWH)",
-	levels.PrevWeekLow:  "önceki hafta düşüğü (PWL)",
-	levels.AsiaHigh:     "Asya seansı yükseği",
-	levels.AsiaLow:      "Asya seansı düşüğü",
+	levels.PrevDayHigh:  "PDH",
+	levels.PrevDayLow:   "PDL",
+	levels.PrevWeekHigh: "PWH",
+	levels.PrevWeekLow:  "PWL",
+	levels.AsiaHigh:     "Asya yükseği",
+	levels.AsiaLow:      "Asya düşüğü",
 }
 
-// sweepDetail tells what a sweep was: whose stops were taken, at which
-// level and from which window it was measured, how price traded it, and what
-// that is usually read as — with the caveat that it is not a signal alone.
-func sweepDetail(l levels.Level, loc *time.Location) string {
+// sweepDetail says which level was swept, at what price.
+func sweepDetail(l levels.Level) string {
 	name := levelNames[l.Kind]
 	if name == "" {
 		name = l.Label
 	}
-	var b strings.Builder
-	switch l.Kind {
-	case levels.PrevDayHigh, levels.PrevWeekHigh, levels.AsiaHigh:
-		fmt.Fprintf(&b, "💧 Buy-side likidite alındı: %s %s\n", name, fmtPrice(l.Price))
-		b.WriteString("Fiyat seviyenin üstüne çıkıp altında kapattı; üstteki alış stopları alındı.\n")
-		b.WriteString("Okuma: aşağı MSS ve FVG gelirse satış kurulumu olabilir; tek başına sinyal değil.")
-	case levels.PrevDayLow, levels.PrevWeekLow, levels.AsiaLow:
-		fmt.Fprintf(&b, "💧 Sell-side likidite alındı: %s %s\n", name, fmtPrice(l.Price))
-		b.WriteString("Fiyat seviyenin altına inip üstünde kapattı; alttaki satış stopları alındı.\n")
-		b.WriteString("Okuma: yukarı MSS ve FVG gelirse alış kurulumu olabilir; tek başına sinyal değil.")
-	default:
-		fmt.Fprintf(&b, "💧 %s %s süpürüldü", name, fmtPrice(l.Price))
-	}
-	if !l.WindowStart.IsZero() && !l.WindowEnd.IsZero() {
-		fmt.Fprintf(&b, "\nSeviyenin ölçüldüğü aralık: %s – %s", l.WindowStart.In(loc).Format("02.01 15:04"), l.WindowEnd.In(loc).Format("02.01 15:04"))
-	}
-	return b.String()
+	return fmt.Sprintf("%s %s süpürüldü", name, notify.Price(l.Price))
 }
 
 func nameOf(a *store.Alert, fallback string) string {
@@ -393,38 +361,15 @@ func nameOf(a *store.Alert, fallback string) string {
 	return fallback
 }
 
-// dirWord says which way a level was crossed and what that means for price;
-// of is the level in the genitive ("seviyenin", "çizginin").
-func dirWord(dir, of string) string {
+// dirWord says which way a level was crossed.
+func dirWord(dir string) string {
 	switch dir {
 	case store.CondUp:
-		return "yukarı kesildi: fiyat " + of + " üstüne geçti"
+		return "yukarı kırıldı"
 	case store.CondDown:
-		return "aşağı kesildi: fiyat " + of + " altına indi"
+		return "aşağı kırıldı"
 	}
 	return "kesildi"
-}
-
-// Display is how a symbol is written in a message: no provider prefix, no
-// Yahoo currency suffix.
-func Display(symbol string) string {
-	if _, s, ok := strings.Cut(symbol, ":"); ok {
-		symbol = s
-	}
-	return strings.TrimSuffix(symbol, "=X")
-}
-
-// fmtPrice writes a price with the precision its size calls for: five places
-// for a currency pair, two for an index or a coin in the thousands.
-func fmtPrice(p float64) string {
-	switch {
-	case p >= 1000:
-		return strconv.FormatFloat(p, 'f', 2, 64)
-	case p >= 10:
-		return strconv.FormatFloat(p, 'f', 3, 64)
-	default:
-		return strconv.FormatFloat(p, 'f', 5, 64)
-	}
 }
 
 func minF(a, b float64) float64 {
