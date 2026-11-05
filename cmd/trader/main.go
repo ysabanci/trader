@@ -27,6 +27,8 @@ import (
 	_ "time/tzdata"
 
 	"trader/internal/feed"
+	"trader/internal/ictalert"
+	"trader/internal/liqmap"
 	"trader/internal/live"
 	"trader/internal/mail"
 	"trader/internal/market"
@@ -123,6 +125,17 @@ func main() {
 	}
 	srv.SetCalendar(cal)
 	newsWarner := calendar.NewWarner(st, newsPhone, srv.TelegramOwners)
+
+	// BTC's ICT events and its estimated liquidation zones go to Telegram as
+	// they happen; with no Telegram there is nowhere to tell them.
+	if tg != nil {
+		ictWatch := ictalert.New("binance:BTCUSDT", []market.Interval{market.Hour1, market.Hour4},
+			fd.Candles, tg.For(notify.KindICT).Notify)
+		liqWatch := liqmap.New("BTCUSDT", liqmap.Binance{Client: &http.Client{Timeout: 30 * time.Second}},
+			tg.For(notify.KindLiq).Notify)
+		go ictWatch.Run(ctx)
+		go liqWatch.Run(ctx)
+	}
 
 	go manager.Run(ctx)
 	go alertEngine.Run(ctx)

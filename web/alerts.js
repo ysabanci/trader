@@ -330,6 +330,8 @@ function renderList() {
 const TG_KINDS = [
   ["alert", "Fiyat ve çizim alarmları"],
   ["sweep", "Süpürme alarmları"],
+  ["ict", "BTC ICT olayları (MSS, CISD, SMT, CRT)"],
+  ["liq", "BTC likidasyon bölgeleri"],
   ["news", "Haber uyarıları"],
   ["security", "Giriş ve güvenlik"],
 ];
