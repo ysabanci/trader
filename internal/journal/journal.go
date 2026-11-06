@@ -61,6 +61,24 @@ type Trade struct {
 	// demo account opened and closed; the store sets it, never the page.
 	Source string `json:"source,omitempty"`
 
+	// The Journal sheet's columns: what the trader files a trade under and
+	// what they make of it afterwards. All optional.
+	Account    string `json:"account"`    // Demo, Challenge Faz 1, Funded…
+	SessionTag string `json:"sessionTag"` // the session it was filed under; empty: Session
+	Bias       string `json:"bias"`       // the higher timeframe's: Bullish, Bearish, Nötr
+	Overnight  string `json:"overnight"`  // Evet / Hayır
+	RulesOK    string `json:"rulesOk"`    // Evet / Hayır
+	Emotion    string `json:"emotion"`
+	Lesson     string `json:"lesson"`
+	Shot       string `json:"shot"` // a link to the screenshot
+	// MFEPrice is the best price reached while open, MAEPrice's opposite.
+	MFEPrice float64 `json:"mfePrice"`
+	// PnL is what the trade made in dollars, commission included, and RiskUSD
+	// what it risked: the broker's figures, which R is read from when both
+	// are known. Nil when not given.
+	PnL     *float64 `json:"pnl"`
+	RiskUSD *float64 `json:"riskUsd"`
+
 	// Derived, filled by Enrich and never stored.
 	R        float64 `json:"r"`
 	PlannedR float64 `json:"plannedR"`
@@ -108,6 +126,9 @@ func (t *Trade) Validate() error {
 	if t.RiskPct < 0 || t.RiskPct > 100 {
 		return fmt.Errorf("risk yüzdesi 0 ile 100 arasında olmalı")
 	}
+	if err := t.validateNotes(); err != nil {
+		return err
+	}
 	switch t.Outcome {
 	case OutcomeOpen, "":
 	case OutcomeTarget, OutcomeStop, OutcomeManual:
@@ -122,6 +143,35 @@ func (t *Trade) Validate() error {
 		}
 	default:
 		return fmt.Errorf("bilinmeyen sonuç %q", t.Outcome)
+	}
+	return nil
+}
+
+// validateNotes bounds the Journal sheet's free columns. The screenshot is
+// shown as a link, so only a web address is taken: anything else in an href
+// would be a script waiting for a click.
+func (t *Trade) validateNotes() error {
+	for name, v := range map[string]string{"hesap": t.Account, "seans": t.SessionTag, "bias": t.Bias,
+		"gece taşındı": t.Overnight, "kurallara uydum": t.RulesOK, "duygu": t.Emotion, "setup": t.Setup} {
+		if len([]rune(v)) > 60 {
+			return fmt.Errorf("%s en fazla 60 karakter", name)
+		}
+	}
+	if len([]rune(t.Lesson)) > 2000 || len([]rune(t.Note)) > 2000 {
+		return fmt.Errorf("not ve ders en fazla 2000 karakter")
+	}
+	t.Shot = strings.TrimSpace(t.Shot)
+	if t.Shot != "" {
+		low := strings.ToLower(t.Shot)
+		if len(t.Shot) > 500 || !(strings.HasPrefix(low, "https://") || strings.HasPrefix(low, "http://")) {
+			return fmt.Errorf("ekran görüntüsü http(s) ile başlayan bir bağlantı olmalı")
+		}
+	}
+	if t.MFEPrice < 0 {
+		return fmt.Errorf("MFE negatif olamaz")
+	}
+	if t.RiskUSD != nil && *t.RiskUSD < 0 {
+		return fmt.Errorf("risk ($) negatif olamaz")
 	}
 	return nil
 }

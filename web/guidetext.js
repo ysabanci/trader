@@ -447,6 +447,31 @@ export const SECTIONS = [
   },
 
   {
+    id: "journal",
+    title: "Journal",
+    lead: "Trade journal Excel'inin sayfa hâli: işlemler tablo olarak, mavi başlıklı sütunları sen doldurursun, gri başlıklılar kendiliğinden hesaplanır. Günlük sekmesiyle aynı kayıtları gösterir; demo hesapta açtığın işlemler fiyatları ve K/Z'siyle kendiliğinden düşer.",
+    blocks: [
+      { h: "Journal sayfası" },
+      {
+        items: [
+          { ui: "+ İşlem", t: "Yeni satır", d: "Bugünün tarihi ve saatiyle (Türkiye saati) bir satır açar. Parite, yön ve giriş fiyatı girilince kaydedilir; sonra her hücre değişince kendiliğinden kaydolur." },
+          { ui: "Tüm hesaplar ▾", t: "Hesap süzgeci", d: "Yalnız bir hesabın işlemlerini gösterir; bakiye, drawdown ve istatistikler o hesap için hesaplanır. **Demo** seçiliyken başlangıç bakiyesi demo hesabınınkidir." },
+          { t: "Girilen sütunlar", d: "Tarih, saat, hesap, parite, seans/KZ, yön, setup, HTF bias, lot, risk ($), giriş, stop, TP, çıkış, gece taşındı, K/Z ($, komisyon dahil), kurallara uydum, duygu, hata/ders, ekran görüntüsü bağlantısı, not." },
+          { t: "Hesaplanan sütunlar", d: "Gün, plan R:R, sonuç R (K/Z ÷ risk; ikisi yoksa fiyattan), sonuç (Win/Loss/BE), risk % (işlem öncesi bakiyeye göre), bakiye, günlük K/Z, zirveden DD %, kayıp ve kazanç serisi. Seans boşsa giriş saatinden, gece taşındı boşsa çıkış gününden bulunur." },
+          { t: "Renkler", d: "Win yeşil, Loss kırmızı. Risk hedefini aşan risk %, günlük limite ulaşan günlük K/Z, DD limitini aşan drawdown ve **Kurallara uydum: Hayır** kırmızı yanar." },
+          { t: "Demo işlemleri", d: "Solda mavi çizgiyle görünür. Fiyat, lot, K/Z ve tarih demo hesaptan gelir ve kilitlidir; seans, setup, bias, duygu, ders ve not senin." },
+          { ui: "✕", t: "Sil", d: "Satırı siler. Demo hesaptaki kayıt kalır, yalnız Journal satırı gider." },
+        ],
+      },
+      { h: "İstatistik" },
+      { p: "Seçili hesap için performans (win rate, ortalama kazanç/kayıp, beklenti, toplam R, profit factor, seriler, kurallara uyunca ve bozunca win rate), hesap durumu (bakiye, getiri, kâr hedefine kalan, maks. drawdown, DD limitine kalan, en kötü gün, ortalama risk, durum) ve seans, parite, setup, gün ve yön bazında kırılımlar." },
+      { h: "Ayarlar" },
+      { p: "Başlangıç bakiyesi, işlem başı risk hedefi, günlük kayıp ve toplam drawdown limitleri, kâr hedefi ve breakeven eşiği; açılır listeler (hesap, parite, seans, setup, duygu, giriş TF, kural sürümü) ve parite maliyetleri. Varsayılanlar Trade_Journal_v2.xlsx'in Ayarlar sayfasındakilerdir." },
+      { tip: "Backtest ve BT Analiz sayfaları (kural sürümü, Kör test, t-testi, TP ve challenge simülasyonu) sıradaki adımda gelecek." },
+    ],
+  },
+
+  {
     id: "geri-oynatma",
     title: "Geri oynatma",
     lead: "Bir setup'ı sonucunu bilmeden yeniden okumak için: grafiğin sağ tarafı gizlenir, barları tek tek açarsın.",

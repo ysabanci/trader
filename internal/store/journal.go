@@ -34,13 +34,25 @@ CREATE TABLE IF NOT EXISTS journal_trades (
   setup        TEXT NOT NULL DEFAULT '',
   note         TEXT NOT NULL DEFAULT '',
   source       TEXT NOT NULL DEFAULT '',
+  account      TEXT NOT NULL DEFAULT '',
+  session_tag  TEXT NOT NULL DEFAULT '',
+  bias         TEXT NOT NULL DEFAULT '',
+  overnight    TEXT NOT NULL DEFAULT '',
+  rules_ok     TEXT NOT NULL DEFAULT '',
+  emotion      TEXT NOT NULL DEFAULT '',
+  lesson       TEXT NOT NULL DEFAULT '',
+  shot         TEXT NOT NULL DEFAULT '',
+  mfe_price    REAL NOT NULL DEFAULT 0,
+  pnl          REAL,
+  risk_usd     REAL,
   created      INTEGER NOT NULL
 );
 CREATE INDEX IF NOT EXISTS journal_entry ON journal_trades (entry_ts DESC);
 `
 
 const journalColumns = `id, symbol, interval, side, entry_ts, entry_price, stop_price,
-	target_price, exit_ts, exit_price, outcome, mae_price, risk_pct, lots, setup, note, source, created`
+	target_price, exit_ts, exit_price, outcome, mae_price, risk_pct, lots, setup, note, source,
+	account, session_tag, bias, overnight, rules_ok, emotion, lesson, shot, mfe_price, pnl, risk_usd, created`
 
 // JournalQuery narrows the journal.
 type JournalQuery struct {
@@ -91,11 +103,20 @@ func (s *Store) JournalTrades(owner string, q JournalQuery) ([]journal.Trade, er
 func scanTrade(sc scanner) (journal.Trade, error) {
 	var t journal.Trade
 	var entryTS, exitTS, created int64
+	var pnl, risk sql.NullFloat64
 	err := sc.Scan(&t.ID, &t.Symbol, &t.Interval, &t.Side, &entryTS, &t.EntryPrice, &t.StopPrice,
 		&t.TargetPrice, &exitTS, &t.ExitPrice, &t.Outcome, &t.MAEPrice, &t.RiskPct, &t.Lots,
-		&t.Setup, &t.Note, &t.Source, &created)
+		&t.Setup, &t.Note, &t.Source,
+		&t.Account, &t.SessionTag, &t.Bias, &t.Overnight, &t.RulesOK, &t.Emotion, &t.Lesson, &t.Shot, &t.MFEPrice,
+		&pnl, &risk, &created)
 	if err != nil {
 		return t, err
+	}
+	if pnl.Valid {
+		t.PnL = &pnl.Float64
+	}
+	if risk.Valid {
+		t.RiskUSD = &risk.Float64
 	}
 	t.EntryTime = time.UnixMilli(entryTS).UTC()
 	if exitTS > 0 {
@@ -122,13 +143,17 @@ func (s *Store) SaveJournalTrade(owner string, t journal.Trade) (journal.Trade, 
 		t.Symbol, t.Interval, t.Side, t.EntryTime.UnixMilli(), t.EntryPrice, t.StopPrice,
 		t.TargetPrice, exitTS, t.ExitPrice, t.Outcome, t.MAEPrice, t.RiskPct, t.Lots,
 		t.Setup, t.Note,
+		t.Account, t.SessionTag, t.Bias, t.Overnight, t.RulesOK, t.Emotion, t.Lesson, t.Shot, t.MFEPrice,
+		nullable(t.PnL), nullable(t.RiskUSD),
 	}
 
 	if t.ID == 0 {
 		res, err := s.db.Exec(`INSERT INTO journal_trades
 			(symbol, interval, side, entry_ts, entry_price, stop_price,
-			 target_price, exit_ts, exit_price, outcome, mae_price, risk_pct, lots, setup, note, created, owner)
-			VALUES (?,?,?,?,?,?, ?,?,?,?,?,?,?,?,?, ?,?)`,
+			 target_price, exit_ts, exit_price, outcome, mae_price, risk_pct, lots, setup, note,
+			 account, session_tag, bias, overnight, rules_ok, emotion, lesson, shot, mfe_price, pnl, risk_usd,
+			 created, owner)
+			VALUES (?,?,?,?,?,?, ?,?,?,?,?,?,?,?,?, ?,?,?,?,?,?,?,?,?,?,?, ?,?)`,
 			append(args, time.Now().UTC().UnixMilli(), owner)...)
 		if err != nil {
 			return journal.Trade{}, err
@@ -144,7 +169,9 @@ func (s *Store) SaveJournalTrade(owner string, t journal.Trade) (journal.Trade, 
 	res, err := s.db.Exec(`UPDATE journal_trades SET
 		symbol=?, interval=?, side=?, entry_ts=?, entry_price=?, stop_price=?,
 		target_price=?, exit_ts=?, exit_price=?, outcome=?, mae_price=?, risk_pct=?, lots=?,
-		setup=?, note=?
+		setup=?, note=?,
+		account=?, session_tag=?, bias=?, overnight=?, rules_ok=?, emotion=?, lesson=?, shot=?, mfe_price=?,
+		pnl=?, risk_usd=?
 		WHERE owner=? AND id=?`, append(args, owner, t.ID)...)
 	if err != nil {
 		return journal.Trade{}, err
@@ -154,6 +181,15 @@ func (s *Store) SaveJournalTrade(owner string, t journal.Trade) (journal.Trade, 
 	}
 	t.Enrich()
 	return t, nil
+}
+
+// nullable stores a missing figure as NULL rather than as a zero, which would
+// read back as a breakeven.
+func nullable(v *float64) any {
+	if v == nil {
+		return nil
+	}
+	return *v
 }
 
 // JournalTrade returns one trade by id.

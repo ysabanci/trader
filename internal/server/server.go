@@ -106,6 +106,7 @@ func (s *Server) Handler() http.Handler {
 	s.routePropAccount(mux)
 	s.routeJournal(mux)
 	s.routeDemo(mux)
+	s.routeBook(mux)
 	s.routeInstrument(mux)
 	mux.HandleFunc("GET /api/trades", s.listTrades)
 	mux.HandleFunc("POST /api/trades", s.addTrade)

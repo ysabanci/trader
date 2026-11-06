@@ -21,6 +21,7 @@
     <button class="tab" role="tab" data-view="chartgo" aria-selected="false">ChartGo</button>
     <button class="tab" role="tab" data-view="saved" aria-selected="false">Kayıtlı Chartlar</button>
     <button class="tab" role="tab" data-view="journal" aria-selected="false">Günlük</button>
+    <button class="tab" role="tab" data-view="book" aria-selected="false">Journal</button>
     <button class="tab" role="tab" data-view="research" aria-selected="false">Araştırma</button>
     <button class="tab" role="tab" data-view="profile" aria-selected="false">Profil</button>
   </nav>
@@ -264,6 +265,24 @@
     <div class="panel-head"><h2>İşlemler</h2></div>
     <div class="table-view" id="jr-table"></div>
   </section>
+</section>
+
+<!-- ════════════════════════ JOURNAL ════════════════════════ -->
+<!-- The trader's workbook as a page: web/book.js. -->
+<section id="view-book" class="view" hidden>
+  <div class="panel-head bk-head">
+    <div class="bk-tabs" role="tablist" aria-label="Journal">
+      <button type="button" class="bk-tab" data-page="journal">Journal</button>
+      <button type="button" class="bk-tab" data-page="stats">İstatistik</button>
+      <button type="button" class="bk-tab" data-page="settings">Ayarlar</button>
+    </div>
+    <div class="panel-tools">
+      <select id="bk-filter" aria-label="Hesap"></select>
+      <span class="muted" id="bk-count"></span>
+      <button class="primary small" id="bk-new" type="button">+ İşlem</button>
+    </div>
+  </div>
+  <div id="bk-body" class="bk-body"></div>
 </section>
 
 <!-- ════════════════════════ 5 · ARAŞTIRMA ════════════════════════ -->
