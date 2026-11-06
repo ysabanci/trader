@@ -153,6 +153,15 @@ func (s *Server) journalSave(w http.ResponseWriter, r *http.Request) {
 	}
 	t.Symbol = strings.TrimSpace(t.Symbol)
 	t.Setup = strings.TrimSpace(t.Setup)
+	if t.ID != 0 {
+		// A demo trade's prices and times are what the demo account dealt
+		// at, and its balance was booked from them: only the notes are the
+		// trader's to change.
+		if was, err := s.store.JournalTrade(owner(r), t.ID); err == nil && was.Source == store.SourceDemo {
+			was.Setup, was.Note, was.Interval, was.RiskPct, was.MAEPrice = t.Setup, t.Note, t.Interval, t.RiskPct, t.MAEPrice
+			t = was
+		}
+	}
 	saved, err := s.store.SaveJournalTrade(owner(r), t)
 	if err != nil {
 		writeErr(w, http.StatusBadRequest, err)

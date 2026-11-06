@@ -1,0 +1,624 @@
+// Package demo runs the demo account: play money traded at live prices.
+//
+// Orders fill and stops trigger here, on the server, against the same quotes
+// the panel shows, so a position is looked after whether or not a page is
+// open. A buy fills at the ask and a sell at the bid, as on a broker; where a
+// feed gives no bid and ask (the polled markets) both are the last price.
+// A stop or target is checked on every quote and closes at the price that
+// quote offers, so a market that jumps a level fills beyond it — slippage, as
+// a stop order really gets.
+package demo
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"log"
+	"math"
+	"strings"
+	"sync"
+	"time"
+
+	"trader/internal/live"
+	"trader/internal/notify"
+	"trader/internal/store"
+)
+
+// maxQuoteAge is how old a price may be and still fill a market order or a
+// close. The polled markets refresh every few seconds; past this the feed has
+// stopped and the price on screen is not one anybody could deal at.
+const maxQuoteAge = 3 * time.Minute
+
+// Valuer says, for a symbol, how many units one lot is and what one unit of
+// its quote currency is worth in the account's (US dollars).
+type Valuer func(ctx context.Context, symbol string) (contract, rate float64, err error)
+
+// Quote is the price a symbol can be dealt at now.
+type Quote struct {
+	Bid, Ask float64
+	At       time.Time
+}
+
+func quoteOf(q live.Quote) (Quote, bool) {
+	if !(q.Price > 0) {
+		return Quote{}, false
+	}
+	out := Quote{Bid: q.Bid, Ask: q.Ask, At: q.Received}
+	if !(out.Bid > 0) || !(out.Ask > 0) || out.Bid > out.Ask {
+		out.Bid, out.Ask = q.Price, q.Price
+	}
+	if out.At.IsZero() {
+		out.At = time.Now()
+	}
+	return out, true
+}
+
+// openAt and closeAt are the prices a side deals at: a long opens at the ask
+// and closes at the bid, a short the other way round.
+func (q Quote) openAt(side string) float64 {
+	if side == "short" {
+		return q.Bid
+	}
+	return q.Ask
+}
+
+func (q Quote) closeAt(side string) float64 {
+	if side == "short" {
+		return q.Ask
+	}
+	return q.Bid
+}
+
+// Engine keeps the pending orders and open positions in memory, by symbol,
+// and checks each quote against them.
+type Engine struct {
+	store *store.Store
+	hub   *live.Hub
+	value Valuer
+	// tell sends owner a one-line message (Telegram), publish tells owner's
+	// pages something changed. Either may be nil.
+	tell    func(owner, text string)
+	publish func(owner string, data map[string]any)
+	now     func() time.Time
+
+	mu     sync.Mutex
+	orders map[string][]store.DemoOrder    // symbol -> pending
+	open   map[string][]store.DemoPosition // symbol -> open
+	quotes map[string]Quote
+}
+
+// New returns an engine over st. hub may be nil in tests, which feed quotes
+// through OnQuote.
+func New(st *store.Store, hub *live.Hub, value Valuer) *Engine {
+	return &Engine{
+		store: st, hub: hub, value: value, now: time.Now,
+		orders: map[string][]store.DemoOrder{}, open: map[string][]store.DemoPosition{},
+		quotes: map[string]Quote{},
+	}
+}
+
+// Tell sets where the engine's messages go.
+func (e *Engine) Tell(tell func(owner, text string), publish func(owner string, data map[string]any)) {
+	e.tell, e.publish = tell, publish
+}
+
+// Load reads the pending orders and open positions from the store.
+func (e *Engine) Load() error {
+	orders, err := e.store.DemoPending("")
+	if err != nil {
+		return err
+	}
+	open, err := e.store.DemoOpen("")
+	if err != nil {
+		return err
+	}
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	e.orders, e.open = map[string][]store.DemoOrder{}, map[string][]store.DemoPosition{}
+	for _, o := range orders {
+		e.orders[o.Symbol] = append(e.orders[o.Symbol], o)
+	}
+	for _, p := range open {
+		e.open[p.Symbol] = append(e.open[p.Symbol], p)
+	}
+	return nil
+}
+
+// Run watches the hub's quotes until ctx is done.
+func (e *Engine) Run(ctx context.Context) {
+	if err := e.Load(); err != nil {
+		log.Printf("demo: okunamadı: %v", err)
+	}
+	events, cancel := e.hub.Subscribe()
+	defer cancel()
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case ev, ok := <-events:
+			if !ok {
+				return
+			}
+			if q, isQuote := ev.Data.(live.Quote); isQuote && ev.Type == "quote" {
+				if dq, ok := quoteOf(q); ok {
+					e.OnQuote(q.Symbol, dq)
+				}
+			}
+		}
+	}
+}
+
+// quote returns symbol's latest price, from what the engine has seen or the
+// hub's memory, if it is fresh enough to deal at.
+func (e *Engine) quote(symbol string) (Quote, error) {
+	e.mu.Lock()
+	q, ok := e.quotes[symbol]
+	e.mu.Unlock()
+	if !ok && e.hub != nil {
+		if lq, found := e.hub.Quotes()[symbol]; found {
+			q, ok = quoteOf(lq)
+		}
+	}
+	if !ok {
+		return Quote{}, errors.New("bu sembolün canlı fiyatı yok; grafiği açıp birkaç saniye sonra tekrar dene")
+	}
+	if e.now().Sub(q.At) > maxQuoteAge {
+		return Quote{}, errors.New("fiyat akışı durmuş; canlı fiyat gelmeden işlem yapılamaz")
+	}
+	return q, nil
+}
+
+// OnQuote fills the orders and closes the positions a new price reaches.
+func (e *Engine) OnQuote(symbol string, q Quote) {
+	e.mu.Lock()
+	e.quotes[symbol] = q
+	var fills []store.DemoOrder
+	keep := e.orders[symbol][:0]
+	for _, o := range e.orders[symbol] {
+		if triggered(o, q) {
+			fills = append(fills, o)
+		} else {
+			keep = append(keep, o)
+		}
+	}
+	e.orders[symbol] = keep
+	type hit struct {
+		p       store.DemoPosition
+		outcome string
+	}
+	var hits []hit
+	stay := e.open[symbol][:0]
+	for _, p := range e.open[symbol] {
+		if out := reached(p, q); out != "" {
+			hits = append(hits, hit{p, out})
+		} else {
+			stay = append(stay, p)
+		}
+	}
+	e.open[symbol] = stay
+	e.mu.Unlock()
+
+	for _, o := range fills {
+		e.fill(o, q)
+	}
+	for _, h := range hits {
+		e.close(h.p, q.closeAt(h.p.Side), h.outcome)
+	}
+}
+
+// triggered reports whether a pending order's price has been reached.
+func triggered(o store.DemoOrder, q Quote) bool {
+	px := q.openAt(o.Side)
+	switch {
+	case o.Side == "long" && o.Type == store.DemoLimit:
+		return px <= o.Price
+	case o.Side == "long" && o.Type == store.DemoStop:
+		return px >= o.Price
+	case o.Side == "short" && o.Type == store.DemoLimit:
+		return px >= o.Price
+	case o.Side == "short" && o.Type == store.DemoStop:
+		return px <= o.Price
+	}
+	return false
+}
+
+// reached says how an open position ends at this price: "stop", "target", or
+// "" while it stays open.
+func reached(p store.DemoPosition, q Quote) string {
+	px := q.closeAt(p.Side)
+	if p.Side == "long" {
+		switch {
+		case p.Stop > 0 && px <= p.Stop:
+			return store.DemoHitSL
+		case p.Target > 0 && px >= p.Target:
+			return store.DemoHitTP
+		}
+		return ""
+	}
+	switch {
+	case p.Stop > 0 && px >= p.Stop:
+		return store.DemoHitSL
+	case p.Target > 0 && px <= p.Target:
+		return store.DemoHitTP
+	}
+	return ""
+}
+
+func (e *Engine) fill(o store.DemoOrder, q Quote) {
+	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
+	defer cancel()
+	contract, rate, err := e.value(ctx, o.Symbol)
+	if err != nil {
+		// Without a value the position cannot be priced; the order waits
+		// for the next quote rather than opening something unmeasurable.
+		log.Printf("demo: emir %d doldurulamadı: %v", o.ID, err)
+		e.mu.Lock()
+		e.orders[o.Symbol] = append(e.orders[o.Symbol], o)
+		e.mu.Unlock()
+		return
+	}
+	p := store.DemoPosition{
+		Owner: o.Owner, Symbol: o.Symbol, Side: o.Side, Lots: o.Lots, Entry: q.openAt(o.Side),
+		EntryTime: e.now().UTC(), Stop: o.Stop, Target: o.Target, Contract: contract, Rate: rate,
+	}
+	p, err = e.store.OpenDemoPosition(p, o.ID)
+	if err != nil {
+		if !errors.Is(err, store.ErrDemoGone) {
+			log.Printf("demo: emir %d doldurulamadı: %v", o.ID, err)
+		}
+		return
+	}
+	e.mu.Lock()
+	e.open[p.Symbol] = append(e.open[p.Symbol], p)
+	e.mu.Unlock()
+	e.say(o.Owner, fmt.Sprintf("📈 Demo %s %s %s @ %s (%s doldu)", notify.Symbol(p.Symbol), p.Side, lots(p.Lots),
+		notify.Price(p.Entry), typeName(o.Type)), map[string]any{"event": "fill", "order": o.ID, "position": p.ID})
+}
+
+func (e *Engine) close(p store.DemoPosition, price float64, outcome string) {
+	done, err := e.store.CloseDemoPosition(p.Owner, p.ID, price, outcome, e.now())
+	if err != nil {
+		if !errors.Is(err, store.ErrDemoGone) {
+			log.Printf("demo: pozisyon %d kapatılamadı: %v", p.ID, err)
+			// Put it back so the next quote tries again.
+			e.mu.Lock()
+			e.open[p.Symbol] = append(e.open[p.Symbol], p)
+			e.mu.Unlock()
+		}
+		return
+	}
+	icon, what := "🛑", "SL"
+	if outcome == store.DemoHitTP {
+		icon, what = "🎯", "TP"
+	}
+	e.say(p.Owner, fmt.Sprintf("%s Demo %s %s %s %s · %s", icon, notify.Symbol(p.Symbol), p.Side, what,
+		notify.Price(price), money(done.PnL)), map[string]any{"event": outcome, "position": p.ID})
+}
+
+func (e *Engine) say(owner, text string, data map[string]any) {
+	if e.tell != nil {
+		e.tell(owner, text)
+	}
+	if e.publish != nil {
+		data["text"] = text
+		e.publish(owner, data)
+	}
+}
+
+// OrderRequest is an order as the page sends it. Type "market" fills now;
+// "limit" and "stop" wait for Price.
+type OrderRequest struct {
+	Symbol string  `json:"symbol"`
+	Side   string  `json:"side"`
+	Type   string  `json:"type"`
+	Lots   float64 `json:"lots"`
+	Price  float64 `json:"price"`
+	Stop   float64 `json:"stop"`
+	Target float64 `json:"target"`
+}
+
+// Place takes an order: a market order opens a position at the current price,
+// a limit or stop order waits for its price.
+func (e *Engine) Place(ctx context.Context, owner string, r OrderRequest) (any, error) {
+	r.Symbol = strings.TrimSpace(r.Symbol)
+	if r.Symbol == "" {
+		return nil, errors.New("sembol gerekli")
+	}
+	if r.Side != "long" && r.Side != "short" {
+		return nil, errors.New("yön long ya da short olmalı")
+	}
+	if !(r.Lots > 0) || r.Lots > 1e6 || math.IsInf(r.Lots, 0) {
+		return nil, errors.New("lot sıfırdan büyük olmalı")
+	}
+	if r.Stop < 0 || r.Target < 0 {
+		return nil, errors.New("SL ve TP negatif olamaz")
+	}
+	q, err := e.quote(r.Symbol)
+	if err != nil {
+		return nil, err
+	}
+	switch r.Type {
+	case "market":
+		px := q.openAt(r.Side)
+		if err := checkLevels(r.Side, px, r.Stop, r.Target); err != nil {
+			return nil, err
+		}
+		contract, rate, err := e.value(ctx, r.Symbol)
+		if err != nil {
+			return nil, fmt.Errorf("pozisyon değerlenemedi: %w", err)
+		}
+		p, err := e.store.OpenDemoPosition(store.DemoPosition{
+			Owner: owner, Symbol: r.Symbol, Side: r.Side, Lots: r.Lots, Entry: px, EntryTime: e.now().UTC(),
+			Stop: r.Stop, Target: r.Target, Contract: contract, Rate: rate,
+		}, 0)
+		if err != nil {
+			return nil, err
+		}
+		e.mu.Lock()
+		e.open[p.Symbol] = append(e.open[p.Symbol], p)
+		e.mu.Unlock()
+		e.say(owner, fmt.Sprintf("📈 Demo %s %s %s @ %s", notify.Symbol(p.Symbol), p.Side, lots(p.Lots), notify.Price(p.Entry)),
+			map[string]any{"event": "open", "position": p.ID})
+		return p, nil
+	case store.DemoLimit, store.DemoStop:
+		if !(r.Price > 0) {
+			return nil, errors.New("bekleyen emir için fiyat gerekli")
+		}
+		o := store.DemoOrder{Owner: owner, Symbol: r.Symbol, Side: r.Side, Type: r.Type, Lots: r.Lots,
+			Price: r.Price, Stop: r.Stop, Target: r.Target, Created: e.now().UTC()}
+		if triggered(o, q) {
+			// A buy limit above the market, or a buy stop below it, would fill
+			// at once: that is a market order typed in the wrong box.
+			return nil, fmt.Errorf("%s emri bu fiyatta hemen dolar; %s", typeName(r.Type), wrongSide(r.Side, r.Type))
+		}
+		if err := checkLevels(r.Side, r.Price, r.Stop, r.Target); err != nil {
+			return nil, err
+		}
+		o, err := e.store.AddDemoOrder(o)
+		if err != nil {
+			return nil, err
+		}
+		e.mu.Lock()
+		e.orders[o.Symbol] = append(e.orders[o.Symbol], o)
+		e.mu.Unlock()
+		if e.publish != nil {
+			e.publish(owner, map[string]any{"event": "order", "order": o.ID})
+		}
+		return o, nil
+	}
+	return nil, fmt.Errorf("bilinmeyen emir türü %q", r.Type)
+}
+
+// checkLevels refuses a stop or target on the wrong side of the price it is
+// measured from: it would close the position the moment it opened.
+func checkLevels(side string, px, stop, target float64) error {
+	if side == "long" {
+		if stop > 0 && stop >= px {
+			return fmt.Errorf("long'da SL fiyatın (%s) altında olmalı", notify.Price(px))
+		}
+		if target > 0 && target <= px {
+			return fmt.Errorf("long'da TP fiyatın (%s) üstünde olmalı", notify.Price(px))
+		}
+		return nil
+	}
+	if stop > 0 && stop <= px {
+		return fmt.Errorf("short'ta SL fiyatın (%s) üstünde olmalı", notify.Price(px))
+	}
+	if target > 0 && target >= px {
+		return fmt.Errorf("short'ta TP fiyatın (%s) altında olmalı", notify.Price(px))
+	}
+	return nil
+}
+
+func wrongSide(side, typ string) string {
+	switch {
+	case side == "long" && typ == store.DemoLimit:
+		return "buy limit fiyatın altında olmalı"
+	case side == "long":
+		return "buy stop fiyatın üstünde olmalı"
+	case typ == store.DemoLimit:
+		return "sell limit fiyatın üstünde olmalı"
+	}
+	return "sell stop fiyatın altında olmalı"
+}
+
+// Cancel cancels a pending order.
+func (e *Engine) Cancel(owner string, id int64) error {
+	if err := e.store.CancelDemoOrder(owner, id, e.now()); err != nil {
+		return err
+	}
+	e.mu.Lock()
+	for sym, os := range e.orders {
+		keep := os[:0]
+		for _, o := range os {
+			if o.ID != id {
+				keep = append(keep, o)
+			}
+		}
+		e.orders[sym] = keep
+	}
+	e.mu.Unlock()
+	if e.publish != nil {
+		e.publish(owner, map[string]any{"event": "cancel", "order": id})
+	}
+	return nil
+}
+
+// Move changes a pending order's price, stop and target, under the same rules
+// as placing it.
+func (e *Engine) Move(owner string, id int64, price, stop, target float64) (store.DemoOrder, error) {
+	var o store.DemoOrder
+	found := false
+	e.mu.Lock()
+	for _, os := range e.orders {
+		for _, x := range os {
+			if x.ID == id && x.Owner == owner {
+				o, found = x, true
+			}
+		}
+	}
+	e.mu.Unlock()
+	if !found {
+		return o, store.ErrDemoGone
+	}
+	if !(price > 0) || stop < 0 || target < 0 {
+		return o, errors.New("fiyat sıfırdan büyük, SL ve TP negatif olmamalı")
+	}
+	q, err := e.quote(o.Symbol)
+	if err != nil {
+		return o, err
+	}
+	next := o
+	next.Price, next.Stop, next.Target = price, stop, target
+	if triggered(next, q) {
+		return o, fmt.Errorf("%s emri bu fiyatta hemen dolar; %s", typeName(o.Type), wrongSide(o.Side, o.Type))
+	}
+	if err := checkLevels(o.Side, price, stop, target); err != nil {
+		return o, err
+	}
+	if err := e.store.MoveDemoOrder(owner, id, price, stop, target); err != nil {
+		return o, err
+	}
+	e.mu.Lock()
+	for i, x := range e.orders[o.Symbol] {
+		if x.ID == id {
+			e.orders[o.Symbol][i] = next
+		}
+	}
+	e.mu.Unlock()
+	if e.publish != nil {
+		e.publish(owner, map[string]any{"event": "move", "order": id})
+	}
+	return next, nil
+}
+
+// find returns owner's open position id.
+func (e *Engine) find(owner string, id int64) (store.DemoPosition, bool) {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	for _, ps := range e.open {
+		for _, p := range ps {
+			if p.ID == id && p.Owner == owner {
+				return p, true
+			}
+		}
+	}
+	return store.DemoPosition{}, false
+}
+
+// Close closes an open position at the current price.
+func (e *Engine) Close(owner string, id int64) (store.DemoPosition, error) {
+	p, ok := e.find(owner, id)
+	if !ok {
+		return p, store.ErrDemoGone
+	}
+	q, err := e.quote(p.Symbol)
+	if err != nil {
+		return p, err
+	}
+	done, err := e.store.CloseDemoPosition(owner, id, q.closeAt(p.Side), store.DemoClosed, e.now())
+	if err != nil {
+		return done, err
+	}
+	e.drop(p.Symbol, id)
+	if e.publish != nil {
+		e.publish(owner, map[string]any{"event": "close", "position": id})
+	}
+	return done, nil
+}
+
+func (e *Engine) drop(symbol string, id int64) {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	keep := e.open[symbol][:0]
+	for _, p := range e.open[symbol] {
+		if p.ID != id {
+			keep = append(keep, p)
+		}
+	}
+	e.open[symbol] = keep
+}
+
+// Modify moves an open position's stop and target; 0 removes one. Each must
+// still be on its own side of the price the position would close at now.
+func (e *Engine) Modify(owner string, id int64, stop, target float64) (store.DemoPosition, error) {
+	p, ok := e.find(owner, id)
+	if !ok {
+		return p, store.ErrDemoGone
+	}
+	if stop < 0 || target < 0 {
+		return p, errors.New("SL ve TP negatif olamaz")
+	}
+	q, err := e.quote(p.Symbol)
+	if err != nil {
+		return p, err
+	}
+	if err := checkLevels(p.Side, q.closeAt(p.Side), stop, target); err != nil {
+		return p, err
+	}
+	if err := e.store.SetDemoLevels(owner, id, stop, target); err != nil {
+		return p, err
+	}
+	e.mu.Lock()
+	for i, x := range e.open[p.Symbol] {
+		if x.ID == id {
+			e.open[p.Symbol][i].Stop, e.open[p.Symbol][i].Target = stop, target
+			p = e.open[p.Symbol][i]
+		}
+	}
+	e.mu.Unlock()
+	if e.publish != nil {
+		e.publish(owner, map[string]any{"event": "modify", "position": id})
+	}
+	return p, nil
+}
+
+// Reset starts owner's account over at balance, refusing while a position is
+// open. The pending orders go with the history.
+func (e *Engine) Reset(owner string, balance float64) (store.DemoAccount, error) {
+	a, err := e.store.ResetDemo(owner, balance, e.now())
+	if err != nil {
+		return a, err
+	}
+	e.mu.Lock()
+	for sym, os := range e.orders {
+		keep := os[:0]
+		for _, o := range os {
+			if o.Owner != owner {
+				keep = append(keep, o)
+			}
+		}
+		e.orders[sym] = keep
+	}
+	e.mu.Unlock()
+	if e.publish != nil {
+		e.publish(owner, map[string]any{"event": "reset"})
+	}
+	return a, nil
+}
+
+// Quote returns the price symbol can be dealt at now, for the page.
+func (e *Engine) Quote(symbol string) (Quote, bool) {
+	q, err := e.quote(symbol)
+	return q, err == nil
+}
+
+func typeName(t string) string {
+	if t == store.DemoStop {
+		return "stop"
+	}
+	return "limit"
+}
+
+func lots(v float64) string {
+	return strings.TrimRight(strings.TrimRight(fmt.Sprintf("%.4f", v), "0"), ".")
+}
+
+// money writes a P&L as the messages do: sign, two decimals, dollars.
+func money(v float64) string {
+	sign := "+"
+	if v < 0 {
+		sign, v = "−", -v
+	}
+	return fmt.Sprintf("%s%.2f$", sign, v)
+}

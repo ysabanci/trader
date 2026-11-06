@@ -15,6 +15,7 @@ import (
 	"sync"
 	"time"
 	"trader/internal/alerts"
+	"trader/internal/demo"
 
 	"trader/internal/backtest"
 	"trader/internal/calendar"
@@ -61,6 +62,10 @@ type Server struct {
 	// in handler tests; its methods are nil-safe.
 	alerts *alerts.Engine
 
+	// demo runs the demo account (demo.go). Nil in handler tests, where the
+	// demo endpoints answer that it is off.
+	demo *demo.Engine
+
 	// tg sends to Telegram (telegram.go): the owner's chat and, when set up,
 	// a group. Nil when Telegram is not set up; its methods are nil-safe.
 	tg *notify.Telegram
@@ -100,6 +105,7 @@ func (s *Server) Handler() http.Handler {
 	s.routeProp(mux)
 	s.routePropAccount(mux)
 	s.routeJournal(mux)
+	s.routeDemo(mux)
 	s.routeInstrument(mux)
 	mux.HandleFunc("GET /api/trades", s.listTrades)
 	mux.HandleFunc("POST /api/trades", s.addTrade)

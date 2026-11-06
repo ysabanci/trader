@@ -26,11 +26,12 @@ const (
 	KindICT      = "ict"      // ICT events on a watched symbol: MSS, CISD, SMT, CRT
 	KindLiq      = "liq"      // price entering an estimated liquidation zone
 	KindNews     = "news"     // economic calendar warnings
+	KindDemo     = "demo"     // demo account fills, stops and targets
 	KindSecurity = "security" // sign-ins, password changes, sign-up requests
 )
 
 // Kinds lists every kind, in the order the settings show them.
-var Kinds = []string{KindAlert, KindSweep, KindICT, KindLiq, KindNews, KindSecurity}
+var Kinds = []string{KindAlert, KindSweep, KindICT, KindLiq, KindNews, KindDemo, KindSecurity}
 
 // Route is where one kind of message goes.
 type Route struct {
@@ -52,6 +53,7 @@ func DefaultRoutes() Routes {
 		KindICT:      {Private: true},
 		KindLiq:      {Private: true},
 		KindNews:     {Private: true},
+		KindDemo:     {Private: true},
 		KindSecurity: {Private: true},
 	}
 }

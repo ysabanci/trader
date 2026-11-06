@@ -377,7 +377,7 @@ export const SECTIONS = [
           { ui: "❚❚ / ▶", t: "Durdur / yeniden kur", d: "Alarmı silmeden durdurur ya da yeniden etkinleştirir." },
           { ui: "✕", t: "Sil", d: "Alarmı siler." },
           { ui: "☐", t: "Süpürme alarmı", d: "“…PDH/PDL, Asya ve hafta seviyeleri süpürülünce haber ver” kutusu: bu sembolün önceki gün ve hafta yüksek/düşüklerinden ya da son Asya seansının yüksek/düşüğünden biri süpürüldüğünde haber verir." },
-          { ui: "Telegram · Bana · Grup", t: "Telegram hedefleri", d: "Yalnız yöneticide görünür. Fiyat ve çizim alarmları, süpürme alarmları, BTC ICT olayları, BTC likidasyon bölgeleri, haber uyarıları ve giriş/güvenlik bildirimleri için ayrı ayrı: **Bana** özel sohbetine, **Grup** Telegram grubuna gönderir. Değişiklik bir sonraki mesajdan geçerlidir. Grup sunucuda tanımlı değilse Grup sütunu soluktur. Giriş bildirimleri e-posta ve IP içerir; gruba açarsan gruptaki herkes görür." },
+          { ui: "Telegram · Bana · Grup", t: "Telegram hedefleri", d: "Yalnız yöneticide görünür. Fiyat ve çizim alarmları, süpürme alarmları, BTC ICT olayları, BTC likidasyon bölgeleri, haber uyarıları, demo hesap ve giriş/güvenlik bildirimleri için ayrı ayrı: **Bana** özel sohbetine, **Grup** Telegram grubuna gönderir. Değişiklik bir sonraki mesajdan geçerlidir. Grup sunucuda tanımlı değilse Grup sütunu soluktur. Giriş bildirimleri e-posta ve IP içerir; gruba açarsan gruptaki herkes görür." },
           { t: "Telegram bağlı / bağlı değil", d: "Bildirimlerin Telegram'a gidip gitmediği." },
           { ui: "Deneme bildirimi", t: "Deneme", d: "Bildirim yollarını sınar: sayfaya ve Telegram bağlıysa hem sana hem gruba deneme mesajı gönderir; hangi türün nereye gittiğinden bağımsızdır." },
         ],
@@ -397,6 +397,52 @@ export const SECTIONS = [
       },
       { tip: "Ölçüm (son 30 gün): 1 saatlik ve 4 saatlik okumalar birlikte günde ortalama 5–6 olay mesajı eder; 15 dakikalık eklenseydi günde yaklaşık 9 mesaj daha gelirdi." },
       { tip: "Site ilk alarmda tarayıcı bildirimi için izin ister. İzin verirsen sekme arka plandayken de bildirim alırsın." },
+    ],
+  },
+
+  {
+    id: "demo-hesap",
+    title: "Demo hesap",
+    lead: "Sanal parayla canlı fiyattan işlem: gerçek para ve broker yok. Emirler sunucuda dolar, SL ve TP sunucuda tetiklenir; sayfa kapalıyken de çalışır. Açılış bakiyesi 100.000 $'dır.",
+    blocks: [
+      { h: "Açmak" },
+      {
+        items: [
+          { ui: "Demo hesap", t: "Alt çubuktaki düğme", d: "Grafiğin altındaki çubukta. Grafiğin sol üstüne **SAT / AL** düğmelerini, altına hesap panelini açar; ✕ ya da aynı düğme kapatır. Kapalıyken de açık pozisyonların SL/TP'si çalışır." },
+          { ui: "SAT 75,798.85 · 0,1 · AL 75,798.86", t: "Al / sat", d: "SAT anlık **bid**, AL anlık **ask** fiyatını gösterir; aradaki kutu lot, altındaki küçük sayı spread'dir. Düğmeye basınca emir bileti açılır." },
+        ],
+      },
+      { h: "Emir bileti" },
+      {
+        items: [
+          { t: "Yön", d: "SAT ya da AL; ikisi de canlı fiyatını gösterir." },
+          { t: "Tür", d: "**Piyasa**: hemen, alışta ask'tan satışta bid'den dolar. **Limit**: fiyatın geri gelmesini bekler (buy limit fiyatın altında, sell limit üstünde). **Stop**: kırılmayı bekler (buy stop fiyatın üstünde, sell stop altında). Hemen dolacak bir limit ya da stop reddedilir." },
+          { t: "Lot, SL, TP", d: "SL ve TP isteğe bağlıdır; verilirse doğru tarafta olmalıdır (long'da SL altta, TP üstte). Bilet SL'de ve TP'de kaç dolar edeceğini, bakiyenin yüzde kaçı olduğunu ve R oranını yazar." },
+          { ui: "Enter · Esc", t: "Kısayollar", d: "Enter gönderir, Esc kapatır." },
+        ],
+      },
+      { h: "Grafikte" },
+      {
+        items: [
+          { ui: "Long 0.1 · −0,30 $ · ✕", t: "Pozisyon çizgisi", d: "Mavi çizgi giriş fiyatıdır; etiket yönü, lotu ve canlı kâr/zararı gösterir, ✕ piyasa fiyatından kapatır. SL ya da TP yoksa etikette **SL** / **TP** kutuları çıkar: sürükleyip bırakınca o fiyata konur." },
+          { ui: "SL · TP", t: "Stop ve hedef", d: "Kırmızı kesik çizgi SL, yeşil kesik çizgi TP; etiket o fiyatta kapanırsa kaç dolar edeceğini yazar. Çizgiyi sürükleyip bırakmak taşır, ✕ kaldırır. Fiyatın öbür yanına taşınamaz." },
+          { ui: "Sell limit 0.1 · ✕", t: "Bekleyen emir", d: "Noktalı çizgi; sürükleyip bırakmak emri yeni fiyata taşır, ✕ iptal eder." },
+          { ui: "Sağ tık", t: "Fiyata emir", d: "Grafikte boş bir yere sağ tıklayınca alarmın altında o fiyata **Buy limit / Sell stop** (fiyatın altında) ya da **Buy stop / Sell limit** (üstünde) çıkar; bilet o fiyatla açılır." },
+        ],
+      },
+      { h: "Hesap paneli" },
+      {
+        items: [
+          { t: "Bakiye · Equity · Açık K/Z · Toplam", d: "Bakiye yalnız kapanan işlemlerle değişir; equity açık pozisyonların canlı değeriyle birlikte; toplam başlangıca göre." },
+          { t: "Pozisyonlar", d: "Açık pozisyonlar; SL ve TP kutusuna yazıp Enter'a basmak taşır, **Kapat** piyasa fiyatından kapatır. Sembole tıklamak grafiği o sembole götürür." },
+          { t: "Emirler", d: "Bekleyen limit ve stop emirleri; **İptal** siler." },
+          { t: "Geçmiş", d: "Kapanan işlemler: nasıl kapandığı (SL, TP, Elle), kâr/zararı ve zamanı." },
+          { ui: "Sıfırla", t: "Baştan başlamak", d: "Hesabı istediğin bakiyeyle yeniden başlatır; bekleyen emirler ve geçmiş silinir, günlük kayıtları kalır. Açık pozisyon varken çalışmaz." },
+        ],
+      },
+      { h: "Günlük, prop ve Telegram" },
+      { p: "Açılan her demo pozisyonu **İşlem günlüğüne** de yazılır ve kapanınca orada da kapanır; böylece R, isabet ve beklenti istatistikleri demo işlemlerini de sayar. Günlükte bir demo işleminin fiyatları değiştirilemez, setup ve not yazılabilir. **Prop bekçisi** demo işlemlerini saymaz; o gerçek hesabını izler. Telegram bağlıysa dolan limit/stop emri, SL ve TP tek satırla gelir (örneğin **🛑 Demo BTC long SL 74.7K · −111.70$**); tablodaki **Demo hesap** satırından açılıp kapanır." },
+      { tip: "Komisyon alınmaz; maliyet yalnız spread'dir. Binance'te gerçek bid/ask kullanılır, Yahoo'dan gelen piyasalarda (forex, vadeli, hisse) bid ve ask son fiyattır, yani spread sıfırdır. Fiyat bir seviyenin üstünden atlarsa SL o anki fiyattan dolar; gerçek bir stop emri gibi kayma olur." },
     ],
   },
 

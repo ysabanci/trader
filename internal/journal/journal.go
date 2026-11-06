@@ -57,6 +57,9 @@ type Trade struct {
 	Setup   string    `json:"setup"`
 	Note    string    `json:"note"`
 	Created time.Time `json:"created"`
+	// Source is empty for a trade recorded by hand and "demo" for one the
+	// demo account opened and closed; the store sets it, never the page.
+	Source string `json:"source,omitempty"`
 
 	// Derived, filled by Enrich and never stored.
 	R        float64 `json:"r"`

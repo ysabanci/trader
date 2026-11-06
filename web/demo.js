@@ -1,0 +1,699 @@
+// The demo account on screen: TradingView's trading panel over play money.
+//
+// The server deals (internal/demo): orders fill and stops trigger there, at
+// the live bid and ask, with this page open or not. Here are the buttons to
+// trade with, the account at the bottom, and the positions on the chart —
+// entry, stop and target as lines, the stop and target dragged to move them,
+// a pending order dragged to its new price.
+
+import { $, $$, el, api, post, del, toast, guard, onLive, quotes, placeMenu, money, stamp } from "./core.js";
+import { chime } from "./alerts.js";
+
+const KEY = "demo.on";
+const TAB_KEY = "demo.tab";
+
+const state = {
+  ctx: null,        // what the chart hands over (attachDemo)
+  view: null,       // /api/demo
+  on: false,        // the panel and the trade buttons are shown
+  tab: "positions",
+  specs: new Map(), // symbol -> {spec, rate}
+  hits: [],         // clickable label parts painted this frame
+  lines: [],        // draggable lines painted this frame
+  drag: null,       // {kind, id, price, base}
+  ticket: null,     // the open ticket's state
+  dockTimer: 0,
+};
+
+/* ── wiring ─────────────────────────────────────────────────────────── */
+
+// attachDemo connects the module to the chart. ctx supplies the chart's
+// symbol, series, stage, a redraw, the price formatter and a way to open a
+// symbol.
+export function attachDemo(ctx) {
+  state.ctx = ctx;
+  try { state.on = localStorage.getItem(KEY) === "1"; } catch { /* private window */ }
+  try { state.tab = localStorage.getItem(TAB_KEY) || "positions"; } catch { /* idem */ }
+  $("#btn-demo")?.addEventListener("click", () => setOn(!state.on));
+  $("#dd-close")?.addEventListener("click", () => setOn(false));
+  $("#dd-reset")?.addEventListener("click", guard(reset));
+  for (const b of $$(".dd-tab")) b.addEventListener("click", () => { state.tab = b.dataset.tab; saveTab(); renderDock(); });
+  $("#dq-sell")?.addEventListener("click", (ev) => openTicket("short", ev.currentTarget));
+  $("#dq-buy")?.addEventListener("click", (ev) => openTicket("long", ev.currentTarget));
+  onLive("demo", onEvent);
+  onLive("quote", onQuote);
+  onLive("snapshot", () => paintQuick());
+  bindPointer();
+  apply();
+  refresh();
+}
+
+function saveTab() { try { localStorage.setItem(TAB_KEY, state.tab); } catch { /* private window */ } }
+
+function setOn(on) {
+  state.on = on;
+  try { localStorage.setItem(KEY, on ? "1" : "0"); } catch { /* private window */ }
+  apply();
+  if (on) refresh();
+}
+
+function apply() {
+  $("#demo-dock").hidden = !state.on;
+  $("#demo-quick").hidden = !state.on;
+  $("#btn-demo")?.classList.toggle("on", state.on);
+  paintQuick();
+  state.ctx?.resize?.();
+  state.ctx?.redraw();
+}
+
+export const refresh = guard(async () => {
+  state.view = await api("/api/demo");
+  for (const p of state.view.positions) state.specs.set(p.symbol, { contract: p.contract, rate: p.rate });
+  renderDock();
+  state.ctx?.redraw();
+});
+
+// demoSymbolChanged follows the chart to another instrument.
+export function demoSymbolChanged() {
+  paintQuick();
+  if (state.ticket) closeTicket();
+}
+
+function onEvent(ev) {
+  if (ev?.text) {
+    toast(ev.text);
+    chime();
+  }
+  refresh();
+}
+
+/* ── prices ─────────────────────────────────────────────────────────── */
+
+// bidAsk is what a symbol deals at: the feed's bid and ask, or its last price
+// both ways where the feed has none — the server does the same.
+function bidAsk(symbol) {
+  const q = quotes.get(symbol);
+  if (!q || !(q.price > 0)) return null;
+  let { bid, ask } = q;
+  if (!(bid > 0) || !(ask > 0) || bid > ask) bid = ask = q.price;
+  return { bid, ask };
+}
+
+const fmt = (v) => (state.ctx ? state.ctx.price(v) : String(v));
+const usd = (v) => `${v >= 0 ? "+" : "−"}${money(Math.abs(v))} $`;
+const sideName = (s) => (s === "short" ? "Short" : "Long");
+const orderName = (o) => `${o.side === "short" ? "Sell" : "Buy"} ${o.type}`;
+const lotsText = (v) => String(+v.toFixed(4));
+
+// pnl is what a position makes at price, as the server books it.
+function pnl(p, price) {
+  const move = (price - p.entry) * (p.side === "short" ? -1 : 1);
+  return move * p.lots * (p.contract || 1) * (p.rate || 1);
+}
+
+function closePrice(p) {
+  const ba = bidAsk(p.symbol);
+  if (!ba) return null;
+  return p.side === "short" ? ba.ask : ba.bid;
+}
+
+function onQuote(q) {
+  if (q.symbol === state.ctx?.symbol()) paintQuick();
+  const v = state.view;
+  if (!v || !state.on) return;
+  if (!v.positions.some((p) => p.symbol === q.symbol)) return;
+  // A tick a second per symbol is plenty for the figures; the chart redraws
+  // with its own candles anyway.
+  if (!state.dockTimer) {
+    state.dockTimer = setTimeout(() => { state.dockTimer = 0; renderFigures(); renderRows(); }, 250);
+  }
+}
+
+/* ── the trade buttons ──────────────────────────────────────────────── */
+
+// paintQuick shows TradingView's sell and buy buttons, each with its price.
+function paintQuick() {
+  if (!state.on) return;
+  const sym = state.ctx?.symbol();
+  const ba = sym ? bidAsk(sym) : null;
+  $("#dq-bid").textContent = ba ? fmt(ba.bid) : "—";
+  $("#dq-ask").textContent = ba ? fmt(ba.ask) : "—";
+  const spread = ba ? ba.ask - ba.bid : 0;
+  $("#dq-spread").textContent = ba && spread > 0 ? fmt(spread).replace(/^0[.,]/, ".") : "";
+}
+
+async function specOf(symbol) {
+  if (state.specs.has(symbol) && state.specs.get(symbol).spec) return state.specs.get(symbol);
+  const res = await api(`/api/instrument?symbol=${encodeURIComponent(symbol)}`);
+  const v = { spec: res.spec, contract: res.spec.contractSize, rate: res.quoteToAccount || 0 };
+  state.specs.set(symbol, v);
+  return v;
+}
+
+/* ── the ticket ─────────────────────────────────────────────────────── */
+
+function openTicket(side, anchor, at = {}) {
+  closeTicket();
+  const symbol = state.ctx?.symbol();
+  if (!symbol) return;
+  const t = state.ticket = { symbol, side, type: at.type || "market", node: null };
+  const lots = Number($("#dq-lots").value) || 1;
+  const node = t.node = el("div", { class: "popover demo-ticket", id: "demo-ticket", role: "dialog", "aria-label": "Demo emir" });
+  node.innerHTML = `
+    <div class="pop-head"><span>Demo emir · <b class="dt-sym"></b></span><button class="ghost small" data-act="close" title="Kapat">✕</button></div>
+    <div class="dt-body">
+      <div class="dt-sides">
+        <button type="button" class="dt-side sell" data-side="short"><span>SAT</span><b class="dt-bid">—</b></button>
+        <button type="button" class="dt-side buy" data-side="long"><span>AL</span><b class="dt-ask">—</b></button>
+      </div>
+      <div class="dt-types" role="group" aria-label="Emir türü">
+        <button type="button" data-type="market">Piyasa</button>
+        <button type="button" data-type="limit">Limit</button>
+        <button type="button" data-type="stop">Stop</button>
+      </div>
+      <label class="dt-row dt-price">Fiyat<input type="number" step="any" id="dt-price"></label>
+      <label class="dt-row">Lot<input type="number" step="any" min="0" id="dt-lots"></label>
+      <label class="dt-row">Stop loss<input type="number" step="any" min="0" id="dt-stop" placeholder="yok"></label>
+      <label class="dt-row">Take profit<input type="number" step="any" min="0" id="dt-target" placeholder="yok"></label>
+      <div class="dt-read" id="dt-read"></div>
+      <button type="button" class="primary dt-go" id="dt-go"></button>
+      <p class="dt-note">Demo: gerçek para yok. Emir sunucuda canlı fiyatla dolar; sayfa kapalıyken de SL/TP çalışır.</p>
+    </div>`;
+  document.body.append(node);
+  $(".dt-sym", node).textContent = state.ctx.title?.(symbol) || symbol;
+  $("#dt-lots", node).value = lots;
+  if (at.price) $("#dt-price", node).value = +at.price.toPrecision(10);
+  node.addEventListener("click", (ev) => {
+    const b = ev.target.closest("button");
+    if (!b) return;
+    if (b.dataset.act === "close") closeTicket();
+    if (b.dataset.side) { t.side = b.dataset.side; syncTicket(); }
+    if (b.dataset.type) {
+      t.type = b.dataset.type;
+      const p = $("#dt-price", node);
+      if (t.type !== "market" && !p.value) {
+        const ba = bidAsk(symbol);
+        if (ba) p.value = +((ba.bid + ba.ask) / 2).toPrecision(10);
+      }
+      syncTicket();
+    }
+  });
+  node.addEventListener("input", () => syncTicket());
+  node.addEventListener("keydown", (ev) => {
+    if (ev.key === "Escape") closeTicket();
+    if (ev.key === "Enter") { ev.preventDefault(); submit(); }
+  });
+  $("#dt-go", node).addEventListener("click", submit);
+  placeMenu(node, anchor);
+  specOf(symbol).then((s) => {
+    if (state.ticket !== t) return;
+    t.spec = s;
+    const lotsIn = $("#dt-lots", node);
+    lotsIn.step = String(s.spec.lotStep || "any");
+    lotsIn.min = String(s.spec.lotMin || 0);
+    syncTicket();
+  }).catch(() => {});
+  syncTicket();
+  setTimeout(() => document.addEventListener("pointerdown", outside, true), 0);
+  $("#dt-lots", node).focus();
+}
+
+function outside(ev) {
+  if (state.ticket && !state.ticket.node.contains(ev.target) && !ev.target.closest?.(".demo-quick")) closeTicket();
+}
+
+function closeTicket() {
+  state.ticket?.node.remove();
+  state.ticket = null;
+  document.removeEventListener("pointerdown", outside, true);
+  state.ctx?.redraw();
+}
+
+// ticketOrder reads the ticket into the order the server takes.
+function ticketOrder() {
+  const t = state.ticket, n = t.node;
+  const num = (id) => { const v = Number($(id, n).value); return isFinite(v) && v > 0 ? v : 0; };
+  return {
+    symbol: t.symbol, side: t.side, type: t.type, lots: num("#dt-lots"),
+    price: t.type === "market" ? 0 : num("#dt-price"), stop: num("#dt-stop"), target: num("#dt-target"),
+  };
+}
+
+// syncTicket redraws the ticket from its inputs: the side and type chosen,
+// the prices, and what the stop and target would make.
+function syncTicket() {
+  const t = state.ticket;
+  if (!t) return;
+  const n = t.node;
+  const ba = bidAsk(t.symbol);
+  $(".dt-bid", n).textContent = ba ? fmt(ba.bid) : "—";
+  $(".dt-ask", n).textContent = ba ? fmt(ba.ask) : "—";
+  for (const b of $$(".dt-side", n)) b.classList.toggle("on", b.dataset.side === t.side);
+  for (const b of $$(".dt-types button", n)) b.classList.toggle("on", b.dataset.type === t.type);
+  $(".dt-price", n).hidden = t.type === "market";
+  const o = ticketOrder();
+  const entry = o.type === "market" ? (ba ? (o.side === "short" ? ba.bid : ba.ask) : 0) : o.price;
+  const parts = [];
+  if (t.spec && entry > 0 && o.lots > 0 && t.spec.rate > 0) {
+    const pos = { side: o.side, entry, lots: o.lots, contract: t.spec.contract, rate: t.spec.rate };
+    const bal = state.view?.account?.balance || 0;
+    const share = (v) => (bal > 0 ? ` (%${(Math.abs(v) / bal * 100).toFixed(2)})` : "");
+    if (o.stop) { const v = pnl(pos, o.stop); parts.push(`<span class="neg">SL'de ${usd(v)}${share(v)}</span>`); }
+    if (o.target) { const v = pnl(pos, o.target); parts.push(`<span class="pos">TP'de ${usd(v)}${share(v)}</span>`); }
+    if (o.stop && o.target) parts.push(`R ${(Math.abs(o.target - entry) / Math.abs(entry - o.stop)).toFixed(2)}`);
+    parts.push(`<span class="muted">değer ${money(entry * o.lots * t.spec.contract * t.spec.rate)} $</span>`);
+  }
+  $("#dt-read", n).innerHTML = parts.join(" · ");
+  const go = $("#dt-go", n);
+  const verb = o.side === "short" ? "SAT" : "AL";
+  go.textContent = o.type === "market"
+    ? `${verb} ${lotsText(o.lots || 0)} · piyasa`
+    : `${o.side === "short" ? "Sell" : "Buy"} ${o.type} ${lotsText(o.lots || 0)} @ ${o.price ? fmt(o.price) : "—"}`;
+  go.classList.toggle("sell", o.side === "short");
+}
+
+const submit = guard(async () => {
+  const t = state.ticket;
+  if (!t) return;
+  const o = ticketOrder();
+  if (!(o.lots > 0)) throw new Error("lot gir");
+  $("#dt-go", t.node).disabled = true;
+  try {
+    await post("/api/demo/orders", o);
+  } finally {
+    if (state.ticket === t) $("#dt-go", t.node).disabled = false;
+  }
+  $("#dq-lots").value = o.lots;
+  closeTicket();
+  await refresh();
+});
+
+/* ── the account panel ──────────────────────────────────────────────── */
+
+function figures() {
+  const v = state.view;
+  if (!v) return null;
+  let float = 0;
+  for (const p of v.positions) {
+    const px = closePrice(p);
+    float += px ? pnl(p, px) : (p.float || 0);
+  }
+  const bal = v.account.balance;
+  return { bal, float, equity: bal + float, total: bal + float - v.account.start, start: v.account.start };
+}
+
+function renderFigures() {
+  const f = figures();
+  const box = $("#dd-figs");
+  if (!box || !f) return;
+  const cls = (x) => (x > 0 ? "pos" : x < 0 ? "neg" : "");
+  const share = f.total / f.start * 100;
+  const shareText = Math.abs(share) < 0.005 ? "0.00" : `${share > 0 ? "+" : "−"}${Math.abs(share).toFixed(2)}`;
+  box.innerHTML = `
+    <span>Bakiye <b>${money(f.bal)}</b></span>
+    <span>Equity <b>${money(f.equity)}</b></span>
+    <span>Açık K/Z <b class="${cls(f.float)}">${usd(f.float)}</b></span>
+    <span title="Başlangıç ${money(f.start)} $">Toplam <b class="${cls(f.total)}">${usd(f.total)}</b> <i>%${shareText}</i></span>`;
+}
+
+function renderDock() {
+  if (!state.view) return;
+  const v = state.view;
+  $("#dd-n-pos").textContent = v.positions.length || "";
+  $("#dd-n-ord").textContent = v.orders.length || "";
+  for (const b of $$(".dd-tab")) b.classList.toggle("on", b.dataset.tab === state.tab);
+  renderFigures();
+  renderRows();
+}
+
+function renderRows() {
+  const v = state.view, body = $("#dd-body");
+  if (!v || !body) return;
+  // Keep a level being typed into: a tick must not wipe it.
+  if (body.contains(document.activeElement) && document.activeElement.tagName === "INPUT") {
+    for (const p of v.positions) {
+      const cell = body.querySelector(`[data-float="${p.id}"]`);
+      const px = closePrice(p);
+      if (cell && px) { const x = pnl(p, px); cell.textContent = usd(x); cell.className = "r " + (x >= 0 ? "pos" : "neg"); }
+    }
+    return;
+  }
+  const sym = (s) => `<button class="dd-sym" data-open="${s}">${state.ctx?.title?.(s) || s}</button>`;
+  let html = "";
+  if (state.tab === "positions") {
+    if (!v.positions.length) html = `<p class="dd-empty">Açık pozisyon yok. Grafikteki AL / SAT ile işlem aç.</p>`;
+    else {
+      html = `<table class="dd-table"><thead><tr><th>Sembol</th><th>Yön</th><th class="r">Lot</th><th class="r">Giriş</th>
+        <th class="r">Fiyat</th><th class="r">SL</th><th class="r">TP</th><th class="r">K/Z</th><th class="r">Açılış</th><th></th></tr></thead><tbody>`;
+      for (const p of v.positions) {
+        const px = closePrice(p), x = px ? pnl(p, px) : p.float;
+        html += `<tr><td>${sym(p.symbol)}</td><td class="${p.side === "short" ? "neg" : "pos"}">${sideName(p.side)}</td>
+          <td class="r">${lotsText(p.lots)}</td><td class="r">${fmtFor(p.symbol, p.entry)}</td><td class="r">${px ? fmtFor(p.symbol, px) : "—"}</td>
+          <td class="r"><input class="dd-lv" data-pos="${p.id}" data-lv="stop" type="number" step="any" value="${p.stop || ""}" placeholder="—"></td>
+          <td class="r"><input class="dd-lv" data-pos="${p.id}" data-lv="target" type="number" step="any" value="${p.target || ""}" placeholder="—"></td>
+          <td class="r ${x >= 0 ? "pos" : "neg"}" data-float="${p.id}">${usd(x || 0)}</td>
+          <td class="r muted">${stamp(p.entryTime)}</td>
+          <td class="r"><button class="ghost small" data-close="${p.id}" title="Piyasa fiyatından kapat">Kapat</button></td></tr>`;
+      }
+      html += `</tbody></table>`;
+    }
+  } else if (state.tab === "orders") {
+    if (!v.orders.length) html = `<p class="dd-empty">Bekleyen emir yok.</p>`;
+    else {
+      html = `<table class="dd-table"><thead><tr><th>Sembol</th><th>Tür</th><th class="r">Lot</th><th class="r">Fiyat</th>
+        <th class="r">SL</th><th class="r">TP</th><th class="r">Verildi</th><th></th></tr></thead><tbody>`;
+      for (const o of v.orders) {
+        html += `<tr><td>${sym(o.symbol)}</td><td class="${o.side === "short" ? "neg" : "pos"}">${orderName(o)}</td>
+          <td class="r">${lotsText(o.lots)}</td><td class="r">${fmtFor(o.symbol, o.price)}</td>
+          <td class="r">${o.stop ? fmtFor(o.symbol, o.stop) : "—"}</td><td class="r">${o.target ? fmtFor(o.symbol, o.target) : "—"}</td>
+          <td class="r muted">${stamp(o.created)}</td>
+          <td class="r"><button class="ghost small" data-cancel="${o.id}">İptal</button></td></tr>`;
+      }
+      html += `</tbody></table>`;
+    }
+  } else {
+    if (!v.history.length) html = `<p class="dd-empty">Kapanmış işlem yok.</p>`;
+    else {
+      const how = { stop: "SL", target: "TP", manual: "Elle" };
+      html = `<table class="dd-table"><thead><tr><th>Sembol</th><th>Yön</th><th class="r">Lot</th><th class="r">Giriş</th>
+        <th class="r">Çıkış</th><th>Sonuç</th><th class="r">K/Z</th><th class="r">Kapanış</th></tr></thead><tbody>`;
+      for (const p of v.history) {
+        html += `<tr><td>${sym(p.symbol)}</td><td class="${p.side === "short" ? "neg" : "pos"}">${sideName(p.side)}</td>
+          <td class="r">${lotsText(p.lots)}</td><td class="r">${fmtFor(p.symbol, p.entry)}</td><td class="r">${fmtFor(p.symbol, p.exit)}</td>
+          <td>${how[p.outcome] || p.outcome}</td><td class="r ${p.pnl >= 0 ? "pos" : "neg"}">${usd(p.pnl)}</td>
+          <td class="r muted">${p.exitTime ? stamp(p.exitTime) : ""}</td></tr>`;
+      }
+      html += `</tbody></table>`;
+    }
+  }
+  body.innerHTML = html;
+}
+
+// fmtFor writes a price in the chart's precision when it is the chart's
+// symbol, and plainly otherwise.
+function fmtFor(symbol, v) {
+  return state.ctx ? state.ctx.price(v, symbol) : String(v);
+}
+
+function bindDock() {
+  const body = $("#dd-body");
+  body.addEventListener("click", guard(async (ev) => {
+    const b = ev.target.closest("button");
+    if (!b) return;
+    if (b.dataset.open) state.ctx?.open(b.dataset.open);
+    if (b.dataset.close) { await post(`/api/demo/positions/${b.dataset.close}/close`, {}); await refresh(); }
+    if (b.dataset.cancel) { await del(`/api/demo/orders/${b.dataset.cancel}`); await refresh(); }
+  }));
+  body.addEventListener("change", guard(async (ev) => {
+    const inp = ev.target.closest(".dd-lv");
+    if (!inp) return;
+    const p = state.view.positions.find((x) => String(x.id) === inp.dataset.pos);
+    if (!p) return;
+    const v = Number(inp.value) || 0;
+    const next = { stop: p.stop, target: p.target, [inp.dataset.lv]: v };
+    try {
+      await post(`/api/demo/positions/${p.id}`, next);
+    } finally {
+      inp.blur();
+      await refresh();
+    }
+  }));
+}
+
+async function reset() {
+  const v = state.view;
+  if (v?.positions.length) throw new Error("Önce açık pozisyonları kapat.");
+  const ans = prompt("Demo hesap bu bakiyeyle baştan başlar; bekleyen emirler ve geçmiş silinir, günlük kalır.\nBaşlangıç bakiyesi ($):", String(v?.account.start || 100000));
+  if (ans === null) return;
+  const balance = Number(String(ans).replace(/[^\d.]/g, ""));
+  await post("/api/demo/reset", { balance });
+  await refresh();
+  toast("Demo hesap sıfırlandı");
+}
+
+/* ── on the chart ───────────────────────────────────────────────────── */
+
+const BLUE = "#2962ff", RED = "#f23645", GREEN = "#089981", GREY = "#787b86";
+
+// paintDemo draws this symbol's positions and pending orders: the entry, the
+// stop and the target as lines with TradingView's labels, and what each is
+// worth. It records where the labels and lines are for the pointer.
+export function paintDemo(ctx, env) {
+  state.hits = [];
+  state.lines = [];
+  const c = state.ctx, v = state.view;
+  if (!c || !v || !state.on) return;
+  const sym = c.symbol();
+  const series = c.series();
+  const axis = c.axisWidth?.() || 0;
+  const right = env.w - axis;
+  const y = (p) => series.priceToCoordinate(p);
+  ctx.save();
+  ctx.font = `11px ${c.font || "sans-serif"}`;
+  ctx.textBaseline = "middle";
+  const drag = state.drag;
+
+  for (const p of v.positions) {
+    if (p.symbol !== sym) continue;
+    const px = closePrice(p);
+    const live = px ? pnl(p, px) : p.float || 0;
+    let stop = p.stop, target = p.target;
+    if (drag?.id === p.id && drag.what === "position") {
+      if (drag.kind === "stop") stop = drag.price;
+      if (drag.kind === "target") target = drag.price;
+    }
+    const ye = y(p.entry);
+    if (ye !== null) {
+      line(ctx, ye, right, BLUE, []);
+      const x0 = 70;
+      const parts = [
+        { text: `${sideName(p.side)} ${lotsText(p.lots)}`, fill: BLUE, color: "#fff" },
+        { text: usd(live), fill: live >= 0 ? GREEN : RED, color: "#fff" },
+      ];
+      if (!(stop > 0)) parts.push({ text: "SL", fill: "#fff", color: RED, border: RED, act: "drag", kind: "stop", id: p.id });
+      if (!(target > 0)) parts.push({ text: "TP", fill: "#fff", color: GREEN, border: GREEN, act: "drag", kind: "target", id: p.id });
+      parts.push({ text: "✕", fill: "#fff", color: GREY, border: GREY, act: "close", id: p.id, title: "Kapat" });
+      label(ctx, x0, ye, parts);
+      tag(ctx, right, env.w, ye, p.entry, BLUE);
+    }
+    for (const [kind, lv, color] of [["stop", stop, RED], ["target", target, GREEN]]) {
+      if (!(lv > 0)) continue;
+      const yl = y(lv);
+      if (yl === null) continue;
+      line(ctx, yl, right, color, [4, 3]);
+      const at = pnl(p, lv);
+      label(ctx, 70, yl, [
+        { text: kind === "stop" ? "SL" : "TP", fill: color, color: "#fff", act: "drag", kind, id: p.id },
+        { text: usd(at), fill: "#fff", color, border: color, act: "drag", kind, id: p.id },
+        { text: "✕", fill: "#fff", color: GREY, border: GREY, act: "clear", kind, id: p.id, title: "Kaldır" },
+      ]);
+      tag(ctx, right, env.w, yl, lv, color);
+      state.lines.push({ y: yl, what: "position", kind, id: p.id, base: lv });
+    }
+  }
+
+  for (const o of v.orders) {
+    if (o.symbol !== sym) continue;
+    const price = drag?.what === "order" && drag.id === o.id ? drag.price : o.price;
+    const yo = y(price);
+    if (yo === null) continue;
+    const color = o.side === "short" ? RED : BLUE;
+    line(ctx, yo, right, color, [2, 3]);
+    label(ctx, 70, yo, [
+      { text: `${orderName(o)} ${lotsText(o.lots)}`, fill: color, color: "#fff", act: "drag", kind: "price", id: o.id, what: "order" },
+      { text: "✕", fill: "#fff", color: GREY, border: GREY, act: "cancel", id: o.id, title: "İptal" },
+    ]);
+    tag(ctx, right, env.w, yo, price, color);
+    state.lines.push({ y: yo, what: "order", kind: "price", id: o.id, base: o.price });
+  }
+
+  // A new stop or target being pulled out of the entry label.
+  if (drag?.fresh) {
+    const yd = y(drag.price);
+    if (yd !== null) {
+      const color = drag.kind === "stop" ? RED : GREEN;
+      line(ctx, yd, right, color, [4, 3]);
+      tag(ctx, right, env.w, yd, drag.price, color);
+    }
+  }
+  ctx.restore();
+}
+
+function line(ctx, yy, right, color, dash) {
+  const yr = Math.round(yy) + 0.5;
+  ctx.strokeStyle = color;
+  ctx.lineWidth = 1;
+  ctx.setLineDash(dash);
+  ctx.beginPath();
+  ctx.moveTo(0, yr);
+  ctx.lineTo(right, yr);
+  ctx.stroke();
+  ctx.setLineDash([]);
+}
+
+// label draws TradingView's segmented tag on a line, left to right, and
+// records the parts that act on a click.
+function label(ctx, x, yy, parts) {
+  const h = 18, pad = 6;
+  let cx = x;
+  for (const part of parts) {
+    const w = Math.ceil(ctx.measureText(part.text).width) + pad * 2;
+    const top = Math.round(yy - h / 2);
+    ctx.fillStyle = part.fill;
+    ctx.fillRect(cx, top, w, h);
+    if (part.border) {
+      ctx.strokeStyle = part.border;
+      ctx.lineWidth = 1;
+      ctx.strokeRect(cx + 0.5, top + 0.5, w - 1, h - 1);
+    }
+    ctx.fillStyle = part.color;
+    ctx.fillText(part.text, cx + pad, top + h / 2 + 0.5);
+    if (part.act) state.hits.push({ x: cx, y: top, w, h, ...part });
+    cx += w;
+  }
+}
+
+// tag puts the line's price on the price axis, in its colour.
+function tag(ctx, right, w, yy, price, color) {
+  const h = 18, top = Math.round(yy - h / 2);
+  ctx.fillStyle = color;
+  ctx.fillRect(right, top, w - right, h);
+  ctx.fillStyle = "#fff";
+  ctx.fillText(fmt(price), right + 5, top + h / 2 + 0.5);
+}
+
+/* ── the pointer ────────────────────────────────────────────────────── */
+
+const NEAR = 4; // px either side of a line that grabs it
+
+function local(ev) {
+  const r = state.ctx.stage().getBoundingClientRect();
+  return { x: ev.clientX - r.left, y: ev.clientY - r.top };
+}
+
+function hitAt(x, y) {
+  return state.hits.find((h) => x >= h.x && x <= h.x + h.w && y >= h.y && y <= h.y + h.h) || null;
+}
+
+function lineAt(x, y) {
+  const right = state.ctx.stage().clientWidth - (state.ctx.axisWidth?.() || 0);
+  if (x > right) return null;
+  return state.lines.find((l) => Math.abs(l.y - y) <= NEAR) || null;
+}
+
+// bindPointer listens on the grid that holds the chart, in the capture phase,
+// so a press on a demo label or line is seen before the drawing layer and the
+// chart's own panning take it.
+function bindPointer() {
+  const grid = $("#chart-grid");
+  const stage = () => state.ctx.stage();
+  grid.addEventListener("pointerdown", (ev) => {
+    if (!state.on || ev.button !== 0 || !stage().contains(ev.target)) return;
+    const { x, y } = local(ev);
+    const hit = hitAt(x, y);
+    const ln = hit ? null : lineAt(x, y);
+    if (!hit && !ln) return;
+    ev.preventDefault();
+    ev.stopPropagation();
+    if (hit && hit.act !== "drag") {
+      act(hit);
+      return;
+    }
+    const what = hit?.what || ln?.what || "position";
+    const kind = hit?.kind || ln?.kind;
+    const id = hit?.id ?? ln?.id;
+    const base = ln?.base ?? baseOf(what, kind, id);
+    state.drag = { what, kind, id, price: base, fresh: !(base > 0), y0: y, moved: false };
+    if (state.drag.fresh) {
+      const p = state.view.positions.find((q) => q.id === id);
+      state.drag.price = p?.entry || 0;
+    }
+    stage().style.cursor = "ns-resize";
+    window.addEventListener("pointermove", move, true);
+    window.addEventListener("pointerup", up, true);
+  }, true);
+  grid.addEventListener("pointermove", (ev) => {
+    if (!state.on || state.drag || ev.buttons) return;
+    const { x, y } = local(ev);
+    const hit = hitAt(x, y);
+    const over = hit ? (hit.act === "drag" ? "ns-resize" : "pointer") : lineAt(x, y) ? "ns-resize" : "";
+    if (over) {
+      stage().style.cursor = over;
+      state.hover = true;
+    } else if (state.hover) {
+      stage().style.cursor = "";
+      state.hover = false;
+    }
+  }, true);
+  bindDock();
+}
+
+function baseOf(what, kind, id) {
+  if (what === "order") return state.view.orders.find((o) => o.id === id)?.price || 0;
+  const p = state.view.positions.find((q) => q.id === id);
+  return p ? p[kind] || 0 : 0;
+}
+
+function move(ev) {
+  const d = state.drag;
+  if (!d) return;
+  ev.preventDefault();
+  ev.stopPropagation();
+  const { y } = local(ev);
+  if (Math.abs(y - d.y0) > 2) d.moved = true;
+  const price = state.ctx.series().coordinateToPrice(y);
+  if (price !== null && isFinite(price) && price > 0) d.price = state.ctx.round(price);
+  state.ctx.redraw();
+}
+
+const up = guard(async (ev) => {
+  window.removeEventListener("pointermove", move, true);
+  window.removeEventListener("pointerup", up, true);
+  const d = state.drag;
+  state.ctx.stage().style.cursor = "";
+  ev.preventDefault();
+  ev.stopPropagation();
+  if (!d || !d.moved) {
+    state.drag = null;
+    state.ctx.redraw();
+    return;
+  }
+  try {
+    if (d.what === "order") {
+      const o = state.view.orders.find((x) => x.id === d.id);
+      if (o) await post(`/api/demo/orders/${o.id}`, { price: d.price, stop: o.stop, target: o.target });
+    } else {
+      const p = state.view.positions.find((x) => x.id === d.id);
+      if (p) await post(`/api/demo/positions/${p.id}`, { stop: p.stop, target: p.target, [d.kind]: d.price });
+    }
+  } finally {
+    state.drag = null;
+    await refresh();
+  }
+});
+
+const act = guard(async (hit) => {
+  if (hit.act === "close") {
+    await post(`/api/demo/positions/${hit.id}/close`, {});
+  } else if (hit.act === "cancel") {
+    await del(`/api/demo/orders/${hit.id}`);
+  } else if (hit.act === "clear") {
+    const p = state.view.positions.find((x) => x.id === hit.id);
+    if (p) await post(`/api/demo/positions/${p.id}`, { stop: p.stop, target: p.target, [hit.kind]: 0 });
+  }
+  await refresh();
+});
+
+// demoMenuItems offers TradingView's right-click orders at a price on the
+// chart: a limit on the side that waits for price to come back, a stop on
+// the side that waits for it to break through.
+export function demoMenuItems(price, anchor) {
+  const sym = state.ctx?.symbol();
+  const ba = sym ? bidAsk(sym) : null;
+  if (!state.on || !ba || !(price > 0)) return [];
+  const below = price < (ba.bid + ba.ask) / 2;
+  return [
+    { label: `Buy ${below ? "limit" : "stop"} ${fmt(price)}`, run: () => openTicket("long", anchor, { type: below ? "limit" : "stop", price }) },
+    { label: `Sell ${below ? "stop" : "limit"} ${fmt(price)}`, run: () => openTicket("short", anchor, { type: below ? "stop" : "limit", price }) },
+  ];
+}

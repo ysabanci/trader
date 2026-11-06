@@ -5,6 +5,9 @@ servisi. Tek bir Go binary'si: HTTP API + gömülü web paneli, veriler yerel SQ
 
 > Bu uygulama **emir göndermez** ve hiçbir borsa API anahtarı tutmaz. Sadece
 > herkese açık piyasa verisini okur ve senin elle girdiğin işlem defterini tutar.
+> **Demo hesap** (grafiğin altındaki *Demo hesap* düğmesi) sanal parayla canlı
+> fiyattan işlem yaptırır: emirler, SL ve TP sunucuda (`internal/demo`) dolar,
+> hiçbir borsaya gitmez.
 >
 > **Giriş her zaman açık.** Panel, API ve canlı akış oturum ister; oturumsuz
 > yalnız giriş sayfası ve sağlık denetimi görünür. Kayıt sayfası yoktur,

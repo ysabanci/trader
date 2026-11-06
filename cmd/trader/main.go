@@ -19,6 +19,7 @@ import (
 	"time"
 	"trader/internal/alerts"
 	"trader/internal/calendar"
+	"trader/internal/demo"
 
 	// Prop firm rules are anchored to a named zone — a daily limit resets at
 	// midnight in Prague, not in UTC — and time.LoadLocation reads the host's
@@ -115,6 +116,8 @@ func main() {
 	}
 	alertEngine := alerts.New(st, hub, phone, srv.TelegramOwner, srv.SweepLevels)
 	srv.SetAlerts(alertEngine)
+	demoEngine := demo.New(st, hub, srv.DemoValue)
+	srv.SetDemo(demoEngine)
 	srv.Resubscribe()
 
 	// The economic calendar is the same for everyone; what each account
@@ -139,6 +142,7 @@ func main() {
 
 	go manager.Run(ctx)
 	go alertEngine.Run(ctx)
+	go demoEngine.Run(ctx)
 	go cal.Run(ctx)
 	go newsWarner.Run(ctx)
 	go newsCollector.Run(ctx, 5*time.Minute)
