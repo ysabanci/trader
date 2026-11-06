@@ -375,6 +375,10 @@ func (s *Server) resubscribe() {
 	if extra, err := s.store.OpenJournalSymbols(time.Now().Add(-livePositionAge)); err == nil {
 		symbols = append(symbols, extra...)
 	}
+	// And a demo order or position, which fills and stops on the server.
+	if extra, err := s.store.DemoSymbols(); err == nil {
+		symbols = append(symbols, extra...)
+	}
 	s.manager.SetWatchlist(symbols)
 }
 

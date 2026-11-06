@@ -1682,3 +1682,94 @@ td { font-family: var(--mono); font-variant-numeric: tabular-nums; }
 .chart-settings { width: 270px; }
 .cs-list { display: flex; flex-direction: column; gap: 2px; padding: 6px 12px 10px; }
 .cs-row { display: flex; align-items: center; gap: 8px; padding: 4px 0; cursor: pointer; }
+
+/* ── demo account: TradingView's trading panel over play money ─────────── */
+
+/* Sell and buy under the title, each carrying its price. */
+.demo-quick {
+  display: inline-flex; align-items: stretch; margin-top: 4px; pointer-events: auto;
+  font: 12px var(--sans); border-radius: 4px; overflow: hidden; box-shadow: 0 0 0 1px var(--border);
+}
+.demo-quick[hidden] { display: none; }
+.dq-btn {
+  display: flex; flex-direction: column; align-items: flex-start; gap: 0; border: 0; cursor: pointer;
+  padding: 3px 10px; color: #fff; min-width: 84px; line-height: 1.25;
+}
+.dq-btn span { font-size: 10px; letter-spacing: .04em; opacity: .9; }
+.dq-btn b { font: 600 13px var(--mono); font-variant-numeric: tabular-nums; }
+.dq-btn.sell { background: var(--down); }
+.dq-btn.buy { background: var(--accent); align-items: flex-end; }
+.dq-btn:hover { filter: brightness(1.1); }
+.dq-mid {
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  background: var(--surface-1); padding: 0 4px; color: var(--text-muted);
+}
+.dq-mid input {
+  width: 58px; text-align: center; background: none; border: 0; color: var(--text);
+  font: 12px var(--mono); padding: 2px 0;
+}
+.dq-mid i { font-style: normal; font-size: 10px; min-height: 12px; }
+
+/* The ticket. */
+.demo-ticket { width: 270px; }
+.dt-body { display: flex; flex-direction: column; gap: 8px; padding: 10px; }
+.dt-sides { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.dt-side {
+  display: flex; flex-direction: column; align-items: center; padding: 6px; border-radius: 4px; cursor: pointer;
+  border: 1px solid var(--border-2); background: none; color: var(--text-2); font: 11px var(--sans);
+}
+.dt-side b { font: 600 14px var(--mono); font-variant-numeric: tabular-nums; }
+.dt-side.sell.on { background: var(--down); border-color: var(--down); color: #fff; }
+.dt-side.buy.on { background: var(--accent); border-color: var(--accent); color: #fff; }
+.dt-types { display: grid; grid-template-columns: repeat(3, 1fr); border: 1px solid var(--border-2); border-radius: 4px; overflow: hidden; }
+.dt-types button { background: none; border: 0; color: var(--text-2); padding: 5px 0; cursor: pointer; font: 12px var(--sans); }
+.dt-types button + button { border-left: 1px solid var(--border-2); }
+.dt-types button.on { background: var(--accent-dim); color: var(--accent); }
+.dt-row { display: grid; grid-template-columns: 90px 1fr; align-items: center; gap: 8px; font-size: 12px; color: var(--text-2); }
+.dt-row[hidden] { display: none; }
+.dt-row input { width: 100%; font-family: var(--mono); }
+.dt-read { font-size: 11px; line-height: 1.5; min-height: 16px; color: var(--text-2); }
+.dt-read .pos { color: var(--up); }
+.dt-read .neg { color: var(--down); }
+.dt-go { width: 100%; padding: 8px; font-weight: 600; }
+.dt-go.sell { background: var(--down); border-color: var(--down); }
+.dt-note { margin: 0; font-size: 10.5px; color: var(--text-muted); line-height: 1.4; }
+
+/* The panel under the chart. */
+.demo-dock {
+  flex: none; display: flex; flex-direction: column; height: 210px; min-height: 0;
+  border-top: 1px solid var(--border); background: var(--surface-1); font-size: 12px;
+}
+.demo-dock[hidden] { display: none; }
+.dd-head { display: flex; align-items: center; gap: 10px; padding: 0 6px; height: 32px; flex: none; border-bottom: 1px solid var(--border); }
+.dd-tabs { display: flex; gap: 2px; }
+.dd-tab {
+  background: none; border: 0; border-bottom: 2px solid transparent; color: var(--text-2); cursor: pointer;
+  padding: 6px 8px; font: 12px var(--sans);
+}
+.dd-tab.on { color: var(--text); border-bottom-color: var(--accent); }
+.dd-tab i { font-style: normal; color: var(--text-muted); }
+.dd-figs { display: flex; gap: 14px; color: var(--text-muted); white-space: nowrap; overflow: hidden; }
+.dd-figs b { color: var(--text); font: 500 12px var(--mono); font-variant-numeric: tabular-nums; }
+.dd-figs i { font-style: normal; color: var(--text-muted); }
+.dd-figs .pos, .dd-table .pos { color: var(--up); }
+.dd-figs .neg, .dd-table .neg { color: var(--down); }
+.dd-body { flex: 1; overflow: auto; min-height: 0; }
+.dd-empty { margin: 0; padding: 18px 12px; color: var(--text-muted); }
+.dd-table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+.dd-table th {
+  position: sticky; top: 0; background: var(--surface-1); text-align: left; font-weight: 500;
+  color: var(--text-muted); padding: 5px 8px; border-bottom: 1px solid var(--border);
+}
+.dd-table td { padding: 4px 8px; border-bottom: 1px solid var(--border); white-space: nowrap; }
+.dd-table .r { text-align: right; }
+.dd-table td.r { font-family: var(--mono); }
+.dd-table tr:hover td { background: var(--surface-2); }
+.dd-sym { background: none; border: 0; padding: 0; color: var(--text); cursor: pointer; font: 500 12px var(--sans); }
+.dd-sym:hover { color: var(--accent); }
+.dd-lv {
+  width: 92px; text-align: right; background: none; border: 1px solid transparent; border-radius: 3px;
+  color: var(--text); font: 12px var(--mono); padding: 1px 4px;
+}
+.dd-lv:hover, .dd-lv:focus { border-color: var(--border-2); background: var(--surface-2); }
+#btn-demo.on { color: var(--accent); }

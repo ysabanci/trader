@@ -16,6 +16,7 @@ import { Extremes } from "./extremes.js";
 import { killzoneAt } from "./sessions.js";
 import { logicalToX } from "./coords.js";
 import { attachAlerts, paintAlerts, openAlertDialog, canAlert, alertsSymbolChanged } from "./alerts.js";
+import { attachDemo, paintDemo, demoSymbolChanged, demoMenuItems } from "./demo.js";
 import { IndicatorSet, closePanel as closeIndicatorPanel, openPanel as openIndicatorPanel } from "./indicators.js";
 import { sma } from "./indmath.js";
 import { MiniChart } from "./minichart.js";
@@ -348,6 +349,18 @@ export function initChart() {
     lastPrice: () => quotes.get(state.symbol)?.price ?? state.candles[state.candles.length - 1]?.close,
     axisWidth: () => state.chart.priceScale("right").width(),
   });
+  attachDemo({
+    symbol: () => state.symbol,
+    series: () => state.main,
+    stage: () => $("#chart-stage"),
+    redraw: () => state.layer?.redraw(),
+    axisWidth: () => state.chart.priceScale("right").width(),
+    price: (v, s) => price(v, s || state.symbol),
+    round: (v) => Number(v.toFixed(state.digits)),
+    title: (s) => ticker(s),
+    open: (s) => loadSymbol(s, state.interval),
+    font: CHART_FONT,
+  });
   initKeyLevels({
     stage: $("#chart-stage"),
     bars: visibleCandles,
@@ -398,6 +411,7 @@ export function initChart() {
     });
     if (state.settings.extremes) paintExtremes(ctx, env);
     paintAlerts(ctx, env);
+    paintDemo(ctx, env);
     if (state.settings.countdown) paintCountdown(ctx);
     paintFutureTimes(ctx, env);
     placeSettingsButton();
@@ -787,6 +801,7 @@ export const loadSymbol = guard(async (symbol, interval) => {
   await state.layer.setContext(state.symbol, state.interval);
   if (superseded()) return;
   alertsSymbolChanged();
+  demoSymbolChanged();
   // Drawing labels format prices themselves; without this a EURUSD level would
   // be rounded to two decimals and read 1.16 instead of 1.15734.
   state.layer.priceDigits = state.digits;
@@ -2281,11 +2296,16 @@ function openDrawingMenu(item, x, y) {
 function openPriceMenu(at, x, y) {
   closeMenu();
   const anchor = pointAnchor(x, y);
+  // With the demo account open, the orders a price on the chart can take.
+  const orders = demoMenuItems(Number(at.toFixed(state.digits)), anchor).map((o) => el("button", {
+    type: "button", onclick: () => { closeMenu(); o.run(); },
+  }, [el("span", { text: o.label })]));
   const menu = el("div", { class: "rail-menu draw-ctx" }, [
     el("button", {
       type: "button",
       onclick: () => { closeMenu(); openAlertDialog({ symbol: state.symbol, at, anchor }); },
     }, [el("span", { text: `Alarm kur · ${price(at)}` }), el("span", { class: "kbd", text: "⌥A" })]),
+    ...(orders.length ? [el("div", { class: "menu-sep" }), ...orders] : []),
   ]);
   document.body.append(menu);
   placeMenu(menu, anchor, 2);

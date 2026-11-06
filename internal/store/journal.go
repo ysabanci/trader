@@ -33,13 +33,14 @@ CREATE TABLE IF NOT EXISTS journal_trades (
   lots         REAL NOT NULL DEFAULT 0,
   setup        TEXT NOT NULL DEFAULT '',
   note         TEXT NOT NULL DEFAULT '',
+  source       TEXT NOT NULL DEFAULT '',
   created      INTEGER NOT NULL
 );
 CREATE INDEX IF NOT EXISTS journal_entry ON journal_trades (entry_ts DESC);
 `
 
 const journalColumns = `id, symbol, interval, side, entry_ts, entry_price, stop_price,
-	target_price, exit_ts, exit_price, outcome, mae_price, risk_pct, lots, setup, note, created`
+	target_price, exit_ts, exit_price, outcome, mae_price, risk_pct, lots, setup, note, source, created`
 
 // JournalQuery narrows the journal.
 type JournalQuery struct {
@@ -92,7 +93,7 @@ func scanTrade(sc scanner) (journal.Trade, error) {
 	var entryTS, exitTS, created int64
 	err := sc.Scan(&t.ID, &t.Symbol, &t.Interval, &t.Side, &entryTS, &t.EntryPrice, &t.StopPrice,
 		&t.TargetPrice, &exitTS, &t.ExitPrice, &t.Outcome, &t.MAEPrice, &t.RiskPct, &t.Lots,
-		&t.Setup, &t.Note, &created)
+		&t.Setup, &t.Note, &t.Source, &created)
 	if err != nil {
 		return t, err
 	}

@@ -215,7 +215,8 @@ func (s *Server) propAccountView(ctx context.Context, ownerKey string, now time.
 	}
 	var booked []prop.Booked
 	for _, t := range trades {
-		if !isLive(t, now) {
+		// The prop panel follows a real account; demo trades are play money.
+		if !isLive(t, now) || t.Source == store.SourceDemo {
 			continue
 		}
 		switch {

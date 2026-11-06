@@ -83,7 +83,7 @@ func Open(path string) (*Store, error) {
 	}
 	// The driver serializes writes anyway; a small pool avoids SQLITE_BUSY churn.
 	db.SetMaxOpenConns(4)
-	if _, err := db.Exec(schema + terminalSchema + propSchema + journalSchema + newsSourceSchema + usersSchema + registrationsSchema + alertsSchema + calendarSchema); err != nil {
+	if _, err := db.Exec(schema + terminalSchema + propSchema + journalSchema + newsSourceSchema + usersSchema + registrationsSchema + alertsSchema + calendarSchema + demoSchema); err != nil {
 		db.Close()
 		return nil, fmt.Errorf("schema: %w", err)
 	}
@@ -108,6 +108,9 @@ func Open(path string) (*Store, error) {
 func migrate(db *sql.DB) error {
 	for _, m := range []struct{ table, column, def string }{
 		{"journal_trades", "lots", "REAL NOT NULL DEFAULT 0"},
+		// Who wrote a trade: empty for one recorded by hand, "demo" for one
+		// the demo account opened.
+		{"journal_trades", "source", "TEXT NOT NULL DEFAULT ''"},
 		// Tables keyed by their own id take the column directly.
 		{"drawings", "owner", "TEXT NOT NULL DEFAULT ''"},
 		// The space a drawing belongs to. Empty is the chart a person draws on

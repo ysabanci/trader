@@ -332,6 +332,7 @@ const TG_KINDS = [
   ["sweep", "Süpürme alarmları"],
   ["ict", "BTC ICT olayları (MSS, CISD, SMT, CRT)"],
   ["liq", "BTC likidasyon bölgeleri"],
+  ["demo", "Demo hesap: dolan emir, SL, TP"],
   ["news", "Haber uyarıları"],
   ["security", "Giriş ve güvenlik"],
 ];
