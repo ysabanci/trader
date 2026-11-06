@@ -99,6 +99,10 @@ func TestJournalFollowsThePosition(t *testing.T) {
 	if j.Source != store.SourceDemo || j.Outcome != "target" || j.ExitPrice != 73995 || j.EntryPrice != 74995 || j.StopPrice != 76000 {
 		t.Fatalf("günlük kaydı: %+v", j)
 	}
+	// The Journal sheet's account, risk and K/Z come with it: (76000 − 74995) × 1 risked, 1000 made.
+	if j.Account != "Demo" || j.RiskUSD == nil || *j.RiskUSD != 1005 || j.PnL == nil || *j.PnL != 1000 {
+		t.Fatalf("hesap/risk/K/Z: %q %v %v", j.Account, j.RiskUSD, j.PnL)
+	}
 	if r.balance(t) != 11000 {
 		t.Fatalf("bakiye %v", r.balance(t))
 	}

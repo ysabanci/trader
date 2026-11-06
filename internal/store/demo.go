@@ -392,10 +392,15 @@ func (s *Store) OpenDemoPosition(p DemoPosition, orderID int64) (DemoPosition, e
 		}
 	}
 	at := p.EntryTime.UnixMilli()
+	// What the stop risks, in dollars, as the Journal sheet's Risk ($).
+	var risk any
+	if p.Stop > 0 {
+		risk = round2(math.Abs(p.Entry-p.Stop) * p.Lots * p.Contract * p.Rate)
+	}
 	res, err := tx.Exec(`INSERT INTO journal_trades
-		(owner, symbol, side, entry_ts, entry_price, stop_price, target_price, lots, outcome, source, created)
-		VALUES (?,?,?,?,?,?,?,?,'open',?,?)`,
-		p.Owner, p.Symbol, p.Side, at, p.Entry, p.Stop, p.Target, p.Lots, SourceDemo, at)
+		(owner, symbol, side, entry_ts, entry_price, stop_price, target_price, lots, outcome, source, account, risk_usd, created)
+		VALUES (?,?,?,?,?,?,?,?,'open',?,'Demo',?,?)`,
+		p.Owner, p.Symbol, p.Side, at, p.Entry, p.Stop, p.Target, p.Lots, SourceDemo, risk, at)
 	if err != nil {
 		return p, err
 	}
@@ -452,10 +457,9 @@ func (s *Store) CloseDemoPosition(owner string, id int64, price float64, outcome
 	if _, err := tx.Exec(`UPDATE demo_accounts SET balance = balance + ? WHERE owner=?`, p.PnL, owner); err != nil {
 		return p, err
 	}
-	// The journal names how a trade ended the same way, except that it knows
-	// no "manual" demo close by another name.
-	if _, err := tx.Exec(`UPDATE journal_trades SET exit_ts=?, exit_price=?, outcome=? WHERE owner=? AND id=? AND source=?`,
-		t.UnixMilli(), price, outcome, owner, p.JournalID, SourceDemo); err != nil {
+	// The journal names how a trade ended the same way.
+	if _, err := tx.Exec(`UPDATE journal_trades SET exit_ts=?, exit_price=?, outcome=?, pnl=? WHERE owner=? AND id=? AND source=?`,
+		t.UnixMilli(), price, outcome, p.PnL, owner, p.JournalID, SourceDemo); err != nil {
 		return p, err
 	}
 	return p, tx.Commit()

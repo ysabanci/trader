@@ -111,6 +111,18 @@ func migrate(db *sql.DB) error {
 		// Who wrote a trade: empty for one recorded by hand, "demo" for one
 		// the demo account opened.
 		{"journal_trades", "source", "TEXT NOT NULL DEFAULT ''"},
+		// The Journal sheet's columns.
+		{"journal_trades", "account", "TEXT NOT NULL DEFAULT ''"},
+		{"journal_trades", "session_tag", "TEXT NOT NULL DEFAULT ''"},
+		{"journal_trades", "bias", "TEXT NOT NULL DEFAULT ''"},
+		{"journal_trades", "overnight", "TEXT NOT NULL DEFAULT ''"},
+		{"journal_trades", "rules_ok", "TEXT NOT NULL DEFAULT ''"},
+		{"journal_trades", "emotion", "TEXT NOT NULL DEFAULT ''"},
+		{"journal_trades", "lesson", "TEXT NOT NULL DEFAULT ''"},
+		{"journal_trades", "shot", "TEXT NOT NULL DEFAULT ''"},
+		{"journal_trades", "mfe_price", "REAL NOT NULL DEFAULT 0"},
+		{"journal_trades", "pnl", "REAL"},
+		{"journal_trades", "risk_usd", "REAL"},
 		// Tables keyed by their own id take the column directly.
 		{"drawings", "owner", "TEXT NOT NULL DEFAULT ''"},
 		// The space a drawing belongs to. Empty is the chart a person draws on
@@ -143,6 +155,18 @@ var onceMigrations = []struct {
 	name  string
 	stmts []string
 }{
+	{
+		// Demo trades journalled before the Journal sheet's columns existed:
+		// their account, risk and K/Z are in the demo account's own rows.
+		name: "demo-journal-columns",
+		stmts: []string{
+			`UPDATE journal_trades SET account='Demo' WHERE source='demo' AND account=''`,
+			`UPDATE journal_trades SET pnl=(SELECT p.pnl FROM demo_positions p WHERE p.journal_id=journal_trades.id AND p.outcome<>'open')
+			 WHERE source='demo' AND pnl IS NULL AND outcome<>'open'`,
+			`UPDATE journal_trades SET risk_usd=(SELECT ROUND(ABS(p.entry-p.stop)*p.lots*p.contract*p.rate, 2) FROM demo_positions p WHERE p.journal_id=journal_trades.id AND p.stop>0)
+			 WHERE source='demo' AND risk_usd IS NULL`,
+		},
+	},
 	{
 		// Yahoo daily and weekly bars cached before they followed the
 		// exchange's clock: the same day stored twice, and bars an hour off

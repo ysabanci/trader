@@ -1,0 +1,185 @@
+// The Journal page's arithmetic: what the trader's workbook computed in its
+// grey columns (Trade_Journal_v2.xlsx), from the journal's trades. Pure, so
+// it is tested without a page (web/tests/bookmath_test.js).
+//
+// Rows run in date order, as the workbook's did, because the balance, the
+// drawdown and the streaks are running figures.
+
+export const DAYS = ["Pzt", "Sal", "Çar", "Per", "Cum", "Cmt", "Paz"];
+
+// Türkiye keeps UTC+3 all year; the workbook's dates and hours are its.
+const TR_OFFSET = 3 * 3600 * 1000;
+
+export function trParts(iso) {
+  const d = new Date(Date.parse(iso) + TR_OFFSET);
+  const pad = (n) => String(n).padStart(2, "0");
+  return {
+    date: `${d.getUTCFullYear()}-${pad(d.getUTCMonth() + 1)}-${pad(d.getUTCDate())}`,
+    time: `${pad(d.getUTCHours())}:${pad(d.getUTCMinutes())}`,
+    day: DAYS[(d.getUTCDay() + 6) % 7],
+  };
+}
+
+// fromTR turns a Türkiye date and time back into an instant.
+export function fromTR(date, time) {
+  const [y, m, d] = date.split("-").map(Number);
+  const [hh, mm] = (time || "00:00").split(":").map(Number);
+  return new Date(Date.UTC(y, m - 1, d, hh, mm) - TR_OFFSET).toISOString();
+}
+
+// The journal's own session names, as the workbook's list writes them.
+const SESSION_NAMES = { "Asya": "Asya", "Londra": "London KZ", "NY AM": "NY AM KZ", "NY PM": "NY PM", "NY öğle": "Killzone dışı", "seans dışı": "Killzone dışı" };
+export const sessionOf = (t) => t.sessionTag || SESSION_NAMES[t.session] || t.session || "";
+
+const num = (v) => (typeof v === "number" && isFinite(v) ? v : null);
+
+// planRR is the target's distance over the stop's.
+export function planRR(t) {
+  const e = num(t.entryPrice), s = num(t.stopPrice), tp = num(t.targetPrice);
+  if (!e || !s || !tp || e === s) return null;
+  return Math.abs(tp - e) / Math.abs(e - s);
+}
+
+// resultR is K/Z over Risk ($) when both are known — the broker's figures,
+// commission in — and the price move over the stop distance otherwise.
+export function resultR(t) {
+  const pnl = num(t.pnl), risk = num(t.riskUsd);
+  if (pnl !== null && risk !== null) return risk !== 0 ? pnl / risk : null;
+  const e = num(t.entryPrice), s = num(t.stopPrice), x = num(t.exitPrice);
+  if (!e || !s || !x || e === s) return null;
+  return (x - e) / (e - s);
+}
+
+export function resultOf(r, be) {
+  if (r === null) return "";
+  if (r > be) return "Win";
+  if (r < -be) return "Loss";
+  return "BE";
+}
+
+// overnight is the trader's answer when given, else whether the exit fell on
+// another Türkiye day than the entry.
+export function overnightOf(t) {
+  if (t.overnight) return t.overnight;
+  if (!t.exitTime || String(t.exitTime).startsWith("0001-") || !(t.exitPrice > 0)) return "";
+  return trParts(t.exitTime).date !== trParts(t.entryTime).date ? "Evet" : "Hayır";
+}
+
+// rows computes the grey columns for trades in date order. start is the
+// balance the account began with.
+export function rows(trades, settings, start = settings.startBalance) {
+  const sorted = [...trades].sort((a, b) => Date.parse(a.entryTime) - Date.parse(b.entryTime) || a.id - b.id);
+  const daily = new Map();
+  for (const t of sorted) {
+    const d = trParts(t.entryTime).date;
+    daily.set(d, (daily.get(d) || 0) + (num(t.pnl) || 0));
+  }
+  let cum = 0, peak = start, lossRun = 0, winRun = 0;
+  return sorted.map((t, i) => {
+    const tr = trParts(t.entryTime);
+    const before = start + cum;
+    const risk = num(t.riskUsd);
+    cum += num(t.pnl) || 0;
+    const balance = start + cum;
+    peak = Math.max(peak, balance);
+    const r = resultR(t);
+    const result = resultOf(r, settings.breakevenR);
+    if (result) {
+      lossRun = result === "Loss" ? lossRun + 1 : 0;
+      winRun = result === "Win" ? winRun + 1 : 0;
+    }
+    return {
+      t, no: i + 1, ...tr,
+      session: sessionOf(t),
+      overnight: overnightOf(t),
+      planRR: planRR(t),
+      r, result,
+      riskPct: risk !== null && before > 0 ? risk / before : null,
+      balance,
+      dailyPnl: daily.get(tr.date),
+      dd: balance / peak - 1,
+      lossRun: result ? lossRun : null,
+      winRun: result ? winRun : null,
+    };
+  });
+}
+
+/* ── statistics ─────────────────────────────────────────────────────── */
+
+const sum = (xs) => xs.reduce((a, b) => a + b, 0);
+const mean = (xs) => (xs.length ? sum(xs) / xs.length : null);
+
+// perf is the İstatistik sheet's performance column for some rows.
+export function perf(rs) {
+  const scored = rs.filter((x) => x.r !== null);
+  const R = scored.map((x) => x.r);
+  const wins = scored.filter((x) => x.result === "Win"), losses = scored.filter((x) => x.result === "Loss");
+  const pos = sum(R.filter((v) => v > 0)), neg = -sum(R.filter((v) => v < 0));
+  const rate = (xs) => {
+    const w = xs.filter((x) => x.result === "Win").length, l = xs.filter((x) => x.result === "Loss").length;
+    return w + l ? w / (w + l) : null;
+  };
+  const ruled = scored.filter((x) => x.t.rulesOk === "Evet"), broke = scored.filter((x) => x.t.rulesOk === "Hayır");
+  return {
+    n: scored.length,
+    win: wins.length, loss: losses.length, be: scored.filter((x) => x.result === "BE").length,
+    winRate: rate(scored),
+    avgWin: mean(wins.map((x) => x.r)), avgLoss: mean(losses.map((x) => x.r)),
+    expectancy: mean(R), totalR: sum(R),
+    pf: neg > 0 ? pos / neg : null,
+    best: R.length ? Math.max(...R) : null, worst: R.length ? Math.min(...R) : null,
+    maxLossRun: Math.max(0, ...scored.map((x) => x.lossRun || 0)),
+    maxWinRun: Math.max(0, ...scored.map((x) => x.winRun || 0)),
+    rulesShare: ruled.length + broke.length ? ruled.length / (ruled.length + broke.length) : null,
+    winRateRuled: rate(ruled), winRateBroke: rate(broke),
+  };
+}
+
+// account is the İstatistik sheet's Hesap durumu: the balance against the
+// firm's rules.
+export function account(rs, settings, start = settings.startBalance) {
+  const total = sum(rs.map((x) => num(x.t.pnl) || 0));
+  const balance = start + total;
+  const maxDD = rs.length ? Math.min(0, ...rs.map((x) => x.dd)) : 0;
+  const days = new Map(rs.map((x) => [x.date, x.dailyPnl]));
+  const worstDay = days.size ? Math.min(...days.values()) : null;
+  const risks = rs.map((x) => x.riskPct).filter((v) => v !== null);
+  const target = start * settings.profitTarget;
+  const dailyLimit = start * settings.dailyLimit;
+  const lastDD = rs.length ? rs[rs.length - 1].dd : 0;
+  const rate = (xs) => {
+    const w = xs.filter((x) => x.result === "Win").length, l = xs.filter((x) => x.result === "Loss").length;
+    return w + l ? w / (w + l) : null;
+  };
+  let status = "Devam";
+  if (worstDay !== null && worstDay <= -dailyLimit) status = "Günlük limit aşıldı";
+  if (maxDD <= -settings.maxDrawdown) status = "Drawdown limiti aşıldı";
+  else if (total >= target && status === "Devam") status = "Kâr hedefi tamam";
+  return {
+    start, total, balance, ret: total / start,
+    target, toTarget: Math.max(0, target - total),
+    maxDD, toDDLimit: settings.maxDrawdown + lastDD,
+    worstDay, dailyLimit,
+    avgRisk: mean(risks),
+    overRisk: risks.filter((v) => v > settings.riskTarget * 1.05).length,
+    winRateOvernight: rate(rs.filter((x) => x.overnight === "Evet")),
+    winRateIntraday: rate(rs.filter((x) => x.overnight === "Hayır")),
+    status,
+  };
+}
+
+// breakdown groups rows by key — seans, parite, setup, gün, yön — with each
+// group's count, win rate, total and average R.
+export function breakdown(rs, key) {
+  const groups = new Map();
+  for (const x of rs) {
+    if (x.r === null) continue;
+    const k = key(x) || "—";
+    if (!groups.has(k)) groups.set(k, []);
+    groups.get(k).push(x);
+  }
+  return [...groups.entries()].map(([name, xs]) => {
+    const p = perf(xs);
+    return { name, n: p.n, winRate: p.winRate, totalR: p.totalR, avgR: p.expectancy };
+  }).sort((a, b) => b.n - a.n);
+}

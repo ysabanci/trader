@@ -11,6 +11,7 @@ import { initChart, loadWatchlist, refreshChartTheme, restoreIndicators, openSav
 import { enterChartGo, leaveChartGo } from "./chartgo.js";
 import { initProp, renderPropReport, subscribeProfiles } from "./prop.js";
 import { loadJournal, openDialog as openTradeDialog, fillPropSelect } from "./journal.js";
+import { loadBook } from "./book.js";
 import { initAccount } from "./account.js";
 import { loadProfile } from "./profile.js";
 import { initCalendar } from "./calendar.js";
@@ -18,12 +19,12 @@ import { initPropGuard } from "./propguard.js";
 
 /* ── routing ────────────────────────────────────────────────────────── */
 
-const VIEWS = ["news", "chart", "chartgo", "saved", "journal", "research", "profile", "guide"];
+const VIEWS = ["news", "chart", "chartgo", "saved", "journal", "book", "research", "profile", "guide"];
 
 // ChartGo renders in the chart section rather than one of its own: it is the
 // same chart reading a different drawing space, so giving it a second section
 // would have meant a second chart to keep in step with the first.
-const SECTION = { news: "news", chart: "chart", chartgo: "chart", saved: "saved", journal: "journal", research: "research", profile: "profile", guide: "guide" };
+const SECTION = { news: "news", chart: "chart", chartgo: "chart", saved: "saved", journal: "journal", book: "book", research: "research", profile: "profile", guide: "guide" };
 const SECTIONS = [...new Set(Object.values(SECTION))];
 let current = "chart";
 
@@ -39,6 +40,7 @@ function show(view) {
   if (view === "news") loadNews();
   if (view === "saved") loadSnapshots();
   if (view === "journal") loadJournal();
+  if (view === "book") loadBook();
   if (view === "research") loadMeta();
   if (view === "profile") loadProfile();
   // The guide's code and words load the first time it is opened, not with
