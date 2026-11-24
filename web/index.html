@@ -15,15 +15,18 @@
        panel covers the toolbar, so a button placed there is unreachable exactly
        when it is needed. -->
   <button class="ghost icon-btn" id="btn-watch" title="İzleme listesi (W)" aria-label="İzleme listesi" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M9 6h11M9 12h11M9 18h11M4.5 6h.01M4.5 12h.01M4.5 18h.01"/></svg></button>
+  <!-- Three tabs; the pages inside each are in its ▾ menu and in ⌘K. The
+       other pages keep a hidden tab of their own, so links to them work. -->
   <nav class="tabs" role="tablist">
-    <button class="tab" role="tab" data-view="news" aria-selected="false">Haberler</button>
-    <button class="tab" role="tab" data-view="chart" aria-selected="true">Canlı Chart</button>
-    <button class="tab" role="tab" data-view="chartgo" aria-selected="false">ChartGo</button>
-    <button class="tab" role="tab" data-view="saved" aria-selected="false">Kayıtlı Chartlar</button>
-    <button class="tab" role="tab" data-view="journal" aria-selected="false">Günlük</button>
-    <button class="tab" role="tab" data-view="book" aria-selected="false">Journal</button>
-    <button class="tab" role="tab" data-view="research" aria-selected="false">Araştırma</button>
-    <button class="tab" role="tab" data-view="profile" aria-selected="false">Profil</button>
+    <button class="tab tab-group" role="tab" data-view="chart" data-group="chart" aria-selected="true" title="Grafik · ▾ ChartGo ve kayıtlı chartlar"><span class="tab-label">Grafik</span><span class="tab-caret" aria-hidden="true">▾</span></button>
+    <button class="tab tab-group" role="tab" data-view="book" data-group="book" aria-selected="false" title="Journal · ▾ Günlük ve Araştırma (backtest)"><span class="tab-label">Journal</span><span class="tab-caret" aria-hidden="true">▾</span></button>
+    <button class="tab tab-group" role="tab" data-view="home" data-group="home" aria-selected="false" title="Pano · ▾ Haberler"><span class="tab-label">Pano</span><span class="tab-caret" aria-hidden="true">▾</span></button>
+    <button class="tab" role="tab" data-view="chartgo" aria-selected="false" hidden>ChartGo</button>
+    <button class="tab" role="tab" data-view="saved" aria-selected="false" hidden>Kayıtlı Chartlar</button>
+    <button class="tab" role="tab" data-view="journal" aria-selected="false" hidden>Günlük</button>
+    <button class="tab" role="tab" data-view="research" aria-selected="false" hidden>Araştırma</button>
+    <button class="tab" role="tab" data-view="news" aria-selected="false" hidden>Haberler</button>
+    <button class="tab" role="tab" data-view="profile" aria-selected="false" hidden>Profil</button>
   </nav>
   <div class="topbar-right">
     <!-- The next release that matters, counted down; red inside the window a
@@ -33,13 +36,15 @@
     <button type="button" class="cal-pill idle" id="cal-pill" aria-haspopup="dialog"><span class="cp-dot"></span><span class="cp-label">Takvim</span></button>
     <span class="conn" id="conn-state" title="Canlı bağlantı durumu"><i class="dot"></i><span id="conn-text">bağlanıyor…</span></span>
     <span class="clock" id="utc-clock" title="UTC saat">--:--:--</span>
-    <button id="help-btn" class="ghost help-btn" title="Kılavuz (?)" aria-label="Kılavuz">?</button>
-    <button id="theme-toggle" class="ghost icon-btn" title="Tema değiştir" aria-label="Tema değiştir"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="12" cy="12" r="8"/><path d="M12 4a8 8 0 010 16z" fill="currentColor"/></svg></button>
+    <button id="help-btn" class="ghost help-btn" hidden title="Kılavuz (?)" aria-label="Kılavuz">?</button>
+    <button id="theme-toggle" class="ghost icon-btn" hidden title="Tema değiştir" aria-label="Tema değiştir"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="12" cy="12" r="8"/><path d="M12 4a8 8 0 010 16z" fill="currentColor"/></svg></button>
     <div class="account">
       <button id="account-btn" class="ghost" title="Hesap" aria-label="Hesap" aria-haspopup="menu" aria-expanded="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><circle cx="12" cy="8.5" r="3.5"/><path d="M5 20c.8-3.6 3.6-5.5 7-5.5s6.2 1.9 7 5.5"/></svg></button>
       <div id="account-menu" class="account-menu panel" role="menu" hidden>
         <div class="who muted" id="account-email"></div>
         <button type="button" role="menuitem" id="profile-btn">Profil</button>
+        <button type="button" role="menuitem" id="guide-menu-btn">Kılavuz <span class="kbd">?</span></button>
+        <button type="button" role="menuitem" id="theme-menu-btn">Tema değiştir</button>
         <button type="button" role="menuitem" id="registrations-btn" hidden>Kayıt istekleri<span class="badge" id="registrations-count" hidden></span></button>
         <button type="button" role="menuitem" id="logout-btn">Çıkış yap</button>
         <button type="button" role="menuitem" id="logout-all-btn">Tüm cihazlardan çık</button>
@@ -268,6 +273,12 @@
     <div class="panel-head"><h2>İşlemler</h2></div>
     <div class="table-view" id="jr-table"></div>
   </section>
+</section>
+
+<!-- ════════════════════════ PANO ════════════════════════ -->
+<!-- The dashboard: web/home.js. -->
+<section id="view-home" class="view" hidden>
+  <div id="home-root" class="home-grid"></div>
 </section>
 
 <!-- ════════════════════════ JOURNAL ════════════════════════ -->

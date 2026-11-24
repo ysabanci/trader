@@ -3,7 +3,7 @@
 // own.
 
 import {
-  $, $$, el, extLink, api, post, patch, del, toast, guard, onLive,
+  $, $$, el, extLink, api, post, patch, del, toast, guard, onLive, placeMenu,
   initTheme, onTheme, connectLive, startClock, VERSION,
   price, pct, money, num0, num1, signClass, ago, stamp, ticker, ok,
 } from "./core.js";
@@ -14,6 +14,7 @@ import { enterChartGo, leaveChartGo } from "./chartgo.js";
 import { initProp, renderPropReport, subscribeProfiles } from "./prop.js";
 import { loadJournal, openDialog as openTradeDialog, fillPropSelect } from "./journal.js";
 import { loadBook } from "./book.js";
+import { initHome, loadHome } from "./home.js";
 import { initAccount } from "./account.js";
 import { loadProfile } from "./profile.js";
 import { initCalendar } from "./calendar.js";
@@ -21,14 +22,51 @@ import { initPropGuard } from "./propguard.js";
 
 /* ── routing ────────────────────────────────────────────────────────── */
 
-const VIEWS = ["news", "chart", "chartgo", "saved", "journal", "book", "research", "profile", "guide"];
+const VIEWS = ["home", "news", "chart", "chartgo", "saved", "journal", "book", "research", "profile", "guide"];
 
 // ChartGo renders in the chart section rather than one of its own: it is the
 // same chart reading a different drawing space, so giving it a second section
 // would have meant a second chart to keep in step with the first.
-const SECTION = { news: "news", chart: "chart", chartgo: "chart", saved: "saved", journal: "journal", book: "book", research: "research", profile: "profile", guide: "guide" };
+const SECTION = { home: "home", news: "news", chart: "chart", chartgo: "chart", saved: "saved", journal: "journal", book: "book", research: "research", profile: "profile", guide: "guide" };
 const SECTIONS = [...new Set(Object.values(SECTION))];
 let current = "chart";
+
+// GROUPS are the three tabs and the pages inside each, the first its own.
+const GROUPS = {
+  chart: [["chart", "Canlı Chart"], ["chartgo", "ChartGo"], ["saved", "Kayıtlı Chartlar"]],
+  book: [["book", "Journal"], ["journal", "Günlük"], ["research", "Araştırma"]],
+  home: [["home", "Pano"], ["news", "Haberler"]],
+};
+const GROUP_NAMES = { chart: "Grafik", book: "Journal", home: "Pano" };
+const groupOf = (view) => Object.keys(GROUPS).find((g) => GROUPS[g].some(([v]) => v === view)) || null;
+const lastIn = {};
+
+function syncTabs(view) {
+  const g = groupOf(view);
+  for (const t of $$(".tab")) {
+    const on = t.dataset.group ? t.dataset.group === g : t.dataset.view === view;
+    t.setAttribute("aria-selected", String(on));
+    if (!t.dataset.group) continue;
+    // The tab names the page inside it when that is not its own.
+    const first = GROUPS[t.dataset.group][0][0];
+    const name = GROUP_NAMES[t.dataset.group];
+    const sub = on && view !== first ? GROUPS[t.dataset.group].find(([v]) => v === view)?.[1] : "";
+    t.querySelector(".tab-label").textContent = sub ? `${name} · ${sub}` : name;
+  }
+}
+
+function openGroupMenu(tab) {
+  const g = tab.dataset.group;
+  document.querySelector(".group-menu")?.remove();
+  const menu = el("div", { class: "rail-menu draw-ctx group-menu" }, GROUPS[g].map(([v, name]) => el("button", {
+    type: "button", class: v === current ? "on" : "",
+    onclick: () => { menu.remove(); show(v); },
+  }, [el("span", { text: name })])));
+  document.body.append(menu);
+  placeMenu(menu, tab, 2);
+  const off = (ev) => { if (!menu.contains(ev.target) && ev.target !== tab && !tab.contains(ev.target)) { menu.remove(); document.removeEventListener("pointerdown", off, true); } };
+  setTimeout(() => document.addEventListener("pointerdown", off, true), 0);
+}
 
 function show(view) {
   const leavingGo = current === "chartgo" && view !== "chartgo";
@@ -36,9 +74,12 @@ function show(view) {
   // have no way back.
   if (SECTION[view] !== "chart" && chartFocused()) setFocus(false);
   current = view;
+  document.querySelector(".group-menu")?.remove();
+  if (groupOf(view)) lastIn[groupOf(view)] = view;
   for (const s of SECTIONS) $(`#view-${s}`).hidden = s !== SECTION[view];
-  $$(".tab").forEach((t) => t.setAttribute("aria-selected", String(t.dataset.view === view)));
+  syncTabs(view);
   localStorage.setItem("view", view);
+  if (view === "home") loadHome();
   if (view === "news") loadNews();
   if (view === "saved") loadSnapshots();
   if (view === "journal") loadJournal();
@@ -53,8 +94,17 @@ function show(view) {
   else if (leavingGo) leaveChartGo();
 }
 
-$$(".tab").forEach((tab) => tab.addEventListener("click", () => show(tab.dataset.view)));
+$$(".tab").forEach((tab) => tab.addEventListener("click", (ev) => {
+  const g = tab.dataset.group;
+  if (!g) { show(tab.dataset.view); return; }
+  // The caret, or the tab that is already open, shows the pages inside it;
+  // otherwise the tab returns to the page last used in it.
+  if (ev.target.closest(".tab-caret") || groupOf(current) === g) { openGroupMenu(tab); return; }
+  show(lastIn[g] || tab.dataset.view);
+}));
 $("#help-btn").addEventListener("click", () => show("guide"));
+$("#guide-menu-btn").addEventListener("click", () => { $("#account-menu").hidden = true; show("guide"); });
+$("#theme-menu-btn").addEventListener("click", () => $("#theme-toggle").click());
 
 // "?" opens the guide from anywhere — but not while typing, where it is a
 // question mark, and not over an open dialog.
@@ -706,8 +756,10 @@ $("#app-version").textContent = `Terminal v${VERSION}`;
 const onChart = (fn) => () => { if (current !== "chart") show("chart"); return fn(); };
 const click = (sel) => () => $(sel)?.click();
 initPalette({ openSymbol: (sym) => onChart(() => loadSymbol(sym, chartState()?.interval))() });
+initHome({ go: show, openSymbol: (sym) => onChart(() => loadSymbol(sym, chartState()?.interval))() });
 registerCommands([
-  { label: "Canlı Chart", hint: "Sekme", words: "grafik chart", run: () => show("chart") },
+  { label: "Canlı Chart", hint: "Grafik", words: "grafik chart", run: () => show("chart") },
+  { label: "Pano", hint: "Sekme", words: "dashboard özet ana sayfa", run: () => show("home") },
   { label: "Journal", hint: "Sekme", words: "işlem günlüğü istatistik", run: () => show("book") },
   { label: "Günlük", hint: "Sekme", words: "journal işlem kayıt", run: () => show("journal") },
   { label: "Haberler", hint: "Sekme", words: "news haber", run: () => show("news") },

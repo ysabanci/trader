@@ -49,25 +49,21 @@ export const SECTIONS = [
   {
     id: "ust-cubuk",
     title: "Üst çubuk",
-    lead: "Ekranın en üstündeki şerit, her sekmede aynıdır.",
+    lead: "Ekranın en üstündeki şerit, her sekmede aynıdır. Üç sekme vardır; her sekmenin içindeki sayfalar yanındaki **▾** menüsündedir (açık sekmeye yeniden tıklamak da menüyü açar). Her sayfaya **⌘K** ile adını yazarak da gidilir.",
     blocks: [
       {
         items: [
           { ui: "svg:list", t: "İzleme listesi", d: "Soldaki izleme listesini açar ya da kapatır. Kısayolu **W**. Dar ekranlarda liste grafiğin üstüne açılır, **Esc** ile kapanır." },
-          { ui: "Haberler", t: "Haberler sekmesi", d: "Piyasa haberleri, kurumların duyuruları ve gündemdeki semboller." },
-          { ui: "Canlı Chart", t: "Canlı Chart sekmesi", d: "Ana çalışma ekranı: izleme listesi, grafik, çizimler, göstergeler ve alarmlar." },
-          { ui: "ChartGo", t: "ChartGo sekmesi", d: "Aynı grafik, üstünde makinenin ICT okuması: FVG ve CE, EQH/ITH likiditesi, MSS ve BOS, order block, OTE; yön sol üstteki **ICT** satırında. Senin çizimlerin ayrı tutulur." },
-          { ui: "Kayıtlı Chartlar", t: "Kayıtlı Chartlar sekmesi", d: "Araç çubuğundaki kamera düğmesiyle kaydettiğin grafik görünümleri." },
-          { ui: "Günlük", t: "Günlük sekmesi", d: "İşlem günlüğün, R cinsinden istatistiklerin ve prop firma değerlendirmen." },
-          { ui: "Araştırma", t: "Araştırma sekmesi", d: "Strateji testleri (backtest) ve prop firma profilleri." },
-          { ui: "Profil", t: "Profil sekmesi", d: "Hesap bilgilerin, şifren ve açık oturumların." },
+          { ui: "Grafik ▾", t: "Grafik sekmesi", d: "**Canlı Chart**: ana çalışma ekranı — izleme listesi, grafik, çizimler, göstergeler, alarmlar ve demo hesap. **ChartGo**: aynı grafik, üstünde makinenin ICT okuması (FVG ve CE, EQH/ITH likiditesi, MSS ve BOS, order block, OTE); senin çizimlerin ayrı tutulur. **Kayıtlı Chartlar**: kaydettiğin grafik görünümleri." },
+          { ui: "Journal ▾", t: "Journal sekmesi", d: "**Journal**: işlem tablosu, istatistikler ve ayarlar. **Günlük**: replay'den işlem kaydı ve R istatistikleri. **Araştırma**: strateji testleri (backtest) ve prop firma profilleri." },
+          { ui: "Pano ▾", t: "Pano sekmesi", d: "**Pano**: sıradaki haber, demo hesap, prop hesabı, izleme listesi, son alarmlar ve son haberler tek sayfada. **Haberler**: piyasa haberleri, kurumların duyuruları ve gündemdeki semboller." },
           { ui: "svg:shield", t: "Prop bekçisi", d: "Canlı prop hesabının en yakın zarar tabanına (günlük ya da toplam) kalan tutarı. Yeşil: limitin yarısından fazlası duruyor; sarı: yarıdan az; kırmızı: beşte birden az ya da **İHLAL**. Tıklayınca hesap paneli açılır; ayrıntılar **Prop bekçisi** bölümünde." },
           { ui: "● USD CPI 2s 14dk", t: "Haber geri sayımı", d: "Seçtiğin para birimlerinin bir sonraki önemli haberine kalan süre. Uyarı süresine girince sarıya, haberin öncesi ve sonrasındaki **yasak penceresinde** kırmızıya döner ve işlem açabileceğin ana kadar geri sayar. Tıklayınca haftanın takvimi açılır; ayrıntılar **Ekonomik takvim** bölümünde." },
           { ui: "● canlı", t: "Bağlantı durumu", d: "**canlı** yazıyorsa fiyatlar akıyor demektir. **bağlanıyor…** ya da **yeniden bağlanıyor…** yazıyorsa bağlantı kuruluyordur; site kendiliğinden yeniden dener, sayfayı yenilemen gerekmez." },
           { ui: "12:00:00 UTC", t: "Saat", d: "Şu anki UTC saati. Grafikteki saatler araç çubuğundaki saat dilimine göre yazılır; bu saat ise hep UTC'dir." },
-          { ui: "svg:theme", t: "Tema", d: "Sırayla **koyu**, **açık** ve **siyah çerçeve + beyaz grafik**. Başlangıçta sonuncusu açıktır: senin TradingView'inin renkleri, ekran görüntüsünden ölçüldü — siyah çerçeve, beyaz grafik, yumuşak yeşil (#55A183) ve kırmızı (#FB5459) gövdeli mumlar, siyah kenar ve fitil, siyah noktalı son fiyat çizgisi ve etiketi. Koyu temada mumlar tek renk, son fiyat barın renginde kalır. Seçimin bu tarayıcıda hatırlanır." },
-          { ui: "?", t: "Kılavuz", d: "Bu sayfayı açar. Kısayolu **?**." },
-          { ui: "svg:user", t: "Hesap menüsü", d: "E-posta adresin, **Profil**, **Çıkış yap** (yalnız bu cihazdan) ve **Tüm cihazlardan çık**. Yöneticiysen **Kayıt istekleri** de buradadır; bekleyen başvuru sayısı yanında yazar." },
+          { ui: "svg:user → Tema değiştir", t: "Tema", d: "Hesap menüsünde. Sırayla **koyu**, **açık** ve **siyah çerçeve + beyaz grafik**. Başlangıçta sonuncusu açıktır: senin TradingView'inin renkleri, ekran görüntüsünden ölçüldü — siyah çerçeve, beyaz grafik, yumuşak yeşil (#55A183) ve kırmızı (#FB5459) gövdeli mumlar, siyah kenar ve fitil, siyah noktalı son fiyat çizgisi ve etiketi. Koyu temada mumlar tek renk, son fiyat barın renginde kalır. Seçimin bu tarayıcıda hatırlanır." },
+          { ui: "?", t: "Kılavuz", d: "Hesap menüsünden ya da her yerden **?** tuşuyla açılır." },
+          { ui: "svg:user", t: "Hesap menüsü", d: "E-posta adresin, **Profil** (hesap bilgilerin, şifren, açık oturumların), **Kılavuz**, **Tema değiştir**, **Çıkış yap** (yalnız bu cihazdan) ve **Tüm cihazlardan çık**. Yöneticiysen **Kayıt istekleri** de buradadır; bekleyen başvuru sayısı yanında yazar." },
         ],
       },
     ],
@@ -445,6 +441,24 @@ export const SECTIONS = [
       { h: "Günlük, prop ve Telegram" },
       { p: "Açılan her demo pozisyonu **İşlem günlüğüne** de yazılır ve kapanınca orada da kapanır; böylece R, isabet ve beklenti istatistikleri demo işlemlerini de sayar. Günlükte bir demo işleminin fiyatları değiştirilemez, setup ve not yazılabilir. **Prop bekçisi** demo işlemlerini saymaz; o gerçek hesabını izler. Telegram bağlıysa dolan limit/stop emri, SL ve TP tek satırla gelir (örneğin **🛑 Demo BTC long SL 74.7K · −111.70$**); tablodaki **Demo hesap** satırından açılıp kapanır." },
       { tip: "Komisyon alınmaz; maliyet yalnız spread'dir. Binance'te gerçek bid/ask kullanılır, Yahoo'dan gelen piyasalarda (forex, vadeli, hisse) bid ve ask son fiyattır, yani spread sıfırdır. Fiyat bir seviyenin üstünden atlarsa SL o anki fiyattan dolar; gerçek bir stop emri gibi kayma olur." },
+    ],
+  },
+
+  {
+    id: "pano",
+    title: "Pano",
+    lead: "Grafiği açmadan önce bakılanlar tek sayfada. Her kartın sağ üstündeki bağlantı, kartın konusunun asıl yerine götürür.",
+    blocks: [
+      {
+        items: [
+          { t: "Sıradaki haber", d: "Takip ettiğin para birimlerinin yaklaşan önemli haberleri ve geri sayımları; kırmızı nokta yüksek, turuncu orta etkili. **Takvim →** haftanın takvimini açar." },
+          { t: "Demo hesap", d: "Bakiye, equity, açık ve toplam kâr/zarar, açık pozisyonlar. Sembole tıklamak grafiği açar." },
+          { t: "Prop hesabı", d: "Bakiye, bugünkü kâr/zarar ve günlük ile toplam zarar limitine kalan tutar. Prop hesabı tanımlı değilse üst çubuktaki **Prop** düğmesinden girilir." },
+          { t: "İzleme listesi", d: "Listedeki ilk on sembolün canlı fiyatı ve günlük değişimi." },
+          { t: "Son alarmlar", d: "Kurulu alarm sayısı ve son tetiklenen beş alarm." },
+          { t: "Son haberler", d: "Kaynaklarından gelen son başlıklar; **Tüm haberler →** Haberler sayfasını açar." },
+        ],
+      },
     ],
   },
 
