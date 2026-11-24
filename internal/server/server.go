@@ -214,8 +214,13 @@ func writeErr(w http.ResponseWriter, code int, err error) {
 // check uses it, because a migration can log cleanly and still leave a schema
 // that fails on first use, and after sign-in arrived there is no longer an
 // unauthenticated data endpoint to probe instead.
-// Version is the release the service runs: the CHANGELOG's latest heading.
-const Version = "1.11.1"
+// Version is the milestone the service belongs to: the CHANGELOG's latest
+// release. Fixes between milestones do not change it; Build tells them apart.
+const Version = "1.11.0"
+
+// Build is the commit the binary was built from, set by deploy.sh
+// (-ldflags "-X trader/internal/server.Build=…"); "dev" for a local build.
+var Build = "dev"
 
 func (s *Server) health(w http.ResponseWriter, r *http.Request) {
 	if r.URL.Query().Get("deep") == "1" {
@@ -225,7 +230,7 @@ func (s *Server) health(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
-	writeJSON(w, http.StatusOK, map[string]any{"ok": true, "time": time.Now().UTC(), "version": Version})
+	writeJSON(w, http.StatusOK, map[string]any{"ok": true, "time": time.Now().UTC(), "version": Version, "build": Build})
 }
 
 func (s *Server) meta(w http.ResponseWriter, r *http.Request) {

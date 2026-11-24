@@ -1,13 +1,17 @@
 # Changelog
 
-Versions follow [Semantic Versioning](https://semver.org): a minor version
-for each milestone, a patch version for fixes and security updates. Each
-version is a tag and a GitHub release.
+Versions follow [Semantic Versioning](https://semver.org) and are given at
+milestones only: each milestone is a minor version (a major one for a
+breaking change), a tag and a GitHub release. Fixes ship as they are ready,
+collect under Unreleased and appear in the next milestone's notes; the
+running build is identified by its commit (`/api/health` → `build`).
 
-## v1.11.1 — Refresh fix (2026-11-24)
+## Unreleased
 
+### Fixes
 - An address that names no file opens the app instead of a bare
   "404 page not found"; missing files are now logged.
+- The running commit is shown next to the version.
 
 ## v1.11.0 — Three tabs and dashboard (2026-11-24)
 
@@ -18,8 +22,7 @@ version is a tag and a GitHub release.
   to its floors, the watchlist, the last alerts and the latest news.
 - Profile, the guide and the theme moved to the account menu.
 
-## v1.10.1 — Security patch (2026-11-24)
-
+### Fixes
 - Go 1.26.11, fixing GO-2026-6859 in `net/http`.
 
 ## v1.10.0 — Simpler chart (2026-11-24)

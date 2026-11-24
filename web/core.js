@@ -3,8 +3,6 @@
 
 export const $ = (sel, root = document) => root.querySelector(sel);
 
-// VERSION is the release this page belongs to (CHANGELOG.md).
-export const VERSION = "1.11.1";
 export const $$ = (sel, root = document) => [...root.querySelectorAll(sel)];
 
 export function el(tag, attrs = {}, children = []) {

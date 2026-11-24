@@ -51,7 +51,11 @@ if [ "${SKIP_VULN:-0}" != "1" ]; then
 fi
 
 say "2/5  $ARCH derleme ($HOST)"
-CGO_ENABLED=0 GOOS=linux GOARCH=$ARCH go build -trimpath -ldflags="-s -w" -o "$OUT" ./cmd/trader
+# The commit goes into the binary: /api/health and the account menu name it,
+# so a fix deployed between milestones is still told apart.
+BUILD=$(git rev-parse --short HEAD 2>/dev/null || echo unknown)
+git diff --quiet HEAD -- . ":(exclude)*_test.go" 2>/dev/null || BUILD="$BUILD-dirty"
+CGO_ENABLED=0 GOOS=linux GOARCH=$ARCH go build -trimpath -ldflags="-s -w -X trader/internal/server.Build=$BUILD" -o "$OUT" ./cmd/trader
 ls -la "$OUT"
 
 say "3/5  yükleme"
