@@ -450,6 +450,14 @@ function savePrefs(change) {
 // the pointer name the release (calendarAt). view supplies the chart's time
 // scale, its time→index mapping (which runs past the last bar, so the rest of
 // the week shows ahead of price) and bar length.
+// calendarFlags and setCalendarFlags are the chart's layers menu: the news
+// flags under an intraday chart, a setting kept on the server.
+export const calendarFlags = () => !!state.prefs?.chartLines;
+
+export function setCalendarFlags(on) {
+  if (state.prefs) savePrefs({ chartLines: on });
+}
+
 export function paintCalendar(ctx, env, view) {
   state.badges = [];
   if (!state.prefs?.chartLines || !state.groups.length) return;

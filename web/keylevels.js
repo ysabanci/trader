@@ -410,6 +410,19 @@ export function sessionShown(name) {
   return S.prefs.rows[name] !== false;
 }
 
+// keyLevelsLayer and setKeyLevelsLayer are the chart's layers menu: the
+// levels and the session table, each on or off.
+export function keyLevelsLayer(name) {
+  return name === "table" ? S.prefs.tableOn : S.prefs.levelsOn;
+}
+
+export function setKeyLevelsLayer(name, on) {
+  if (name === "table") S.prefs.tableOn = on;
+  else S.prefs.levelsOn = on;
+  savePrefs();
+  keyLevelsChanged();
+}
+
 export function keyLevelsChanged() {
   if (wanted() && !S.data && !S.loading) load();
   renderTable();

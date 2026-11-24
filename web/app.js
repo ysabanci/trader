@@ -4,10 +4,12 @@
 
 import {
   $, $$, el, extLink, api, post, patch, del, toast, guard, onLive,
-  initTheme, onTheme, connectLive, startClock,
+  initTheme, onTheme, connectLive, startClock, VERSION,
   price, pct, money, num0, num1, signClass, ago, stamp, ticker, ok,
 } from "./core.js";
-import { initChart, loadWatchlist, refreshChartTheme, restoreIndicators, openSaved, chartState, liveQuote, chartFocused, setFocus } from "./chart.js";
+import { initChart, loadWatchlist, refreshChartTheme, restoreIndicators, openSaved, chartState, liveQuote, chartFocused, setFocus, loadSymbol, LAYERS, toggleLayer } from "./chart.js";
+import { initTips } from "./tips.js";
+import { initPalette, registerCommands } from "./palette.js";
 import { enterChartGo, leaveChartGo } from "./chartgo.js";
 import { initProp, renderPropReport, subscribeProfiles } from "./prop.js";
 import { loadJournal, openDialog as openTradeDialog, fillPropSelect } from "./journal.js";
@@ -694,6 +696,41 @@ initCalendar({
   onChange: () => chartState()?.layer?.redraw(),
 });
 initPropGuard({ tz: () => chartState()?.tz ?? -new Date().getTimezoneOffset() });
+
+/* ── tips, the command palette, the version ─────────────────────────── */
+
+initTips();
+$("#app-version").textContent = `Terminal v${VERSION}`;
+
+// onChart runs something that needs the chart page, going there first.
+const onChart = (fn) => () => { if (current !== "chart") show("chart"); return fn(); };
+const click = (sel) => () => $(sel)?.click();
+initPalette({ openSymbol: (sym) => onChart(() => loadSymbol(sym, chartState()?.interval))() });
+registerCommands([
+  { label: "Canlı Chart", hint: "Sekme", words: "grafik chart", run: () => show("chart") },
+  { label: "Journal", hint: "Sekme", words: "işlem günlüğü istatistik", run: () => show("book") },
+  { label: "Günlük", hint: "Sekme", words: "journal işlem kayıt", run: () => show("journal") },
+  { label: "Haberler", hint: "Sekme", words: "news haber", run: () => show("news") },
+  { label: "ChartGo", hint: "Sekme", words: "ict", run: () => show("chartgo") },
+  { label: "Kayıtlı Chartlar", hint: "Sekme", words: "kayıt snapshot", run: () => show("saved") },
+  { label: "Araştırma", hint: "Sekme", words: "backtest strateji", run: () => show("research") },
+  { label: "Profil", hint: "Sekme", words: "hesap şifre oturum", run: () => show("profile") },
+  { label: "Kılavuz", hint: "Yardım", keys: "?", words: "yardım guide nasıl", run: () => show("guide") },
+  ...LAYERS.map((l) => ({ label: `${l.label}: aç / kapat`, hint: "Katman", words: `katman ${l.hint}`, run: onChart(() => toggleLayer(l.key)) })),
+  ...["1m", "5m", "15m", "30m", "1h", "4h", "1d", "1w"].map((iv) => ({
+    label: `Periyot ${iv}`, hint: "Grafik", words: `zaman dilimi timeframe ${iv}`,
+    run: onChart(() => loadSymbol(chartState()?.symbol, iv)),
+  })),
+  { label: "Demo hesap: aç / kapat", hint: "Demo", words: "paper işlem al sat", run: onChart(click("#btn-demo")) },
+  { label: "Demo: al", hint: "Demo", words: "buy long emir", run: onChart(() => { if ($("#demo-quick").hidden) $("#btn-demo").click(); $("#dq-buy").click(); }) },
+  { label: "Demo: sat", hint: "Demo", words: "sell short emir", run: onChart(() => { if ($("#demo-quick").hidden) $("#btn-demo").click(); $("#dq-sell").click(); }) },
+  { label: "Alarmlar", hint: "Grafik", keys: "⌥A", words: "alarm bildirim telegram", run: onChart(click("#btn-alerts")) },
+  { label: "Gösterge ekle", hint: "Grafik", words: "indicator rsi ema macd", run: onChart(click("#btn-indicators")) },
+  { label: "Odak modu", hint: "Grafik", keys: "⇧F", words: "tam ekran focus", run: onChart(() => setFocus(!chartFocused())) },
+  { label: "Grafiği kaydet", hint: "Grafik", words: "ekran görüntüsü screenshot", run: onChart(click("#btn-screenshot")) },
+  { label: "Geri oynatma", hint: "Grafik", words: "replay", run: onChart(click("#btn-replay")) },
+  { label: "Tema değiştir", hint: "Görünüm", words: "koyu açık dark light", run: click("#theme-toggle") },
+]);
 
 
 /* ── recording a trade from the chart ───────────────────────────────── */
