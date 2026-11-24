@@ -450,6 +450,13 @@ function savePrefs(change) {
 // the pointer name the release (calendarAt). view supplies the chart's time
 // scale, its time→index mapping (which runs past the last bar, so the rest of
 // the week shows ahead of price) and bar length.
+// nextReleases is the dashboard's list: the next n moments with releases the
+// trader follows, each with its countdown.
+export function nextReleases(n = 4, now = Date.now()) {
+  return state.groups.filter((g) => g.ms > now - windowMs()).slice(0, n)
+    .map((g) => ({ ms: g.ms, events: g.events, high: g.events.some((e) => e.impact === "high"), left: g.ms > now ? countdown(g.ms - now) : "şimdi" }));
+}
+
 // calendarFlags and setCalendarFlags are the chart's layers menu: the news
 // flags under an intraday chart, a setting kept on the server.
 export const calendarFlags = () => !!state.prefs?.chartLines;

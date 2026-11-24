@@ -4,6 +4,15 @@ Versions follow [Semantic Versioning](https://semver.org): a minor version
 for each milestone, a patch version for fixes and security updates. Each
 version is a tag and a GitHub release.
 
+## v1.11.0 — Three tabs and dashboard (2026-11-24)
+
+- Three tabs: Grafik (live chart, ChartGo, saved charts), Journal
+  (journal, replay log, research) and Pano (dashboard, news); the pages
+  inside each are in its menu and in the command palette.
+- Dashboard: the next releases, the demo account, the prop account's room
+  to its floors, the watchlist, the last alerts and the latest news.
+- Profile, the guide and the theme moved to the account menu.
+
 ## v1.10.1 — Security patch (2026-11-24)
 
 - Go 1.26.11, fixing GO-2026-6859 in `net/http`.
