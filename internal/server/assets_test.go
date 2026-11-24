@@ -105,3 +105,30 @@ func TestSignInFilesStayPublicWhenVersioned(t *testing.T) {
 		}
 	}
 }
+
+// TestUnknownPathOpensTheApp: the site is one page, so an address without a
+// file extension that names no file opens the app; a missing file is still a
+// 404, and so is a missing file under a version.
+func TestUnknownPathOpensTheApp(t *testing.T) {
+	h := newAssetHandler(assetFS("// v1"))
+	for _, p := range []string{"/home", "/chart", "/journal/"} {
+		w := getAsset(h, p, "")
+		if w.Code != http.StatusOK || !strings.Contains(w.Body.String(), `type="module"`) {
+			t.Fatalf("%s: %d %q", p, w.Code, w.Body.String())
+		}
+	}
+	for _, p := range []string{"/missing.js", "/v/" + h.version + "/missing", "/lib"} {
+		if w := getAsset(h, p, ""); w.Code != http.StatusNotFound {
+			t.Fatalf("%s: %d, 404 bekleniyordu", p, w.Code)
+		}
+	}
+}
+
+// TestUnknownPathStillNeedsASession: opening the app at an unknown address
+// asks for a session as the app's own address does.
+func TestUnknownPathStillNeedsASession(t *testing.T) {
+	e := newAuthEnv(t)
+	if w := e.do("GET", "/home", reqOpts{}); w.Code != http.StatusFound && w.Code != http.StatusUnauthorized {
+		t.Fatalf("oturumsuz /home %d döndü", w.Code)
+	}
+}

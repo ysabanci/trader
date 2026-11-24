@@ -6,6 +6,7 @@ import (
 	"encoding/hex"
 	"io"
 	"io/fs"
+	"log"
 	"net/http"
 	"path"
 	"regexp"
@@ -112,12 +113,27 @@ func (h *assetHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		name = "index.html"
 	}
 
+	// The site is one page: an address without a file extension that names no
+	// file — an old bookmark, a page refreshed after something changed its
+	// address — opens the app rather than a bare "404 page not found".
+	// A path that is not a clean name (one climbing out with "..") stays a 404.
+	if _, ok := h.pages[name]; !ok && fs.ValidPath(name) && !strings.Contains(r.URL.Path, "..") &&
+		!strings.HasPrefix(r.URL.Path, "/v/") && !strings.Contains(path.Base(name), ".") {
+		if _, err := fs.Stat(h.fsys, name); err != nil {
+			log.Printf("assets: bilinmeyen yol %s, uygulama açıldı", r.URL.Path)
+			name = "index.html"
+		}
+	}
+
 	var content io.ReadSeeker
 	if page, ok := h.pages[name]; ok {
 		content = bytes.NewReader(page)
 	} else {
 		f, err := h.fsys.Open(name)
 		if err != nil {
+			// A missing file is worth knowing about: the access log only
+			// covers the API.
+			log.Printf("assets: %s bulunamadı", r.URL.Path)
 			http.NotFound(w, r)
 			return
 		}

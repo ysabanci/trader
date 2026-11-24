@@ -4,6 +4,11 @@ Versions follow [Semantic Versioning](https://semver.org): a minor version
 for each milestone, a patch version for fixes and security updates. Each
 version is a tag and a GitHub release.
 
+## v1.11.1 — Refresh fix (2026-11-24)
+
+- An address that names no file opens the app instead of a bare
+  "404 page not found"; missing files are now logged.
+
 ## v1.11.0 — Three tabs and dashboard (2026-11-24)
 
 - Three tabs: Grafik (live chart, ChartGo, saved charts), Journal
