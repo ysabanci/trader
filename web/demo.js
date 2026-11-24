@@ -467,12 +467,12 @@ export function paintDemo(ctx, env) {
       line(ctx, ye, right, BLUE, []);
       const x0 = 70;
       const parts = [
-        { text: `${sideName(p.side)} ${lotsText(p.lots)}`, fill: BLUE, color: "#fff" },
-        { text: usd(live), fill: live >= 0 ? GREEN : RED, color: "#fff" },
+        { text: `${sideName(p.side)} ${lotsText(p.lots)}`, fill: BLUE, color: "#fff", tip: "Demo pozisyon: yön ve lot. Mavi çizgi giriş fiyatı." },
+        { text: usd(live), fill: live >= 0 ? GREEN : RED, color: "#fff", tip: "Şu an kapatılsa kâr/zarar" },
       ];
-      if (!(stop > 0)) parts.push({ text: "SL", fill: "#fff", color: RED, border: RED, act: "drag", kind: "stop", id: p.id });
-      if (!(target > 0)) parts.push({ text: "TP", fill: "#fff", color: GREEN, border: GREEN, act: "drag", kind: "target", id: p.id });
-      parts.push({ text: "✕", fill: "#fff", color: GREY, border: GREY, act: "close", id: p.id, title: "Kapat" });
+      if (!(stop > 0)) parts.push({ text: "SL", fill: "#fff", color: RED, border: RED, act: "drag", kind: "stop", id: p.id, tip: "Stop loss koymak için aşağı ya da yukarı sürükle" });
+      if (!(target > 0)) parts.push({ text: "TP", fill: "#fff", color: GREEN, border: GREEN, act: "drag", kind: "target", id: p.id, tip: "Take profit koymak için sürükle" });
+      parts.push({ text: "✕", fill: "#fff", color: GREY, border: GREY, act: "close", id: p.id, tip: "Pozisyonu piyasa fiyatından kapat" });
       label(ctx, x0, ye, parts);
       tag(ctx, right, env.w, ye, p.entry, BLUE);
     }
@@ -483,9 +483,9 @@ export function paintDemo(ctx, env) {
       line(ctx, yl, right, color, [4, 3]);
       const at = pnl(p, lv);
       label(ctx, 70, yl, [
-        { text: kind === "stop" ? "SL" : "TP", fill: color, color: "#fff", act: "drag", kind, id: p.id },
-        { text: usd(at), fill: "#fff", color, border: color, act: "drag", kind, id: p.id },
-        { text: "✕", fill: "#fff", color: GREY, border: GREY, act: "clear", kind, id: p.id, title: "Kaldır" },
+        { text: kind === "stop" ? "SL" : "TP", fill: color, color: "#fff", act: "drag", kind, id: p.id, tip: `${kind === "stop" ? "Stop loss" : "Take profit"}: taşımak için sürükle` },
+        { text: usd(at), fill: "#fff", color, border: color, act: "drag", kind, id: p.id, tip: "Bu seviyede kapanırsa kâr/zarar" },
+        { text: "✕", fill: "#fff", color: GREY, border: GREY, act: "clear", kind, id: p.id, tip: `${kind === "stop" ? "Stop loss" : "Take profit"}'u kaldır` },
       ]);
       tag(ctx, right, env.w, yl, lv, color);
       state.lines.push({ y: yl, what: "position", kind, id: p.id, base: lv });
@@ -500,8 +500,8 @@ export function paintDemo(ctx, env) {
     const color = o.side === "short" ? RED : BLUE;
     line(ctx, yo, right, color, [2, 3]);
     label(ctx, 70, yo, [
-      { text: `${orderName(o)} ${lotsText(o.lots)}`, fill: color, color: "#fff", act: "drag", kind: "price", id: o.id, what: "order" },
-      { text: "✕", fill: "#fff", color: GREY, border: GREY, act: "cancel", id: o.id, title: "İptal" },
+      { text: `${orderName(o)} ${lotsText(o.lots)}`, fill: color, color: "#fff", act: "drag", kind: "price", id: o.id, what: "order", tip: "Bekleyen demo emir: fiyatını değiştirmek için sürükle" },
+      { text: "✕", fill: "#fff", color: GREY, border: GREY, act: "cancel", id: o.id, tip: "Emri iptal et" },
     ]);
     tag(ctx, right, env.w, yo, price, color);
     state.lines.push({ y: yo, what: "order", kind: "price", id: o.id, base: o.price });
@@ -548,7 +548,7 @@ function label(ctx, x, yy, parts) {
     }
     ctx.fillStyle = part.color;
     ctx.fillText(part.text, cx + pad, top + h / 2 + 0.5);
-    if (part.act) state.hits.push({ x: cx, y: top, w, h, ...part });
+    if (part.act || part.tip) state.hits.push({ x: cx, y: top, w, h, ...part });
     cx += w;
   }
 }
@@ -572,7 +572,19 @@ function local(ev) {
 }
 
 function hitAt(x, y) {
-  return state.hits.find((h) => x >= h.x && x <= h.x + h.w && y >= h.y && y <= h.y + h.h) || null;
+  return state.hits.find((h) => h.act && x >= h.x && x <= h.x + h.w && y >= h.y && y <= h.y + h.h) || null;
+}
+
+// demoTipAt names what the demo account painted at a point on the chart, for
+// the hover tip: a label's part, or a line that can be dragged.
+export function demoTipAt(x, y) {
+  if (!state.on || !state.ctx) return "";
+  const h = state.hits.find((p) => x >= p.x && x <= p.x + p.w && y >= p.y && y <= p.y + p.h);
+  if (h?.tip) return h.tip;
+  const ln = lineAt(x, y);
+  if (!ln) return "";
+  if (ln.what === "order") return "Bekleyen demo emir: sürükleyerek taşı";
+  return ln.kind === "stop" ? "Stop loss: sürükleyerek taşı" : "Take profit: sürükleyerek taşı";
 }
 
 function lineAt(x, y) {

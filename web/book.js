@@ -222,11 +222,11 @@ function rowNode(x, draft = null) {
       td.className = "lock";
       const v = inputValue(c, x);
       td.textContent = c.type === "number" && v !== "" ? fmtN(Number(v), c.k === "lots" ? 2 : undefined) : v;
-      if (c.k === "pnl" && v !== "") td.classList.add(sign(Number(v)));
+      if (c.k === "pnl" && v !== "" && sign(Number(v))) td.classList.add(sign(Number(v)));
     } else {
       td.append(inputFor(c, x, draft));
       if (c.k === "rulesOk" && x.t.rulesOk === "Hayır") td.classList.add("bk-alarm");
-      if (c.k === "pnl" && typeof x.t.pnl === "number") td.classList.add(sign(x.t.pnl));
+      if (c.k === "pnl" && typeof x.t.pnl === "number" && sign(x.t.pnl)) td.classList.add(sign(x.t.pnl));
       if (c.k === "shot" && x.t.shot) {
         td.append(el("a", { href: x.t.shot, target: "_blank", rel: "noopener noreferrer", class: "bk-link", text: "↗", title: "Aç" }));
       }

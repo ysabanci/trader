@@ -1860,3 +1860,39 @@ td { font-family: var(--mono); font-variant-numeric: tabular-nums; }
 .bk-lists label { display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: var(--text-2); }
 .bk-settings textarea { width: 100%; font: 12px var(--mono); resize: vertical; }
 .bk-save { grid-column: 1 / -1; }
+
+/* ── tips: what a thing is, a moment after the pointer rests on it ──────── */
+.tip {
+  position: fixed; z-index: 200; pointer-events: none; max-width: 300px;
+  background: #131722; color: #fff; font: 12px/1.35 var(--sans); padding: 5px 8px; border-radius: 4px;
+  box-shadow: 0 2px 8px #0006;
+}
+.tip[hidden] { display: none; }
+
+/* ── the command palette (⌘K) ─────────────────────────────────────────── */
+.pal-shade { position: fixed; inset: 0; z-index: 150; background: #0006; display: flex; justify-content: center; align-items: flex-start; padding-top: 12vh; }
+.pal { width: min(620px, calc(100vw - 32px)); background: var(--surface-1); border: 1px solid var(--border); border-radius: 8px; box-shadow: var(--shadow); overflow: hidden; }
+.pal .pal-input { width: 100%; border: 0; border-bottom: 1px solid var(--border); background: transparent; color: var(--text); font: 15px var(--sans); padding: 14px 16px; border-radius: 0; }
+.pal .pal-input:focus { outline: none; }
+.pal-list { max-height: 50vh; overflow: auto; padding: 4px; }
+.pal-item { display: grid; grid-template-columns: 62px auto 1fr auto; align-items: center; gap: 10px; padding: 7px 10px; border-radius: 4px; cursor: pointer; font-size: 13px; }
+.pal-item.on { background: var(--accent-dim); }
+.pal-kind { font-size: 10px; text-transform: uppercase; letter-spacing: .04em; color: var(--text-muted); }
+.pal-kind.sym { color: var(--accent); }
+.pal-label { color: var(--text); font-weight: 500; white-space: nowrap; }
+.pal-hint { color: var(--text-muted); font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pal-item kbd { font: 11px var(--mono); color: var(--text-muted); border: 1px solid var(--border-2); border-radius: 3px; padding: 0 4px; }
+.pal-empty { padding: 14px; color: var(--text-muted); font-size: 13px; }
+.pal-foot { border-top: 1px solid var(--border); padding: 6px 12px; font-size: 11px; color: var(--text-muted); }
+
+/* ── the toolbar's favourites and layers ──────────────────────────────── */
+.tf.tf-extra { display: none; }
+.tf.tf-more { display: inline-flex; align-items: center; padding: 0 3px; }
+.tf.tf-more svg { width: 14px; height: 14px; }
+#btn-layers { position: relative; }
+#btn-layers[data-count]:not([data-count=""])::after {
+  content: attr(data-count); position: absolute; top: 3px; right: 2px; min-width: 12px; height: 12px; border-radius: 6px;
+  background: var(--accent); color: #fff; font: 600 9px/12px var(--sans); text-align: center; padding: 0 2px;
+}
+.layers-menu .layer-row { padding: 5px 10px; }
+.menu-version { padding: 6px 12px 4px; font-size: 11px; border-top: 1px solid var(--border); margin-top: 4px; }

@@ -214,6 +214,9 @@ func writeErr(w http.ResponseWriter, code int, err error) {
 // check uses it, because a migration can log cleanly and still leave a schema
 // that fails on first use, and after sign-in arrived there is no longer an
 // unauthenticated data endpoint to probe instead.
+// Version is the release the service runs: the CHANGELOG's latest heading.
+const Version = "1.1"
+
 func (s *Server) health(w http.ResponseWriter, r *http.Request) {
 	if r.URL.Query().Get("deep") == "1" {
 		if err := s.store.SchemaCheck(); err != nil {
@@ -222,7 +225,7 @@ func (s *Server) health(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
-	writeJSON(w, http.StatusOK, map[string]any{"ok": true, "time": time.Now().UTC()})
+	writeJSON(w, http.StatusOK, map[string]any{"ok": true, "time": time.Now().UTC(), "version": Version})
 }
 
 func (s *Server) meta(w http.ResponseWriter, r *http.Request) {

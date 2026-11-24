@@ -2,6 +2,9 @@
 // and the live event bus every page listens on.
 
 export const $ = (sel, root = document) => root.querySelector(sel);
+
+// VERSION is the release this page belongs to (CHANGELOG.md).
+export const VERSION = "1.1";
 export const $$ = (sel, root = document) => [...root.querySelectorAll(sel)];
 
 export function el(tag, attrs = {}, children = []) {

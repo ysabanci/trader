@@ -16,15 +16,17 @@ import { Extremes } from "./extremes.js";
 import { killzoneAt } from "./sessions.js";
 import { logicalToX } from "./coords.js";
 import { attachAlerts, paintAlerts, openAlertDialog, canAlert, alertsSymbolChanged } from "./alerts.js";
-import { attachDemo, paintDemo, demoSymbolChanged, demoMenuItems } from "./demo.js";
+import { attachDemo, paintDemo, demoSymbolChanged, demoMenuItems, demoTipAt } from "./demo.js";
 import { IndicatorSet, closePanel as closeIndicatorPanel, openPanel as openIndicatorPanel } from "./indicators.js";
 import { sma } from "./indmath.js";
 import { MiniChart } from "./minichart.js";
-import { paintCalendar, calendarAt } from "./calendar.js";
+import { paintCalendar, calendarAt, calendarFlags, setCalendarFlags } from "./calendar.js";
 import {
   initKeyLevels, keyLevelsExtras, keyLevelsChanged, paintKeyLevels,
   keyLevelsBar, keyLevelsQuote, keyLevelsReplay, sessionShown,
+  keyLevelsLayer, setKeyLevelsLayer,
 } from "./keylevels.js";
+import { tipAt } from "./tips.js";
 import { initICT, paintICT, paintICTLabels, ictBarClosed, ictReplay } from "./ict.js";
 import { clearLabels } from "./labels.js";
 
@@ -319,6 +321,7 @@ export function initChart() {
     onChange: () => { renderDrawList(); renderSnapshotBanner(); mirrorCells(); },
   });
   bindDrawingMenu($("#chart-stage"));
+  bindCanvasTips($("#chart-stage"));
   // After the drawing layer: its capture listener decides first whether a
   // press is an object's.
   bindNavigation($("#chart-stage"));
@@ -372,6 +375,7 @@ export function initChart() {
     allHidden: () => !!state.ind?.allHidden,
     redraw: () => state.layer?.redraw(),
   });
+  cleanStart();
   initICT({
     host: $("#ict-legend"),
     symbol: () => state.symbol,
@@ -1643,14 +1647,152 @@ async function refreshIntervals(symbol, signal) {
   buildTimeframes();
 }
 
+// FAVOURITE_TFS are the timeframes on the toolbar, as TradingView keeps its
+// favourites there; the rest are one click away under the caret. A chosen
+// timeframe that is not a favourite shows while it is on.
+const FAVOURITE_TFS = ["1m", "5m", "15m", "1h", "4h", "1d"];
+const TF_NAMES = { "1s": "1 saniye", "1m": "1 dakika", "5m": "5 dakika", "15m": "15 dakika", "30m": "30 dakika", "1h": "1 saat", "4h": "4 saat", "1d": "1 gün", "1w": "1 hafta" };
+
 function buildTimeframes() {
   const host = $("#tf-group");
+  const extras = state.intervals.filter((iv) => !FAVOURITE_TFS.includes(iv));
   host.replaceChildren(...state.intervals.map((iv) =>
     el("button", {
-      class: "tf" + (iv === state.interval ? " on" : ""),
+      class: "tf" + (iv === state.interval ? " on" : "") + (FAVOURITE_TFS.includes(iv) || iv === state.interval ? "" : " tf-extra"),
       text: iv,
+      title: TF_NAMES[iv] || iv,
       onclick: () => loadSymbol(state.symbol, iv),
-    })));
+    })),
+  extras.length ? el("button", {
+    type: "button", class: "tf tf-more", title: "Diğer periyotlar", "aria-label": "Diğer periyotlar",
+    onclick: (ev) => openTimeframeMenu(ev.currentTarget),
+  }, [svg(["M8 10l4 4 4-4"])]) : null);
+}
+
+function openTimeframeMenu(anchor) {
+  closeMenu();
+  const menu = el("div", { class: "rail-menu draw-ctx" }, [
+    el("div", { class: "grp", text: "Periyot" }),
+    ...state.intervals.map((iv) => el("button", {
+      type: "button", class: iv === state.interval ? "on" : "",
+      onclick: () => { closeMenu(); loadSymbol(state.symbol, iv); },
+    }, [el("span", { text: TF_NAMES[iv] || iv }), el("span", { class: "kbd", text: iv })])),
+  ]);
+  document.body.append(menu);
+  placeMenu(menu, anchor, 2);
+  openMenu = menu;
+  setTimeout(() => document.addEventListener("pointerdown", closeOnOutside, true), 0);
+}
+
+/* ── layers ─────────────────────────────────────────────────────────── */
+
+// LAYERS are everything drawn over the candles that is not the trader's own
+// drawing: one menu turns each on or off, so the toolbar keeps one button.
+export const LAYERS = [
+  { key: "levels", label: "Anahtar seviyeler", hint: "Önceki gün/hafta yüksek-düşük, açılışlar",
+    on: () => keyLevelsLayer("levels"), set: (v) => setKeyLevelsLayer("levels", v) },
+  { key: "table", label: "Seans tablosu", hint: "Asya, Londra, NY aralıkları ve istatistikleri",
+    on: () => keyLevelsLayer("table"), set: (v) => setKeyLevelsLayer("table", v) },
+  { key: "killzones", label: "Seans kutuları", hint: "ICT killzone kutuları, 30 dakika ve altında",
+    on: () => state.killzones, set: (v) => setKillzones(v) },
+  { key: "news", label: "Haber bayrakları", hint: "Yüksek etkili haberler grafiğin altında",
+    on: () => calendarFlags(), set: (v) => setCalendarFlags(v) },
+  { key: "indicators", label: "Göstergeler", hint: "Eklediğin bütün göstergeler (⌥H)",
+    on: () => !state.ind?.allHidden, set: (v) => state.ind?.setAllHidden(!v) },
+];
+
+function setKillzones(on) {
+  state.killzones = on;
+  try { localStorage.setItem("kz", on ? "1" : "0"); } catch { /* a preference */ }
+  $("#btn-killzone")?.classList.toggle("on", on);
+  state.layer?.redraw();
+}
+
+export function toggleLayer(key) {
+  const l = LAYERS.find((x) => x.key === key);
+  if (l) l.set(!l.on());
+  syncLayersButton();
+  state.layer?.redraw();
+}
+
+function syncLayersButton() {
+  // Indicators count only when there are some: an empty set is not a layer
+  // showing anything.
+  const n = LAYERS.filter((l) => l.on() && (l.key !== "indicators" || state.ind?.list.length)).length;
+  const btn = $("#btn-layers");
+  if (!btn) return;
+  btn.classList.toggle("on", n > 0);
+  btn.dataset.count = n ? String(n) : "";
+}
+
+function openLayersMenu(anchor) {
+  closeMenu();
+  const row = (l) => el("label", { class: "lay-opt layer-row", title: l.hint }, [
+    el("input", { type: "checkbox", checked: l.on() ? "checked" : null, onchange: (ev) => { l.set(ev.target.checked); syncLayersButton(); state.layer?.redraw(); } }),
+    el("span", { text: l.label }),
+  ]);
+  const menu = el("div", { class: "rail-menu draw-ctx layers-menu" }, [
+    el("div", { class: "grp", text: "Katmanlar" }),
+    ...LAYERS.map(row),
+  ]);
+  document.body.append(menu);
+  placeMenu(menu, anchor, 2);
+  openMenu = menu;
+  setTimeout(() => document.addEventListener("pointerdown", closeOnOutside, true), 0);
+}
+
+// cleanStart turns the layers off once, for the simpler chart: a returning
+// trader turns back on what they use from the layers menu.
+function cleanStart() {
+  try {
+    if (localStorage.getItem("layers.v1")) return;
+    localStorage.setItem("layers.v1", "1");
+  } catch { return; }
+  setKeyLevelsLayer("levels", false);
+  setKeyLevelsLayer("table", false);
+  state.killzones = false;
+  try { localStorage.setItem("kz", "0"); } catch { /* a preference */ }
+}
+
+/* ── the overflow menu ──────────────────────────────────────────────── */
+
+function openMoreMenu(anchor) {
+  closeMenu();
+  const row = (text, kbd, run) => el("button", { type: "button", onclick: () => { closeMenu(); run(); } },
+    [el("span", { text }), kbd ? el("span", { class: "kbd", text: kbd }) : null]);
+  const menu = el("div", { class: "rail-menu draw-ctx" }, [
+    row("Çoklu grafik düzeni", "", () => openLayoutMenu(anchor)),
+    row(chartFocused() ? "Odak modundan çık" : "Odak modu", "⇧F", () => setFocus(!chartFocused())),
+    row("Grafiği kaydet (ekran görüntüsü)", "", () => $("#btn-screenshot").click()),
+    row("Bu bardan işlem kaydet", "J", () => $("#btn-journal").click()),
+    el("div", { class: "menu-sep" }),
+    row("Grafik ayarları", "", () => openChartSettings(anchor)),
+    row("Komut çubuğu", "⌘K", () => import("./palette.js").then((m) => m.open())),
+  ]);
+  document.body.append(menu);
+  placeMenu(menu, anchor, 2);
+  openMenu = menu;
+  setTimeout(() => document.addEventListener("pointerdown", closeOnOutside, true), 0);
+}
+
+/* ── hover names on the canvas ──────────────────────────────────────── */
+
+// bindCanvasTips names what the pointer rests on among the things painted on
+// the canvas — a drawing, a demo order's label — which have no element of
+// their own to carry a title.
+function bindCanvasTips(stage) {
+  stage.addEventListener("pointermove", (ev) => {
+    if (ev.buttons || state.layer?.tool || state.layer?.drag) { tipAt("", 0, 0); return; }
+    const r = stage.getBoundingClientRect();
+    const x = ev.clientX - r.left, y = ev.clientY - r.top;
+    let text = demoTipAt(x, y);
+    if (!text && y <= (state.layer?.h ?? r.height)) {
+      const item = state.layer?.hitItem(x, y);
+      if (item) text = `${TOOLS[item.tool]?.name || "Çizim"} · sürükle: taşı · sağ tık: seçenekler`;
+    }
+    tipAt(text, ev.clientX, ev.clientY);
+  });
+  stage.addEventListener("pointerleave", () => tipAt("", 0, 0));
 }
 
 /* ── date ranges (bottom bar) ───────────────────────────────────────── */
@@ -2651,13 +2793,11 @@ function bindToolbar() {
   $("#btn-indicators").addEventListener("click", (ev) => state.ind.openSearch(ev.currentTarget));
   $("#btn-layout").addEventListener("click", (ev) => openLayoutMenu(ev.currentTarget));
 
-  $("#btn-killzone").addEventListener("click", (ev) => {
-    state.killzones = !state.killzones;
-    localStorage.setItem("kz", state.killzones ? "1" : "0");
-    ev.currentTarget.classList.toggle("on", state.killzones);
-    state.layer.redraw();
-  });
+  $("#btn-killzone").addEventListener("click", () => { setKillzones(!state.killzones); syncLayersButton(); });
   $("#btn-killzone").classList.toggle("on", state.killzones);
+  $("#btn-layers").addEventListener("click", (ev) => openLayersMenu(ev.currentTarget));
+  $("#btn-more").addEventListener("click", (ev) => openMoreMenu(ev.currentTarget));
+  syncLayersButton();
   $("#btn-chart-settings").addEventListener("click", (ev) => openChartSettings(ev.currentTarget));
 
   $("#btn-magnet").addEventListener("click", (ev) => {
