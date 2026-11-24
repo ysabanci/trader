@@ -4,7 +4,7 @@
 
 import {
   $, $$, el, extLink, api, post, patch, del, toast, guard, onLive, placeMenu,
-  initTheme, onTheme, connectLive, startClock, VERSION,
+  initTheme, onTheme, connectLive, startClock,
   price, pct, money, num0, num1, signClass, ago, stamp, ticker, ok,
 } from "./core.js";
 import { initChart, loadWatchlist, refreshChartTheme, restoreIndicators, openSaved, chartState, liveQuote, chartFocused, setFocus, loadSymbol, LAYERS, toggleLayer } from "./chart.js";
@@ -750,7 +750,10 @@ initPropGuard({ tz: () => chartState()?.tz ?? -new Date().getTimezoneOffset() })
 /* ── tips, the command palette, the version ─────────────────────────── */
 
 initTips();
-$("#app-version").textContent = `Terminal v${VERSION}`;
+// The version and the build the server runs, as /api/health reports them.
+api("/api/health").then((h) => {
+  $("#app-version").textContent = `Terminal v${h.version}` + (h.build && h.build !== "dev" ? ` · ${h.build}` : "");
+}).catch(() => {});
 
 // onChart runs something that needs the chart page, going there first.
 const onChart = (fn) => () => { if (current !== "chart") show("chart"); return fn(); };
