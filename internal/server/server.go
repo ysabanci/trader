@@ -215,7 +215,7 @@ func writeErr(w http.ResponseWriter, code int, err error) {
 // that fails on first use, and after sign-in arrived there is no longer an
 // unauthenticated data endpoint to probe instead.
 // Version is the release the service runs: the CHANGELOG's latest heading.
-const Version = "1.11.0"
+const Version = "1.11.1"
 
 func (s *Server) health(w http.ResponseWriter, r *http.Request) {
 	if r.URL.Query().Get("deep") == "1" {
