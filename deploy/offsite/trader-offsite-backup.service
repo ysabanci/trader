@@ -1,0 +1,10 @@
+[Unit]
+Description=trader: veritabani yedegini sunucu disina (Oracle Object Storage) sifreli yukle
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/trader-offsite-backup
+Nice=10
+IOSchedulingClass=idle

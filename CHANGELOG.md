@@ -12,6 +12,8 @@ running build is identified by its commit (`/api/health` → `build`).
 - An address that names no file opens the app instead of a bare
   "404 page not found"; missing files are now logged.
 - The running commit is shown next to the version.
+- Daily encrypted off-server backup of the database to Oracle Object
+  Storage, with a restore script.
 
 ## v1.11.0 — Three tabs and dashboard (2026-11-24)
 
