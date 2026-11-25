@@ -33,6 +33,27 @@ Bayraklar:
 | `-backup-every` | `24h`                 | Otomatik yedek aralığı; `0` kapatır   |
 | `-backup-keep`  | `7`                   | Tutulacak yedek sayısı                |
 
+## Yedekler
+
+Servis veritabanının tutarlı bir kopyasını her gün kendi klasörüne alır
+(`VACUUM INTO`, son 7 kopya). Sunucu kaybolursa bunlar da gider; bu yüzden
+`deploy/offsite/` en yenisini her gün **sunucu dışına** taşır:
+
+- `trader-offsite-backup.timer` her gün 04:30 UTC'de en yeni kopyayı
+  `zstd` ile sıkıştırır, sahibinin **age** açık anahtarına şifreler ve Oracle
+  Object Storage'daki gizli `trader-backups` deposuna yükler; 30 günden
+  eskileri siler. Hata olursa Telegram'a yazar.
+- Sunucu yalnız açık anahtarı (`/etc/trader/backup.age.pub`) bilir; gizli
+  anahtar sahibinin Mac'inde (`~/.config/trader-backup/age.key`). Depoyu ya da
+  sunucuyu ele geçiren yedeği okuyamaz. **Gizli anahtar kaybolursa yedekler de
+  açılamaz:** bir kopyası parola yöneticisinde durmalı.
+- Sunucunun yetkisi bir dinamik grup (`trader-backup-dg`) ve yalnız bu
+  depodaki nesnelere izin veren bir politikayla (`trader-backup-pol`) sınırlı;
+  anahtar ya da parola tutmaz (instance principal).
+- Kurulum: `AGE_PUB=… AGE_LINUX=… ./deploy/offsite/kur.sh`.
+- Geri yükleme provası: `./deploy/offsite/geri-yukle.sh` en yeni yedeği
+  indirir, çözer, bütünlük denetimini yapar ve tablolarını sayar.
+
 ## Giriş ve hesaplar
 
 - **Giriş:** e-posta + şifre. Şifre argon2id ile saklanır; en az 12 karakter,
