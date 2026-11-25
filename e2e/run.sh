@@ -1,0 +1,63 @@
+#!/usr/bin/env bash
+# Runs the browser suites against a fresh server: builds trader, starts it on
+# an empty database with a test account, runs each suite in headless Chrome
+# and prints a tally. Everything lives in a temporary directory, removed at
+# the end unless E2E_KEEP=1. Needs Node, Chrome and network access to the
+# market data providers (Binance, Yahoo).
+#
+#   ./e2e/run.sh                 # every suite
+#   ./e2e/run.sh demo journal    # some suites
+#
+# Settings: E2E_PORT (18750), E2E_CHROME (macOS Chrome), E2E_KEEP.
+set -uo pipefail
+cd "$(dirname "$0")/.."
+
+# The order matters: journal reads the demo trade demo leaves behind.
+ALL="demo journal chart_layers tabs_dashboard tradingview navigation focus alerts guide layouts"
+SUITES="${*:-$ALL}"
+
+PORT="${E2E_PORT:-18750}"
+export E2E_TMP="${E2E_TMP:-$(mktemp -d "${TMPDIR:-/tmp}/trader-e2e.XXXXXX")}"
+export E2E_BASE="http://127.0.0.1:$PORT"
+export E2E_EMAIL="e2e@example.com"
+export E2E_PASSWORD="e2e-test-sifre-uzun-4417"
+
+say() { printf '\033[1m%s\033[0m\n' "$*"; }
+
+say "derleniyor"
+go build -o "$E2E_TMP/trader" ./cmd/trader || exit 1
+mkdir -p "$E2E_TMP/db"
+"$E2E_TMP/trader" -addr "127.0.0.1:$PORT" -db "$E2E_TMP/db/trader.db" -backup-every 0 > "$E2E_TMP/server.log" 2>&1 &
+PID=$!
+cleanup() {
+  kill "$PID" 2>/dev/null
+  pkill -f "user-data-dir=$E2E_TMP" 2>/dev/null
+  if [ "${E2E_KEEP:-}" = 1 ]; then echo "kayıtlar: $E2E_TMP"; else rm -rf "$E2E_TMP"; fi
+}
+trap cleanup EXIT
+
+for _ in $(seq 60); do [ -S "$E2E_TMP/db/admin.sock" ] && break; sleep 0.5; done
+[ -S "$E2E_TMP/db/admin.sock" ] || { echo "sunucu açılmadı"; tail -20 "$E2E_TMP/server.log"; exit 1; }
+printf '%s\n%s\n' "$E2E_PASSWORD" "$E2E_PASSWORD" |
+  "$E2E_TMP/trader" user add --email "$E2E_EMAIL" --admin --socket "$E2E_TMP/db/admin.sock" > /dev/null || exit 1
+say "sunucu hazır: $E2E_BASE"
+
+failed=0
+for s in $SUITES; do
+  out="$E2E_TMP/out_$s.txt"
+  # A suite that hangs is stopped after seven minutes and counted as failed.
+  perl -e 'alarm 420; exec @ARGV' node "e2e/$s.mjs" > "$out" 2>&1
+  code=$?
+  pkill -f "user-data-dir=$E2E_TMP" 2>/dev/null
+  ok=$(grep -c '^✓' "$out"); bad=$(grep -c '^✗' "$out")
+  stopped=""
+  if [ "$code" -ne 0 ] && [ "$bad" -eq 0 ]; then
+    bad=1
+    stopped="durdu (çıkış $code), son geçen adım: $(grep '^· ' "$out" | tail -1 | cut -c3-)"
+  fi
+  printf '%-16s %3d ✓ %3d ✗\n' "$s" "$ok" "$bad"
+  grep '^✗' "$out" | head -3 | sed 's/^/    /'
+  [ -n "$stopped" ] && echo "    $stopped"
+  [ "$bad" -eq 0 ] || failed=1
+done
+exit $failed

@@ -14,6 +14,8 @@ running build is identified by its commit (`/api/health` → `build`).
 - The running commit is shown next to the version.
 - Daily encrypted off-server backup of the database to Oracle Object
   Storage, with a restore script.
+- Browser suites in the repository (`e2e/run.sh`) and CI for formatting,
+  vet, the Go tests and the web unit tests.
 
 ## v1.11.0 — Three tabs and dashboard (2026-11-24)
 
