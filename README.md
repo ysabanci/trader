@@ -249,6 +249,19 @@ seviyelerin hâlâ geçerli olduğu konusunda yanlış bilgi verir, ama hata ver
 deno run --allow-read web/tests/zonefill_test.js
 ```
 
+Bütün web testleri: `for f in web/tests/*_test.js; do deno run --allow-read "$f"; done`.
+GitHub Actions (`.github/workflows/ci.yml`) her PR'da ve master'a her push'ta
+`gofmt`, `go vet`, `go test` ve web testlerini çalıştırır.
+
+**Tarayıcı testleri** (`e2e/`): gerçek Chrome'da paneli uçtan uca dener —
+demo hesap, Journal, katmanlar ve ⌘K, sekmeler ve Pano, TradingView görünümü,
+gezinme, odak modu, alarmlar, kılavuz, çoklu grafik. `./e2e/run.sh` programı
+derler, boş bir veritabanıyla geçici bir sunucu ve test hesabı açar, setleri
+sırayla çalıştırır ve temizler; `./e2e/run.sh demo journal` yalnız istenenleri.
+Node, Chrome ve piyasa verisine ağ erişimi ister (Binance ABD'den gelen
+istekleri reddettiği için CI'da değil, yerelde çalışır). `E2E_KEEP=1`
+ekran görüntülerini ve logları bırakır.
+
 Testler `web/tests/` altında durur, `web/` kökünde değil: `web/embed.go` kökteki
 `*.js` dosyalarını binary'ye gömer, oraya konan bir test dosyası panele servis
 edilirdi.

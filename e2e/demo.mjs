@@ -1,0 +1,117 @@
+// e2e_demo: the demo account in the browser — the switch, the sell/buy
+// buttons, the ticket, a market position with its lines, dragging its stop,
+// the right-click limit, dragging that order, cancelling and closing, and
+// the journal record.
+import { open, tally, sleep } from "./lib.mjs";
+
+const { check, print } = tally();
+const b = await open({ width: 1440, height: 900 });
+const { js, send, shot, MOD, load, issues } = b;
+const api = (path, opts = {}) => js(`fetch(${JSON.stringify(path)}, ${JSON.stringify({ headers: { "Content-Type": "application/json" }, ...opts })}).then(async (r) => ({ status: r.status, body: await r.json().catch(() => null) }))`);
+
+try {
+  await load("binance:BTCUSDT", "15m", 6000);
+
+  // A clean account: close what is open, then reset.
+  let v = (await api("/api/demo")).body;
+  for (const p of v?.positions || []) await api(`/api/demo/positions/${p.id}/close`, { method: "POST", body: "{}" });
+  const rs = await api("/api/demo/reset", { method: "POST", body: JSON.stringify({ balance: 100000 }) });
+  check("D1 hesap 100.000 ile sıfırlandı", rs.status === 200 && rs.body.balance === 100000, JSON.stringify(rs.body).slice(0, 120));
+
+  await js(`localStorage.setItem('demo.on','0')`);
+  await js(`document.getElementById('btn-demo').click()`); await sleep(1200);
+  const shown = await js(`({ dock: !document.getElementById('demo-dock').hidden, quick: !document.getElementById('demo-quick').hidden,
+    bid: document.getElementById('dq-bid').textContent, ask: document.getElementById('dq-ask').textContent,
+    figs: document.getElementById('dd-figs').textContent.replace(/\\s+/g,' ').trim() })`);
+  check("D2 panel ve AL/SAT görünüyor", shown.dock && shown.quick, JSON.stringify(shown));
+  check("D3 AL/SAT fiyatlı", /\d/.test(shown.bid) && /\d/.test(shown.ask), `${shown.bid} / ${shown.ask}`);
+  check("D4 bakiye satırı", /Bakiye 100[.,]000/.test(shown.figs), shown.figs);
+
+  // The ticket: buy 0.1 with a stop 600 below and a target 1200 above.
+  await js(`document.getElementById('dq-buy').click()`); await sleep(500);
+  const ask = await js(`(${MOD("core.js")}).then((m) => { const q = m.quotes.get('binance:BTCUSDT'); return q.ask > 0 ? q.ask : q.price; })`);
+  await js(`(() => { const t = document.getElementById('demo-ticket');
+    const set = (id, v) => { const i = t.querySelector(id); i.value = v; i.dispatchEvent(new Event('input', { bubbles: true })); };
+    set('#dt-lots', '0.1'); set('#dt-stop', '${Math.round(ask - 600)}'); set('#dt-target', '${Math.round(ask + 1200)}'); })()`);
+  await sleep(700);
+  const tk = await js(`({ go: document.getElementById('dt-go').textContent, read: document.getElementById('dt-read').textContent })`);
+  check("D5 bilet: AL 0.1 piyasa", /AL 0\.1 · piyasa/.test(tk.go), tk.go);
+  check("D6 bilet: SL ve TP'de tutar, R", /SL'de −\d/.test(tk.read) && /TP'de \+\d/.test(tk.read) && /R 2\.0/.test(tk.read), tk.read);
+  await shot("demo_ticket");
+  await js(`document.getElementById('dt-go').click()`); await sleep(1500);
+  v = (await api("/api/demo")).body;
+  const pos = v.positions[0];
+  check("D7 pozisyon açıldı", v.positions.length === 1 && pos.side === "long" && pos.lots === 0.1, JSON.stringify(pos || {}).slice(0, 160));
+  const rows = await js(`document.querySelectorAll('#dd-body tbody tr').length`);
+  check("D8 panelde bir satır", rows === 1, String(rows));
+  await sleep(800);
+  await shot("demo_position");
+
+  // Drag the stop 40 px down on the chart.
+  const geo = await js(`(${MOD("chart.js")}).then((m) => { const s = m.chartState(); const r = document.getElementById('chart-stage').getBoundingClientRect();
+    return { left: r.left, top: r.top, ySL: s.main.priceToCoordinate(${pos.stop}), yE: s.main.priceToCoordinate(${pos.entry}) }; })`);
+  const mouse = (type, x, y, extra = {}) => send("Input.dispatchMouseEvent", { type, x, y, button: "left", buttons: type === "mouseReleased" ? 0 : 1, clickCount: 1, ...extra });
+  const X = geo.left + 400;
+  await send("Input.dispatchMouseEvent", { type: "mouseMoved", x: X, y: geo.top + geo.ySL });
+  await mouse("mousePressed", X, geo.top + geo.ySL);
+  for (let i = 1; i <= 8; i++) { await mouse("mouseMoved", X, geo.top + geo.ySL + i * 5); await sleep(30); }
+  await mouse("mouseReleased", X, geo.top + geo.ySL + 40);
+  await sleep(1500);
+  v = (await api("/api/demo")).body;
+  const moved = v.positions[0]?.stop;
+  check("D9 SL sürüklenince aşağı taşındı", moved < pos.stop && moved > pos.stop - 2000, `${pos.stop} → ${moved}`);
+
+  // Right-click above the price: a sell limit at that price.
+  const yAbove = geo.yE - 120;
+  await send("Input.dispatchMouseEvent", { type: "mousePressed", x: X, y: geo.top + yAbove, button: "right", buttons: 2, clickCount: 1 });
+  await send("Input.dispatchMouseEvent", { type: "mouseReleased", x: X, y: geo.top + yAbove, button: "right", buttons: 0, clickCount: 1 });
+  await sleep(600);
+  const menu = await js(`[...document.querySelectorAll('.draw-ctx button')].map((b) => b.textContent)`);
+  check("D10 sağ tık menüsünde Sell limit", menu.some((t) => /^Sell limit/.test(t)), JSON.stringify(menu));
+  await js(`[...document.querySelectorAll('.draw-ctx button')].find((b) => /^Sell limit/.test(b.textContent)).click()`); await sleep(600);
+  const tk2 = await js(`document.getElementById('dt-go')?.textContent || ''`);
+  check("D11 bilet sell limit fiyatlı", /^Sell limit 0\.1 @ \d/.test(tk2), tk2);
+  await js(`document.getElementById('dt-go').click()`); await sleep(1500);
+  v = (await api("/api/demo")).body;
+  const ord = v.orders[0];
+  check("D12 bekleyen emir", v.orders.length === 1 && ord.type === "limit" && ord.side === "short", JSON.stringify(ord || {}).slice(0, 140));
+
+  // Drag the order 30 px up.
+  const yO = await js(`(${MOD("chart.js")}).then((m) => m.chartState().main.priceToCoordinate(${ord.price}))`);
+  await send("Input.dispatchMouseEvent", { type: "mouseMoved", x: X, y: geo.top + yO });
+  await mouse("mousePressed", X, geo.top + yO);
+  for (let i = 1; i <= 6; i++) { await mouse("mouseMoved", X, geo.top + yO - i * 5); await sleep(30); }
+  await mouse("mouseReleased", X, geo.top + yO - 30);
+  await sleep(1500);
+  v = (await api("/api/demo")).body;
+  check("D13 emir sürüklenince yukarı taşındı", v.orders[0]?.price > ord.price, `${ord.price} → ${v.orders[0]?.price}`);
+  await shot("demo_order");
+
+  // The orders tab and its cancel.
+  await js(`document.querySelector('.dd-tab[data-tab="orders"]').click()`); await sleep(300);
+  await js(`document.querySelector('#dd-body [data-cancel]').click()`); await sleep(1200);
+  v = (await api("/api/demo")).body;
+  check("D14 emir iptal edildi", v.orders.length === 0, String(v.orders.length));
+
+  // Close from the positions tab.
+  await js(`document.querySelector('.dd-tab[data-tab="positions"]').click()`); await sleep(300);
+  await js(`document.querySelector('#dd-body [data-close]').click()`); await sleep(1500);
+  v = (await api("/api/demo")).body;
+  const h = v.history[0];
+  check("D15 pozisyon kapandı, geçmişte", v.positions.length === 0 && h?.outcome === "manual", JSON.stringify(h || {}).slice(0, 140));
+  check("D16 bakiye kâr/zarar kadar değişti", Math.abs(v.account.balance - (100000 + h.pnl)) < 0.01, `${v.account.balance} / ${h?.pnl}`);
+  const j = (await api("/api/journal")).body;
+  const jr = j.find((t) => t.source === "demo");
+  check("D17 günlükte demo kaydı", jr && jr.outcome === "manual" && jr.lots === 0.1 && jr.stopPrice === pos.stop, JSON.stringify(jr || {}).slice(0, 160));
+  await js(`document.querySelector('.dd-tab[data-tab="history"]').click()`); await sleep(400);
+  await shot("demo_history");
+
+  // Off again: the panel goes, the chart has its room back.
+  await js(`document.getElementById('dd-close').click()`); await sleep(500);
+  const off = await js(`({ dock: document.getElementById('demo-dock').hidden, quick: document.getElementById('demo-quick').hidden })`);
+  check("D18 kapatınca panel ve düğmeler gizli", off.dock && off.quick, JSON.stringify(off));
+} catch (err) {
+  check("betik", false, err.message);
+}
+print(issues);
+b.close();

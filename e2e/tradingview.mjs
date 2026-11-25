@@ -1,0 +1,121 @@
+// End-to-end check of the TradingView look: ranges, theme cycle, the axis
+// countdown, rail modes, bottom bar, no emoji left in the chrome.
+import { spawn } from "node:child_process";
+import { writeFileSync, mkdirSync } from "node:fs";
+// Settings come from e2e/run.sh, which starts a fresh server for the suites.
+const E2E_EMAIL = process.env.E2E_EMAIL || "e2e@example.com";
+const E2E_PASSWORD = process.env.E2E_PASSWORD || "e2e-test-sifre-uzun-4417";
+
+
+const CHROME = process.env.E2E_CHROME || "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome";
+const BASE = process.env.E2E_BASE || "http://127.0.0.1:18750";
+const TMP = process.env.E2E_TMP || "/tmp/trader-e2e";
+const OUT = TMP + "/shots-tv";
+mkdirSync(OUT, { recursive: true });
+const port = 19285;
+const chrome = spawn(CHROME, ["--headless=new", "--disable-gpu", "--no-first-run", `--remote-debugging-port=${port}`,
+  `--user-data-dir=${TMP}/chrome-tve-${Date.now()}`, "--window-size=1440,900", "about:blank"], { stdio: "ignore" });
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+let target;
+for (let i = 0; i < 50 && !target; i++) {
+  try { target = (await (await fetch(`http://127.0.0.1:${port}/json/list`)).json()).find((t) => t.type === "page"); } catch {}
+  await sleep(200);
+}
+const ws = new WebSocket(target.webSocketDebuggerUrl);
+await new Promise((r) => ws.addEventListener("open", r, { once: true }));
+let id = 0; const pending = new Map(); const issues = [];
+ws.addEventListener("message", (ev) => {
+  const m = JSON.parse(ev.data);
+  if (m.id && pending.has(m.id)) { pending.get(m.id)(m); pending.delete(m.id); return; }
+  if (m.method === "Runtime.exceptionThrown") issues.push("istisna: " + (m.params.exceptionDetails.exception?.description || m.params.exceptionDetails.text).slice(0, 300));
+  if (m.method === "Runtime.consoleAPICalled" && m.params.type === "error") issues.push("error: " + JSON.stringify(m.params.args.map((a) => a.value ?? a.description)).slice(0, 300));
+  if (m.method === "Network.responseReceived" && m.params.response.url.includes("/api/") && m.params.response.status >= 400) issues.push(`http ${m.params.response.status} ${m.params.response.url.slice(0, 160)}`);
+});
+const send = (method, params = {}) => new Promise((r) => { const i = ++id; pending.set(i, r); ws.send(JSON.stringify({ id: i, method, params })); });
+const js = async (expr) => {
+  const r = await send("Runtime.evaluate", { expression: expr, awaitPromise: true, returnByValue: true });
+  if (r.result?.exceptionDetails) throw new Error("EVAL: " + (r.result.exceptionDetails.exception?.description || r.result.exceptionDetails.text));
+  return r.result?.result?.value;
+};
+const shot = async (name) => { const r = await send("Page.captureScreenshot", { format: "png" }); writeFileSync(`${OUT}/${name}.png`, Buffer.from(r.result.data, "base64")); };
+const results = [];
+const check = (name, ok, detail = "") => { results.push(`${ok ? "✓" : "✗"} ${name}${detail ? " — " + detail : ""}`); console.error(`· ${ok ? "ok" : "FAIL"} ${name}`); };
+const MOD = (file) => `import(document.querySelector('script[src$="app.js"]').src.replace('app.js', '') + '${file}')`;
+const S = (body) => js(`${MOD("chart.js")}.then(async (M) => { const S = M.chartState(); const ts = S.chart.timeScale(); ${body} })`);
+
+for (const d of ["Runtime", "Page", "Network"]) await send(`${d}.enable`);
+await send("Page.navigate", { url: BASE + "/login" }); await sleep(1500);
+await js(`(() => { for (const k of ['layout', 'layout-cells', 'kz', 'volume']) localStorage.removeItem(k); localStorage.setItem('tz', '180'); localStorage.setItem('terminal-theme', 'dark'); localStorage.setItem('theme.tv', '1'); })()`);
+await js(`(() => { localStorage.setItem('layers.v1','1'); document.getElementById('login-email').value='${E2E_EMAIL}'; document.getElementById('login-password').value='${E2E_PASSWORD}'; document.getElementById('login-submit').click(); })()`);
+await sleep(4000);
+await js(`document.querySelector('.tab[data-view="chart"]').click()`); await sleep(800);
+await js(`${MOD("chart.js")}.then((m) => m.loadSymbol('binance:BTCUSDT', '15m'))`); await sleep(4000);
+
+// Defaults: sessions on, volume off, TV font on the axis, grouped prices.
+const d = await S(`return { kz: S.killzones, vol: S.volumeOn, volData: S.volume.data().length, font: S.chart.options().layout.fontFamily,
+  fmt: S.chart.options().localization.priceFormatter(80712.04), kzOn: document.getElementById('btn-killzone').classList.contains('on') };`);
+check("T1 seanslar açık, hacim kapalı", d.kz && d.kzOn && !d.vol && d.volData === 0, JSON.stringify(d));
+check("T2 eksen TV yazı tipi ve 80,712.04 biçimi", /Trebuchet/.test(d.font) && d.fmt === "80,712.04", `${d.fmt} · ${d.font.slice(0, 40)}`);
+
+// No emoji left in the chart chrome.
+const emoji = await js(`(() => { const t = [...document.querySelectorAll('.topbar, .chart-toolbar, .draw-rail, .chart-status')].map((n) => n.textContent).join(' ');
+  return [...t.matchAll(/[\\u{1F300}-\\u{1FAFF}\\u{2600}-\\u{27BF}]/gu)].map((m) => m[0]); })()`);
+check("T3 çerçevede emoji kalmadı", emoji.length === 0, emoji.join(" "));
+
+// Rail modes live at the foot of the rail and still toggle.
+const rail = await js(`(() => { const r = document.getElementById('draw-rail'); const ids = ['btn-magnet', 'btn-lock-draw', 'btn-hide-draw'];
+  return ids.map((x) => { const b = document.getElementById(x); return { x, inRail: !!b && r.contains(b) }; }); })()`);
+check("T4 mıknatıs/kilit/göz sol rayda", rail.every((r) => r.inRail), JSON.stringify(rail));
+await js(`document.getElementById('btn-magnet').click(); document.getElementById('btn-hide-draw').click()`);
+const modes = await S(`return { magnet: S.layer.magnet, hidden: S.layer.hidden, eyeOn: document.getElementById('btn-hide-draw').classList.contains('on') };`);
+check("T5 ray düğmeleri çalışıyor", modes.magnet && modes.hidden && modes.eyeOn, JSON.stringify(modes));
+await js(`document.getElementById('btn-magnet').click(); document.getElementById('btn-hide-draw').click()`);
+
+// The countdown is painted under the last-price label, on the axis.
+const cd = await S(`const bar = S.candles.at(-1); const y = S.main.priceToCoordinate(bar.close); const paneW = ts.width();
+  const axisW = S.chart.priceScale('right').width(); const o = document.getElementById('draw-layer'); const sc = o.width / o.getBoundingClientRect().width;
+  const px = o.getContext('2d').getImageData(Math.round((paneW + axisW / 2) * sc), Math.round((y + 13) * sc), 1, 1).data;
+  return { y, a: px[3], r: px[0], g: px[1], b: px[2], timerGone: !document.getElementById('bar-timer') };`);
+check("T6 bar sayacı fiyat ekseninde, son fiyatın altında", cd.a > 200 && cd.timerGone, JSON.stringify(cd));
+
+// Ranges: 1G opens a day of 1m bars; 1Y a year of days.
+await js(`[...document.querySelectorAll('#range-group .rng')].find((b) => b.textContent === '1G').click()`); await sleep(5000);
+let r = await S(`const v = ts.getVisibleRange(); return { iv: S.interval, span: v ? v.to - v.from : 0 };`);
+check("T7 1G: 1 dakikalık, ~1 gün", r.iv === "1m" && r.span > 0.9 * 86400 && r.span < 1.2 * 86400, JSON.stringify(r));
+await js(`[...document.querySelectorAll('#range-group .rng')].find((b) => b.textContent === '1Y').click()`); await sleep(5000);
+r = await S(`const v = ts.getVisibleRange(); return { iv: S.interval, span: v ? v.to - v.from : 0 };`);
+check("T8 1Y: günlük, ~1 yıl", r.iv === "1d" && r.span > 0.9 * 365 * 86400 && r.span < 1.1 * 366 * 86400, JSON.stringify(r));
+await js(`${MOD("chart.js")}.then((m) => m.loadSymbol('binance:BTCUSDT', '15m'))`); await sleep(3000);
+
+// Bottom bar: clock in the chart's zone, log toggles the scale.
+const clock = await js(`document.getElementById('chart-clock').textContent`);
+check("T9 alt çubukta saat (UTC+3)", /^\d\d:\d\d:\d\d UTC\+3$/.test(clock), clock);
+await js(`document.getElementById('btn-log').click()`); await sleep(400);
+const lg = await S(`return { mode: S.chart.priceScale('right').options().mode, on: document.getElementById('btn-log').classList.contains('on') };`);
+check("T10 log alt çubuktan", lg.mode === 1 && lg.on, JSON.stringify(lg));
+await js(`document.getElementById('btn-log').click()`);
+
+// Theme: dark → light → mixed → dark; mixed keeps a white chart in a dark frame.
+const seen = [];
+for (let i = 0; i < 3; i++) {
+  await js(`document.getElementById('theme-toggle').click()`); await sleep(700);
+  seen.push(await js(`(() => { const t = document.documentElement.dataset.theme; const bar = getComputedStyle(document.querySelector('.chart-toolbar')).backgroundColor;
+    return { t, bar }; })()`));
+  const chartBg = await S(`return S.chart.options().layout.background.color;`);
+  seen[i].chart = chartBg;
+}
+check("T11 tema döngüsü koyu → açık → karma → koyu", seen.map((x) => x.t).join(",") === "light,mixed,dark", JSON.stringify(seen.map((x) => x.t)));
+const mixed = seen[1];
+check("T12 karma: beyaz grafik, TV'nin siyah araç çubuğu", /#ffffff|rgb\(255, 255, 255\)/i.test(mixed.chart) && mixed.bar === "rgb(0, 0, 0)", JSON.stringify(mixed));
+
+// Phone width: the toolbar scrolls inside itself, the page does not.
+await send("Emulation.setDeviceMetricsOverride", { width: 390, height: 844, deviceScaleFactor: 2, mobile: true }); await sleep(900);
+const ph = await js(`(() => ({ sw: document.documentElement.scrollWidth, w: innerWidth, tb: getComputedStyle(document.querySelector('.chart-toolbar')).overflowX }))()`);
+check("T13 telefonda sayfa taşmıyor, araç çubuğu kendi içinde kayıyor", ph.tb === "auto", JSON.stringify(ph));
+await shot("tv-phone");
+await send("Emulation.clearDeviceMetricsOverride");
+
+check("T14 konsol temiz", issues.length === 0, issues.join(" | "));
+console.log(results.join("\n"));
+ws.close(); chrome.kill();
+process.exit(0);

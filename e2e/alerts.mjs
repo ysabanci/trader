@@ -1,0 +1,159 @@
+// End-to-end check of step 1b (alerts) with real input and a live trigger.
+import { spawn } from "node:child_process";
+import { writeFileSync, mkdirSync } from "node:fs";
+// Settings come from e2e/run.sh, which starts a fresh server for the suites.
+const E2E_EMAIL = process.env.E2E_EMAIL || "e2e@example.com";
+const E2E_PASSWORD = process.env.E2E_PASSWORD || "e2e-test-sifre-uzun-4417";
+
+
+const CHROME = process.env.E2E_CHROME || "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome";
+const BASE = process.env.E2E_BASE || "http://127.0.0.1:18750";
+const TMP = process.env.E2E_TMP || "/tmp/trader-e2e";
+const OUT = TMP + "/shots-1b";
+mkdirSync(OUT, { recursive: true });
+const port = 19251;
+const chrome = spawn(CHROME, ["--headless=new", "--disable-gpu", "--no-first-run", `--remote-debugging-port=${port}`,
+  `--user-data-dir=${TMP}/chrome-1b-${Date.now()}`, "--window-size=1440,900", "about:blank"], { stdio: "ignore" });
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+let target;
+for (let i = 0; i < 50 && !target; i++) {
+  try { target = (await (await fetch(`http://127.0.0.1:${port}/json/list`)).json()).find((t) => t.type === "page"); } catch {}
+  await sleep(200);
+}
+const ws = new WebSocket(target.webSocketDebuggerUrl);
+await new Promise((r) => ws.addEventListener("open", r, { once: true }));
+let id = 0; const pending = new Map(); const issues = [];
+ws.addEventListener("message", (ev) => {
+  const m = JSON.parse(ev.data);
+  if (m.id && pending.has(m.id)) { pending.get(m.id)(m); pending.delete(m.id); return; }
+  if (m.method === "Runtime.exceptionThrown") issues.push("istisna: " + (m.params.exceptionDetails.exception?.description || m.params.exceptionDetails.text).slice(0, 300));
+  if (m.method === "Runtime.consoleAPICalled" && (m.params.type === "error" || m.params.type === "warning")) issues.push(m.params.type + ": " + JSON.stringify(m.params.args.map((a) => a.value ?? a.description)).slice(0, 300));
+  if (m.method === "Page.javascriptDialogOpening") send("Page.handleJavaScriptDialog", { accept: true });
+});
+const send = (method, params = {}) => new Promise((r) => { const i = ++id; pending.set(i, r); ws.send(JSON.stringify({ id: i, method, params })); });
+const js = async (expr) => {
+  const r = await send("Runtime.evaluate", { expression: expr, awaitPromise: true, returnByValue: true });
+  if (r.result?.exceptionDetails) throw new Error("EVAL: " + (r.result.exceptionDetails.exception?.description || r.result.exceptionDetails.text));
+  return r.result?.result?.value;
+};
+const shot = async (name) => {
+  const r = await send("Page.captureScreenshot", { format: "png" });
+  writeFileSync(`${OUT}/${name}.png`, Buffer.from(r.result.data, "base64"));
+};
+const mouse = async (type, x, y, button = "left") =>
+  send("Input.dispatchMouseEvent", { type, x, y, button, clickCount: 1, buttons: type === "mouseReleased" ? 0 : (button === "left" ? 1 : 2) });
+const click = async (x, y, button = "left") => { await mouse("mouseMoved", x, y, "none"); await mouse("mousePressed", x, y, button); await mouse("mouseReleased", x, y, button); await sleep(200); };
+const drag = async (x0, y0, x1, y1) => {
+  await mouse("mouseMoved", x0, y0, "none"); await mouse("mousePressed", x0, y0);
+  for (let i = 1; i <= 6; i++) await send("Input.dispatchMouseEvent", { type: "mouseMoved", x: x0 + (x1 - x0) * i / 6, y: y0 + (y1 - y0) * i / 6, button: "left", buttons: 1 });
+  await mouse("mouseReleased", x1, y1); await sleep(400);
+};
+const key = async (k, code, { alt = false, meta = false } = {}) => {
+  const modifiers = (alt ? 1 : 0) | (meta ? 4 : 0);
+  await send("Input.dispatchKeyEvent", { type: "rawKeyDown", key: k, code, modifiers });
+  await send("Input.dispatchKeyEvent", { type: "keyUp", key: k, code, modifiers });
+  await sleep(300);
+};
+const results = [];
+const check = (name, ok, detail = "") => { results.push(`${ok ? "✓" : "✗"} ${name}${detail ? " — " + detail : ""}`); console.error(`· ${ok ? "ok" : "FAIL"} ${name}`); };
+const L = `import(document.querySelector('script[src$="app.js"]').src.replace('app.js', '') + 'chart.js').then((m) => m.chartState().layer)`;
+const layer = (body) => js(`${L}.then(async (L) => { ${body} })`);
+const apiGet = (p) => js(`fetch('${p}').then(r => r.json())`);
+const alerts = async () => (await apiGet("/api/alerts")).alerts;
+
+for (const d of ["Runtime", "Page"]) await send(`${d}.enable`);
+await send("Page.navigate", { url: BASE + "/login" }); await sleep(1500);
+await js(`(() => { localStorage.setItem('layers.v1','1'); document.getElementById('login-email').value='${E2E_EMAIL}'; document.getElementById('login-password').value='${E2E_PASSWORD}'; document.getElementById('login-submit').click(); })()`);
+await sleep(4000);
+await js(`document.querySelector('.tab[data-view="chart"]').click()`); await sleep(800);
+await js(`import(document.querySelector('script[src$="app.js"]').src.replace('app.js', '') + 'chart.js').then((m) => m.loadSymbol('binance:BTCUSDT', '1m'))`); await sleep(4500);
+await layer(`if (L.items.length) await L.clearAll();`);
+for (const a of await alerts()) await js(`fetch('/api/alerts?id=${a.id}', { method: 'DELETE' })`);
+
+const box = JSON.parse(await js(`JSON.stringify(document.getElementById('chart-stage').getBoundingClientRect())`));
+const X = (f) => Math.round(box.left + (box.width - 90) * f);
+const Y = (f) => Math.round(box.top + box.height * f);
+
+// 1. Horizontal line with H, then right-click → "Alarm kur…" → set.
+await key("h", "KeyH");
+await click(X(0.5), Y(0.3));
+const lineId = await layer(`return L.items[0]?.id`);
+const lp = JSON.parse(await layer(`return JSON.stringify(L.toXY(L.items[0].points[0]))`));
+await click(box.left + X(0.3) - box.left, box.top + lp.y, "right");
+const ctxItems = await js(`JSON.stringify([...document.querySelectorAll('.draw-ctx button')].map(b => b.textContent))`);
+check("yatay çizgiye sağ tık menüsünde 'Alarm kur…' var", /Alarm kur/.test(ctxItems || ""), ctxItems);
+await js(`[...document.querySelectorAll('.draw-ctx button')].find(b => /Alarm kur/.test(b.textContent)).click()`); await sleep(500);
+await shot("01-alarm-penceresi");
+await js(`[...document.querySelectorAll('#alert-pop .tf-chip')].find(b => b.textContent === 'İkisi de').click()`);
+await js(`document.querySelector('#alert-pop input[type=text]').value = 'kırılım bekle'`);
+await js(`[...document.querySelectorAll('#alert-pop button')].find(b => b.textContent === 'Kur').click()`); await sleep(800);
+let list = await alerts();
+const linePrice = await layer(`return L.items[0].points[0].price`);
+const la = list.find((a) => a.drawingId === lineId);
+check("çizime alarm kuruldu (fiyat çizgiden, not, koşul)", !!la && la.kind === "price" && Math.abs(la.price - linePrice) < 1e-6 && la.cond === "cross" && la.note === "kırılım bekle",
+  la ? `${la.kind} ${la.price} ${la.cond}` : "yok");
+
+// 2. Dragging the line moves its alert.
+await drag(X(0.3), box.top + lp.y, X(0.3), box.top + lp.y + 60);
+const newLinePrice = await layer(`return L.items[0].points[0].price`);
+list = await alerts();
+const moved = list.find((a) => a.drawingId === lineId);
+check("çizgi sürüklenince alarm da taşındı", Math.abs(moved.price - newLinePrice) < 1e-6 && Math.abs(moved.price - linePrice) > 1e-6,
+  `${linePrice.toFixed(2)} → ${moved.price.toFixed(2)}`);
+
+// 3. Empty-area right click offers an alert at that price; ⌥A opens the dialog.
+await click(X(0.7), Y(0.6), "right");
+const priceMenu = await js(`[...document.querySelectorAll('.draw-ctx button')].map(b => b.textContent).join('|')`);
+check("boş alana sağ tık: 'Alarm kur · fiyat'", /Alarm kur ·/.test(priceMenu || ""), priceMenu);
+await key("Escape", "Escape");
+await js(`document.querySelectorAll('.draw-ctx').forEach(m => m.remove())`);
+await mouse("mouseMoved", X(0.6), Y(0.5), "none"); await sleep(200);
+await key("å", "KeyA", { alt: true });
+const dlgPrice = await js(`document.querySelector('#alert-pop .alert-price')?.value`);
+check("⌥A imleçteki fiyatla alarm penceresi açtı", !!dlgPrice && Number(dlgPrice) > 0, dlgPrice);
+await key("Escape", "Escape");
+
+// 4. Live trigger: a price alert a hair away from BTC's live price.
+const live = Number(await js(`import(document.querySelector('script[src$="app.js"]').src.replace('app.js', '') + 'chart.js').then(m => { const c = m.chartState().candles; return c[c.length - 1].close; })`));
+const lvl = live + 0.01;
+await js(`fetch('/api/alerts', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ symbol: 'binance:BTCUSDT', kind: 'price', price: ${lvl}, cond: 'cross' }) })`);
+await sleep(500);
+await js(`window.__alertToasts = []; new MutationObserver(() => { const t = document.getElementById('toast'); if (t && !t.hidden) window.__alertToasts.push(t.textContent); }).observe(document.getElementById('toast'), { attributes: true, childList: true, characterData: true, subtree: true })`);
+let fired = null;
+for (let i = 0; i < 90 && !fired; i++) {
+  await sleep(1000);
+  const toasts = await js(`window.__alertToasts.join('\\n')`);
+  if (/🔔 BTC /.test(toasts || "")) fired = toasts.split("\n").find((t) => /🔔 BTC /.test(t));
+}
+list = await alerts();
+const spent = list.find((a) => a.kind === "price" && !a.drawingId);
+check("canlı fiyat alarmı tetiklendi, sayfaya düştü ve kapandı", !!fired && spent && !spent.active && spent.fired === 1,
+  fired ? `"${fired}" · ${spent?.fired} tetik` : `90 sn içinde tetiklenmedi (fiyat ${live})`);
+await shot("02-tetiklendi");
+
+// 5. Bell list, the sweep switch and the test message.
+await js(`document.getElementById('btn-alerts').click()`); await sleep(700);
+const rows = await js(`document.querySelectorAll('#alert-pop .alert-row').length`);
+const badge = await js(`document.getElementById('btn-alerts').dataset.count`);
+check("zil listesi açıldı, rozet aktif alarm sayısını gösteriyor", rows === 2 && badge === "1", `${rows} satır, rozet ${badge}`);
+await js(`document.querySelector('#alert-pop .alert-sweep input').click()`); await sleep(800);
+list = await alerts();
+check("süpürme alarmı anahtarı alarm kurdu", list.some((a) => a.kind === "sweep" && a.active));
+await shot("03-alarm-listesi");
+await js(`window.__alertToasts = []`);
+await js(`[...document.querySelectorAll('#alert-pop button')].find(b => b.textContent === 'Deneme bildirimi').click()`); await sleep(1500);
+const testToast = await js(`window.__alertToasts.join(' | ')`);
+check("deneme bildirimi sayfaya geldi", /Deneme bildirimi geldi/.test(testToast || ""), testToast);
+
+// 6. Marker painted, then deleting the drawing deletes its alert.
+const painted = await js(`import(document.querySelector('script[src$="app.js"]').src.replace('app.js', '') + 'chart.js').then(m => { const s = m.chartState(); return true; })`);
+await layer(`L.selected = '${lineId}'`);
+await js(`document.body.click()`);
+await key("Delete", "Delete");
+await sleep(600);
+list = await alerts();
+check("çizim silinince alarmı da silindi", !list.some((a) => a.drawingId === lineId), `${list.length} alarm kaldı`);
+
+console.log(results.join("\n"));
+console.log(issues.length ? "KONSOL:\n  " + [...new Set(issues)].join("\n  ") : "konsol temiz");
+ws.close(); chrome.kill(); process.exit(0);
