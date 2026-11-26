@@ -8,6 +8,14 @@ running build is identified by its commit (`/api/health` → `build`).
 
 ## Unreleased
 
+- Import from Excel in the Journal tab: the Trade_Journal workbook's
+  Journal and Backtest rows, with a preview first (new rows, rows already
+  recorded, rows that cannot be read and why) and all rows recorded
+  together. Columns are found by their heading, the template's example
+  row is skipped and the same file can be brought in again without
+  doubling a trade; the Ayarlar sheet replaces the settings only when
+  asked. Read with the standard library (`internal/xlsx`).
+
 ## v1.12.0 — Backtest and analysis (2026-11-26)
 
 - Backtest page in the Journal tab: replay trades apart from the journal,

@@ -109,6 +109,7 @@ func (b *BookSettings) validate() error {
 func (s *Server) routeBook(mux *http.ServeMux) {
 	mux.HandleFunc("GET /api/book/settings", s.bookSettingsGet)
 	mux.HandleFunc("POST /api/book/settings", s.bookSettingsSet)
+	mux.HandleFunc("POST /api/book/import", s.bookImport)
 }
 
 func (s *Server) bookSettingsGet(w http.ResponseWriter, r *http.Request) {

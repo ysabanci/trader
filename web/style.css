@@ -1835,6 +1835,16 @@ td { font-family: var(--mono); font-variant-numeric: tabular-nums; }
 .bk-legend { margin: 8px 2px 0; font-size: 11px; color: var(--text-muted); }
 .bk-empty { margin: 10px 2px; color: var(--text-muted); }
 
+/* Excel import dialog. */
+.bk-im-file { margin: 0; word-break: break-all; }
+.bk-im-summary { font-size: 12px; max-width: 540px; display: flex; flex-direction: column; gap: 8px; }
+.bk-im-summary .bk-cut td.r { width: 72px; }
+.bk-im-issues { max-height: 180px; overflow: auto; margin: 0; padding-left: 18px; color: var(--text-2); }
+.bk-im-issues li.err { color: var(--down); }
+.bk-im-note { margin: 0; color: var(--text-2); }
+.dlg .check-line { flex-direction: row; align-items: flex-start; gap: 7px; color: var(--text-2); cursor: pointer; }
+.dlg .check-line input { width: auto; margin: 2px 0 0; }
+
 .bk-stats { display: grid; grid-template-columns: repeat(auto-fill, minmax(330px, 1fr)); gap: 10px; padding-top: 6px; }
 .bk-card { background: var(--surface-1); border: 1px solid var(--border); border-radius: 6px; padding: 10px 12px; }
 .bk-card h3 { margin: 0 0 8px; font-size: 13px; }

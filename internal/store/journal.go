@@ -147,35 +147,14 @@ func (s *Store) SaveJournalTrade(owner string, t journal.Trade) (journal.Trade, 
 	if t.Outcome == "" {
 		t.Outcome = journal.OutcomeOpen
 	}
-	var exitTS int64
-	if !t.ExitTime.IsZero() {
-		exitTS = t.ExitTime.UnixMilli()
-	}
-	args := []any{
-		t.Symbol, t.Interval, t.Side, t.EntryTime.UnixMilli(), t.EntryPrice, t.StopPrice,
-		t.TargetPrice, exitTS, t.ExitPrice, t.Outcome, t.MAEPrice, t.RiskPct, t.Lots,
-		t.Setup, t.Note,
-		t.Account, t.SessionTag, t.Bias, t.Overnight, t.RulesOK, t.Emotion, t.Lesson, t.Shot, t.MFEPrice,
-		nullable(t.PnL), nullable(t.RiskUSD),
-		t.Book, t.RuleVersion, t.Sample, nullable(t.ManualR), nullable(t.MFER),
-	}
+	args := journalArgs(t)
 
 	if t.ID == 0 {
-		res, err := s.db.Exec(`INSERT INTO journal_trades
-			(symbol, interval, side, entry_ts, entry_price, stop_price,
-			 target_price, exit_ts, exit_price, outcome, mae_price, risk_pct, lots, setup, note,
-			 account, session_tag, bias, overnight, rules_ok, emotion, lesson, shot, mfe_price, pnl, risk_usd,
-			 book, rule_version, sample, manual_r, mfe_r,
-			 created, owner)
-			VALUES (?,?,?,?,?,?, ?,?,?,?,?,?,?,?,?, ?,?,?,?,?,?,?,?,?,?,?, ?,?,?,?,?, ?,?)`,
-			append(args, time.Now().UTC().UnixMilli(), owner)...)
+		id, err := insertJournalTrade(s.db, owner, args, time.Now().UTC())
 		if err != nil {
 			return journal.Trade{}, err
 		}
-		t.ID, err = res.LastInsertId()
-		if err != nil {
-			return journal.Trade{}, err
-		}
+		t.ID = id
 		t.Enrich()
 		return t, nil
 	}
@@ -196,6 +175,62 @@ func (s *Store) SaveJournalTrade(owner string, t journal.Trade) (journal.Trade, 
 	}
 	t.Enrich()
 	return t, nil
+}
+
+// journalArgs is a trade's columns in the order the insert and the update
+// write them.
+func journalArgs(t journal.Trade) []any {
+	var exitTS int64
+	if !t.ExitTime.IsZero() {
+		exitTS = t.ExitTime.UnixMilli()
+	}
+	return []any{
+		t.Symbol, t.Interval, t.Side, t.EntryTime.UnixMilli(), t.EntryPrice, t.StopPrice,
+		t.TargetPrice, exitTS, t.ExitPrice, t.Outcome, t.MAEPrice, t.RiskPct, t.Lots,
+		t.Setup, t.Note,
+		t.Account, t.SessionTag, t.Bias, t.Overnight, t.RulesOK, t.Emotion, t.Lesson, t.Shot, t.MFEPrice,
+		nullable(t.PnL), nullable(t.RiskUSD),
+		t.Book, t.RuleVersion, t.Sample, nullable(t.ManualR), nullable(t.MFER),
+	}
+}
+
+func insertJournalTrade(db execer, owner string, args []any, now time.Time) (int64, error) {
+	res, err := db.Exec(`INSERT INTO journal_trades
+		(symbol, interval, side, entry_ts, entry_price, stop_price,
+		 target_price, exit_ts, exit_price, outcome, mae_price, risk_pct, lots, setup, note,
+		 account, session_tag, bias, overnight, rules_ok, emotion, lesson, shot, mfe_price, pnl, risk_usd,
+		 book, rule_version, sample, manual_r, mfe_r,
+		 created, owner)
+		VALUES (?,?,?,?,?,?, ?,?,?,?,?,?,?,?,?, ?,?,?,?,?,?,?,?,?,?,?, ?,?,?,?,?, ?,?)`,
+		append(args, now.UnixMilli(), owner)...)
+	if err != nil {
+		return 0, err
+	}
+	return res.LastInsertId()
+}
+
+// ImportJournalTrades records trades read from a workbook: all of them, or
+// none when one fails. An import that stopped halfway would leave the trader
+// to work out which rows made it.
+func (s *Store) ImportJournalTrades(owner string, ts []journal.Trade) error {
+	tx, err := s.db.Begin()
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	now := time.Now().UTC()
+	for _, t := range ts {
+		if err := t.Validate(); err != nil {
+			return err
+		}
+		if t.Outcome == "" {
+			t.Outcome = journal.OutcomeOpen
+		}
+		if _, err := insertJournalTrade(tx, owner, journalArgs(t), now); err != nil {
+			return err
+		}
+	}
+	return tx.Commit()
 }
 
 // nullable stores a missing figure as NULL rather than as a zero, which would
