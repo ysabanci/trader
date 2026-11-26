@@ -9,6 +9,7 @@
 import { $, el, api, post, toast, guard, onLive, extLink } from "./core.js";
 import { logicalToX } from "./coords.js";
 import { chime } from "./alerts.js";
+import { onPane, togglePane, sidePane } from "./sidebar.js";
 
 const IMPACT_LABEL = { high: "Kırmızı", medium: "Turuncu", low: "Düşük", holiday: "Tatil" };
 const VIEW_KEY = "calendar.view";
@@ -47,7 +48,19 @@ function readView() {
 export function initCalendar({ tz, onChange } = {}) {
   if (tz) state.tz = tz;
   if (onChange) state.onChange = onChange;
-  $("#cal-pill")?.addEventListener("click", (ev) => toggle(ev.currentTarget));
+  $("#cal-pill")?.addEventListener("click", (ev) => {
+    // On the chart the calendar is a pane beside it; elsewhere a popover.
+    if (!$("#view-chart")?.hidden) togglePane("calendar");
+    else toggle(ev.currentTarget);
+  });
+  onPane("calendar", (open) => {
+    if (!open) return;
+    const pop = $("#cal-pop");
+    if (pop) pop.hidden = true;
+    state.scrollToNext = true;
+    render();
+    load();
+  });
   onLive("calendar", () => load());
   load();
   // The server re-downloads hourly and says so; this covers a missed event and
@@ -245,7 +258,15 @@ function popover() {
   return pop;
 }
 
-const isOpen = () => !!$("#cal-pop") && !$("#cal-pop").hidden;
+// target is where the list is shown: the popover when it is up (opened from
+// another page), else the side panel's pane when that is open.
+function target() {
+  const pop = $("#cal-pop");
+  if (pop && !pop.hidden) return pop;
+  return sidePane() === "calendar" ? $("#sp-cal") : null;
+}
+
+const isOpen = () => !!target();
 
 function toggle(anchor) {
   const pop = popover();
@@ -270,7 +291,7 @@ function shownInList(e) {
 }
 
 function render() {
-  const pop = $("#cal-pop");
+  const pop = target();
   if (!pop) return;
   const now = Date.now();
   const st = calendarStatus(now);
@@ -366,7 +387,7 @@ function row(e, now, st) {
 
 function updateCountdowns(now) {
   const st = calendarStatus(now);
-  for (const node of document.querySelectorAll("#cal-pop .cal-row.next .cal-left")) {
+  for (const node of target()?.querySelectorAll(".cal-row.next .cal-left") || []) {
     const ms = Number(node.parentElement.dataset.ms);
     node.textContent = st.group && st.group.ms === ms ? (st.mode === "block" ? "⛔" : countdown(ms - now)) : "";
   }

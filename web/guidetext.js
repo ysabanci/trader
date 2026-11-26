@@ -24,7 +24,8 @@ export const SECTIONS = [
       {
         items: [
           { t: "Üst çubuk", d: "Sekmeler, bağlantı durumu, saat, tema, kılavuz ve hesap menüsü." },
-          { t: "İzleme listesi", d: "Solda; takip ettiğin semboller ve anlık fiyatları." },
+          { t: "Yan panel", d: "Grafiğin sağında; en sağdaki ikon şeridinden bölme seçilir: **İzleme listesi**, **Demo hesap** (pozisyonlar, emirler, geçmiş), **Alarmlar** ve **Ekonomik takvim**. Bir anda bir bölme açık durur; aynı ikona yeniden tıklamak paneli kapatır, grafik genişliği geri alır. Açık bölme sayfa yenilenince de hatırlanır. Telefonda şerit grafiğin altında bir satırdır, bölme onun altında açılır." },
+          { t: "İzleme listesi", d: "Yan panelin bölmesi; takip ettiğin semboller ve anlık fiyatları. Kısayolu **W**." },
           { t: "Araç çubuğu", d: "Grafiğin üstünde; sembol, periyot, saat dilimi, grafik tipi ve grafik araçları." },
           { t: "Çizim rayı", d: "Grafiğin solundaki dikey şerit; çizim araçları, geri al/ileri al ve çizim listesi." },
           { t: "Grafik alanı", d: "Mumlar, göstergeler, seans kutuları ve çizimler. Sol üstte bilgi satırı; son fiyatın altında, fiyat ekseninde bar sayacı durur. Son barın sağında TradingView'deki gibi boşluk bırakılır: anahtar seviyelerin ve ICT nesnelerinin adları orada, mumların dışında yazar." },
@@ -53,12 +54,11 @@ export const SECTIONS = [
     blocks: [
       {
         items: [
-          { ui: "svg:list", t: "İzleme listesi", d: "Soldaki izleme listesini açar ya da kapatır. Kısayolu **W**. Dar ekranlarda liste grafiğin üstüne açılır, **Esc** ile kapanır." },
           { ui: "Grafik ▾", t: "Grafik sekmesi", d: "**Canlı Chart**: ana çalışma ekranı — izleme listesi, grafik, çizimler, göstergeler, alarmlar ve demo hesap. **ChartGo**: aynı grafik, üstünde makinenin ICT okuması (FVG ve CE, EQH/ITH likiditesi, MSS ve BOS, order block, OTE); senin çizimlerin ayrı tutulur. **Kayıtlı Chartlar**: kaydettiğin grafik görünümleri." },
           { ui: "Journal ▾", t: "Journal sekmesi", d: "**Journal**: işlem tablosu, istatistikler ve ayarlar. **Günlük**: replay'den işlem kaydı ve R istatistikleri. **Araştırma**: strateji testleri (backtest) ve prop firma profilleri." },
           { ui: "Pano ▾", t: "Pano sekmesi", d: "**Pano**: sıradaki haber, demo hesap, prop hesabı, izleme listesi, son alarmlar ve son haberler tek sayfada. **Haberler**: piyasa haberleri, kurumların duyuruları ve gündemdeki semboller." },
           { ui: "svg:shield", t: "Prop bekçisi", d: "Canlı prop hesabının en yakın zarar tabanına (günlük ya da toplam) kalan tutarı. Yeşil: limitin yarısından fazlası duruyor; sarı: yarıdan az; kırmızı: beşte birden az ya da **İHLAL**. Tıklayınca hesap paneli açılır; ayrıntılar **Prop bekçisi** bölümünde." },
-          { ui: "● USD CPI 2s 14dk", t: "Haber geri sayımı", d: "Seçtiğin para birimlerinin bir sonraki önemli haberine kalan süre. Uyarı süresine girince sarıya, haberin öncesi ve sonrasındaki **yasak penceresinde** kırmızıya döner ve işlem açabileceğin ana kadar geri sayar. Tıklayınca haftanın takvimi açılır; ayrıntılar **Ekonomik takvim** bölümünde." },
+          { ui: "● USD CPI 2s 14dk", t: "Haber geri sayımı", d: "Seçtiğin para birimlerinin bir sonraki önemli haberine kalan süre. Uyarı süresine girince sarıya, haberin öncesi ve sonrasındaki **yasak penceresinde** kırmızıya döner ve işlem açabileceğin ana kadar geri sayar. Tıklayınca haftanın takvimi açılır: grafik ekranında yan panelin Takvim bölmesinde, diğer sayfalarda açılır pencerede; ayrıntılar **Ekonomik takvim** bölümünde." },
           { ui: "● canlı", t: "Bağlantı durumu", d: "**canlı** yazıyorsa fiyatlar akıyor demektir. **bağlanıyor…** ya da **yeniden bağlanıyor…** yazıyorsa bağlantı kuruluyordur; site kendiliğinden yeniden dener, sayfayı yenilemen gerekmez." },
           { ui: "12:00:00 UTC", t: "Saat", d: "Şu anki UTC saati. Grafikteki saatler araç çubuğundaki saat dilimine göre yazılır; bu saat ise hep UTC'dir." },
           { ui: "svg:user → Tema değiştir", t: "Tema", d: "Hesap menüsünde. Sırayla **koyu**, **açık** ve **siyah çerçeve + beyaz grafik**. Başlangıçta sonuncusu açıktır: senin TradingView'inin renkleri, ekran görüntüsünden ölçüldü — siyah çerçeve, beyaz grafik, yumuşak yeşil (#55A183) ve kırmızı (#FB5459) gövdeli mumlar, siyah kenar ve fitil, siyah noktalı son fiyat çizgisi ve etiketi. Koyu temada mumlar tek renk, son fiyat barın renginde kalır. Seçimin bu tarayıcıda hatırlanır." },
@@ -72,7 +72,7 @@ export const SECTIONS = [
   {
     id: "izleme-listesi",
     title: "İzleme listesi",
-    lead: "Takip ettiğin sembollerin anlık fiyatı ve günlük değişimi. Bir satıra tıklamak o sembolü grafikte açar.",
+    lead: "Takip ettiğin sembollerin anlık fiyatı ve günlük değişimi. Yan panelin ilk bölmesidir: sağdaki şeritte liste ikonu ya da **W** açar ve kapatır. Bir satıra tıklamak o sembolü grafikte açar; liste açık kalır.",
     blocks: [
       {
         items: [
@@ -367,7 +367,7 @@ export const SECTIONS = [
         ],
       },
       { h: "Alarm listesi" },
-      { p: "Araç çubuğundaki zil düğmesi alarmlarının listesini açar:" },
+      { p: "Araç çubuğundaki zil düğmesi ya da sağdaki şeritteki zil ikonu, listeyi yan panelin Alarmlar bölmesinde açar (şeritteki ikon bu sembolün kurulu alarm sayısını gösterir):" },
       {
         items: [
           { ui: "BTCUSDT · Hepsi", t: "Kapsam", d: "Yalnız bu sembolün ya da bütün sembollerin alarmları." },
@@ -406,7 +406,8 @@ export const SECTIONS = [
       { h: "Açmak" },
       {
         items: [
-          { ui: "Demo hesap", t: "Alt çubuktaki düğme", d: "Grafiğin altındaki çubukta. Grafiğin sol üstüne **SAT / AL** düğmelerini, altına hesap panelini açar; ✕ ya da aynı düğme kapatır. Kapalıyken de açık pozisyonların SL/TP'si çalışır." },
+          { ui: "Demo hesap", t: "Alt çubuktaki düğme", d: "Grafiğin altındaki çubukta. Grafiğin sol üstüne **SAT / AL** düğmelerini koyar ve yan panelde hesabı açar; bölmedeki ✕ ya da aynı düğme ikisini birden kapatır. Kapalıyken de açık pozisyonların SL/TP'si çalışır." },
+          { t: "Yan paneldeki Demo bölmesi", d: "Sağdaki şeritte kart ikonu. Üstte Bakiye, Equity, Açık K/Z ve Toplam; altında **Pozisyonlar**, **Emirler** ve **Geçmiş** kart kart. Pozisyon kartında SL ve TP yazılarak değiştirilir, **Kapat** piyasa fiyatından kapatır. Başka bir bölmeye geçmek işlemi kapatmaz: SAT / AL grafikte kalır." },
           { ui: "SAT 75,798.85 · 0,1 · AL 75,798.86", t: "Al / sat", d: "SAT anlık **bid**, AL anlık **ask** fiyatını gösterir; aradaki kutu lot, altındaki küçük sayı spread'dir. Düğmeye basınca emir bileti açılır." },
         ],
       },

@@ -8,6 +8,14 @@ running build is identified by its commit (`/api/health` → `build`).
 
 ## Unreleased
 
+- Side panel at the chart's right with an icon rail, as on Selcoin and
+  TradingView: the watchlist, the demo account, the alerts and the economic
+  calendar each open as a pane beside the chart, one at a time; the same
+  icon closes it and the chart takes the width back. The pane is kept
+  across reloads; the rail shows open positions and alerts set. The demo
+  account's positions, orders and history are cards; on a phone the rail
+  is a row under the chart.
+
 - Import from Excel in the Journal tab: the Trade_Journal workbook's
   Journal and Backtest rows, with a preview first (new rows, rows already
   recorded, rows that cannot be read and why) and all rows recorded

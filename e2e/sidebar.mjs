@@ -1,0 +1,95 @@
+// sidebar: the panel at the chart's right — the rail's four icons, one pane
+// at a time beside the chart (not over it), the chart giving and taking back
+// the width, W for the watchlist, demo trading kept on while another pane is
+// shown, the calendar pill opening the pane on the chart and a popover
+// elsewhere, the choice kept across a reload, and the phone's stacked layout.
+import { open, tally, sleep } from "./lib.mjs";
+
+const { check, print } = tally();
+const b = await open({ width: 1600, height: 900 });
+const { js, send, shot, issues } = b;
+
+const box = (sel) => js(`(() => { const n = document.querySelector(${JSON.stringify(sel)}); if (!n || !n.offsetParent) return null; const r = n.getBoundingClientRect(); return { l: Math.round(r.left), r: Math.round(r.right), t: Math.round(r.top), b: Math.round(r.bottom), w: Math.round(r.width) }; })()`);
+const rail = (pane) => js(`document.querySelector('.sr-btn[data-pane="${pane}"]').click()`);
+const state = () => js(`(() => ({
+  panel: !document.getElementById('side-panel').hidden,
+  shown: [...document.querySelectorAll('.sp-pane')].filter((p) => !p.hidden).map((p) => p.dataset.pane),
+  on: [...document.querySelectorAll('.sr-btn.on')].map((b) => b.dataset.pane),
+}))()`);
+
+try {
+  await js(`localStorage.setItem('side.pane', ''); localStorage.setItem('demo.on', '0')`);
+  await send("Page.reload"); await sleep(4500);
+
+  const icons = await js(`[...document.querySelectorAll('#side-rail .sr-btn')].map((b) => b.dataset.pane).join(',')`);
+  let s = await state();
+  const closedChart = await box("#chart-host");
+  check("S1 şeritte dört ikon, panel kapalı", icons === "watch,demo,alerts,calendar" && !s.panel, `${icons} · ${JSON.stringify(s)}`);
+
+  await rail("watch"); await sleep(700);
+  s = await state();
+  const chart = await box("#chart-host"), panel = await box("#side-panel"), r = await box("#side-rail");
+  check("S2 izleme listesi grafiğin sağında, grafik daraldı", s.panel && s.shown.join() === "watch" && s.on.join() === "watch" &&
+    panel.l >= chart.r && r.l >= panel.r && closedChart.w - chart.w >= 300, `grafik ${closedChart.w}→${chart.w}, panel ${panel.l}-${panel.r}, şerit ${r.l}`);
+  const rows = await js(`document.querySelectorAll('#watch-list .watch-row').length`);
+  await js(`document.querySelectorAll('#watch-list .watch-row')[1]?.click()`); await sleep(1500);
+  s = await state();
+  check("S3 listede sembol seçince panel açık kalıyor", rows > 1 && s.shown.join() === "watch", `${rows} satır`);
+  await shot("sidebar_watch");
+
+  await rail("watch"); await sleep(700);
+  s = await state();
+  const back = await box("#chart-host");
+  check("S4 aynı ikon kapatıyor, grafik genişliği geri geliyor", !s.panel && Math.abs(back.w - closedChart.w) <= 2, `${back.w} / ${closedChart.w}`);
+
+  await js(`document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'w', bubbles: true }))`); await sleep(500);
+  const wOpen = (await state()).shown.join();
+  await js(`document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))`); await sleep(300);
+  const escKeeps = (await state()).shown.join();
+  await js(`document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'w', bubbles: true }))`); await sleep(500);
+  check("S5 W açıp kapatıyor, Esc paneli kapatmıyor", wOpen === "watch" && escKeeps === "watch" && !(await state()).panel, `${wOpen} · ${escKeeps}`);
+
+  await rail("demo"); await sleep(1500);
+  s = await state();
+  const demo = await js(`({ quick: !document.getElementById('demo-quick').hidden, figs: document.getElementById('dd-figs').textContent.replace(/\\s+/g, ' ').trim(), btn: document.getElementById('btn-demo').classList.contains('on') })`);
+  check("S6 demo ikonu: bölme, bakiye özeti ve grafikte AL/SAT", s.shown.join() === "demo" && demo.quick && demo.btn && /Bakiye/.test(demo.figs) && /Equity/.test(demo.figs), JSON.stringify(demo).slice(0, 160));
+  await shot("sidebar_demo");
+
+  await rail("alerts"); await sleep(1200);
+  s = await state();
+  const alerts = await js(`({ head: document.querySelector('#sp-alerts .pop-head')?.textContent || '', quick: !document.getElementById('demo-quick').hidden })`);
+  check("S7 alarmlar bölmesi; demo bölmesi gizlendi ama AL/SAT duruyor", s.shown.join() === "alerts" && /^Alarmlar/.test(alerts.head) && alerts.quick, JSON.stringify(alerts));
+  await js(`document.getElementById('btn-alerts').click()`); await sleep(500);
+  check("S8 araç çubuğundaki zil de bölmeyi kapatıyor", !(await state()).panel);
+
+  await js(`document.getElementById('cal-pill').click()`); await sleep(1500);
+  s = await state();
+  const cal = await js(`({ head: document.querySelector('#sp-cal .pop-head')?.textContent || '', pop: !!document.getElementById('cal-pop') && !document.getElementById('cal-pop').hidden })`);
+  check("S9 grafikte takvim hapı yan paneli açıyor, popover değil", s.shown.join() === "calendar" && /Ekonomik takvim/.test(cal.head) && !cal.pop, JSON.stringify(cal));
+  await shot("sidebar_calendar");
+
+  await send("Page.reload"); await sleep(4500);
+  s = await state();
+  check("S10 yenileyince açık bölme korunuyor", s.shown.join() === "calendar", JSON.stringify(s));
+
+  await js(`document.querySelector('.tab[data-view="book"]').click()`); await sleep(1000);
+  await js(`document.getElementById('cal-pill').click()`); await sleep(1200);
+  const elsewhere = await js(`({ pop: !!document.getElementById('cal-pop') && !document.getElementById('cal-pop').hidden, head: document.querySelector('#cal-pop .pop-head')?.textContent || '' })`);
+  check("S11 başka sekmede takvim hapı popover açıyor", elsewhere.pop && /Ekonomik takvim/.test(elsewhere.head), JSON.stringify(elsewhere));
+  await js(`document.getElementById('cal-pop').hidden = true`);
+  await js(`document.querySelector('.tab[data-view="chart"]').click()`); await sleep(1000);
+
+  // The phone: the rail a row under the chart, the pane under it.
+  await send("Emulation.setDeviceMetricsOverride", { width: 400, height: 860, deviceScaleFactor: 2, mobile: true });
+  await sleep(1200);
+  await rail("watch"); await sleep(700);
+  const area = await box(".chart-area"), row = await box("#side-rail"), pane = await box("#side-panel");
+  check("S12 telefonda şerit grafiğin altında satır, panel onun altında", area && row && pane && row.t >= area.b && pane.t >= row.b && row.w > 300, `${JSON.stringify(area)} ${JSON.stringify(row)} ${JSON.stringify(pane)}`);
+  await shot("sidebar_phone");
+} catch (err) {
+  check("betik", false, err.message);
+} finally {
+  await js(`localStorage.setItem('side.pane', ''); localStorage.setItem('demo.on', '0')`).catch(() => {});
+}
+print(issues);
+b.close();

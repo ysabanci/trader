@@ -2,12 +2,13 @@
 //
 // The server deals (internal/demo): orders fill and stops trigger there, at
 // the live bid and ask, with this page open or not. Here are the buttons to
-// trade with, the account at the bottom, and the positions on the chart —
-// entry, stop and target as lines, the stop and target dragged to move them,
-// a pending order dragged to its new price.
+// trade with, the account in the side panel's Demo pane, and the positions on
+// the chart — entry, stop and target as lines, the stop and target dragged to
+// move them, a pending order dragged to its new price.
 
 import { $, $$, el, api, post, del, toast, guard, onLive, quotes, placeMenu, money, stamp } from "./core.js";
 import { chime } from "./alerts.js";
+import { onPane, setPane, sidePane, setRailCount } from "./sidebar.js";
 
 const KEY = "demo.on";
 const TAB_KEY = "demo.tab";
@@ -35,6 +36,8 @@ export function attachDemo(ctx) {
   try { state.on = localStorage.getItem(KEY) === "1"; } catch { /* private window */ }
   try { state.tab = localStorage.getItem(TAB_KEY) || "positions"; } catch { /* idem */ }
   $("#btn-demo")?.addEventListener("click", () => setOn(!state.on));
+  // Opening the pane from the rail is asking to trade.
+  onPane("demo", (open) => { if (open && !state.on) setOn(true); else if (open) refresh(); });
   $("#dd-close")?.addEventListener("click", () => setOn(false));
   $("#dd-reset")?.addEventListener("click", guard(reset));
   for (const b of $$(".dd-tab")) b.addEventListener("click", () => { state.tab = b.dataset.tab; saveTab(); renderDock(); });
@@ -50,15 +53,18 @@ export function attachDemo(ctx) {
 
 function saveTab() { try { localStorage.setItem(TAB_KEY, state.tab); } catch { /* private window */ } }
 
+// Demo on puts SAT/AL on the chart and opens the account's pane; the pane
+// can then give way to another one while trading stays on. Off takes both.
 function setOn(on) {
   state.on = on;
   try { localStorage.setItem(KEY, on ? "1" : "0"); } catch { /* private window */ }
+  if (on) setPane("demo");
+  else if (sidePane() === "demo") setPane("");
   apply();
   if (on) refresh();
 }
 
 function apply() {
-  $("#demo-dock").hidden = !state.on;
   $("#demo-quick").hidden = !state.on;
   $("#btn-demo")?.classList.toggle("on", state.on);
   paintQuick();
@@ -321,6 +327,7 @@ function renderDock() {
   const v = state.view;
   $("#dd-n-pos").textContent = v.positions.length || "";
   $("#dd-n-ord").textContent = v.orders.length || "";
+  setRailCount("demo", v.positions.length);
   for (const b of $$(".dd-tab")) b.classList.toggle("on", b.dataset.tab === state.tab);
   renderFigures();
   renderRows();
@@ -334,7 +341,7 @@ function renderRows() {
     for (const p of v.positions) {
       const cell = body.querySelector(`[data-float="${p.id}"]`);
       const px = closePrice(p);
-      if (cell && px) { const x = pnl(p, px); cell.textContent = usd(x); cell.className = "r " + (x >= 0 ? "pos" : "neg"); }
+      if (cell && px) { const x = pnl(p, px); cell.textContent = usd(x); cell.className = "r dd-pnl " + (x >= 0 ? "pos" : "neg"); }
     }
     return;
   }
@@ -343,31 +350,31 @@ function renderRows() {
   if (state.tab === "positions") {
     if (!v.positions.length) html = `<p class="dd-empty">Açık pozisyon yok. Grafikteki AL / SAT ile işlem aç.</p>`;
     else {
-      html = `<table class="dd-table"><thead><tr><th>Sembol</th><th>Yön</th><th class="r">Lot</th><th class="r">Giriş</th>
+      html = `<table class="dd-table dd-pos"><thead><tr><th>Sembol</th><th>Yön</th><th class="r">Lot</th><th class="r">Giriş</th>
         <th class="r">Fiyat</th><th class="r">SL</th><th class="r">TP</th><th class="r">K/Z</th><th class="r">Açılış</th><th></th></tr></thead><tbody>`;
       for (const p of v.positions) {
         const px = closePrice(p), x = px ? pnl(p, px) : p.float;
-        html += `<tr><td>${sym(p.symbol)}</td><td class="${p.side === "short" ? "neg" : "pos"}">${sideName(p.side)}</td>
-          <td class="r">${lotsText(p.lots)}</td><td class="r">${fmtFor(p.symbol, p.entry)}</td><td class="r">${px ? fmtFor(p.symbol, px) : "—"}</td>
-          <td class="r"><input class="dd-lv" data-pos="${p.id}" data-lv="stop" type="number" step="any" value="${p.stop || ""}" placeholder="—"></td>
-          <td class="r"><input class="dd-lv" data-pos="${p.id}" data-lv="target" type="number" step="any" value="${p.target || ""}" placeholder="—"></td>
-          <td class="r ${x >= 0 ? "pos" : "neg"}" data-float="${p.id}">${usd(x || 0)}</td>
-          <td class="r muted">${stamp(p.entryTime)}</td>
-          <td class="r"><button class="ghost small" data-close="${p.id}" title="Piyasa fiyatından kapat">Kapat</button></td></tr>`;
+        html += `<tr><td>${sym(p.symbol)}</td><td data-l="Yön" class="${p.side === "short" ? "neg" : "pos"}">${sideName(p.side)}</td>
+          <td data-l="Lot" class="r">${lotsText(p.lots)}</td><td data-l="Giriş" class="r">${fmtFor(p.symbol, p.entry)}</td><td data-l="Fiyat" class="r">${px ? fmtFor(p.symbol, px) : "—"}</td>
+          <td data-l="SL" class="r"><input class="dd-lv" data-pos="${p.id}" data-lv="stop" type="number" step="any" value="${p.stop || ""}" placeholder="—"></td>
+          <td data-l="TP" class="r"><input class="dd-lv" data-pos="${p.id}" data-lv="target" type="number" step="any" value="${p.target || ""}" placeholder="—"></td>
+          <td data-l="K/Z" class="r dd-pnl ${x >= 0 ? "pos" : "neg"}" data-float="${p.id}">${usd(x || 0)}</td>
+          <td data-l="Açılış" class="r muted">${stamp(p.entryTime)}</td>
+          <td class="r dd-act"><button class="ghost small" data-close="${p.id}" title="Piyasa fiyatından kapat">Kapat</button></td></tr>`;
       }
       html += `</tbody></table>`;
     }
   } else if (state.tab === "orders") {
     if (!v.orders.length) html = `<p class="dd-empty">Bekleyen emir yok.</p>`;
     else {
-      html = `<table class="dd-table"><thead><tr><th>Sembol</th><th>Tür</th><th class="r">Lot</th><th class="r">Fiyat</th>
+      html = `<table class="dd-table dd-ord"><thead><tr><th>Sembol</th><th>Tür</th><th class="r">Lot</th><th class="r">Fiyat</th>
         <th class="r">SL</th><th class="r">TP</th><th class="r">Verildi</th><th></th></tr></thead><tbody>`;
       for (const o of v.orders) {
-        html += `<tr><td>${sym(o.symbol)}</td><td class="${o.side === "short" ? "neg" : "pos"}">${orderName(o)}</td>
-          <td class="r">${lotsText(o.lots)}</td><td class="r">${fmtFor(o.symbol, o.price)}</td>
-          <td class="r">${o.stop ? fmtFor(o.symbol, o.stop) : "—"}</td><td class="r">${o.target ? fmtFor(o.symbol, o.target) : "—"}</td>
-          <td class="r muted">${stamp(o.created)}</td>
-          <td class="r"><button class="ghost small" data-cancel="${o.id}">İptal</button></td></tr>`;
+        html += `<tr><td>${sym(o.symbol)}</td><td data-l="Tür" class="${o.side === "short" ? "neg" : "pos"}">${orderName(o)}</td>
+          <td data-l="Lot" class="r">${lotsText(o.lots)}</td><td data-l="Fiyat" class="r">${fmtFor(o.symbol, o.price)}</td>
+          <td data-l="SL" class="r">${o.stop ? fmtFor(o.symbol, o.stop) : "—"}</td><td data-l="TP" class="r">${o.target ? fmtFor(o.symbol, o.target) : "—"}</td>
+          <td data-l="Verildi" class="r muted dd-wide">${stamp(o.created)}</td>
+          <td class="r dd-act"><button class="ghost small" data-cancel="${o.id}">İptal</button></td></tr>`;
       }
       html += `</tbody></table>`;
     }
@@ -375,13 +382,13 @@ function renderRows() {
     if (!v.history.length) html = `<p class="dd-empty">Kapanmış işlem yok.</p>`;
     else {
       const how = { stop: "SL", target: "TP", manual: "Elle" };
-      html = `<table class="dd-table"><thead><tr><th>Sembol</th><th>Yön</th><th class="r">Lot</th><th class="r">Giriş</th>
+      html = `<table class="dd-table dd-hist"><thead><tr><th>Sembol</th><th>Yön</th><th class="r">Lot</th><th class="r">Giriş</th>
         <th class="r">Çıkış</th><th>Sonuç</th><th class="r">K/Z</th><th class="r">Kapanış</th></tr></thead><tbody>`;
       for (const p of v.history) {
-        html += `<tr><td>${sym(p.symbol)}</td><td class="${p.side === "short" ? "neg" : "pos"}">${sideName(p.side)}</td>
-          <td class="r">${lotsText(p.lots)}</td><td class="r">${fmtFor(p.symbol, p.entry)}</td><td class="r">${fmtFor(p.symbol, p.exit)}</td>
-          <td>${how[p.outcome] || p.outcome}</td><td class="r ${p.pnl >= 0 ? "pos" : "neg"}">${usd(p.pnl)}</td>
-          <td class="r muted">${p.exitTime ? stamp(p.exitTime) : ""}</td></tr>`;
+        html += `<tr><td>${sym(p.symbol)}</td><td data-l="Yön" class="${p.side === "short" ? "neg" : "pos"}">${sideName(p.side)}</td>
+          <td data-l="Lot" class="r">${lotsText(p.lots)}</td><td data-l="Giriş" class="r">${fmtFor(p.symbol, p.entry)}</td><td data-l="Çıkış" class="r">${fmtFor(p.symbol, p.exit)}</td>
+          <td data-l="Sonuç">${how[p.outcome] || p.outcome}</td><td data-l="K/Z" class="r dd-pnl ${p.pnl >= 0 ? "pos" : "neg"}">${usd(p.pnl)}</td>
+          <td data-l="Kapanış" class="r muted">${p.exitTime ? stamp(p.exitTime) : ""}</td></tr>`;
       }
       html += `</tbody></table>`;
     }

@@ -17,6 +17,7 @@ import { killzoneAt } from "./sessions.js";
 import { logicalToX } from "./coords.js";
 import { attachAlerts, paintAlerts, openAlertDialog, canAlert, alertsSymbolChanged } from "./alerts.js";
 import { attachDemo, paintDemo, demoSymbolChanged, demoMenuItems, demoTipAt } from "./demo.js";
+import { onPane, setPane, sidePane } from "./sidebar.js";
 import { IndicatorSet, closePanel as closeIndicatorPanel, openPanel as openIndicatorPanel } from "./indicators.js";
 import { sma } from "./indmath.js";
 import { MiniChart } from "./minichart.js";
@@ -462,7 +463,6 @@ export function initChart() {
   buildTimeframes();
   buildRanges();
   bindToolbar();
-  restoreWatchFold();
   bindKeys();
   startBarTimer();
   startChartClock();
@@ -1493,10 +1493,8 @@ function watchRow(w) {
     "data-symbol": w.symbol,
     onclick: (ev) => {
       if (ev.target.closest("button")) return;
+      // The list stays open: it sits beside the chart, not over it.
       loadSymbol(w.symbol);
-      // Picking one is the end of what the panel was for; leaving it up would
-      // sit it over the chart you just asked to see.
-      if (!editingWatch) setWatchOpen(false);
     },
   }, [
     el("button", {
@@ -2712,19 +2710,14 @@ $("#style-close")?.addEventListener("click", () => { $("#style-pop").hidden = tr
 
 /* ── the watchlist column ───────────────────────────────────────────── */
 
-// The chart keeps the full width either way; the watchlist is summoned over it
-// and dismissed again. Two states, because a third — "give it a column back" —
-// is the thing this direction is deliberately giving up.
+// The watchlist is a pane of the side panel (sidebar.js), beside the chart
+// rather than over it.
 function setWatchOpen(open) {
-  const layout = $(".chart-layout");
-  layout.classList.toggle("away", !open);
-  const btn = $("#btn-watch");
-  btn.classList.toggle("on", open);
-  btn.setAttribute("aria-pressed", String(open));
-  localStorage.setItem("watch-open", open ? "1" : "0");
+  if (open) setPane("watch");
+  else if (watchIsOpen()) setPane("");
 }
 
-const watchIsOpen = () => !$(".chart-layout").classList.contains("away");
+const watchIsOpen = () => sidePane() === "watch";
 
 /* ── focus ──────────────────────────────────────────────────────────── */
 
@@ -2761,17 +2754,13 @@ document.addEventListener("fullscreenchange", () => {
   if (chartFocused()) setFocus(false);
 });
 
-function restoreWatchFold() {
-  // Folded is the layout; away is whether the panel is currently up.
-  $(".chart-layout").classList.add("folded");
-  setWatchOpen(localStorage.getItem("watch-open") === "1");
-  // The chart's own width changed; its observer is asynchronous, so the
-  // drawings would sit at the old scale until something else moved.
-  requestAnimationFrame(() => window.dispatchEvent(new Event("resize")));
-}
-
 function bindToolbar() {
   $("#btn-watch").addEventListener("click", () => setWatchOpen(!watchIsOpen()));
+  onPane("watch", (open) => {
+    const btn = $("#btn-watch");
+    btn.classList.toggle("on", open);
+    btn.setAttribute("aria-pressed", String(open));
+  });
 
   $("#chart-type").addEventListener("change", (ev) => {
     state.type = ev.target.value;
@@ -3076,9 +3065,6 @@ function bindKeys() {
     }
 
     if (ev.key === "Escape") {
-      // The panel is the most recently summoned thing on screen, so it is the
-      // first thing Escape should take back.
-      if (watchIsOpen()) return setWatchOpen(false);
       if (state.replay !== null) return toggleReplay($("#btn-replay"));
       // Focus is the largest thing on screen, so it goes last: only once no
       // tool or style panel is left to put away.

@@ -14,7 +14,7 @@
   <!-- Direction B's toggle lives here, not in the chart toolbar: the summoned
        panel covers the toolbar, so a button placed there is unreachable exactly
        when it is needed. -->
-  <button class="ghost icon-btn" id="btn-watch" title="İzleme listesi (W)" aria-label="İzleme listesi" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M9 6h11M9 12h11M9 18h11M4.5 6h.01M4.5 12h.01M4.5 18h.01"/></svg></button>
+  <button class="ghost icon-btn" id="btn-watch" hidden title="İzleme listesi (W)" aria-label="İzleme listesi" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M9 6h11M9 12h11M9 18h11M4.5 6h.01M4.5 12h.01M4.5 18h.01"/></svg></button>
   <!-- Three tabs; the pages inside each are in its ▾ menu and in ⌘K. The
        other pages keep a hidden tab of their own, so links to them work. -->
   <nav class="tabs" role="tablist">
@@ -91,27 +91,6 @@
 <!-- ═════════════════════════ 2 · CANLI CHART ═════════════════════════ -->
 <section id="view-chart" class="view">
   <div class="chart-layout">
-
-    <!-- watchlist -->
-    <aside class="watch panel" id="watch-panel">
-      <div class="side-head">
-        İzleme listesi
-        <button class="ghost small" id="watch-edit-btn" title="Sırala ve çıkar">Düzenle</button>
-        <button class="ghost small" id="watch-add-btn" title="Sembol ekle">+</button>
-      </div>
-      <form id="watch-add-form" class="watch-add" hidden>
-        <input id="watch-add-input" placeholder="ara: btc, eur, altin, nasdaq…" autocomplete="off">
-        <datalist id="symbol-list"></datalist>
-        <button class="primary small" type="submit">Ekle</button>
-        <div id="watch-results" class="watch-results" hidden></div>
-      </form>
-      <div class="watch-tabs" id="watch-tabs" role="group" aria-label="Varlık sınıfı"></div>
-      <div class="watch-cols" id="watch-cols">
-        <span>Sembol</span><span class="r">Son</span><span class="r">Değ%</span>
-      </div>
-      <div id="watch-list" class="watch-list"></div>
-      <div class="watch-foot" id="watch-foot"></div>
-    </aside>
 
     <!-- chart -->
     <div class="chart-area">
@@ -193,7 +172,7 @@
       <div class="chart-status">
         <div class="range-group" id="range-group" role="group" aria-label="Tarih aralığı"></div>
         <span class="tb-sep"></span>
-        <button class="status-btn" id="btn-demo" title="Demo hesap: grafikte AL/SAT, alttaki panelde pozisyonlar">Demo hesap</button>
+        <button class="status-btn" id="btn-demo" title="Demo hesap: grafikte AL/SAT, yan panelde pozisyonlar">Demo hesap</button>
         <span id="chart-hover" class="hover-readout"></span>
         <span class="spacer"></span>
         <span id="draw-count" class="muted"></span>
@@ -205,9 +184,33 @@
         <button class="status-btn" id="btn-log" title="Logaritmik ölçek">log</button>
         <button class="status-btn" id="btn-auto" title="Otomatik ölçek: fiyatı ekrana sığdırır. Grafiği yukarı-aşağı sürükleyince kapanır.">auto</button>
       </div>
+    </div>
+
+    <!-- The panel at the chart's right, one pane at a time: web/sidebar.js. -->
+    <aside class="side-panel" id="side-panel" hidden>
+      <!-- watchlist -->
+      <div class="watch sp-pane" id="watch-panel" data-pane="watch" hidden>
+        <div class="side-head">
+          İzleme listesi
+          <button class="ghost small" id="watch-edit-btn" title="Sırala ve çıkar">Düzenle</button>
+          <button class="ghost small" id="watch-add-btn" title="Sembol ekle">+</button>
+        </div>
+        <form id="watch-add-form" class="watch-add" hidden>
+          <input id="watch-add-input" placeholder="ara: btc, eur, altin, nasdaq…" autocomplete="off">
+          <datalist id="symbol-list"></datalist>
+          <button class="primary small" type="submit">Ekle</button>
+          <div id="watch-results" class="watch-results" hidden></div>
+        </form>
+        <div class="watch-tabs" id="watch-tabs" role="group" aria-label="Varlık sınıfı"></div>
+        <div class="watch-cols" id="watch-cols">
+          <span>Sembol</span><span class="r">Son</span><span class="r">Değ%</span>
+        </div>
+        <div id="watch-list" class="watch-list"></div>
+        <div class="watch-foot" id="watch-foot"></div>
+      </div>
 
       <!-- The demo account: TradingView's trading panel, over play money. -->
-      <div class="demo-dock" id="demo-dock" hidden>
+      <div class="demo-dock sp-pane" id="demo-dock" data-pane="demo" hidden>
         <div class="dd-head">
           <div class="dd-tabs" role="tablist" aria-label="Demo hesap">
             <button type="button" class="dd-tab" data-tab="positions">Pozisyonlar <i id="dd-n-pos"></i></button>
@@ -221,7 +224,18 @@
         </div>
         <div class="dd-body" id="dd-body"></div>
       </div>
-    </div>
+
+      <!-- Filled by web/alerts.js and web/calendar.js. -->
+      <div class="sp-pane sp-alerts" id="sp-alerts" data-pane="alerts" hidden></div>
+      <div class="sp-pane sp-cal" id="sp-cal" data-pane="calendar" hidden role="region" aria-label="Ekonomik takvim"></div>
+    </aside>
+
+    <nav class="side-rail" id="side-rail" aria-label="Yan panel">
+      <button type="button" class="sr-btn" data-pane="watch" title="İzleme listesi (W)" aria-label="İzleme listesi" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M9 6h11M9 12h11M9 18h11M4.5 6h.01M4.5 12h.01M4.5 18h.01"/></svg></button>
+      <button type="button" class="sr-btn" data-pane="demo" title="Demo hesap: pozisyonlar, emirler, geçmiş" aria-label="Demo hesap" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="6.5" width="17" height="12" rx="1.5"/><path d="M3.5 10.5h17M16 14.5h1.5"/></svg></button>
+      <button type="button" class="sr-btn" data-pane="alerts" title="Alarmlar" aria-label="Alarmlar" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M6 10a6 6 0 0112 0c0 5 2 6 2 6H4s2-1 2-6M10 20a2 2 0 004 0"/></svg></button>
+      <button type="button" class="sr-btn" data-pane="calendar" title="Ekonomik takvim" aria-label="Ekonomik takvim" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="5.5" width="16" height="14.5" rx="1.5"/><path d="M4 10h16M8.5 3.5v4M15.5 3.5v4"/></svg></button>
+    </nav>
   </div>
 
   <!-- indicator panel -->
