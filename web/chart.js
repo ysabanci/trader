@@ -17,7 +17,7 @@ import { killzoneAt } from "./sessions.js";
 import { logicalToX } from "./coords.js";
 import { attachAlerts, paintAlerts, openAlertDialog, canAlert, alertsSymbolChanged } from "./alerts.js";
 import { attachDemo, paintDemo, demoSymbolChanged, demoMenuItems, demoTipAt } from "./demo.js";
-import { onPane, setPane, sidePane } from "./sidebar.js";
+import { setPane, sidePane } from "./sidebar.js";
 import { IndicatorSet, closePanel as closeIndicatorPanel, openPanel as openIndicatorPanel } from "./indicators.js";
 import { sma } from "./indmath.js";
 import { MiniChart } from "./minichart.js";
@@ -736,7 +736,23 @@ function resetChart() {
 let loadSeq = 0;
 let inFlight = null;
 
+// loadSymbol shows that bars are on their way when they take a moment — a
+// cold week of minute bars takes seconds — so the old bars under the new
+// timeframe's name are not taken for the new ones. The newest load owns the
+// sign: one superseded leaves it to its successor.
 export const loadSymbol = guard(async (symbol, interval) => {
+  const mine = loadSeq + 1;
+  const sign = $("#chart-loading");
+  const shown = setTimeout(() => { if (sign && loadSeq === mine) sign.hidden = false; }, 300);
+  try {
+    await loadSymbolNow(symbol, interval);
+  } finally {
+    clearTimeout(shown);
+    if (sign && loadSeq === mine) sign.hidden = true;
+  }
+});
+
+async function loadSymbolNow(symbol, interval) {
   const seq = ++loadSeq;
   const superseded = () => seq !== loadSeq;
   // A timeframe change on the same instrument keeps the moment being read; a
@@ -839,7 +855,7 @@ export const loadSymbol = guard(async (symbol, interval) => {
   // to know the instrument moved, without this module having to know who is
   // listening for it.
   document.dispatchEvent(new CustomEvent("chart-symbol", { detail: state.symbol }));
-});
+}
 
 // VISIBLE_BARS is how much history a freshly opened chart shows. Fitting the
 // whole download instead would squeeze a week of minute bars into the pane and
@@ -2755,12 +2771,6 @@ document.addEventListener("fullscreenchange", () => {
 });
 
 function bindToolbar() {
-  $("#btn-watch").addEventListener("click", () => setWatchOpen(!watchIsOpen()));
-  onPane("watch", (open) => {
-    const btn = $("#btn-watch");
-    btn.classList.toggle("on", open);
-    btn.setAttribute("aria-pressed", String(open));
-  });
 
   $("#chart-type").addEventListener("change", (ev) => {
     state.type = ev.target.value;

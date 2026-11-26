@@ -14,7 +14,6 @@
   <!-- Direction B's toggle lives here, not in the chart toolbar: the summoned
        panel covers the toolbar, so a button placed there is unreachable exactly
        when it is needed. -->
-  <button class="ghost icon-btn" id="btn-watch" hidden title="İzleme listesi (W)" aria-label="İzleme listesi" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M9 6h11M9 12h11M9 18h11M4.5 6h.01M4.5 12h.01M4.5 18h.01"/></svg></button>
   <!-- Three tabs; the pages inside each are in its ▾ menu and in ⌘K. The
        other pages keep a hidden tab of their own, so links to them work. -->
   <nav class="tabs" role="tablist">
@@ -157,6 +156,7 @@
             <div id="ind-legend" class="ind-legend"></div>
           </div>
           <div id="draw-hint" class="draw-hint" hidden></div>
+          <div id="chart-loading" class="chart-loading" role="status" hidden>Yükleniyor…</div>
           <!-- TradingView's way back to the present, shown once the newest bar
                has scrolled off the right. -->
           <button type="button" id="btn-realtime" class="realtime-btn" title="En yeni bara git" aria-label="En yeni bara git" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 7l5 5-5 5M13 7l5 5-5 5"/></svg></button>

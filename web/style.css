@@ -942,6 +942,13 @@ input::placeholder, textarea::placeholder { color: var(--text-muted); }
 .kl-seg button.on { background: var(--accent); color: #fff; }
 .kl-seg button:focus-visible { outline: 1px solid var(--accent); outline-offset: -1px; }
 
+/* Bars on their way (chart.js loadSymbol): top centre, out of the legend. */
+.chart-loading {
+  position: absolute; left: 50%; transform: translateX(-50%); top: 10px; z-index: 6; pointer-events: none;
+  background: var(--surface-3); border: 1px solid var(--border); border-radius: 999px;
+  padding: 3px 12px; font-size: 12px; color: var(--text-2); box-shadow: var(--shadow);
+}
+.chart-loading[hidden] { display: none; }
 .draw-hint {
   position: absolute; left: 50%; transform: translateX(-50%); bottom: 12px; z-index: 6;
   background: var(--surface-3); border: 1px solid var(--border); border-radius: var(--r);
@@ -1482,7 +1489,6 @@ td { font-family: var(--mono); font-variant-numeric: tabular-nums; }
   .side-rail { order: 2; width: auto; flex-direction: row; justify-content: center; padding: 4px; }
   .side-panel { order: 3; width: auto; max-height: none; }
   .sp-pane { overflow: visible; }
-  #btn-watch { display: none; }
   .watch-list { overflow: visible; }
   .dd-body { overflow: visible; }
 
@@ -1668,7 +1674,6 @@ td { font-family: var(--mono); font-variant-numeric: tabular-nums; }
 
 /* topbar icons drawn as line art rather than emoji */
 .icon-btn svg, #account-btn svg { width: 16px; height: 16px; display: block; }
-#btn-watch svg { width: 16px; height: 16px; display: block; }
 #account-btn, #theme-toggle { display: inline-flex; align-items: center; justify-content: center; }
 .guard-pill .gp-icon { width: 13px; height: 13px; flex: none; }
 
@@ -1778,37 +1783,28 @@ td { font-family: var(--mono); font-variant-numeric: tabular-nums; }
 .dd-figs span { display: flex; flex-direction: column; gap: 1px; font-size: 10.5px; min-width: 0; }
 .dd-figs b { color: var(--text); font: 500 13px var(--mono); font-variant-numeric: tabular-nums; }
 .dd-figs i { font-style: normal; color: var(--text-muted); }
-.dd-figs .pos, .dd-table .pos { color: var(--up); }
-.dd-figs .neg, .dd-table .neg { color: var(--down); }
+.dd-figs .pos { color: var(--up); }
+.dd-figs .neg { color: var(--down); }
 .dd-body { flex: 1; overflow: auto; min-height: 0; }
 .dd-empty { margin: 0; padding: 18px 12px; color: var(--text-muted); }
-/* A table in the markup, cards on screen: each row a three-column grid,
-   each cell labelled from its data-l. */
-.dd-table { display: block; width: 100%; font-variant-numeric: tabular-nums; }
-.dd-table thead { display: none; }
-.dd-table tbody { display: block; }
-.dd-table tr {
-  display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 7px 8px; align-items: end;
-  padding: 9px 10px; border-bottom: 1px solid var(--border);
-}
-.dd-table tr:hover { background: var(--surface-2); }
-.dd-table td { padding: 0; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.dd-table td[data-l]::before {
-  content: attr(data-l); display: block; margin-bottom: 1px; font: 10px var(--sans); color: var(--text-muted);
-}
-.dd-table td.r { font-family: var(--mono); }
-.dd-table td.dd-pnl { text-align: right; font: 600 13px var(--mono); }
-.dd-table td.dd-act { text-align: right; overflow: visible; }
-.dd-table td.dd-wide { grid-column: span 2; }
-/* Positions: symbol, side and K/Z first; then the size and prices; then the
-   levels and the close button; the time last. */
-.dd-pos td:nth-child(1) { order: 1; } .dd-pos td:nth-child(2) { order: 2; } .dd-pos td:nth-child(8) { order: 3; }
-.dd-pos td:nth-child(3) { order: 4; } .dd-pos td:nth-child(4) { order: 5; } .dd-pos td:nth-child(5) { order: 6; }
-.dd-pos td:nth-child(6) { order: 7; } .dd-pos td:nth-child(7) { order: 8; } .dd-pos td:nth-child(10) { order: 9; }
-.dd-pos td:nth-child(9) { order: 10; grid-column: 1 / -1; }
-/* Closed trades: K/Z in the first row too. */
-.dd-hist td:nth-child(1) { order: 1; } .dd-hist td:nth-child(2) { order: 2; } .dd-hist td:nth-child(7) { order: 3; }
-.dd-hist td:nth-child(n+3):nth-child(-n+6) { order: 4; } .dd-hist td:nth-child(8) { order: 5; grid-column: span 2; }
+/* A position, order or closed trade: symbol, side and result on top, the
+   figures in a three-column grid, the time and the actions at the foot. */
+.dd-card { padding: 9px 10px; border-bottom: 1px solid var(--border); }
+.dd-card:hover { background: var(--surface-2); }
+.dd-top { display: flex; align-items: baseline; gap: 8px; margin-bottom: 7px; }
+.dd-top .dd-sym { font-size: 13px; font-weight: 600; }
+.dd-side { font-size: 11px; font-weight: 600; }
+.dd-pnl { margin-left: auto; font: 600 13px var(--mono); font-variant-numeric: tabular-nums; }
+.dd-pnl.pos { color: var(--up); }
+.dd-pnl.neg { color: var(--down); }
+.dd-side.pos { color: var(--up); }
+.dd-side.neg { color: var(--down); }
+.dd-fields { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 7px 8px; align-items: end; }
+.dd-f { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
+.dd-f > span { font-size: 10px; color: var(--text-muted); }
+.dd-f > b { font: 500 12px var(--mono); font-variant-numeric: tabular-nums; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.dd-act { align-items: flex-end; }
+.dd-foot { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 7px; font-size: 10.5px; color: var(--text-muted); }
 .dd-sym { background: none; border: 0; padding: 0; color: var(--text); cursor: pointer; font: 500 12px var(--sans); }
 .dd-sym:hover { color: var(--accent); }
 .dd-lv {
