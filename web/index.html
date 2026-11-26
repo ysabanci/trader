@@ -295,11 +295,29 @@
     <div class="panel-tools">
       <select id="bk-filter" aria-label="Hesap"></select>
       <span class="muted" id="bk-count"></span>
+      <button class="ghost small" id="bk-import" type="button" title="Trade_Journal Excel dosyasındaki işlemleri ve ayarları al">Excel'den al</button>
+      <input type="file" id="bk-import-file" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" hidden>
       <button class="primary small" id="bk-new" type="button">+ İşlem</button>
     </div>
   </div>
   <div id="bk-body" class="bk-body"></div>
 </section>
+
+<!-- Excel import: what the file holds, then record it. -->
+<dialog id="bk-import-dialog" class="dlg">
+  <form method="dialog" id="bk-import-form">
+    <h3>Excel'den içe aktar</h3>
+    <p class="muted bk-im-file" id="bk-import-name"></p>
+    <div id="bk-import-summary" class="bk-im-summary"></div>
+    <label class="check-line" id="bk-import-settings-row" hidden>
+      <input id="bk-import-settings" type="checkbox"> Ayarlar sayfasını da al (bakiye, kurallar, listeler, maliyetler: şimdiki ayarların yerine geçer)
+    </label>
+    <div class="dlg-actions">
+      <button type="button" class="ghost" id="bk-import-cancel">Vazgeç</button>
+      <button type="submit" class="primary" id="bk-import-go">İçe aktar</button>
+    </div>
+  </form>
+</dialog>
 
 <!-- ════════════════════════ 5 · ARAŞTIRMA ════════════════════════ -->
 <section id="view-research" class="view" hidden>

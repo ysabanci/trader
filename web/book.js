@@ -127,6 +127,12 @@ function wire() {
   });
   $("#bk-filter").addEventListener("change", (ev) => { state.filter = ev.target.value; render(); });
   $("#bk-new").addEventListener("click", addDraft);
+  $("#bk-import").addEventListener("click", () => $("#bk-import-file").click());
+  $("#bk-import-file").addEventListener("change", guard(pickImport));
+  $("#bk-import-cancel").addEventListener("click", () => $("#bk-import-dialog").close());
+  $("#bk-import-settings").addEventListener("change", importButton);
+  $("#bk-import-form").addEventListener("submit", (ev) => { ev.preventDefault(); guard(commitImport)(); });
+  $("#bk-import-dialog").addEventListener("close", () => { state.importing = null; });
   // A demo fill or close, or a trade saved elsewhere, changes the sheet.
   onLive("demo", () => { if (!$("#view-book").hidden) softReload(); });
   onLive("prop", () => { if (!$("#view-book").hidden) softReload(); });
@@ -178,6 +184,7 @@ function render() {
   if (!state.settings) return;
   for (const b of $$(".bk-tab")) b.classList.toggle("on", b.dataset.page === state.tab);
   $("#bk-new").hidden = state.tab !== "journal" && state.tab !== "backtest";
+  $("#bk-import").hidden = state.tab === "stats" || state.tab === "analysis";
   $("#bk-filter").hidden = isBT() || state.tab === "settings";
   state.rows = computeRows();
   const body = $("#bk-body");
@@ -459,6 +466,104 @@ async function removeRow(x, draft) {
   await del(`/api/journal/${x.t.id}`);
   state.trades = state.trades.filter((t) => t.id !== x.t.id);
   render();
+}
+
+/* ── Excel import ───────────────────────────────────────────────────── */
+
+// The trader's workbook, read by the server: first what it holds — new
+// rows, rows already here, rows it cannot read and why — then, on the
+// trader's word, recorded. Rows already in the journal are never doubled,
+// so the same workbook can be brought in again as it grows.
+
+const IMPORT_MAX = 10 * 1024 * 1024;
+
+function toBase64(file) {
+  return new Promise((resolve, reject) => {
+    const r = new FileReader();
+    r.onload = () => resolve(String(r.result).slice(String(r.result).indexOf(",") + 1));
+    r.onerror = () => reject(new Error("dosya okunamadı"));
+    r.readAsDataURL(file);
+  });
+}
+
+async function pickImport(ev) {
+  const file = ev.target.files?.[0];
+  ev.target.value = ""; // so that choosing the same file again is a change
+  if (!file) return;
+  if (file.size > IMPORT_MAX) throw new Error("dosya en fazla 10 MB olabilir");
+  const data = await toBase64(file);
+  const rep = await post("/api/book/import", { file: data, commit: false });
+  state.importing = { data, name: file.name, rep };
+  showImport();
+}
+
+const importCount = (rep) => rep.sheets.reduce((n, s) => n + s.new, 0);
+
+function showImport() {
+  const { name, rep } = state.importing;
+  $("#bk-import-name").textContent = name;
+  const box = $("#bk-import-summary");
+  box.innerHTML = "";
+  const head = el("tr", {}, ["Sayfa", "Yeni", "Zaten var", "Okunamadı"].map((h, i) => el("th", { class: i ? "r" : "", text: h })));
+  const body = rep.sheets.map((s) => el("tr", {}, s.found
+    ? [el("td", { text: s.name }), el("td", { class: "r", text: String(s.new) }), el("td", { class: "r", text: String(s.dup) }), el("td", { class: "r" + (s.failed ? " neg" : ""), text: String(s.failed) })]
+    : [el("td", { text: s.name }), el("td", { colspan: "3", class: "muted", text: "sayfa yok" })]));
+  box.append(el("table", { class: "bk-cut" }, [el("thead", {}, [head]), el("tbody", {}, body)]));
+
+  const samples = rep.sheets.reduce((n, s) => n + s.sample, 0);
+  if (samples) box.append(el("p", { class: "bk-im-note", text: `Şablonun örnek satırı atlandı (${samples}).` }));
+  const issues = [];
+  for (const s of rep.sheets) {
+    for (const e of s.errors) issues.push(el("li", { class: "err", text: `${s.name}${e.row ? ` ${e.row}. satır` : ""}: ${e.msg}` }));
+    for (const w of s.warnings) issues.push(el("li", { text: `${s.name} ${w.row}. satır: ${w.msg}` }));
+    const hidden = s.failed - s.errors.filter((e) => e.row).length;
+    if (hidden > 0) issues.push(el("li", { class: "err", text: `${s.name}: ${hidden} satır daha okunamadı` }));
+  }
+  if (issues.length) {
+    box.append(el("p", { class: "bk-im-note", text: "Okunamayan satırlar aktarılmaz; Excel'de düzeltip dosyayı yeniden seçebilirsin." }));
+    box.append(el("ul", { class: "bk-im-issues" }, issues));
+  }
+  if (rep.settingsError) box.append(el("p", { class: "bk-im-note neg", text: `Ayarlar okunamadı: ${rep.settingsError}` }));
+
+  $("#bk-import-settings-row").hidden = !rep.settings;
+  $("#bk-import-settings").checked = false;
+  importButton();
+  const dlg = $("#bk-import-dialog");
+  if (!dlg.open) dlg.showModal();
+}
+
+function importButton() {
+  const rep = state.importing?.rep;
+  if (!rep) return;
+  const n = importCount(rep);
+  const withSettings = $("#bk-import-settings").checked;
+  const go = $("#bk-import-go");
+  go.disabled = n === 0 && !withSettings;
+  go.textContent = n ? `${n} işlemi aktar${withSettings ? " + ayarlar" : ""}` : withSettings ? "Ayarları al" : "Aktarılacak yeni işlem yok";
+}
+
+async function commitImport() {
+  const im = state.importing;
+  if (!im) return;
+  const settings = $("#bk-import-settings").checked && !!im.rep.settings;
+  const go = $("#bk-import-go");
+  go.disabled = true;
+  let rep;
+  try {
+    rep = await post("/api/book/import", { file: im.data, commit: true, settings });
+  } finally {
+    go.disabled = false;
+  }
+  $("#bk-import-dialog").close();
+  const [trades, s] = await Promise.all([api("/api/journal"), api("/api/book/settings")]);
+  state.trades = trades || [];
+  state.settings = s;
+  state.drafts = [];
+  renderFilter();
+  render();
+  const to = { Journal: "Journal'a", Backtest: "Backtest'e" };
+  const parts = rep.sheets.filter((x) => x.new).map((x) => `${to[x.name] || x.name} ${x.new}`);
+  toast(parts.length ? `${parts.join(", ")} işlem aktarıldı${rep.settingsSaved ? "; ayarlar alındı" : ""}` : "Ayarlar alındı");
 }
 
 /* ── İstatistik ─────────────────────────────────────────────────────── */

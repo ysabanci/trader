@@ -492,6 +492,15 @@ export const SECTIONS = [
           { t: "Kontrol", d: "Satırda bir sorun varsa kırmızıyla yazar: stop ya da TP yanlış tarafta, sonuç eksik, MFE sonuçtan küçük, MFE eksik, sürüm/örneklem eksik, parite maliyeti yok. Boş değilse satırı düzelt." },
         ],
       },
+      { h: "Excel'den al" },
+      {
+        items: [
+          { ui: "Excel'den al", t: "İçe aktarma", d: "Trade_Journal Excel dosyasını (.xlsx, en fazla 10 MB) seçersin; önce ne bulduğunu gösterir: **Journal** ve **Backtest** sayfalarında kaç yeni işlem var, kaçı zaten kayıtlı, hangi satır neden okunamadı. **İçe aktar** deyince yeni işlemlerin hepsi birlikte kaydedilir." },
+          { t: "Sütunlar", d: "Başlık adına göre bulunur, sırası önemli değil. Gri (hesaplanan) sütunlar okunmaz, terminal yeniden hesaplar. Tarih ve saat Türkiye saatidir; dosyada çıkış saati olmadığından çıkış giriş saatine yazılır. Şablonun **ÖRNEK SATIR** notlu satırı atlanır." },
+          { t: "Tekrar aktarmak", d: "Aynı dosyayı büyüdükçe yeniden seçebilirsin: zaten kayıtlı işlemler (aynı defter, parite, yön, dakika ve fiyatlar) ikinci kez eklenmez." },
+          { t: "Ayarlar", d: "İstersen **Ayarlar sayfasını da al** ile bakiye, kurallar, listeler ve parite maliyetleri dosyadakilerle değişir; işaretlemezsen ayarlara dokunulmaz." },
+        ],
+      },
       { h: "BT Analiz" },
       {
         items: [

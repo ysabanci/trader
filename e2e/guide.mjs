@@ -150,6 +150,7 @@ const controls = {
   "#prop-preset": "Hazır profilden başla", "#prop-mode": "Düşüş türü", "#prop-trail": "Takip başlangıç bakiyesinde dursun",
   "#prop-bestday": "Tutarlılık", "#prop-mindays": "Asgari işlem günü", "#prop-daily": "Günlük zarar limiti", "#prop-max": "Toplam zarar limiti",
   "#prop-target": "Kâr hedefi", "#save-tags": "Etiketler", "#jr-setup": "Setup", "#jr-outcome": "Sonucu elle gir",
+  "#bk-import": "Excel'den al", "#bk-import-settings": "Ayarlar sayfasını da al",
 };
 const missing = [];
 for (const [sel, words] of Object.entries(controls)) {
