@@ -50,7 +50,7 @@ try {
   await js(`document.querySelector('.tab[data-group="chart"]').click()`); await sleep(1200);
   await shot("v111_chart");
   const ver = await js(`fetch('/api/health').then((r) => r.json()).then((h) => h.version)`);
-  check("T12 sürüm 1.11.0", ver === "1.11.0", ver);
+  check("T12 sürüm bildiriliyor", /^\d+\.\d+\.\d+$/.test(ver || ""), ver);
 } catch (err) {
   check("betik", false, err.message);
 }

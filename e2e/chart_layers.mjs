@@ -80,8 +80,9 @@ try {
   const native = await js(`[document.getElementById('btn-layers').hasAttribute('title'), document.getElementById('btn-layers').dataset.tip ? 1 : 0].join()`);
   check("U14 üstüne gelinen düğmede tarayıcının ipucu çıkmıyor (title data-tip'e taşındı)", native === "false,1", native);
 
-  const ver = await js(`fetch('/api/health').then((r) => r.json()).then((h) => h.version + ' / ' + document.getElementById('app-version').textContent)`);
-  check("U15 sürüm 1.10.1", ver === "1.11.0 / Terminal v1.11.0", ver);
+  // The account menu names the version the server reports.
+  const ver = await js(`fetch('/api/health').then((r) => r.json()).then((h) => [h.version, document.getElementById('app-version').textContent])`);
+  check("U15 sürüm hesap menüsünde", /^\d+\.\d+\.\d+$/.test(ver[0]) && ver[1].startsWith(`Terminal v${ver[0]}`), JSON.stringify(ver));
   await shot("v11_chart");
 } catch (err) {
   check("betik", false, err.message);

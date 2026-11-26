@@ -1930,3 +1930,11 @@ td { font-family: var(--mono); font-variant-numeric: tabular-nums; }
 .home-card .pos { color: var(--up); }
 .home-card .neg { color: var(--down); }
 .home-empty, .home-sub { margin: 4px 0; font-size: 12px; color: var(--text-muted); }
+
+/* ── Backtest and BT Analiz ───────────────────────────────────────────── */
+.bk-sheet td.bk-check { text-align: left; white-space: nowrap; font-weight: 500; }
+.bk-stats .bk-wide { grid-column: 1 / -1; overflow-x: auto; }
+.bk-note { margin: 0 0 8px; font-size: 11px; line-height: 1.45; }
+.bk-cut tr.bk-best td { background: #08998122; font-weight: 600; }
+.bk-cut td.pos { color: var(--up); }
+.bk-cut td.neg { color: var(--down); }

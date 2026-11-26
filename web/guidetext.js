@@ -483,7 +483,25 @@ export const SECTIONS = [
       { p: "Seçili hesap için performans (win rate, ortalama kazanç/kayıp, beklenti, toplam R, profit factor, seriler, kurallara uyunca ve bozunca win rate), hesap durumu (bakiye, getiri, kâr hedefine kalan, maks. drawdown, DD limitine kalan, en kötü gün, ortalama risk, durum) ve seans, parite, setup, gün ve yön bazında kırılımlar." },
       { h: "Ayarlar" },
       { p: "Başlangıç bakiyesi, işlem başı risk hedefi, günlük kayıp ve toplam drawdown limitleri, kâr hedefi ve breakeven eşiği; açılır listeler (hesap, parite, seans, setup, duygu, giriş TF, kural sürümü) ve parite maliyetleri. Varsayılanlar Trade_Journal_v2.xlsx'in Ayarlar sayfasındakilerdir." },
-      { tip: "Backtest ve BT Analiz sayfaları (kural sürümü, Kör test, t-testi, TP ve challenge simülasyonu) sıradaki adımda gelecek." },
+      { h: "Backtest" },
+      { p: "Replay (geri oynatma) işlemlerin, Journal'dan ayrı bir defterde ve tarih sırasıyla. Grafikte geri oynatma açıkken **İşlem kaydet** ile kaydettiğin işlem buraya düşer; **+ İşlem** ile elle de eklenir. Fiyat girmeden yalnız **Manuel R** ile de kaydedilebilir." },
+      {
+        items: [
+          { t: "Girilen sütunlar", d: "Tarih, saat, parite, seans/KZ, yön, setup, HTF bias, giriş TF, **kural sürümü** (v1, v2…), **örneklem** (Geliştirme ya da Kör test), giriş, stop, TP, çıkış, manuel R, **MFE (R)** (stop vurulana kadar, en geç gün sonu, lehine gidilen en uzak nokta), tüm kurallar sağlandı mı, ekran görüntüsü, not." },
+          { t: "Hesaplanan sütunlar", d: "Plan R:R, **brüt R** (manuel R ya da fiyattan), **maliyet (R)** (Ayarlar'daki parite maliyeti ÷ stop mesafesi; fiyatsız işlemde ve maliyeti tanımsız paritede **fiyatsız işlem maliyeti**), **net R**, sonuç, kümülatif net R, drawdown (R), seriler, challenge simülasyonunun deneme no, deneme ve gün K/Z yüzdesi ve **Geçti/Kaldı**." },
+          { t: "Kontrol", d: "Satırda bir sorun varsa kırmızıyla yazar: stop ya da TP yanlış tarafta, sonuç eksik, MFE sonuçtan küçük, MFE eksik, sürüm/örneklem eksik, parite maliyeti yok. Boş değilse satırı düzelt." },
+        ],
+      },
+      { h: "BT Analiz" },
+      {
+        items: [
+          { t: "1) Güvenilirlik", d: "Tümü, Geliştirme, Kör test, kurallara uyulan ve uyulmayan işlemler ve her kural sürümü için: işlem sayısı, win %, ortalama ve toplam net R, profit factor, standart sapma, **t** ve **%95 alt sınır**. **Karar**: 30 işlemden azsa \"Az örnek\"; alt sınır 0'ın üstündeyse \"Anlamlı pozitif kenar\"; ortalama pozitif ama alt sınır değilse \"Pozitif ama şans olabilir\"; değilse \"Kenar yok\". Asıl karar **Kör test** satırına göre verilir." },
+          { t: "2) TP simülasyonu", d: "MFE girilen işlemler 1R, 1,5R, 2R, 2,5R, 3R, 4R ve 5R hedeflerle yeniden oynanır: MFE hedefe ulaştıysa +hedef, ulaşmadıysa −1R; maliyet düşülür. En iyi hedef yeşil; gerçekleşen sonuçla farkı yanında." },
+          { t: "3) Challenge simülasyonu", d: "Backtest sırasıyla Ayarlar'daki risk ve kurallarla oynanır: kâr hedefine ulaşınca **Geçti**, toplam ya da günlük limite değince **Kaldı**, sonraki işlem yeni deneme başlatır. Deneme sayısı, geçen, kalan, süren, geçme oranı ve deneme başına işlem." },
+          { t: "4) Maliyet etkisi", d: "Ortalama brüt R, maliyet ve net R; maliyetin brüt beklentiden yediği pay." },
+        ],
+      },
+      { tip: "Kuralları başlamadan yaz ve sürüm ver; önce Geliştirme dönemi, kurallar donunca hiç bakmadığın aylarda Kör test. Kazananları değil HER setup'ı kaydet; atladığın kayıplar beklentiyi şişirir. Forward teste geçiş: Kör test ≥ 30 işlem ve %95 alt sınır > 0." },
     ],
   },
 

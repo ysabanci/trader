@@ -123,6 +123,12 @@ func migrate(db *sql.DB) error {
 		{"journal_trades", "mfe_price", "REAL NOT NULL DEFAULT 0"},
 		{"journal_trades", "pnl", "REAL"},
 		{"journal_trades", "risk_usd", "REAL"},
+		// The Backtest sheet's columns.
+		{"journal_trades", "book", "TEXT NOT NULL DEFAULT ''"},
+		{"journal_trades", "rule_version", "TEXT NOT NULL DEFAULT ''"},
+		{"journal_trades", "sample", "TEXT NOT NULL DEFAULT ''"},
+		{"journal_trades", "manual_r", "REAL"},
+		{"journal_trades", "mfe_r", "REAL"},
 		// Tables keyed by their own id take the column directly.
 		{"drawings", "owner", "TEXT NOT NULL DEFAULT ''"},
 		// The space a drawing belongs to. Empty is the chart a person draws on

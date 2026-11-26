@@ -24,6 +24,9 @@ type BookSettings struct {
 	MaxDrawdown  float64 `json:"maxDrawdown"`  // from the peak
 	ProfitTarget float64 `json:"profitTarget"` // of the start balance
 	BreakevenR   float64 `json:"breakevenR"`   // |R| within this is a breakeven
+	// PricelessCostR is what a backtest row without prices, or on a symbol
+	// with no cost set, pays in R.
+	PricelessCostR float64 `json:"pricelessCostR"`
 	// Lists are the drop-downs: Parite, Seans, Setup, Hesap, Duygu, Giriş TF,
 	// Kural sürümü. Yön, HTF Bias and Evet/Hayır are fixed: the arithmetic
 	// reads them.
@@ -35,7 +38,7 @@ type BookSettings struct {
 
 func defaultBookSettings() BookSettings {
 	return BookSettings{
-		StartBalance: 10000, RiskTarget: 0.01, DailyLimit: 0.05, MaxDrawdown: 0.10, ProfitTarget: 0.08, BreakevenR: 0.1,
+		StartBalance: 10000, RiskTarget: 0.01, DailyLimit: 0.05, MaxDrawdown: 0.10, ProfitTarget: 0.08, BreakevenR: 0.1, PricelessCostR: 0.05,
 		Lists: map[string][]string{
 			"symbol":  {"XAUUSD", "EURUSD", "GBPUSD", "BTCUSD", "NAS100", "US30", "DOGEUSD"},
 			"session": {"Asya", "London KZ", "NY AM KZ", "Silver Bullet", "London Close", "NY PM", "Killzone dışı"},
@@ -63,6 +66,9 @@ func (b *BookSettings) validate() error {
 	}
 	if !in(b.BreakevenR, 0, 5) {
 		return errors.New("breakeven eşiği 0 ile 5R arasında olmalı")
+	}
+	if !in(b.PricelessCostR, 0, 5) {
+		return errors.New("fiyatsız işlem maliyeti 0 ile 5R arasında olmalı")
 	}
 	lists := map[string][]string{}
 	for _, name := range bookListNames {
@@ -115,7 +121,11 @@ func (s *Server) bookSettingsGet(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) bookSettingsSet(w http.ResponseWriter, r *http.Request) {
-	var b BookSettings
+	// A figure the request leaves out keeps its default rather than becoming
+	// zero — a page from before a setting existed does not send it. The lists
+	// and costs are taken whole as sent: a cost deleted stays deleted.
+	b := defaultBookSettings()
+	b.Lists, b.Costs = nil, nil
 	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 1<<16)).Decode(&b); err != nil {
 		writeErr(w, http.StatusBadRequest, fmt.Errorf("geçersiz istek: %w", err))
 		return

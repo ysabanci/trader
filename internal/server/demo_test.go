@@ -110,3 +110,17 @@ func doList(t *testing.T, h http.Handler, method, target string) (*httptest.Resp
 	_ = json.Unmarshal(w.Body.Bytes(), &out)
 	return w, out
 }
+
+// TestBookSettingsKeepDefaultsForMissingFigures: a save without a figure
+// keeps its default; the lists and costs are taken as sent.
+func TestBookSettingsKeepDefaultsForMissingFigures(t *testing.T) {
+	h, _ := demoServer(t)
+	w, got := do(t, h, "POST", "/api/book/settings", `{"startBalance":25000,"riskTarget":0.01,"dailyLimit":0.05,"maxDrawdown":0.1,"profitTarget":0.08,"breakevenR":0.1,"lists":{"symbol":["XAUUSD"]},"costs":{"XAUUSD":0.35}}`)
+	wantStatus(t, w, http.StatusOK)
+	if got["pricelessCostR"] != 0.05 || got["startBalance"] != 25000.0 {
+		t.Fatalf("ayarlar: %v", got)
+	}
+	if costs := got["costs"].(map[string]any); len(costs) != 1 {
+		t.Fatalf("maliyetler birleşti: %v", costs)
+	}
+}

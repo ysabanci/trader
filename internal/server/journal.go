@@ -161,6 +161,7 @@ func (s *Server) journalSave(w http.ResponseWriter, r *http.Request) {
 			was.Setup, was.Note, was.Interval, was.RiskPct, was.MAEPrice = t.Setup, t.Note, t.Interval, t.RiskPct, t.MAEPrice
 			was.SessionTag, was.Bias, was.Overnight, was.RulesOK, was.Emotion = t.SessionTag, t.Bias, t.Overnight, t.RulesOK, t.Emotion
 			was.Lesson, was.Shot, was.MFEPrice = t.Lesson, t.Shot, t.MFEPrice
+			was.MFER = t.MFER
 			t = was
 		}
 	}

@@ -12,6 +12,10 @@ const OUTCOME_LABEL = {
 
 let trades = [];
 let editingID = 0;
+// dialogBase is the trade as it was, or the new one's book: the form carries
+// only its own fields, and saving it must not wipe the ones it does not show
+// (the Journal page's columns, the backtest's).
+let dialogBase = {};
 
 /* ── time helpers ───────────────────────────────────────────────────── */
 
@@ -330,6 +334,7 @@ const N = (id) => { const v = Number($(`#${id}`).value); return isFinite(v) ? v 
 
 export function openDialog(trade, prefill) {
   editingID = trade?.id || 0;
+  dialogBase = trade ? structuredClone(trade) : { book: prefill?.book || "" };
   $("#jr-dlg-title").textContent = editingID ? "İşlemi düzenle" : "İşlem kaydet";
   $("#jr-error").hidden = true;
 
@@ -538,7 +543,7 @@ $("#jr-form").addEventListener("invalid", (ev) => {
 $("#jr-form").addEventListener("submit", async (ev) => {
   if (ev.submitter?.value !== "save") return;
   ev.preventDefault();
-  const body = collect();
+  const body = { ...dialogBase, ...collect() };
   if (!body.entryTime) {
     showError("Giriş zamanı gerekli");
     return;
