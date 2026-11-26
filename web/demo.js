@@ -106,7 +106,10 @@ function bidAsk(symbol) {
 }
 
 const fmt = (v) => (state.ctx ? state.ctx.price(v) : String(v));
-const usd = (v) => `${v >= 0 ? "+" : "−"}${money(Math.abs(v))} $`;
+// Under half a cent is nothing: a float of -0.001 is not a loss to colour red.
+const cent = (v) => (Math.abs(v) < 0.005 ? 0 : v);
+const usd = (v) => `${cent(v) >= 0 ? "+" : "−"}${money(Math.abs(cent(v)))} $`;
+const tone = (v) => (cent(v) > 0 ? "pos" : cent(v) < 0 ? "neg" : "");
 const sideName = (s) => (s === "short" ? "Short" : "Long");
 const orderName = (o) => `${o.side === "short" ? "Sell" : "Buy"} ${o.type}`;
 const lotsText = (v) => String(+v.toFixed(4));
@@ -312,7 +315,7 @@ function renderFigures() {
   const f = figures();
   const box = $("#dd-figs");
   if (!box || !f) return;
-  const cls = (x) => (x > 0 ? "pos" : x < 0 ? "neg" : "");
+  const cls = tone;
   const share = f.total / f.start * 100;
   const shareText = Math.abs(share) < 0.005 ? "0.00" : `${share > 0 ? "+" : "−"}${Math.abs(share).toFixed(2)}`;
   box.innerHTML = `
@@ -341,56 +344,45 @@ function renderRows() {
     for (const p of v.positions) {
       const cell = body.querySelector(`[data-float="${p.id}"]`);
       const px = closePrice(p);
-      if (cell && px) { const x = pnl(p, px); cell.textContent = usd(x); cell.className = "r dd-pnl " + (x >= 0 ? "pos" : "neg"); }
+      if (cell && px) { const x = pnl(p, px); cell.textContent = usd(x); cell.className = "dd-pnl " + tone(x); }
     }
     return;
   }
   const sym = (s) => `<button class="dd-sym" data-open="${s}">${state.ctx?.title?.(s) || s}</button>`;
+  const side = (s, text) => `<span class="dd-side ${s === "short" ? "neg" : "pos"}">${text}</span>`;
+  const field = (label, value, cls = "") => `<div class="dd-f ${cls}"><span>${label}</span><b>${value}</b></div>`;
+  // Each position, order or closed trade is a card: what and which way with
+  // its result on top, the figures under it, what can be done at the foot.
+  const card = (kind, top, fields, foot = "") =>
+    `<div class="dd-card" data-row="${kind}"><div class="dd-top">${top}</div><div class="dd-fields">${fields}</div>${foot ? `<div class="dd-foot">${foot}</div>` : ""}</div>`;
   let html = "";
   if (state.tab === "positions") {
     if (!v.positions.length) html = `<p class="dd-empty">Açık pozisyon yok. Grafikteki AL / SAT ile işlem aç.</p>`;
-    else {
-      html = `<table class="dd-table dd-pos"><thead><tr><th>Sembol</th><th>Yön</th><th class="r">Lot</th><th class="r">Giriş</th>
-        <th class="r">Fiyat</th><th class="r">SL</th><th class="r">TP</th><th class="r">K/Z</th><th class="r">Açılış</th><th></th></tr></thead><tbody>`;
-      for (const p of v.positions) {
-        const px = closePrice(p), x = px ? pnl(p, px) : p.float;
-        html += `<tr><td>${sym(p.symbol)}</td><td data-l="Yön" class="${p.side === "short" ? "neg" : "pos"}">${sideName(p.side)}</td>
-          <td data-l="Lot" class="r">${lotsText(p.lots)}</td><td data-l="Giriş" class="r">${fmtFor(p.symbol, p.entry)}</td><td data-l="Fiyat" class="r">${px ? fmtFor(p.symbol, px) : "—"}</td>
-          <td data-l="SL" class="r"><input class="dd-lv" data-pos="${p.id}" data-lv="stop" type="number" step="any" value="${p.stop || ""}" placeholder="—"></td>
-          <td data-l="TP" class="r"><input class="dd-lv" data-pos="${p.id}" data-lv="target" type="number" step="any" value="${p.target || ""}" placeholder="—"></td>
-          <td data-l="K/Z" class="r dd-pnl ${x >= 0 ? "pos" : "neg"}" data-float="${p.id}">${usd(x || 0)}</td>
-          <td data-l="Açılış" class="r muted">${stamp(p.entryTime)}</td>
-          <td class="r dd-act"><button class="ghost small" data-close="${p.id}" title="Piyasa fiyatından kapat">Kapat</button></td></tr>`;
-      }
-      html += `</tbody></table>`;
+    for (const p of v.positions) {
+      const px = closePrice(p), x = px ? pnl(p, px) : p.float;
+      const level = (lv, val) => `<label class="dd-f"><span>${lv === "stop" ? "SL" : "TP"}</span><input class="dd-lv" data-pos="${p.id}" data-lv="${lv}" type="number" step="any" value="${val || ""}" placeholder="—"></label>`;
+      html += card("position",
+        `${sym(p.symbol)}${side(p.side, sideName(p.side))}<b class="dd-pnl ${tone(x)}" data-float="${p.id}">${usd(x || 0)}</b>`,
+        field("Lot", lotsText(p.lots)) + field("Giriş", fmtFor(p.symbol, p.entry)) + field("Fiyat", px ? fmtFor(p.symbol, px) : "—") + level("stop", p.stop) + level("target", p.target)
+          + `<div class="dd-f dd-act"><button class="ghost small" data-close="${p.id}" title="Piyasa fiyatından kapat">Kapat</button></div>`,
+        `<span>Açılış ${stamp(p.entryTime)}</span>`);
     }
   } else if (state.tab === "orders") {
     if (!v.orders.length) html = `<p class="dd-empty">Bekleyen emir yok.</p>`;
-    else {
-      html = `<table class="dd-table dd-ord"><thead><tr><th>Sembol</th><th>Tür</th><th class="r">Lot</th><th class="r">Fiyat</th>
-        <th class="r">SL</th><th class="r">TP</th><th class="r">Verildi</th><th></th></tr></thead><tbody>`;
-      for (const o of v.orders) {
-        html += `<tr><td>${sym(o.symbol)}</td><td data-l="Tür" class="${o.side === "short" ? "neg" : "pos"}">${orderName(o)}</td>
-          <td data-l="Lot" class="r">${lotsText(o.lots)}</td><td data-l="Fiyat" class="r">${fmtFor(o.symbol, o.price)}</td>
-          <td data-l="SL" class="r">${o.stop ? fmtFor(o.symbol, o.stop) : "—"}</td><td data-l="TP" class="r">${o.target ? fmtFor(o.symbol, o.target) : "—"}</td>
-          <td data-l="Verildi" class="r muted dd-wide">${stamp(o.created)}</td>
-          <td class="r dd-act"><button class="ghost small" data-cancel="${o.id}">İptal</button></td></tr>`;
-      }
-      html += `</tbody></table>`;
+    for (const o of v.orders) {
+      html += card("order",
+        `${sym(o.symbol)}${side(o.side, orderName(o))}<b class="dd-pnl">${fmtFor(o.symbol, o.price)}</b>`,
+        field("Lot", lotsText(o.lots)) + field("SL", o.stop ? fmtFor(o.symbol, o.stop) : "—") + field("TP", o.target ? fmtFor(o.symbol, o.target) : "—"),
+        `<span>Verildi ${stamp(o.created)}</span><button class="ghost small" data-cancel="${o.id}">İptal</button>`);
     }
   } else {
     if (!v.history.length) html = `<p class="dd-empty">Kapanmış işlem yok.</p>`;
-    else {
-      const how = { stop: "SL", target: "TP", manual: "Elle" };
-      html = `<table class="dd-table dd-hist"><thead><tr><th>Sembol</th><th>Yön</th><th class="r">Lot</th><th class="r">Giriş</th>
-        <th class="r">Çıkış</th><th>Sonuç</th><th class="r">K/Z</th><th class="r">Kapanış</th></tr></thead><tbody>`;
-      for (const p of v.history) {
-        html += `<tr><td>${sym(p.symbol)}</td><td data-l="Yön" class="${p.side === "short" ? "neg" : "pos"}">${sideName(p.side)}</td>
-          <td data-l="Lot" class="r">${lotsText(p.lots)}</td><td data-l="Giriş" class="r">${fmtFor(p.symbol, p.entry)}</td><td data-l="Çıkış" class="r">${fmtFor(p.symbol, p.exit)}</td>
-          <td data-l="Sonuç">${how[p.outcome] || p.outcome}</td><td data-l="K/Z" class="r dd-pnl ${p.pnl >= 0 ? "pos" : "neg"}">${usd(p.pnl)}</td>
-          <td data-l="Kapanış" class="r muted">${p.exitTime ? stamp(p.exitTime) : ""}</td></tr>`;
-      }
-      html += `</tbody></table>`;
+    const how = { stop: "SL", target: "TP", manual: "Elle" };
+    for (const p of v.history) {
+      html += card("history",
+        `${sym(p.symbol)}${side(p.side, sideName(p.side))}<b class="dd-pnl ${tone(p.pnl)}">${usd(p.pnl)}</b>`,
+        field("Lot", lotsText(p.lots)) + field("Giriş", fmtFor(p.symbol, p.entry)) + field("Çıkış", fmtFor(p.symbol, p.exit)) + field("Sonuç", how[p.outcome] || p.outcome),
+        p.exitTime ? `<span>Kapanış ${stamp(p.exitTime)}</span>` : "");
     }
   }
   body.innerHTML = html;

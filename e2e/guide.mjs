@@ -135,7 +135,7 @@ check("G10 Esc aramayı temizledi", back === 27, `${back}`);
 const text = await js(`document.querySelector('.guide-body').textContent`);
 const has = (w) => text.toLocaleLowerCase("tr").includes(w.toLocaleLowerCase("tr"));
 const controls = {
-  "#btn-watch": "İzleme listesi", "#cal-pill": "Haber geri sayımı", "#guard-pill": "Prop bekçisi", "#help-btn": "Kılavuz", "#theme-toggle": "Tema", "#account-btn": "Hesap menüsü",
+  ".sr-btn[data-pane=\"watch\"]": "İzleme listesi", "#cal-pill": "Haber geri sayımı", "#guard-pill": "Prop bekçisi", "#help-btn": "Kılavuz", "#theme-toggle": "Tema", "#account-btn": "Hesap menüsü",
   "#profile-btn": "Profil", "#logout-btn": "Çıkış yap", "#logout-all-btn": "Tüm cihazlardan çık", "#registrations-btn": "Kayıt istekleri",
   "#watch-edit-btn": "Düzenle", "#watch-add-btn": "Sembol ekle", "#tz-select": "Saat dilimi", "#chart-type": "Grafik tipi",
   "#btn-layout": "Çoklu grafik düzeni", "#btn-indicators": "Göstergeler", "#btn-killzone": "Killzone", "#btn-alerts": "Alarm listesi",

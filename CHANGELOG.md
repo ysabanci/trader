@@ -15,6 +15,15 @@ running build is identified by its commit (`/api/health` → `build`).
   across reloads; the rail shows open positions and alerts set. The demo
   account's positions, orders and history are cards; on a phone the rail
   is a row under the chart.
+- The chart says "Yükleniyor…" while a timeframe's bars are on their way;
+  a cold week of minute bars takes seconds, and the old bars sat under the
+  new timeframe's name meanwhile.
+
+### Fixes
+- The demo account's cards are cards in the markup too, not a table
+  restyled; a zero K/Z no longer shows as a red "−0,00 $".
+- The range buttons' browser check waits for the new bars instead of five
+  seconds; it failed whenever minute bars were not cached.
 
 - Import from Excel in the Journal tab: the Trade_Journal workbook's
   Journal and Backtest rows, with a preview first (new rows, rows already

@@ -79,10 +79,24 @@ const cd = await S(`const bar = S.candles.at(-1); const y = S.main.priceToCoordi
 check("T6 bar sayacı fiyat ekseninde, son fiyatın altında", cd.a > 200 && cd.timerGone, JSON.stringify(cd));
 
 // Ranges: 1G opens a day of 1m bars; 1Y a year of days.
-await js(`[...document.querySelectorAll('#range-group .rng')].find((b) => b.textContent === '1G').click()`); await sleep(5000);
+// A cold week of minute bars takes the provider several seconds: wait for the
+// new timeframe's bars, not a fixed time, and see the chart say it is loading.
+const landed = async (step) => {
+  for (let i = 0; i < 50; i++) {
+    const ok = await S(`const c = S.candles; return c.length > 2 && c.at(-1).time - c.at(-2).time === ${step} && document.getElementById('chart-loading').hidden;`);
+    if (ok) return true;
+    await sleep(500);
+  }
+  return false;
+};
+await js(`[...document.querySelectorAll('#range-group .rng')].find((b) => b.textContent === '1G').click()`);
+let sawLoading = false;
+for (let i = 0; i < 10 && !sawLoading; i++) { await sleep(100); sawLoading = await js(`!document.getElementById('chart-loading').hidden`); }
+const got1m = await landed(60); await sleep(400);
 let r = await S(`const v = ts.getVisibleRange(); return { iv: S.interval, span: v ? v.to - v.from : 0 };`);
-check("T7 1G: 1 dakikalık, ~1 gün", r.iv === "1m" && r.span > 0.9 * 86400 && r.span < 1.2 * 86400, JSON.stringify(r));
-await js(`[...document.querySelectorAll('#range-group .rng')].find((b) => b.textContent === '1Y').click()`); await sleep(5000);
+check("T7 1G: 1 dakikalık, ~1 gün; yüklenirken rozet görünüyor", got1m && r.iv === "1m" && r.span > 0.9 * 86400 && r.span < 1.2 * 86400, JSON.stringify({ ...r, sawLoading }));
+await js(`[...document.querySelectorAll('#range-group .rng')].find((b) => b.textContent === '1Y').click()`);
+await landed(86400); await sleep(400);
 r = await S(`const v = ts.getVisibleRange(); return { iv: S.interval, span: v ? v.to - v.from : 0 };`);
 check("T8 1Y: günlük, ~1 yıl", r.iv === "1d" && r.span > 0.9 * 365 * 86400 && r.span < 1.1 * 366 * 86400, JSON.stringify(r));
 await js(`${MOD("chart.js")}.then((m) => m.loadSymbol('binance:BTCUSDT', '15m'))`); await sleep(3000);

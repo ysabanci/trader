@@ -42,7 +42,7 @@ try {
   v = (await api("/api/demo")).body;
   const pos = v.positions[0];
   check("D7 pozisyon açıldı", v.positions.length === 1 && pos.side === "long" && pos.lots === 0.1, JSON.stringify(pos || {}).slice(0, 160));
-  const rows = await js(`document.querySelectorAll('#dd-body tbody tr').length`);
+  const rows = await js(`document.querySelectorAll('#dd-body .dd-card').length`);
   check("D8 panelde bir satır", rows === 1, String(rows));
   await sleep(800);
   await shot("demo_position");
