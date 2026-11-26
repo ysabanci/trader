@@ -7,6 +7,7 @@
 
 import { $, el, svg, api, post, put, patch, del, toast, guard, onLive, placeMenu, price, ticker } from "./core.js";
 import { TOOLS } from "./tools.js";
+import { onPane, togglePane, sidePane, setRailCount } from "./sidebar.js";
 
 // Tools an alert can sit on, by the shape of the condition they make.
 const LEVEL_TOOLS = ["horizontal", "horizontalRay", "liquidity", "levelLine", "priceLabel"];
@@ -36,7 +37,8 @@ export function attachAlerts(ctx) {
   state.ctx = ctx;
   onLive("alert", onFired);
   onLive("alerts", () => refresh());
-  $("#btn-alerts")?.addEventListener("click", (ev) => openAlertList(ev.currentTarget));
+  $("#btn-alerts")?.addEventListener("click", () => openAlertList());
+  onPane("alerts", (open) => { if (open) { renderList(); refresh(); } });
   refresh();
 }
 
@@ -51,7 +53,7 @@ export async function refresh() {
   } catch { /* the list stays as it was; the next event retries */ }
   updateBadge();
   state.ctx?.redraw();
-  if (!$("#alert-pop")?.hidden) renderList();
+  renderList();
 }
 
 function forSymbol(sym) {
@@ -61,13 +63,14 @@ function forSymbol(sym) {
 // alertsSymbolChanged follows the chart to another instrument.
 export function alertsSymbolChanged() {
   updateBadge();
-  if (!$("#alert-pop")?.hidden) renderList();
+  renderList();
 }
 
 function updateBadge() {
   const btn = $("#btn-alerts");
   if (!btn) return;
   const n = forSymbol(state.ctx?.symbol()).filter((a) => a.active).length;
+  setRailCount("alerts", n);
   btn.classList.toggle("on", n > 0);
   btn.dataset.count = n ? String(n) : "";
   btn.title = n ? `${n} alarm kurulu · ⌥A: imleçteki fiyata alarm` : "Alarmlar · ⌥A: imleçteki fiyata alarm";
@@ -246,19 +249,14 @@ function popover() {
   return pop;
 }
 
-export function openAlertList(anchor) {
-  const pop = popover();
-  if (!pop.hidden && pop.dataset.mode === "list") { pop.hidden = true; return; }
-  pop.dataset.mode = "list";
-  state.listAnchor = anchor;
-  renderList();
-  placeMenu(pop, anchor, 4);
-  refresh();
+// The list is the side panel's Alarmlar pane; the bell opens and closes it.
+export function openAlertList() {
+  togglePane("alerts");
 }
 
 function renderList() {
-  const pop = $("#alert-pop");
-  if (!pop || pop.dataset.mode !== "list") return;
+  const pop = $("#sp-alerts");
+  if (!pop || sidePane() !== "alerts") return;
   const sym = state.ctx.symbol();
   const items = state.scope === "symbol" ? forSymbol(sym) : state.all;
   const sweep = forSymbol(sym).find((a) => a.kind === "sweep");

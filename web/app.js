@@ -19,6 +19,7 @@ import { initAccount } from "./account.js";
 import { loadProfile } from "./profile.js";
 import { initCalendar } from "./calendar.js";
 import { initPropGuard } from "./propguard.js";
+import { initSidebar, togglePane } from "./sidebar.js";
 
 /* ── routing ────────────────────────────────────────────────────────── */
 
@@ -745,6 +746,8 @@ initCalendar({
   tz: () => chartState()?.tz ?? -new Date().getTimezoneOffset(),
   onChange: () => chartState()?.layer?.redraw(),
 });
+// Last of the chart's parts: the panes it opens have their modules wired.
+initSidebar();
 initPropGuard({ tz: () => chartState()?.tz ?? -new Date().getTimezoneOffset() });
 
 /* ── tips, the command palette, the version ─────────────────────────── */
@@ -771,6 +774,10 @@ registerCommands([
   { label: "Araştırma", hint: "Sekme", words: "backtest strateji", run: () => show("research") },
   { label: "Profil", hint: "Sekme", words: "hesap şifre oturum", run: () => show("profile") },
   { label: "Kılavuz", hint: "Yardım", keys: "?", words: "yardım guide nasıl", run: () => show("guide") },
+  ...[["watch", "İzleme listesi", "watchlist liste semboller"], ["demo", "Demo hesap", "pozisyon emir geçmiş"],
+    ["alerts", "Alarmlar", "alarm bildirim"], ["calendar", "Ekonomik takvim", "haber takvim"]].map(([pane, label, words]) => ({
+    label: `${label} paneli`, hint: "Yan panel", words: `yan panel ${words}`, run: onChart(() => togglePane(pane)),
+  })),
   ...LAYERS.map((l) => ({ label: `${l.label}: aç / kapat`, hint: "Katman", words: `katman ${l.hint}`, run: onChart(() => toggleLayer(l.key)) })),
   ...["1m", "5m", "15m", "30m", "1h", "4h", "1d", "1w"].map((iv) => ({
     label: `Periyot ${iv}`, hint: "Grafik", words: `zaman dilimi timeframe ${iv}`,

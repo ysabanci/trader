@@ -133,15 +133,15 @@ await shot("02-tetiklendi");
 
 // 5. Bell list, the sweep switch and the test message.
 await js(`document.getElementById('btn-alerts').click()`); await sleep(700);
-const rows = await js(`document.querySelectorAll('#alert-pop .alert-row').length`);
+const rows = await js(`document.querySelectorAll('#sp-alerts .alert-row').length`);
 const badge = await js(`document.getElementById('btn-alerts').dataset.count`);
 check("zil listesi açıldı, rozet aktif alarm sayısını gösteriyor", rows === 2 && badge === "1", `${rows} satır, rozet ${badge}`);
-await js(`document.querySelector('#alert-pop .alert-sweep input').click()`); await sleep(800);
+await js(`document.querySelector('#sp-alerts .alert-sweep input').click()`); await sleep(800);
 list = await alerts();
 check("süpürme alarmı anahtarı alarm kurdu", list.some((a) => a.kind === "sweep" && a.active));
 await shot("03-alarm-listesi");
 await js(`window.__alertToasts = []`);
-await js(`[...document.querySelectorAll('#alert-pop button')].find(b => b.textContent === 'Deneme bildirimi').click()`); await sleep(1500);
+await js(`[...document.querySelectorAll('#sp-alerts button')].find(b => b.textContent === 'Deneme bildirimi').click()`); await sleep(1500);
 const testToast = await js(`window.__alertToasts.join(' | ')`);
 check("deneme bildirimi sayfaya geldi", /Deneme bildirimi geldi/.test(testToast || ""), testToast);
 

@@ -138,7 +138,7 @@
    the light theme — the chart canvas reads its colours from the root — and
    the frame around it takes dark tokens back: TradingView's black, with its
    #2b2b2b for what is picked or pressed. */
-:root[data-theme="mixed"] :is(.topbar, .chart-toolbar, .draw-rail, .chart-status, .watch) {
+:root[data-theme="mixed"] :is(.topbar, .chart-toolbar, .draw-rail, .chart-status, .watch, .side-panel, .side-rail) {
   color-scheme: dark;
   --surface-1:   #000000;
   --surface-2:   #2b2b2b;
@@ -494,20 +494,40 @@ input::placeholder, textarea::placeholder { color: var(--text-muted); }
 
 /* ── 2 · chart page ────────────────────────────────────────────────────── */
 
+/* The chart, then the side panel when a pane is open, then the rail at the
+   window's edge (web/sidebar.js). The chart takes whatever width is left. */
 .chart-layout {
-  display: grid; grid-template-columns: 262px 1fr; gap: 4px; padding: 4px; height: 100%;
+  display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 4px; padding: 4px; height: 100%;
   position: relative;
 }
-
-/* Direction B: the chart is the work surface. Folded away, the watchlist stops
-   holding a column open and returns as a panel over the canvas — summoned when
-   wanted, gone when not. The chart keeps the room either way. */
-.chart-layout.folded { grid-template-columns: 1fr; }
-.chart-layout.folded .watch {
-  position: absolute; left: 8px; top: 8px; bottom: 8px; width: 262px; z-index: 30;
-  box-shadow: var(--shadow); background: var(--surface-1);
+.side-panel {
+  width: 320px; min-height: 0; display: flex; flex-direction: column;
+  background: var(--surface-1); border: 1px solid var(--border); border-radius: 6px; overflow: hidden;
 }
-.chart-layout.folded.away .watch { display: none; }
+.side-panel[hidden] { display: none; }
+.sp-pane { flex: 1; min-height: 0; display: flex; flex-direction: column; overflow: hidden; }
+.sp-pane[hidden] { display: none; }
+.side-rail {
+  width: 40px; display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 6px 0;
+  background: var(--surface-1); border: 1px solid var(--border); border-radius: 6px;
+}
+.sr-btn {
+  position: relative; width: 32px; height: 32px; display: inline-flex; align-items: center; justify-content: center;
+  background: none; border: 0; border-radius: 5px; color: var(--text-2); cursor: pointer;
+}
+.sr-btn svg { width: 19px; height: 19px; }
+.sr-btn:hover { background: var(--surface-2); color: var(--text); }
+.sr-btn.on { background: var(--accent-dim); color: var(--accent); }
+.sr-btn[data-count]:not([data-count=""])::after {
+  content: attr(data-count); position: absolute; top: 1px; right: 0;
+  min-width: 13px; height: 13px; padding: 0 3px; border-radius: 7px;
+  background: #e0a93b; color: #111; font: 600 9px/13px var(--mono); text-align: center;
+}
+
+/* The alerts and the calendar, drawn for a popover, fill the pane instead. */
+.sp-alerts .alert-body, .sp-cal .cal-body { flex: 1; max-height: none; min-height: 0; }
+.sp-alerts .pop-head, .sp-cal .pop-head { flex: none; }
+.sp-alerts .alert-sweep, .sp-alerts .alert-foot, .sp-cal .cal-foot { flex: none; }
 
 .watch { display: flex; flex-direction: column; min-height: 0; }
 .watch-add { display: flex; gap: 6px; padding: 8px; border-bottom: 1px solid var(--border); }
@@ -1187,9 +1207,7 @@ td { font-family: var(--mono); font-variant-numeric: tabular-nums; }
 @media (max-width: 900px) {
   .news-layout { grid-template-columns: 1fr; }
   .news-side { max-height: 200px; }
-  /* The summoned panel takes the width it can get rather than a fixed column;
-     capping its height here would fight the top/bottom it is anchored by. */
-  .chart-layout.folded .watch { width: auto; right: 8px; }
+  .side-panel { width: 280px; }
 }
 
 /* symbol search dropdown */
@@ -1459,15 +1477,14 @@ td { font-family: var(--mono); font-variant-numeric: tabular-nums; }
   .chart-area { order: 1; }
   .chart-body { height: 46dvh; min-height: 240px; }
 
-  /* The watchlist rejoins the flow. Summoning it over the chart is a gesture
-     for a mouse; here it is simply the next card down. */
-  .chart-layout.folded .watch,
-  .chart-layout.folded.away .watch {
-    position: static; display: flex; width: auto; order: 2;
-    box-shadow: none; max-height: none;
-  }
+  /* The rail becomes a row of tabs under the chart and the open pane the next
+     card down: beside the chart there is no room on a phone. */
+  .side-rail { order: 2; width: auto; flex-direction: row; justify-content: center; padding: 4px; }
+  .side-panel { order: 3; width: auto; max-height: none; }
+  .sp-pane { overflow: visible; }
   #btn-watch { display: none; }
   .watch-list { overflow: visible; }
+  .dd-body { overflow: visible; }
 
   /* No drawing by thumb: the rail promises a gesture that does not work at
      this size, so it does not appear. The objects still render. */
@@ -1736,39 +1753,66 @@ td { font-family: var(--mono); font-variant-numeric: tabular-nums; }
 .dt-note { margin: 0; font-size: 10.5px; color: var(--text-muted); line-height: 1.4; }
 
 /* The panel under the chart. */
-.demo-dock {
-  flex: none; display: flex; flex-direction: column; height: 210px; min-height: 0;
-  border-top: 1px solid var(--border); background: var(--surface-1); font-size: 12px;
-}
+/* The demo account's pane in the side panel: the tabs and the account's
+   figures on top, each position, order or closed trade a card below. */
+.demo-dock { font-size: 12px; }
 .demo-dock[hidden] { display: none; }
-.dd-head { display: flex; align-items: center; gap: 10px; padding: 0 6px; height: 32px; flex: none; border-bottom: 1px solid var(--border); }
-.dd-tabs { display: flex; gap: 2px; }
+.dd-head {
+  display: grid; grid-template-columns: minmax(0, 1fr) auto auto; grid-template-areas: "tabs reset close" "figs figs figs";
+  align-items: center; gap: 4px 4px; padding: 2px 6px 8px; flex: none; border-bottom: 1px solid var(--border);
+}
+.dd-head .spacer { display: none; }
+.dd-tabs { grid-area: tabs; display: flex; gap: 2px; }
+#dd-reset { grid-area: reset; }
+#dd-close { grid-area: close; }
 .dd-tab {
   background: none; border: 0; border-bottom: 2px solid transparent; color: var(--text-2); cursor: pointer;
   padding: 6px 8px; font: 12px var(--sans);
 }
 .dd-tab.on { color: var(--text); border-bottom-color: var(--accent); }
 .dd-tab i { font-style: normal; color: var(--text-muted); }
-.dd-figs { display: flex; gap: 14px; color: var(--text-muted); white-space: nowrap; overflow: hidden; }
-.dd-figs b { color: var(--text); font: 500 12px var(--mono); font-variant-numeric: tabular-nums; }
+.dd-figs {
+  grid-area: figs; display: grid; grid-template-columns: 1fr 1fr; gap: 6px 10px; padding: 4px 2px 0;
+  color: var(--text-muted); white-space: nowrap;
+}
+.dd-figs span { display: flex; flex-direction: column; gap: 1px; font-size: 10.5px; min-width: 0; }
+.dd-figs b { color: var(--text); font: 500 13px var(--mono); font-variant-numeric: tabular-nums; }
 .dd-figs i { font-style: normal; color: var(--text-muted); }
 .dd-figs .pos, .dd-table .pos { color: var(--up); }
 .dd-figs .neg, .dd-table .neg { color: var(--down); }
 .dd-body { flex: 1; overflow: auto; min-height: 0; }
 .dd-empty { margin: 0; padding: 18px 12px; color: var(--text-muted); }
-.dd-table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
-.dd-table th {
-  position: sticky; top: 0; background: var(--surface-1); text-align: left; font-weight: 500;
-  color: var(--text-muted); padding: 5px 8px; border-bottom: 1px solid var(--border);
+/* A table in the markup, cards on screen: each row a three-column grid,
+   each cell labelled from its data-l. */
+.dd-table { display: block; width: 100%; font-variant-numeric: tabular-nums; }
+.dd-table thead { display: none; }
+.dd-table tbody { display: block; }
+.dd-table tr {
+  display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 7px 8px; align-items: end;
+  padding: 9px 10px; border-bottom: 1px solid var(--border);
 }
-.dd-table td { padding: 4px 8px; border-bottom: 1px solid var(--border); white-space: nowrap; }
-.dd-table .r { text-align: right; }
+.dd-table tr:hover { background: var(--surface-2); }
+.dd-table td { padding: 0; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.dd-table td[data-l]::before {
+  content: attr(data-l); display: block; margin-bottom: 1px; font: 10px var(--sans); color: var(--text-muted);
+}
 .dd-table td.r { font-family: var(--mono); }
-.dd-table tr:hover td { background: var(--surface-2); }
+.dd-table td.dd-pnl { text-align: right; font: 600 13px var(--mono); }
+.dd-table td.dd-act { text-align: right; overflow: visible; }
+.dd-table td.dd-wide { grid-column: span 2; }
+/* Positions: symbol, side and K/Z first; then the size and prices; then the
+   levels and the close button; the time last. */
+.dd-pos td:nth-child(1) { order: 1; } .dd-pos td:nth-child(2) { order: 2; } .dd-pos td:nth-child(8) { order: 3; }
+.dd-pos td:nth-child(3) { order: 4; } .dd-pos td:nth-child(4) { order: 5; } .dd-pos td:nth-child(5) { order: 6; }
+.dd-pos td:nth-child(6) { order: 7; } .dd-pos td:nth-child(7) { order: 8; } .dd-pos td:nth-child(10) { order: 9; }
+.dd-pos td:nth-child(9) { order: 10; grid-column: 1 / -1; }
+/* Closed trades: K/Z in the first row too. */
+.dd-hist td:nth-child(1) { order: 1; } .dd-hist td:nth-child(2) { order: 2; } .dd-hist td:nth-child(7) { order: 3; }
+.dd-hist td:nth-child(n+3):nth-child(-n+6) { order: 4; } .dd-hist td:nth-child(8) { order: 5; grid-column: span 2; }
 .dd-sym { background: none; border: 0; padding: 0; color: var(--text); cursor: pointer; font: 500 12px var(--sans); }
 .dd-sym:hover { color: var(--accent); }
 .dd-lv {
-  width: 92px; text-align: right; background: none; border: 1px solid transparent; border-radius: 3px;
+  width: 100%; text-align: left; background: none; border: 1px solid var(--border); border-radius: 3px;
   color: var(--text); font: 12px var(--mono); padding: 1px 4px;
 }
 .dd-lv:hover, .dd-lv:focus { border-color: var(--border-2); background: var(--surface-2); }
