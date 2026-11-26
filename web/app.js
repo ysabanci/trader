@@ -814,6 +814,8 @@ function recordFromChart() {
     entryPrice: q?.ask || bar.close,
     entryTime: when,
     quote: q,
+    // A trade taken in replay is a backtest's: it goes to the Backtest sheet.
+    book: st.replay === null ? "" : "backtest",
     context: st.replay === null
       ? `Son bar: ${st.symbol} ${st.interval}, ${when.slice(0, 16).replace("T", " ")} UTC`
       : `Geri oynatma barı: ${st.symbol} ${st.interval}, ${when.slice(0, 16).replace("T", " ")} UTC`,

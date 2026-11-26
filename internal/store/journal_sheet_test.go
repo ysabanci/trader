@@ -48,3 +48,29 @@ func TestJournalSheetColumnsRoundTrip(t *testing.T) {
 		t.Fatal("http olmayan ekran görüntüsü bağlantısı kabul edildi")
 	}
 }
+
+// TestBacktestRows: a backtest row keeps its own columns, and one typed in as
+// R alone needs no prices; a journal row still does, and the book is checked.
+func TestBacktestRows(t *testing.T) {
+	st := open(t)
+	at := time.Date(2026, 9, 16, 12, 10, 0, 0, time.UTC)
+	r, mfe := 1.8, 2.6
+	saved, err := st.SaveJournalTrade("user:1", journal.Trade{
+		Symbol: "XAUUSD", Side: "long", EntryTime: at, Book: journal.BookBacktest,
+		RuleVersion: "v1", Sample: "Kör test", ManualR: &r, MFER: &mfe, Interval: "5m",
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, _ := st.JournalTrade("user:1", saved.ID)
+	if got.Book != "backtest" || got.RuleVersion != "v1" || got.Sample != "Kör test" || got.ManualR == nil || *got.ManualR != 1.8 ||
+		got.MFER == nil || *got.MFER != 2.6 || got.Interval != "5m" {
+		t.Fatalf("okunan: %+v", got)
+	}
+	if _, err := st.SaveJournalTrade("user:1", journal.Trade{Symbol: "XAUUSD", Side: "long", EntryTime: at, ManualR: &r}); err == nil {
+		t.Fatal("fiyatsız journal satırı kabul edildi")
+	}
+	if _, err := st.SaveJournalTrade("user:1", journal.Trade{Symbol: "XAUUSD", Side: "long", EntryTime: at, EntryPrice: 1, Book: "x"}); err == nil {
+		t.Fatal("bilinmeyen defter kabul edildi")
+	}
+}

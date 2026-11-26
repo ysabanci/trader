@@ -79,6 +79,15 @@ type Trade struct {
 	PnL     *float64 `json:"pnl"`
 	RiskUSD *float64 `json:"riskUsd"`
 
+	// The Backtest sheet's columns. Book is "backtest" for a replay trade
+	// kept apart from the account's own, empty for the journal. ManualR is
+	// a result typed in without prices; MFER the best excursion in R.
+	Book        string   `json:"book"`
+	RuleVersion string   `json:"ruleVersion"`
+	Sample      string   `json:"sample"` // Geliştirme / Kör test
+	ManualR     *float64 `json:"manualR"`
+	MFER        *float64 `json:"mfeR"`
+
 	// Derived, filled by Enrich and never stored.
 	R        float64 `json:"r"`
 	PlannedR float64 `json:"plannedR"`
@@ -101,7 +110,10 @@ func (t *Trade) Validate() error {
 	if t.Side != "long" && t.Side != "short" {
 		return fmt.Errorf("yön long veya short olmalı")
 	}
-	if t.EntryPrice <= 0 {
+	// A backtest row with its result typed in as R needs no prices, as in
+	// the workbook; everything else is measured from its entry.
+	priceless := t.Book == BookBacktest && t.ManualR != nil && t.EntryPrice == 0
+	if t.EntryPrice <= 0 && !priceless {
 		return fmt.Errorf("giriş fiyatı pozitif olmalı")
 	}
 	if t.StopPrice < 0 {
@@ -150,7 +162,22 @@ func (t *Trade) Validate() error {
 // validateNotes bounds the Journal sheet's free columns. The screenshot is
 // shown as a link, so only a web address is taken: anything else in an href
 // would be a script waiting for a click.
+// BookBacktest marks a trade of the Backtest sheet.
+const BookBacktest = "backtest"
+
 func (t *Trade) validateNotes() error {
+	if t.Book != "" && t.Book != BookBacktest {
+		return fmt.Errorf("bilinmeyen defter %q", t.Book)
+	}
+	if len([]rune(t.RuleVersion)) > 30 || len([]rune(t.Sample)) > 30 {
+		return fmt.Errorf("kural sürümü ve örneklem en fazla 30 karakter")
+	}
+	if t.ManualR != nil && (*t.ManualR < -20 || *t.ManualR > 100) {
+		return fmt.Errorf("manuel R −20 ile 100 arasında olmalı")
+	}
+	if t.MFER != nil && (*t.MFER < 0 || *t.MFER > 100) {
+		return fmt.Errorf("MFE (R) 0 ile 100 arasında olmalı")
+	}
 	for name, v := range map[string]string{"hesap": t.Account, "seans": t.SessionTag, "bias": t.Bias,
 		"gece taşındı": t.Overnight, "kurallara uydum": t.RulesOK, "duygu": t.Emotion, "setup": t.Setup} {
 		if len([]rune(v)) > 60 {

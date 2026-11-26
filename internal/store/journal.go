@@ -45,6 +45,11 @@ CREATE TABLE IF NOT EXISTS journal_trades (
   mfe_price    REAL NOT NULL DEFAULT 0,
   pnl          REAL,
   risk_usd     REAL,
+  book         TEXT NOT NULL DEFAULT '',
+  rule_version TEXT NOT NULL DEFAULT '',
+  sample       TEXT NOT NULL DEFAULT '',
+  manual_r     REAL,
+  mfe_r        REAL,
   created      INTEGER NOT NULL
 );
 CREATE INDEX IF NOT EXISTS journal_entry ON journal_trades (entry_ts DESC);
@@ -52,7 +57,8 @@ CREATE INDEX IF NOT EXISTS journal_entry ON journal_trades (entry_ts DESC);
 
 const journalColumns = `id, symbol, interval, side, entry_ts, entry_price, stop_price,
 	target_price, exit_ts, exit_price, outcome, mae_price, risk_pct, lots, setup, note, source,
-	account, session_tag, bias, overnight, rules_ok, emotion, lesson, shot, mfe_price, pnl, risk_usd, created`
+	account, session_tag, bias, overnight, rules_ok, emotion, lesson, shot, mfe_price, pnl, risk_usd,
+	book, rule_version, sample, manual_r, mfe_r, created`
 
 // JournalQuery narrows the journal.
 type JournalQuery struct {
@@ -103,12 +109,12 @@ func (s *Store) JournalTrades(owner string, q JournalQuery) ([]journal.Trade, er
 func scanTrade(sc scanner) (journal.Trade, error) {
 	var t journal.Trade
 	var entryTS, exitTS, created int64
-	var pnl, risk sql.NullFloat64
+	var pnl, risk, manualR, mfeR sql.NullFloat64
 	err := sc.Scan(&t.ID, &t.Symbol, &t.Interval, &t.Side, &entryTS, &t.EntryPrice, &t.StopPrice,
 		&t.TargetPrice, &exitTS, &t.ExitPrice, &t.Outcome, &t.MAEPrice, &t.RiskPct, &t.Lots,
 		&t.Setup, &t.Note, &t.Source,
 		&t.Account, &t.SessionTag, &t.Bias, &t.Overnight, &t.RulesOK, &t.Emotion, &t.Lesson, &t.Shot, &t.MFEPrice,
-		&pnl, &risk, &created)
+		&pnl, &risk, &t.Book, &t.RuleVersion, &t.Sample, &manualR, &mfeR, &created)
 	if err != nil {
 		return t, err
 	}
@@ -117,6 +123,12 @@ func scanTrade(sc scanner) (journal.Trade, error) {
 	}
 	if risk.Valid {
 		t.RiskUSD = &risk.Float64
+	}
+	if manualR.Valid {
+		t.ManualR = &manualR.Float64
+	}
+	if mfeR.Valid {
+		t.MFER = &mfeR.Float64
 	}
 	t.EntryTime = time.UnixMilli(entryTS).UTC()
 	if exitTS > 0 {
@@ -145,6 +157,7 @@ func (s *Store) SaveJournalTrade(owner string, t journal.Trade) (journal.Trade, 
 		t.Setup, t.Note,
 		t.Account, t.SessionTag, t.Bias, t.Overnight, t.RulesOK, t.Emotion, t.Lesson, t.Shot, t.MFEPrice,
 		nullable(t.PnL), nullable(t.RiskUSD),
+		t.Book, t.RuleVersion, t.Sample, nullable(t.ManualR), nullable(t.MFER),
 	}
 
 	if t.ID == 0 {
@@ -152,8 +165,9 @@ func (s *Store) SaveJournalTrade(owner string, t journal.Trade) (journal.Trade, 
 			(symbol, interval, side, entry_ts, entry_price, stop_price,
 			 target_price, exit_ts, exit_price, outcome, mae_price, risk_pct, lots, setup, note,
 			 account, session_tag, bias, overnight, rules_ok, emotion, lesson, shot, mfe_price, pnl, risk_usd,
+			 book, rule_version, sample, manual_r, mfe_r,
 			 created, owner)
-			VALUES (?,?,?,?,?,?, ?,?,?,?,?,?,?,?,?, ?,?,?,?,?,?,?,?,?,?,?, ?,?)`,
+			VALUES (?,?,?,?,?,?, ?,?,?,?,?,?,?,?,?, ?,?,?,?,?,?,?,?,?,?,?, ?,?,?,?,?, ?,?)`,
 			append(args, time.Now().UTC().UnixMilli(), owner)...)
 		if err != nil {
 			return journal.Trade{}, err
@@ -171,7 +185,8 @@ func (s *Store) SaveJournalTrade(owner string, t journal.Trade) (journal.Trade, 
 		target_price=?, exit_ts=?, exit_price=?, outcome=?, mae_price=?, risk_pct=?, lots=?,
 		setup=?, note=?,
 		account=?, session_tag=?, bias=?, overnight=?, rules_ok=?, emotion=?, lesson=?, shot=?, mfe_price=?,
-		pnl=?, risk_usd=?
+		pnl=?, risk_usd=?,
+		book=?, rule_version=?, sample=?, manual_r=?, mfe_r=?
 		WHERE owner=? AND id=?`, append(args, owner, t.ID)...)
 	if err != nil {
 		return journal.Trade{}, err

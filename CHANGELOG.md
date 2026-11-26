@@ -8,14 +8,27 @@ running build is identified by its commit (`/api/health` → `build`).
 
 ## Unreleased
 
-### Fixes
-- An address that names no file opens the app instead of a bare
-  "404 page not found"; missing files are now logged.
-- The running commit is shown next to the version.
+## v1.12.0 — Backtest and analysis (2026-11-26)
+
+- Backtest page in the Journal tab: replay trades apart from the journal,
+  with rule version, sample (development or blind test), MFE and a manual
+  R for rows without prices; net R after per-symbol costs, running R and
+  drawdown, a check column and a challenge simulation. Trades recorded in
+  replay go there on their own.
+- BT Analiz page: reliability by group (t and the 95% lower bound, with a
+  decision), a take-profit replay from MFE, the challenge summary and what
+  costs take from the edge.
 - Daily encrypted off-server backup of the database to Oracle Object
   Storage, with a restore script.
 - Browser suites in the repository (`e2e/run.sh`) and CI for formatting,
   vet, the Go tests and the web unit tests.
+- The running commit is shown next to the version.
+
+### Fixes
+- An address that names no file opens the app instead of a bare
+  "404 page not found"; missing files are now logged.
+- Editing a trade in the Günlük dialog no longer clears the Journal page's
+  columns it does not show.
 
 ## v1.11.0 — Three tabs and dashboard (2026-11-24)
 

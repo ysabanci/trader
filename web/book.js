@@ -5,6 +5,7 @@
 
 import { $, $$, el, api, post, del, toast, guard, onLive, money, ticker } from "./core.js";
 import { rows, perf, account, breakdown, fromTR, trParts, DAYS } from "./bookmath.js";
+import { btRows, btGroup, btTargets, btChallenges, btCosts } from "./btmath.js";
 
 const state = {
   tab: "journal",
@@ -57,6 +58,48 @@ const COLS = [
   { k: "lossRun", h: "Kayıp serisi", auto: true },
   { k: "winRun", h: "Kazanç serisi", auto: true },
 ];
+
+// The Backtest sheet: replay trades, scored in net R after costs.
+const BT_COLS = [
+  { k: "no", h: "No", auto: true },
+  { k: "date", h: "Tarih", type: "date" },
+  { k: "day", h: "Gün", auto: true },
+  { k: "time", h: "Saat (TR)", type: "time" },
+  { k: "symbol", h: "Parite", list: "symbol", free: true },
+  { k: "session", h: "Seans / KZ", list: "session" },
+  { k: "side", h: "Yön", fixed: ["Long", "Short"] },
+  { k: "setup", h: "Setup", list: "setup", free: true },
+  { k: "bias", h: "HTF Bias", fixed: ["Bullish", "Bearish", "Nötr"] },
+  { k: "interval", h: "Giriş TF", list: "tf" },
+  { k: "ruleVersion", h: "Kural sürümü", list: "version" },
+  { k: "sample", h: "Örneklem", fixed: ["Geliştirme", "Kör test"] },
+  { k: "entryPrice", h: "Giriş", type: "number" },
+  { k: "stopPrice", h: "Stop", type: "number" },
+  { k: "targetPrice", h: "TP", type: "number" },
+  { k: "exitPrice", h: "Çıkış", type: "number" },
+  { k: "manualR", h: "Manuel R", type: "number", title: "fiyatsız işlemde sonuç, R olarak" },
+  { k: "mfeR", h: "MFE (R)", type: "number", title: "stop vurulana kadar (en geç gün sonu) lehine gidilen en uzak nokta" },
+  { k: "planRR", h: "Plan R:R", auto: true },
+  { k: "gross", h: "Brüt R", auto: true },
+  { k: "cost", h: "Maliyet (R)", auto: true },
+  { k: "net", h: "Net R", auto: true },
+  { k: "result", h: "Sonuç", auto: true },
+  { k: "cum", h: "Kümülatif net R", auto: true },
+  { k: "btdd", h: "Drawdown (R)", auto: true },
+  { k: "rulesOk", h: "Tüm kurallar sağlandı?", fixed: ["Evet", "Hayır"] },
+  { k: "shot", h: "Ekran görüntüsü", type: "url" },
+  { k: "note", h: "Not", type: "text", wide: true },
+  { k: "lossRun", h: "Kayıp serisi", auto: true },
+  { k: "winRun", h: "Kazanç serisi", auto: true },
+  { k: "check", h: "Kontrol", auto: true },
+  { k: "trial", h: "Deneme no", auto: true },
+  { k: "trialPct", h: "Deneme K/Z %", auto: true },
+  { k: "dayPct", h: "Gün K/Z % (deneme içi)", auto: true },
+  { k: "challenge", h: "Challenge", auto: true },
+];
+
+const isBT = () => state.tab === "backtest" || state.tab === "analysis";
+const cols = () => (state.tab === "backtest" ? BT_COLS : COLS);
 
 /* ── loading ────────────────────────────────────────────────────────── */
 
@@ -113,8 +156,15 @@ function renderFilter() {
 
 /* ── rendering ──────────────────────────────────────────────────────── */
 
+// shown is the trades of the open page: the backtest's, or the journal's
+// under the account filter.
 function shown() {
-  return state.trades.filter((t) => !state.filter || t.account === state.filter);
+  if (isBT()) return state.trades.filter((t) => t.book === "backtest");
+  return state.trades.filter((t) => t.book !== "backtest" && (!state.filter || t.account === state.filter));
+}
+
+function computeRows() {
+  return isBT() ? btRows(shown(), state.settings) : rows(shown(), state.settings, startFor());
 }
 
 // startFor is the balance the shown rows run from: the demo account's own
@@ -127,11 +177,13 @@ function startFor() {
 function render() {
   if (!state.settings) return;
   for (const b of $$(".bk-tab")) b.classList.toggle("on", b.dataset.page === state.tab);
-  $("#bk-new").hidden = state.tab !== "journal";
-  state.rows = rows(shown(), state.settings, startFor());
+  $("#bk-new").hidden = state.tab !== "journal" && state.tab !== "backtest";
+  $("#bk-filter").hidden = isBT() || state.tab === "settings";
+  state.rows = computeRows();
   const body = $("#bk-body");
-  if (state.tab === "journal") renderSheet(body);
+  if (state.tab === "journal" || state.tab === "backtest") renderSheet(body);
   else if (state.tab === "stats") renderStats(body);
+  else if (state.tab === "analysis") renderAnalysis(body);
   else renderSettings(body);
   $("#bk-count").textContent = `${state.rows.length} işlem`;
 }
@@ -152,7 +204,8 @@ function inputValue(c, x) {
     case "overnight": return x.overnight;
     default: {
       const v = t[c.k];
-      return v === null || v === undefined || v === 0 && c.type === "number" && c.k !== "pnl" ? "" : String(v);
+      const zeroIsValue = c.k === "pnl" || c.k === "manualR" || c.k === "mfeR";
+      return v === null || v === undefined || v === 0 && c.type === "number" && !zeroIsValue ? "" : String(v);
     }
   }
 }
@@ -172,6 +225,17 @@ function autoCell(c, x) {
     case "dd": return [fmtPct(x.dd), x.dd <= -s.maxDrawdown ? "bk-alarm" : x.dd < 0 ? "neg" : ""];
     case "lossRun": return [x.lossRun ?? "", ""];
     case "winRun": return [x.winRun ?? "", ""];
+    // The Backtest sheet's.
+    case "gross": return [fmtN(x.gross), sign(x.gross)];
+    case "cost": return [fmtN(x.cost, 3), ""];
+    case "net": return [fmtN(x.net), sign(x.net)];
+    case "cum": return [fmtN(x.cum), sign(x.cum)];
+    case "btdd": return [fmtN(x.dd), x.dd < 0 ? "neg" : ""];
+    case "check": return [x.check, x.check ? "bk-alarm bk-check" : ""];
+    case "trial": return [String(x.trial), ""];
+    case "trialPct": return [fmtPct(x.trialPct), sign(x.trialPct)];
+    case "dayPct": return [fmtPct(x.dayPct), x.dayPct <= -s.dailyLimit ? "bk-alarm" : sign(x.dayPct)];
+    case "challenge": return [x.challenge, { "Geçti": "bk-win", "Kaldı": "bk-loss" }[x.challenge] || ""];
   }
   return ["", ""];
 }
@@ -185,7 +249,7 @@ function renderSheet(body) {
   body.innerHTML = "";
   const table = el("table", { class: "bk-sheet" });
   const head = el("tr");
-  for (const c of COLS) head.append(el("th", { class: c.auto ? "auto" : "in", text: c.h, title: c.title || "" }));
+  for (const c of cols()) head.append(el("th", { class: c.auto ? "auto" : "in", text: c.h, title: c.title || "" }));
   head.append(el("th", { class: "auto" }));
   table.append(el("thead", {}, [head]));
   const tb = el("tbody");
@@ -199,10 +263,14 @@ function renderSheet(body) {
     body.append(dl);
   }
   if (!state.rows.length && !state.drafts.length) {
-    body.append(el("p", { class: "bk-empty", text: "Henüz işlem yok. “+ İşlem” ile ekle; demo hesapta açtığın işlemler buraya kendiliğinden düşer." }));
+    body.append(el("p", { class: "bk-empty", text: isBT()
+      ? "Henüz backtest işlemi yok. “+ İşlem” ile ekle; geri oynatmada kaydettiğin işlemler de buraya düşer."
+      : "Henüz işlem yok. “+ İşlem” ile ekle; demo hesapta açtığın işlemler buraya kendiliğinden düşer." }));
   }
   body.append(el("div", { class: "bk-scroll" }, [table]));
-  body.append(el("p", { class: "bk-legend", text: "Mavi başlık: sen doldurursun · Gri başlık: kendisi hesaplar · Demo işlemlerin fiyatları kilitli; seans, setup, bias, duygu ve notlar senin." }));
+  body.append(el("p", { class: "bk-legend", text: isBT()
+    ? "Mavi başlık: sen doldurursun · Gri başlık: kendisi hesaplar · Net R = brüt R − maliyet (Ayarlar'daki parite maliyeti ÷ stop mesafesi) · Kontrol sütunu doluysa satırı düzelt."
+    : "Mavi başlık: sen doldurursun · Gri başlık: kendisi hesaplar · Demo işlemlerin fiyatları kilitli; seans, setup, bias, duygu ve notlar senin." }));
 }
 
 function draftRow(d) {
@@ -212,7 +280,7 @@ function draftRow(d) {
 function rowNode(x, draft = null) {
   const tr = el("tr", { "data-id": draft ? "" : String(x.t.id), class: draft ? "bk-draft" : x.t.source === "demo" ? "bk-demo" : "" });
   const locked = x.t.source === "demo";
-  for (const c of COLS) {
+  for (const c of cols()) {
     const td = el("td", { "data-k": c.k });
     if (c.auto) {
       const [text, cls] = autoCell(c, x);
@@ -278,7 +346,7 @@ function apply(t, c, raw) {
     case "symbol": t.symbol = v.toUpperCase(); return;
     case "side": t.side = v === "Short" ? "short" : v === "Long" ? "long" : ""; return;
     case "session": t.sessionTag = v; return;
-    case "pnl": case "riskUsd": t[c.k] = n === null || !isFinite(n) ? null : n; return;
+    case "pnl": case "riskUsd": case "manualR": case "mfeR": t[c.k] = n === null || !isFinite(n) ? null : n; return;
     case "lots": case "entryPrice": case "stopPrice": case "targetPrice":
       t[c.k] = n === null || !isFinite(n) ? 0 : n; return;
     case "exitPrice": {
@@ -303,7 +371,9 @@ async function edit(x, c, raw, draft) {
     if (c.k === "date") draft.date = raw;
     if (c.k === "time") draft.time = raw;
     apply(draft, c, raw);
-    if (draft.symbol && draft.side && draft.entryPrice > 0) {
+    // Complete enough to save: a symbol, a side and an entry — or, on the
+    // backtest, a result typed in as R.
+    if (draft.symbol && draft.side && (draft.entryPrice > 0 || (draft.book === "backtest" && typeof draft.manualR === "number"))) {
       const { date, time, ...t } = draft;
       const saved = await post("/api/journal", t);
       state.drafts = state.drafts.filter((d) => d !== draft);
@@ -332,7 +402,7 @@ async function edit(x, c, raw, draft) {
 // refreshAuto recomputes the grey columns in place, leaving the inputs, and
 // whatever has focus, alone.
 function refreshAuto() {
-  state.rows = rows(shown(), state.settings, startFor());
+  state.rows = computeRows();
   const tb = $("#bk-body tbody");
   if (!tb) return;
   const byId = new Map(state.rows.map((x) => [String(x.t.id), x]));
@@ -343,7 +413,7 @@ function refreshAuto() {
   for (const tr of tb.querySelectorAll("tr[data-id]")) {
     const x = byId.get(tr.dataset.id);
     if (!x) continue;
-    for (const c of COLS) {
+    for (const c of cols()) {
       if (!c.auto) continue;
       const td = tr.querySelector(`td[data-k="${c.k}"]`);
       const [text, cls] = autoCell(c, x);
@@ -367,11 +437,13 @@ function addDraft() {
   const time = `${pad(now.getUTCHours())}:${pad(now.getUTCMinutes())}`;
   state.drafts.push({
     date, time, entryTime: fromTR(date, time), symbol: "", side: "", entryPrice: 0, stopPrice: 0, targetPrice: 0,
-    exitPrice: 0, outcome: "open", lots: 0, account: state.filter || state.settings.lists.account?.[0] || "",
-    pnl: null, riskUsd: null,
+    exitPrice: 0, outcome: "open", lots: 0, pnl: null, riskUsd: null,
+    ...(state.tab === "backtest"
+      ? { book: "backtest", account: "", ruleVersion: state.settings.lists.version?.[0] || "", sample: "Geliştirme", manualR: null, mfeR: null }
+      : { account: state.filter || state.settings.lists.account?.[0] || "" }),
   });
   render();
-  toast("Parite, yön ve giriş fiyatı girilince kaydedilir");
+  toast(state.tab === "backtest" ? "Parite, yön ve giriş fiyatı (ya da manuel R) girilince kaydedilir" : "Parite, yön ve giriş fiyatı girilince kaydedilir");
   const last = $$("#bk-body tr.bk-draft").pop();
   last?.querySelector('td[data-k="symbol"] input')?.focus();
 }
@@ -454,6 +526,74 @@ function renderStats(body) {
   ]));
 }
 
+/* ── BT Analiz ──────────────────────────────────────────────────────── */
+
+function renderAnalysis(body) {
+  const rs = state.rows, s = state.settings;
+  const R = (v, d = 2) => (v === null || v === undefined ? "—" : `${fmtN(v, d)}R`);
+  const P = (v) => (v === null || v === undefined ? "—" : fmtPct(v, 1));
+  const table = (head, lines) => el("table", { class: "bk-cut" }, [
+    el("thead", {}, [el("tr", {}, head.map((h, i) => el("th", { class: i ? "r" : "", text: h })))]),
+    el("tbody", {}, lines),
+  ]);
+  const td = (text, cls = "") => el("td", { class: cls, text });
+
+  // 1) Reliability: is the edge real, or luck.
+  const groups = [
+    ["Tümü", rs],
+    ["Örneklem: Geliştirme", rs.filter((x) => x.t.sample === "Geliştirme")],
+    ["Örneklem: Kör test", rs.filter((x) => x.t.sample === "Kör test")],
+    ["Kurallar sağlandı: Evet", rs.filter((x) => x.t.rulesOk === "Evet")],
+    ["Kurallar sağlandı: Hayır", rs.filter((x) => x.t.rulesOk === "Hayır")],
+    ...[...new Set(rs.map((x) => x.t.ruleVersion).filter(Boolean))].map((v) => [`Sürüm: ${v}`, rs.filter((x) => x.t.ruleVersion === v)]),
+  ];
+  const rel = table(["Grup", "İşlem", "Win %", "Ort. net R", "Toplam net R", "PF", "Std (R)", "t", "%95 alt sınır", "Karar"],
+    groups.map(([name, xs]) => {
+      const g = btGroup(xs);
+      const cls = g.decision === "Anlamlı pozitif kenar" ? "pos" : g.decision === "Kenar yok" ? "neg" : "";
+      return el("tr", {}, [td(name), td(String(g.n), "r"), td(P(g.winRate), "r"), td(R(g.mean), "r " + sign(g.mean)),
+        td(R(g.total), "r " + sign(g.total)), td(g.pf === null ? "—" : fmtN(g.pf), "r"), td(g.sd === null ? "—" : fmtN(g.sd), "r"),
+        td(g.t === null ? "—" : fmtN(g.t), "r"), td(R(g.lower), "r " + sign(g.lower)), td(g.decision, cls)]);
+    }));
+
+  // 2) Which target would have paid.
+  const tp = btTargets(rs);
+  const tpTable = table(["Hedef", "İşlem", "Hedefe ulaşan", "Win %", "Beklenti net R", "Toplam net R", "Gerçekleşenden fark"], [
+    ...tp.rows.map((r) => el("tr", { class: r.target === tp.best ? "bk-best" : "" }, [td(`${fmtN(r.target, 1)}R`), td(String(r.n), "r"), td(String(r.hits), "r"),
+      td(P(r.winRate), "r"), td(R(r.expectancy), "r " + sign(r.expectancy)), td(R(r.total), "r " + sign(r.total)), td(R(r.vsRealized), "r " + sign(r.vsRealized))])),
+    el("tr", {}, [td("Gerçekleşen (aynı işlemler)"), td(String(tp.rows[0]?.n ?? 0), "r"), td(""), td(""), td(R(tp.realized), "r " + sign(tp.realized)), td(""), td("")]),
+  ]);
+
+  // 3) How many challenges the backtest passes.
+  const ch = btChallenges(rs);
+  const line = (k, v, cls = "") => el("div", { class: "bk-kv" }, [el("span", { text: k }), el("b", { class: cls, text: v })]);
+  const chBox = [
+    line("İşlem başı risk", fmtPct(s.riskTarget)), line("Kâr hedefi", fmtPct(s.profitTarget)),
+    line("Günlük kayıp limiti", fmtPct(s.dailyLimit)), line("Toplam DD limiti", fmtPct(s.maxDrawdown)),
+    line("Deneme sayısı", String(ch.trials)), line("Geçti", String(ch.passed), ch.passed ? "pos" : ""),
+    line("Kaldı", String(ch.failed), ch.failed ? "neg" : ""), line("Sürüyor", String(ch.ongoing)),
+    line("Geçme oranı (biten denemeler)", P(ch.passRate)), line("Ort. işlem / biten deneme", ch.perTrial === null ? "—" : fmtN(ch.perTrial, 1)),
+  ];
+
+  // 4) What costs take.
+  const c = btCosts(rs);
+  const costBox = [
+    line("Ortalama brüt R", R(c.gross), sign(c.gross)), line("Ortalama maliyet (R)", R(c.cost, 3)),
+    line("Ortalama net R", R(c.net), sign(c.net)),
+    line("Maliyetin brüt beklentiden yediği pay", c.share === null ? (c.gross !== null && c.gross <= 0 ? "Brüt beklenti ≤ 0" : "—") : P(c.share)),
+  ];
+
+  const card = (title, note, ...kids) => el("section", { class: "bk-card bk-wide" }, [el("h3", { text: title }), note ? el("p", { class: "muted bk-note", text: note }) : null, ...kids]);
+  body.innerHTML = "";
+  body.append(el("div", { class: "bk-stats" }, [
+    card("1) Güvenilirlik — beklenti gerçek mi, şans mı?", "t: ortalama R'nin kaç standart hatayla sıfırdan uzak olduğu; kabaca t > 2 şansla açıklanmaz. %95 alt sınır: gerçek beklentinin %95 ihtimalle bundan büyük olduğu değer; 0'ın üstünde değilse kenar kanıtlanmamıştır. Asıl karar Kör test satırına göre: Geliştirme'deki sonuç her zaman iyimserdir.", rel),
+    card("2) TP simülasyonu — hangi hedef en iyi?", "MFE girilen işlemler: MFE ≥ hedef ise +hedef, değilse −1R (temkinli); hepsinden maliyet düşülür. En iyi hedef yeşil. Az işlemle (≲50) çıkan en iyi hedef çoğunlukla gürültüdür; Kör testte doğrula.", tpTable),
+    el("section", { class: "bk-card" }, [el("h3", { text: "3) Challenge simülasyonu" }),
+      el("p", { class: "muted bk-note", text: "Backtest sırasıyla, Ayarlar'daki risk ve kurallarla oynanır; geçince ya da kalınca yeni deneme başlar. Günlük limit gün içi kapanan K/Z ile ölçülür (işlem içi dalgalanma görünmez)." }), ...chBox]),
+    el("section", { class: "bk-card" }, [el("h3", { text: "4) Maliyet etkisi" }), ...costBox]),
+  ]));
+}
+
 /* ── Ayarlar ────────────────────────────────────────────────────────── */
 
 const LIST_NAMES = [
@@ -475,6 +615,7 @@ function renderSettings(body) {
       pct("bs-dd", "Maks. toplam drawdown", s.maxDrawdown, "Zirveden."),
       pct("bs-target", "Kâr hedefi", s.profitTarget, "Challenge fazının hedefi."),
       el("label", { class: "bk-set" }, [el("span", { text: "Breakeven eşiği" }), el("input", { id: "bs-be", type: "number", step: "any", value: s.breakevenR }), el("i", { text: "R" }), el("small", { text: "Sonucu ±bu değerin içinde kalan işlem BE sayılır." })]),
+      el("label", { class: "bk-set" }, [el("span", { text: "Fiyatsız işlem maliyeti" }), el("input", { id: "bs-pcost", type: "number", step: "any", value: s.pricelessCostR ?? 0.05 }), el("i", { text: "R" }), el("small", { text: "Manuel R girilen ya da paritesinin maliyeti tanımsız backtest işleminden düşülür." })]),
     ]),
     el("section", { class: "bk-card" }, [
       el("h3", { text: "Açılır listeler" }),
@@ -485,7 +626,7 @@ function renderSettings(body) {
     ]),
     el("section", { class: "bk-card" }, [
       el("h3", { text: "Parite maliyetleri" }),
-      el("p", { class: "muted", text: "Spread + komisyon, fiyat biriminde, açılış ve kapanış toplamı (XAUUSD 0.35 = 35 cent). Backtest'in net R'si bunu düşecek. Satır başına: PARİTE değer" }),
+      el("p", { class: "muted", text: "Spread + komisyon, fiyat biriminde, açılış ve kapanış toplamı (XAUUSD 0.35 = 35 cent). Backtest'in net R'si bunu düşer. Satır başına: PARİTE değer" }),
       el("textarea", { id: "bs-costs", rows: "8", text: Object.entries(s.costs || {}).map(([k, v]) => `${k} ${v}`).join("\n") }),
     ]),
     el("div", { class: "bk-save" }, [el("button", { class: "primary", type: "submit", text: "Kaydet" })]),
@@ -505,7 +646,7 @@ const saveSettings = guard(async () => {
   }
   state.settings = await post("/api/book/settings", {
     startBalance: val("bs-start"), riskTarget: val("bs-risk") / 100, dailyLimit: val("bs-daily") / 100,
-    maxDrawdown: val("bs-dd") / 100, profitTarget: val("bs-target") / 100, breakevenR: val("bs-be"), lists, costs,
+    maxDrawdown: val("bs-dd") / 100, profitTarget: val("bs-target") / 100, breakevenR: val("bs-be"), pricelessCostR: val("bs-pcost"), lists, costs,
   });
   renderFilter();
   toast("Ayarlar kaydedildi");
