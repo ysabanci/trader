@@ -62,7 +62,7 @@ func (b *BookSettings) validate() error {
 		return errors.New("başlangıç bakiyesi 1 ile 1 milyar arasında olmalı")
 	}
 	if !in(b.RiskTarget, 0, 1) || !in(b.DailyLimit, 0, 1) || !in(b.MaxDrawdown, 0, 1) || !in(b.ProfitTarget, 0, 10) {
-		return errors.New("oranlar 0 ile 1 arasında yazılır (%1 = 0,01)")
+		return errors.New("oranlar 0 ile 1 arasında yazılır (1% = 0.01)")
 	}
 	if !in(b.BreakevenR, 0, 5) {
 		return errors.New("breakeven eşiği 0 ile 5R arasında olmalı")

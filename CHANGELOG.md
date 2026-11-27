@@ -15,6 +15,10 @@ running build is identified by its commit (`/api/health` → `build`).
 - Numbers in one style everywhere, the chart's: 78,312.50 and 1.23%. The
   Journal, the demo account and the prop rules used to write 78.312,50 and
   %1,23. Dates stay Turkish.
+- Number boxes show numbers the same way (0.1, not 0,1): the lot by SAT /
+  AL, the Journal's cells, SL and TP, the settings. A comma typed becomes
+  the decimal point; ↑ and ↓ still step. The guide's examples and the
+  server's messages follow.
 
 - Side panel at the chart's right with an icon rail, as on Selcoin and
   TradingView: the watchlist, the demo account, the alerts and the economic

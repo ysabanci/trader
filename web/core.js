@@ -109,6 +109,66 @@ export const del = (p) => api(p, { method: "DELETE" });
 // (78.312,50) beside a chart that did not, so the same price read two ways.
 // Dates and times stay Turkish: they are words, not figures.
 export const NUM_LOCALE = "en-US";
+
+// Number boxes too. Chrome draws <input type=number> in the browser's own
+// language whatever the page says — a lot of 0.1 showed as "0,1" on a
+// Turkish machine, lang="en" on the box notwithstanding. So every number box,
+// those added later included, becomes a text box that opens the number pad
+// (data-num): it shows the value as written. A comma typed is the decimal
+// point a Turkish keyboard offers and becomes one; ↑ and ↓ still step.
+function textNumbers(root) {
+  const boxes = root.matches?.('input[type="number"]') ? [root] : [...(root.querySelectorAll?.('input[type="number"]') || [])];
+  for (const b of boxes) {
+    b.type = "text";
+    b.inputMode = "decimal";
+    b.autocomplete = "off";
+    b.spellcheck = false;
+    b.dataset.num = "";
+  }
+}
+
+// cleanNumber turns what was typed into what Number() reads: "0,5" is 0.5,
+// and in "1,234.5", pasted from a page, the comma only groups.
+export function cleanNumber(s) {
+  s = String(s);
+  return s.includes(",") && s.includes(".") ? s.replace(/,/g, "") : s.replace(/,/g, ".");
+}
+
+function stepBox(box, dir) {
+  const v = Number(cleanNumber(box.value)) || 0;
+  const attr = Number(box.getAttribute("step"));
+  // step="any": a step of the value's own last decimal place.
+  const places = (cleanNumber(box.value).split(".")[1] || "").length;
+  const step = attr > 0 ? attr : Math.pow(10, -places);
+  let next = +(v + dir * step).toFixed(Math.max(places, (String(step).split(".")[1] || "").length));
+  const min = box.getAttribute("min"), max = box.getAttribute("max");
+  if (min !== null && min !== "" && next < Number(min)) next = Number(min);
+  if (max !== null && max !== "" && next > Number(max)) next = Number(max);
+  box.value = String(next);
+  box.dispatchEvent(new Event("input", { bubbles: true }));
+  box.dispatchEvent(new Event("change", { bubbles: true }));
+}
+
+if (typeof document !== "undefined" && typeof MutationObserver !== "undefined") {
+  textNumbers(document);
+  new MutationObserver((changes) => {
+    for (const c of changes) for (const n of c.addedNodes) if (n.nodeType === 1) textNumbers(n);
+  }).observe(document.documentElement, { childList: true, subtree: true });
+  document.addEventListener("input", (ev) => {
+    const b = ev.target;
+    if (!b?.dataset || !("num" in b.dataset) || !b.value.includes(",")) return;
+    const at = b.selectionStart, before = b.value.length;
+    b.value = cleanNumber(b.value);
+    const pos = Math.max(0, at - (before - b.value.length));
+    b.setSelectionRange?.(pos, pos);
+  }, true);
+  document.addEventListener("keydown", (ev) => {
+    const b = ev.target;
+    if (!b?.dataset || !("num" in b.dataset) || (ev.key !== "ArrowUp" && ev.key !== "ArrowDown") || ev.altKey || ev.metaKey || ev.ctrlKey) return;
+    ev.preventDefault();
+    stepBox(b, ev.key === "ArrowUp" ? 1 : -1);
+  }, true);
+}
 const nf = (min, max) => new Intl.NumberFormat(NUM_LOCALE, { minimumFractionDigits: min, maximumFractionDigits: max });
 const n0 = nf(0, 0), n1 = nf(0, 1), n2 = nf(2, 2);
 

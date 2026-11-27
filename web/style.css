@@ -897,7 +897,7 @@ input::placeholder, textarea::placeholder { color: var(--text-muted); }
 .ind-hint { font-size: 10.5px; padding: 6px 10px 8px; border-top: 1px solid var(--border); }
 .ind-settings { width: 310px; }
 .ind-settings .pop-sub { font-size: 11px; padding: 6px 10px 0; }
-.ind-settings .style-grid input[type="number"] { width: 80px; }
+.ind-settings .style-grid input[data-num] { width: 80px; }
 .ind-set-foot { display: flex; gap: 6px; padding: 8px; border-top: 1px solid var(--border); }
 .ind-set-foot .spacer { flex: 1; }
 .ind-set-foot .danger:hover { color: var(--down); }
@@ -1036,7 +1036,7 @@ input::placeholder, textarea::placeholder { color: var(--text-muted); }
 .pop-row:hover { background: var(--surface-3); }
 .pop-row .sw { width: 10px; height: 10px; border-radius: 2px; flex: none; }
 .pop-row .nm { flex: 1; }
-.pop-row input[type="number"] { width: 56px; }
+.pop-row input[data-num] { width: 56px; }
 .style-grid { display: grid; grid-template-columns: auto 1fr; gap: 8px 10px; align-items: center; padding: 8px; }
 .swatches { display: flex; gap: 4px; flex-wrap: wrap; }
 .swatches button { width: 18px; height: 18px; border-radius: 3px; border: 1px solid var(--border-2); cursor: pointer; }
@@ -1872,7 +1872,7 @@ td { font-family: var(--mono); font-variant-numeric: tabular-nums; }
   width: 100%; min-width: 84px; height: 26px; border: 0; background: transparent; color: var(--text);
   font: 12px var(--sans); padding: 0 6px; border-radius: 0; color-scheme: inherit;
 }
-.bk-sheet .bk-in[type="number"] { min-width: 76px; font-family: var(--mono); text-align: right; }
+.bk-sheet .bk-in[data-num] { min-width: 76px; font-family: var(--mono); text-align: right; }
 .bk-sheet .bk-in[type="date"] { min-width: 124px; }
 .bk-sheet .bk-in.wide { min-width: 220px; }
 .bk-sheet select.bk-in { min-width: 104px; cursor: pointer; }

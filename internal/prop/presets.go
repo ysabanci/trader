@@ -54,14 +54,14 @@ func Presets() []Profile {
 			MaxLossPct: 7.5, MaxLossMode: Static,
 			MinProfitableDays: 3, ProfitableDayPct: 0.5,
 			Note: "Günlük limit bir önceki günün 23:00 CET kapanış bakiyesinden ölçülür. " +
-				"Kârlı gün, açılış bakiyesinin %0,5 üzerinde kapanan gündür.",
+				"Kârlı gün, açılış bakiyesinin 0.5% üzerinde kapanan gündür.",
 		},
 		{
 			Name: "Finotive Instant — Standard", Firm: "Finotive Funding",
 			InitialBalance: 100000, Currency: "USD",
 			DailyLossPct: 3.5, ResetHour: 23, ResetZone: "Europe/Berlin",
 			MaxLossPct: 7, MaxLossMode: Static,
-			Note: "Sembol başına %1,5 dalgalanma eşiği ayrıca uygulanır; bu profil onu modellemez.",
+			Note: "Sembol başına 1.5% dalgalanma eşiği ayrıca uygulanır; bu profil onu modellemez.",
 		},
 		{
 			Name: "Finotive Instant — Lite", Firm: "Finotive Funding",
