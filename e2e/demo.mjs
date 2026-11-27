@@ -44,6 +44,17 @@ try {
   check("D7 pozisyon açıldı", v.positions.length === 1 && pos.side === "long" && pos.lots === 0.1, JSON.stringify(pos || {}).slice(0, 160));
   const rows = await js(`document.querySelectorAll('#dd-body .dd-card').length`);
   check("D8 panelde bir satır", rows === 1, String(rows));
+  // Number boxes show 0.1, not the browser language's 0,1: no native number
+  // box is left — those drawn later into the card (SL, TP) as well as the
+  // lot by SAT / AL — and a comma typed becomes the decimal point.
+  const boxes = await js(`(() => {
+    const lot = document.getElementById('dq-lots');
+    const was = lot.value; lot.focus(); lot.value = '0,5'; lot.dispatchEvent(new Event('input', { bubbles: true }));
+    const typed = lot.value; lot.value = was; lot.blur();
+    return { native: document.querySelectorAll('input[type="number"]').length, card: document.querySelectorAll('#dd-body input[data-num]').length,
+      lot: lot.type + ' ' + lot.inputMode + ' ' + was, typed };
+  })()`);
+  check("D8b sayı kutuları 0.1 yazıyor, virgül noktaya dönüyor", boxes.native === 0 && boxes.card === 2 && /^text decimal 0\.1$/.test(boxes.lot) && boxes.typed === "0.5", JSON.stringify(boxes));
   await sleep(800);
   await shot("demo_position");
 
