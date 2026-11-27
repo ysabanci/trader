@@ -3,7 +3,7 @@
 // in, grey ones computed (bookmath.js) — with its İstatistik and Ayarlar
 // sheets beside it. Demo trades arrive on their own, prices and K/Z filled.
 
-import { $, $$, el, api, post, del, toast, guard, onLive, money, ticker } from "./core.js";
+import { $, $$, el, api, post, del, toast, guard, onLive, money, ticker, NUM_LOCALE } from "./core.js";
 import { rows, perf, account, breakdown, fromTR, trParts, DAYS } from "./bookmath.js";
 import { btRows, btGroup, btTargets, btChallenges, btCosts } from "./btmath.js";
 
@@ -195,8 +195,8 @@ function render() {
   $("#bk-count").textContent = `${state.rows.length} işlem`;
 }
 
-const fmtN = (v, d = 2) => (v === null || v === undefined || !isFinite(v) ? "" : v.toLocaleString("tr-TR", { minimumFractionDigits: d, maximumFractionDigits: d }));
-const fmtPct = (v, d = 2) => (v === null || v === undefined || !isFinite(v) ? "" : `%${(v * 100).toFixed(d)}`);
+const fmtN = (v, d = 2) => (v === null || v === undefined || !isFinite(v) ? "" : v.toLocaleString(NUM_LOCALE, { minimumFractionDigits: d, maximumFractionDigits: d }));
+const fmtPct = (v, d = 2) => (v === null || v === undefined || !isFinite(v) ? "" : `${(v * 100).toFixed(d)}%`);
 const sign = (v) => (v > 0 ? "pos" : v < 0 ? "neg" : "");
 
 // cellValue is what an input shows for a column of a row.

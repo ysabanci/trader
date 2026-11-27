@@ -87,13 +87,13 @@ check("boş okuma", shapes(null), { boxes: [], lines: [], marks: [], breaks: [],
 
 /* the legend row */
 const m = summary(reading, 5000);
-check("okuma: yön, neden", [m.dir, m.frame, m.turn?.text, m.zone], ["down", "1d", "1d kırılım ↓", "discount %30"]);
+check("okuma: yön, neden", [m.dir, m.frame, m.turn?.text, m.zone], ["down", "1d", "1d kırılım ↓", "discount 30%"]);
 check("okuma: kapanışa kalan süre", m.closes.map((c) => `${c.frame}:${c.left}`), ["1h:400", "1d:4000"]);
-check("satır: yön, periyot, aralıktaki yer", summaryLine(m), "↓ 1d · discount %30");
+check("satır: yön, periyot, aralıktaki yer", summaryLine(m), "↓ 1d · discount 30%");
 check("yön yoksa", summaryLine(summary({ ...reading, direction: {}, bias: null, setup: null }, 5000)), "–");
 check("ipucu: okumanın tamamı", summaryText(m, (t) => `t${t}`, String).split("\n"), [
   "Yön: ↓ Düşüş · 1d",
-  "Neden: 1d kırılım ↓ · t400 · discount %30",
+  "Neden: 1d kırılım ↓ · t400 · discount 30%",
   "Geçersiz: 120 üstünde 1d kapanışı",
   "Kapanış: 1h 6 dk · 1d 1 sa 6 dk",
 ]);

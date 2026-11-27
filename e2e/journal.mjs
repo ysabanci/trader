@@ -50,7 +50,7 @@ try {
   await js(`document.getElementById('bk-filter').value = 'Challenge Faz 1'; document.getElementById('bk-filter').dispatchEvent(new Event('change'))`); await sleep(500);
   const auto = await js(`(() => { const r = document.querySelector('.bk-sheet tbody tr'); const c = (k) => r.querySelector('td[data-k="' + k + '"]');
     return { day: c('day').textContent, rr: c('planRR').textContent, r: c('r').textContent, res: c('result').textContent, resCls: c('result').className, riskPct: c('riskPct').textContent, bal: c('balance').textContent, on: c('overnight').querySelector('select').value }; })()`);
-  check("B6 gri sütunlar: Çar, R:R 2, 0,94R, Win, %0.10, 10.009,40", auto.day === "Çar" && auto.rr === "2,00" && auto.r === "0,94" && auto.res === "Win" && auto.resCls.includes("bk-win") && auto.riskPct === "%0.10" && auto.bal === "10.009,40", JSON.stringify(auto));
+  check("B6 gri sütunlar: Çar, R:R 2, 0.94R, Win, 0.10%, 10,009.40", auto.day === "Çar" && auto.rr === "2.00" && auto.r === "0.94" && auto.res === "Win" && auto.resCls.includes("bk-win") && auto.riskPct === "0.10%" && auto.bal === "10,009.40", JSON.stringify(auto));
   check("B7 gece taşındı kendiliğinden Hayır", auto.on === "Hayır", auto.on);
   const link = await js(`document.querySelector('.bk-sheet td[data-k="shot"] a')?.getAttribute('href')`);
   check("B8 ekran görüntüsü bağlantısı", link === "https://www.tradingview.com/x/abc/", link);
@@ -59,7 +59,7 @@ try {
   // Statistics for the filtered account.
   await js(`document.querySelector('.bk-tab[data-page="stats"]').click()`); await sleep(500);
   const stats = await js(`[...document.querySelectorAll('.bk-kv')].map((k) => k.textContent)`);
-  check("B9 istatistik: 1 işlem, win rate %100, bakiye", stats.some((s) => /Toplam işlem1$/.test(s)) && stats.some((s) => /Win rate \(BE hariç\)%100/.test(s)) && stats.some((s) => /Güncel bakiye10\.009,40/.test(s)), stats.slice(0, 4).join(" | "));
+  check("B9 istatistik: 1 işlem, win rate 100%, bakiye", stats.some((s) => /Toplam işlem1$/.test(s)) && stats.some((s) => /Win rate \(BE hariç\)100(\.0)?%/.test(s)) && stats.some((s) => /Güncel bakiye10,009\.40/.test(s)), stats.slice(0, 4).join(" | "));
   const cuts = await js(`[...document.querySelectorAll('.bk-card h3')].map((h) => h.textContent)`);
   check("B10 kırılımlar", ["Seans bazında", "Parite bazında", "Setup bazında", "Gün bazında", "Yön bazında"].every((h) => cuts.includes(h)), cuts.join(","));
   await shot("book_stats");
@@ -71,7 +71,7 @@ try {
   check("B11 ayarlar kaydedildi", s.startBalance === 25000 && s.lists.account.includes("Challenge Faz 1"), JSON.stringify(s).slice(0, 120));
   await js(`document.querySelector('.bk-tab[data-page="journal"]').click()`); await sleep(500);
   const bal = await js(`document.querySelector('.bk-sheet tbody tr td[data-k="balance"]').textContent`);
-  check("B12 bakiye yeni başlangıçtan", bal === "25.009,40", bal);
+  check("B12 bakiye yeni başlangıçtan", bal === "25,009.40", bal);
   await shot("book_settings_applied");
 
   // Delete the trade from the sheet.

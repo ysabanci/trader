@@ -4,9 +4,10 @@ package web
 
 import "embed"
 
-// Assets contains the panel's HTML, CSS, JavaScript and the vendored chart
-// library. The library ships with the binary rather than loading from a CDN, so
-// the panel keeps working offline and on a machine with no outbound access.
+// Assets contains the panel's HTML, CSS, JavaScript, the vendored chart
+// library and the Inter typeface. They ship with the binary rather than
+// loading from a CDN, so the panel keeps working offline and on a machine with
+// no outbound access.
 //
-//go:embed *.html style.css *.js lib/*.js
+//go:embed *.html style.css *.js lib/*.js lib/fonts/*.woff2
 var Assets embed.FS

@@ -125,14 +125,14 @@ try {
     const v = (k) => { const td = r.querySelector('td[data-k="' + k + '"]'); return td.querySelector('input,select')?.value ?? td.textContent; };
     return { date: v('date'), time: v('time'), account: v('account'), r: v('r'), result: v('result'), session: v('session') };
   })()`);
-  check("E6 Journal satırı: 03.08 10:30 TR, Funded, 2R Win", row && row.date === "2026-08-03" && row.time === "10:30" && row.account === "Funded" && row.r === "2,00" && row.result === "Win" && row.session === "London KZ", JSON.stringify(row));
+  check("E6 Journal satırı: 03.08 10:30 TR, Funded, 2R Win", row && row.date === "2026-08-03" && row.time === "10:30" && row.account === "Funded" && row.r === "2.00" && row.result === "Win" && row.session === "London KZ", JSON.stringify(row));
 
   await page("backtest");
   const bt = await js(`(() => {
     const r = [...document.querySelectorAll('.bk-sheet tbody tr')].find((tr) => tr.querySelector('td[data-k="symbol"] input')?.value === 'XAGUSD');
     return r ? { net: r.querySelector('td[data-k="net"]').textContent, result: r.querySelector('td[data-k="result"]').textContent, sample: r.querySelector('td[data-k="sample"] select').value } : null;
   })()`);
-  check("E7 Backtest: fiyatsız satır net −1,05 Loss, Kör test", bt && bt.net === "-1,05" && bt.result === "Loss" && bt.sample === "Kör test", JSON.stringify(bt));
+  check("E7 Backtest: fiyatsız satır net −1.05 Loss, Kör test", bt && bt.net === "-1.05" && bt.result === "Loss" && bt.sample === "Kör test", JSON.stringify(bt));
 
   // The same file again.
   await choose();
@@ -146,7 +146,7 @@ try {
   check("E10 ayarlar alındı, işlem eklenmedi", after.startBalance === 12345 && (await ours()).length === 3, `${after.startBalance}`);
   await page("journal");
   const bal = await js(`(() => { const r = [...document.querySelectorAll('.bk-sheet tbody tr')].find((tr) => tr.querySelector('td[data-k="symbol"] input')?.value === 'XAGUSD' && tr.querySelector('td[data-k="side"] select')?.value === 'Long'); return r?.querySelector('td[data-k="balance"]').textContent; })()`);
-  check("E11 sayfa yeni bakiyeyle hesaplıyor", typeof bal === "string" && bal.startsWith("12."), bal);
+  check("E11 sayfa yeni bakiyeyle hesaplıyor", typeof bal === "string" && bal.startsWith("12,"), bal);
 } catch (err) {
   check("betik", false, err.message);
 } finally {

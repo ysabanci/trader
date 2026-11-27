@@ -223,7 +223,7 @@ function renderStats(st) {
   host.replaceChildren(...[
     stat("Beklenti", `${sign(st.expectancy)}R`, "kapanan işlem başına", cls(st.expectancy)),
     stat("Toplam R", `${sign(st.totalR)}R`, `${num0(st.closed)} kapalı işlem`, cls(st.totalR)),
-    stat("Kazanma oranı", `%${st.winRatePct.toFixed(1)}`, `${num0(st.wins)}K / ${num0(st.losses)}Z / ${num0(st.breakeven)}B`),
+    stat("Kazanma oranı", `${st.winRatePct.toFixed(1)}%`, `${num0(st.wins)}K / ${num0(st.losses)}Z / ${num0(st.breakeven)}B`),
     stat("Ort. kazanç", `${sign(st.avgWinR)}R`, `ort. kayıp ${sign(st.avgLossR)}R`),
     stat("Kâr faktörü", pf, "R cinsinden"),
     stat("En iyi / en kötü", `${sign(st.bestR)}R / ${sign(st.worstR)}R`, "tek işlem"),
@@ -269,7 +269,7 @@ function renderCuts(summary) {
         el("tbody", {}, rows.map((b) => el("tr", {}, [
           el("td", { text: b.key }),
           el("td", { class: "r", text: num0(b.stats.closed) }),
-          el("td", { class: "r", text: b.stats.closed ? `%${b.stats.winRatePct.toFixed(0)}` : "—" }),
+          el("td", { class: "r", text: b.stats.closed ? `${b.stats.winRatePct.toFixed(0)}%` : "—" }),
           el("td", { class: `r ${cls(b.stats.expectancy)}`, text: b.stats.closed ? `${sign(b.stats.expectancy)}R` : "—" }),
           el("td", { class: `r ${cls(b.stats.totalR)}`, text: b.stats.closed ? `${sign(b.stats.totalR)}R` : "—" }),
         ]))),

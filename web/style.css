@@ -3,6 +3,26 @@
    the platform a trader here reads every day — so the chart looks like the
    one they already know rather than like a terminal. */
 
+/* Inter (SIL OFL, lib/fonts/OFL.txt), @fontsource-variable/inter 5.3.0:
+   one variable file per range, so the weights cost nothing more. The
+   extended range — ğ, ş, İ among it — loads only on a page that uses it. */
+@font-face {
+  font-family: "Inter";
+  font-style: normal;
+  font-display: swap;
+  font-weight: 100 900;
+  src: url(lib/fonts/inter-latin-ext-wght-normal.woff2) format("woff2-variations");
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+@font-face {
+  font-family: "Inter";
+  font-style: normal;
+  font-display: swap;
+  font-weight: 100 900;
+  src: url(lib/fonts/inter-latin-wght-normal.woff2) format("woff2-variations");
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
 :root {
   color-scheme: dark;
   --bg:          #0c0e14;
@@ -72,9 +92,11 @@
      midnight open — are a neutral grey, told apart by dash and name. */
   --ict-eq:     #9ca3af;
 
-  /* One face throughout, with tabular figures so numbers still line up in
-     columns; true monospace is kept for code. */
-  --sans: -apple-system, BlinkMacSystemFont, "Trebuchet MS", Roboto, Ubuntu, sans-serif;
+  /* One face throughout, Inter, so the terminal reads the same on every
+     machine — the system face was SF on a Mac and Trebuchet on Windows —
+     with tabular figures so numbers still line up in columns; true
+     monospace is kept for code. The chart's axis uses it too (CHART_FONT). */
+  --sans: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
   --mono: var(--sans);
   --code: ui-monospace, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace;
 

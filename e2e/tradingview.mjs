@@ -54,8 +54,11 @@ await js(`${MOD("chart.js")}.then((m) => m.loadSymbol('binance:BTCUSDT', '15m'))
 // Defaults: sessions on, volume off, TV font on the axis, grouped prices.
 const d = await S(`return { kz: S.killzones, vol: S.volumeOn, volData: S.volume.data().length, font: S.chart.options().layout.fontFamily,
   fmt: S.chart.options().localization.priceFormatter(80712.04), kzOn: document.getElementById('btn-killzone').classList.contains('on') };`);
+// Both Inter files must have arrived: the extended range holds ğ, ş and İ.
+// document.fonts.check would say true for a face never declared at all.
+d.inter = await js(`document.fonts.load('12px Inter', 'ağşİ').then(() => [...document.fonts].filter((f) => f.family.replace(/"/g, '') === 'Inter' && f.status === 'loaded').length)`) === 2;
 check("T1 seanslar açık, hacim kapalı", d.kz && d.kzOn && !d.vol && d.volData === 0, JSON.stringify(d));
-check("T2 eksen TV yazı tipi ve 80,712.04 biçimi", /Trebuchet/.test(d.font) && d.fmt === "80,712.04", `${d.fmt} · ${d.font.slice(0, 40)}`);
+check("T2 eksen Inter (yüklü, Türkçe dahil) ve 80,712.04 biçimi", /^"Inter"/.test(d.font) && d.inter && d.fmt === "80,712.04", `${d.fmt} · ${d.font.slice(0, 40)} · yüklü ${d.inter}`);
 
 // No emoji left in the chart chrome.
 const emoji = await js(`(() => { const t = [...document.querySelectorAll('.topbar, .chart-toolbar, .draw-rail, .chart-status')].map((n) => n.textContent).join(' ');

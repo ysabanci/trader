@@ -104,7 +104,12 @@ export const del = (p) => api(p, { method: "DELETE" });
 
 /* ── formatting ──────────────────────────────────────────────────────── */
 
-const nf = (min, max) => new Intl.NumberFormat("tr-TR", { minimumFractionDigits: min, maximumFractionDigits: max });
+// Numbers are written the way the chart writes them, and every trading
+// platform: 78,312.50, 1.23%. The page used to write them the Turkish way
+// (78.312,50) beside a chart that did not, so the same price read two ways.
+// Dates and times stay Turkish: they are words, not figures.
+export const NUM_LOCALE = "en-US";
+const nf = (min, max) => new Intl.NumberFormat(NUM_LOCALE, { minimumFractionDigits: min, maximumFractionDigits: max });
 const n0 = nf(0, 0), n1 = nf(0, 1), n2 = nf(2, 2);
 
 export const ok = (v) => v !== null && v !== undefined && isFinite(v);

@@ -99,6 +99,11 @@ func TestSignInFilesStayPublicWhenVersioned(t *testing.T) {
 			t.Fatalf("%s oturumsuz %d döndü, 200 olmalı", p, w.Code)
 		}
 	}
+	// The typeface style.css loads, on the sign-in pages as well.
+	w := e.do("GET", "/v/abc123/lib/fonts/inter-latin-wght-normal.woff2", reqOpts{})
+	if w.Code != http.StatusOK || w.Header().Get("Content-Type") != "font/woff2" {
+		t.Fatalf("yazı tipi oturumsuz: %d %q", w.Code, w.Header().Get("Content-Type"))
+	}
 	for _, p := range []string{"/v/abc123/app.js", "/v/abc123/index.html"} {
 		if w := e.do("GET", p, reqOpts{}); w.Code != http.StatusUnauthorized {
 			t.Fatalf("%s oturumsuz %d döndü, 401 olmalı", p, w.Code)

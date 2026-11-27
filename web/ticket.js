@@ -175,11 +175,11 @@ const runSize = guard(async () => {
     cell("Birim", money(size.units)),
     cell("Stop", `${size.stopPips.toFixed(1)} pip`),
     cell("Pip değeri", `${money(size.pipValue)} ${cur}`, "", "lot başına"),
-    cell("Risk", `${money(size.riskAmount)} ${cur}`, "neg", `%${size.riskPct.toFixed(2)}`),
+    cell("Risk", `${money(size.riskAmount)} ${cur}`, "neg", `${size.riskPct.toFixed(2)}%`),
     size.rewardRatio
       ? cell("Kâr / R:R", `${money(size.reward)} ${cur}`, "pos", `${size.rewardRatio.toFixed(2)}R`)
       : null,
-    pr ? cell("Limitten", pr.share >= 1 ? "AŞAR" : `%${Math.round(pr.share * 100)}`,
+    pr ? cell("Limitten", pr.share >= 1 ? "AŞAR" : `${Math.round(pr.share * 100)}%`,
       pr.share >= 0.5 ? "neg" : "", `${pr.kind} kalanı ${money(pr.left)}`) : null,
     cell("Nominal", money(size.notional)),
     cell("Teminat", money(size.margin), "", `1:${spec.leverage}`),

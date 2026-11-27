@@ -266,7 +266,7 @@ function syncTicket() {
   if (t.spec && entry > 0 && o.lots > 0 && t.spec.rate > 0) {
     const pos = { side: o.side, entry, lots: o.lots, contract: t.spec.contract, rate: t.spec.rate };
     const bal = state.view?.account?.balance || 0;
-    const share = (v) => (bal > 0 ? ` (%${(Math.abs(v) / bal * 100).toFixed(2)})` : "");
+    const share = (v) => (bal > 0 ? ` (${(Math.abs(v) / bal * 100).toFixed(2)}%)` : "");
     if (o.stop) { const v = pnl(pos, o.stop); parts.push(`<span class="neg">SL'de ${usd(v)}${share(v)}</span>`); }
     if (o.target) { const v = pnl(pos, o.target); parts.push(`<span class="pos">TP'de ${usd(v)}${share(v)}</span>`); }
     if (o.stop && o.target) parts.push(`R ${(Math.abs(o.target - entry) / Math.abs(entry - o.stop)).toFixed(2)}`);
@@ -322,7 +322,7 @@ function renderFigures() {
     <span>Bakiye <b>${money(f.bal)}</b></span>
     <span>Equity <b>${money(f.equity)}</b></span>
     <span>Açık K/Z <b class="${cls(f.float)}">${usd(f.float)}</b></span>
-    <span title="Başlangıç ${money(f.start)} $">Toplam <b class="${cls(f.total)}">${usd(f.total)}</b> <i>%${shareText}</i></span>`;
+    <span title="Başlangıç ${money(f.start)} $">Toplam <b class="${cls(f.total)}">${usd(f.total)}</b> <i>${shareText}%</i></span>`;
 }
 
 function renderDock() {
