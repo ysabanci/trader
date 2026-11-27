@@ -40,14 +40,18 @@ func (s *Server) SetSoleOwner(owner string) {
 // needs to render, the sign-in call itself, and the liveness probe. Nothing
 // here reveals anything about the account or the data.
 var publicPaths = map[string]bool{
-	"/login":             true,
-	"/login.js":          true,
-	"/register":          true,
-	"/forgot":            true,
-	"/reset":             true,
-	"/activate":          true,
-	"/authpages.js":      true,
-	"/style.css":         true,
+	"/login":        true,
+	"/login.js":     true,
+	"/register":     true,
+	"/forgot":       true,
+	"/reset":        true,
+	"/activate":     true,
+	"/authpages.js": true,
+	"/style.css":    true,
+	// The typeface style.css asks for, on the sign-in pages too. Open
+	// licence (SIL OFL), nothing of the account's.
+	"/lib/fonts/inter-latin-wght-normal.woff2":     true,
+	"/lib/fonts/inter-latin-ext-wght-normal.woff2": true,
 	"/api/health":        true,
 	"/api/auth/login":    true,
 	"/api/auth/register": true,

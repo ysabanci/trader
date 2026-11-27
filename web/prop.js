@@ -73,16 +73,16 @@ function renderList() {
       ]),
       el("div", { class: "pc-rules" }, [
         rule("Bakiye", `${money(p.initialBalance)} ${p.currency}`),
-        p.profitTargetPct > 0 ? rule("Hedef", `%${p.profitTargetPct}`) : null,
+        p.profitTargetPct > 0 ? rule("Hedef", `${p.profitTargetPct}%`) : null,
         p.dailyLossPct > 0
-          ? rule("Günlük", `%${p.dailyLossPct} · ${String(p.resetHour).padStart(2, "0")}:00 ${p.resetZone}`)
+          ? rule("Günlük", `${p.dailyLossPct}% · ${String(p.resetHour).padStart(2, "0")}:00 ${p.resetZone}`)
           : null,
         p.maxLossPct > 0
-          ? rule("Toplam", `%${p.maxLossPct} · ${MODE_LABEL[p.maxLossMode] || p.maxLossMode}`)
+          ? rule("Toplam", `${p.maxLossPct}% · ${MODE_LABEL[p.maxLossMode] || p.maxLossMode}`)
           : null,
         p.minTradingDays > 0 ? rule("Asgari gün", num0(p.minTradingDays)) : null,
-        p.minProfitableDays > 0 ? rule("Kârlı gün", `${num0(p.minProfitableDays)} × %${p.profitableDayPct}`) : null,
-        p.bestDaySharePct > 0 ? rule("Tutarlılık", `en iyi gün ≤ %${p.bestDaySharePct}`) : null,
+        p.minProfitableDays > 0 ? rule("Kârlı gün", `${num0(p.minProfitableDays)} × ${p.profitableDayPct}%`) : null,
+        p.bestDaySharePct > 0 ? rule("Tutarlılık", `en iyi gün ≤ ${p.bestDaySharePct}%`) : null,
       ]),
       p.note ? el("p", { class: "pc-note", text: p.note }) : null,
       el("div", { class: "pc-actions" }, [
@@ -253,7 +253,7 @@ function objectiveValue(o) {
     return `${num0(o.value)} / ${num0(o.limit)} gün`;
   }
   if (o.key === "profit_target" || o.key === "consistency") {
-    return `%${fmt(o.value)} / %${fmt(o.limit)}`;
+    return `${fmt(o.value)}% / ${fmt(o.limit)}%`;
   }
   return `${money(o.value)} / ${money(o.limit)}`;
 }

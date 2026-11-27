@@ -166,7 +166,7 @@ export function summary(data, now) {
   // kept it. Not a market structure shift in ICT's sense — no raid is asked.
   const b = top?.breaks?.at(-1);
   if (b) m.turn = { text: `${top.frame} kırılım ${ARROW[b.dir]}`, at: b.at };
-  if (d.zone) m.zone = `${d.zone} %${Math.round((d.position || 0) * 100)}`;
+  if (d.zone) m.zone = `${d.zone} ${Math.round((d.position || 0) * 100)}%`;
   if (data.invalid && m.dir) m.invalid = { price: data.invalid.price, side: m.dir === "up" ? "altında" : "üstünde" };
   for (const r of [data.setup, data.bias]) {
     if (r?.forming && r.forming.end > now) m.closes.push({ frame: r.frame, left: r.forming.end - now });

@@ -93,10 +93,11 @@ function readChartSettings() {
 
 /* ── theme-aware chart options ──────────────────────────────────────── */
 
-// The chart speaks TradingView's typography and number style: a proportional
-// face with tabular figures, and prices grouped the way every platform prints
-// them (80,712.04). A monospace terminal font made the same chart read dated.
-export const CHART_FONT = '-apple-system, BlinkMacSystemFont, "Trebuchet MS", Roboto, Ubuntu, sans-serif';
+// The chart speaks the page's typography and TradingView's number style: a
+// proportional face with tabular figures, and prices grouped the way every
+// platform prints them (80,712.04). It is the page's own face, Inter, so the
+// axis and the frame around it read as one.
+export const CHART_FONT = '"Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif';
 
 const priceFormats = new Map(); // digits -> Intl.NumberFormat
 export function chartPrice(v, digits = state.digits) {
@@ -280,6 +281,12 @@ function seriesColors() {
 export function initChart() {
   const host = $("#chart-host");
   state.chart = LWC.createChart(host, chartOptions());
+  // A canvas does not wait for a web font: what is drawn before Inter has
+  // arrived is drawn in the fallback, so the chart draws again once it has.
+  document.fonts?.load('12px "Inter"').then(() => {
+    state.chart?.applyOptions({ layout: { fontFamily: CHART_FONT } });
+    state.layer?.redraw();
+  }).catch(() => { /* the fallback face stays */ });
 
   buildMainSeries();
 

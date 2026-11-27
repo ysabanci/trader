@@ -37,7 +37,7 @@ try {
   const saved = (await api("/api/journal")).body.find((t) => t.symbol === "XAUUSD" && t.book === "backtest");
   check("K2 satır backtest defterine kaydedildi", saved && saved.ruleVersion === "v1" && saved.sample === "Geliştirme" && saved.mfeR === 2.6, JSON.stringify(saved || {}).slice(0, 200));
   const g = { gross: await cell("XAUUSD", "gross"), cost: await cell("XAUUSD", "cost"), net: await cell("XAUUSD", "net"), result: await cell("XAUUSD", "result"), check: await cell("XAUUSD", "check"), trial: await cell("XAUUSD", "trial") };
-  check("K3 brüt 2,00, maliyet 0,064, net 1,94, Win, kontrol boş", g.gross === "2,00" && g.cost === "0,064" && g.net === "1,94" && g.result === "Win" && g.check === "" && g.trial === "1", JSON.stringify(g));
+  check("K3 brüt 2.00, maliyet 0.064, net 1.94, Win, kontrol boş", g.gross === "2.00" && g.cost === "0.064" && g.net === "1.94" && g.result === "Win" && g.check === "" && g.trial === "1", JSON.stringify(g));
 
   // A row with no prices: the result typed in as R.
   await js(`document.getElementById('bk-new').click()`); await sleep(400);
@@ -45,7 +45,7 @@ try {
   await fill("", "manualR", "-1"); await sleep(600);
   await fill("EURUSD", "mfeR", "0.3"); await sleep(600);
   const p = { net: await cell("EURUSD", "net"), result: await cell("EURUSD", "result"), cum: await cell("EURUSD", "cum") };
-  check("K4 fiyatsız satır: net −1,05, Loss, kümülatif 0,89", p.net === "-1,05" && p.result === "Loss" && p.cum === "0,89", JSON.stringify(p));
+  check("K4 fiyatsız satır: net −1.05, Loss, kümülatif 0.89", p.net === "-1.05" && p.result === "Loss" && p.cum === "0.89", JSON.stringify(p));
   await shot("backtest_sheet");
 
   // The journal stays the journal.

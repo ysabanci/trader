@@ -8,6 +8,14 @@ running build is identified by its commit (`/api/health` → `build`).
 
 ## Unreleased
 
+- Inter throughout, the chart's axis included, served with the app (SIL
+  OFL); the terminal reads the same on every machine.
+- Candles on the white chart in TradingView's 2026 pair (#089981 /
+  #f23645), the same green and red as the rest of the page.
+- Numbers in one style everywhere, the chart's: 78,312.50 and 1.23%. The
+  Journal, the demo account and the prop rules used to write 78.312,50 and
+  %1,23. Dates stay Turkish.
+
 - Side panel at the chart's right with an icon rail, as on Selcoin and
   TradingView: the watchlist, the demo account, the alerts and the economic
   calendar each open as a pane beside the chart, one at a time; the same

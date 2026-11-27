@@ -3,6 +3,26 @@
    the platform a trader here reads every day — so the chart looks like the
    one they already know rather than like a terminal. */
 
+/* Inter (SIL OFL, lib/fonts/OFL.txt), @fontsource-variable/inter 5.3.0:
+   one variable file per range, so the weights cost nothing more. The
+   extended range — ğ, ş, İ among it — loads only on a page that uses it. */
+@font-face {
+  font-family: "Inter";
+  font-style: normal;
+  font-display: swap;
+  font-weight: 100 900;
+  src: url(lib/fonts/inter-latin-ext-wght-normal.woff2) format("woff2-variations");
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+@font-face {
+  font-family: "Inter";
+  font-style: normal;
+  font-display: swap;
+  font-weight: 100 900;
+  src: url(lib/fonts/inter-latin-wght-normal.woff2) format("woff2-variations");
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
 :root {
   color-scheme: dark;
   --bg:          #0c0e14;
@@ -72,9 +92,11 @@
      midnight open — are a neutral grey, told apart by dash and name. */
   --ict-eq:     #9ca3af;
 
-  /* One face throughout, with tabular figures so numbers still line up in
-     columns; true monospace is kept for code. */
-  --sans: -apple-system, BlinkMacSystemFont, "Trebuchet MS", Roboto, Ubuntu, sans-serif;
+  /* One face throughout, Inter, so the terminal reads the same on every
+     machine — the system face was SF on a Mac and Trebuchet on Windows —
+     with tabular figures so numbers still line up in columns; true
+     monospace is kept for code. The chart's axis uses it too (CHART_FONT). */
+  --sans: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
   --mono: var(--sans);
   --code: ui-monospace, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace;
 
@@ -110,11 +132,12 @@
   --chart-crosshair: #9598a1;
   --chart-label:     #131722;
 
-  /* The trader's TradingView on white, measured off a screenshot of it:
-     softer bodies, black outlines and wicks, and a black last price — its
-     dotted line, its label and the bar countdown under it. */
-  --candle-up:        #55a183;
-  --candle-down:      #fb5459;
+  /* TradingView's 2026 pair on white, with black outlines and wicks and a
+     black last price — its dotted line, its label and the bar countdown
+     under it. The outline is what separates the bodies from the white: the
+     green alone reaches 3.57:1 on it, the black edge 5.4–5.9:1. */
+  --candle-up:        #089981;
+  --candle-down:      #f23645;
   --candle-edge-up:   #000000;
   --candle-edge-down: #000000;
   --last-price:       #000000;
@@ -223,7 +246,7 @@ body.chart-focus .topbar, body.chart-focus .chart-status { display: none; }
 .topbar-right { margin-left: auto; display: flex; align-items: center; gap: 12px; }
 .conn { display: flex; align-items: center; gap: 6px; color: var(--text-muted); font-size: 12px; }
 .conn .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--text-muted); flex: none; }
-.conn.live .dot { background: var(--up); box-shadow: 0 0 0 3px #26a69a26; }
+.conn.live .dot { background: var(--up); box-shadow: 0 0 0 3px #08998126; }
 .conn.down .dot { background: var(--down); }
 .clock { font-family: var(--mono); font-size: 12px; color: var(--text-muted); font-variant-numeric: tabular-nums; }
 
@@ -236,11 +259,11 @@ body.chart-focus .topbar, body.chart-focus .chart-status { display: none; }
 .guard-pill .gp-icon { color: var(--text-muted); }
 .guard-pill .gp-label { color: var(--text-muted); }
 .guard-pill .gp-val { font-family: var(--mono); font-variant-numeric: tabular-nums; color: var(--text); }
-.guard-pill.ok { border-color: #26a69a66; }
+.guard-pill.ok { border-color: #08998166; }
 .guard-pill.ok .gp-icon { color: var(--up); } .guard-pill.warn .gp-icon { color: var(--warn); } .guard-pill.danger .gp-icon, .guard-pill.breach .gp-icon { color: var(--down); }
 .guard-pill.warn { border-color: var(--warn); }
 .guard-pill.warn .gp-val { color: var(--warn); }
-.guard-pill.danger, .guard-pill.breach { border-color: var(--down); background: #ef53501f; }
+.guard-pill.danger, .guard-pill.breach { border-color: var(--down); background: #f236451f; }
 .guard-pill.danger .gp-val, .guard-pill.breach .gp-val { color: var(--down); font-weight: 600; }
 .guard-pill.breach { animation: calPulse 1.4s ease-in-out infinite; }
 @media (prefers-reduced-motion: reduce) { .guard-pill.breach { animation: none; } }
@@ -298,9 +321,9 @@ body.chart-focus .topbar, body.chart-focus .chart-status { display: none; }
 .cal-pill.idle { color: var(--text-muted); }
 .cal-pill.soon { border-color: var(--warn); color: var(--warn); }
 .cal-pill.soon .cp-time { color: var(--warn); }
-.cal-pill.block { border-color: var(--down); color: var(--down); background: #ef53501f; animation: calPulse 1.4s ease-in-out infinite; }
+.cal-pill.block { border-color: var(--down); color: var(--down); background: #f236451f; animation: calPulse 1.4s ease-in-out infinite; }
 .cal-pill.block .cp-time { color: var(--down); font-weight: 600; }
-@keyframes calPulse { 50% { box-shadow: 0 0 0 4px #ef535026; } }
+@keyframes calPulse { 50% { box-shadow: 0 0 0 4px #f2364526; } }
 @media (prefers-reduced-motion: reduce) { .cal-pill.block { animation: none; } }
 @media (max-width: 1100px) { .cal-pill { max-width: 190px; } }
 @media (max-width: 760px) { .cal-pill .cp-label { display: none; } }
@@ -562,8 +585,8 @@ input::placeholder, textarea::placeholder { color: var(--text-muted); }
 .watch-row .spark { grid-column: 1 / -1; height: 0; }
 .watch-row.flash-up { animation: flashUp .45s ease-out; }
 .watch-row.flash-down { animation: flashDown .45s ease-out; }
-@keyframes flashUp   { from { background: #26a69a3d; } to { background: transparent; } }
-@keyframes flashDown { from { background: #ef53503d; } to { background: transparent; } }
+@keyframes flashUp   { from { background: #0899813d; } to { background: transparent; } }
+@keyframes flashDown { from { background: #f236453d; } to { background: transparent; } }
 @media (prefers-reduced-motion: reduce) {
   .watch-row.flash-up, .watch-row.flash-down { animation: none; }
 }

@@ -54,10 +54,11 @@ func newAuthEnv(t *testing.T) *authEnv {
 	}
 	t.Cleanup(func() { st.Close() })
 	var web fs.FS = fstest.MapFS{
-		"index.html":    &fstest.MapFile{Data: []byte("<h1>panel</h1>")},
-		"login.html":    &fstest.MapFile{Data: []byte("<h1>giriş</h1>")},
-		"login.js":      &fstest.MapFile{Data: []byte("// login")},
-		"style.css":     &fstest.MapFile{Data: []byte("body{}")},
+		"index.html": &fstest.MapFile{Data: []byte("<h1>panel</h1>")},
+		"login.html": &fstest.MapFile{Data: []byte("<h1>giriş</h1>")},
+		"login.js":   &fstest.MapFile{Data: []byte("// login")},
+		"style.css":  &fstest.MapFile{Data: []byte("body{}")},
+		"lib/fonts/inter-latin-wght-normal.woff2": &fstest.MapFile{Data: []byte("wOF2")},
 		"app.js":        &fstest.MapFile{Data: []byte("// app")},
 		"register.html": &fstest.MapFile{Data: []byte("<h1>kayıt</h1>")},
 		"forgot.html":   &fstest.MapFile{Data: []byte("<h1>unuttum</h1>")},
