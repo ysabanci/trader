@@ -497,7 +497,7 @@ export function paintCalendar(ctx, env, view) {
   const bottom = env.h - (ts.height ? ts.height() : 26);
   const w = windowMs() / 1000;
   const x = (sec) => logicalToX(ts, view.logicalFromTime(sec) - 0.5);
-  const red = env.down || "#ef5350";
+  const red = env.down || "#f23645";
   const flags = flagsDrawn(ctx);
 
   let end = -Infinity;
