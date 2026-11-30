@@ -3,7 +3,7 @@
 // The Journal page's grey columns against the trader's workbook: its sample
 // row (XAUUSD short, risk 10 $, K/Z 9.4 $ → 0.94R, Win) and a short series
 // for the running figures.
-import { rows, perf, account, breakdown, trParts, fromTR, planRR, resultR, overnightOf } from "../bookmath.js";
+import { rows, perf, account, breakdown, trParts, fromTR, planRR, resultR, overnightOf, dayTotals, monthGrid, monthTotals } from "../bookmath.js";
 
 let failed = 0;
 const check = (name, ok, detail = "") => {
@@ -63,6 +63,29 @@ check("risk hedefini aşan", a.overRisk === 1, String(a.overRisk));
 
 const by = breakdown(rs, (x) => x.day);
 check("gün bazında", by.length === 3 && by.find((g) => g.name === "Sal")?.n === 2, JSON.stringify(by));
+
+// The calendar: November 2026 starts on a Sunday, so its first week runs
+// from Monday 26 October; two trades on the 3rd, one on the 4th.
+{
+  const t = (id, date, time, pnl, risk, extra = {}) => ({ id, symbol: "BTCUSDT", side: "long", entryTime: fromTR(date, time), entryPrice: 100, stopPrice: 99, pnl, riskUsd: risk, ...extra });
+  const rs = rows([
+    t(1, "2026-11-03", "10:00", 20, 10), t(2, "2026-11-03", "15:00", -10, 10, { rulesOk: "Hayır" }),
+    t(3, "2026-11-04", "11:00", 30, 10, { lesson: "sabırlı" }), t(4, "2026-10-30", "11:00", 5, 10),
+  ], settings);
+  const days = dayTotals(rs);
+  const d3 = days.get("2026-11-03");
+  check("gün toplamı: K/Z, R, işlem, kazanç/kayıp, kural", d3.pnl === 10 && near(d3.r, 1) && d3.n === 2 && d3.wins === 1 && d3.losses === 1 && d3.broke && !d3.noted, JSON.stringify(d3));
+  check("gün sonu bakiye (30 Ekim'in +5'i dahil)", d3.balance === 10015, String(d3.balance));
+  check("ders yazılan gün işaretli", days.get("2026-11-04").noted);
+  const weeks = monthGrid("2026-11", days);
+  check("Kasım 2026: 6 hafta, ilk hücre 26 Ekim Pzt", weeks.length === 6 && weeks[0].cells[0].date === "2026-10-26" && !weeks[0].cells[0].inMonth, JSON.stringify(weeks[0].cells[0]));
+  check("1 Kasım Pazar, ilk haftanın son günü", weeks[0].cells[6].date === "2026-11-01" && weeks[0].cells[6].weekend && weeks[0].cells[6].inMonth);
+  check("ayın dışındaki gün haftaya sayılmaz", weeks[0].pnl === null && weeks[0].n === 0, JSON.stringify(weeks[0]));
+  check("hafta toplamı", weeks[1].pnl === 40 && near(weeks[1].r, 4) && weeks[1].n === 3, JSON.stringify({ pnl: weeks[1].pnl, r: weeks[1].r, n: weeks[1].n }));
+  check("Şubat 2027 dört haftaya sığar (Pzt başlar)", monthGrid("2027-02", new Map()).length === 4);
+  const m = monthTotals("2026-11", days);
+  check("ay toplamı: K/Z, işlem, en iyi/kötü gün, win rate", m.pnl === 40 && m.n === 3 && m.best.date === "2026-11-04" && m.worst.date === "2026-11-03" && near(m.winRate, 2 / 3) && m.tradingDays === 2, JSON.stringify({ ...m, best: m.best?.date, worst: m.worst?.date }));
+}
 
 console.log(failed ? `${failed} hata` : "hepsi geçti");
 if (failed) Deno.exit(1);

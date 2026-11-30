@@ -8,6 +8,16 @@ running build is identified by its commit (`/api/health` → `build`).
 
 ## Unreleased
 
+- The Journal opens on a month: each day what it made in dollars (or R)
+  with its trade count, flags for a broken rule, a note and an open trade,
+  a red frame on a day past the daily loss limit, the week's total and a
+  strip for the month. A day opens its own page, fitted to the screen:
+  the day's figures and its trades as cards with every field of the sheet.
+  The sheet stays as the list.
+- Export to Excel: the Journal, Backtest and Ayarlar sheets in the
+  Trade_Journal layout, dates as real Excel dates; the file reads back in
+  through the import without doubling a trade.
+
 - Inter throughout, the chart's axis included, served with the app (SIL
   OFL); the terminal reads the same on every machine.
 - Candles on the white chart in TradingView's 2026 pair (#089981 /

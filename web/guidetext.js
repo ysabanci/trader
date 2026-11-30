@@ -468,7 +468,16 @@ export const SECTIONS = [
     title: "Journal",
     lead: "Trade journal Excel'inin sayfa hâli: işlemler tablo olarak, mavi başlıklı sütunları sen doldurursun, gri başlıklılar kendiliğinden hesaplanır. Günlük sekmesiyle aynı kayıtları gösterir; demo hesapta açtığın işlemler fiyatları ve K/Z'siyle kendiliğinden düşer.",
     blocks: [
-      { h: "Journal sayfası" },
+      { h: "Takvim" },
+      {
+        items: [
+          { ui: "Takvim · Liste", t: "Görünüm", d: "Journal bir ay takvimiyle açılır; **Liste** eski tabloyu (Excel'in Journal sayfası) gösterir. Seçim hatırlanır." },
+          { t: "Gün hücresi", d: "Günün K/Z'si (K/Z girilmemişse R), R'si ve işlem sayısı. Yeşil kazanç, kırmızı kayıp; renk koyuluğu ayın en büyük gününe göre. **!** bir kural bozuldu, **✎** not ya da ders var, **●** açık işlem. Günlük kayıp limitini aşan gün kırmızı çerçevelidir, bugün mavi." },
+          { t: "Hafta ve ay", d: "Satırın sonundaki **Hafta** o haftanın toplamıdır. Üstteki şeritte ayın K/Z'si, toplam R, kazanma oranı, en iyi ve en kötü gün. ‹ › ile ay değişir, **Bugün** bu aya döner." },
+          { t: "Günün sayfası", d: "Bir güne tıklayınca açılır ve ekrana sığar: günün K/Z'si, R'si, işlemleri, günlük limitin ne kadarının kullanıldığı ve gün sonu bakiyesi; altında o günün işlemleri kart kart, tablodaki bütün alanlarla. Kartta değiştirdiğin her alan kaydedilir, özet hemen güncellenir. **+ İşlem** o güne işlem ekler; ‹ › önceki/sonraki gün, **← Takvim** geri döner." },
+        ],
+      },
+      { h: "Journal sayfası (Liste)" },
       {
         items: [
           { ui: "+ İşlem", t: "Yeni satır", d: "Bugünün tarihi ve saatiyle (Türkiye saati) bir satır açar. Parite, yön ve giriş fiyatı girilince kaydedilir; sonra her hücre değişince kendiliğinden kaydolur." },
@@ -496,6 +505,7 @@ export const SECTIONS = [
       { h: "Excel'den al" },
       {
         items: [
+          { ui: "Excel'e aktar", t: "Dışa aktarma", d: "Journal, Backtest ve Ayarlar'ı Trade_Journal düzeninde bir Excel dosyası olarak indirir (**Trade_Journal_tarih.xlsx**). Tarih ve saat gerçek Excel tarihidir; Sonuç R ve Sonuç değer olarak yazılır. Dosya **Excel'den al** ile geri okunabilir: hiçbir işlem ikinci kez eklenmez." },
           { ui: "Excel'den al", t: "İçe aktarma", d: "Trade_Journal Excel dosyasını (.xlsx, en fazla 10 MB) seçersin; önce ne bulduğunu gösterir: **Journal** ve **Backtest** sayfalarında kaç yeni işlem var, kaçı zaten kayıtlı, hangi satır neden okunamadı. **İçe aktar** deyince yeni işlemlerin hepsi birlikte kaydedilir." },
           { t: "Sütunlar", d: "Başlık adına göre bulunur, sırası önemli değil. Gri (hesaplanan) sütunlar okunmaz, terminal yeniden hesaplar. Tarih ve saat Türkiye saatidir; dosyada çıkış saati olmadığından çıkış giriş saatine yazılır. Şablonun **ÖRNEK SATIR** notlu satırı atlanır." },
           { t: "Tekrar aktarmak", d: "Aynı dosyayı büyüdükçe yeniden seçebilirsin: zaten kayıtlı işlemler (aynı defter, parite, yön, dakika ve fiyatlar) ikinci kez eklenmez." },

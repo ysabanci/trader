@@ -1,10 +1,12 @@
 // The Journal page: the trader's workbook (Trade_Journal_v2.xlsx) as a page.
-// Its Journal sheet is a table over the journal's trades — blue columns typed
-// in, grey ones computed (bookmath.js) — with its İstatistik and Ayarlar
-// sheets beside it. Demo trades arrive on their own, prices and K/Z filled.
+// Its Journal opens on a month of days, each with what it made; a day opens
+// that day's page, its trades as cards to fill in. The workbook's sheet — blue
+// columns typed in, grey ones computed (bookmath.js) — is still there as the
+// list, with the İstatistik and Ayarlar sheets beside it. Demo trades arrive
+// on their own, prices and K/Z filled.
 
 import { $, $$, el, api, post, del, toast, guard, onLive, money, ticker, NUM_LOCALE } from "./core.js";
-import { rows, perf, account, breakdown, fromTR, trParts, DAYS } from "./bookmath.js";
+import { rows, perf, account, breakdown, fromTR, trParts, DAYS, dayTotals, monthGrid, monthTotals } from "./bookmath.js";
 import { btRows, btGroup, btTargets, btChallenges, btCosts } from "./btmath.js";
 
 const state = {
@@ -15,9 +17,13 @@ const state = {
   demoStart: null,   // the demo account's own start, for the Demo filter
   drafts: [],        // new rows not yet complete enough to save
   rows: [],
+  view: "calendar",  // the Journal page: "calendar", "day" or "list"
+  month: "",         // the calendar's month, YYYY-MM
+  day: "",           // the day page's date, YYYY-MM-DD
 };
 
 const PAGE_KEY = "book.page";
+const VIEW_KEY = "book.view";
 
 /* ── columns ────────────────────────────────────────────────────────── */
 
@@ -120,6 +126,19 @@ export const loadBook = guard(async () => {
 function wire() {
   state.wired = true;
   try { state.tab = localStorage.getItem(PAGE_KEY) || "journal"; } catch { /* private window */ }
+  try { state.view = localStorage.getItem(VIEW_KEY) === "list" ? "list" : "calendar"; } catch { /* idem */ }
+  for (const b of $$("#bk-mode button")) b.addEventListener("click", () => {
+    state.view = b.dataset.mode;
+    try { localStorage.setItem(VIEW_KEY, state.view); } catch { /* private window */ }
+    render();
+  });
+  // The server writes the workbook and names it; the browser saves it.
+  $("#bk-export").addEventListener("click", () => {
+    const a = el("a", { href: "/api/book/export" });
+    document.body.append(a);
+    a.click();
+    a.remove();
+  });
   for (const b of $$(".bk-tab")) b.addEventListener("click", () => {
     state.tab = b.dataset.page;
     try { localStorage.setItem(PAGE_KEY, state.tab); } catch { /* private window */ }
@@ -185,10 +204,16 @@ function render() {
   for (const b of $$(".bk-tab")) b.classList.toggle("on", b.dataset.page === state.tab);
   $("#bk-new").hidden = state.tab !== "journal" && state.tab !== "backtest";
   $("#bk-import").hidden = state.tab === "stats" || state.tab === "analysis";
+  $("#bk-export").hidden = state.tab === "stats" || state.tab === "analysis";
+  $("#bk-mode").hidden = state.tab !== "journal";
+  for (const b of $$("#bk-mode button")) b.classList.toggle("on", b.dataset.mode === (state.view === "list" ? "list" : "calendar"));
   $("#bk-filter").hidden = isBT() || state.tab === "settings";
   state.rows = computeRows();
   const body = $("#bk-body");
-  if (state.tab === "journal" || state.tab === "backtest") renderSheet(body);
+  body.classList.toggle("bk-fill", state.tab === "journal" && state.view !== "list");
+  if (state.tab === "journal" && state.view === "day" && state.day) renderDay(body);
+  else if (state.tab === "journal" && state.view !== "list") renderCalendar(body);
+  else if (state.tab === "journal" || state.tab === "backtest") renderSheet(body);
   else if (state.tab === "stats") renderStats(body);
   else if (state.tab === "analysis") renderAnalysis(body);
   else renderSettings(body);
@@ -410,6 +435,7 @@ async function edit(x, c, raw, draft) {
 // whatever has focus, alone.
 function refreshAuto() {
   state.rows = computeRows();
+  if (state.tab === "journal" && state.view === "day") return refreshDay();
   const tb = $("#bk-body tbody");
   if (!tb) return;
   const byId = new Map(state.rows.map((x) => [String(x.t.id), x]));
@@ -440,8 +466,14 @@ function refreshAuto() {
 function addDraft() {
   const now = new Date(Date.now() + 3 * 3600 * 1000);
   const pad = (n) => String(n).padStart(2, "0");
-  const date = `${now.getUTCFullYear()}-${pad(now.getUTCMonth() + 1)}-${pad(now.getUTCDate())}`;
+  let date = `${now.getUTCFullYear()}-${pad(now.getUTCMonth() + 1)}-${pad(now.getUTCDate())}`;
   const time = `${pad(now.getUTCHours())}:${pad(now.getUTCMinutes())}`;
+  // On the calendar a new trade goes on a day's page: the one open, or today.
+  if (state.tab === "journal" && state.view !== "list") {
+    if (state.view === "day" && state.day) date = state.day;
+    state.view = "day";
+    state.day = date;
+  }
   state.drafts.push({
     date, time, entryTime: fromTR(date, time), symbol: "", side: "", entryPrice: 0, stopPrice: 0, targetPrice: 0,
     exitPrice: 0, outcome: "open", lots: 0, pnl: null, riskUsd: null,
@@ -451,8 +483,8 @@ function addDraft() {
   });
   render();
   toast(state.tab === "backtest" ? "Parite, yön ve giriş fiyatı (ya da manuel R) girilince kaydedilir" : "Parite, yön ve giriş fiyatı girilince kaydedilir");
-  const last = $$("#bk-body tr.bk-draft").pop();
-  last?.querySelector('td[data-k="symbol"] input')?.focus();
+  const last = $$("#bk-body tr.bk-draft, #bk-body .dj-card.bk-draft").pop();
+  last?.querySelector('[data-k="symbol"] input')?.focus();
 }
 
 async function removeRow(x, draft) {
@@ -466,6 +498,206 @@ async function removeRow(x, draft) {
   await del(`/api/journal/${x.t.id}`);
   state.trades = state.trades.filter((t) => t.id !== x.t.id);
   render();
+}
+
+/* ── the calendar ───────────────────────────────────────────────────── */
+
+// The Journal opens on a month: each day what it made, in dollars where
+// the trades carry a K/Z and in R otherwise, with its trade count, and the
+// week's total at the end of the row. A day opens its own page.
+
+const pad2 = (n) => String(n).padStart(2, "0");
+const todayTR = () => trParts(new Date().toISOString()).date;
+const usdText = (v) => (v === null || v === undefined ? "—" : `${v > 0 ? "+" : v < 0 ? "−" : ""}${fmtN(Math.abs(v))} $`);
+const rText = (v) => `${v > 0 ? "+" : v < 0 ? "−" : ""}${Math.abs(v).toFixed(2)}R`;
+const utcDay = (date) => Date.UTC(...date.split("-").map((n, i) => Number(n) - (i === 1 ? 1 : 0)));
+const monthTitle = (month) => new Intl.DateTimeFormat("tr-TR", { month: "long", year: "numeric", timeZone: "UTC" }).format(utcDay(`${month}-01`));
+const dayTitle = (date) => new Intl.DateTimeFormat("tr-TR", { weekday: "long", day: "numeric", month: "long", year: "numeric", timeZone: "UTC" }).format(utcDay(date));
+const dayShort = (date) => new Intl.DateTimeFormat("tr-TR", { day: "numeric", month: "short", weekday: "short", timeZone: "UTC" }).format(utcDay(date));
+function shiftMonth(month, k) {
+  const [y, m] = month.split("-").map(Number);
+  const d = new Date(Date.UTC(y, m - 1 + k, 1));
+  return `${d.getUTCFullYear()}-${pad2(d.getUTCMonth() + 1)}`;
+}
+function shiftDay(date, k) {
+  const d = new Date(utcDay(date) + k * 86400e3);
+  return `${d.getUTCFullYear()}-${pad2(d.getUTCMonth() + 1)}-${pad2(d.getUTCDate())}`;
+}
+
+function kpi(label, value, cls = "", sub = "") {
+  return el("div", { class: "bk-kpi" }, [el("span", { text: label }), el("b", { class: cls, text: value }), sub ? el("small", { text: sub }) : null]);
+}
+
+function openDay(date) {
+  state.day = date;
+  state.view = "day";
+  render();
+}
+
+function renderCalendar(body) {
+  body.innerHTML = "";
+  const today = todayTR();
+  if (!state.month) state.month = today.slice(0, 7);
+  const days = dayTotals(state.rows);
+  const weeks = monthGrid(state.month, days);
+  const m = monthTotals(state.month, days);
+  const limit = startFor() * state.settings.dailyLimit;
+  // The month's biggest day, won or lost, is drawn strongest.
+  const sizes = [...days.values()].filter((d) => d.date.startsWith(state.month) && d.pnl !== null).map((d) => Math.abs(d.pnl));
+  const scale = Math.max(1, ...sizes);
+  const go = (month) => () => { state.month = month; render(); };
+
+  const head = el("div", { class: "cal-head" }, [
+    el("button", { type: "button", class: "ghost small cal-nav", "aria-label": "Önceki ay", title: "Önceki ay", text: "‹", onclick: go(shiftMonth(state.month, -1)) }),
+    el("h2", { class: "cal-title", text: monthTitle(state.month) }),
+    el("button", { type: "button", class: "ghost small cal-nav", "aria-label": "Sonraki ay", title: "Sonraki ay", text: "›", onclick: go(shiftMonth(state.month, 1)) }),
+    el("button", { type: "button", class: "ghost small", text: "Bugün", onclick: go(today.slice(0, 7)) }),
+  ]);
+  const kpis = el("div", { class: "bk-kpis" }, [
+    kpi("Ay K/Z", usdText(m.pnl), sign(m.pnl)),
+    kpi("Toplam R", m.n ? rText(m.r) : "—", sign(m.r)),
+    kpi("Kazanma oranı", m.winRate === null ? "—" : `${(m.winRate * 100).toFixed(0)}%`, "",
+      `${m.n} işlem · ${m.wins}K / ${m.losses}Z${m.be ? ` / ${m.be}BE` : ""}`),
+    kpi("En iyi gün", m.best ? usdText(m.best.pnl) : "—", m.best ? sign(m.best.pnl) : "", m.best ? dayShort(m.best.date) : ""),
+    kpi("En kötü gün", m.worst ? usdText(m.worst.pnl) : "—", m.worst ? sign(m.worst.pnl) : "", m.worst ? dayShort(m.worst.date) : ""),
+  ]);
+
+  const grid = el("div", { class: "cal-grid", role: "grid", "aria-label": monthTitle(state.month), style: `--weeks: ${weeks.length}` });
+  for (const name of [...DAYS, "Hafta"]) grid.append(el("div", { class: "cal-dow", role: "columnheader", text: name }));
+  for (const w of weeks) {
+    for (const c of w.cells) {
+      const d = c.day;
+      const main = d ? (d.pnl !== null ? d.pnl : d.r) : null;
+      const cls = ["cal-d", c.inMonth ? "" : "out", c.weekend ? "we" : "", c.date === today ? "today" : "", d ? "has " + sign(main) : "",
+        d && d.pnl !== null && limit > 0 && d.pnl <= -limit ? "breach" : ""].filter(Boolean).join(" ");
+      const strength = d ? (d.pnl !== null ? 0.10 + 0.32 * Math.min(1, Math.abs(d.pnl) / scale) : 0.12) : 0;
+      const flags = d ? [d.broke ? el("i", { class: "cd-broke", text: "!", title: "Bir kural bozuldu" }) : null,
+        d.noted ? el("i", { class: "cd-note", text: "✎", title: "Not ya da ders var" }) : null,
+        d.open ? el("i", { class: "cd-open", text: "●", title: `${d.open} açık işlem` }) : null] : [];
+      grid.append(el("button", {
+        type: "button", class: cls, "data-date": c.date, role: "gridcell", style: `--a: ${strength.toFixed(2)}`,
+        title: d ? `${dayShort(c.date)} · ${d.n} işlem${d.pnl !== null ? ` · ${usdText(d.pnl)}` : ""}${d.scored ? ` · ${rText(d.r)}` : ""}` : dayShort(c.date),
+        onclick: () => openDay(c.date),
+      }, [
+        el("span", { class: "cd-top" }, [el("span", { class: "cd-n", text: String(c.dom) }), el("span", { class: "cd-flags" }, flags)]),
+        d ? el("b", { class: "cd-pnl", text: d.pnl !== null ? usdText(d.pnl) : rText(d.r) }) : null,
+        d ? el("span", { class: "cd-sub", text: `${d.pnl !== null && d.scored ? rText(d.r) + " · " : ""}${d.n} işlem` }) : null,
+      ]));
+    }
+    grid.append(el("div", { class: "cal-w" + (w.n ? " has " + sign(w.pnl !== null ? w.pnl : w.r) : ""), role: "gridcell" }, w.n ? [
+      el("b", { text: w.pnl !== null ? usdText(w.pnl) : rText(w.r) }),
+      el("span", { text: `${w.pnl !== null ? rText(w.r) + " · " : ""}${w.n} işlem` }),
+    ] : [el("span", { class: "muted", text: "—" })]));
+  }
+  body.append(el("div", { class: "cal" }, [head, kpis, grid,
+    el("p", { class: "bk-legend", text: "Bir güne tıkla: o günün sayfası açılır. Renk koyuluğu günün büyüklüğü · ! kural bozuldu · ✎ not var · ● açık işlem · kırmızı çerçeve günlük limit aşıldı." })]));
+}
+
+/* ── a day's page ───────────────────────────────────────────────────── */
+
+// One day on one screen: what it made, how much of the daily limit it used,
+// the balance it closed on, and its trades as cards with every field of the
+// sheet — the same inputs, saved the same way.
+
+const DAY_FIELDS = ["date", "time", "symbol", "side", "account", "session", "setup", "bias", "lots", "riskUsd",
+  "entryPrice", "stopPrice", "targetPrice", "exitPrice", "pnl", "overnight", "rulesOk", "emotion"];
+const NOTE_FIELDS = ["lesson", "note", "shot"];
+const COL = Object.fromEntries(COLS.map((c) => [c.k, c]));
+
+const dayRows = () => state.rows.filter((x) => x.date === state.day);
+
+function renderDay(body) {
+  body.innerHTML = "";
+  const rs = dayRows();
+  const drafts = state.drafts.filter((d) => d.date === state.day);
+  const step = (k) => () => { state.day = shiftDay(state.day, k); render(); };
+  const head = el("div", { class: "dj-head" }, [
+    el("button", { type: "button", class: "ghost small", text: "← Takvim", onclick: () => { state.view = "calendar"; state.month = state.day.slice(0, 7); render(); } }),
+    el("button", { type: "button", class: "ghost small cal-nav", "aria-label": "Önceki gün", title: "Önceki gün", text: "‹", onclick: step(-1) }),
+    el("h2", { class: "cal-title", text: dayTitle(state.day) }),
+    el("button", { type: "button", class: "ghost small cal-nav", "aria-label": "Sonraki gün", title: "Sonraki gün", text: "›", onclick: step(1) }),
+  ]);
+  const kpis = el("div", { class: "bk-kpis", id: "dj-kpis" });
+  fillDayKpis(kpis, rs);
+  const list = el("div", { class: "dj-list" });
+  for (const x of rs) list.append(cardNode(x));
+  for (const d of drafts) list.append(cardNode(draftRow(d), d));
+  if (!rs.length && !drafts.length) list.append(el("p", { class: "bk-empty", text: "Bu gün işlem yok. “+ İşlem” ile ekle." }));
+  for (const name of ["symbol", "setup"]) {
+    const dl = el("datalist", { id: `bk-dl-${name}` });
+    for (const v of state.settings.lists[name] || []) dl.append(el("option", { value: v }));
+    body.append(dl);
+  }
+  body.append(el("div", { class: "dj" }, [head, kpis, list]));
+}
+
+function fillDayKpis(box, rs) {
+  const d = dayTotals(rs).get(state.day) || null;
+  const limit = startFor() * state.settings.dailyLimit;
+  const used = d && d.pnl !== null && d.pnl < 0 && limit > 0 ? -d.pnl / limit : null;
+  box.replaceChildren(
+    kpi("Günün K/Z", d ? usdText(d.pnl) : "—", d ? sign(d.pnl) : ""),
+    kpi("Toplam R", d && d.scored ? rText(d.r) : "—", d ? sign(d.r) : ""),
+    kpi("İşlemler", d ? String(d.n) : "0", "", d ? `${d.wins}K / ${d.losses}Z${d.be ? ` / ${d.be}BE` : ""}${d.open ? ` · ${d.open} açık` : ""}` : ""),
+    kpi("Günlük limit", used === null ? "—" : `${(used * 100).toFixed(0)}%`, used === null ? "" : used >= 1 ? "neg" : used >= 0.5 ? "warn" : "",
+      `kayıp limiti ${fmtN(limit)} $`),
+    kpi("Gün sonu bakiye", d && d.balance !== null ? fmtN(d.balance) : "—"),
+  );
+}
+
+// topParts is a card's head: the trade in a line and its result, computed.
+function topParts(x, draft) {
+  const t = x.t;
+  const bits = [x.time, typeof x.r === "number" ? rText(x.r) : null, x.planRR ? `plan ${fmtN(x.planRR)}R` : null,
+    typeof x.riskPct === "number" ? `risk ${fmtPct(x.riskPct)}` : null].filter(Boolean);
+  return [
+    el("b", { class: "dj-sym", text: t.symbol ? ticker(t.symbol) : "Yeni işlem" }),
+    t.side ? el("span", { class: "dj-side " + (t.side === "short" ? "neg" : "pos"), text: t.side === "short" ? "Short" : "Long" }) : null,
+    x.result ? el("span", { class: "dj-res " + ({ Win: "bk-win", Loss: "bk-loss", BE: "bk-be" }[x.result] || ""), text: x.result }) : null,
+    el("span", { class: "dj-sum", text: bits.join(" · ") }),
+    el("b", { class: "dj-pnl " + sign(t.pnl), text: typeof t.pnl === "number" ? usdText(t.pnl) : "" }),
+    el("button", { type: "button", class: "ghost small bk-del", title: draft ? "Taslağı sil" : "İşlemi sil", text: "✕", onclick: guard(() => removeRow(x, draft)) }),
+  ];
+}
+
+function cardNode(x, draft = null) {
+  const locked = x.t.source === "demo";
+  const card = el("article", { class: "dj-card" + (draft ? " bk-draft" : "") + (locked ? " bk-demo" : ""), "data-id": draft ? "" : String(x.t.id) });
+  card.append(el("header", { class: "dj-top" }, topParts(x, draft)));
+  card.append(el("div", { class: "dj-fields" }, DAY_FIELDS.map((k) => fieldNode(COL[k], x, draft, locked))));
+  card.append(el("div", { class: "dj-notes" }, NOTE_FIELDS.map((k) => fieldNode(COL[k], x, draft, locked))));
+  return card;
+}
+
+function fieldNode(c, x, draft, locked) {
+  const f = el("label", { class: "dj-f", "data-k": c.k }, [el("span", { text: c.h, title: c.title || "" })]);
+  if (locked && c.demo) {
+    const v = inputValue(c, x);
+    f.append(el("b", { class: "dj-lock", text: c.type === "number" && v !== "" ? fmtN(Number(v), c.k === "lots" ? 2 : undefined) : v }));
+  } else {
+    f.append(inputFor(c, x, draft));
+    if (c.k === "shot" && x.t.shot) f.append(el("a", { href: x.t.shot, target: "_blank", rel: "noopener noreferrer", class: "bk-link", text: "↗", title: "Aç" }));
+  }
+  if (c.k === "rulesOk" && x.t.rulesOk === "Hayır") f.classList.add("bk-alarm");
+  return f;
+}
+
+// refreshDay redraws the computed parts after a save, leaving the inputs,
+// and whatever has focus, alone; a trade moved to another day or time is a
+// new page.
+function refreshDay() {
+  const rs = dayRows();
+  const cards = $$("#bk-body .dj-card[data-id]:not([data-id=''])");
+  if (rs.map((x) => String(x.t.id)).join() !== cards.map((c) => c.dataset.id).join()) { render(); return; }
+  const kp = $("#dj-kpis");
+  if (kp) fillDayKpis(kp, rs);
+  const byId = new Map(rs.map((x) => [String(x.t.id), x]));
+  for (const c of cards) {
+    const x = byId.get(c.dataset.id);
+    c.querySelector(".dj-top").replaceChildren(...topParts(x, null).filter(Boolean));
+    c.querySelector('[data-k="rulesOk"]')?.classList.toggle("bk-alarm", x.t.rulesOk === "Hayır");
+  }
+  $("#bk-count").textContent = `${state.rows.length} işlem`;
 }
 
 /* ── Excel import ───────────────────────────────────────────────────── */

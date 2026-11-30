@@ -104,6 +104,85 @@ export function rows(trades, settings, start = settings.startBalance) {
   });
 }
 
+/* ── the calendar ───────────────────────────────────────────────────── */
+
+// dayTotals folds computed rows into their Türkiye days: what each day made
+// in dollars (only trades with a K/Z count; null when none had one) and in
+// R, its trades, wins, losses and breakevens, whether a rule was broken or a
+// lesson written, and the balance it closed on.
+export function dayTotals(rs) {
+  const days = new Map();
+  for (const x of rs) {
+    let d = days.get(x.date);
+    if (!d) {
+      d = { date: x.date, pnl: null, r: 0, scored: 0, n: 0, wins: 0, losses: 0, be: 0, open: 0, broke: false, noted: false, balance: null };
+      days.set(x.date, d);
+    }
+    d.n++;
+    const pnl = num(x.t.pnl);
+    if (pnl !== null) d.pnl = (d.pnl || 0) + pnl;
+    if (x.r !== null && x.r !== undefined) { d.r += x.r; d.scored++; }
+    if (x.result === "Win") d.wins++;
+    else if (x.result === "Loss") d.losses++;
+    else if (x.result === "BE") d.be++;
+    else d.open++;
+    if (x.t.rulesOk === "Hayır") d.broke = true;
+    if (x.t.lesson || x.t.note) d.noted = true;
+    d.balance = x.balance;
+  }
+  return days;
+}
+
+// monthGrid lays a month out in weeks from Monday, as Turkish calendars
+// run: each week its seven dates (those of the neighbouring months marked
+// out) and its totals from the days given.
+export function monthGrid(month, days) {
+  const [y, m] = month.split("-").map(Number);
+  const first = new Date(Date.UTC(y, m - 1, 1));
+  const lead = (first.getUTCDay() + 6) % 7;
+  const start = Date.UTC(y, m - 1, 1 - lead);
+  const pad = (n) => String(n).padStart(2, "0");
+  const weeks = [];
+  for (let w = 0; w < 6; w++) {
+    const cells = [];
+    let pnl = null, r = 0, n = 0;
+    for (let i = 0; i < 7; i++) {
+      const d = new Date(start + (w * 7 + i) * 86400e3);
+      const date = `${d.getUTCFullYear()}-${pad(d.getUTCMonth() + 1)}-${pad(d.getUTCDate())}`;
+      const inMonth = d.getUTCMonth() === m - 1;
+      const day = days.get(date) || null;
+      if (day && inMonth) {
+        if (day.pnl !== null) pnl = (pnl || 0) + day.pnl;
+        r += day.r;
+        n += day.n;
+      }
+      cells.push({ date, dom: d.getUTCDate(), inMonth, weekend: i >= 5, day });
+    }
+    // A week wholly in the next month is not drawn: a February that
+    // starts on a Monday is four weeks.
+    if (w >= 4 && !cells.some((c) => c.inMonth)) break;
+    weeks.push({ cells, pnl, r, n });
+  }
+  return weeks;
+}
+
+// monthTotals sums a month's days for the strip above the calendar.
+export function monthTotals(month, days) {
+  const t = { pnl: null, r: 0, n: 0, wins: 0, losses: 0, be: 0, best: null, worst: null, tradingDays: 0 };
+  for (const d of days.values()) {
+    if (!d.date.startsWith(month)) continue;
+    t.tradingDays++;
+    t.n += d.n; t.wins += d.wins; t.losses += d.losses; t.be += d.be; t.r += d.r;
+    if (d.pnl !== null) {
+      t.pnl = (t.pnl || 0) + d.pnl;
+      if (!t.best || d.pnl > t.best.pnl) t.best = d;
+      if (!t.worst || d.pnl < t.worst.pnl) t.worst = d;
+    }
+  }
+  t.winRate = t.wins + t.losses ? t.wins / (t.wins + t.losses) : null;
+  return t;
+}
+
 /* ── statistics ─────────────────────────────────────────────────────── */
 
 const sum = (xs) => xs.reduce((a, b) => a + b, 0);

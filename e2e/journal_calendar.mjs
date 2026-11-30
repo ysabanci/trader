@@ -1,0 +1,100 @@
+// journal_calendar: the Journal's month and a day's page — each day what it
+// made with its flags, the week's total, the month's strip; a day opens its
+// page, fitting the screen, its trades as cards that save as the sheet does;
+// a new trade lands on that day; and the workbook downloads.
+import { open, tally, sleep } from "./lib.mjs";
+
+const { check, print } = tally();
+const b = await open({ width: 1600, height: 900 });
+const { js, shot, issues } = b;
+const api = (path, opts = {}) => js(`fetch(${JSON.stringify(path)}, ${JSON.stringify({ headers: { "Content-Type": "application/json" }, ...opts })}).then(async (r) => ({ status: r.status, body: await r.json().catch(() => null) }))`);
+// Türkiye time → the instant the journal stores.
+const at = (date, time) => new Date(Date.parse(`${date}T${time}:00Z`) - 3 * 3600e3).toISOString();
+const july = (t) => t.book !== "backtest" && t.entryTime >= "2026-06-30T21:00:00Z" && t.entryTime < "2026-07-31T21:00:00Z";
+const ours = async () => ((await api("/api/journal")).body || []).filter(july);
+const text = (sel) => js(`document.querySelector(${JSON.stringify(sel)})?.textContent.trim() ?? null`);
+const kpis = () => js(`[...document.querySelectorAll('#bk-body .bk-kpi')].map((k) => k.querySelector('span').textContent + '=' + k.querySelector('b').textContent + (k.querySelector('small') ? ' (' + k.querySelector('small').textContent + ')' : ''))`);
+const cell = (date) => js(`(() => { const c = document.querySelector('.cal-d[data-date="${date}"]'); return c ? { cls: c.className, pnl: c.querySelector('.cd-pnl')?.textContent || '', sub: c.querySelector('.cd-sub')?.textContent || '', flags: c.querySelector('.cd-flags').textContent } : null; })()`);
+const fits = () => js(`(() => { const body = document.getElementById('bk-body'); const r = body.getBoundingClientRect(); return { sideways: body.scrollWidth - body.clientWidth, bottom: Math.round(r.bottom), vh: innerHeight }; })()`);
+
+try {
+  for (const t of await ours()) await api(`/api/journal/${t.id}`, { method: "DELETE" });
+  const before = (await api("/api/book/settings")).body;
+  const limit = before.startBalance * before.dailyLimit;
+  const mk = (date, time, pnl, extra = {}) => api("/api/journal", { method: "POST", body: JSON.stringify({
+    symbol: "BTCUSDT", side: "long", entryTime: at(date, time), entryPrice: 100, stopPrice: 99, riskUsd: 10, pnl, account: "E2E", ...extra }) });
+  await mk("2026-07-07", "10:00", 20);
+  await mk("2026-07-07", "15:00", -10, { rulesOk: "Hayır" });
+  await mk("2026-07-09", "11:00", 30, { lesson: "sabırlı bekledim" });
+  await mk("2026-07-14", "16:00", -(limit + 100));
+
+  await js(`document.querySelector('.tab[data-view="book"]').click()`); await sleep(1200);
+  await js(`document.querySelector('.bk-tab[data-page="journal"]').click()`); await sleep(400);
+  await js(`document.querySelector('#bk-mode button[data-mode="calendar"]').click()`); await sleep(600);
+  // To July 2026.
+  for (let i = 0; i < 24 && (await text(".cal-title")) !== "Temmuz 2026"; i++) {
+    await js(`document.querySelector('.cal-nav[aria-label="Önceki ay"]').click()`); await sleep(150);
+  }
+  const heads = await js(`[...document.querySelectorAll('.cal-dow')].map((d) => d.textContent).join(',')`);
+  check("C1 Temmuz 2026 takvimi, Pzt–Paz + Hafta", (await text(".cal-title")) === "Temmuz 2026" && heads === "Pzt,Sal,Çar,Per,Cum,Cmt,Paz,Hafta", heads);
+
+  const total = 20 - 10 + 30 - (limit + 100);
+  const k = await kpis();
+  const usd = (v) => `${v > 0 ? "+" : "−"}${Math.abs(v).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} $`;
+  check("C2 ay şeridi: K/Z, kazanma oranı 50%, en iyi/kötü gün", k[0] === `Ay K/Z=${usd(total)}` && k[2].startsWith("Kazanma oranı=50% (4 işlem · 2K / 2Z") &&
+    k[3].startsWith("En iyi gün=+30.00 $") && k[4].startsWith(`En kötü gün=${usd(-(limit + 100))}`), JSON.stringify(k));
+
+  const d7 = await cell("2026-07-07"), d9 = await cell("2026-07-09"), d14 = await cell("2026-07-14");
+  check("C3 gün hücreleri: K/Z, R, işlem; ! kural, ✎ not", d7.pnl === "+10.00 $" && d7.sub === "+1.00R · 2 işlem" && d7.flags.includes("!") && /\bpos\b/.test(d7.cls) && d9.flags.includes("✎"),
+    JSON.stringify({ d7, d9 }));
+  check("C4 günlük limiti aşan gün kırmızı çerçeveli", /\bbreach\b/.test(d14.cls) && /\bneg\b/.test(d14.cls), JSON.stringify(d14));
+  const week = await js(`[...document.querySelectorAll('.cal-w')].map((w) => w.textContent)`);
+  check("C5 hafta toplamı (6–12 Temmuz): +40.00 $", week.some((w) => w.startsWith("+40.00 $") && w.includes("3 işlem")), JSON.stringify(week));
+  let f = await fits();
+  check("C6 takvim ekrana sığıyor, yana kaymıyor", f.sideways <= 0 && f.bottom <= f.vh, JSON.stringify(f));
+  await shot("journal_calendar");
+
+  // The day's page.
+  await js(`document.querySelector('.cal-d[data-date="2026-07-07"]').click()`); await sleep(600);
+  const cards = await js(`document.querySelectorAll('#bk-body .dj-card').length`);
+  let dk = await kpis();
+  check("C7 gün sayfası: başlık, 2 kart, günün K/Z ve işlemleri", (await text(".cal-title")) === "7 Temmuz 2026 Salı" && cards === 2 &&
+    dk[0] === "Günün K/Z=+10.00 $" && dk[2] === "İşlemler=2 (1K / 1Z)", `${await text(".cal-title")} · ${cards} · ${JSON.stringify(dk)}`);
+  const alarm = await js(`!!document.querySelectorAll('#bk-body .dj-card')[1].querySelector('.dj-f[data-k="rulesOk"].bk-alarm')`);
+  f = await fits();
+  check("C8 gün sayfası yana kaymıyor, ekrana sığıyor; kural bozulan alan işaretli", f.sideways <= 0 && f.bottom <= f.vh && alarm, JSON.stringify({ ...f, alarm }));
+  await shot("journal_day");
+
+  // A card saves as the sheet does, and the day's strip follows.
+  await js(`(() => { const i = document.querySelectorAll('#bk-body .dj-card')[1].querySelector('.dj-f[data-k="pnl"] input'); i.value = '-5'; i.dispatchEvent(new Event('change', { bubbles: true })); })()`);
+  await sleep(900);
+  dk = await kpis();
+  const saved = (await ours()).find((t) => t.rulesOk === "Hayır");
+  check("C9 kartta K/Z değişti: kaydedildi, gün +15.00 $", saved?.pnl === -5 && dk[0] === "Günün K/Z=+15.00 $", `${saved?.pnl} · ${dk[0]}`);
+
+  // A new trade on this day.
+  await js(`document.getElementById('bk-new').click()`); await sleep(500);
+  const draftDate = await js(`document.querySelector('#bk-body .dj-card.bk-draft [data-k="date"] input')?.value`);
+  const fill = async (k, v) => { await js(`(() => { const i = document.querySelector('#bk-body .dj-card.bk-draft [data-k="${k}"] input, #bk-body .dj-card.bk-draft [data-k="${k}"] select'); i.value = ${JSON.stringify(v)}; i.dispatchEvent(new Event('change', { bubbles: true })); })()`); await sleep(400); };
+  await fill("symbol", "ETHUSDT"); await fill("side", "Short"); await fill("entryPrice", "2500");
+  await sleep(600);
+  const eth = (await ours()).find((t) => t.symbol === "ETHUSDT");
+  const cards3 = await js(`document.querySelectorAll('#bk-body .dj-card:not(.bk-draft)').length`);
+  check("C10 + İşlem bu güne taslak açtı, kaydedildi", draftDate === "2026-07-07" && eth && eth.entryTime.startsWith("2026-07-0") && cards3 === 3, `${draftDate} · ${eth?.entryTime} · ${cards3}`);
+
+  await js(`document.querySelector('.cal-nav[aria-label="Önceki gün"]').click()`); await sleep(400);
+  const prev = await text(".cal-title");
+  await js(`[...document.querySelectorAll('#bk-body .dj-head button')].find((x) => x.textContent.startsWith('← Takvim')).click()`); await sleep(500);
+  check("C11 önceki gün ve takvime dönüş", prev === "6 Temmuz 2026 Pazartesi" && (await text(".cal-title")) === "Temmuz 2026", `${prev} · ${await text(".cal-title")}`);
+
+  // The workbook.
+  const x = await js(`fetch('/api/book/export').then(async (r) => { const b = new Uint8Array(await r.arrayBuffer()); return { s: r.status, type: r.headers.get('content-type'), cd: r.headers.get('content-disposition'), pk: b[0] === 0x50 && b[1] === 0x4b, n: b.length }; })`);
+  check("C12 Excel'e aktar: xlsx dosyası iniyor", x.s === 200 && x.pk && /spreadsheetml/.test(x.type) && /Trade_Journal_\d{4}-\d{2}-\d{2}\.xlsx/.test(x.cd) && x.n > 1000, JSON.stringify(x));
+  check("C13 Excel'e aktar düğmesi Journal'da", await js(`!document.getElementById('bk-export').hidden`));
+} catch (err) {
+  check("betik", false, err.message);
+} finally {
+  for (const t of await ours().catch(() => [])) await api(`/api/journal/${t.id}`, { method: "DELETE" });
+}
+print(issues);
+b.close();
