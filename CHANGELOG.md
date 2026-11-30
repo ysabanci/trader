@@ -8,6 +8,9 @@ running build is identified by its commit (`/api/health` → `build`).
 
 ## Unreleased
 
+- The Journal's head stays on one line: the workbook's import and export
+  are one Excel menu, the count shows only on a sheet, and no label wraps.
+
 - The Journal opens on a month: each day what it made in dollars (or R)
   with its trade count, flags for a broken rule, a note and an open trade,
   a red frame on a day past the daily loss limit, the week's total and a

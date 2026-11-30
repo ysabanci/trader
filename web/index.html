@@ -314,8 +314,8 @@
       </div>
       <select id="bk-filter" aria-label="Hesap"></select>
       <span class="muted" id="bk-count"></span>
-      <button class="ghost small" id="bk-import" type="button" title="Trade_Journal Excel dosyasındaki işlemleri ve ayarları al">Excel'den al</button>
-      <button class="ghost small" id="bk-export" type="button" title="Journal, Backtest ve Ayarlar'ı Trade_Journal düzeninde Excel dosyası olarak indir">Excel'e aktar</button>
+      <!-- One button for the workbook both ways: Excel'den al, Excel'e aktar. -->
+      <button class="ghost small" id="bk-excel" type="button" aria-haspopup="menu" title="Trade_Journal Excel dosyası: içe ya da dışa aktar">Excel ▾</button>
       <input type="file" id="bk-import-file" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" hidden>
       <button class="primary small" id="bk-new" type="button">+ İşlem</button>
     </div>

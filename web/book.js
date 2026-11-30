@@ -5,7 +5,7 @@
 // list, with the İstatistik and Ayarlar sheets beside it. Demo trades arrive
 // on their own, prices and K/Z filled.
 
-import { $, $$, el, api, post, del, toast, guard, onLive, money, ticker, NUM_LOCALE } from "./core.js";
+import { $, $$, el, api, post, del, toast, guard, onLive, money, ticker, placeMenu, NUM_LOCALE } from "./core.js";
 import { rows, perf, account, breakdown, fromTR, trParts, DAYS, dayTotals, monthGrid, monthTotals } from "./bookmath.js";
 import { btRows, btGroup, btTargets, btChallenges, btCosts } from "./btmath.js";
 
@@ -132,13 +132,7 @@ function wire() {
     try { localStorage.setItem(VIEW_KEY, state.view); } catch { /* private window */ }
     render();
   });
-  // The server writes the workbook and names it; the browser saves it.
-  $("#bk-export").addEventListener("click", () => {
-    const a = el("a", { href: "/api/book/export" });
-    document.body.append(a);
-    a.click();
-    a.remove();
-  });
+  $("#bk-excel").addEventListener("click", (ev) => openExcelMenu(ev.currentTarget));
   for (const b of $$(".bk-tab")) b.addEventListener("click", () => {
     state.tab = b.dataset.page;
     try { localStorage.setItem(PAGE_KEY, state.tab); } catch { /* private window */ }
@@ -146,7 +140,6 @@ function wire() {
   });
   $("#bk-filter").addEventListener("change", (ev) => { state.filter = ev.target.value; render(); });
   $("#bk-new").addEventListener("click", addDraft);
-  $("#bk-import").addEventListener("click", () => $("#bk-import-file").click());
   $("#bk-import-file").addEventListener("change", guard(pickImport));
   $("#bk-import-cancel").addEventListener("click", () => $("#bk-import-dialog").close());
   $("#bk-import-settings").addEventListener("change", importButton);
@@ -203,8 +196,9 @@ function render() {
   if (!state.settings) return;
   for (const b of $$(".bk-tab")) b.classList.toggle("on", b.dataset.page === state.tab);
   $("#bk-new").hidden = state.tab !== "journal" && state.tab !== "backtest";
-  $("#bk-import").hidden = state.tab === "stats" || state.tab === "analysis";
-  $("#bk-export").hidden = state.tab === "stats" || state.tab === "analysis";
+  $("#bk-excel").hidden = state.tab === "stats" || state.tab === "analysis";
+  // The count belongs to a sheet; the month and the day carry their own.
+  $("#bk-count").hidden = !(state.tab === "backtest" || (state.tab === "journal" && state.view === "list"));
   $("#bk-mode").hidden = state.tab !== "journal";
   for (const b of $$("#bk-mode button")) b.classList.toggle("on", b.dataset.mode === (state.view === "list" ? "list" : "calendar"));
   $("#bk-filter").hidden = isBT() || state.tab === "settings";
@@ -698,6 +692,37 @@ function refreshDay() {
     c.querySelector('[data-k="rulesOk"]')?.classList.toggle("bk-alarm", x.t.rulesOk === "Hayır");
   }
   $("#bk-count").textContent = `${state.rows.length} işlem`;
+}
+
+/* ── the Excel menu ─────────────────────────────────────────────────── */
+
+let excelMenu = null;
+function closeExcelMenu() {
+  excelMenu?.remove();
+  excelMenu = null;
+  document.removeEventListener("pointerdown", outsideExcelMenu, true);
+}
+function outsideExcelMenu(ev) {
+  if (excelMenu && !excelMenu.contains(ev.target) && !ev.target.closest?.("#bk-excel")) closeExcelMenu();
+}
+
+function openExcelMenu(anchor) {
+  if (excelMenu) { closeExcelMenu(); return; }
+  const row = (text, hint, run) => el("button", { type: "button", role: "menuitem", onclick: () => { closeExcelMenu(); run(); } },
+    [el("span", { text }), el("span", { class: "kbd", text: hint })]);
+  excelMenu = el("div", { class: "rail-menu draw-ctx", role: "menu", id: "bk-excel-menu" }, [
+    row("Excel'den al…", "içe aktar", () => $("#bk-import-file").click()),
+    // The server writes the workbook and names it; the browser saves it.
+    row("Excel'e aktar", ".xlsx indir", () => {
+      const a = el("a", { href: "/api/book/export" });
+      document.body.append(a);
+      a.click();
+      a.remove();
+    }),
+  ]);
+  document.body.append(excelMenu);
+  placeMenu(excelMenu, anchor, 4);
+  setTimeout(() => document.addEventListener("pointerdown", outsideExcelMenu, true), 0);
 }
 
 /* ── Excel import ───────────────────────────────────────────────────── */
