@@ -307,9 +307,15 @@
       <button type="button" class="bk-tab" data-page="settings">Ayarlar</button>
     </div>
     <div class="panel-tools">
+      <!-- The Journal page shows a month of days, or the old sheet. -->
+      <div class="bk-mode" id="bk-mode" role="group" aria-label="Görünüm">
+        <button type="button" data-mode="calendar">Takvim</button>
+        <button type="button" data-mode="list">Liste</button>
+      </div>
       <select id="bk-filter" aria-label="Hesap"></select>
       <span class="muted" id="bk-count"></span>
       <button class="ghost small" id="bk-import" type="button" title="Trade_Journal Excel dosyasındaki işlemleri ve ayarları al">Excel'den al</button>
+      <button class="ghost small" id="bk-export" type="button" title="Journal, Backtest ve Ayarlar'ı Trade_Journal düzeninde Excel dosyası olarak indir">Excel'e aktar</button>
       <input type="file" id="bk-import-file" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" hidden>
       <button class="primary small" id="bk-new" type="button">+ İşlem</button>
     </div>

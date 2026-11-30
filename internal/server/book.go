@@ -110,6 +110,7 @@ func (s *Server) routeBook(mux *http.ServeMux) {
 	mux.HandleFunc("GET /api/book/settings", s.bookSettingsGet)
 	mux.HandleFunc("POST /api/book/settings", s.bookSettingsSet)
 	mux.HandleFunc("POST /api/book/import", s.bookImport)
+	mux.HandleFunc("GET /api/book/export", s.bookExport)
 }
 
 func (s *Server) bookSettingsGet(w http.ResponseWriter, r *http.Request) {
