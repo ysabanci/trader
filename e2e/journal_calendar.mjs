@@ -6,7 +6,7 @@ import { open, tally, sleep } from "./lib.mjs";
 
 const { check, print } = tally();
 const b = await open({ width: 1600, height: 900 });
-const { js, shot, issues } = b;
+const { js, send, shot, issues } = b;
 const api = (path, opts = {}) => js(`fetch(${JSON.stringify(path)}, ${JSON.stringify({ headers: { "Content-Type": "application/json" }, ...opts })}).then(async (r) => ({ status: r.status, body: await r.json().catch(() => null) }))`);
 // Türkiye time → the instant the journal stores.
 const at = (date, time) => new Date(Date.parse(`${date}T${time}:00Z`) - 3 * 3600e3).toISOString();
@@ -90,7 +90,18 @@ try {
   // The workbook.
   const x = await js(`fetch('/api/book/export').then(async (r) => { const b = new Uint8Array(await r.arrayBuffer()); return { s: r.status, type: r.headers.get('content-type'), cd: r.headers.get('content-disposition'), pk: b[0] === 0x50 && b[1] === 0x4b, n: b.length }; })`);
   check("C12 Excel'e aktar: xlsx dosyası iniyor", x.s === 200 && x.pk && /spreadsheetml/.test(x.type) && /Trade_Journal_\d{4}-\d{2}-\d{2}\.xlsx/.test(x.cd) && x.n > 1000, JSON.stringify(x));
-  check("C13 Excel'e aktar düğmesi Journal'da", await js(`!document.getElementById('bk-export').hidden`));
+  // The head at a laptop's width: one line for every label, the Excel
+  // workbook behind one button, no count over the month.
+  await send("Emulation.setDeviceMetricsOverride", { width: 900, height: 800, deviceScaleFactor: 2, mobile: false }); await sleep(600);
+  const head = await js(`(() => {
+    // Lines of text: tops more than 4 px apart (a bordered neighbour sits a pixel lower on the same line).
+    const lines = (n) => { const r = document.createRange(); r.selectNodeContents(n); const tops = [...r.getClientRects()].filter((x) => x.width > 1).map((x) => x.top).sort((a, b) => a - b); return tops.filter((t, i) => i === 0 || t - tops[i - 1] > 4).length; };
+    const items = [...document.querySelectorAll('.bk-head .bk-tab, .bk-head .panel-tools > *')].filter((n) => !n.hidden && n.offsetParent && n.tagName !== 'SELECT');
+    return { two: items.filter((n) => lines(n) > 1).map((n) => n.textContent.trim()), count: document.getElementById('bk-count').hidden, excel: !document.getElementById('bk-excel').hidden };
+  })()`);
+  check("C13 başlık sade (900 px): Excel tek düğme, sayaç takvimde yok, hiçbir etiket iki satır değil", head.excel && head.count && head.two.length === 0, JSON.stringify(head));
+  await js(`(() => { for (const n of document.querySelectorAll("*")) if (n.scrollTop) n.scrollTop = 0; scrollTo(0, 0); })()`); await sleep(200);
+  await shot("journal_head_900");
 } catch (err) {
   check("betik", false, err.message);
 } finally {

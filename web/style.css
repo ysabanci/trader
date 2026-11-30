@@ -1844,7 +1844,12 @@ td { font-family: var(--mono); font-variant-numeric: tabular-nums; }
   background: var(--surface-1); border: 1px solid var(--border); border-radius: var(--r); color: var(--text);
 }
 #view-book[hidden] { display: none; }
-.bk-head { flex: none; }
+.bk-head { flex: none; flex-wrap: wrap; row-gap: 6px; }
+/* No label breaks over two lines: when the row is short the tools move,
+   as one block, under the tabs. */
+.bk-head .panel-tools { flex-wrap: nowrap; }
+.bk-tab, .bk-head .panel-tools > * { white-space: nowrap; flex: none; }
+@media (max-width: 720px) { .bk-head .panel-tools { flex-wrap: wrap; margin-left: 0; } }
 .bk-tabs { display: flex; gap: 2px; }
 .bk-tab {
   background: none; border: 0; border-bottom: 2px solid transparent; color: var(--text-2); cursor: pointer;
@@ -1906,7 +1911,7 @@ td { font-family: var(--mono); font-variant-numeric: tabular-nums; }
 .bk-mode button.on { background: var(--surface-3); color: var(--text); font-weight: 600; }
 .bk-body.bk-fill { display: flex; flex-direction: column; }
 
-.bk-kpis { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; flex: none; }
+.bk-kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px; flex: none; }
 .bk-kpi { background: var(--surface-2); border: 1px solid var(--border); border-radius: 6px; padding: 7px 10px; display: flex; flex-direction: column; gap: 1px; min-width: 0; }
 .bk-kpi > span { font-size: 11px; color: var(--text-muted); }
 .bk-kpi > b { font: 600 16px var(--sans); font-variant-numeric: tabular-nums; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -1991,11 +1996,9 @@ td { font-family: var(--mono); font-variant-numeric: tabular-nums; }
 .dj-f .bk-link { align-self: flex-start; padding: 0; }
 
 @media (max-width: 1100px) {
-  .bk-kpis { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .dj-fields { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 }
 @media (max-width: 720px) {
-  .bk-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .cal-grid { grid-template-columns: repeat(7, minmax(0, 1fr)); min-height: 0; grid-template-rows: auto repeat(var(--weeks, 5), minmax(48px, auto)); }
   .cal-w, .cal-dow:nth-child(8) { display: none; }
   .cal-d { padding: 4px; }

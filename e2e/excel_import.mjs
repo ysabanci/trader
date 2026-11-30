@@ -103,7 +103,8 @@ try {
 
   await js(`document.querySelector('.tab[data-view="book"]').click()`); await sleep(1500);
   await page("journal");
-  check("E1 Journal'da Excel'den al düğmesi", await js(`!document.getElementById('bk-import').hidden`));
+  const menu = await js(`(() => { document.getElementById('bk-excel').click(); const items = [...document.querySelectorAll('#bk-excel-menu button')].map((b) => b.firstChild.textContent); document.getElementById('bk-excel').click(); return items; })()`);
+  check("E1 Journal'da Excel menüsü: al ve aktar", await js(`!document.getElementById('bk-excel').hidden`) && menu.join('|') === "Excel'den al…|Excel'e aktar", JSON.stringify(menu));
 
   await choose();
   let s = await summary();
