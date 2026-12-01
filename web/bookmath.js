@@ -50,6 +50,16 @@ export function resultR(t) {
   return (x - e) / (e - s);
 }
 
+// moveR is how far price lies from the entry in R, positive in the trade's
+// favour: the MAE and MFE columns, from the worst and best prices the demo
+// account measured (or the trader typed). The stop is the one the trade
+// opened with, as for the result.
+export function moveR(t, price) {
+  const e = num(t.entryPrice), s = num(t.stopPrice), x = num(price);
+  if (!e || !s || !x || e === s) return null;
+  return (x - e) / (e - s);
+}
+
 export function resultOf(r, be) {
   if (r === null) return "";
   if (r > be) return "Win";
@@ -94,6 +104,8 @@ export function rows(trades, settings, start = settings.startBalance) {
       overnight: overnightOf(t),
       planRR: planRR(t),
       r, result,
+      mae: moveR(t, t.maePrice),
+      mfe: moveR(t, t.mfePrice),
       riskPct: risk !== null && before > 0 ? risk / before : null,
       balance,
       dailyPnl: daily.get(tr.date),

@@ -158,9 +158,14 @@ func (s *Server) journalSave(w http.ResponseWriter, r *http.Request) {
 		// at, and its balance was booked from them: only the notes are the
 		// trader's to change.
 		if was, err := s.store.JournalTrade(owner(r), t.ID); err == nil && was.Source == store.SourceDemo {
-			was.Setup, was.Note, was.Interval, was.RiskPct, was.MAEPrice = t.Setup, t.Note, t.Interval, t.RiskPct, t.MAEPrice
+			was.Setup, was.Note, was.Interval, was.RiskPct = t.Setup, t.Note, t.Interval, t.RiskPct
 			was.SessionTag, was.Bias, was.Overnight, was.RulesOK, was.Emotion = t.SessionTag, t.Bias, t.Overnight, t.RulesOK, t.Emotion
-			was.Lesson, was.Shot, was.MFEPrice = t.Lesson, t.Shot, t.MFEPrice
+			was.Lesson, was.Shot = t.Lesson, t.Shot
+			// The excursions the demo account measured stay; a trade it
+			// closed before it measured them takes the trader's.
+			if was.MAEPrice == 0 || was.MFEPrice == 0 {
+				was.MAEPrice, was.MFEPrice = t.MAEPrice, t.MFEPrice
+			}
 			was.MFER = t.MFER
 			t = was
 		}

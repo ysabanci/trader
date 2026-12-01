@@ -52,6 +52,8 @@ const COLS = [
   { k: "planRR", h: "Plan R:R", auto: true },
   { k: "r", h: "Sonuç R", auto: true },
   { k: "result", h: "Sonuç", auto: true },
+  { k: "mae", h: "MAE (R)", auto: true, title: "Açıkken gidilen en kötü nokta, R olarak: (en kötü fiyat − giriş) ÷ (giriş − stop)\nDemo işlemlerinde sunucu ölçer (long bid'le, short ask'le)" },
+  { k: "mfe", h: "MFE (R)", auto: true, title: "Açıkken gidilen en iyi nokta, R olarak: (en iyi fiyat − giriş) ÷ (giriş − stop)\nSonuç R'den büyükse aradaki fark masada kalan" },
   { k: "riskPct", h: "Risk %", auto: true },
   { k: "balance", h: "Bakiye", auto: true },
   { k: "dailyPnl", h: "Günlük K/Z", auto: true },
@@ -244,6 +246,7 @@ function autoCell(c, x) {
     case "day": return [x.day, ""];
     case "planRR": return [fmtN(x.planRR), ""];
     case "r": return [fmtN(x.r), sign(x.r)];
+    case "mae": case "mfe": return [fmtN(x[c.k]), sign(x[c.k])];
     case "result": return [x.result, { Win: "bk-win", Loss: "bk-loss", BE: "bk-be" }[x.result] || ""];
     case "riskPct": return [fmtPct(x.riskPct), x.riskPct > s.riskTarget * 1.05 ? "bk-alarm" : ""];
     case "balance": return [fmtN(x.balance), ""];

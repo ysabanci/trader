@@ -138,6 +138,12 @@ func migrate(db *sql.DB) error {
 		{"journal_trades", "owner", "TEXT NOT NULL DEFAULT ''"},
 		{"snapshots", "owner", "TEXT NOT NULL DEFAULT ''"},
 		{"trades", "owner", "TEXT NOT NULL DEFAULT ''"},
+		// The demo account's excursions and partial closes.
+		{"demo_positions", "mae", "REAL NOT NULL DEFAULT 0"},
+		{"demo_positions", "mfe", "REAL NOT NULL DEFAULT 0"},
+		{"demo_positions", "closed_lots", "REAL NOT NULL DEFAULT 0"},
+		{"demo_positions", "closed_sum", "REAL NOT NULL DEFAULT 0"},
+		{"demo_positions", "realized", "REAL NOT NULL DEFAULT 0"},
 		// The address a headline came from, which decides who sees it.
 		{"news", "feed", "TEXT NOT NULL DEFAULT ''"},
 	} {

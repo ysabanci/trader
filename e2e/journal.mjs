@@ -19,7 +19,7 @@ try {
   await js(`document.querySelector('.tab[data-view="book"]').click()`); await sleep(1500);
   await js(`document.querySelector('.bk-tab[data-page="journal"]').click()`); await sleep(500);
   const heads = await js(`[...document.querySelectorAll('.bk-sheet thead th')].map((t) => t.textContent)`);
-  check("B1 32 sütun + sil", heads.length === 33 && heads[0] === "No" && heads[17] === "K/Z ($)" && heads[31] === "Kazanç serisi", `${heads.length}: ${heads.slice(0, 6).join(",")}…`);
+  check("B1 34 sütun + sil (Excel 32 + MAE/MFE R)", heads.length === 35 && heads[0] === "No" && heads[17] === "K/Z ($)" && heads[21] === "MAE (R)" && heads[22] === "MFE (R)" && heads[33] === "Kazanç serisi", `${heads.length}: ${heads.slice(0, 6).join(",")}…`);
   const blue = await js(`[...document.querySelectorAll('.bk-sheet thead th.in')].length`);
   check("B2 mavi başlıklar (girilen)", blue === 21, String(blue));
 
