@@ -86,7 +86,11 @@ func (m yahooMeta) location() *time.Location {
 func (y *Yahoo) Quote(ctx context.Context, symbol string) (Quote, error) {
 	q := url.Values{}
 	q.Set("interval", "1d")
-	q.Set("range", "5d")
+	// One day, not more: chartPreviousClose is the close before the range's
+	// first bar, so over one day it is the previous session's close (for a
+	// future, its settlement) — the reference Yahoo's own change uses. Over
+	// five days it was the close a week back, and every change read weekly.
+	q.Set("range", "1d")
 	u := y.base + "/v8/finance/chart/" + url.PathEscape(symbol) + "?" + q.Encode()
 
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, u, nil)
@@ -107,7 +111,12 @@ func (y *Yahoo) Quote(ctx context.Context, symbol string) (Quote, error) {
 	var parsed struct {
 		Chart struct {
 			Result []struct {
-				Meta yahooMeta `json:"meta"`
+				Meta       yahooMeta `json:"meta"`
+				Indicators struct {
+					Quote []struct {
+						Open []*float64 `json:"open"`
+					} `json:"quote"`
+				} `json:"indicators"`
 			} `json:"result"`
 			Error *struct {
 				Description string `json:"description"`
@@ -124,7 +133,8 @@ func (y *Yahoo) Quote(ctx context.Context, symbol string) (Quote, error) {
 		return Quote{}, fmt.Errorf("kotasyon %s: veri yok", symbol)
 	}
 
-	m := parsed.Chart.Result[0].Meta
+	res := parsed.Chart.Result[0]
+	m := res.Meta
 	if m.RegularMarketPrice <= 0 {
 		return Quote{}, fmt.Errorf("kotasyon %s: fiyat yok", symbol)
 	}
@@ -139,9 +149,14 @@ func (y *Yahoo) Quote(ctx context.Context, symbol string) (Quote, error) {
 	if out.PrevClose == 0 {
 		out.PrevClose = m.PreviousClose
 	}
-	// The endpoint reports no opening price; the previous close is the reference
-	// the change is measured from, so it stands in and keeps the row consistent.
+	// The day's one bar carries its open. Without it the previous close, the
+	// reference the change is measured from, stands in.
 	out.Open = out.PrevClose
+	if qs := res.Indicators.Quote; len(qs) > 0 && len(qs[0].Open) > 0 {
+		if o := qs[0].Open[len(qs[0].Open)-1]; o != nil && *o > 0 {
+			out.Open = *o
+		}
+	}
 	if m.RegularMarketTime == 0 {
 		out.Time = time.Now().UTC()
 	}

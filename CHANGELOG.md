@@ -63,6 +63,11 @@ running build is identified by its commit (`/api/health` → `build`).
   new timeframe's name meanwhile.
 
 ### Fixes
+- Forex, commodities, indices and shares showed a week's change as the
+  day's (NVDA +21.52% for +3.23%): the quote asked Yahoo for five days and
+  measured from the close before them. It asks for one day, so the change
+  runs from the previous session's close (a future's settlement), and the
+  detail's open is the day's own.
 - The economic calendar's event names were set in the Journal calendar's
   16px heading (both are .cal-title) and cut to a few letters; they read at
   the row's size again, and in the side pane the forecast and previous go
