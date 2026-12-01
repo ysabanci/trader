@@ -518,8 +518,15 @@ function shiftDay(date, k) {
   return `${d.getUTCFullYear()}-${pad2(d.getUTCMonth() + 1)}-${pad2(d.getUTCDate())}`;
 }
 
-function kpi(label, value, cls = "", sub = "") {
-  return el("div", { class: "bk-kpi" }, [el("span", { text: label }), el("b", { class: cls, text: value }), sub ? el("small", { text: sub }) : null]);
+// How the Journal's figures are worked out, for their tips (cTrader's
+// balance strip explains each value under the pointer the same way).
+const TIP = {
+  r: "R = K/Z ÷ risk ($); ikisi de yoksa (çıkış − giriş) ÷ (giriş − stop)",
+  result: (be) => `Win: R > ${fmtN(be)} · Loss: R < −${fmtN(be)} · arası BE (Ayarlar'daki BE eşiği)`,
+};
+
+function kpi(label, value, cls = "", sub = "", tip = "") {
+  return el("div", { class: "bk-kpi" }, [el("span", { text: label }), el("b", { class: cls, text: value, title: tip || null }), sub ? el("small", { text: sub }) : null]);
 }
 
 function openDay(date) {
@@ -548,10 +555,11 @@ function renderCalendar(body) {
     el("button", { type: "button", class: "ghost small", text: "Bugün", onclick: go(today.slice(0, 7)) }),
   ]);
   const kpis = el("div", { class: "bk-kpis" }, [
-    kpi("Ay K/Z", usdText(m.pnl), sign(m.pnl)),
-    kpi("Toplam R", m.n ? rText(m.r) : "—", sign(m.r)),
+    kpi("Ay K/Z", usdText(m.pnl), sign(m.pnl), "", "Bu ay girilen işlemlerin K/Z toplamı (K/Z'si yazılı olanlar)"),
+    kpi("Toplam R", m.n ? rText(m.r) : "—", sign(m.r), "", `Bu ayın işlemlerinin R toplamı\n${TIP.r}`),
     kpi("Kazanma oranı", m.winRate === null ? "—" : `${(m.winRate * 100).toFixed(0)}%`, "",
-      `${m.n} işlem · ${m.wins}K / ${m.losses}Z${m.be ? ` / ${m.be}BE` : ""}`),
+      `${m.n} işlem · ${m.wins}K / ${m.losses}Z${m.be ? ` / ${m.be}BE` : ""}`,
+      `Kazanma oranı = Win ÷ (Win + Loss), BE sayılmaz\n${TIP.result(state.settings.breakevenR)}`),
     kpi("En iyi gün", m.best ? usdText(m.best.pnl) : "—", m.best ? sign(m.best.pnl) : "", m.best ? dayShort(m.best.date) : ""),
     kpi("En kötü gün", m.worst ? usdText(m.worst.pnl) : "—", m.worst ? sign(m.worst.pnl) : "", m.worst ? dayShort(m.worst.date) : ""),
   ]);
@@ -630,12 +638,14 @@ function fillDayKpis(box, rs) {
   const limit = startFor() * state.settings.dailyLimit;
   const used = d && d.pnl !== null && d.pnl < 0 && limit > 0 ? -d.pnl / limit : null;
   box.replaceChildren(
-    kpi("Günün K/Z", d ? usdText(d.pnl) : "—", d ? sign(d.pnl) : ""),
-    kpi("Toplam R", d && d.scored ? rText(d.r) : "—", d ? sign(d.r) : ""),
+    kpi("Günün K/Z", d ? usdText(d.pnl) : "—", d ? sign(d.pnl) : "", "", "Bu gün girilen işlemlerin K/Z toplamı (K/Z'si yazılı olanlar)"),
+    kpi("Toplam R", d && d.scored ? rText(d.r) : "—", d ? sign(d.r) : "", "", `Bu günün işlemlerinin R toplamı\n${TIP.r}`),
     kpi("İşlemler", d ? String(d.n) : "0", "", d ? `${d.wins}K / ${d.losses}Z${d.be ? ` / ${d.be}BE` : ""}${d.open ? ` · ${d.open} açık` : ""}` : ""),
-    kpi("Günlük limit", used === null ? "—" : `${(used * 100).toFixed(0)}%`, used === null ? "" : used >= 1 ? "neg" : used >= 0.5 ? "warn" : "",
-      `kayıp limiti ${fmtN(limit)} $`),
-    kpi("Gün sonu bakiye", d && d.balance !== null ? fmtN(d.balance) : "—"),
+    kpi("Günlük limit", used === null ? "—" : `${(used * 100).toFixed(0)}%`, used === null ? "" : used >= 1 ? "bad" : used >= 0.5 ? "warn" : "",
+      `kayıp limiti ${fmtN(limit)} $`,
+      `Kullanılan = günün zararı ÷ günlük kayıp limiti\nLimit = başlangıç bakiyesi ${fmtN(startFor())} × %${fmtN(state.settings.dailyLimit * 100)} = ${fmtN(limit)} $`),
+    kpi("Gün sonu bakiye", d && d.balance !== null ? fmtN(d.balance) : "—", "", "",
+      `Başlangıç bakiyesi ${fmtN(startFor())} + o günün son işlemine kadar bütün K/Z`),
   );
 }
 
@@ -832,17 +842,18 @@ function renderStats(body) {
   const R = (v) => (v === null ? "—" : `${fmtN(v)}R`);
   const P = (v) => (v === null ? "—" : fmtPct(v, 1));
   const $v = (v) => (v === null ? "—" : `${fmtN(v)} $`);
-  const line = (k, v, cls = "") => el("div", { class: "bk-kv" }, [el("span", { text: k }), el("b", { class: cls, text: v })]);
+  const line = (k, v, cls = "", tip = "") => el("div", { class: "bk-kv" }, [el("span", { text: k }), el("b", { class: cls, text: v, title: tip || null })]);
+  const s = state.settings;
   const perfBox = el("section", { class: "bk-card" }, [
     el("h3", { text: "Performans" }),
     line("Toplam işlem", String(p.n)),
     line("Win / Loss / BE", `${p.win} / ${p.loss} / ${p.be}`),
-    line("Win rate (BE hariç)", P(p.winRate)),
-    line("Ortalama kazanç", R(p.avgWin), "pos"),
-    line("Ortalama kayıp", R(p.avgLoss), "neg"),
-    line("Beklenti (işlem başı)", R(p.expectancy), sign(p.expectancy)),
-    line("Toplam R", R(p.totalR), sign(p.totalR)),
-    line("Profit factor", p.pf === null ? "—" : fmtN(p.pf)),
+    line("Win rate (BE hariç)", P(p.winRate), "", `Win ÷ (Win + Loss)\n${TIP.result(s.breakevenR)}`),
+    line("Ortalama kazanç", R(p.avgWin), "pos", "Kazanan işlemlerin R ortalaması"),
+    line("Ortalama kayıp", R(p.avgLoss), "neg", "Kaybeden işlemlerin R ortalaması"),
+    line("Beklenti (işlem başı)", R(p.expectancy), sign(p.expectancy), `Beklenti = toplam R ÷ işlem sayısı (BE dahil)\n${TIP.r}`),
+    line("Toplam R", R(p.totalR), sign(p.totalR), `R sonucu olan bütün işlemlerin toplamı\n${TIP.r}`),
+    line("Profit factor", p.pf === null ? "—" : fmtN(p.pf), "", "Profit factor = artı R toplamı ÷ eksi R toplamı (mutlak)\n1'in üstü: kazançlar kayıplardan büyük"),
     line("En büyük kazanç / kayıp", `${R(p.best)} / ${R(p.worst)}`),
     line("Maks. ardışık kayıp / kazanç", `${p.maxLossRun} / ${p.maxWinRun}`),
     line("Kurallara uyulan işlem", P(p.rulesShare)),
@@ -853,15 +864,15 @@ function renderStats(body) {
   const acctBox = el("section", { class: "bk-card" }, [
     el("h3", { text: `Hesap durumu${state.filter ? " · " + state.filter : ""}` }),
     line("Başlangıç bakiyesi", $v(a.start)),
-    line("Toplam K/Z", $v(a.total), sign(a.total)),
-    line("Güncel bakiye", $v(a.balance)),
-    line("Getiri", P(a.ret), sign(a.ret)),
-    line("Kâr hedefi / kalan", `${$v(a.target)} / ${$v(a.toTarget)}`),
-    line("Maks. drawdown (zirveden)", P(a.maxDD), a.maxDD < 0 ? "neg" : ""),
-    line("DD limitine kalan", P(a.toDDLimit)),
+    line("Toplam K/Z", $v(a.total), sign(a.total), "Bütün işlemlerin K/Z toplamı"),
+    line("Güncel bakiye", $v(a.balance), "", "Güncel bakiye = başlangıç + toplam K/Z"),
+    line("Getiri", P(a.ret), sign(a.ret), "Getiri = toplam K/Z ÷ başlangıç bakiyesi"),
+    line("Kâr hedefi / kalan", `${$v(a.target)} / ${$v(a.toTarget)}`, "", `Hedef = başlangıç × %${fmtN(s.profitTarget * 100)}\nKalan = hedef − toplam K/Z (en az 0)`),
+    line("Maks. drawdown (zirveden)", P(a.maxDD), a.maxDD < 0 ? "neg" : "", "Her işlemden sonra: bakiye ÷ o ana kadarki en yüksek bakiye − 1\nBunların en kötüsü"),
+    line("DD limitine kalan", P(a.toDDLimit), "", `DD limitine kalan = %${fmtN(s.maxDrawdown * 100)} limit − şu anki drawdown`),
     line("En kötü gün / günlük limit", `${$v(a.worstDay)} / −${$v(a.dailyLimit)}`, a.worstDay !== null && a.worstDay <= -a.dailyLimit ? "bk-alarm" : ""),
-    line("Ortalama risk / işlem", P(a.avgRisk)),
-    line("Risk hedefini aşan işlem", String(a.overRisk), a.overRisk ? "bk-alarm" : ""),
+    line("Ortalama risk / işlem", P(a.avgRisk), "", "Her işlemde: risk ($) ÷ işlemden önceki bakiye; bunların ortalaması"),
+    line("Risk hedefini aşan işlem", String(a.overRisk), a.overRisk ? "bk-alarm" : "", `Riski %${fmtN(s.riskTarget * 100)} hedefinin %5 fazlasını aşan işlemler`),
     line("Win rate — gece taşınan / gün içi", `${P(a.winRateOvernight)} / ${P(a.winRateIntraday)}`),
     line("Durum", a.status, statusCls),
   ]);

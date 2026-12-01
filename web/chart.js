@@ -20,7 +20,7 @@ import { attachDemo, paintDemo, demoSymbolChanged, demoMenuItems, demoTipAt } fr
 import { setPane, sidePane } from "./sidebar.js";
 import { IndicatorSet, closePanel as closeIndicatorPanel, openPanel as openIndicatorPanel } from "./indicators.js";
 import { sma } from "./indmath.js";
-import { MiniChart } from "./minichart.js";
+import { MiniChart, LINKS } from "./minichart.js";
 import { paintCalendar, calendarAt, calendarFlags, setCalendarFlags } from "./calendar.js";
 import {
   initKeyLevels, keyLevelsExtras, keyLevelsChanged, paintKeyLevels,
@@ -1224,7 +1224,7 @@ function updateHeaderQuote() {
     el("span", { class: "chg-abs", text: `${q.change >= 0 ? "+" : ""}${chartPrice(q.change, d)} ` }),
     `(${q.changePct >= 0 ? "+" : ""}${Number(q.changePct || 0).toFixed(2)}%)`,
   );
-  ch.className = "sym-chg " + signClass(q.changePct);
+  ch.className = "sym-chg dir " + signClass(q.changePct);
   px.className = "sym-price " + signClass(q.changePct);
   updateHeaderFreshness();
 }
@@ -1281,7 +1281,7 @@ function sweepFreshness() {
     } else {
       const q = quotes.get(sym);
       chg.textContent = q ? pct(q.changePct) : "—";
-      chg.className = "chg " + (q ? signClass(q.changePct) : "");
+      chg.className = "chg dir " + (q ? signClass(q.changePct) : "");
     }
   }
   updateHeaderFreshness();
@@ -1536,7 +1536,7 @@ function watchRow(w) {
       el("span", { class: "venue", text: venue(w.symbol) === "binance" ? "BIN" : "FX" }),
     ]),
     el("span", { class: "last", text: q ? price(q.price, w.symbol) : "—" }),
-    el("span", { class: "chg " + (q ? signClass(q.changePct) : ""), text: q ? pct(q.changePct) : "—" }),
+    el("span", { class: "chg dir " + (q ? signClass(q.changePct) : ""), text: q ? pct(q.changePct) : "—" }),
     el("button", {
       class: "exp" + (expanded.has(w.symbol) ? " on" : ""),
       title: expanded.has(w.symbol) ? "Ayrıntıyı kapat" : "Ayrıntıyı aç",
@@ -1625,7 +1625,7 @@ function updateWatchRow(q) {
   last.dataset.v = String(q.price);
   const chg = row.querySelector(".chg");
   chg.textContent = pct(q.changePct);
-  chg.className = "chg " + signClass(q.changePct);
+  chg.className = "chg dir " + signClass(q.changePct);
   if (prev && q.price !== prev) {
     row.classList.remove("flash-up", "flash-down");
     void row.offsetWidth; // restart the animation
@@ -3230,22 +3230,57 @@ const cellHooks = {
   activate: (cell) => guard(swapWithMain)(cell),
   announce: () => { announceCharts(); followCell(); },
   crosshair: (cell, time, price) => syncCrosshairFrom(cell, time, price),
+  // A chart that takes a colour takes its group's instrument: the main
+  // chart's for blue, another orange's for orange.
   relink: (cell) => {
-    if (cell.linked && state.symbol && cell.symbol !== state.symbol) guard(() => cell.load(state.symbol, cell.interval))();
+    const to = cell.linked ? state.symbol : groupSymbol(cell);
+    if (to && cell.symbol !== to) guard(() => cell.load(to, cell.interval))();
+    announceCharts();
+  },
+  pickLink: (cell, anchor) => openLinkMenu(cell, anchor),
+  // A symbol typed into a coloured chart moves the rest of its colour.
+  picked: (cell) => {
+    if (!cell.link || cell.linked) return;
+    for (const c of state.cells) {
+      if (c !== cell && c.link === cell.link && c.symbol !== cell.symbol) guard(() => c.load(cell.symbol, c.interval))();
+    }
     announceCharts();
   },
 };
+
+// groupSymbol is the instrument the other charts of a cell's colour show.
+function groupSymbol(cell) {
+  if (!cell.link) return "";
+  return state.cells.find((c) => c !== cell && c.link === cell.link && c.symbol)?.symbol || "";
+}
+
+function openLinkMenu(cell, anchor) {
+  closeMenu();
+  const menu = el("div", { class: "rail-menu draw-ctx link-menu", role: "menu" }, [
+    el("div", { class: "grp", text: "Bağlantı rengi" }),
+    ...LINKS.map((l) => el("button", {
+      type: "button", role: "menuitemradio", "aria-checked": String(cell.link === l.id), "data-link": l.id || "none",
+      class: cell.link === l.id ? "on" : "",
+      onclick: () => { closeMenu(); cell.setLink(l.id); },
+    }, [el("i", { class: `link-dot link-${l.id || "none"}` }), el("span", { text: l.name })])),
+    el("div", { class: "lay-note muted", text: "Aynı renkteki grafikler aynı sembolü gösterir: birinde sembolü değiştirince ötekiler de değişir." }),
+  ]);
+  document.body.append(menu);
+  placeMenu(menu, anchor, 4);
+  openMenu = menu;
+  setTimeout(() => document.addEventListener("pointerdown", closeOnOutside, true), 0);
+}
 
 function readCells() {
   try { const v = JSON.parse(localStorage.getItem("layout-cells") || "[]"); return Array.isArray(v) ? v : []; } catch { return []; }
 }
 
-// saveCells remembers each companion's timeframe, and its instrument when it
-// is not following the main chart. Slots beyond the current layout keep what
+// saveCells remembers each companion's timeframe and colour, and its
+// instrument when it is not following the main chart. Slots beyond the current layout keep what
 // they had, so going from four charts to two and back loses nothing.
 function saveCells() {
   const saved = readCells();
-  state.cells.forEach((c, i) => { if (c.interval) saved[i] = { interval: c.interval, symbol: c.linked ? null : c.symbol }; });
+  state.cells.forEach((c, i) => { if (c.interval) saved[i] = { interval: c.interval, symbol: c.linked ? null : c.symbol, link: c.link }; });
   try { localStorage.setItem("layout-cells", JSON.stringify(saved.slice(0, 3))); } catch { /* a preference */ }
 }
 
@@ -3262,7 +3297,9 @@ function applyLayout(name) {
   while (state.cells.length < want) {
     const slot = state.cells.length + 1;
     const conf = saved[slot - 1] || {};
-    const cell = new MiniChart({ slot, host: $("#chart-grid"), env: cellEnv, linked: !conf.symbol, on: cellHooks });
+    // Saved before colours: a chart with its own symbol was unlinked.
+    const link = typeof conf.link === "string" ? conf.link : conf.symbol ? "" : "main";
+    const cell = new MiniChart({ slot, host: $("#chart-grid"), env: cellEnv, link, on: cellHooks });
     state.cells.push(cell);
     const symbol = conf.symbol || state.symbol;
     if (symbol) guard(() => cell.load(symbol, conf.interval || defaultCellInterval(slot)))();
@@ -3317,6 +3354,7 @@ async function swapWithMain(cell) {
   cell.symbol = was.symbol; // so following the main chart does not reload it twice
   await loadSymbol(to.symbol, to.interval);
   await cell.load(was.symbol, was.interval);
+  cellHooks.picked(cell); // its colour's other charts come along
   toast(`${ticker(to.symbol)} ${to.interval} ana grafikte`);
 }
 
@@ -3386,7 +3424,7 @@ function openLayoutMenu(anchor) {
     el("div", { class: "menu-sep" }),
     toggle("İmleç eşitle", "sync-cross", "syncCross"),
     toggle("Zaman eşitle (sağ kenar)", "sync-time", "syncTime"),
-    el("div", { class: "lay-note muted", text: "Yan grafikler ana grafiğin sembolünü izler (🔗). ⤢ ya da başlığa çift tık: o grafiği ana grafik yapar." }),
+    el("div", { class: "lay-note muted", text: "Yan grafiğin başlığındaki renk noktası: mavi ana grafiği izler, aynı renktekiler aynı sembolü gösterir. ⤢ ya da başlığa çift tık: o grafiği ana grafik yapar." }),
   ]);
   document.body.append(menu);
   placeMenu(menu, anchor, 4);

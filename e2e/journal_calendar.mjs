@@ -50,6 +50,15 @@ try {
   check("C4 günlük limiti aşan gün kırmızı çerçeveli", /\bbreach\b/.test(d14.cls) && /\bneg\b/.test(d14.cls), JSON.stringify(d14));
   const week = await js(`[...document.querySelectorAll('.cal-w')].map((w) => w.textContent)`);
   check("C5 hafta toplamı (6–12 Temmuz): +40.00 $", week.some((w) => w.startsWith("+40.00 $") && w.includes("3 işlem")), JSON.stringify(week));
+  const marks = await js(`(() => {
+    const m = (n) => n ? getComputedStyle(n, '::before').content : 'yok';
+    const k = [...document.querySelectorAll('#bk-body .bk-kpi > b')];
+    return { best: m(k[3]), worst: m(k[4]), rate: m(k[2]), d7: m(document.querySelector('.cal-d[data-date="2026-07-07"] .cd-pnl')),
+      d14: m(document.querySelector('.cal-d[data-date="2026-07-14"] .cd-pnl')), tip: k[2].getAttribute('title') || k[2].dataset.tip || '' };
+  })()`);
+  check("C14 yön renkle birlikte ▲/▼ ile de veriliyor; değer formülünü söylüyor",
+    marks.best.includes("▲") && marks.worst.includes("▼") && marks.d7.includes("▲") && marks.d14.includes("▼") && marks.rate === "none" && marks.tip.includes("Win ÷ (Win + Loss)"),
+    JSON.stringify(marks));
   let f = await fits();
   check("C6 takvim ekrana sığıyor, yana kaymıyor", f.sideways <= 0 && f.bottom <= f.vh, JSON.stringify(f));
   await shot("journal_calendar");
@@ -94,8 +103,19 @@ try {
   // workbook behind one button, no count over the month.
   await send("Emulation.setDeviceMetricsOverride", { width: 900, height: 800, deviceScaleFactor: 2, mobile: false }); await sleep(600);
   const head = await js(`(() => {
-    // Lines of text: tops more than 4 px apart (a bordered neighbour sits a pixel lower on the same line).
-    const lines = (n) => { const r = document.createRange(); r.selectNodeContents(n); const tops = [...r.getClientRects()].filter((x) => x.width > 1).map((x) => x.top).sort((a, b) => a - b); return tops.filter((t, i) => i === 0 || t - tops[i - 1] > 4).length; };
+    // Lines of text: the text's own boxes, tops more than 4 px apart (a bordered neighbour sits a pixel lower
+    // on the same line). Only text: a fixed-height button's box starts above its centred label.
+    const lines = (n) => {
+      const tops = [];
+      const w = document.createTreeWalker(n, NodeFilter.SHOW_TEXT);
+      for (let t = w.nextNode(); t; t = w.nextNode()) {
+        if (!t.textContent.trim()) continue;
+        const r = document.createRange(); r.selectNodeContents(t);
+        for (const x of r.getClientRects()) if (x.width > 1) tops.push(x.top);
+      }
+      tops.sort((a, b) => a - b);
+      return tops.filter((t, i) => i === 0 || t - tops[i - 1] > 4).length;
+    };
     const items = [...document.querySelectorAll('.bk-head .bk-tab, .bk-head .panel-tools > *')].filter((n) => !n.hidden && n.offsetParent && n.tagName !== 'SELECT');
     return { two: items.filter((n) => lines(n) > 1).map((n) => n.textContent.trim()), count: document.getElementById('bk-count').hidden, excel: !document.getElementById('bk-excel').hidden };
   })()`);
