@@ -248,6 +248,15 @@ const FIB_RETRACE = [0, 0.236, 0.382, 0.5, 0.618, 0.705, 0.79, 1];
 const FIB_EXTEND = [0, 0.382, 0.618, 1, 1.272, 1.618, 2.618, 4.236];
 const GANN_RATIOS = [1 / 8, 2 / 8, 3 / 8, 4 / 8, 5 / 8, 6 / 8, 7 / 8, 1];
 
+// rungLabel labels a ladder's rung only when the rung is on screen. label()
+// keeps a chip inside the chart, which is right for a shape's own name but
+// wrong here: every rung above or below the view would be pushed to the same
+// edge and pile up there, over the legend, naming lines nobody can see.
+function rungLabel(ctx, x, y, text, style, env) {
+  if (!(y >= 0 && y <= env.h)) return;
+  label(ctx, x, y, text, style, env);
+}
+
 // priceLadder paints horizontal rungs between two anchors, labelled with the
 // ratio and the price it lands on.
 function priceLadder(ctx, a, b, style, env, ratios, { extendRight = true } = {}) {
@@ -260,7 +269,7 @@ function priceLadder(ctx, a, b, style, env, ratios, { extendRight = true } = {})
     ctx.moveTo(x0, y);
     ctx.lineTo(right, y);
     ctx.stroke();
-    label(ctx, x0 + 2, y, `${(r * 100).toFixed(1)}  ${env.fmt(env.priceAt(y))}`, style, env);
+    rungLabel(ctx, x0 + 2, y, `${(r * 100).toFixed(1)}  ${env.fmt(env.priceAt(y))}`, style, env);
   }
   ctx.setLineDash([]);
   // A faint wash across the retracement body reads as one zone, not eight lines.
@@ -384,7 +393,7 @@ export const TOOLS = {
       const y = p[2].y + span * r;
       stroke(c, s, r === 0 ? [] : s.dash);
       c.beginPath(); c.moveTo(Math.min(p[0].x, p[2].x), y); c.lineTo(e.w, y); c.stroke();
-      label(c, p[2].x + 2, y, `${(r * 100).toFixed(1)}  ${e.fmt(e.priceAt(y))}`, s, e);
+      rungLabel(c, p[2].x + 2, y, `${(r * 100).toFixed(1)}  ${e.fmt(e.priceAt(y))}`, s, e);
     }
     c.setLineDash([]);
     segment(c, p[0], p[1], { ...s, width: 1 }, { dash: [2, 3] });
@@ -396,7 +405,7 @@ export const TOOLS = {
       const y = p[2].y + span * r;
       stroke(c, s, s.dash);
       c.beginPath(); c.moveTo(p[2].x, y); c.lineTo(e.w, y); c.stroke();
-      label(c, p[2].x + 2, y, `${(r * 100).toFixed(1)}`, s, e);
+      rungLabel(c, p[2].x + 2, y, `${(r * 100).toFixed(1)}`, s, e);
     }
     c.setLineDash([]);
   }),
