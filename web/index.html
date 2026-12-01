@@ -620,53 +620,64 @@
   <form method="dialog" id="prop-form">
     <h3 id="prop-dlg-title">Prop firma profili</h3>
 
-    <label>Hazır profilden başla
-      <select id="prop-preset"><option value="">— boş profil —</option></select>
-    </label>
-    <p class="dlg-note">Hazır profiller 18 Ağustos 2026'da firmaların yayımladığı kurallardan
-      alındı ve düzenlenebilir kopya olarak yüklenir. Firmalar bu sayıları değiştirir;
-      geçerli olan her zaman kendi panelindir.</p>
-
-    <div class="prop-grid">
-      <label class="wide">Profil adı<input id="prop-name" required maxlength="80" placeholder="ör. FTMO 100K Faz 1"></label>
-      <label>Firma<input id="prop-firm" maxlength="60" placeholder="FTMO"></label>
-      <label>Başlangıç bakiyesi<input id="prop-balance" type="number" min="1" step="any" value="100000" required></label>
-      <label>Para birimi<input id="prop-currency" maxlength="8" value="USD"></label>
-
-      <label>Kâr hedefi (%)<input id="prop-target" type="number" min="0" max="100" step="any" value="10">
-        <small>0 = hedef yok (fonlanmış hesap)</small></label>
-
-      <label>Günlük zarar limiti (%)<input id="prop-daily" type="number" min="0" max="100" step="any" value="5"></label>
-      <label>Sıfırlama saati<input id="prop-hour" type="number" min="0" max="23" step="1" value="0"></label>
-      <label>Sıfırlama saat dilimi<select id="prop-zone"></select></label>
-
-      <label>Toplam zarar limiti (%)<input id="prop-max" type="number" min="0" max="100" step="any" value="10"></label>
-      <label>Düşüş türü<select id="prop-mode">
-        <option value="static">Statik — başlangıç bakiyesinden</option>
-        <option value="trailing_eod">Gün sonu takipli — en yüksek kapanış bakiyesinden</option>
-        <option value="trailing_live">Anlık takipli — en yüksek özsermayeden</option>
-      </select></label>
-      <label class="check-line" id="prop-trail-row">
-        <input id="prop-trail" type="checkbox"> Takip başlangıç bakiyesinde dursun
+    <div class="prop-top">
+      <label class="wide">Firma ve hesap
+        <select id="prop-preset"><option value="">Kendi kurallarım</option></select>
       </label>
-
-      <label>Asgari işlem günü<input id="prop-mindays" type="number" min="0" step="1" value="0">
-        <small>pozisyon açılan gün sayısı</small></label>
-      <label>Asgari kârlı gün<input id="prop-minprofit" type="number" min="0" step="1" value="0"></label>
-      <label>Kârlı gün eşiği (%)<input id="prop-profitpct" type="number" min="0" max="100" step="any" value="0"></label>
-
-      <label>Tutarlılık: en iyi gün payı (%)<input id="prop-bestday" type="number" min="0" max="100" step="any" value="0">
-        <small>0 = kural yok. İhlal değildir, ödemeyi bekletir.</small></label>
-
-      <label class="wide">Not<textarea id="prop-note" rows="2" maxlength="500"
-        placeholder="Bu profil hakkında hatırlatma"></textarea></label>
+      <label>Profil adı<input id="prop-name" type="text" required maxlength="80" placeholder="ör. FTMO 100K Faz 1"></label>
+      <label>Başlangıç bakiyesi<input id="prop-balance" type="number" min="1" step="any" value="100000" required></label>
     </div>
 
+    <!-- The rules as one line; the fields behind them fold away. A firm picked
+         from the list fills them, so most people never need to open it. -->
+    <div class="prop-sum" id="prop-sum"></div>
+    <p class="dlg-note" id="prop-preset-note">Hazır kurallar firmaların 18 Ağustos 2026'da yayımladığı
+      kurallardır; geçerli olan her zaman firmanın kendi panelidir.</p>
+
+    <details class="prop-more" id="prop-more">
+      <summary>Kuralları düzenle</summary>
+      <h4>Limitler</h4>
+      <div class="prop-grid">
+        <label>Kâr hedefi (%)<input id="prop-target" type="number" min="0" max="100" step="any" value="10">
+          <small>0 = hedef yok (fonlanmış hesap)</small></label>
+        <label>Günlük zarar limiti (%)<input id="prop-daily" type="number" min="0" max="100" step="any" value="5"></label>
+        <label>Toplam zarar limiti (%)<input id="prop-max" type="number" min="0" max="100" step="any" value="10"></label>
+        <label>Düşüş türü<select id="prop-mode">
+          <option value="static">Statik — başlangıç bakiyesinden</option>
+          <option value="trailing_eod">Gün sonu takipli — en yüksek kapanış bakiyesinden</option>
+          <option value="trailing_live">Anlık takipli — en yüksek özsermayeden</option>
+        </select></label>
+        <label class="check-line wide" id="prop-trail-row">
+          <input id="prop-trail" type="checkbox"> Takip başlangıç bakiyesinde dursun
+        </label>
+        <label>Sıfırlama saati<input id="prop-hour" type="number" min="0" max="23" step="1" value="0">
+          <small>günlük limitin yenilendiği saat</small></label>
+        <label>Sıfırlama saat dilimi<select id="prop-zone"></select></label>
+      </div>
+      <h4>Gün kuralları <small>0 = kural yok</small></h4>
+      <div class="prop-grid">
+        <label>Asgari işlem günü<input id="prop-mindays" type="number" min="0" step="1" value="0"></label>
+        <label>Asgari kârlı gün<input id="prop-minprofit" type="number" min="0" step="1" value="0"></label>
+        <label>Kârlı gün eşiği (%)<input id="prop-profitpct" type="number" min="0" max="100" step="any" value="0"></label>
+        <label>Tutarlılık: en iyi gün payı (%)<input id="prop-bestday" type="number" min="0" max="100" step="any" value="0">
+          <small>ihlal sayılmaz, ödemeyi bekletir</small></label>
+      </div>
+      <h4>Diğer</h4>
+      <div class="prop-grid">
+        <label>Firma<input id="prop-firm" type="text" maxlength="60" placeholder="FTMO"></label>
+        <label>Para birimi<input id="prop-currency" type="text" maxlength="8" value="USD"></label>
+      </div>
+    </details>
+
+    <button type="button" class="linkish" id="prop-note-add">+ Not ekle</button>
+    <label id="prop-note-row" hidden>Not<textarea id="prop-note" rows="2" maxlength="500"
+      placeholder="Bu profil hakkında hatırlatma"></textarea></label>
+
     <p class="dlg-error" id="prop-error" hidden></p>
-    <menu>
+    <div class="dlg-actions">
       <button value="cancel" class="ghost" type="submit" formnovalidate>Vazgeç</button>
       <button value="save" class="primary" id="prop-save" type="submit">Kaydet</button>
-    </menu>
+    </div>
   </form>
 </dialog>
 

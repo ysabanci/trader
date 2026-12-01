@@ -8,6 +8,11 @@ running build is identified by its commit (`/api/health` → `build`).
 
 ## Unreleased
 
+- The prop profile dialog asks for three things: the firm's account, a name
+  and the starting balance. Picking a firm fills the rest and shows the
+  rules as one line; the thirteen fields fold under "Kuralları düzenle",
+  grouped into limits and day rules, and the note waits behind a link.
+
 - The Journal's İstatistik opens on a balance chart: each trading day's
   closing balance against the start and the profit target, what each day
   made against the daily loss limit, and the drawdown from the peak against

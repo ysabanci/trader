@@ -794,7 +794,7 @@ export const SECTIONS = [
       {
         items: [
           { ui: "+ Yeni profil", t: "Profil eklemek", d: "Profil penceresini açar. Listedeki her profilde **Düzenle** ve **Sil** düğmeleri vardır." },
-          { t: "Hazır profilden başla", d: "FTMO, Finotive ve diğer firmaların 18 Ağustos 2026'da yayımladığı kurallar düzenlenebilir bir kopya olarak yüklenir. Firmalar kurallarını değiştirebilir; geçerli olan her zaman firmanın kendi panelidir." },
+          { t: "Firma ve hesap", d: "Listeden bir firma hesabı seçmek profilin adını ve bütün kurallarını doldurur; kurallar altta tek satır olarak özetlenir, alanlar **Kuralları düzenle** altında katlı durur. Çoğu zaman yalnız başlangıç bakiyesini kontrol etmen yeter. **Kendi kurallarım** alanları açar. FTMO, Finotive ve diğer firmaların 18 Ağustos 2026'da yayımladığı kurallar düzenlenebilir bir kopya olarak yüklenir. Firmalar kurallarını değiştirebilir; geçerli olan her zaman firmanın kendi panelidir." },
           { t: "Kâr hedefi (%)", d: "Geçmen gereken kâr. 0 = hedef yok (fonlanmış hesap)." },
           { t: "Günlük zarar limiti (%)", d: "Bir günde kaybedebileceğin en fazla tutar. **Sıfırlama saati** ve **saat dilimi** günün ne zaman başladığını belirler." },
           { t: "Toplam zarar limiti (%)", d: "Hesabın toplamda düşebileceği en alt sınır." },

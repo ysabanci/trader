@@ -147,7 +147,7 @@ const controls = {
   "#pw-save": "Şifre değiştir", "#ss-others": "Diğer cihazlardan çık", "#jr-resolve": "İşlemi ileri sar",
   "#jr-side-long": "SAT · AL", "#jr-lot-up": "Lotu ben gireyim", "#bt-short": "Açığa satışa izin ver", "#bt-stop": "Stop (ATR katı)",
   "#bt-tp": "Hedef (R)", "#bt-risk": "İşlem başı risk", "#bt-lev": "Maks. kaldıraç", "#bt-test": "Sınav dönemi", "#bt-fee": "Komisyon",
-  "#prop-preset": "Hazır profilden başla", "#prop-mode": "Düşüş türü", "#prop-trail": "Takip başlangıç bakiyesinde dursun",
+  "#prop-preset": "Firma ve hesap", "#prop-mode": "Düşüş türü", "#prop-trail": "Takip başlangıç bakiyesinde dursun",
   "#prop-bestday": "Tutarlılık", "#prop-mindays": "Asgari işlem günü", "#prop-daily": "Günlük zarar limiti", "#prop-max": "Toplam zarar limiti",
   "#prop-target": "Kâr hedefi", "#save-tags": "Etiketler", "#jr-setup": "Setup", "#jr-outcome": "Sonucu elle gir",
   "#bk-excel": "Excel ▾", "#bk-import-settings": "Ayarlar sayfasını da al",
