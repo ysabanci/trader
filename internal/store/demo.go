@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"math"
+	"strings"
 	"time"
 )
 
@@ -56,7 +57,12 @@ CREATE TABLE IF NOT EXISTS demo_positions (
   pnl        REAL NOT NULL DEFAULT 0,
   contract   REAL NOT NULL DEFAULT 1,
   rate       REAL NOT NULL DEFAULT 1,
-  journal_id INTEGER NOT NULL DEFAULT 0
+  journal_id INTEGER NOT NULL DEFAULT 0,
+  mae        REAL NOT NULL DEFAULT 0,
+  mfe        REAL NOT NULL DEFAULT 0,
+  closed_lots REAL NOT NULL DEFAULT 0,
+  closed_sum REAL NOT NULL DEFAULT 0,
+  realized   REAL NOT NULL DEFAULT 0
 );
 CREATE INDEX IF NOT EXISTS demo_positions_owner ON demo_positions (owner, outcome);
 `
@@ -119,23 +125,34 @@ type DemoOrder struct {
 // DemoPosition is a position, open or closed. Contract and Rate are fixed at
 // the fill: units per lot, and account currency per unit of the quote
 // currency, so P&L = move × lots × contract × rate.
+//
+// MAE and MFE are the worst and the best price it could have closed at while
+// open (the bid for a long, the ask for a short). A part closed early is
+// booked at once: Lots is what is still open, ClosedLots what went before at
+// ClosedSum ÷ ClosedLots on average, Realized what that made. Once the whole
+// position is closed Lots is all of it again and Exit the average exit.
 type DemoPosition struct {
-	ID        int64      `json:"id"`
-	Owner     string     `json:"-"`
-	Symbol    string     `json:"symbol"`
-	Side      string     `json:"side"`
-	Lots      float64    `json:"lots"`
-	Entry     float64    `json:"entry"`
-	EntryTime time.Time  `json:"entryTime"`
-	Stop      float64    `json:"stop"`
-	Target    float64    `json:"target"`
-	Exit      float64    `json:"exit,omitempty"`
-	ExitTime  *time.Time `json:"exitTime,omitempty"`
-	Outcome   string     `json:"outcome"`
-	PnL       float64    `json:"pnl"`
-	Contract  float64    `json:"contract"`
-	Rate      float64    `json:"rate"`
-	JournalID int64      `json:"journalId,omitempty"`
+	ID         int64      `json:"id"`
+	Owner      string     `json:"-"`
+	Symbol     string     `json:"symbol"`
+	Side       string     `json:"side"`
+	Lots       float64    `json:"lots"`
+	Entry      float64    `json:"entry"`
+	EntryTime  time.Time  `json:"entryTime"`
+	Stop       float64    `json:"stop"`
+	Target     float64    `json:"target"`
+	Exit       float64    `json:"exit,omitempty"`
+	ExitTime   *time.Time `json:"exitTime,omitempty"`
+	Outcome    string     `json:"outcome"`
+	PnL        float64    `json:"pnl"`
+	Contract   float64    `json:"contract"`
+	Rate       float64    `json:"rate"`
+	JournalID  int64      `json:"journalId,omitempty"`
+	MAE        float64    `json:"mae,omitempty"`
+	MFE        float64    `json:"mfe,omitempty"`
+	ClosedLots float64    `json:"closedLots,omitempty"`
+	ClosedSum  float64    `json:"-"`
+	Realized   float64    `json:"realized,omitempty"`
 }
 
 // PnLAt is what the position makes if it closes at price, in the account's
@@ -146,6 +163,28 @@ func (p DemoPosition) PnLAt(price float64) float64 {
 		move = -move
 	}
 	return move * p.Lots * p.Contract * p.Rate
+}
+
+// Stretch widens the position's MAE and MFE to take in price, a price it
+// could close at, and says whether either moved.
+func (p *DemoPosition) Stretch(price float64) bool {
+	if !(price > 0) {
+		return false
+	}
+	worse, better := math.Min, math.Max
+	if p.Side == "short" {
+		worse, better = math.Max, math.Min
+	}
+	mae, mfe := price, price
+	if p.MAE > 0 {
+		mae = worse(p.MAE, price)
+	}
+	if p.MFE > 0 {
+		mfe = better(p.MFE, price)
+	}
+	moved := mae != p.MAE || mfe != p.MFE
+	p.MAE, p.MFE = mae, mfe
+	return moved
 }
 
 // DemoAccountOf returns owner's demo account, ErrNoDemo if there is none.
@@ -213,13 +252,14 @@ func scanDemoOrder(sc scanner) (DemoOrder, error) {
 }
 
 const demoPositionColumns = `id, owner, symbol, side, lots, entry, entry_ts, stop, target, exit, exit_ts,
-	outcome, pnl, contract, rate, journal_id`
+	outcome, pnl, contract, rate, journal_id, mae, mfe, closed_lots, closed_sum, realized`
 
 func scanDemoPosition(sc scanner) (DemoPosition, error) {
 	var p DemoPosition
 	var entry, exit int64
 	err := sc.Scan(&p.ID, &p.Owner, &p.Symbol, &p.Side, &p.Lots, &p.Entry, &entry, &p.Stop, &p.Target,
-		&p.Exit, &exit, &p.Outcome, &p.PnL, &p.Contract, &p.Rate, &p.JournalID)
+		&p.Exit, &exit, &p.Outcome, &p.PnL, &p.Contract, &p.Rate, &p.JournalID,
+		&p.MAE, &p.MFE, &p.ClosedLots, &p.ClosedSum, &p.Realized)
 	p.EntryTime = time.UnixMilli(entry).UTC()
 	if exit > 0 {
 		t := time.UnixMilli(exit).UTC()
@@ -407,8 +447,9 @@ func (s *Store) OpenDemoPosition(p DemoPosition, orderID int64) (DemoPosition, e
 	if p.JournalID, err = res.LastInsertId(); err != nil {
 		return p, err
 	}
-	res, err = tx.Exec(`INSERT INTO demo_positions (owner, symbol, side, lots, entry, entry_ts, stop, target, contract, rate, journal_id)
-		VALUES (?,?,?,?,?,?,?,?,?,?,?)`, p.Owner, p.Symbol, p.Side, p.Lots, p.Entry, at, p.Stop, p.Target, p.Contract, p.Rate, p.JournalID)
+	res, err = tx.Exec(`INSERT INTO demo_positions (owner, symbol, side, lots, entry, entry_ts, stop, target, contract, rate, journal_id, mae, mfe)
+		VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)`, p.Owner, p.Symbol, p.Side, p.Lots, p.Entry, at, p.Stop, p.Target, p.Contract, p.Rate, p.JournalID,
+		p.MAE, p.MFE)
 	if err != nil {
 		return p, err
 	}
@@ -429,11 +470,14 @@ func (s *Store) OpenDemoPosition(p DemoPosition, orderID int64) (DemoPosition, e
 	return p, tx.Commit()
 }
 
-// CloseDemoPosition closes an open position at price, books its P&L into the
-// balance and closes its journal trade. A position already closed is left
-// alone and ErrDemoGone returned, so a stop and a click arriving together
-// cannot book it twice.
-func (s *Store) CloseDemoPosition(owner string, id int64, price float64, outcome string, now time.Time) (DemoPosition, error) {
+// CloseDemoPosition closes what is left of an open position at price, books
+// its P&L into the balance and closes its journal trade with the whole
+// position's result: the average exit over every part, the total P&L, and the
+// excursions. mae and mfe are the engine's, which it keeps more often than it
+// writes; the stored ones stand in when they are 0. A position already closed
+// is left alone and ErrDemoGone returned, so a stop and a click arriving
+// together cannot book it twice.
+func (s *Store) CloseDemoPosition(owner string, id int64, price float64, outcome string, now time.Time, mae, mfe float64) (DemoPosition, error) {
 	tx, err := s.db.Begin()
 	if err != nil {
 		return DemoPosition{}, err
@@ -446,23 +490,79 @@ func (s *Store) CloseDemoPosition(owner string, id int64, price float64, outcome
 	if err != nil {
 		return p, err
 	}
+	p.Stretch(mae)
+	p.Stretch(mfe)
+	p.Stretch(price)
+	rest := round2(p.PnLAt(price))
+	p.PnL = round2(p.Realized + rest)
 	p.Exit, p.Outcome = price, outcome
-	p.PnL = round2(p.PnLAt(price))
+	if p.ClosedLots > 0 {
+		p.Exit = (p.ClosedSum + p.Lots*price) / (p.ClosedLots + p.Lots)
+		p.Lots += p.ClosedLots
+	}
 	t := now.UTC()
 	p.ExitTime = &t
-	if _, err := tx.Exec(`UPDATE demo_positions SET exit=?, exit_ts=?, outcome=?, pnl=? WHERE id=?`,
-		price, t.UnixMilli(), outcome, p.PnL, id); err != nil {
+	if _, err := tx.Exec(`UPDATE demo_positions SET lots=?, exit=?, exit_ts=?, outcome=?, pnl=?, mae=?, mfe=? WHERE id=?`,
+		p.Lots, p.Exit, t.UnixMilli(), outcome, p.PnL, p.MAE, p.MFE, id); err != nil {
 		return p, err
 	}
-	if _, err := tx.Exec(`UPDATE demo_accounts SET balance = balance + ? WHERE owner=?`, p.PnL, owner); err != nil {
+	if _, err := tx.Exec(`UPDATE demo_accounts SET balance = balance + ? WHERE owner=?`, rest, owner); err != nil {
 		return p, err
 	}
 	// The journal names how a trade ended the same way.
-	if _, err := tx.Exec(`UPDATE journal_trades SET exit_ts=?, exit_price=?, outcome=?, pnl=? WHERE owner=? AND id=? AND source=?`,
-		t.UnixMilli(), price, outcome, p.PnL, owner, p.JournalID, SourceDemo); err != nil {
+	if _, err := tx.Exec(`UPDATE journal_trades SET exit_ts=?, exit_price=?, outcome=?, pnl=?, mae_price=?, mfe_price=?
+		WHERE owner=? AND id=? AND source=?`,
+		t.UnixMilli(), p.Exit, outcome, p.PnL, p.MAE, p.MFE, owner, p.JournalID, SourceDemo); err != nil {
 		return p, err
 	}
 	return p, tx.Commit()
+}
+
+// PartCloseDemoPosition closes lots of an open position at price, less than
+// all of it, and books what that part made into the balance at once. The
+// journal hears of it when the rest closes.
+func (s *Store) PartCloseDemoPosition(owner string, id int64, lots, price float64) (DemoPosition, error) {
+	tx, err := s.db.Begin()
+	if err != nil {
+		return DemoPosition{}, err
+	}
+	defer tx.Rollback()
+	p, err := scanDemoPosition(tx.QueryRow(`SELECT `+demoPositionColumns+` FROM demo_positions WHERE owner=? AND id=?`, owner, id))
+	if errors.Is(err, sql.ErrNoRows) || (err == nil && p.Outcome != DemoOpen) {
+		return p, ErrDemoGone
+	}
+	if err != nil {
+		return p, err
+	}
+	if !(lots > 0) || lots >= p.Lots {
+		return p, fmt.Errorf("kısmi kapatma 0 ile %s lot arasında olmalı", lotsText(p.Lots))
+	}
+	part := p
+	part.Lots = lots
+	made := round2(part.PnLAt(price))
+	p.Lots -= lots
+	p.ClosedLots += lots
+	p.ClosedSum += lots * price
+	p.Realized = round2(p.Realized + made)
+	if _, err := tx.Exec(`UPDATE demo_positions SET lots=?, closed_lots=?, closed_sum=?, realized=? WHERE id=?`,
+		p.Lots, p.ClosedLots, p.ClosedSum, p.Realized, id); err != nil {
+		return p, err
+	}
+	if _, err := tx.Exec(`UPDATE demo_accounts SET balance = balance + ? WHERE owner=?`, made, owner); err != nil {
+		return p, err
+	}
+	return p, tx.Commit()
+}
+
+// SetDemoExcursions writes an open position's MAE and MFE as the engine has
+// them.
+func (s *Store) SetDemoExcursions(id int64, mae, mfe float64) error {
+	_, err := s.db.Exec(`UPDATE demo_positions SET mae=?, mfe=? WHERE id=? AND outcome=?`, mae, mfe, id, DemoOpen)
+	return err
+}
+
+func lotsText(v float64) string {
+	return strings.TrimRight(strings.TrimRight(fmt.Sprintf("%.4f", v), "0"), ".")
 }
 
 // SetDemoLevels moves an open position's stop and target. The journal keeps

@@ -3,7 +3,7 @@
 // The Journal page's grey columns against the trader's workbook: its sample
 // row (XAUUSD short, risk 10 $, K/Z 9.4 $ → 0.94R, Win) and a short series
 // for the running figures.
-import { rows, perf, account, breakdown, trParts, fromTR, planRR, resultR, overnightOf, dayTotals, monthGrid, monthTotals } from "../bookmath.js";
+import { rows, perf, account, breakdown, trParts, fromTR, planRR, resultR, moveR, overnightOf, dayTotals, monthGrid, monthTotals } from "../bookmath.js";
 
 let failed = 0;
 const check = (name, ok, detail = "") => {
@@ -24,6 +24,13 @@ check("TR tarihi ve günü", tr.date === "2026-10-14" && tr.time === "15:05" && 
 check("plan R:R 2", near(planRR(sample), 2));
 check("sonuç R = K/Z ÷ risk", near(resultR(sample), 0.94));
 check("fiyattan R (K/Z yokken)", near(resultR({ ...sample, pnl: null }), 1));
+// Excursions in R against the opening stop (short: entry 3718.5, stop 3723.5, 5 = 1R).
+check("short MAE −0.6R", near(moveR(sample, 3721.5), -0.6));
+check("short MFE +2R", near(moveR(sample, 3708.5), 2));
+check("long MFE +1.5R", near(moveR({ entryPrice: 100, stopPrice: 98 }, 103), 1.5));
+check("fiyat ya da stop yoksa boş", moveR(sample, 0) === null && moveR({ ...sample, stopPrice: 0 }, 3710) === null);
+const ex = rows([{ ...sample, maePrice: 3721.5, mfePrice: 3708.5 }], settings)[0];
+check("satırda mae/mfe", near(ex.mae, -0.6) && near(ex.mfe, 2), JSON.stringify([ex.mae, ex.mfe]));
 check("aynı gün kapanan gece taşınmadı", overnightOf(sample) === "Hayır");
 check("ertesi gün kapanan gece taşındı", overnightOf({ ...sample, exitTime: fromTR("2026-10-15", "09:00") }) === "Evet");
 

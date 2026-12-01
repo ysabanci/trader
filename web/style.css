@@ -1857,7 +1857,7 @@ td { font-family: var(--mono); font-variant-numeric: tabular-nums; }
 .dd-f { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
 .dd-f > span { font-size: 10px; color: var(--text-muted); }
 .dd-f > b { font: 500 12px var(--mono); font-variant-numeric: tabular-nums; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.dd-act { align-items: flex-end; }
+.dd-act { display: flex; gap: 4px; }
 .dd-foot { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 7px; font-size: 10.5px; color: var(--text-muted); }
 .dd-sym { background: none; border: 0; padding: 0; color: var(--text); cursor: pointer; font: 500 12px var(--sans); }
 .dd-sym:hover { color: var(--accent); }

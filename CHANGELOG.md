@@ -8,6 +8,13 @@ running build is identified by its commit (`/api/health` → `build`).
 
 ## Unreleased
 
+- Demo account: close half a position (½, rounded down to the lot step) —
+  the part's P&L is booked at once, the journal keeps one trade with the
+  lot-weighted average exit and the whole P&L; BE moves the stop to the
+  entry once price is past it. The server tracks each position's worst and
+  best price (MAE / MFE) and writes them to the journal, where the sheet
+  shows them in R against the opening stop.
+
 - The Journal and the dashboard on the chart's measure: one scale of
   spacing, row heights, type sizes and 4px corners (style.css tokens);
   dashboard and İstatistik cards wear the chart panels' head strip.

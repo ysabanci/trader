@@ -238,14 +238,14 @@ func TestCloseBooksOnceAndResetWaitsForIt(t *testing.T) {
 		t.Fatal("açık pozisyonla sıfırlandı")
 	}
 	r.at(75100)
-	p, err := r.e.Close(me, id)
+	p, err := r.e.Close(me, id, 0)
 	if err != nil || p.PnL != 90 { // 75095 − 75005
 		t.Fatalf("kapanış: %+v %v", p, err)
 	}
-	if _, err := r.e.Close(me, id); !errors.Is(err, store.ErrDemoGone) {
+	if _, err := r.e.Close(me, id, 0); !errors.Is(err, store.ErrDemoGone) {
 		t.Fatalf("ikinci kapanış: %v", err)
 	}
-	if _, err := r.st.CloseDemoPosition(me, id, 1, store.DemoHitSL, r.now); !errors.Is(err, store.ErrDemoGone) {
+	if _, err := r.st.CloseDemoPosition(me, id, 1, store.DemoHitSL, r.now, 0, 0); !errors.Is(err, store.ErrDemoGone) {
 		t.Fatalf("kapalı pozisyon yeniden kapandı: %v", err)
 	}
 	if r.balance(t) != 10090 {
@@ -285,5 +285,130 @@ func TestLoadPicksUpWhatTheStoreHolds(t *testing.T) {
 	hist, _ := r.st.DemoHistory(me, 10)
 	if len(open) != 1 || len(hist) != 1 {
 		t.Fatalf("açık %d, kapanan %d", len(open), len(hist))
+	}
+}
+
+func TestExcursionsReachTheJournal(t *testing.T) {
+	r := newRig(t)
+	r.at(75000)
+	ctx := context.Background()
+	if _, err := r.e.Place(ctx, me, OrderRequest{Symbol: "binance:BTCUSDT", Side: "long", Type: "market", Lots: 1, Stop: 74000}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := r.e.Place(ctx, me, OrderRequest{Symbol: "binance:BTCUSDT", Side: "short", Type: "market", Lots: 1}); err != nil {
+		t.Fatal(err)
+	}
+	r.at(75500) // long's bid 75495 best, short's ask 75505 worst
+	r.at(74600) // long's bid 74595 worst, short's ask 74605 best
+	r.at(75200)
+	open, _ := r.st.DemoOpen(me)
+	for _, p := range open {
+		if _, err := r.e.Close(me, p.ID, 0); err != nil {
+			t.Fatal(err)
+		}
+	}
+	trades, _ := r.st.JournalTrades(me, store.JournalQuery{})
+	if len(trades) != 2 {
+		t.Fatalf("günlük: %+v", trades)
+	}
+	for _, j := range trades {
+		want := [2]float64{74595, 75495} // long: worst bid, best bid
+		if j.Side == "short" {
+			want = [2]float64{75505, 74605} // short: worst ask, best ask
+		}
+		if j.MAEPrice != want[0] || j.MFEPrice != want[1] {
+			t.Fatalf("%s MAE/MFE %v/%v, %v bekleniyordu", j.Side, j.MAEPrice, j.MFEPrice, want)
+		}
+	}
+}
+
+func TestFlushKeepsExcursionsOverARestart(t *testing.T) {
+	r := newRig(t)
+	r.at(75000)
+	got, err := r.e.Place(context.Background(), me, OrderRequest{Symbol: "binance:BTCUSDT", Side: "long", Type: "market", Lots: 1})
+	if err != nil {
+		t.Fatal(err)
+	}
+	id := got.(store.DemoPosition).ID
+	r.at(76000) // bid 75995
+	r.e.Flush()
+	// A restart: a fresh engine over the same store.
+	e2 := New(r.st, nil, r.e.value)
+	e2.now = r.e.now
+	if err := e2.Load(); err != nil {
+		t.Fatal(err)
+	}
+	e2.OnQuote("binance:BTCUSDT", Quote{Bid: 74900, Ask: 74910, At: r.now})
+	p, err := e2.Close(me, id, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if p.MFE != 75995 || p.MAE != 74900 {
+		t.Fatalf("yeniden başlatma sonrası MAE/MFE %v/%v", p.MAE, p.MFE)
+	}
+}
+
+func TestPartialCloseBooksAtOnceAndTheJournalAverages(t *testing.T) {
+	r := newRig(t)
+	r.at(75000)
+	ctx := context.Background()
+	got, err := r.e.Place(ctx, me, OrderRequest{Symbol: "binance:BTCUSDT", Side: "long", Type: "market", Lots: 1, Stop: 74005})
+	if err != nil {
+		t.Fatal(err)
+	}
+	id := got.(store.DemoPosition).ID
+	if _, err := r.e.Close(me, id, -1); err == nil {
+		t.Fatal("negatif lot kabul edildi")
+	}
+	r.at(75100) // bid 75095
+	p, err := r.e.Close(me, id, 0.4)
+	if err != nil {
+		t.Fatal(err)
+	}
+	// (75095 − 75005) × 0.4 = 36, booked now.
+	if math.Abs(p.Lots-0.6) > 1e-9 || p.Realized != 36 || math.Abs(r.balance(t)-10036) > 1e-6 {
+		t.Fatalf("kısmi: %+v bakiye %v", p, r.balance(t))
+	}
+	if open, _ := r.st.DemoOpen(me); len(open) != 1 || math.Abs(open[0].Lots-0.6) > 1e-9 {
+		t.Fatalf("açık kalan: %+v", open)
+	}
+	if j, _ := r.st.JournalTrades(me, store.JournalQuery{}); j[0].Outcome != "open" {
+		t.Fatalf("günlük erken kapandı: %+v", j[0])
+	}
+	r.at(75200)                       // bid 75195: the rest, (75195 − 75005) × 0.6 = 114
+	done, err := r.e.Close(me, id, 5) // more than is open closes what is open
+	if err != nil {
+		t.Fatal(err)
+	}
+	// Average exit 0.4 × 75095 + 0.6 × 75195 = 75155; 150 in all, as one lot
+	// from 75005 to 75155 makes.
+	if done.Lots != 1 || math.Abs(done.Exit-75155) > 1e-6 || done.PnL != 150 || math.Abs(r.balance(t)-10150) > 1e-6 {
+		t.Fatalf("son kapanış: %+v bakiye %v", done, r.balance(t))
+	}
+	j, _ := r.st.JournalTrades(me, store.JournalQuery{})
+	if math.Abs(j[0].ExitPrice-75155) > 1e-6 || j[0].PnL == nil || *j[0].PnL != 150 || j[0].Lots != 1 {
+		t.Fatalf("günlük: %+v", j[0])
+	}
+}
+
+func TestStopAfterAPartialCloseTakesTheRest(t *testing.T) {
+	r := newRig(t)
+	r.at(75000)
+	got, err := r.e.Place(context.Background(), me, OrderRequest{Symbol: "binance:BTCUSDT", Side: "short", Type: "market", Lots: 2, Stop: 76000})
+	if err != nil {
+		t.Fatal(err)
+	}
+	id := got.(store.DemoPosition).ID
+	r.at(74000) // ask 74005: one lot off at +990
+	if _, err := r.e.Close(me, id, 1); err != nil {
+		t.Fatal(err)
+	}
+	r.at(76000) // ask 76005 through the stop: −1010 on the other lot
+	hist, _ := r.st.DemoHistory(me, 10)
+	if len(hist) != 1 || hist[0].Lots != 2 || hist[0].PnL != -20 || hist[0].Outcome != store.DemoHitSL {
+		t.Fatalf("geçmiş: %+v", hist)
+	}
+	if math.Abs(r.balance(t)-9980) > 1e-6 {
+		t.Fatalf("bakiye %v", r.balance(t))
 	}
 }

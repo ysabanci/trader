@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"net/http"
 	"strings"
 	"time"
@@ -244,7 +245,15 @@ func (s *Server) demoClose(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, http.StatusBadRequest, err)
 		return
 	}
-	p, err := s.demo.Close(owner(r), id)
+	// No body, or no lots in it, closes the whole position.
+	var req struct {
+		Lots float64 `json:"lots"`
+	}
+	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 1<<12)).Decode(&req); err != nil && !errors.Is(err, io.EOF) {
+		writeErr(w, http.StatusBadRequest, fmt.Errorf("geçersiz istek: %w", err))
+		return
+	}
+	p, err := s.demo.Close(owner(r), id, req.Lots)
 	if err != nil {
 		demoErr(w, err)
 		return

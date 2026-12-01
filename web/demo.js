@@ -364,8 +364,11 @@ function renderRows() {
       html += card("position",
         `${sym(p.symbol)}${side(p.side, sideName(p.side))}<b class="dd-pnl ${tone(x)}" data-float="${p.id}">${usd(x || 0)}</b>`,
         field("Lot", lotsText(p.lots)) + field("Giriş", fmtFor(p.symbol, p.entry)) + field("Fiyat", px ? fmtFor(p.symbol, px) : "—") + level("stop", p.stop) + level("target", p.target)
-          + `<div class="dd-f dd-act"><button class="ghost small" data-close="${p.id}" title="Piyasa fiyatından kapat">Kapat</button></div>`,
-        `<span>Açılış ${stamp(p.entryTime)}</span>`);
+          + (p.realized ? `<div class="dd-f"><span>Alınan</span><b class="${tone(p.realized)}" title="Kısmi kapatılan ${lotsText(p.closedLots || 0)} lotun K/Z'si; bakiyeye işlendi">${usd(p.realized)}</b></div>` : ""),
+        `<span>Açılış ${stamp(p.entryTime)}</span><span class="dd-act">`
+          + `<button class="ghost small" data-be="${p.id}" title="Stop'u girişe çek (başabaş)">BE</button>`
+          + `<button class="ghost small" data-half="${p.id}" title="Yarısını piyasa fiyatından kapat">½</button>`
+          + `<button class="ghost small" data-close="${p.id}" title="Piyasa fiyatından kapat">Kapat</button></span>`);
     }
   } else if (state.tab === "orders") {
     if (!v.orders.length) html = `<p class="dd-empty">Bekleyen emir yok.</p>`;
@@ -381,7 +384,10 @@ function renderRows() {
     for (const p of v.history) {
       html += card("history",
         `${sym(p.symbol)}${side(p.side, sideName(p.side))}<b class="dd-pnl ${tone(p.pnl)}">${usd(p.pnl)}</b>`,
-        field("Lot", lotsText(p.lots)) + field("Giriş", fmtFor(p.symbol, p.entry)) + field("Çıkış", fmtFor(p.symbol, p.exit)) + field("Sonuç", how[p.outcome] || p.outcome),
+        field("Lot", lotsText(p.lots)) + field("Giriş", fmtFor(p.symbol, p.entry))
+          + field(p.closedLots ? "Ort. çıkış" : "Çıkış", fmtFor(p.symbol, p.exit))
+          + field("Sonuç", (how[p.outcome] || p.outcome) + (p.closedLots ? " · kısmi" : ""))
+          + (p.mae ? field("En kötü", fmtFor(p.symbol, p.mae)) + field("En iyi", fmtFor(p.symbol, p.mfe)) : ""),
         p.exitTime ? `<span>Kapanış ${stamp(p.exitTime)}</span>` : "");
     }
   }
@@ -401,6 +407,8 @@ function bindDock() {
     if (!b) return;
     if (b.dataset.open) state.ctx?.open(b.dataset.open);
     if (b.dataset.close) { await post(`/api/demo/positions/${b.dataset.close}/close`, {}); await refresh(); }
+    if (b.dataset.half) { await closeHalf(Number(b.dataset.half)); await refresh(); }
+    if (b.dataset.be) { await breakeven(Number(b.dataset.be)); await refresh(); }
     if (b.dataset.cancel) { await del(`/api/demo/orders/${b.dataset.cancel}`); await refresh(); }
   }));
   body.addEventListener("change", guard(async (ev) => {
@@ -417,6 +425,33 @@ function bindDock() {
       await refresh();
     }
   }));
+}
+
+// closeHalf closes half of a position, rounded down to the symbol's lot step.
+async function closeHalf(id) {
+  const p = state.view?.positions.find((x) => x.id === id);
+  if (!p) return;
+  const s = await specOf(p.symbol).catch(() => null);
+  const step = s?.spec?.lotStep > 0 ? s.spec.lotStep : 0.01;
+  const half = +(Math.floor(p.lots / 2 / step + 1e-9) * step).toFixed(8);
+  if (!(half > 0)) throw new Error(`${lotsText(p.lots)} lot yarıya bölünemez (lot adımı ${lotsText(step)})`);
+  await post(`/api/demo/positions/${p.id}/close`, { lots: half });
+  toast(`${lotsText(half)} lot kapatıldı, ${lotsText(p.lots - half)} lot açık`);
+}
+
+// inProfit says whether a position could close above its entry now: the only
+// time a stop can go to the entry.
+function inProfit(p) {
+  const px = closePrice(p);
+  return !!px && (p.side === "short" ? px < p.entry : px > p.entry);
+}
+
+// breakeven moves a position's stop to its entry.
+async function breakeven(id) {
+  const p = state.view?.positions.find((x) => x.id === id);
+  if (!p) return;
+  if (!inProfit(p)) throw new Error("Başabaş için fiyat girişin lehine geçmiş olmalı");
+  await post(`/api/demo/positions/${p.id}`, { stop: p.entry, target: p.target });
 }
 
 async function reset() {
@@ -471,6 +506,8 @@ export function paintDemo(ctx, env) {
       ];
       if (!(stop > 0)) parts.push({ text: "SL", fill: "#fff", color: RED, border: RED, act: "drag", kind: "stop", id: p.id, tip: "Stop loss koymak için aşağı ya da yukarı sürükle" });
       if (!(target > 0)) parts.push({ text: "TP", fill: "#fff", color: GREEN, border: GREEN, act: "drag", kind: "target", id: p.id, tip: "Take profit koymak için sürükle" });
+      if (stop !== p.entry && inProfit(p)) parts.push({ text: "BE", fill: "#fff", color: BLUE, border: BLUE, act: "be", id: p.id, tip: "Stop'u girişe çek (başabaş)" });
+      parts.push({ text: "½", fill: "#fff", color: GREY, border: GREY, act: "half", id: p.id, tip: "Yarısını piyasa fiyatından kapat" });
       parts.push({ text: "✕", fill: "#fff", color: GREY, border: GREY, act: "close", id: p.id, tip: "Pozisyonu piyasa fiyatından kapat" });
       label(ctx, x0, ye, parts);
       tag(ctx, right, env.w, ye, p.entry, BLUE);
@@ -686,6 +723,10 @@ const up = guard(async (ev) => {
 const act = guard(async (hit) => {
   if (hit.act === "close") {
     await post(`/api/demo/positions/${hit.id}/close`, {});
+  } else if (hit.act === "half") {
+    await closeHalf(hit.id);
+  } else if (hit.act === "be") {
+    await breakeven(hit.id);
   } else if (hit.act === "cancel") {
     await del(`/api/demo/orders/${hit.id}`);
   } else if (hit.act === "clear") {

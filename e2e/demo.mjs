@@ -115,8 +115,15 @@ try {
   v = (await api("/api/demo")).body;
   check("D14 emir iptal edildi", v.orders.length === 0, String(v.orders.length));
 
-  // Close from the positions tab.
+  // Half of it first, then the rest, from the positions tab.
   await js(`document.querySelector('.dd-tab[data-tab="positions"]').click()`); await sleep(300);
+  const acts = await js(`[...document.querySelectorAll('#dd-body .dd-act button')].map((b) => b.textContent)`);
+  check("D14b kartta BE · ½ · Kapat", acts.join(",") === "BE,½,Kapat", JSON.stringify(acts));
+  await js(`document.querySelector('#dd-body [data-half]').click()`); await sleep(1500);
+  v = (await api("/api/demo")).body;
+  const half = v.positions[0];
+  check("D14c ½ yarısını kapattı, K/Z bakiyede", half && Math.abs(half.lots - 0.05) < 1e-9 && Math.abs(half.closedLots - 0.05) < 1e-9
+    && Math.abs(v.account.balance - (100000 + (half.realized || 0))) < 0.01, JSON.stringify(half || {}).slice(0, 200));
   await js(`document.querySelector('#dd-body [data-close]').click()`); await sleep(1500);
   v = (await api("/api/demo")).body;
   const h = v.history[0];
@@ -125,6 +132,10 @@ try {
   const j = (await api("/api/journal")).body;
   const jr = j.find((t) => t.source === "demo");
   check("D17 günlükte demo kaydı", jr && jr.outcome === "manual" && jr.lots === 0.1 && jr.stopPrice === pos.stop, JSON.stringify(jr || {}).slice(0, 160));
+  check("D17b geçmişte tüm lot, kısmi, ortalama çıkış", h && Math.abs(h.lots - 0.1) < 1e-9 && Math.abs(h.closedLots - 0.05) < 1e-9 && jr && Math.abs(jr.exitPrice - h.exit) < 1e-6,
+    JSON.stringify({ lots: h?.lots, closed: h?.closedLots, exit: h?.exit, jexit: jr?.exitPrice }));
+  check("D17c MAE/MFE günlükte (long: en kötü ≤ en iyi)", jr && jr.maePrice > 0 && jr.mfePrice >= jr.maePrice && jr.maePrice === h.mae && jr.mfePrice === h.mfe,
+    JSON.stringify({ mae: jr?.maePrice, mfe: jr?.mfePrice }));
   await js(`document.querySelector('.dd-tab[data-tab="history"]').click()`); await sleep(400);
   await shot("demo_history");
 

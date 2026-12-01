@@ -85,7 +85,15 @@ type Engine struct {
 	orders map[string][]store.DemoOrder    // symbol -> pending
 	open   map[string][]store.DemoPosition // symbol -> open
 	quotes map[string]Quote
+	// moved holds the open positions whose MAE or MFE changed since they
+	// were last written: every quote can move them, so they are written
+	// every flushEvery rather than on every tick.
+	moved map[int64]bool
 }
+
+// flushEvery is how often the excursions the quotes moved are written. A
+// restart loses at most this much of them; the close writes the final ones.
+const flushEvery = 30 * time.Second
 
 // New returns an engine over st. hub may be nil in tests, which feed quotes
 // through OnQuote.
@@ -93,7 +101,7 @@ func New(st *store.Store, hub *live.Hub, value Valuer) *Engine {
 	return &Engine{
 		store: st, hub: hub, value: value, now: time.Now,
 		orders: map[string][]store.DemoOrder{}, open: map[string][]store.DemoPosition{},
-		quotes: map[string]Quote{},
+		quotes: map[string]Quote{}, moved: map[int64]bool{},
 	}
 }
 
@@ -131,10 +139,15 @@ func (e *Engine) Run(ctx context.Context) {
 	}
 	events, cancel := e.hub.Subscribe()
 	defer cancel()
+	tick := time.NewTicker(flushEvery)
+	defer tick.Stop()
+	defer e.Flush()
 	for {
 		select {
 		case <-ctx.Done():
 			return
+		case <-tick.C:
+			e.Flush()
 		case ev, ok := <-events:
 			if !ok {
 				return
@@ -144,6 +157,26 @@ func (e *Engine) Run(ctx context.Context) {
 					e.OnQuote(q.Symbol, dq)
 				}
 			}
+		}
+	}
+}
+
+// Flush writes the MAE and MFE the quotes have moved since the last flush.
+func (e *Engine) Flush() {
+	e.mu.Lock()
+	var due []store.DemoPosition
+	for _, ps := range e.open {
+		for _, p := range ps {
+			if e.moved[p.ID] {
+				due = append(due, p)
+			}
+		}
+	}
+	e.moved = map[int64]bool{}
+	e.mu.Unlock()
+	for _, p := range due {
+		if err := e.store.SetDemoExcursions(p.ID, p.MAE, p.MFE); err != nil {
+			log.Printf("demo: pozisyon %d MAE/MFE yazılamadı: %v", p.ID, err)
 		}
 	}
 }
@@ -189,7 +222,11 @@ func (e *Engine) OnQuote(symbol string, q Quote) {
 	var hits []hit
 	stay := e.open[symbol][:0]
 	for _, p := range e.open[symbol] {
+		if p.Stretch(q.closeAt(p.Side)) {
+			e.moved[p.ID] = true
+		}
 		if out := reached(p, q); out != "" {
+			delete(e.moved, p.ID)
 			hits = append(hits, hit{p, out})
 		} else {
 			stay = append(stay, p)
@@ -261,6 +298,7 @@ func (e *Engine) fill(o store.DemoOrder, q Quote) {
 		Owner: o.Owner, Symbol: o.Symbol, Side: o.Side, Lots: o.Lots, Entry: q.openAt(o.Side),
 		EntryTime: e.now().UTC(), Stop: o.Stop, Target: o.Target, Contract: contract, Rate: rate,
 	}
+	p.Stretch(q.closeAt(p.Side))
 	p, err = e.store.OpenDemoPosition(p, o.ID)
 	if err != nil {
 		if !errors.Is(err, store.ErrDemoGone) {
@@ -276,7 +314,7 @@ func (e *Engine) fill(o store.DemoOrder, q Quote) {
 }
 
 func (e *Engine) close(p store.DemoPosition, price float64, outcome string) {
-	done, err := e.store.CloseDemoPosition(p.Owner, p.ID, price, outcome, e.now())
+	done, err := e.store.CloseDemoPosition(p.Owner, p.ID, price, outcome, e.now(), p.MAE, p.MFE)
 	if err != nil {
 		if !errors.Is(err, store.ErrDemoGone) {
 			log.Printf("demo: pozisyon %d kapatılamadı: %v", p.ID, err)
@@ -347,10 +385,12 @@ func (e *Engine) Place(ctx context.Context, owner string, r OrderRequest) (any, 
 		if err != nil {
 			return nil, fmt.Errorf("pozisyon değerlenemedi: %w", err)
 		}
-		p, err := e.store.OpenDemoPosition(store.DemoPosition{
+		p := store.DemoPosition{
 			Owner: owner, Symbol: r.Symbol, Side: r.Side, Lots: r.Lots, Entry: px, EntryTime: e.now().UTC(),
 			Stop: r.Stop, Target: r.Target, Contract: contract, Rate: rate,
-		}, 0)
+		}
+		p.Stretch(q.closeAt(p.Side))
+		p, err = e.store.OpenDemoPosition(p, 0)
 		if err != nil {
 			return nil, err
 		}
@@ -506,17 +546,26 @@ func (e *Engine) find(owner string, id int64) (store.DemoPosition, bool) {
 	return store.DemoPosition{}, false
 }
 
-// Close closes an open position at the current price.
-func (e *Engine) Close(owner string, id int64) (store.DemoPosition, error) {
+// Close closes an open position at the current price: lots of it when lots is
+// above 0 and below what is open, all of it otherwise.
+func (e *Engine) Close(owner string, id int64, lots float64) (store.DemoPosition, error) {
 	p, ok := e.find(owner, id)
 	if !ok {
 		return p, store.ErrDemoGone
+	}
+	if lots < 0 || math.IsNaN(lots) || math.IsInf(lots, 0) {
+		return p, errors.New("lot negatif olamaz")
 	}
 	q, err := e.quote(p.Symbol)
 	if err != nil {
 		return p, err
 	}
-	done, err := e.store.CloseDemoPosition(owner, id, q.closeAt(p.Side), store.DemoClosed, e.now())
+	// A hair under the whole position is all of it: what is left would be
+	// float noise nobody could close.
+	if lots > 0 && lots < p.Lots*(1-1e-9) {
+		return e.closePart(p, lots, q.closeAt(p.Side))
+	}
+	done, err := e.store.CloseDemoPosition(owner, id, q.closeAt(p.Side), store.DemoClosed, e.now(), p.MAE, p.MFE)
 	if err != nil {
 		return done, err
 	}
@@ -527,9 +576,31 @@ func (e *Engine) Close(owner string, id int64) (store.DemoPosition, error) {
 	return done, nil
 }
 
+// closePart closes lots of p at price and keeps the rest open.
+func (e *Engine) closePart(p store.DemoPosition, lots, price float64) (store.DemoPosition, error) {
+	left, err := e.store.PartCloseDemoPosition(p.Owner, p.ID, lots, price)
+	if err != nil {
+		return left, err
+	}
+	e.mu.Lock()
+	for i, x := range e.open[p.Symbol] {
+		if x.ID == p.ID {
+			x.Lots, x.ClosedLots, x.ClosedSum, x.Realized = left.Lots, left.ClosedLots, left.ClosedSum, left.Realized
+			e.open[p.Symbol][i] = x
+			left.MAE, left.MFE = x.MAE, x.MFE
+		}
+	}
+	e.mu.Unlock()
+	if e.publish != nil {
+		e.publish(p.Owner, map[string]any{"event": "partial", "position": p.ID})
+	}
+	return left, nil
+}
+
 func (e *Engine) drop(symbol string, id int64) {
 	e.mu.Lock()
 	defer e.mu.Unlock()
+	delete(e.moved, id)
 	keep := e.open[symbol][:0]
 	for _, p := range e.open[symbol] {
 		if p.ID != id {
