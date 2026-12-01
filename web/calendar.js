@@ -379,7 +379,7 @@ function row(e, now, st) {
     el("span", { class: "cal-time", text: when }),
     el("span", { class: "cal-imp", title: IMPACT_LABEL[e.impact] || e.impact }),
     el("span", { class: "cal-ccy", text: e.currency === "ALL" ? "Tümü" : e.currency }),
-    el("span", { class: "cal-title" }, [e.url ? extLink(e.url, e.title) : document.createTextNode(e.title)]),
+    el("span", { class: "cal-title", title: e.title }, [e.url ? extLink(e.url, e.title) : document.createTextNode(e.title)]),
     el("span", { class: "cal-nums", text: nums, title: "T: tahmin · Ö: önceki" }),
     el("span", { class: "cal-left", text: isNext ? countdown(e.ms - now) : "" }),
   ]);

@@ -63,6 +63,10 @@ running build is identified by its commit (`/api/health` → `build`).
   new timeframe's name meanwhile.
 
 ### Fixes
+- The economic calendar's event names were set in the Journal calendar's
+  16px heading (both are .cal-title) and cut to a few letters; they read at
+  the row's size again, and in the side pane the forecast and previous go
+  under the name so it shows whole. The full name is also on hover.
 - Fibonacci rungs above or below the view no longer pile their labels in
   the chart's top-left corner, over the legend; an off-screen rung goes
   unlabelled, like its line.
