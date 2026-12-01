@@ -58,6 +58,13 @@ try {
   await sleep(800);
   await shot("demo_position");
 
+  // The position's lines sit wherever the market puts the price in the bars
+  // on screen: at a fresh high the entry was 93 px under the chart's top and
+  // a point 120 px above it fell on the toolbar. Room above and below the
+  // bars keeps the lines, and the points the steps below use, on the plot.
+  await js(`(${MOD("chart.js")}).then((m) => m.chartState().chart.priceScale('right').applyOptions({ scaleMargins: { top: 0.3, bottom: 0.3 } }))`);
+  await sleep(500);
+
   // Drag the stop 40 px down on the chart.
   const geo = await js(`(${MOD("chart.js")}).then((m) => { const s = m.chartState(); const r = document.getElementById('chart-stage').getBoundingClientRect();
     return { left: r.left, top: r.top, ySL: s.main.priceToCoordinate(${pos.stop}), yE: s.main.priceToCoordinate(${pos.entry}) }; })`);
@@ -72,8 +79,12 @@ try {
   const moved = v.positions[0]?.stop;
   check("D9 SL sürüklenince aşağı taşındı", moved < pos.stop && moved > pos.stop - 2000, `${pos.stop} → ${moved}`);
 
-  // Right-click above the price: a sell limit at that price.
-  const yAbove = geo.yE - 120;
+  // Right-click above the price: a sell limit at that price. The point is a
+  // price — 300 over the bid, under the target — not a fixed pixel offset,
+  // and it must lie on the plot.
+  const yAbove = await js(`Promise.all([${MOD("chart.js")}, ${MOD("core.js")}]).then(([m, c]) => { const q = c.quotes.get('binance:BTCUSDT');
+    return m.chartState().main.priceToCoordinate((q.bid > 0 ? q.bid : q.price) + 300); })`);
+  check("D9b sağ tık noktası grafiğin içinde, girişin üstünde", yAbove > 20 && yAbove < geo.yE, `${Math.round(yAbove)} px · giriş ${Math.round(geo.yE)} px`);
   await send("Input.dispatchMouseEvent", { type: "mousePressed", x: X, y: geo.top + yAbove, button: "right", buttons: 2, clickCount: 1 });
   await send("Input.dispatchMouseEvent", { type: "mouseReleased", x: X, y: geo.top + yAbove, button: "right", buttons: 0, clickCount: 1 });
   await sleep(600);
