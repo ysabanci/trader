@@ -66,6 +66,11 @@ try {
   s = await state();
   const cal = await js(`({ head: document.querySelector('#sp-cal .pop-head')?.textContent || '', pop: !!document.getElementById('cal-pop') && !document.getElementById('cal-pop').hidden })`);
   check("S9 grafikte takvim hapı yan paneli açıyor, popover değil", s.shown.join() === "calendar" && /Ekonomik takvim/.test(cal.head) && !cal.pop, JSON.stringify(cal));
+  // An event's title is the row's text, not the Journal calendar's heading
+  // (both are .cal-title): same size as the row, normal weight.
+  const ft = await js(`(() => { const t = document.querySelector('#sp-cal .cal-row .cal-title'); if (!t) return null; const s = getComputedStyle(t);
+    return { size: s.fontSize, weight: s.fontWeight, row: getComputedStyle(t.closest('.cal-row')).fontSize }; })()`);
+  check("S9b haber adı satır boyunda, kalın değil", ft && ft.size === ft.row && Number(ft.weight) < 600, JSON.stringify(ft));
   await shot("sidebar_calendar");
 
   await send("Page.reload"); await sleep(4500);

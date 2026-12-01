@@ -567,6 +567,11 @@ input::placeholder, textarea::placeholder { color: var(--text-muted); }
 .sp-alerts .alert-body, .sp-cal .cal-body { flex: 1; max-height: none; min-height: 0; }
 .sp-alerts .pop-head, .sp-cal .pop-head { flex: none; }
 .sp-alerts .alert-sweep, .sp-alerts .alert-foot, .sp-cal .cal-foot { flex: none; }
+/* The side pane is narrow: the forecast and previous figures go under the
+   title so it keeps the row's width, and the countdown takes only its own. */
+.sp-cal .cal-row { grid-template-columns: 44px 8px 32px minmax(0, 1fr) auto; row-gap: 0; }
+.sp-cal .cal-nums { grid-column: 4 / -1; grid-row: 2; font-size: 10.5px; }
+.sp-cal .cal-nums:empty { display: none; }
 
 .watch { display: flex; flex-direction: column; min-height: 0; }
 .watch-add { display: flex; gap: 6px; padding: 8px; border-bottom: 1px solid var(--border); }
@@ -1953,7 +1958,7 @@ td { font-family: var(--mono); font-variant-numeric: tabular-nums; }
 
 .cal, .dj { display: flex; flex-direction: column; gap: var(--space-4); flex: 1; min-height: 0; }
 .cal-head, .dj-head { display: flex; align-items: center; gap: var(--space-3); flex: none; }
-.cal-title { margin: 0 var(--space-2); font: 600 var(--fs-16) var(--sans); }
+h2.cal-title { margin: 0 var(--space-2); font: 600 var(--fs-16) var(--sans); }
 .cal-nav { font-size: var(--fs-16); line-height: 1; padding: var(--space-1) var(--space-4); }
 .cal-grid {
   flex: 1; min-height: 340px; display: grid; gap: var(--space-2);
