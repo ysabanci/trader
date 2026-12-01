@@ -122,6 +122,21 @@ try {
   check("C13 başlık sade (900 px): Excel tek düğme, sayaç takvimde yok, hiçbir etiket iki satır değil", head.excel && head.count && head.two.length === 0, JSON.stringify(head));
   await js(`(() => { for (const n of document.querySelectorAll("*")) if (n.scrollTop) n.scrollTop = 0; scrollTo(0, 0); })()`); await sleep(200);
   await shot("journal_head_900");
+
+  // İstatistik opens on the balance chart: three trading days, a column each
+  // (two up, the 14th down through the daily limit), the limits named.
+  await js(`(() => { const f = document.getElementById('bk-filter'); f.value = 'E2E'; f.dispatchEvent(new Event('change')); })()`); await sleep(400);
+  await js(`document.querySelector('.bk-tab[data-page="stats"]').click()`); await sleep(700);
+  const bc = await js(`(() => { const c = document.querySelector('.bc-card'); if (!c) return null;
+    return { svg: !!c.querySelector('svg.bc-svg'), up: c.querySelectorAll('.bc-up').length, down: c.querySelectorAll('.bc-down').length,
+      refs: [...c.querySelectorAll('.bc-ref-t')].map((t) => t.textContent), first: c.querySelector('.bc-card .bc-host') !== null && c === document.querySelector('.bk-stats').firstElementChild }; })()`);
+  check("C15 istatistikte bakiye grafiği: 3 gün, 2 yukarı 1 aşağı sütun, limitler adlı", bc && bc.svg && bc.first && bc.up === 2 && bc.down === 1 &&
+    ["Başlangıç", "Günlük limit", "DD limiti"].every((r) => bc.refs.includes(r)), JSON.stringify(bc));
+  const tipText = await js(`(() => { const h = document.querySelector('.bc-hit'); const r = h.getBoundingClientRect();
+    h.dispatchEvent(new PointerEvent('pointermove', { clientX: r.right - 3, clientY: r.top + 40, bubbles: true }));
+    const t = document.querySelector('.bc-tip'); return t.hidden ? '' : t.textContent; })()`);
+  check("C16 üzerine gelince son günün kutusu: tarih, bakiye, günün kaybı, DD", /14 Temmuz 2026/.test(tipText) && /Bakiye/.test(tipText) && /Gün −/.test(tipText) && /DD [−-]\d/.test(tipText), tipText);
+  await shot("journal_balance_chart");
 } catch (err) {
   check("betik", false, err.message);
 } finally {

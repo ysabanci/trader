@@ -2071,6 +2071,41 @@ h2.cal-title { margin: 0 var(--space-2); font: 600 var(--fs-16) var(--sans); }
 .bk-kv b { font: 500 var(--fs-12) var(--mono); font-variant-numeric: tabular-nums; text-align: right; }
 .bk-kv .pos { color: var(--up); }
 .bk-kv .neg { color: var(--down); }
+
+/* The balance chart (bookcharts.js): one card across the stats grid, its
+   marks in the page's tokens so both themes follow. */
+.bc-card { grid-column: 1 / -1; }
+.bc-head { display: flex; align-items: baseline; gap: var(--space-3); }
+.bc-sub { font-size: var(--fs-11); color: var(--text-muted); }
+.bc-empty { margin: 0; padding: var(--space-3) 0; font-size: var(--fs-12); color: var(--text-muted); }
+.bc-host { position: relative; }
+.bc-svg { display: block; overflow: visible; }
+.bc-gl { stroke: var(--grid); stroke-width: 1; }
+.bc-tick { font: 10px var(--mono); font-variant-numeric: tabular-nums; fill: var(--text-muted); }
+.bc-ptitle { font: 600 10.5px var(--sans); letter-spacing: .04em; fill: var(--text-2); }
+.bc-ref { stroke-width: 1; stroke-dasharray: 4 3; }
+text.bc-ref-t { font: 10px var(--sans); stroke: none; }
+.bc-start { stroke: var(--text-muted); fill: var(--text-muted); }
+.bc-target { stroke: var(--up); fill: var(--up); }
+.bc-limit { stroke: var(--down); fill: var(--down); }
+.bc-eq-line { fill: none; stroke: var(--accent); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+.bc-eq-area { fill: var(--accent); fill-opacity: .08; stroke: none; }
+.bc-up { fill: var(--up); }
+.bc-down { fill: var(--down); }
+.bc-dd-line { fill: none; stroke: var(--down); stroke-width: 1.5; stroke-linejoin: round; }
+.bc-dd-area { fill: var(--down); fill-opacity: .14; stroke: none; }
+.bc-cross { stroke: var(--text-muted); stroke-width: 1; stroke-dasharray: 2 2; pointer-events: none; }
+.bc-dot { fill: var(--accent); stroke: var(--surface-1); stroke-width: 2; pointer-events: none; }
+.bc-hit { fill: transparent; cursor: crosshair; }
+.bc-tip {
+  position: absolute; pointer-events: none; z-index: 2;
+  display: flex; flex-direction: column; gap: 2px; padding: var(--space-2) var(--space-3);
+  background: var(--surface-2); border: 1px solid var(--border-2); border-radius: var(--r);
+  box-shadow: var(--shadow); font: var(--fs-11) var(--mono); font-variant-numeric: tabular-nums; color: var(--text); white-space: nowrap;
+}
+.bc-tip b { font: 600 var(--fs-11) var(--sans); }
+.bc-tip .pos { color: var(--up); }
+.bc-tip .neg { color: var(--down); }
 .bk-cut { width: 100%; border-collapse: collapse; font-size: var(--fs-12); font-variant-numeric: tabular-nums; }
 .bk-cut th { text-align: left; color: var(--text-muted); font-weight: 500; padding: var(--space-1) var(--space-2); border-bottom: 1px solid var(--border); }
 .bk-cut td { padding: var(--space-1) var(--space-2); border-bottom: 1px solid var(--border); }

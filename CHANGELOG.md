@@ -8,6 +8,11 @@ running build is identified by its commit (`/api/health` → `build`).
 
 ## Unreleased
 
+- The Journal's İstatistik opens on a balance chart: each trading day's
+  closing balance against the start and the profit target, what each day
+  made against the daily loss limit, and the drawdown from the peak against
+  its limit, on one time axis, with the day's figures on hover.
+
 - The watchlist folds into groups by kind — favourites, crypto, forex,
   commodities, indices, shares — each heading with its count and the
   group's average change; folded groups stay folded. The class tabs and
