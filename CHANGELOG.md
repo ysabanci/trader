@@ -8,6 +8,10 @@ running build is identified by its commit (`/api/health` → `build`).
 
 ## Unreleased
 
+- A first visit opens in the dark theme, one look across the frame, the
+  chart and the pages; a theme already chosen is kept, and the black frame
+  around a white chart stays in the theme button's round.
+
 - The prop profile dialog asks for three things: the firm's account, a name
   and the starting balance. Picking a firm fills the rest and shows the
   rules as one line; the thirteen fields fold under "Kuralları düzenle",
