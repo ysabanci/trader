@@ -63,6 +63,9 @@ running build is identified by its commit (`/api/health` → `build`).
   new timeframe's name meanwhile.
 
 ### Fixes
+- Fibonacci rungs above or below the view no longer pile their labels in
+  the chart's top-left corner, over the legend; an off-screen rung goes
+  unlabelled, like its line.
 - The demo account's cards are cards in the markup too, not a table
   restyled; a zero K/Z no longer shows as a red "−0,00 $".
 - The range buttons' browser check waits for the new bars instead of five
