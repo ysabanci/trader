@@ -37,6 +37,27 @@ try {
   check("S3 listede sembol seçince panel açık kalıyor", rows > 1 && s.shown.join() === "watch", `${rows} satır`);
   await shot("sidebar_watch");
 
+  // The list is grouped by kind; a heading folds its group, and stays folded.
+  const groups = () => js(`[...document.querySelectorAll('#watch-list .watch-group')].map((g) => ({ k: g.dataset.group, n: +g.querySelector('.wg-n').textContent, open: g.getAttribute('aria-expanded') === 'true' }))`);
+  const gs = await groups();
+  const counted = gs.reduce((a, g) => a + g.n, 0);
+  const total = await js(`document.querySelectorAll('#watch-list .watch-row').length`);
+  check("S3b türe göre gruplar, sayıları satırlarla tutuyor, sekme yok", gs.length >= 2 && gs[0].k === "crypto" && counted === total && !(await js(`!!document.getElementById('watch-tabs')`)),
+    `${JSON.stringify(gs)} · ${total} satır`);
+  const first = gs[0];
+  await js(`document.querySelector('#watch-list .watch-group[data-group="${first.k}"]').click()`); await sleep(400);
+  const afterFold = await js(`document.querySelectorAll('#watch-list .watch-row').length`);
+  // The pane comes back open after a reload (S10), so it is not clicked again.
+  await js(`location.reload()`); await sleep(3500);
+  const kept = (await groups()).find((g) => g.k === first.k);
+  check("S3c başlık grubu katlıyor, yenileyince katlı kalıyor", afterFold === total - first.n && kept && !kept.open, `${total} → ${afterFold} · ${JSON.stringify(kept)}`);
+  await js(`document.querySelector('#watch-list .watch-group[data-group="${first.k}"]').click()`); await sleep(400);
+  // The average shows once one of the group's symbols has a price, and is
+  // left blank while none has (a feed still starting).
+  const g = await js(`(() => { const h = document.querySelector('#watch-list .watch-group[data-group="${first.k}"]'); const rows = []; for (let n = h.nextElementSibling; n && !n.classList.contains('watch-group'); n = n.nextElementSibling) if (n.classList.contains('watch-row')) rows.push(n.querySelector('.chg').textContent);
+    return { avg: h.querySelector('.wg-avg').textContent, priced: rows.filter((t) => /%$/.test(t)).length }; })()`);
+  check("S3d grup açıldı, başlıkta ortalama değişim (fiyat varsa)", (g.priced ? /%$/.test(g.avg) : g.avg === "") && (await js(`document.querySelectorAll('#watch-list .watch-row').length`)) === total, JSON.stringify(g));
+
   await rail("watch"); await sleep(700);
   s = await state();
   const back = await box("#chart-host");
