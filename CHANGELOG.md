@@ -8,6 +8,11 @@ running build is identified by its commit (`/api/health` → `build`).
 
 ## Unreleased
 
+- The watchlist folds into groups by kind — favourites, crypto, forex,
+  commodities, indices, shares — each heading with its count and the
+  group's average change; folded groups stay folded. The class tabs and
+  the venue tag go, rows are denser, and the detail chevron shows on hover.
+
 - Demo account: close half a position (½, rounded down to the lot step) —
   the part's P&L is booked at once, the journal keeps one trade with the
   lot-weighted average exit and the whole P&L; BE moves the stop to the

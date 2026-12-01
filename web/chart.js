@@ -1344,82 +1344,106 @@ export const loadWatchlist = guard(async () => {
   }
 });
 
-// Asset classes for the watchlist tabs. A flat list is fine at eight symbols
-// and unreadable at fifty, and the class is derivable from the symbol itself.
-const CLASSES = [
-  { key: "all", label: "Hepsi", test: () => true },
-  { key: "crypto", label: "Kripto", test: (s) => s.startsWith("binance:") },
+// The kinds the watchlist groups its symbols under, in the order the groups
+// appear, read off the symbol itself. A flat list is fine at eight symbols and
+// unreadable at fifty. PAXG is gold on Binance (shown as XAUUSD), so it sits
+// with the commodities; a Yahoo symbol none of the patterns claims is a share.
+const KINDS = [
+  { key: "crypto", label: "Kripto", test: (s) => s.startsWith("binance:") && s !== "binance:PAXGUSDT" },
   { key: "fx", label: "FX", test: (s) => s.includes("=X") },
-  { key: "commodity", label: "Emtia", test: (s) => s.includes("=F") },
+  { key: "commodity", label: "Emtia", test: (s) => s.includes("=F") || s === "binance:PAXGUSDT" },
   { key: "index", label: "Endeks", test: (s) => s.includes(":^") || s.includes("-Y.") },
+  { key: "stock", label: "Hisse", test: (s) => s.startsWith("yahoo:") },
 ];
+const OTHER_KIND = { key: "other", label: "Diğer" };
+const kindOf = (symbol) => KINDS.find((k) => k.test(symbol)) || OTHER_KIND;
 
-let watchClass = localStorage.getItem("watch-class") || "all";
+// Which groups are folded, kept across visits: folding is how a group the
+// trader is not following gets out of the way.
+const FOLD_KEY = "watch-folded";
+const folded = new Set((() => { try { return JSON.parse(localStorage.getItem(FOLD_KEY) || "[]"); } catch { return []; } })());
+const saveFolded = () => { try { localStorage.setItem(FOLD_KEY, JSON.stringify([...folded])); } catch { /* private window */ } };
+
+// Which group each listed symbol is drawn under, so a tick can repaint that
+// group's average without redrawing the list.
+const watchGroupOf = new Map();
 
 // Which rows have their detail panel open. Kept for the session only: it is a
 // glance, not a setting worth restoring.
 const expanded = new Set();
 let editingWatch = false;
 
-function renderWatchTabs() {
-  const host = $("#watch-tabs");
-  if (!host) return;
-  // Editing lists every symbol whatever the class, and shows no prices, so a
-  // highlighted filter tab and a price header would both be claiming something
-  // that is not on screen.
-  host.hidden = editingWatch;
-  const cols = $("#watch-cols");
-  if (cols) cols.hidden = editingWatch;
-  if (editingWatch) return;
-  host.replaceChildren(...CLASSES.map((c) => {
-    const n = c.key === "all"
-      ? state.watch.length
-      : state.watch.filter((w) => c.test(w.symbol)).length;
-    return el("button", {
-      class: "wtab" + (watchClass === c.key ? " on" : ""),
-      type: "button",
-      text: n && c.key !== "all" ? `${c.label} ${n}` : c.label,
-      onclick: () => {
-        watchClass = c.key;
-        localStorage.setItem("watch-class", c.key);
-        renderWatchlist();
-      },
-    });
-  }));
+// groupAverage is the mean change of the group's symbols that have a price.
+function groupAverage(symbols) {
+  const xs = symbols.map((s) => quotes.get(s)?.changePct).filter((v) => Number.isFinite(v));
+  return xs.length ? xs.reduce((a, v) => a + v, 0) / xs.length : null;
+}
+
+function paintGroupAverage(node, symbols) {
+  const avg = groupAverage(symbols);
+  node.textContent = avg === null ? "" : pct(avg);
+  node.className = "wg-avg dir " + (avg === null ? "" : signClass(avg));
+  node.title = avg === null ? "" : `Gruptaki ${symbols.length} sembolün ortalama değişimi`;
 }
 
 function renderWatchlist() {
   const host = $("#watch-list");
   if (!host) return;
-  renderWatchTabs();
+  // Editing lists every symbol and shows no prices, so the price header would
+  // be naming columns that are not on screen.
+  const cols = $("#watch-cols");
+  if (cols) cols.hidden = editingWatch;
   host.replaceChildren();
+  watchGroupOf.clear();
   if (editingWatch) return renderWatchEditor(host);
 
-  const cls = CLASSES.find((c) => c.key === watchClass) || CLASSES[0];
-  const shown = state.watch.filter((w) => cls.test(w.symbol));
-  const favs = shown.filter((w) => w.favorite);
-  const rest = shown.filter((w) => !w.favorite);
+  // Favourites first, as their own group; the rest under their kind.
+  const groups = [];
+  const favs = state.watch.filter((w) => w.favorite);
+  if (favs.length) groups.push({ key: "fav", label: "Favoriler", rows: favs });
+  for (const k of [...KINDS, OTHER_KIND]) {
+    const rows = state.watch.filter((w) => !w.favorite && kindOf(w.symbol) === k);
+    if (rows.length) groups.push({ key: k.key, label: k.label, rows });
+  }
 
-  const section = (title, rows) => {
-    if (!rows.length) return;
-    if (title) host.append(el("div", { class: "watch-group", text: title }));
-    for (const w of rows) {
+  for (const g of groups) {
+    const shut = folded.has(g.key);
+    const symbols = g.rows.map((w) => w.symbol);
+    const avg = el("span", { class: "wg-avg" });
+    paintGroupAverage(avg, symbols);
+    host.append(el("button", {
+      class: "watch-group" + (shut ? " folded" : ""),
+      type: "button",
+      "data-group": g.key,
+      "aria-expanded": String(!shut),
+      title: shut ? `${g.label} grubunu aç` : `${g.label} grubunu katla`,
+      onclick: () => {
+        if (folded.has(g.key)) folded.delete(g.key);
+        else folded.add(g.key);
+        saveFolded();
+        renderWatchlist();
+      },
+    }, [
+      el("span", { class: "wg-car", "aria-hidden": "true", text: shut ? "▸" : "▾" }),
+      el("span", { class: "wg-name", text: g.label }),
+      el("span", { class: "wg-n", text: String(g.rows.length) }),
+      avg,
+    ]));
+    for (const s of symbols) watchGroupOf.set(s, { node: avg, symbols });
+    if (shut) continue;
+    for (const w of g.rows) {
       host.append(watchRow(w));
       if (expanded.has(w.symbol)) host.append(watchDetail(w));
     }
-  };
-  section(favs.length ? "Favoriler" : null, favs);
-  section(favs.length ? "Diğerleri" : null, rest);
-
-  if (!shown.length) {
-    host.append(el("p", {
-      class: "empty",
-      text: state.watch.length ? "Bu kategoride sembol yok." : "İzleme listesi boş. + ile sembol ekle.",
-    }));
   }
-  $("#watch-foot").textContent = shown.length === state.watch.length
-    ? `${state.watch.length} enstrüman`
-    : `${shown.length} / ${state.watch.length} enstrüman`;
+
+  if (!state.watch.length) {
+    host.append(el("p", { class: "empty", text: "İzleme listesi boş. + ile sembol ekle." }));
+  }
+  const hidden = groups.filter((g) => folded.has(g.key)).reduce((n, g) => n + g.rows.length, 0);
+  $("#watch-foot").textContent = hidden
+    ? `${state.watch.length} enstrüman · ${hidden} katlı grupta`
+    : `${state.watch.length} enstrüman`;
 }
 
 /* ── watchlist editing ──────────────────────────────────────────────── */
@@ -1531,9 +1555,9 @@ function watchRow(w) {
         renderWatchlist();
       }),
     }),
+    // No venue tag: the group heading above says what kind of symbol it is.
     el("div", { class: "name" }, [
       el("span", { class: "tick", text: ticker(w.symbol), title: w.symbol }),
-      el("span", { class: "venue", text: venue(w.symbol) === "binance" ? "BIN" : "FX" }),
     ]),
     el("span", { class: "last", text: q ? price(q.price, w.symbol) : "—" }),
     el("span", { class: "chg dir " + (q ? signClass(q.changePct) : ""), text: q ? pct(q.changePct) : "—" }),
@@ -1615,6 +1639,9 @@ function updateWatchRow(q) {
   // An open detail panel is showing the same quote, so it moves with the row.
   const box = $(`.watch-detail[data-detail="${CSS.escape(q.symbol)}"]`);
   if (box) fillWatchDetail(box, q.symbol);
+  // The group's average moves with it, folded or not.
+  const g = watchGroupOf.get(q.symbol);
+  if (g) paintGroupAverage(g.node, g.symbols);
 
   const row = $(`.watch-row[data-symbol="${CSS.escape(q.symbol)}"]`);
   if (!row) return;
