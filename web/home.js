@@ -82,10 +82,11 @@ function demoBody(v) {
   const total = v.equity - a.start;
   return el("div", {}, [
     el("div", { class: "home-figs" }, [
-      fig("Bakiye", `${money(a.balance)} $`),
-      fig("Equity", `${money(v.equity)} $`),
-      fig("Açık K/Z", usd(v.float), cls(v.float)),
-      fig("Toplam", `${usd(total)} (${pct(total / a.start * 100)})`, cls(total)),
+      fig("Bakiye", `${money(a.balance)} $`, "", "Bakiye = başlangıç + kapanan işlemlerin K/Z'si"),
+      fig("Equity", `${money(v.equity)} $`, "", `Equity = bakiye + açık K/Z\n= ${money(a.balance)} ${usd(v.float)}`),
+      fig("Açık K/Z", usd(v.float), cls(v.float), "Açık pozisyonların canlı fiyatla K/Z'si; long bid'le, short ask'le"),
+      fig("Toplam", `${usd(total)} (${pct(total / a.start * 100)})`, cls(total),
+        `Toplam = equity − başlangıç = ${money(v.equity)} − ${money(a.start)}\nYüzde: toplam ÷ başlangıç`),
     ]),
     ...(v.positions || []).slice(0, 3).map((p) => el("div", { class: "home-row" }, [
       el("span", { class: `home-side ${p.side === "short" ? "neg" : "pos"}`, text: p.side === "short" ? "Short" : "Long" }),
@@ -102,10 +103,14 @@ function propBody(v) {
   const room = (floor) => (floor == null ? null : st.balance - floor);
   const daily = room(st.dailyFloor), max = room(st.maxFloor);
   return el("div", { class: "home-figs" }, [
-    fig("Bakiye", `${money(st.balance)} $`),
-    fig("Bugün", usd(st.today), cls(st.today)),
-    fig("Günlük limite", daily == null ? "—" : `${money(daily)} $`, daily != null && daily < st.dailyLimit * 0.25 ? "neg" : ""),
-    fig("Toplam limite", max == null ? "—" : `${money(max)} $`),
+    fig("Bakiye", `${money(st.balance)} $`, "", "Bakiye = girdiğin bakiye + sonra Journal'da kapanan lotlu işlemlerin K/Z'si"),
+    fig("Bugün", usd(st.today), cls(st.today), "Bu prop gününde (sıfırlamadan beri) kapanan işlemlerin K/Z toplamı"),
+    fig("Günlük limite", daily == null ? "—" : `${money(daily)} $`, daily != null && daily < st.dailyLimit * 0.25 ? "bad" : "",
+      daily == null ? "" : `Günlük limite = bakiye − günlük taban = ${money(st.balance)} − ${money(st.dailyFloor)}` +
+        `\nGünlük taban = gün başı bakiye ${money(st.dayStart)} − günlük limit ${money(st.dailyLimit)}` +
+        "\nAçık pozisyonlar sayılmaz; canlı hali üst çubuktaki Prop panelinde"),
+    fig("Toplam limite", max == null ? "—" : `${money(max)} $`, "",
+      max == null ? "" : `Toplam limite = bakiye − toplam taban = ${money(st.balance)} − ${money(st.maxFloor)}`),
   ]);
 }
 
@@ -138,8 +143,9 @@ function newsBody(items) {
   return box;
 }
 
-function fig(label, value, c = "") {
-  return el("div", { class: "home-fig" }, [el("span", { text: label }), el("b", { class: c, text: value })]);
+// fig is a labelled figure; tip, when given, is how it is worked out.
+function fig(label, value, c = "", tip = "") {
+  return el("div", { class: "home-fig" }, [el("span", { text: label }), el("b", { class: c, text: value, title: tip || null })]);
 }
 
 // paintWatch writes the watchlist from the live quotes, as they arrive.
@@ -157,7 +163,7 @@ function paintWatch() {
         el("button", { type: "button", class: "home-link", text: ticker(sym), onclick: () => state.openSymbol(sym) }),
         el("span", { class: "home-main" }),
         el("b", { class: "home-num", text: q?.price ? String(+q.price.toPrecision(8)) : "—" }),
-        el("span", { class: `home-num ${cls(q?.changePct)}`, text: pct(q?.changePct) }),
+        el("span", { class: `home-num dir ${cls(q?.changePct)}`, text: pct(q?.changePct) }),
       ]);
     }));
   });

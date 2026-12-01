@@ -319,10 +319,10 @@ function renderFigures() {
   const share = f.total / f.start * 100;
   const shareText = Math.abs(share) < 0.005 ? "0.00" : `${share > 0 ? "+" : "−"}${Math.abs(share).toFixed(2)}`;
   box.innerHTML = `
-    <span>Bakiye <b>${money(f.bal)}</b></span>
-    <span>Equity <b>${money(f.equity)}</b></span>
-    <span>Açık K/Z <b class="${cls(f.float)}">${usd(f.float)}</b></span>
-    <span title="Başlangıç ${money(f.start)} $">Toplam <b class="${cls(f.total)}">${usd(f.total)}</b> <i>${shareText}%</i></span>`;
+    <span>Bakiye <b title="Bakiye = başlangıç + kapanan işlemlerin K/Z'si">${money(f.bal)}</b></span>
+    <span>Equity <b title="Equity = bakiye + açık K/Z">${money(f.equity)}</b></span>
+    <span>Açık K/Z <b class="${cls(f.float)}" title="Açık pozisyonların canlı fiyatla K/Z'si; long bid'le, short ask'le">${usd(f.float)}</b></span>
+    <span>Toplam <b class="${cls(f.total)}" title="Toplam = equity − başlangıç (${money(f.start)} $)&#10;Yüzde: toplam ÷ başlangıç">${usd(f.total)}</b> <i>${shareText}%</i></span>`;
 }
 
 function renderDock() {

@@ -321,11 +321,11 @@ export const SECTIONS = [
           "Düzeni seç: **Tek grafik**, **2 · yan yana**, **2 · alt alta**, **3 · bir büyük, iki küçük** ya da **4 · 2 × 2**.",
         ],
       },
-      { p: "İlk hücre **ana grafiktir**: araç çubuğu, çizim rayı, alarmlar ve diğer bütün araçlar ona etki eder; birden çok grafik varken üst kenarında ince bir vurgu çizgisi bulunur. Diğerleri **yan grafiklerdir** ve ana grafikten büyük periyotlarda açılır (ana grafik 1h ise 4h, 1d ve 1w)." },
+      { p: "İlk hücre **ana grafiktir**: araç çubuğu, çizim rayı, alarmlar ve diğer bütün araçlar ona etki eder; birden çok grafik varken üst kenarında ince mavi bir çizgi bulunur. Diğerleri **yan grafiklerdir** ve ana grafikten büyük periyotlarda açılır (ana grafik 1h ise 4h, 1d ve 1w)." },
       { h: "Yan grafiğin başlığı" },
       {
         items: [
-          { ui: "🔗", t: "Bağlantı", d: "Bağlıyken yan grafik ana grafiğin sembolünü izler; ana grafikte sembol değişince o da değişir. Tıklarsan bağ kopar ve bir sembol kutusu açılır: istediğin sembolü yazıp **Enter**'a bas." },
+          { ui: "■", t: "Bağlantı rengi", d: "Aynı renkteki grafikler aynı sembolü gösterir; renk grafiğin üst kenarında da çizgi olarak görünür. **Mavi** ana grafiğin rengidir: mavi yan grafik ana grafiğin sembolünü izler. **Turuncu** ve **mor** kendi gruplarıdır: birinin sembol kutusuna yazıp **Enter**'a basınca aynı renkteki ötekiler de o sembole geçer; ana grafik değişince onlar değişmez. **Bağsız** (boş kare) grafik yalnız kendi sembolünü gösterir. Kareye tıklayıp rengi seç." },
           { ui: "4h ▾", t: "Periyot", d: "Yan grafiğin periyodu." },
           { ui: "ƒx", t: "Göstergeler", d: "Yan grafiğe kendi göstergelerini eklersin; ana grafiğinkilerden bağımsızdır." },
           { ui: "⤢", t: "Ana grafik yap", d: "Bu grafikle ana grafik yer değiştirir (sembol ve periyot). Başlığa çift tıklamak da aynı işi görür. Yan grafikte çizim yapmak ya da alarm kurmak istediğinde bunu kullan." },
@@ -448,7 +448,7 @@ export const SECTIONS = [
   {
     id: "pano",
     title: "Pano",
-    lead: "Grafiği açmadan önce bakılanlar tek sayfada. Her kartın sağ üstündeki bağlantı, kartın konusunun asıl yerine götürür.",
+    lead: "Grafiği açmadan önce bakılanlar tek sayfada. Her kartın sağ üstündeki bağlantı, kartın konusunun asıl yerine götürür. Altı noktalı bir değerin üzerine gelince nasıl hesaplandığı yazar.",
     blocks: [
       {
         items: [
@@ -474,6 +474,7 @@ export const SECTIONS = [
           { ui: "Takvim · Liste", t: "Görünüm", d: "Journal bir ay takvimiyle açılır; **Liste** eski tabloyu (Excel'in Journal sayfası) gösterir. Seçim hatırlanır." },
           { t: "Gün hücresi", d: "Günün K/Z'si (K/Z girilmemişse R), R'si ve işlem sayısı. Yeşil kazanç, kırmızı kayıp; renk koyuluğu ayın en büyük gününe göre. **!** bir kural bozuldu, **✎** not ya da ders var, **●** açık işlem. Günlük kayıp limitini aşan gün kırmızı çerçevelidir, bugün mavi." },
           { t: "Hafta ve ay", d: "Satırın sonundaki **Hafta** o haftanın toplamıdır. Üstteki şeritte ayın K/Z'si, toplam R, kazanma oranı, en iyi ve en kötü gün. ‹ › ile ay değişir, **Bugün** bu aya döner." },
+          { ui: "▲ ▼", t: "Yön işareti", d: "Kazanç ▲, kayıp ▼ ile de gösterilir; yeşil ile kırmızı ayırt edilemese de yön okunur. Fiyat değişimlerinde (izleme listesi, grafik başlığı, Pano) de aynıdır. Altı noktalı bir değerin (KPI'lar, İstatistik satırları) üzerine gelince formülü yazar." },
           { t: "Günün sayfası", d: "Bir güne tıklayınca açılır ve ekrana sığar: günün K/Z'si, R'si, işlemleri, günlük limitin ne kadarının kullanıldığı ve gün sonu bakiyesi; altında o günün işlemleri kart kart, tablodaki bütün alanlarla. Kartta değiştirdiğin her alan kaydedilir, özet hemen güncellenir. **+ İşlem** o güne işlem ekler; ‹ › önceki/sonraki gün, **← Takvim** geri döner." },
         ],
       },
@@ -664,7 +665,7 @@ export const SECTIONS = [
   {
     id: "prop-bekci",
     title: "Prop bekçisi (günlük kayıp)",
-    lead: "Canlı prop hesabının firmanın günlük ve toplam zarar tabanlarına ne kadar uzak olduğunu anlık gösterir. MT5 köprüsü gelene kadar bakiye senin platformdan okuyup girdiğin bakiyedir; sonrasını günlükteki işlemlerinden ben eklerim, açık işlemlerini canlı fiyatla değerlerim.",
+    lead: "Canlı prop hesabının firmanın günlük ve toplam zarar tabanlarına ne kadar uzak olduğunu anlık gösterir. MT5 köprüsü gelene kadar bakiye senin platformdan okuyup girdiğin bakiyedir; sonrasını günlükteki işlemlerinden ben eklerim, açık işlemlerini canlı fiyatla değerlerim. Panelde bir değerin üzerine gelince formülü, o anki sayılarla yazar (örneğin kalan = özsermaye − taban).",
     blocks: [
       { h: "Kurmak" },
       {

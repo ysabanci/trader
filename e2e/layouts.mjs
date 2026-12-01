@@ -85,7 +85,7 @@ const press = async (k, code, vk, modifiers = 0) => {
 const rect = async (sel) => JSON.parse(await js(`JSON.stringify(document.querySelector(${JSON.stringify(sel)})?.getBoundingClientRect() || null)`));
 const clickSel = async (sel) => { const r = await rect(sel); if (!r) return false; await click(Math.round(r.left + r.width / 2), Math.round(r.top + r.height / 2)); return true; };
 const cells = () => S(`return { layout: S.layout, grid: document.getElementById('chart-grid').className, main: [S.symbol, S.interval],
-  cells: S.cells.map((c) => ({ sym: c.symbol, iv: c.interval, n: c.candles.length, linked: c.linked, items: c.layer.items.length, last: c.candles.at(-1)?.close, hov: !!c.hovering })) };`);
+  cells: S.cells.map((c) => ({ sym: c.symbol, iv: c.interval, n: c.candles.length, linked: c.linked, link: c.link, items: c.layer.items.length, last: c.candles.at(-1)?.close, hov: !!c.hovering })) };`);
 const posts = [];
 ws.addEventListener("message", (ev) => {
   const m = JSON.parse(ev.data);
@@ -157,7 +157,11 @@ const c6 = await cells();
 check("M10 ⤢ ile yer değiştirdi: ana 4h, yan grafik 1h", c6.main[1] === "4h" && c6.cells[0].iv === "1h", JSON.stringify([c6.main, c6.cells[0]]));
 
 // 7. Unlink one and give it its own instrument; the linked ones follow the main.
-await clickSel('.chart-cell[data-slot="3"] .cell-link'); await sleep(200);
+const pickLink = async (slot, link) => {
+  await clickSel(`.chart-cell[data-slot="${slot}"] .cell-link`); await sleep(250);
+  await clickSel(`.link-menu button[data-link="${link}"]`); await sleep(300);
+};
+await pickLink(3, "none");
 await js(`(() => { const i = document.querySelector('.chart-cell[data-slot="3"] .cell-sym-input'); i.focus(); i.select(); })()`);
 await typeText("ETHUSDT"); await press("Enter", "Enter", 13);
 await waitFor(`S.cells[2].symbol === 'binance:ETHUSDT' && S.cells[2].candles.length > 10`, 15000); await sleep(400);
@@ -186,6 +190,27 @@ await js(`document.querySelector('.tab[data-view="chart"]').click()`); await sle
 await waitFor(`S.cells.length === 3 && S.cells.every((c) => c.candles.length > 10)`, 20000); await sleep(800);
 const c9 = await cells();
 check("M14 yenileyince düzen ve yan grafikler geri geldi", c9.layout === "4" && c9.cells.length === 3 && c9.cells[2].sym === "binance:ETHUSDT" && !c9.cells[2].linked, JSON.stringify(c9.cells.map((c) => [c.sym, c.iv, c.linked])));
+
+// 9b. Colour groups: two orange companions show one instrument, typed into
+// either; the main chart moves only the blue one.
+await pickLink(2, "orange");
+await pickLink(3, "orange");
+await waitFor(`S.cells[2].symbol === S.cells[1].symbol && S.cells[2].candles.length > 10`, 20000); await sleep(400);
+const g1 = await cells();
+check("M18 turuncuya geçen grafik turuncu grubun sembolünü aldı", g1.cells[1].link === "orange" && g1.cells[2].link === "orange" && g1.cells[2].sym === g1.cells[1].sym && g1.cells[0].link === "main",
+  JSON.stringify(g1.cells.map((c) => [c.sym, c.link])));
+await js(`(() => { const i = document.querySelector('.chart-cell[data-slot="3"] .cell-sym-input'); i.focus(); i.select(); })()`);
+await typeText("BNBUSDT"); await press("Enter", "Enter", 13);
+await waitFor(`S.cells[1].symbol === 'binance:BNBUSDT' && S.cells[2].symbol === 'binance:BNBUSDT' && S.cells[1].candles.length > 10`, 20000); await sleep(400);
+await load("binance:ETHUSDT", "4h");
+await waitFor(`S.cells[0].symbol === 'binance:ETHUSDT'`, 20000); await sleep(800);
+const g2 = await cells();
+check("M19 turunculardan birine yazılan sembol ötekine geçti; ana grafik yalnız maviyi taşıdı",
+  g2.cells[0].sym === "binance:ETHUSDT" && g2.cells[1].sym === "binance:BNBUSDT" && g2.cells[2].sym === "binance:BNBUSDT", JSON.stringify(g2.cells.map((c) => [c.sym, c.link])));
+const look = await js(`JSON.stringify([...document.querySelectorAll('.chart-cell')].map((c) => [c.dataset.link, getComputedStyle(c).boxShadow.includes('inset'), !!c.querySelector('.cell-link .link-dot')]))`);
+const savedLinks = JSON.parse(await js(`localStorage.getItem('layout-cells')`) || "[]").map((c) => c.link);
+check("M20 renk şeridi ve noktası görünüyor, renkler kaydedildi", look === JSON.stringify([["main", true, true], ["orange", true, true], ["orange", true, true]]) && JSON.stringify(savedLinks) === JSON.stringify(["main", "orange", "orange"]),
+  `${look} · ${JSON.stringify(savedLinks)}`);
 
 // 10. Phone width: one chart; wide again: the layout returns.
 await send("Emulation.setDeviceMetricsOverride", { width: 390, height: 800, deviceScaleFactor: 2, mobile: true }); await sleep(1200);

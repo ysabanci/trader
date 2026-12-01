@@ -8,6 +8,17 @@ running build is identified by its commit (`/api/health` → `build`).
 
 ## Unreleased
 
+- The Journal and the dashboard on the chart's measure: one scale of
+  spacing, row heights, type sizes and 4px corners (style.css tokens);
+  dashboard and İstatistik cards wear the chart panels' head strip.
+- Direction is never colour alone: a change or a profit wears ▲, a fall or
+  a loss ▼ — watchlist, chart header, dashboard, Journal, demo and prop.
+- Figures explain themselves: a dotted value shows its formula under the
+  pointer, with the numbers that went in — the prop panel's room to its
+  floors, equity, the Journal's win rate, profit factor, drawdown.
+- Link colours on a multi-chart layout: blue follows the main chart,
+  orange and purple charts move together, an empty square stands alone.
+
 - The Journal's head stays on one line: the workbook's import and export
   are one Excel menu, the count shows only on a sheet, and no label wraps.
 

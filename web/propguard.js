@@ -258,17 +258,29 @@ function render() {
       el("button", { type: "button", class: "ghost small", text: "Bakiye", title: "Platformdaki bakiyeyi gir", onclick: () => { state.editing = true; render(); } }),
     ]),
     el("div", { class: "guard-figures" }, [
-      figure("Özsermaye", money(m.equity), "", m.unpriced ? `${m.unpriced} pozisyonun fiyatı yok` : "canlı"),
-      figure("Bakiye", money(st.balance)),
-      figure("Açık K/Z", signed(m.open), cls(m.open)),
-      figure("Bugün kapanan", signed(st.today), cls(st.today)),
+      figure("Özsermaye", money(m.equity), "", m.unpriced ? `${m.unpriced} pozisyonun fiyatı yok` : "canlı",
+        `Özsermaye = bakiye + açık K/Z\n= ${money(st.balance)} ${plus(m.open)}`),
+      figure("Bakiye", money(st.balance), "", "",
+        "Bakiye = girdiğin bakiye + o andan sonra Journal'da kapanan lotlu işlemlerin K/Z'si" +
+        `\n= ${money(v.account.balance)} ${plus(st.sinceAnchor || 0)}`),
+      figure("Açık K/Z", signed(m.open), cls(m.open), "",
+        "Her açık pozisyon: (canlı fiyat − giriş) × lot × kontrat büyüklüğü × kur\nLong bid'le, short ask'le değerlenir (kapatınca alacağın fiyat)"),
+      figure("Bugün kapanan", signed(st.today), cls(st.today), "",
+        `Bu prop gününde (${clock(st.nextReset)} sıfırlamasından beri) kapanan işlemlerin K/Z toplamı`),
     ]),
-    m.daily ? meter("Günlük zarar", m.daily, `taban ${money(m.daily.floor)} · gün başı ${money(st.dayStart)}`) : null,
-    m.overall ? meter("Toplam zarar", m.overall, `taban ${money(m.overall.floor)} · ${modeLabel(p)}`) : null,
+    m.daily ? meter("Günlük zarar", m.daily, `taban ${money(m.daily.floor)} · gün başı ${money(st.dayStart)}`,
+      `Kalan = özsermaye − günlük taban = ${money(m.equity)} − ${money(m.daily.floor)}` +
+      `\nGünlük taban = gün başı bakiye − başlangıç × %${pctOf(p.dailyLossPct)} = ${money(st.dayStart)} − ${money(m.daily.limit)}` +
+      `\nKullanılan = (gün başı − özsermaye) ÷ günlük limit`) : null,
+    m.overall ? meter("Toplam zarar", m.overall, `taban ${money(m.overall.floor)} · ${modeLabel(p)}`,
+      `Kalan = özsermaye − toplam taban = ${money(m.equity)} − ${money(m.overall.floor)}\n${floorRule(p)}`) : null,
     m.target ? el("div", { class: "guard-meter target" }, [
       el("div", { class: "gm-head" }, [
         el("span", { text: "Kâr hedefi" }),
-        el("span", { class: "gm-left", text: m.target.left > 0 ? `kalan ${money(m.target.left)}` : "ulaşıldı ✓" }),
+        el("span", {
+          class: "gm-left", text: m.target.left > 0 ? `kalan ${money(m.target.left)}` : "ulaşıldı ✓",
+          title: `Kalan = hedef − özsermaye = ${money(m.target.level)} − ${money(m.equity)}`,
+        }),
       ]),
       el("div", { class: "gm-bar" }, [bar(m.target.done)]),
       el("div", { class: "gm-sub", text: `hedef ${money(m.target.level)}` }),
@@ -284,10 +296,25 @@ function render() {
   ].filter(Boolean));
 }
 
-function figure(k, v, c = "", sub = "") {
+// plus writes the second term of a sum: "+ 120.00" or "− 80.00".
+const plus = (v) => `${v < 0 ? "−" : "+"} ${money(Math.abs(v))}`;
+const pctOf = (v) => String(+Number(v).toFixed(2));
+
+// floorRule says how the overall floor is set, in the profile's own mode
+// (prop.MaxFloor on the server).
+function floorRule(p) {
+  const limit = `başlangıç × %${pctOf(p.maxLossPct)}`;
+  if (p.maxLossMode === "trailing_eod" || p.maxLossMode === "trailing_live") {
+    const when = p.maxLossMode === "trailing_eod" ? "gün sonu" : "anlık";
+    return `Toplam taban = en yüksek ${when} bakiye − ${limit}` + (p.trailStopsAtInitial ? "; başlangıç bakiyesine ulaşınca orada durur" : "");
+  }
+  return `Toplam taban = başlangıç bakiyesi − ${limit} (sabit)`;
+}
+
+function figure(k, v, c = "", sub = "", tip = "") {
   return el("div", { class: "gf" }, [
     el("div", { class: "gf-k", text: k }),
-    el("div", { class: `gf-v ${c}`, text: v }),
+    el("div", { class: `gf-v ${c}`, text: v, title: tip || null }),
     sub ? el("div", { class: "gf-s", text: sub }) : null,
   ]);
 }
@@ -298,13 +325,13 @@ function bar(frac, danger = false) {
   return b;
 }
 
-function meter(label, x, sub) {
+function meter(label, x, sub, tip = "") {
   const frac = x.used;
   const tone = x.left <= 0 ? "breach" : frac >= 0.8 ? "danger" : frac >= 0.5 ? "warn" : "ok";
   return el("div", { class: `guard-meter ${tone}` }, [
     el("div", { class: "gm-head" }, [
       el("span", { text: label }),
-      el("span", { class: "gm-left", text: x.left <= 0 ? `İHLAL · ${money(-x.left)} aşıldı` : `kalan ${money(x.left)}` }),
+      el("span", { class: "gm-left", text: x.left <= 0 ? `İHLAL · ${money(-x.left)} aşıldı` : `kalan ${money(x.left)}`, title: tip || null }),
     ]),
     el("div", { class: "gm-bar" }, [bar(frac, tone !== "ok")]),
     el("div", { class: "gm-sub", text: `kullanılan %${Math.round(frac * 100)} / ${money(x.limit)} · ${sub}` }),

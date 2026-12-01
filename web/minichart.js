@@ -15,6 +15,17 @@ import { DrawingLayer } from "./drawings.js";
 import { IndicatorSet } from "./indicators.js";
 
 const LWC = window.LightweightCharts;
+
+// Link colours, Tradovate's idea: charts that wear the same colour show the
+// same instrument. Blue is the main chart's own, so a blue companion follows
+// it; orange and purple are groups of their own — a symbol typed into one
+// moves the others of its colour; none is a chart on its own.
+export const LINKS = [
+  { id: "main", name: "Mavi — ana grafiği izler" },
+  { id: "orange", name: "Turuncu — turuncular birlikte" },
+  { id: "purple", name: "Mor — morlar birlikte" },
+  { id: "", name: "Bağsız — kendi sembolü" },
+];
 const MARGIN = 40;            // bars left of the view that fetch the next page
 const MAX_BARS = 150_000;
 
@@ -34,13 +45,14 @@ export class MiniChart {
   // host      the grid cell to build in
   // env       {chartOptions, colors, tfSeconds, tfDays, tfHours, toBar,
   //            intervals(symbol), mainSymbol(), mainLayer()}
-  // linked    whether the instrument follows the main chart
-  // on        {activate(cell), announce(), crosshair(cell, time, price), relink(cell)}
-  constructor({ slot, host, env, linked = true, on }) {
+  // link      its colour (LINKS): "main" follows the main chart, "" none
+  // on        {activate(cell), announce(), crosshair(cell, time, price),
+  //            relink(cell), pickLink(cell, anchor), picked(cell)}
+  constructor({ slot, host, env, link = "main", on }) {
     this.slot = slot;
     this.env = env;
     this.on = on;
-    this.linked = linked;
+    this.link = LINKS.some((l) => l.id === link) ? link : "main";
     this.symbol = "";
     this.interval = "";
     this.candles = [];
@@ -55,13 +67,18 @@ export class MiniChart {
 
   build(host) {
     this.linkBtn = el("button", {
-      type: "button", class: "ghost cell-link", "aria-pressed": String(this.linked),
-      onclick: () => this.setLinked(!this.linked),
+      type: "button", class: "ghost cell-link", "aria-haspopup": "menu",
+      onclick: (ev) => this.on.pickLink(this, ev.currentTarget),
     });
     this.symInput = el("input", {
       type: "text", class: "cell-sym-input", spellcheck: "false", autocomplete: "off", "aria-label": "Sembol",
       onkeydown: (ev) => {
-        if (ev.key === "Enter") { ev.preventDefault(); guard(() => this.load(ev.target.value.trim(), this.interval))(); ev.target.blur(); }
+        if (ev.key === "Enter") {
+          ev.preventDefault();
+          const sym = ev.target.value.trim();
+          guard(async () => { await this.load(sym, this.interval); this.on.picked(this); })();
+          ev.target.blur();
+        }
         if (ev.key === "Escape") { ev.target.value = ticker(this.symbol); ev.target.blur(); }
       },
     });
@@ -129,18 +146,24 @@ export class MiniChart {
   }
 
   renderHead() {
-    this.linkBtn.textContent = this.linked ? "🔗" : "⛓︎";
-    this.linkBtn.title = this.linked ? "Ana grafiğin sembolüne bağlı — ayırmak için tıkla" : "Ayrı sembol — ana grafiğe bağlamak için tıkla";
-    this.linkBtn.setAttribute("aria-pressed", String(this.linked));
-    this.linkBtn.classList.toggle("on", this.linked);
+    const l = LINKS.find((x) => x.id === this.link);
+    this.linkBtn.replaceChildren(el("i", { class: `link-dot link-${this.link || "none"}` }));
+    this.linkBtn.title = `Bağlantı rengi: ${l.name}. Değiştirmek için tıkla`;
+    this.linkBtn.setAttribute("aria-label", `Bağlantı rengi: ${l.name}`);
+    this.linkBtn.classList.toggle("on", this.link !== "");
+    this.root.dataset.link = this.link || "none";
     this.symLabel.hidden = !this.linked;
     this.symInput.hidden = this.linked;
     this.symLabel.textContent = ticker(this.symbol);
     this.symInput.value = ticker(this.symbol);
   }
 
-  setLinked(linked) {
-    this.linked = linked;
+  // linked: whether it follows the main chart.
+  get linked() { return this.link === "main"; }
+
+  setLink(link) {
+    if (link === this.link) return;
+    this.link = link;
     this.renderHead();
     this.on.relink(this);
   }
