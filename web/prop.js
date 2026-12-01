@@ -12,6 +12,9 @@ const MODE_LABEL = {
 let profiles = [];
 let presets = [];
 let editingID = 0;
+// zoneNames gives a reset zone its short name ("Prag" for Europe/Prague),
+// from the labels the server sends ("Prag (CE(S)T) — FTMO").
+let zoneNames = {};
 
 const F = {
   name: "prop-name", firm: "prop-firm", balance: "prop-balance", currency: "prop-currency",
@@ -48,11 +51,12 @@ export const initProp = guard(async () => {
     api("/api/prop/presets"),
   ]);
   presets = preset;
+  zoneNames = Object.fromEntries(zones.map((z) => [z.id, z.label.split(" (")[0].split(" — ")[0].trim()]));
   $("#prop-zone").replaceChildren(...zones.map((z) =>
     el("option", { value: z.id, text: z.label })));
   $("#prop-preset").replaceChildren(
-    el("option", { value: "", text: "— boş profil —" }),
-    ...presets.map((p, i) => el("option", { value: String(i), text: `${p.firm} · ${p.name}` })),
+    el("option", { value: "", text: "Kendi kurallarım" }),
+    ...presets.map((p, i) => el("option", { value: String(i), text: p.name })),
   );
   await loadProfiles();
 });
@@ -73,16 +77,7 @@ function renderList() {
       ]),
       el("div", { class: "pc-rules" }, [
         rule("Bakiye", `${money(p.initialBalance)} ${p.currency}`),
-        p.profitTargetPct > 0 ? rule("Hedef", `${p.profitTargetPct}%`) : null,
-        p.dailyLossPct > 0
-          ? rule("Günlük", `${p.dailyLossPct}% · ${String(p.resetHour).padStart(2, "0")}:00 ${p.resetZone}`)
-          : null,
-        p.maxLossPct > 0
-          ? rule("Toplam", `${p.maxLossPct}% · ${MODE_LABEL[p.maxLossMode] || p.maxLossMode}`)
-          : null,
-        p.minTradingDays > 0 ? rule("Asgari gün", num0(p.minTradingDays)) : null,
-        p.minProfitableDays > 0 ? rule("Kârlı gün", `${num0(p.minProfitableDays)} × ${p.profitableDayPct}%`) : null,
-        p.bestDaySharePct > 0 ? rule("Tutarlılık", `en iyi gün ≤ ${p.bestDaySharePct}%`) : null,
+        ...rulesOf(p).map(([k, v]) => rule(k, v)),
       ]),
       p.note ? el("p", { class: "pc-note", text: p.note }) : null,
       el("div", { class: "pc-actions" }, [
@@ -98,6 +93,19 @@ function renderList() {
         }),
       ]),
     ])));
+}
+
+// rulesOf says a profile's rules the way the card and the dialog's summary
+// both show them: only the ones that are set.
+function rulesOf(p) {
+  const out = [];
+  if (p.profitTargetPct > 0) out.push(["Hedef", `${p.profitTargetPct}%`]);
+  if (p.dailyLossPct > 0) out.push(["Günlük", `${p.dailyLossPct}% · ${String(p.resetHour).padStart(2, "0")}:00 ${zoneNames[p.resetZone] || p.resetZone}`]);
+  if (p.maxLossPct > 0) out.push(["Toplam", `${p.maxLossPct}% · ${MODE_LABEL[p.maxLossMode] || p.maxLossMode}`]);
+  if (p.minTradingDays > 0) out.push(["Asgari gün", num0(p.minTradingDays)]);
+  if (p.minProfitableDays > 0) out.push(["Kârlı gün", `${num0(p.minProfitableDays)} × ${p.profitableDayPct}%`]);
+  if (p.bestDaySharePct > 0) out.push(["Tutarlılık", `en iyi gün ≤ ${p.bestDaySharePct}%`]);
+  return out;
 }
 
 const rule = (k, v) => el("div", { class: "pc-rule" }, [
@@ -124,9 +132,24 @@ function openDialog(profile) {
   $("#prop-dlg-title").textContent = editingID ? "Profili düzenle" : "Yeni prop firma profili";
   $("#prop-preset").value = "";
   $("#prop-preset").parentElement.hidden = !!editingID;
+  $("#prop-preset-note").hidden = true;
   $("#prop-error").hidden = true;
   fill(profile || blank());
+  // Own rules and an edit are about the rules, so they open on them; a firm
+  // picked from the list closes them again (the summary says what it set).
+  $("#prop-more").open = true;
+  const note = !!(profile?.note);
+  $("#prop-note-row").hidden = !note;
+  $("#prop-note-add").hidden = note;
   $("#prop-dialog").showModal();
+}
+
+// syncSummary writes the rules the fields now hold as one line.
+function syncSummary() {
+  const rs = rulesOf(collect());
+  $("#prop-sum").replaceChildren(...(rs.length
+    ? rs.map(([k, v]) => rule(k, v))
+    : [el("span", { class: "muted", text: "Kural yok: hedef ve limitler 0." })]));
 }
 
 const blank = () => ({
@@ -161,6 +184,7 @@ function fill(p) {
   }
   zone.value = p.resetZone || "UTC";
   syncTrailRow();
+  syncSummary();
 }
 
 // syncTrailRow hides the trail cap for a static profile, where it means nothing.
@@ -267,9 +291,20 @@ $("#prop-mode").addEventListener("change", syncTrailRow);
 
 $("#prop-preset").addEventListener("change", (ev) => {
   const i = ev.target.value;
-  if (i === "") return;
-  const p = presets[Number(i)];
+  const p = i === "" ? null : presets[Number(i)];
+  // A firm fills the rules and names the profile after itself; the fields
+  // fold away behind the summary. "Kendi kurallarım" opens them.
   if (p) fill({ ...p, id: 0 });
+  $("#prop-more").open = !p;
+  $("#prop-preset-note").hidden = !p;
+});
+$("#prop-form").addEventListener("input", (ev) => {
+  if (ev.target.id !== "prop-preset" && ev.target.id !== "prop-note") syncSummary();
+});
+$("#prop-note-add").addEventListener("click", () => {
+  $("#prop-note-add").hidden = true;
+  $("#prop-note-row").hidden = false;
+  $("#prop-note").focus();
 });
 
 $("#prop-form").addEventListener("submit", async (ev) => {
