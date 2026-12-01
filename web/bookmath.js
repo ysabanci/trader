@@ -116,6 +116,30 @@ export function rows(trades, settings, start = settings.startBalance) {
   });
 }
 
+/* ── the balance chart ──────────────────────────────────────────────── */
+
+// equityDays folds computed rows (in date order, as rows() returns them) into
+// the days that had a trade, for the balance chart: the balance the day
+// closed on, what it made (null when none of its trades has a K/Z), its worst
+// drawdown from the peak after any of its trades, and its trade count. Days
+// with no trade are left out: the chart steps from one trading day to the next.
+export function equityDays(rs) {
+  const days = [];
+  for (const x of rs) {
+    let d = days.at(-1);
+    if (!d || d.date !== x.date) {
+      d = { date: x.date, balance: x.balance, pnl: null, dd: x.dd, n: 0 };
+      days.push(d);
+    }
+    const pnl = num(x.t.pnl);
+    if (pnl !== null) d.pnl = (d.pnl || 0) + pnl;
+    d.balance = x.balance;
+    d.dd = Math.min(d.dd, x.dd);
+    d.n++;
+  }
+  return days;
+}
+
 /* ── the calendar ───────────────────────────────────────────────────── */
 
 // dayTotals folds computed rows into their Türkiye days: what each day made

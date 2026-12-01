@@ -492,6 +492,7 @@ export const SECTIONS = [
         ],
       },
       { h: "İstatistik" },
+      { p: "En üstte **Bakiye ve drawdown** grafiği: işlem günlerinin gün sonu bakiyesi (başlangıç ve kâr hedefi çizgileriyle), her günün K/Z'si (günlük kayıp limiti çizgisiyle) ve zirveden drawdown (DD limiti çizgisiyle), aynı zaman ekseninde. Üzerine gelince o günün tarihi, bakiyesi, K/Z'si, drawdown'ı ve işlem sayısı çıkar. Yalnız K/Z'si girilmiş işlemler bakiyeyi değiştirir; grafik için en az iki böyle gün gerekir." },
       { p: "Seçili hesap için performans (win rate, ortalama kazanç/kayıp, beklenti, toplam R, profit factor, seriler, kurallara uyunca ve bozunca win rate), hesap durumu (bakiye, getiri, kâr hedefine kalan, maks. drawdown, DD limitine kalan, en kötü gün, ortalama risk, durum) ve seans, parite, setup, gün ve yön bazında kırılımlar." },
       { h: "Ayarlar" },
       { p: "Başlangıç bakiyesi, işlem başı risk hedefi, günlük kayıp ve toplam drawdown limitleri, kâr hedefi ve breakeven eşiği; açılır listeler (hesap, parite, seans, setup, duygu, giriş TF, kural sürümü) ve parite maliyetleri. Varsayılanlar Trade_Journal_v2.xlsx'in Ayarlar sayfasındakilerdir." },

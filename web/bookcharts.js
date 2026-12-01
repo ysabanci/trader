@@ -1,0 +1,191 @@
+// The Journal's balance chart: one card, three panels on one time axis — the
+// balance each trading day closed on, what each day made, and the drawdown from
+// the peak — with the account's own limits drawn across them, so how close the
+// account came to a rule is read off the picture rather than worked out.
+//
+// One series per panel, so no legend: each panel's title names it. The limits
+// are labelled where they are drawn. Colours come from the page's tokens (up,
+// down, accent), so both themes follow. The sheet is the table view.
+
+import { el } from "./core.js";
+
+const NS = "http://www.w3.org/2000/svg";
+function svg(tag, attrs = {}, kids = []) {
+  const n = document.createElementNS(NS, tag);
+  for (const [k, v] of Object.entries(attrs)) if (v !== null && v !== undefined) n.setAttribute(k, String(v));
+  for (const c of kids) n.append(c);
+  return n;
+}
+
+// Panel heights and the gaps between them, in px. The balance gets the room:
+// it is the one the others explain.
+const H = { eq: 150, pnl: 72, dd: 56, gap: 22, axis: 18, top: 16 };
+const GUTTER = 64; // right-hand price labels, as on the chart
+const LEFT = 4;
+
+// ticks picks up to three round values across lo..hi.
+function ticks(lo, hi) {
+  if (!(hi > lo)) return [lo];
+  const raw = (hi - lo) / 2;
+  const mag = 10 ** Math.floor(Math.log10(raw));
+  const step = [1, 2, 2.5, 5, 10].map((m) => m * mag).find((s) => s >= raw) || raw;
+  const out = [];
+  for (let v = Math.ceil(lo / step) * step; v <= hi + 1e-9; v += step) out.push(v);
+  return out.length ? out : [lo, hi];
+}
+
+// scale maps lo..hi onto a panel from its bottom (y0 + h) to its top (y0),
+// padded so the extremes do not sit on the edge.
+function scale(lo, hi, y0, h, pad = 0.08) {
+  if (!(hi > lo)) { lo -= 1; hi += 1; }
+  const p = (hi - lo) * pad;
+  const a = lo - p, b = hi + p;
+  return (v) => y0 + h - ((v - a) / (b - a)) * h;
+}
+
+// bar is a column from the baseline to v, its data end rounded and the end
+// on the baseline square.
+function bar(x, w, yBase, yVal, cls) {
+  const up = yVal < yBase;
+  const h = Math.abs(yBase - yVal);
+  const r = Math.min(2, w / 2, h);
+  const top = up ? yVal : yBase, bot = up ? yBase : yVal;
+  const d = up
+    ? `M${x},${bot}V${top + r}Q${x},${top} ${x + r},${top}H${x + w - r}Q${x + w},${top} ${x + w},${top + r}V${bot}Z`
+    : `M${x},${top}V${bot - r}Q${x},${bot} ${x + r},${bot}H${x + w - r}Q${x + w},${bot} ${x + w},${bot - r}V${top}Z`;
+  return svg("path", { d, class: cls });
+}
+
+// refLine draws a limit across a panel, named at its right end.
+function refLine(g, x0, x1, y, cls, text) {
+  g.append(svg("line", { x1: x0, x2: x1, y1: y, y2: y, class: `bc-ref ${cls}` }));
+  if (text) g.append(svg("text", { x: x1 - 4, y: y - 4, class: `bc-ref-t ${cls}`, "text-anchor": "end" }, [document.createTextNode(text)]));
+}
+
+// balanceChart returns the card. days come from equityDays(); o carries the
+// account's start balance, its limits in dollars and fractions, and the
+// page's formatters.
+export function balanceChart(days, o) {
+  const card = el("section", { class: "bk-card bc-card" });
+  const head = el("div", { class: "bc-head" }, [
+    el("h3", { text: "Bakiye ve drawdown" }),
+    el("span", { class: "bc-sub", text: "işlem günleri · K/Z'si girilmiş işlemler" }),
+  ]);
+  card.append(head);
+  const priced = days.filter((d) => d.pnl !== null);
+  if (priced.length < 2) {
+    card.append(el("p", { class: "bc-empty", text: "Grafik için K/Z'si girilmiş en az iki işlem günü gerekiyor." }));
+    return card;
+  }
+  const host = el("div", { class: "bc-host" });
+  const tip = el("div", { class: "bc-tip", hidden: "" });
+  host.append(tip);
+  card.append(host);
+
+  let lastW = 0;
+  const ro = new ResizeObserver(() => {
+    if (!host.isConnected) { ro.disconnect(); return; }
+    const w = Math.floor(host.clientWidth);
+    if (w && w !== lastW) { lastW = w; draw(w); }
+  });
+  ro.observe(host);
+
+  function draw(W) {
+    host.querySelector("svg")?.remove();
+    const n = days.length;
+    const plotR = W - GUTTER;
+    const step = (plotR - LEFT) / n;
+    const X = (i) => LEFT + (i + 0.5) * step;
+    const y0eq = H.top, y0pnl = y0eq + H.eq + H.gap, y0dd = y0pnl + H.pnl + H.gap;
+    const total = y0dd + H.dd + H.axis;
+    const root = svg("svg", { width: W, height: total, class: "bc-svg", role: "img",
+      "aria-label": `Bakiye ${n} işlem günü boyunca ${o.money(days[0].balance)} → ${o.money(days.at(-1).balance)}; en kötü drawdown ${o.pct(Math.min(...days.map((d) => d.dd)))}` });
+    const grid = svg("g", { class: "bc-grid" });
+    const marks = svg("g");
+    root.append(grid, marks);
+
+    const label = (y, text, cls = "") => grid.append(svg("text", { x: plotR + 6, y: y + 3.5, class: `bc-tick ${cls}` }, [document.createTextNode(text)]));
+    const title = (y, text) => grid.append(svg("text", { x: LEFT + 2, y: y - 6, class: "bc-ptitle" }, [document.createTextNode(text)]));
+    const hline = (y) => grid.append(svg("line", { x1: LEFT, x2: plotR, y1: y, y2: y, class: "bc-gl" }));
+
+    // 1. The balance, between the start and the profit target.
+    const targetBal = o.target > 0 ? o.start + o.target : null;
+    const bals = days.map((d) => d.balance);
+    const lo = Math.min(o.start, ...bals), hi = Math.max(o.start, targetBal ?? -Infinity, ...bals);
+    const ye = scale(lo, hi, y0eq, H.eq);
+    title(y0eq, "Bakiye");
+    for (const v of ticks(lo, hi)) { hline(ye(v)); label(ye(v), o.compact(v)); }
+    refLine(marks, LEFT, plotR, ye(o.start), "bc-start", "Başlangıç");
+    if (targetBal !== null) refLine(marks, LEFT, plotR, ye(targetBal), "bc-target", "Kâr hedefi");
+    const pts = days.map((d, i) => `${X(i).toFixed(1)},${ye(d.balance).toFixed(1)}`);
+    const floor = y0eq + H.eq;
+    marks.append(svg("path", { d: `M${X(0)},${floor}L${pts.join("L")}L${X(n - 1)},${floor}Z`, class: "bc-eq-area" }));
+    marks.append(svg("polyline", { points: pts.join(" "), class: "bc-eq-line" }));
+
+    // 2. What each day made, against the daily loss limit.
+    const pnls = priced.map((d) => d.pnl);
+    const plo = Math.min(0, -(o.dailyLimit || 0), ...pnls), phi = Math.max(0, ...pnls);
+    const yp = scale(plo, phi, y0pnl, H.pnl, 0.06);
+    title(y0pnl, "Günlük K/Z");
+    // The extremes are named only where they clear the zero label.
+    hline(yp(0)); label(yp(0), "0");
+    if (yp(0) - yp(phi) > 12) label(yp(phi), o.compact(phi));
+    if (plo < 0 && yp(plo) - yp(0) > 12) label(yp(plo), o.compact(plo));
+    if (o.dailyLimit > 0) refLine(marks, LEFT, plotR, yp(-o.dailyLimit), "bc-limit", "Günlük limit");
+    const bw = Math.max(1, Math.min(14, step - 2)); // a 2px gap between columns
+    days.forEach((d, i) => {
+      if (d.pnl === null || d.pnl === 0) return;
+      marks.append(bar(X(i) - bw / 2, bw, yp(0), yp(d.pnl), d.pnl > 0 ? "bc-up" : "bc-down"));
+    });
+
+    // 3. The drawdown from the peak, against its limit.
+    const dds = days.map((d) => d.dd);
+    const dlo = Math.min(...dds, -(o.maxDD || 0)), dhi = 0;
+    const yd = scale(dlo, dhi, y0dd, H.dd, 0.04);
+    title(y0dd, "Drawdown");
+    hline(yd(0)); label(yd(0), "0%");
+    label(yd(dlo), o.pct(dlo));
+    if (o.maxDD > 0) refLine(marks, LEFT, plotR, yd(-o.maxDD), "bc-limit", "DD limiti");
+    const dpts = days.map((d, i) => `${X(i).toFixed(1)},${yd(d.dd).toFixed(1)}`);
+    marks.append(svg("path", { d: `M${X(0)},${yd(0)}L${dpts.join("L")}L${X(n - 1)},${yd(0)}Z`, class: "bc-dd-area" }));
+    marks.append(svg("polyline", { points: dpts.join(" "), class: "bc-dd-line" }));
+
+    // The time axis: first, middle and last day.
+    const ya = y0dd + H.dd + 13;
+    for (const i of [...new Set([0, Math.floor((n - 1) / 2), n - 1])]) {
+      const anchor = i === 0 ? "start" : i === n - 1 ? "end" : "middle";
+      grid.append(svg("text", { x: i === 0 ? LEFT : i === n - 1 ? plotR : X(i), y: ya, class: "bc-tick", "text-anchor": anchor }, [document.createTextNode(o.day(days[i].date))]));
+    }
+
+    // Hover: one crosshair through the three panels, a ringed dot on the
+    // balance, and the day's figures in a tip.
+    const cross = svg("line", { y1: y0eq, y2: y0dd + H.dd, class: "bc-cross", visibility: "hidden" });
+    const dot = svg("circle", { r: 4, class: "bc-dot", visibility: "hidden" });
+    const hit = svg("rect", { x: LEFT, y: 0, width: plotR - LEFT, height: total, class: "bc-hit" });
+    root.append(cross, dot, hit);
+    const show = (ev) => {
+      const r = root.getBoundingClientRect();
+      const i = Math.max(0, Math.min(n - 1, Math.floor((ev.clientX - r.left - LEFT) / step)));
+      const d = days[i];
+      const x = X(i);
+      cross.setAttribute("x1", x); cross.setAttribute("x2", x); cross.setAttribute("visibility", "visible");
+      dot.setAttribute("cx", x); dot.setAttribute("cy", ye(d.balance)); dot.setAttribute("visibility", "visible");
+      tip.replaceChildren(
+        el("b", { text: o.day(d.date, true) }),
+        el("span", { text: `Bakiye ${o.money(d.balance)}` }),
+        el("span", { class: d.pnl === null ? "" : `dir ${d.pnl > 0 ? "pos" : d.pnl < 0 ? "neg" : ""}`, text: `Gün ${d.pnl === null ? "—" : o.signed(d.pnl)}` }),
+        el("span", { text: `DD ${o.pct(d.dd)} · ${d.n} işlem` }),
+      );
+      tip.hidden = false;
+      const tw = tip.offsetWidth;
+      tip.style.left = `${Math.min(Math.max(0, x + 12 + tw > plotR ? x - 12 - tw : x + 12), W - tw)}px`;
+      tip.style.top = `${y0eq}px`;
+    };
+    const hide = () => { cross.setAttribute("visibility", "hidden"); dot.setAttribute("visibility", "hidden"); tip.hidden = true; };
+    hit.addEventListener("pointermove", show);
+    hit.addEventListener("pointerdown", show);
+    hit.addEventListener("pointerleave", hide);
+    host.prepend(root);
+  }
+  return card;
+}

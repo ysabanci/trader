@@ -6,7 +6,8 @@
 // on their own, prices and K/Z filled.
 
 import { $, $$, el, api, post, del, toast, guard, onLive, money, ticker, placeMenu, NUM_LOCALE } from "./core.js";
-import { rows, perf, account, breakdown, fromTR, trParts, DAYS, dayTotals, monthGrid, monthTotals } from "./bookmath.js";
+import { rows, perf, account, breakdown, fromTR, trParts, DAYS, dayTotals, monthGrid, monthTotals, equityDays } from "./bookmath.js";
+import { balanceChart } from "./bookcharts.js";
 import { btRows, btGroup, btTargets, btChallenges, btCosts } from "./btmath.js";
 
 const state = {
@@ -894,8 +895,19 @@ function renderStats(body) {
     t.append(tb);
     return el("section", { class: "bk-card" }, [el("h3", { text: `${title} bazında` }), t]);
   };
+  const dayFmt = new Intl.DateTimeFormat("tr-TR", { day: "numeric", month: "short", timeZone: "UTC" });
+  const dayLong = new Intl.DateTimeFormat("tr-TR", { weekday: "short", day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
+  const chart = balanceChart(equityDays(rs), {
+    start: a.start, target: a.target, dailyLimit: a.dailyLimit, maxDD: s.maxDrawdown,
+    money: (v) => `${fmtN(v)} $`,
+    signed: (v) => `${v > 0 ? "+" : v < 0 ? "−" : ""}${fmtN(Math.abs(v))} $`,
+    pct: (v) => fmtPct(v, 1),
+    compact: (v) => fmtN(v, 0),
+    day: (d, long) => (long ? dayLong : dayFmt).format(utcDay(d)),
+  });
   body.innerHTML = "";
   body.append(el("div", { class: "bk-stats" }, [
+    chart,
     perfBox, acctBox,
     cut("Seans", (x) => x.session), cut("Parite", (x) => ticker(x.t.symbol)), cut("Setup", (x) => x.t.setup),
     cut("Gün", (x) => x.day), cut("Yön", (x) => (x.t.side === "short" ? "Short" : "Long")),

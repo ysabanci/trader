@@ -3,7 +3,7 @@
 // The Journal page's grey columns against the trader's workbook: its sample
 // row (XAUUSD short, risk 10 $, K/Z 9.4 $ → 0.94R, Win) and a short series
 // for the running figures.
-import { rows, perf, account, breakdown, trParts, fromTR, planRR, resultR, moveR, overnightOf, dayTotals, monthGrid, monthTotals } from "../bookmath.js";
+import { rows, perf, account, breakdown, trParts, fromTR, planRR, resultR, moveR, overnightOf, dayTotals, monthGrid, monthTotals, equityDays } from "../bookmath.js";
 
 let failed = 0;
 const check = (name, ok, detail = "") => {
@@ -53,6 +53,15 @@ check("kayıp serisi BE'de sıfırlanır", rs.map((x) => x.lossRun).join() === "
 check("günlük K/Z", near(rs[0].dailyPnl, 100) && near(rs[2].dailyPnl, -95) && near(rs[4].dailyPnl, -600));
 // Peak 10200 after the first; 9405 at the end: 9405/10200 − 1.
 check("zirveden düşüş", near(rs[4].dd, 9405 / 10200 - 1), String(rs[4].dd));
+
+// The balance chart's days: one per trading day, the balance it closed on,
+// its K/Z and its worst drawdown (day one dips to 10100/10200 after its loss).
+const ed = equityDays(rs);
+check("bakiye grafiği: 3 işlem günü", ed.length === 3 && ed.map((d) => d.n).join() === "2,2,1", JSON.stringify(ed.map((d) => d.n)));
+check("gün sonu bakiyesi ve K/Z", near(ed[0].balance, 10100) && near(ed[0].pnl, 100) && near(ed[1].pnl, -95) && near(ed[2].balance, 9405));
+check("günün en kötü drawdown'ı", near(ed[0].dd, 10100 / 10200 - 1) && near(ed[2].dd, 9405 / 10200 - 1), JSON.stringify(ed.map((d) => d.dd)));
+const noPnl = equityDays(rows([{ ...series[0], pnl: null }], settings));
+check("K/Z'siz gün boş K/Z taşır", noPnl.length === 1 && noPnl[0].pnl === null);
 
 const p = perf(rs);
 check("win rate (BE hariç)", near(p.winRate, 0.25), String(p.winRate));
