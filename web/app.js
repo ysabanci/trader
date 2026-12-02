@@ -7,13 +7,13 @@ import {
   initTheme, onTheme, connectLive, startClock,
   price, pct, money, num0, num1, signClass, ago, stamp, ticker, ok, undoable,
 } from "./core.js";
-import { initChart, loadWatchlist, refreshChartTheme, restoreIndicators, openSaved, chartState, liveQuote, chartFocused, setFocus, loadSymbol, LAYERS, toggleLayer } from "./chart.js";
+import { initChart, loadWatchlist, refreshChartTheme, restoreIndicators, openSaved, chartState, liveQuote, chartFocused, setFocus, loadSymbol, LAYERS, toggleLayer, startOn } from "./chart.js";
 import { initTips } from "./tips.js";
 import { initPalette, registerCommands } from "./palette.js";
 import { enterChartGo, leaveChartGo } from "./chartgo.js";
 import { initProp, renderPropReport, subscribeProfiles, openProfile } from "./prop.js";
 import { loadJournal, openDialog as openTradeDialog, fillPropSelect } from "./journal.js";
-import { loadBook, onBookPage, bookPage, openBookPage } from "./book.js";
+import { loadBook, onBookRoute, bookRoute, openBookRoute } from "./book.js";
 import { initHome, loadHome } from "./home.js";
 import { initAccount } from "./account.js";
 import { loadProfile } from "./profile.js";
@@ -69,43 +69,120 @@ function openGroupMenu(tab) {
   setTimeout(() => document.addEventListener("pointerdown", off, true), 0);
 }
 
-// Every page has an address, so the browser's back and forward move between
-// pages, a reload stays where it was, and a page can be linked. The
-// Journal's own pages too: #journal/istatistik.
+// Every page has an address, and the places inside it too, so the browser's
+// back and forward move between them, a reload stays where it was, and any of
+// them can be linked:
+//   /pano  /haberler  /profil
+//   /grafik/BTCUSDT/15m  /chartgo/yahoo%3A%5EGSPC/1h
+//   /journal  /journal/takvim/2026-11  /journal/2026-11-05
+//   /journal/liste/42  /journal/backtest/7  /journal/istatistik …
+//   /kayitli/12  /kilavuz/demo-hesap
+// A move to another place is a new history entry ("push"); a step within one
+// — another month, another day, a trade picked, another timeframe — rewrites
+// the current entry ("replace"), so Back does not walk through every click.
 const SLUG = { home: "pano", news: "haberler", chart: "grafik", chartgo: "chartgo", saved: "kayitli", book: "journal", profile: "profil", guide: "kilavuz" };
 const VIEW_OF = Object.fromEntries(Object.entries(SLUG).map(([v, s]) => [s, v]));
 const BOOK_SLUG = { backtest: "backtest", stats: "istatistik", analysis: "bt-analiz", settings: "ayarlar" };
 const BOOK_OF = Object.fromEntries(Object.entries(BOOK_SLUG).map(([p, s]) => [s, p]));
+const DAY = /^\d{4}-\d{2}-\d{2}$/, MONTH = /^\d{4}-\d{2}$/;
 
-function routeOf(hash) {
-  const [a, b] = decodeURIComponent(hash.replace(/^#/, "")).split("/");
-  const view = VIEW_OF[a];
+// A Binance symbol is written bare (BTCUSDT); any other keeps its source.
+const symbolSlug = (sym) => (sym.startsWith("binance:") ? sym.slice(8) : encodeURIComponent(sym));
+const symbolOf = (slug) => { const s = decodeURIComponent(slug); return s.includes(":") ? s : `binance:${s}`; };
+
+let savedOpen = null;   // the saved chart whose detail is open
+let chartPending = null; // the instrument an address asked for, while it loads
+let guideAt = null;     // the guide section last opened
+
+// routeOf reads an address (a path, or an old #address) into a place.
+function routeOf(where) {
+  const parts = where.replace(/^[#/]+/, "").split("/").filter(Boolean);
+  const view = VIEW_OF[parts[0]];
   if (!view) return null;
-  return { view, page: view === "book" ? BOOK_OF[b] || "journal" : null };
+  const r = { view };
+  const [, x, y] = parts;
+  if (view === "book") {
+    if (!x) r.book = { page: "journal", view: "calendar" };
+    else if (x === "takvim") r.book = { page: "journal", view: "calendar", month: MONTH.test(y || "") ? y : undefined };
+    else if (DAY.test(x)) r.book = { page: "journal", view: "day", day: x };
+    else if (x === "liste") r.book = { page: "journal", view: "list", sel: y ? Number(y) : undefined };
+    else if (BOOK_OF[x]) r.book = { page: BOOK_OF[x], sel: x === "backtest" && y ? Number(y) : undefined };
+    else r.book = { page: "journal" };
+  }
+  if ((view === "chart" || view === "chartgo") && x) r.chart = { symbol: symbolOf(x), interval: y || null };
+  if (view === "saved" && x) r.saved = Number(x);
+  if (view === "guide" && x) r.guide = x;
+  return r;
 }
 
+// addressOf writes the place the page shows now.
 function addressOf(view) {
-  if (!SLUG[view]) return null;
-  const sub = view === "book" ? BOOK_SLUG[bookPage()] : null;
-  return `#${SLUG[view]}${sub ? `/${sub}` : ""}`;
+  const root = SLUG[view];
+  if (!root) return null;
+  if (view === "book") {
+    const b = bookRoute();
+    if (b.page === "journal") {
+      if (b.view === "day" && b.day) return `/journal/${b.day}`;
+      if (b.view === "list") return `/journal/liste${b.sel ? `/${b.sel}` : ""}`;
+      const thisMonth = new Date(Date.now() + 3 * 3600e3).toISOString().slice(0, 7);
+      return b.month && b.month !== thisMonth ? `/journal/takvim/${b.month}` : "/journal";
+    }
+    return `/journal/${BOOK_SLUG[b.page]}${b.page === "backtest" && b.sel ? `/${b.sel}` : ""}`;
+  }
+  if (view === "chart" || view === "chartgo") {
+    // While an addressed instrument loads, the address keeps naming it.
+    const st = chartState();
+    const sym = chartPending?.symbol || st?.symbol, iv = chartPending?.interval || st?.interval;
+    return sym ? `/${root}/${symbolSlug(sym)}${iv ? `/${iv}` : ""}` : `/${root}`;
+  }
+  if (view === "saved") return savedOpen ? `/kayitli/${savedOpen}` : "/kayitli";
+  if (view === "guide") return guideAt ? `/kilavuz/${guideAt}` : "/kilavuz";
+  return `/${root}`;
 }
 
-// remember writes the open page into the address: a new history entry for a
-// page the user moved to, the same entry for one arrived at by address.
+// remember writes the open place into the address.
 function remember(view, how) {
   const at = addressOf(view);
-  if (!at || how === "none" || location.hash === at) return;
+  if (!at || how === "none" || location.pathname === at) return;
   if (how === "replace") history.replaceState(null, "", at);
   else history.pushState(null, "", at);
 }
 
-addEventListener("popstate", () => {
-  const r = routeOf(location.hash);
-  if (!r) return;
-  if (r.page) openBookPage(r.page);
+// arrive opens a place read from an address, without writing history.
+function arrive(r) {
+  if (r.book) openBookRoute(r.book);
+  if (r.chart) {
+    const st = chartState();
+    // Only a load that will report back leaves the address waiting on it.
+    if (st?.symbol) {
+      if (st.symbol !== r.chart.symbol || (r.chart.interval && st.interval !== r.chart.interval)) {
+        chartPending = r.chart;
+        loadSymbol(r.chart.symbol, r.chart.interval || st.interval);
+      }
+    } else {
+      chartPending = r.chart;
+      startOn(r.chart.symbol, r.chart.interval);
+    }
+  }
+  savedOpen = r.saved || null;
+  guideAt = r.guide || null;
   show(r.view, "none");
+  if (r.saved) openDetail(r.saved);
+  else if (r.view === "saved") $("#detail-dialog")?.open && $("#detail-dialog").close();
+}
+
+addEventListener("popstate", () => { const r = routeOf(location.pathname); if (r) arrive(r); });
+onBookRoute((how) => { if (current === "book") remember("book", how); });
+// The chart says when it opened another instrument (a new place) or another
+// timeframe of the same one (a step within the place).
+let routedSymbol = null;
+document.addEventListener("chart-symbol", (ev) => {
+  // An addressed instrument arriving is the same place, not a new one.
+  const how = routedSymbol && routedSymbol !== ev.detail && !chartPending ? "push" : "replace";
+  chartPending = null;
+  routedSymbol = ev.detail;
+  if (current === "chart" || current === "chartgo") remember(current, how);
 });
-onBookPage(() => remember("book", "push"));
 
 function show(view, how = "push") {
   const leavingGo = current === "chartgo" && view !== "chartgo";
@@ -128,7 +205,14 @@ function show(view, how = "push") {
   if (view === "profile") loadProfile();
   // The guide's code and words load the first time it is opened, not with
   // every page.
-  if (view === "guide") import("./guide.js").then((m) => m.renderGuide($("#guide-root"))).catch((err) => toast(err.message, true));
+  if (view === "guide") {
+    import("./guide.js").then((m) => {
+      m.renderGuide($("#guide-root"), { onSection: (id) => { guideAt = id; remember("guide", "replace"); } });
+      // After the guide has drawn and settled (it focuses its search box,
+      // which scrolls to the top).
+      if (guideAt) setTimeout(() => m.showSection(guideAt), 120);
+    }).catch((err) => toast(err.message, true));
+  }
   if (SECTION[view] === "chart") window.dispatchEvent(new Event("resize"));
   if (view === "chartgo") enterChartGo();
   else if (leavingGo) leaveChartGo();
@@ -588,6 +672,14 @@ const openDetail = guard(async (id) => {
     ]),
   );
   dlg.showModal();
+  // The open detail is part of the address (/kayitli/12) while it is open.
+  savedOpen = id;
+  if (current === "saved") remember("saved", "replace");
+  dlg.addEventListener("close", () => {
+    if (savedOpen !== id) return;
+    savedOpen = null;
+    if (current === "saved") remember("saved", "replace");
+  }, { once: true });
 });
 
 let savedTimer;
@@ -897,9 +989,15 @@ useProfiles({ open: openProfile, subscribe: subscribeProfiles });
 // opens the Journal that replaced them.
 const RETIRED = { journal: "book", research: "book" };
 const stored = RETIRED[localStorage.getItem("view")] || localStorage.getItem("view");
-const arrived = routeOf(location.hash);
-if (arrived?.page) openBookPage(arrived.page);
-show(arrived ? arrived.view : SECTION[stored] ? stored : "chart", "replace");
+// An address wins over the page last open; an old #address (from before
+// paths) is read too and rewritten as a path.
+const arrived = routeOf(location.pathname) || routeOf(location.hash);
+if (arrived) {
+  arrive(arrived);
+  remember(arrived.view, "replace");
+} else {
+  show(SECTION[stored] ? stored : "chart", "replace");
+}
 
 // Expose a little state for debugging from the console.
 window.terminal = { chartState };

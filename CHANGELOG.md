@@ -8,9 +8,13 @@ running build is identified by its commit (`/api/health` → `build`).
 
 ## Unreleased
 
-- Every page has an address (#pano, #grafik, #journal/istatistik…): the
-  browser's back and forward move between pages and the Journal's own
-  pages, a reload stays where it was, and a page can be linked.
+- Every page, and the places inside it, has a real address: /pano,
+  /grafik/BTCUSDT/15m, /journal/istatistik, /journal/2026-11-05,
+  /journal/liste/42, /kayitli/12, /kilavuz/demo-hesap. Back and forward
+  move between places (a new month, day, timeframe or a trade picked only
+  rewrites the address), a reload stays put, a link opens where it points
+  — through the sign-in page too, which now returns to it. Old #addresses
+  still open and become paths.
 - A button whose action takes a moment shows a small spinner and takes no
   second press until it is done.
 - Figures that change say so: the demo balance when a position closes, the

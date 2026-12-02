@@ -5,6 +5,7 @@ import (
 	"errors"
 	"net"
 	"net/http"
+	"net/url"
 	"strings"
 
 	"trader/internal/store"
@@ -94,9 +95,16 @@ func (s *Server) withOwner(next http.Handler) http.Handler {
 // redirected to the sign-in page; everything else — the API, scripts, the
 // event stream — gets a bare 401, so nothing of the application is served to
 // someone who has not signed in.
+//
+// A page asked for by its address (/journal/istatistik) carries it to the
+// sign-in page as next, so signing in lands where the link pointed.
 func (s *Server) refuse(w http.ResponseWriter, r *http.Request) {
 	if r.Method == http.MethodGet && (r.URL.Path == "/" || r.URL.Path == "/index.html") {
 		http.Redirect(w, r, "/login", http.StatusFound)
+		return
+	}
+	if r.Method == http.MethodGet && isPage(r.URL.Path) {
+		http.Redirect(w, r, "/login?next="+url.QueryEscape(r.URL.RequestURI()), http.StatusFound)
 		return
 	}
 	if strings.HasPrefix(r.URL.Path, "/api/") {
@@ -104,6 +112,16 @@ func (s *Server) refuse(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	http.Error(w, "oturum gerekli", http.StatusUnauthorized)
+}
+
+// safeNext is where a sign-in may send the browser: an address on this site
+// ("/journal/istatistik"), never another one ("//evil.example", "/\\evil",
+// "https://…"), which falls back to the app's root.
+func safeNext(next string) string {
+	if strings.HasPrefix(next, "/") && !strings.HasPrefix(next, "//") && !strings.HasPrefix(next, "/\\") {
+		return next
+	}
+	return "/"
 }
 
 // authed is what withOwner records about a signed-in request.

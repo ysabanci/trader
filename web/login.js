@@ -6,6 +6,14 @@ const theme = (() => {
 })();
 if (theme) document.documentElement.dataset.theme = theme;
 
+// nextPage is where signing in goes: the address that sent here, if it is
+// one of this site's own ("/journal/istatistik"), never another site's
+// ("//evil.example", "https://…", "/\\evil").
+function nextPage() {
+  const n = new URLSearchParams(location.search).get("next") || "";
+  return /^\/(?![\/\\])/.test(n) ? n : "/";
+}
+
 const form = document.getElementById("login-form");
 const email = document.getElementById("login-email");
 const password = document.getElementById("login-password");
@@ -56,8 +64,9 @@ form.addEventListener("submit", async (ev) => {
       credentials: "same-origin",
     });
     if (res.ok) {
-      // Replace rather than push: Back should not return to the form.
-      location.replace("/");
+      // Replace rather than push: Back should not return to the form. The
+      // page that sent here (next, and an old #address) is where it lands.
+      location.replace(nextPage() + location.hash);
       return;
     }
     const data = await res.json().catch(() => ({}));

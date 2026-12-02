@@ -60,30 +60,68 @@ try {
   const ver = await js(`fetch('/api/health').then((r) => r.json()).then((h) => h.version)`);
   check("T12 sürüm bildiriliyor", /^\d+\.\d+\.\d+$/.test(ver || ""), ver);
 
-  // Every page has an address: back and forward move between pages, a
-  // reload stays put, the Journal's own pages included.
-  const at = () => js(`({ hash: location.hash, view: [...document.querySelectorAll('.view')].filter((v) => !v.hidden).map((v) => v.id).join(), page: document.querySelector('.bk-tab.on')?.dataset.page || '' })`);
-  // Typed into the address bar (the Pano tab would reopen its group's last
-  // page, Haberler, from earlier in this suite).
-  await js(`location.hash = '#pano'`); await sleep(900);
+  // Every page has an address (a real path): back and forward move between
+  // pages, a reload stays put, deep places open from their address, an old
+  // #address still works, and signing in lands where a link pointed.
+  const at = () => js(`({ path: location.pathname, hash: location.hash, view: [...document.querySelectorAll('.view')].filter((v) => !v.hidden).map((v) => v.id).join(), page: document.querySelector('.bk-tab.on')?.dataset.page || '' })`);
+  const go = async (url, wait = 3500) => { await js(`location.assign(${JSON.stringify(url)})`); await sleep(wait); };
+  await go("/pano");
   const a1 = await at();
   await js(`document.querySelector('.tab[data-group="book"]').click()`); await sleep(900);
   await js(`document.querySelector('.bk-tab[data-page="journal"]').click()`); await sleep(500);
+  await js(`document.querySelector('#bk-mode [data-mode="list"]').click()`); await sleep(500);
   await js(`document.querySelector('.bk-tab[data-page="stats"]').click()`); await sleep(700);
   const a3 = await at();
-  check("T13 adresler: #pano, #journal/istatistik", a1.hash === "#pano" && a1.view === "view-home" && a3.hash === "#journal/istatistik" && a3.page === "stats", JSON.stringify({ a1, a3 }));
+  check("T13 yollar: /pano, /journal/istatistik", a1.path === "/pano" && a1.view === "view-home" && a3.path === "/journal/istatistik" && a3.page === "stats", JSON.stringify({ a1, a3 }));
+  // Back walks the places: İstatistik, then the list (with the trade it
+  // picked), then — the Journal's other steps replaced in place — Pano.
   await js(`history.back()`); await sleep(900);
   const b1 = await at();
-  await js(`history.back()`); await sleep(900);
-  const b2 = await at();
+  let b2 = b1;
+  for (let i = 0; i < 3 && b2.path !== "/pano"; i++) { await js(`history.back()`); await sleep(900); b2 = await at(); }
   await js(`history.forward()`); await sleep(900);
   const f1 = await at();
-  check("T14 geri: İstatistik → Journal → Pano; ileri: Journal", b1.view === "view-book" && b1.page === "journal" && b2.view === "view-home" && f1.view === "view-book" && f1.page === "journal",
+  check("T14 geri: İstatistik → Liste → … → Pano; ileri: Journal", b1.path.startsWith("/journal/liste") && b1.page === "journal" && b2.view === "view-home" && b2.path === "/pano" && f1.view === "view-book",
     JSON.stringify({ b1, b2, f1 }));
-  await js(`location.hash = '#journal/istatistik'`); await sleep(400);
+  await go("/journal/istatistik");
   await js(`location.reload()`); await sleep(3500);
   const r1 = await at();
-  check("T15 adresle yenileyince aynı sayfa", r1.view === "view-book" && r1.page === "stats" && r1.hash === "#journal/istatistik", JSON.stringify(r1));
+  check("T15 yolla yenileyince aynı sayfa", r1.view === "view-book" && r1.page === "stats" && r1.path === "/journal/istatistik", JSON.stringify(r1));
+
+  await go("/journal/2026-11-05");
+  const day = await js(`({ path: location.pathname, title: document.querySelector('#bk-body .cal-title')?.textContent || '' })`);
+  check("T16 /journal/2026-11-05 o günün sayfası", day.path === "/journal/2026-11-05" && /5 Kasım 2026/.test(day.title), JSON.stringify(day));
+  await go("/grafik/ETHUSDT/1h", 5000);
+  const chart = await js(`${b.MOD("chart.js")}.then((C) => { const s = C.chartState(); return { sym: s.symbol, iv: s.interval, path: location.pathname }; })`);
+  check("T17 /grafik/ETHUSDT/1h o sembol ve periyot", chart.sym === "binance:ETHUSDT" && chart.iv === "1h" && chart.path === "/grafik/ETHUSDT/1h", JSON.stringify(chart));
+  // until waits for the page to be ready rather than for a fixed time: a
+  // fresh load of the app takes as long as it takes.
+  const until = async (cond, ms = 8000) => { for (let t = 0; t < ms; t += 300) { try { if (await js(cond)) { await sleep(200); return; } } catch { /* the page is between documents */ } await sleep(300); } };
+  await go("/kilavuz/demo-hesap", 300);
+  await until(`!document.getElementById('view-guide').hidden && (document.getElementById('kilavuz-demo-hesap')?.getBoundingClientRect().top ?? 9999) < 300`);
+  const guide = await js(`(() => { const s = document.getElementById('kilavuz-demo-hesap'); const r = s?.getBoundingClientRect(); return { path: location.pathname, view: !document.getElementById('view-guide').hidden, top: r ? Math.round(r.top) : null }; })()`);
+  check("T18 /kilavuz/demo-hesap o bölümde", guide.view && guide.path === "/kilavuz/demo-hesap" && guide.top !== null && guide.top < 300, JSON.stringify(guide));
+  await go("/#journal/istatistik", 500);
+  await until(`location.pathname === '/journal/istatistik' && !!document.querySelector('.bk-tab.on')`);
+  const legacy = await at();
+  check("T19 eski #journal/istatistik yola çevrildi", legacy.path === "/journal/istatistik" && legacy.hash === "" && legacy.page === "stats", JSON.stringify({ ...legacy, dbg: await js(`({ body: (document.getElementById("bk-body")?.textContent || "").slice(0, 80), toast: document.getElementById("toast")?.textContent, tabs: [...document.querySelectorAll(".bk-tab")].map((t) => t.className).join("|") })`) }));
+
+  // Signing in goes where the link pointed, never to another site: signed
+  // out through the form, and signed in straight on.
+  const home = await js(`location.origin`);
+  await js(`fetch('/api/auth/logout', { method: 'POST' })`); await sleep(500);
+  await go("/journal/istatistik", 2000);
+  const toLogin = await js(`location.pathname + location.search`);
+  await js(`(() => { document.getElementById('login-email').value = ${JSON.stringify(process.env.E2E_EMAIL || "")}; document.getElementById('login-password').value = ${JSON.stringify(process.env.E2E_PASSWORD || "")}; document.getElementById('login-submit').click(); })()`);
+  await sleep(3500);
+  const landed = await js(`location.pathname`);
+  await go("/login?next=%2Fjournal%2Fbt-analiz", 3000);
+  const signedIn = await js(`location.pathname`);
+  await go("/login?next=%2F%2Fevil.example%2Fx", 3000);
+  const evil = await js(`location.origin`);
+  check("T20 girişe next ile gidilir, girişten sonra oraya dönülür; başka siteye gidilmez",
+    toLogin === "/login?next=%2Fjournal%2Fistatistik" && landed === "/journal/istatistik" && signedIn === "/journal/bt-analiz" && evil === home,
+    JSON.stringify({ toLogin, landed, signedIn, evil }));
 } catch (err) {
   check("betik", false, err.message);
 }

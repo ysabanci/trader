@@ -133,37 +133,49 @@ export const loadBook = guard(async () => {
   state.demoStart = demo?.account?.start ?? null;
   renderFilter();
   render();
+  // The page it opened on (the last one used, unless an address said) is
+  // now known: the address follows it.
+  moved("replace");
 });
 
-// The Journal's pages have addresses (#journal/istatistik…): the app hears
-// of a page picked here, and can open one from an address.
-let pageHook = () => {};
-export function onBookPage(fn) { pageHook = fn; }
-export const bookPage = () => state.tab;
+// Where the Journal is — its page, its view, the month or day shown, the
+// trade picked — has an address (/journal/2026-11-05, /journal/liste/42).
+// The app hears of each move here, "push" for a move to another place and
+// "replace" for a step within one, and can open a place from an address.
+let routeHook = () => {};
+export function onBookRoute(fn) { routeHook = fn; }
+const moved = (how) => routeHook(how);
+export const bookRoute = () => ({ page: state.tab, view: state.view, month: state.month, day: state.day, sel: state.sel });
 const PAGES = ["journal", "backtest", "stats", "analysis", "settings"];
-export function openBookPage(page) {
-  if (!PAGES.includes(page)) return;
-  state.tab = page;
-  state.pageFromAddress = true;
-  try { localStorage.setItem(PAGE_KEY, page); } catch { /* private window */ }
+export function openBookRoute(r) {
+  if (PAGES.includes(r.page)) {
+    state.tab = r.page;
+    try { localStorage.setItem(PAGE_KEY, r.page); } catch { /* private window */ }
+  }
+  if (r.view) state.view = r.view;
+  if (r.month) state.month = r.month;
+  if (r.day) state.day = r.day;
+  if (r.sel !== undefined) { state.sel = r.sel; state.selDraft = null; }
+  state.fromAddress = true;
   if (state.settings) render();
 }
 
 function wire() {
   state.wired = true;
-  if (!state.pageFromAddress) {
+  if (!state.fromAddress) {
     try { state.tab = localStorage.getItem(PAGE_KEY) || "journal"; } catch { /* private window */ }
+    try { state.view = localStorage.getItem(VIEW_KEY) === "list" ? "list" : "calendar"; } catch { /* idem */ }
   }
-  try { state.view = localStorage.getItem(VIEW_KEY) === "list" ? "list" : "calendar"; } catch { /* idem */ }
   for (const b of $$("#bk-mode button")) b.addEventListener("click", () => {
     state.view = b.dataset.mode;
     try { localStorage.setItem(VIEW_KEY, state.view); } catch { /* private window */ }
     render();
+    moved("push");
   });
   $("#bk-excel").addEventListener("click", (ev) => openExcelMenu(ev.currentTarget));
   for (const b of $$(".bk-tab")) b.addEventListener("click", () => {
-    openBookPage(b.dataset.page);
-    pageHook(state.tab);
+    openBookRoute({ page: b.dataset.page });
+    moved("push");
   });
   $("#bk-filter").addEventListener("change", (ev) => { state.filter = ev.target.value; render(); });
   $("#bk-new").addEventListener("click", addDraft);
@@ -386,7 +398,7 @@ function fillList() {
   for (const x of [...state.rows].reverse()) {
     const tr = el("tr", { class: "bk-row" + (x.t.source === "demo" ? " bk-demo" : "") + (state.sel === x.t.id ? " sel" : ""), "data-id": String(x.t.id), tabindex: "0" },
       cs.map((c) => el("td", { class: [c.r ? "r" : "", c.c ? c.c(x) : "", c.wide ? "wide" : ""].join(" ").trim(), text: c.v(x), title: c.tip ? c.tip(x) : null })));
-    const pick = () => { state.sel = x.t.id; state.selDraft = null; fillList(); fillPanel(); };
+    const pick = () => { state.sel = x.t.id; state.selDraft = null; fillList(); fillPanel(); moved("replace"); };
     tr.addEventListener("click", pick);
     tr.addEventListener("keydown", (ev) => { if (ev.key === "Enter") pick(); });
     rowsOut.push(tr);
@@ -630,6 +642,7 @@ function openDay(date) {
   state.day = date;
   state.view = "day";
   render();
+  moved("push");
 }
 
 function renderCalendar(body) {
@@ -643,7 +656,7 @@ function renderCalendar(body) {
   // The month's biggest day, won or lost, is drawn strongest.
   const sizes = [...days.values()].filter((d) => d.date.startsWith(state.month) && d.pnl !== null).map((d) => Math.abs(d.pnl));
   const scale = Math.max(1, ...sizes);
-  const go = (month) => () => { state.month = month; render(); };
+  const go = (month) => () => { state.month = month; render(); moved("replace"); };
 
   const head = el("div", { class: "cal-head" }, [
     el("button", { type: "button", class: "ghost small cal-nav", "aria-label": "Önceki ay", title: "Önceki ay", text: "‹", onclick: go(shiftMonth(state.month, -1)) }),
@@ -709,9 +722,9 @@ function renderDay(body) {
   body.innerHTML = "";
   const rs = dayRows();
   const drafts = state.drafts.filter((d) => d.date === state.day);
-  const step = (k) => () => { state.day = shiftDay(state.day, k); render(); };
+  const step = (k) => () => { state.day = shiftDay(state.day, k); render(); moved("replace"); };
   const head = el("div", { class: "dj-head" }, [
-    el("button", { type: "button", class: "ghost small", text: "← Takvim", onclick: () => { state.view = "calendar"; state.month = state.day.slice(0, 7); render(); } }),
+    el("button", { type: "button", class: "ghost small", text: "← Takvim", onclick: () => { state.view = "calendar"; state.month = state.day.slice(0, 7); render(); moved("push"); } }),
     el("button", { type: "button", class: "ghost small cal-nav", "aria-label": "Önceki gün", title: "Önceki gün", text: "‹", onclick: step(-1) }),
     el("h2", { class: "cal-title", text: dayTitle(state.day) }),
     el("button", { type: "button", class: "ghost small cal-nav", "aria-label": "Sonraki gün", title: "Sonraki gün", text: "›", onclick: step(1) }),

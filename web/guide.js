@@ -198,7 +198,15 @@ function filter(body, q, count) {
   body.querySelector(".g-none").hidden = !words.length || shown > 0;
 }
 
-export function renderGuide(root) {
+// onSection hears which section a contents link opened, for the address
+// (/kilavuz/demo-hesap); showSection scrolls to one named by an address.
+let sectionHook = () => {};
+export function showSection(id) {
+  document.getElementById(`kilavuz-${id}`)?.scrollIntoView({ block: "start" });
+}
+
+export function renderGuide(root, { onSection } = {}) {
+  if (onSection) sectionHook = onSection;
   if (root.dataset.built) return;
   root.dataset.built = "1";
 
@@ -229,6 +237,7 @@ export function renderGuide(root) {
       ev.preventDefault();
       if (search.value) { search.value = ""; filter(body, "", count); }
       document.getElementById(`kilavuz-${s.id}`)?.scrollIntoView({ behavior: "smooth", block: "start" });
+      sectionHook(s.id);
     },
   }));
   const main = el("div", { class: "guide-main" }, [

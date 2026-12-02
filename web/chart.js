@@ -1332,9 +1332,21 @@ function updateFlatWarning() {
 
 /* ── watchlist ──────────────────────────────────────────────────────── */
 
+// startOn names the instrument the chart opens on when the page was reached
+// by its address (/grafik/BTCUSDT/15m), in or out of the watchlist.
+let startAt = null;
+export function startOn(symbol, interval) { startAt = { symbol, interval }; }
+
 export const loadWatchlist = guard(async () => {
   state.watch = await api("/api/watchlist");
   renderWatchlist();
+  if (!state.symbol && startAt) {
+    if (startAt.interval) state.interval = startAt.interval;
+    const at = startAt;
+    startAt = null;
+    await loadSymbol(at.symbol);
+    return;
+  }
   if (!state.symbol) {
     const saved = localStorage.getItem("last-symbol");
     const iv = localStorage.getItem("last-interval");

@@ -107,9 +107,24 @@ func unversioned(p string) string {
 	return p
 }
 
+// pageRoots are the app's own addresses: /journal/istatistik,
+// /grafik/BTCUSDT/15m. Everything under one of them is a page of the app
+// (index.html), whatever it looks like — a symbol may hold a dot (DX-Y.NYB)
+// that would otherwise read as a file name.
+var pageRoots = map[string]bool{
+	"pano": true, "haberler": true, "grafik": true, "chartgo": true, "kayitli": true,
+	"journal": true, "profil": true, "kilavuz": true,
+}
+
+// isPage reports whether an address is one of the app's pages.
+func isPage(p string) bool {
+	first, _, _ := strings.Cut(strings.TrimPrefix(p, "/"), "/")
+	return pageRoots[first]
+}
+
 func (h *assetHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	name, version := splitVersion(r.URL.Path)
-	if name == "" || name == "." {
+	if name == "" || name == "." || (version == "" && isPage(r.URL.Path) && !strings.Contains(r.URL.Path, "..")) {
 		name = "index.html"
 	}
 
