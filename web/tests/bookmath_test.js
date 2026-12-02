@@ -3,7 +3,7 @@
 // The Journal page's grey columns against the trader's workbook: its sample
 // row (XAUUSD short, risk 10 $, K/Z 9.4 $ → 0.94R, Win) and a short series
 // for the running figures.
-import { rows, perf, account, breakdown, trParts, fromTR, planRR, resultR, moveR, overnightOf, dayTotals, monthGrid, monthTotals, equityDays } from "../bookmath.js";
+import { rows, perf, account, breakdown, trParts, fromTR, planRR, resultR, moveR, overnightOf, dayTotals, monthGrid, monthTotals, equityDays, latestAccount } from "../bookmath.js";
 
 let failed = 0;
 const check = (name, ok, detail = "") => {
@@ -62,6 +62,16 @@ check("gün sonu bakiyesi ve K/Z", near(ed[0].balance, 10100) && near(ed[0].pnl,
 check("günün en kötü drawdown'ı", near(ed[0].dd, 10100 / 10200 - 1) && near(ed[2].dd, 9405 / 10200 - 1), JSON.stringify(ed.map((d) => d.dd)));
 const noPnl = equityDays(rows([{ ...series[0], pnl: null }], settings));
 check("K/Z'siz gün boş K/Z taşır", noPnl.length === 1 && noPnl[0].pnl === null);
+
+// The account a balance is drawn for: the journal trade entered last, the
+// backtest book and trades with no account left out.
+check("son hesap", latestAccount([
+  { account: "Demo", entryTime: fromTR("2026-11-02", "10:00") },
+  { account: "Challenge", entryTime: fromTR("2026-11-05", "10:00") },
+  { account: "", entryTime: fromTR("2026-11-09", "10:00") },
+  { account: "BT", book: "backtest", entryTime: fromTR("2026-11-10", "10:00") },
+]) === "Challenge");
+check("hesap yoksa boş", latestAccount([]) === null);
 
 const p = perf(rs);
 check("win rate (BE hariç)", near(p.winRate, 0.25), String(p.winRate));

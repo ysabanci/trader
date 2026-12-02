@@ -6,7 +6,7 @@
 // on their own, prices and K/Z filled.
 
 import { $, $$, el, api, post, del, toast, guard, onLive, money, ticker, placeMenu, NUM_LOCALE } from "./core.js";
-import { rows, perf, account, breakdown, fromTR, trParts, DAYS, dayTotals, monthGrid, monthTotals, equityDays } from "./bookmath.js";
+import { rows, perf, account, breakdown, fromTR, trParts, DAYS, dayTotals, monthGrid, monthTotals, equityDays, latestAccount } from "./bookmath.js";
 import { balanceChart } from "./bookcharts.js";
 import { openDialog as openTradeDialog } from "./journal.js";
 import { btRows, btGroup, btTargets, btChallenges, btCosts } from "./btmath.js";
@@ -18,6 +18,8 @@ const state = {
   settings: null,
   demoStart: null,   // the demo account's own start, for the Demo filter
   drafts: [],        // new rows not yet complete enough to save
+  sel: null,         // the trade the list's side panel shows (its id)
+  selDraft: null,    // or the draft it shows
   rows: [],
   view: "calendar",  // the Journal page: "calendar", "day" or "list"
   month: "",         // the calendar's month, YYYY-MM
@@ -109,7 +111,6 @@ const BT_COLS = [
 ];
 
 const isBT = () => state.tab === "backtest" || state.tab === "analysis";
-const cols = () => (state.tab === "backtest" ? BT_COLS : COLS);
 
 /* ── loading ────────────────────────────────────────────────────────── */
 
@@ -168,6 +169,13 @@ function renderFilter() {
   const sel = $("#bk-filter");
   const seen = new Set(state.settings.lists.account || []);
   for (const t of state.trades) if (t.account) seen.add(t.account);
+  // The Journal opens on one account, the one last traded, when there are
+  // several: balances and drawdowns of different accounts do not add up.
+  if (!state.filterInit) {
+    state.filterInit = true;
+    const used = new Set(state.trades.filter((t) => t.book !== "backtest" && t.account).map((t) => t.account));
+    if (used.size > 1) state.filter = latestAccount(state.trades) || "";
+  }
   const keep = state.filter;
   sel.innerHTML = "";
   sel.append(el("option", { value: "", text: "Tüm hesaplar" }));
@@ -240,102 +248,108 @@ function inputValue(c, x) {
   }
 }
 
-// autoCell writes a grey column, with the workbook's colours.
-function autoCell(c, x) {
-  const s = state.settings;
-  switch (c.k) {
-    case "no": return [String(x.no), ""];
-    case "day": return [x.day, ""];
-    case "planRR": return [fmtN(x.planRR), ""];
-    case "r": return [fmtN(x.r), sign(x.r)];
-    case "mae": case "mfe": return [fmtN(x[c.k]), sign(x[c.k])];
-    case "result": return [x.result, { Win: "bk-win", Loss: "bk-loss", BE: "bk-be" }[x.result] || ""];
-    case "riskPct": return [fmtPct(x.riskPct), x.riskPct > s.riskTarget * 1.05 ? "bk-alarm" : ""];
-    case "balance": return [fmtN(x.balance), ""];
-    case "dailyPnl": return [fmtN(x.dailyPnl), x.dailyPnl <= -startFor() * s.dailyLimit ? "bk-alarm" : sign(x.dailyPnl)];
-    case "dd": return [fmtPct(x.dd), x.dd <= -s.maxDrawdown ? "bk-alarm" : x.dd < 0 ? "neg" : ""];
-    case "lossRun": return [x.lossRun ?? "", ""];
-    case "winRun": return [x.winRun ?? "", ""];
-    // The Backtest sheet's.
-    case "gross": return [fmtN(x.gross), sign(x.gross)];
-    case "cost": return [fmtN(x.cost, 3), ""];
-    case "net": return [fmtN(x.net), sign(x.net)];
-    case "cum": return [fmtN(x.cum), sign(x.cum)];
-    case "btdd": return [fmtN(x.dd), x.dd < 0 ? "neg" : ""];
-    case "check": return [x.check, x.check ? "bk-alarm bk-check" : ""];
-    case "trial": return [String(x.trial), ""];
-    case "trialPct": return [fmtPct(x.trialPct), sign(x.trialPct)];
-    case "dayPct": return [fmtPct(x.dayPct), x.dayPct <= -s.dailyLimit ? "bk-alarm" : sign(x.dayPct)];
-    case "challenge": return [x.challenge, { "Geçti": "bk-win", "Kaldı": "bk-loss" }[x.challenge] || ""];
-  }
-  return ["", ""];
-}
-
 function optionsFor(c) {
   if (c.fixed) return c.fixed;
   return state.settings.lists[c.list] || [];
 }
 
+// The list (Journal and Backtest): a table to read, newest first, and the
+// selected trade's card beside it, where it is edited. The workbook's every
+// column stays in the Excel import and export; on screen a row is what tells
+// trades apart, and a card is where one is filled in.
+const LIST_COLS = {
+  journal: [
+    { h: "Tarih", v: (x) => `${dayShort(x.date)} ${x.time || ""}` },
+    { h: "Hesap", v: (x) => x.t.account || "—", all: true },
+    { h: "Parite", v: (x) => (x.t.symbol ? ticker(x.t.symbol) : "—") },
+    { h: "Yön", v: (x) => sideText(x.t.side), c: (x) => sideCls(x.t.side) },
+    { h: "Setup", v: (x) => x.t.setup || "—", wide: true },
+    { h: "Seans", v: (x) => x.session || "—", c: () => "muted" },
+    { h: "R", r: true, v: (x) => (typeof x.r === "number" ? rText(x.r) : "—"), c: (x) => sign(x.r) },
+    { h: "K/Z", r: true, v: (x) => (typeof x.t.pnl === "number" ? usdText(x.t.pnl) : "—"), c: (x) => sign(x.t.pnl) },
+    { h: "Kural", v: (x) => (x.t.rulesOk === "Evet" ? "✓" : x.t.rulesOk === "Hayır" ? "✕" : "—"), c: (x) => (x.t.rulesOk === "Evet" ? "pos" : x.t.rulesOk === "Hayır" ? "neg" : "muted") },
+  ],
+  backtest: [
+    { h: "Tarih", v: (x) => `${dayShort(x.date)} ${x.time || ""}` },
+    { h: "Parite", v: (x) => (x.t.symbol ? ticker(x.t.symbol) : "—") },
+    { h: "Setup", v: (x) => x.t.setup || "—", wide: true },
+    { h: "Seans", v: (x) => x.session || "—", c: () => "muted" },
+    { h: "Sürüm", v: (x) => x.t.ruleVersion || "—" },
+    { h: "Örneklem", v: (x) => x.t.sample || "—", c: () => "muted" },
+    { h: "Net R", r: true, v: (x) => (typeof x.net === "number" ? rText(x.net) : "—"), c: (x) => sign(x.net) },
+    { h: "MFE", r: true, v: (x) => (typeof x.t.mfeR === "number" ? `${fmtN(x.t.mfeR)}R` : "—"), c: () => "muted" },
+    { h: "", v: (x) => (x.check ? "!" : ""), c: (x) => (x.check ? "bk-alarm" : ""), tip: (x) => x.check || "" },
+  ],
+};
+const sideText = (s) => (s === "short" ? "Short" : s === "long" ? "Long" : "—");
+const sideCls = (s) => (s === "short" ? "neg" : s === "long" ? "pos" : "muted");
+const listCols = () => LIST_COLS[state.tab === "backtest" ? "backtest" : "journal"].filter((c) => !c.all || !state.filter);
+
 function renderSheet(body) {
   body.innerHTML = "";
-  const table = el("table", { class: "bk-sheet" });
-  const head = el("tr");
-  for (const c of cols()) head.append(el("th", { class: c.auto ? "auto" : "in", text: c.h, title: c.title || "" }));
-  head.append(el("th", { class: "auto" }));
-  table.append(el("thead", {}, [head]));
-  const tb = el("tbody");
-  for (const x of state.rows) tb.append(rowNode(x));
-  for (const d of state.drafts) tb.append(rowNode(draftRow(d), d));
-  table.append(tb);
-  // Shared drop-downs for the free columns: a list to pick from, any text allowed.
+  // The selection survives a redraw while its trade is still listed.
+  if (state.sel !== null && !state.rows.some((x) => x.t.id === state.sel)) state.sel = null;
+  if (state.selDraft && !state.drafts.includes(state.selDraft)) state.selDraft = null;
+  if (state.sel === null && !state.selDraft && state.rows.length) state.sel = state.rows.at(-1).t.id;
   for (const name of ["symbol", "setup"]) {
     const dl = el("datalist", { id: `bk-dl-${name}` });
     for (const v of state.settings.lists[name] || []) dl.append(el("option", { value: v }));
     body.append(dl);
   }
   if (!state.rows.length && !state.drafts.length) {
-    body.append(el("p", { class: "bk-empty", text: isBT()
-      ? "Henüz backtest işlemi yok. “+ İşlem” ile ekle; geri oynatmada kaydettiğin işlemler de buraya düşer."
-      : "Henüz işlem yok. “+ İşlem” ile ekle; demo hesapta açtığın işlemler buraya kendiliğinden düşer." }));
+    body.append(el("div", { class: "bk-blank" }, [
+      el("p", { text: isBT()
+        ? "Henüz backtest işlemi yok. Geri oynatmada kaydettiğin işlemler de buraya düşer."
+        : "Henüz işlem yok. Demo hesapta açtığın işlemler buraya kendiliğinden düşer." }),
+      el("button", { type: "button", class: "primary small", text: isBT() ? "+ Backtest işlemi" : "+ İşlem", onclick: addDraft }),
+    ]));
+    return;
   }
-  body.append(el("div", { class: "bk-scroll" }, [table]));
-  body.append(el("p", { class: "bk-legend", text: isBT()
-    ? "Mavi başlık: sen doldurursun · Gri başlık: kendisi hesaplar · Net R = brüt R − maliyet (Ayarlar'daki parite maliyeti ÷ stop mesafesi) · Kontrol sütunu doluysa satırı düzelt."
-    : "Mavi başlık: sen doldurursun · Gri başlık: kendisi hesaplar · Demo işlemlerin fiyatları kilitli; seans, setup, bias, duygu ve notlar senin." }));
+  const table = el("table", { class: "bk-list" }, [
+    el("thead", {}, [el("tr", {}, listCols().map((c) => el("th", { class: (c.r ? "r" : "") + (c.wide ? " wide" : ""), text: c.h })))]),
+    el("tbody", { id: "bk-list-body" }),
+  ]);
+  const panel = el("aside", { class: "bk-panel", id: "bk-panel" });
+  body.append(el("div", { class: "bk-split" }, [el("div", { class: "bk-list-wrap" }, [table]), panel]));
+  fillList();
+  fillPanel();
+}
+
+// fillList draws the table's rows: drafts first, then the trades newest first.
+function fillList() {
+  const tb = $("#bk-list-body");
+  if (!tb) return;
+  const cs = listCols();
+  const rowsOut = [];
+  for (const d of state.drafts) {
+    rowsOut.push(el("tr", { class: "bk-row bk-draft" + (state.selDraft === d ? " sel" : ""), onclick: () => { state.selDraft = d; state.sel = null; fillList(); fillPanel(); } },
+      [el("td", { colspan: String(cs.length), class: "muted", text: `Yeni işlem · ${d.symbol || "parite, yön ve giriş bekleniyor"}` })]));
+  }
+  for (const x of [...state.rows].reverse()) {
+    const tr = el("tr", { class: "bk-row" + (x.t.source === "demo" ? " bk-demo" : "") + (state.sel === x.t.id ? " sel" : ""), "data-id": String(x.t.id), tabindex: "0" },
+      cs.map((c) => el("td", { class: [c.r ? "r" : "", c.c ? c.c(x) : "", c.wide ? "wide" : ""].join(" ").trim(), text: c.v(x), title: c.tip ? c.tip(x) : null })));
+    const pick = () => { state.sel = x.t.id; state.selDraft = null; fillList(); fillPanel(); };
+    tr.addEventListener("click", pick);
+    tr.addEventListener("keydown", (ev) => { if (ev.key === "Enter") pick(); });
+    rowsOut.push(tr);
+  }
+  tb.replaceChildren(...rowsOut);
+}
+
+// fillPanel shows the selected trade's card, the one place it is edited.
+function fillPanel() {
+  const panel = $("#bk-panel");
+  if (!panel) return;
+  const x = state.selDraft ? draftRow(state.selDraft) : state.rows.find((y) => y.t.id === state.sel);
+  if (!x) {
+    panel.replaceChildren(el("p", { class: "muted bk-panel-empty", text: "Ayrıntısını görmek ve düzenlemek için bir işlem seç." }));
+    return;
+  }
+  panel.replaceChildren(cardNode(x, state.selDraft || null));
 }
 
 function draftRow(d) {
   return { t: d, no: "", date: d.date, time: d.time, day: DAYS[(new Date(d.date + "T12:00:00Z").getUTCDay() + 6) % 7], session: d.sessionTag || "", overnight: d.overnight || "", draft: true };
-}
-
-function rowNode(x, draft = null) {
-  const tr = el("tr", { "data-id": draft ? "" : String(x.t.id), class: draft ? "bk-draft" : x.t.source === "demo" ? "bk-demo" : "" });
-  const locked = x.t.source === "demo";
-  for (const c of cols()) {
-    const td = el("td", { "data-k": c.k });
-    if (c.auto) {
-      const [text, cls] = autoCell(c, x);
-      td.textContent = text;
-      td.className = "auto " + cls;
-    } else if (locked && c.demo) {
-      td.className = "lock";
-      const v = inputValue(c, x);
-      td.textContent = c.type === "number" && v !== "" ? fmtN(Number(v), c.k === "lots" ? 2 : undefined) : v;
-      if (c.k === "pnl" && v !== "" && sign(Number(v))) td.classList.add(sign(Number(v)));
-    } else {
-      td.append(inputFor(c, x, draft));
-      if (c.k === "rulesOk" && x.t.rulesOk === "Hayır") td.classList.add("bk-alarm");
-      if (c.k === "pnl" && typeof x.t.pnl === "number" && sign(x.t.pnl)) td.classList.add(sign(x.t.pnl));
-      if (c.k === "shot" && x.t.shot) {
-        td.append(el("a", { href: x.t.shot, target: "_blank", rel: "noopener noreferrer", class: "bk-link", text: "↗", title: "Aç" }));
-      }
-    }
-    tr.append(td);
-  }
-  const act = el("td", { class: "auto" });
-  act.append(...[detailBtn(x, draft), el("button", { type: "button", class: "ghost small bk-del", title: draft ? "Taslağı sil" : "İşlemi sil", text: "✕", onclick: guard(() => removeRow(x, draft)) })].filter(Boolean));
-  tr.append(act);
-  return tr;
 }
 
 function inputFor(c, x, draft) {
@@ -408,6 +422,7 @@ async function edit(x, c, raw, draft) {
       const { date, time, ...t } = draft;
       const saved = await post("/api/journal", t);
       state.drafts = state.drafts.filter((d) => d !== draft);
+      if (state.selDraft === draft) { state.selDraft = null; state.sel = saved.id; }
       state.trades.push(saved);
       renderFilter();
       render();
@@ -435,30 +450,12 @@ async function edit(x, c, raw, draft) {
 function refreshAuto() {
   state.rows = computeRows();
   if (state.tab === "journal" && state.view === "day") return refreshDay();
-  const tb = $("#bk-body tbody");
-  if (!tb) return;
-  const byId = new Map(state.rows.map((x) => [String(x.t.id), x]));
-  const order = state.rows.map((x) => String(x.t.id));
-  const current = [...tb.querySelectorAll("tr[data-id]:not([data-id=''])")].map((r) => r.dataset.id);
-  // A changed date can move a row; then the table is drawn again.
-  if (order.join() !== current.join()) { render(); return; }
-  for (const tr of tb.querySelectorAll("tr[data-id]")) {
-    const x = byId.get(tr.dataset.id);
-    if (!x) continue;
-    for (const c of cols()) {
-      if (!c.auto) continue;
-      const td = tr.querySelector(`td[data-k="${c.k}"]`);
-      const [text, cls] = autoCell(c, x);
-      td.textContent = text;
-      td.className = "auto " + cls;
-    }
-    const pnlCell = tr.querySelector('td[data-k="pnl"]');
-    if (pnlCell && !pnlCell.classList.contains("lock")) {
-      pnlCell.classList.remove("pos", "neg");
-      if (typeof x.t.pnl === "number" && sign(x.t.pnl)) pnlCell.classList.add(sign(x.t.pnl));
-    }
-    const rulesCell = tr.querySelector('td[data-k="rulesOk"]');
-    rulesCell?.classList.toggle("bk-alarm", x.t.rulesOk === "Hayır");
+  if ($("#bk-list-body")) {
+    fillList();
+    const x = state.rows.find((y) => y.t.id === state.sel);
+    const top = $("#bk-panel .dj-top");
+    if (x && top) top.replaceChildren(...topParts(x, null).filter(Boolean));
+    $("#bk-count").textContent = `${state.rows.length} işlem`;
   }
 }
 
@@ -480,9 +477,10 @@ function addDraft() {
       ? { book: "backtest", account: "", ruleVersion: state.settings.lists.version?.[0] || "", sample: "Geliştirme", manualR: null, mfeR: null }
       : { account: state.filter || state.settings.lists.account?.[0] || "" }),
   });
+  if (state.view === "list" || state.tab === "backtest") { state.selDraft = state.drafts.at(-1); state.sel = null; }
   render();
   toast(state.tab === "backtest" ? "Parite, yön ve giriş fiyatı (ya da manuel R) girilince kaydedilir" : "Parite, yön ve giriş fiyatı girilince kaydedilir");
-  const last = $$("#bk-body tr.bk-draft, #bk-body .dj-card.bk-draft").pop();
+  const last = $$("#bk-body .dj-card.bk-draft").pop();
   last?.querySelector('[data-k="symbol"] input')?.focus();
 }
 
@@ -496,6 +494,7 @@ async function removeRow(x, draft) {
   if (!confirm(`${what} işlemi silinsin mi?${x.t.source === "demo" ? "\nDemo hesaptaki kaydı kalır, yalnız Journal satırı silinir." : ""}`)) return;
   await del(`/api/journal/${x.t.id}`);
   state.trades = state.trades.filter((t) => t.id !== x.t.id);
+  if (state.sel === x.t.id) state.sel = null;
   render();
 }
 
@@ -657,7 +656,7 @@ function fillDayKpis(box, rs) {
 // topParts is a card's head: the trade in a line and its result, computed.
 function topParts(x, draft) {
   const t = x.t;
-  const bits = [x.time, typeof x.r === "number" ? rText(x.r) : null, x.planRR ? `plan ${fmtN(x.planRR)}R` : null,
+  const bits = [x.time, typeof x.r === "number" ? rText(x.r) : null, typeof x.net === "number" ? `net ${rText(x.net)}` : null, x.planRR ? `plan ${fmtN(x.planRR)}R` : null,
     typeof x.riskPct === "number" ? `risk ${fmtPct(x.riskPct)}` : null].filter(Boolean);
   return [
     el("b", { class: "dj-sym", text: t.symbol ? ticker(t.symbol) : "Yeni işlem" }),
@@ -678,12 +677,18 @@ function detailBtn(x, draft) {
   return el("button", { type: "button", class: "ghost small bk-more", title: "Ayrıntı: sonucu mumlardan bul, periyot, en kötü fiyat", text: "✎", onclick: () => openTradeDialog(x.t) });
 }
 
+const COL_BT = Object.fromEntries(BT_COLS.map((c) => [c.k, c]));
+const BT_NOTES = ["note", "shot"];
+const BT_FIELDS = BT_COLS.filter((c) => !c.auto && !BT_NOTES.includes(c.k)).map((c) => c.k);
+
 function cardNode(x, draft = null) {
   const locked = x.t.source === "demo";
+  const bt = state.tab === "backtest";
+  const col = bt ? COL_BT : COL;
   const card = el("article", { class: "dj-card" + (draft ? " bk-draft" : "") + (locked ? " bk-demo" : ""), "data-id": draft ? "" : String(x.t.id) });
   card.append(el("header", { class: "dj-top" }, topParts(x, draft)));
-  card.append(el("div", { class: "dj-fields" }, DAY_FIELDS.map((k) => fieldNode(COL[k], x, draft, locked))));
-  card.append(el("div", { class: "dj-notes" }, NOTE_FIELDS.map((k) => fieldNode(COL[k], x, draft, locked))));
+  card.append(el("div", { class: "dj-fields" }, (bt ? BT_FIELDS : DAY_FIELDS).map((k) => fieldNode(col[k], x, draft, locked))));
+  card.append(el("div", { class: "dj-notes" }, (bt ? BT_NOTES : NOTE_FIELDS).map((k) => fieldNode(col[k], x, draft, locked))));
   return card;
 }
 
@@ -919,14 +924,23 @@ function renderStats(body) {
   };
   const dayFmt = new Intl.DateTimeFormat("tr-TR", { day: "numeric", month: "short", timeZone: "UTC" });
   const dayLong = new Intl.DateTimeFormat("tr-TR", { weekday: "short", day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
-  const chart = balanceChart(equityDays(rs), {
-    start: a.start, target: a.target, dailyLimit: a.dailyLimit, maxDD: s.maxDrawdown,
-    money: (v) => `${fmtN(v)} $`,
-    signed: (v) => `${v > 0 ? "+" : v < 0 ? "−" : ""}${fmtN(Math.abs(v))} $`,
-    pct: (v) => fmtPct(v, 1),
-    compact: (v) => fmtN(v, 0),
-    day: (d, long) => (long ? dayLong : dayFmt).format(utcDay(d)),
-  });
+  // A balance belongs to one account: with several shown together the chart
+  // asks for one instead of adding balances that do not add up.
+  const accounts = new Set(rs.map((x) => x.t.account).filter(Boolean));
+  const chart = !state.filter && accounts.size > 1
+    ? el("section", { class: "bk-card bc-card" }, [
+      el("div", { class: "bc-head" }, [el("h3", { text: "Bakiye ve drawdown" })]),
+      el("p", { class: "bc-empty", text: `Bakiye her hesabın kendisine göre çizilir. Üstten bir hesap seç (${[...accounts].join(", ")}).` }),
+    ])
+    : balanceChart(equityDays(rs), {
+      title: state.filter ? `Bakiye ve drawdown · ${state.filter}` : null,
+      start: a.start, target: a.target, dailyLimit: a.dailyLimit, maxDD: s.maxDrawdown,
+      money: (v) => `${fmtN(v)} $`,
+      signed: (v) => `${v > 0 ? "+" : v < 0 ? "−" : ""}${fmtN(Math.abs(v))} $`,
+      pct: (v) => fmtPct(v, 1),
+      compact: (v) => fmtN(v, 0),
+      day: (d, long) => (long ? dayLong : dayFmt).format(utcDay(d)),
+    });
   body.innerHTML = "";
   body.append(el("div", { class: "bk-stats" }, [
     chart,

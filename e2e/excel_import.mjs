@@ -120,20 +120,28 @@ try {
   const saved = await ours();
   check("E5 kaydedildi: 3 işlem, pencere kapandı", saved.length === 3 && !(await js(`document.getElementById('bk-import-dialog').open`)) && /Journal'a 2, Backtest'e 1/.test(toast), `${saved.length} · ${toast}`);
 
+  // The imported trade on the list, then its card.
+  await js(`document.querySelector('#bk-mode [data-mode="list"]').click()`); await sleep(400);
+  await js(`(() => { const f = document.getElementById('bk-filter'); f.value = ''; f.dispatchEvent(new Event('change')); })()`); await sleep(400);
   const row = await js(`(() => {
-    const r = [...document.querySelectorAll('.bk-sheet tbody tr')].find((tr) => tr.querySelector('td[data-k="symbol"] input')?.value === 'XAGUSD' && tr.querySelector('td[data-k="side"] select')?.value === 'Long');
+    const r = [...document.querySelectorAll('.bk-list tbody tr')].find((tr) => tr.textContent.includes('XAGUSD') && tr.textContent.includes('Long'));
     if (!r) return null;
-    const v = (k) => { const td = r.querySelector('td[data-k="' + k + '"]'); return td.querySelector('input,select')?.value ?? td.textContent; };
-    return { date: v('date'), time: v('time'), account: v('account'), r: v('r'), result: v('result'), session: v('session') };
+    const cells = [...r.cells].map((c) => c.textContent);
+    r.click();
+    const v = (k) => document.querySelector('#bk-panel [data-k="' + k + '"] input, #bk-panel [data-k="' + k + '"] select')?.value;
+    return { cells, date: v('date'), time: v('time'), account: v('account'), session: v('session'), top: document.querySelector('#bk-panel .dj-top')?.textContent };
   })()`);
-  check("E6 Journal satırı: 03.08 10:30 TR, Funded, 2R Win", row && row.date === "2026-08-03" && row.time === "10:30" && row.account === "Funded" && row.r === "2.00" && row.result === "Win" && row.session === "London KZ", JSON.stringify(row));
+  check("E6 Journal satırı: 03.08 10:30 TR, Funded, 2R Win", row && row.date === "2026-08-03" && row.time === "10:30" && row.account === "Funded" && row.cells.includes("+2.00R") && /Win/.test(row.top) && row.session === "London KZ", JSON.stringify(row));
 
   await page("backtest");
   const bt = await js(`(() => {
-    const r = [...document.querySelectorAll('.bk-sheet tbody tr')].find((tr) => tr.querySelector('td[data-k="symbol"] input')?.value === 'XAGUSD');
-    return r ? { net: r.querySelector('td[data-k="net"]').textContent, result: r.querySelector('td[data-k="result"]').textContent, sample: r.querySelector('td[data-k="sample"] select').value } : null;
+    const r = [...document.querySelectorAll('.bk-list tbody tr')].find((tr) => tr.textContent.includes('Kör test'));
+    if (!r) return null;
+    const cells = [...r.cells].map((c) => c.textContent);
+    r.click();
+    return { cells, sym: document.querySelector('#bk-panel [data-k="symbol"] input')?.value, top: document.querySelector('#bk-panel .dj-top')?.textContent };
   })()`);
-  check("E7 Backtest: fiyatsız satır net −1.05 Loss, Kör test", bt && bt.net === "-1.05" && bt.result === "Loss" && bt.sample === "Kör test", JSON.stringify(bt));
+  check("E7 Backtest: fiyatsız satır net −1.05R Loss, Kör test", bt && bt.sym === "XAGUSD" && bt.cells.includes("−1.05R") && /Loss/.test(bt.top), JSON.stringify(bt));
 
   // The same file again.
   await choose();
@@ -145,9 +153,10 @@ try {
   await js(`document.getElementById('bk-import-go').click()`); await sleep(1500);
   const after = (await api("/api/book/settings")).body;
   check("E10 ayarlar alındı, işlem eklenmedi", after.startBalance === 12345 && (await ours()).length === 3, `${after.startBalance}`);
-  await page("journal");
-  const bal = await js(`(() => { const r = [...document.querySelectorAll('.bk-sheet tbody tr')].find((tr) => tr.querySelector('td[data-k="symbol"] input')?.value === 'XAGUSD' && tr.querySelector('td[data-k="side"] select')?.value === 'Long'); return r?.querySelector('td[data-k="balance"]').textContent; })()`);
-  check("E11 sayfa yeni bakiyeyle hesaplıyor", typeof bal === "string" && bal.startsWith("12,"), bal);
+  await page("stats");
+  await js(`(() => { const f = document.getElementById('bk-filter'); f.value = 'Funded'; f.dispatchEvent(new Event('change')); })()`); await sleep(500);
+  const bal = await js(`[...document.querySelectorAll('.bk-kv')].map((k) => k.textContent).find((t) => t.startsWith('Güncel bakiye'))`);
+  check("E11 sayfa yeni bakiyeyle hesaplıyor", typeof bal === "string" && bal.startsWith("Güncel bakiye12,"), bal);
 } catch (err) {
   check("betik", false, err.message);
 } finally {

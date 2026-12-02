@@ -123,6 +123,18 @@ export function rows(trades, settings, start = settings.startBalance) {
 // closed on, what it made (null when none of its trades has a K/Z), its worst
 // drawdown from the peak after any of its trades, and its trade count. Days
 // with no trade are left out: the chart steps from one trading day to the next.
+// latestAccount is the account of the journal trade entered last (the
+// backtest book left out): the one a balance is drawn for when there are
+// several, since balances of different accounts do not add up.
+export function latestAccount(trades) {
+  let best = null;
+  for (const t of trades || []) {
+    if (t.book === "backtest" || !t.account) continue;
+    if (!best || Date.parse(t.entryTime) > Date.parse(best.entryTime)) best = t;
+  }
+  return best ? best.account : null;
+}
+
 export function equityDays(rs) {
   const days = [];
   for (const x of rs) {
