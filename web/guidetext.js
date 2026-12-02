@@ -40,7 +40,7 @@ export const SECTIONS = [
           "Araç çubuğundaki periyot düğmelerinden (**1m**, **15m**, **1h**, **4h**…) bakacağın zaman dilimini seç.",
           "Önemli bir seviyeyi işaretlemek için **H** tuşuna bas ve grafikte o fiyata tıkla.",
           "Çizgiye sağ tıklayıp **Alarm kur…**'u seç; fiyat o seviyeye gelince sayfaya ve Telegram'a haber gelir.",
-          "Bir işleme girdiğinde **J** tuşuyla (ya da sağ üstteki **İşlem** düğmesiyle) günlüğe kaydet; sonuçları **Günlük** sekmesinde izle.",
+          "Bir işleme girdiğinde **J** tuşuyla (ya da sağ üstteki **İşlem** düğmesiyle) günlüğe kaydet; sonuçları **Journal** sekmesinde izle.",
         ],
       },
       { tip: "Kılavuzu her yerden **?** tuşuyla açabilirsin. Kapatmak için üstteki sekmelerden birine tıkla." },
@@ -55,7 +55,7 @@ export const SECTIONS = [
       {
         items: [
           { ui: "Grafik ▾", t: "Grafik sekmesi", d: "**Canlı Chart**: ana çalışma ekranı — izleme listesi, grafik, çizimler, göstergeler, alarmlar ve demo hesap. **ChartGo**: aynı grafik, üstünde makinenin ICT okuması (FVG ve CE, EQH/ITH likiditesi, MSS ve BOS, order block, OTE); senin çizimlerin ayrı tutulur. **Kayıtlı Chartlar**: kaydettiğin grafik görünümleri." },
-          { ui: "Journal ▾", t: "Journal sekmesi", d: "**Journal**: işlem tablosu, istatistikler ve ayarlar. **Günlük**: replay'den işlem kaydı ve R istatistikleri. **Araştırma**: strateji testleri (backtest) ve prop firma profilleri." },
+          { ui: "Journal ▾", t: "Journal sekmesi", d: "**Journal**: takvim, işlem tablosu, backtest, istatistikler ve ayarlar." },
           { ui: "Pano ▾", t: "Pano sekmesi", d: "**Pano**: sıradaki haber, demo hesap, prop hesabı, izleme listesi, son alarmlar ve son haberler tek sayfada. **Haberler**: piyasa haberleri, kurumların duyuruları ve gündemdeki semboller." },
           { ui: "svg:shield", t: "Prop bekçisi", d: "Canlı prop hesabının en yakın zarar tabanına (günlük ya da toplam) kalan tutarı. Yeşil: limitin yarısından fazlası duruyor; sarı: yarıdan az; kırmızı: beşte birden az ya da **İHLAL**. Tıklayınca hesap paneli açılır; ayrıntılar **Prop bekçisi** bölümünde." },
           { ui: "● USD CPI 2s 14dk", t: "Haber geri sayımı", d: "Seçtiğin para birimlerinin bir sonraki önemli haberine kalan süre. Uyarı süresine girince sarıya, haberin öncesi ve sonrasındaki **yasak penceresinde** kırmızıya döner ve işlem açabileceğin ana kadar geri sayar. Tıklayınca haftanın takvimi açılır: grafik ekranında yan panelin Takvim bölmesinde, diğer sayfalarda açılır pencerede; ayrıntılar **Ekonomik takvim** bölümünde." },
@@ -467,7 +467,7 @@ export const SECTIONS = [
   {
     id: "journal",
     title: "Journal",
-    lead: "Trade journal Excel'inin sayfa hâli: işlemler tablo olarak, mavi başlıklı sütunları sen doldurursun, gri başlıklılar kendiliğinden hesaplanır. Günlük sekmesiyle aynı kayıtları gösterir; demo hesapta açtığın işlemler fiyatları ve K/Z'siyle kendiliğinden düşer.",
+    lead: "Trade journal Excel'inin sayfa hâli: işlemler tablo olarak, mavi başlıklı sütunları sen doldurursun, gri başlıklılar kendiliğinden hesaplanır. Demo hesapta açtığın işlemler fiyatları ve K/Z'siyle kendiliğinden düşer.",
     blocks: [
       { h: "Takvim" },
       {
@@ -672,7 +672,7 @@ export const SECTIONS = [
       { h: "Kurmak" },
       {
         steps: [
-          "Önce **Araştırma → Prop firma profilleri**'nden hesabının profilini kaydet (hazır FTMO / Finotive profilleri var).",
+          "Kurulumda hesabının firmasını seç; listede yoksa **+ Yeni profil** ile ekle (hazır FTMO / Finotive profilleri var).",
           "Üst çubukta kalkan simgeli **Prop**'a tıkla, profili seç ve platformda gördüğün **güncel bakiyeyi** yaz.",
           "Gün başı bakiyesi bugünkünden farklıysa (bugün işlem yaptıysan) **Gün başı bakiye**'yi de gir; takipli limitte zirve bakiyen başlangıçtan yüksekse **Zirve bakiye**'yi gir.",
           "İşlemlerini **J** ile, **lot** girerek günlüğe kaydet: açık işlemler canlı fiyatla değerlenir, kapattıkların bakiyeye eklenir.",
@@ -702,7 +702,7 @@ export const SECTIONS = [
     lead: "İşlemlerini R cinsinden kaydedip ölçmek için. **R**, stopa kadar olan risktir: 1R kazanmak, riske ettiğin kadar kazanmak demektir.",
     blocks: [
       { h: "İşlem kaydetmek" },
-      { p: "Grafikte **J** ya da **İşlem**, ya da **Günlük** sekmesinde **+ İşlem**. Pencerenin alanları:" },
+      { p: "Grafikte **J** ya da **İşlem**. Journal'da bir işlemin **✎** düğmesi aynı pencereyi o işlemle açar (sonucu mumlardan bulmak için). Pencerenin alanları:" },
       {
         items: [
           { ui: "SEMBOL", t: "Sembol", d: "Yaz ve listeden seç. Yanında sözleşme bilgileri görünür: sözleşme büyüklüğü, pip, lot aralığı, para birimi ve kaldıraç." },
@@ -718,82 +718,17 @@ export const SECTIONS = [
           { t: "Sonucu elle gir", d: "Açılır bölüm: sonuç (**Açık**, **Hedefte kapandı**, **Stop oldu**, **Elle kapatıldı**), çıkış fiyatı ve zamanı, en kötü fiyat (MAE)." },
         ],
       },
-      { h: "Günlük sekmesi" },
-      {
-        items: [
-          { ui: "Prop profili ▾", t: "Prop profili", d: "Seçersen işlemlerin bu firmanın kurallarına göre de değerlendirilir; rapor istatistiklerin altında çıkar." },
-          { ui: "Varsayılan risk %", t: "Risk", d: "Lot hesabında kullanılan risk yüzdesi." },
-          { ui: "+ İşlem", t: "Yeni işlem", d: "Boş işlem penceresini açar." },
-          { t: "İstatistikler", d: "**Beklenti** (kapanan işlem başına ortalama R), **Toplam R**, **Kazanma oranı** (kazanan, kaybeden ve başabaş sayısıyla), **Ort. kazanç** ve kayıp, **Kâr faktörü** (R cinsinden), **En iyi / en kötü** işlem ve **En uzun kayıp serisi**. Stopsuz işlemler **Puanlanmayan** olarak ayrıca sayılır." },
-          { t: "Kırılım", d: "Sonuçların **Setup**, **Seans** (girişin düştüğü killzone) ve **Sembol**'e göre dağılımı. Hangi setup'ın ya da seansın kazandırdığını gösterir." },
-          { t: "İşlemler tablosu", d: "Giriş zamanı, sembol, yön, setup, seans, giriş, stop, çıkış, **R** (stop yoksa “R yok”), **Plan** (hedefin stopa göre planlanan R'si) ve sonuç. Satırdaki **✎** işlemi düzenler, **✕** siler." },
-        ],
-      },
-    ],
-  },
-
-  {
-    id: "arastirma",
-    title: "Araştırma (backtest)",
-    lead: "Bir stratejiyi geçmiş veride çalıştırıp ne kazandıracağını ve ne kadar riskli olduğunu ölçer.",
-    blocks: [
-      { h: "Ayarlar" },
-      {
-        items: [
-          { t: "Sembol", d: "Kripto doğrudan yazılır (`BTCUSDT`), diğerleri `yahoo:` önekiyle (`yahoo:EURUSD=X`)." },
-          { t: "Periyot ve geçmiş", d: "Barların periyodu ve kaç günlük veriyle çalışılacağı." },
-          { t: "Strateji", d: "Aşağıdaki stratejilerden biri; parametreleri altında açılır." },
-          { ui: "Gelişmiş", t: "Gelişmiş ayarlar", d: "Sermaye, komisyon, kayma, stop, hedef ve risk ayarları bu açılır bölümdedir; açmazsan varsayılanlarla çalışır." },
-          { t: "Başlangıç sermayesi", d: "Simülasyonun başladığı bakiye." },
-          { t: "Komisyon ve kayma", d: "İşlem başına maliyet, **bps** cinsinden (on binde bir): 10 bps = 0.1%." },
-          { t: "Açığa satışa izin ver", d: "Strateji short sinyallerinde de pozisyon açar." },
-          { t: "Stop (ATR katı)", d: "Stop, sinyal barındaki ATR'nin bu katı kadar uzağa konur. 0 = stop yok." },
-          { t: "Hedef (R)", d: "Kâr al, stop mesafesinin bu katı kadar ileride. 0 = hedef yok. Aynı bar hem stopa hem hedefe değerse stop sayılır." },
-          { t: "İşlem başı risk %", d: "Stop varken her işlemde sermayenin bu yüzdesi riske edilir. 0 = her işlemde tüm sermaye." },
-          { t: "Maks. kaldıraç", d: "Pozisyon büyüklüğünün üst sınırı." },
-          { t: "Sınav dönemi %", d: "Verinin son kısmı ayrıca raporlanır. Parametreler yalnız geçmişe uydurulmuşsa sonuç sınav döneminde bozulur; gerçek bir avantaj iki dönemde de görünür." },
-          { t: "Prop firma profili", d: "Seçilirse simülasyon bu firmanın kurallarına göre de değerlendirilir." },
-          { ui: "Backtest çalıştır", t: "Çalıştırmak", d: "Veriyi indirir ve simülasyonu çalıştırır; düğmenin yanında kaç bar simüle edildiği yazar. Sonuçlar formun altında çıkar." },
-        ],
-      },
-      { h: "Stratejiler" },
-      {
-        items: [
-          { t: "Al ve Tut", d: "İlk bardan itibaren tam pozisyon. Diğer stratejiler için karşılaştırma çizgisi." },
-          { t: "SMA Kesişimi", d: "Hızlı SMA yavaş SMA'nın üstündeyken long, altındayken pozisyonsuz (ya da short)." },
-          { t: "EMA Kesişimi", d: "SMA kesişiminin üssel ortalamayla, daha çabuk tepki veren hâli." },
-          { t: "RSI Ortalamaya Dönüş", d: "RSI aşırı satım eşiğinin altına inince long açar, aşırı alım eşiğini geçince kapatır." },
-          { t: "Donchian Kırılımı", d: "Fiyat son N barın en yükseğini aşınca long açar, son M barın en düşüğüne inince çıkar." },
-          { t: "Bollinger Bandı Dönüşü", d: "Fiyat alt bandın altına sarkınca long açar, orta banda dönünce kapatır." },
-        ],
-      },
-      { h: "Sonuçlar" },
-      {
-        items: [
-          { t: "Toplam getiri", d: "Stratejinin getirisi; altında aynı dönemde al-tut'un getirisi." },
-          { t: "Son sermaye", d: "Dönem sonundaki bakiye." },
-          { t: "Yıllık (CAGR)", d: "Getirinin yıllığa çevrilmiş bileşik oranı." },
-          { t: "Maks. düşüş", d: "Zirveden dibe en büyük kayıp." },
-          { t: "Sharpe / Sortino", d: "Oynaklık başına getiri. Sortino yalnız aşağı yönlü oynaklığı sayar. 1'in üstü iyidir." },
-          { t: "İşlem", d: "Toplam işlem sayısı ve kazananların oranı." },
-          { t: "Kâr faktörü", d: "Toplam kâr / toplam zarar; ortalama kazanç ve kayıpla birlikte. 1'in altı kaybettirir." },
-          { t: "Ödenen komisyon", d: "Toplam maliyet ve sürenin yüzde kaçında piyasada kalındığı." },
-          { t: "Beklenti", d: "Stop kullanılınca işlem başına ortalama R; toplam R ile stop ve hedefle kapanan işlem sayıları." },
-          { t: "Geliştirme / sınav dönemi", d: "Sınav dönemi seçildiyse iki dönemin sonuçları yan yana." },
-          { t: "İşlem listesi", d: "Her işlemin yönü, giriş ve çıkış zamanı ve fiyatı, çıkış nedeni (**Sinyal**, **Stop**, **Hedef**, **Açık (son bar)**, **Hesap battı**), kâr/zarar, getiri, R ve kaç bar sürdüğü." },
-        ],
-      },
     ],
   },
 
   {
     id: "prop",
     title: "Prop firma profilleri",
-    lead: "Prop firmalarının kurallarını tanımlayıp backtest'ini ve günlüğünü bu kurallara göre değerlendirmek için. **Araştırma** sekmesinin altında durur.",
+    lead: "Prop hesabının kuralları. Üst çubuktaki **Prop** panelinden yönetilir: hesabı kurarken firma seçilir, **+ Yeni profil** ve **Düzenle** oradadır.",
     blocks: [
       {
         items: [
-          { ui: "+ Yeni profil", t: "Profil eklemek", d: "Profil penceresini açar. Listedeki her profilde **Düzenle** ve **Sil** düğmeleri vardır." },
+          { ui: "+ Yeni profil", t: "Profil eklemek", d: "Profil penceresini açar. **Düzenle** seçili profili açar; pencerede **Sil** de vardır." },
           { t: "Firma ve hesap", d: "Listeden bir firma hesabı seçmek profilin adını ve bütün kurallarını doldurur; kurallar altta tek satır olarak özetlenir, alanlar **Kuralları düzenle** altında katlı durur. Çoğu zaman yalnız başlangıç bakiyesini kontrol etmen yeter. **Kendi kurallarım** alanları açar. FTMO, Finotive ve diğer firmaların 18 Ağustos 2026'da yayımladığı kurallar düzenlenebilir bir kopya olarak yüklenir. Firmalar kurallarını değiştirebilir; geçerli olan her zaman firmanın kendi panelidir." },
           { t: "Kâr hedefi (%)", d: "Geçmen gereken kâr. 0 = hedef yok (fonlanmış hesap)." },
           { t: "Günlük zarar limiti (%)", d: "Bir günde kaybedebileceğin en fazla tutar. **Sıfırlama saati** ve **saat dilimi** günün ne zaman başladığını belirler." },

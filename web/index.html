@@ -22,8 +22,6 @@
     <button class="tab tab-group" role="tab" data-view="home" data-group="home" aria-selected="false" title="Pano · ▾ Haberler"><span class="tab-label">Pano</span><span class="tab-caret" aria-hidden="true">▾</span></button>
     <button class="tab" role="tab" data-view="chartgo" aria-selected="false" hidden>ChartGo</button>
     <button class="tab" role="tab" data-view="saved" aria-selected="false" hidden>Kayıtlı Chartlar</button>
-    <button class="tab" role="tab" data-view="journal" aria-selected="false" hidden>Günlük</button>
-    <button class="tab" role="tab" data-view="research" aria-selected="false" hidden>Araştırma</button>
     <button class="tab" role="tab" data-view="news" aria-selected="false" hidden>Haberler</button>
     <button class="tab" role="tab" data-view="profile" aria-selected="false" hidden>Profil</button>
   </nav>
@@ -675,6 +673,8 @@
 
     <p class="dlg-error" id="prop-error" hidden></p>
     <div class="dlg-actions">
+      <button type="button" class="ghost danger" id="prop-delete" hidden>Sil</button>
+      <span class="dlg-spacer"></span>
       <button value="cancel" class="ghost" type="submit" formnovalidate>Vazgeç</button>
       <button value="save" class="primary" id="prop-save" type="submit">Kaydet</button>
     </div>

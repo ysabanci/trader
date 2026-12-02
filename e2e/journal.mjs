@@ -47,6 +47,17 @@ try {
   gold = (await api("/api/journal")).body.find((t) => t.symbol === "XAUUSD");
   check("B5 sütunlar kaydedildi", gold.pnl === 9.4 && gold.riskUsd === 10 && gold.outcome === "manual" && gold.sessionTag === "NY AM KZ" && gold.rulesOk === "Evet" && gold.shot.startsWith("https://"), JSON.stringify(gold).slice(0, 300));
 
+  // ✎ opens a typed trade in the trade ticket (where the candles give its
+  // outcome); a demo trade has none, the demo account dealt it.
+  const more = await js(`(() => { const rows = [...document.querySelectorAll('.bk-sheet tbody tr')];
+    const gold = rows.find((r) => r.querySelector('td[data-k="symbol"] input')?.value === 'XAUUSD' || r.querySelector('td[data-k="symbol"]')?.textContent === 'XAUUSD');
+    const demo = rows.find((r) => r.classList.contains('bk-demo'));
+    return { gold: !!gold?.querySelector('.bk-more'), demo: demo ? !!demo.querySelector('.bk-more') : null }; })()`);
+  await js(`[...document.querySelectorAll('.bk-sheet tbody tr')].find((r) => r.querySelector('.bk-more'))?.querySelector('.bk-more').click()`); await sleep(500);
+  const ticket = await js(`({ open: document.getElementById('jr-dialog').open, sym: document.getElementById('jr-symbol').value })`);
+  await js(`document.getElementById('jr-dialog').close()`);
+  check("B5b ✎ elle girilen işlemi biletle açar, demo işleminde yok", more.gold && more.demo === false && ticket.open && /XAU/.test(ticket.sym), JSON.stringify({ more, ticket }));
+
   await js(`document.getElementById('bk-filter').value = 'Challenge Faz 1'; document.getElementById('bk-filter').dispatchEvent(new Event('change'))`); await sleep(500);
   const auto = await js(`(() => { const r = document.querySelector('.bk-sheet tbody tr'); const c = (k) => r.querySelector('td[data-k="' + k + '"]');
     return { day: c('day').textContent, rr: c('planRR').textContent, r: c('r').textContent, res: c('result').textContent, resCls: c('result').className, riskPct: c('riskPct').textContent, bal: c('balance').textContent, on: c('overnight').querySelector('select').value }; })()`);
