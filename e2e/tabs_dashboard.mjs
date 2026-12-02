@@ -16,6 +16,11 @@ try {
   await js(`document.querySelector('.tab[data-group="home"]').click()`); await sleep(2500);
   const cards = await js(`[...document.querySelectorAll('#home-root .home-card h3')].map((h) => h.textContent)`);
   check("T2 Pano 6 kart", (await view()) === "view-home" && cards.join("|") === "Sıradaki haber|Demo hesap|Prop hesabı|İzleme listesi|Son alarmlar|Son haberler", `${await view()} ${cards.join("|")}`);
+  const top = await js(`(() => { const r = document.getElementById('home-root'); const first = r.firstElementChild;
+    return { chart: !!first?.classList.contains('bc-card'), wide: first ? Math.round(first.getBoundingClientRect().width) : 0, all: Math.round(r.getBoundingClientRect().width),
+      ctas: [...r.querySelectorAll('.home-cta')].map((b) => b.textContent) }; })()`);
+  check("T2b Pano bakiye kartıyla açılır, tam genişlik; boş kartlarda düğme", top.chart && top.wide > top.all * 0.9 && top.ctas.length >= 1, JSON.stringify(top));
+  await shot("home_dashboard");
   const demo = await js(`document.querySelectorAll('#home-root .home-card')[1].textContent`);
   const watch = await js(`document.querySelectorAll('#home-watch .home-row').length`);
   check("T3 demo kartı ve izleme listesi dolu", /Bakiye/.test(demo) && watch > 0, `${demo.slice(0, 60)} · ${watch} satır`);

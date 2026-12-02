@@ -196,7 +196,7 @@
           <button class="ghost small" id="watch-add-btn" title="Sembol ekle">+</button>
         </div>
         <form id="watch-add-form" class="watch-add" hidden>
-          <input id="watch-add-input" placeholder="ara: btc, eur, altin, nasdaq…" autocomplete="off">
+          <input id="watch-add-input" type="text" placeholder="ara: btc, eur, altin, nasdaq…" autocomplete="off">
           <datalist id="symbol-list"></datalist>
           <button class="primary small" type="submit">Ekle</button>
           <div id="watch-results" class="watch-results" hidden></div>
@@ -343,7 +343,7 @@
   <form id="bt-form" class="panel controls">
     <div class="field">
       <label for="bt-symbol">Sembol</label>
-      <input id="bt-symbol" name="symbol" list="symbol-list" value="BTCUSDT" autocomplete="off" required>
+      <input id="bt-symbol" type="text" name="symbol" list="symbol-list" value="BTCUSDT" autocomplete="off" required>
       <small class="hint">Kripto doğrudan (BTCUSDT), diğerleri <code>yahoo:</code> önekiyle</small>
     </div>
     <div class="field">
@@ -577,7 +577,7 @@
 
     <div class="prop-grid">
 
-      <label>Setup<input id="jr-setup" list="jr-setup-list" maxlength="40" placeholder="FVG, Order block, BOS…">
+      <label>Setup<input id="jr-setup" type="text" list="jr-setup-list" maxlength="40" placeholder="FVG, Order block, BOS…">
         <datalist id="jr-setup-list"></datalist></label>
 
       <label class="wide">Not<textarea id="jr-note" rows="2" maxlength="500"
@@ -686,9 +686,9 @@
   <form method="dialog" id="save-form">
     <h3>Chart'ı kaydet</h3>
     <img id="save-preview" class="save-preview" alt="Kaydedilecek grafiğin önizlemesi">
-    <label>İsim<input id="save-name" required maxlength="120" placeholder="ör. EURUSD Londra seansı FVG"></label>
+    <label>İsim<input id="save-name" type="text" required maxlength="120" placeholder="ör. EURUSD Londra seansı FVG"></label>
     <label>Not<textarea id="save-note" rows="3" placeholder="Ne gördün, tez neydi?"></textarea></label>
-    <label>Etiketler<input id="save-tags" placeholder="fvg, ob, killzone (virgülle)"></label>
+    <label>Etiketler<input id="save-tags" type="text" placeholder="fvg, ob, killzone (virgülle)"></label>
     <div class="dlg-actions">
       <button type="button" class="ghost" id="save-cancel">Vazgeç</button>
       <button type="submit" class="primary">Kaydet</button>

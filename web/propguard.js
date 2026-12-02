@@ -159,9 +159,13 @@ function paintPill(m) {
     return;
   }
   const text = lv === "breach" ? "İHLAL" : money(m.binding.left);
+  // How much of the nearer limit is left, as a bar under the figure: the
+  // room is read at a glance, the colour says how worried to be.
+  const left = Math.max(0, Math.min(1, m.binding.limit > 0 ? m.binding.left / m.binding.limit : 0));
   pill.replaceChildren(shield,
     el("span", { class: "gp-label", text: m.kind === "gün" ? "gün" : "toplam" }),
-    el("span", { class: "gp-val", text }));
+    el("span", { class: "gp-val", text }),
+    el("span", { class: "gp-bar", "aria-hidden": "true" }, [el("i", { style: `width:${(left * 100).toFixed(1)}%` })]));
   pill.title = [
     `${m.st && state.view.profile.name}`,
     `Özsermaye ${money(m.equity)}`,

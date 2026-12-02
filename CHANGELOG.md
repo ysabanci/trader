@@ -8,6 +8,14 @@ running build is identified by its commit (`/api/health` → `build`).
 
 ## Unreleased
 
+- The dashboard opens on the balance chart across its width, and every
+  empty card offers the step that fills it: add a journal trade, open the
+  demo account or a trade, add a prop account, add a symbol.
+- The prop pill in the top bar shows the room left to the nearer limit as
+  a short bar, in the pill's own warning colour.
+- The dialogs' text boxes (backtest symbol, chart name and tags, setup,
+  watchlist search) wear the same input style as the rest.
+
 - A first visit opens in the dark theme, one look across the frame, the
   chart and the pages; a theme already chosen is kept, and the black frame
   around a white chart stays in the theme button's round.
