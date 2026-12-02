@@ -2336,3 +2336,19 @@ button:not(:disabled):active { transform: translateY(0.5px) scale(.985); }
   *, *::before, *::after { animation: none !important; transition: none !important; }
   button:not(:disabled):active { transform: none; }
 }
+
+/* The undo toast and the page's own question dialog. */
+.toast.toast-undo { display: flex; align-items: center; gap: var(--space-4); }
+.toast.toast-undo button { color: var(--accent); font-weight: 600; }
+.ask-dlg { width: min(420px, calc(100vw - 32px)); }
+.ask-dlg form { display: flex; flex-direction: column; gap: var(--space-3); }
+.ask-dlg h3 { margin: 0; font-size: var(--fs-14, 14px); }
+.ask-dlg .ask-text { white-space: pre-line; }
+.primary.danger { background: var(--down); border-color: var(--down); }
+
+/* A card field that just saved shows a ✓ beside its label for a moment; one
+   that failed flashes a red edge. */
+@keyframes ui-saved { 0% { opacity: 0; transform: translateY(2px); } 15%, 70% { opacity: 1; transform: none; } 100% { opacity: 0; } }
+.dj-f { position: relative; }
+.dj-f.saved::after { content: "✓ kaydedildi"; position: absolute; top: 0; right: 0; font-size: 10.5px; color: var(--up); animation: ui-saved 1.6s var(--ease) forwards; pointer-events: none; }
+.dj-f.failed .bk-in { border-color: var(--down); box-shadow: 0 0 0 2px color-mix(in srgb, var(--down) 25%, transparent); }

@@ -6,7 +6,7 @@
 // the chart — entry, stop and target as lines, the stop and target dragged to
 // move them, a pending order dragged to its new price.
 
-import { $, $$, el, api, post, del, toast, guard, onLive, quotes, placeMenu, money, stamp } from "./core.js";
+import { $, $$, el, api, post, del, toast, guard, onLive, quotes, placeMenu, money, stamp, ask } from "./core.js";
 import { chime } from "./alerts.js";
 import { onPane, setPane, sidePane, setRailCount } from "./sidebar.js";
 
@@ -457,7 +457,12 @@ async function breakeven(id) {
 async function reset() {
   const v = state.view;
   if (v?.positions.length) throw new Error("Önce açık pozisyonları kapat.");
-  const ans = prompt("Demo hesap bu bakiyeyle baştan başlar; bekleyen emirler ve geçmiş silinir, günlük kalır.\nBaşlangıç bakiyesi ($):", String(v?.account.start || 100000));
+  const ans = await ask({
+    title: "Demo hesap sıfırlansın mı?",
+    text: "Hesap bu bakiyeyle baştan başlar; bekleyen emirler ve geçmiş silinir, Journal kayıtları kalır.",
+    field: { label: "Başlangıç bakiyesi ($)", type: "number", value: String(v?.account.start || 100000) },
+    ok: "Sıfırla", danger: true,
+  });
   if (ans === null) return;
   const balance = Number(String(ans).replace(/[^\d.]/g, ""));
   await post("/api/demo/reset", { balance });

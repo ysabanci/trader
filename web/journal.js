@@ -2,7 +2,7 @@
 // scored in R and — with a firm profile selected — put through the same rule
 // engine a simulation goes through.
 
-import { $, el, api, post, del, toast, guard, money, num0, ok, ticker, venue } from "./core.js";
+import { $, el, api, post, del, toast, guard, money, num0, ok, ticker, venue, ask } from "./core.js";
 import { renderPropReport } from "./prop.js";
 import { loadSpec, recalc, showQuote, currentSize } from "./ticket.js";
 
@@ -314,7 +314,7 @@ function renderTable() {
         el("button", {
           class: "ghost small danger", type: "button", text: "✕", title: "Sil",
           onclick: guard(async () => {
-            if (!confirm("Bu işlem silinsin mi?")) return;
+            if (!(await ask({ title: "Bu işlem silinsin mi?", ok: "Sil", danger: true }))) return;
             await del(`/api/journal/${t.id}`);
             toast("İşlem silindi");
             await loadJournal();

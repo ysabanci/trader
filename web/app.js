@@ -5,7 +5,7 @@
 import {
   $, $$, el, extLink, api, post, patch, del, toast, guard, onLive, placeMenu,
   initTheme, onTheme, connectLive, startClock,
-  price, pct, money, num0, num1, signClass, ago, stamp, ticker, ok,
+  price, pct, money, num0, num1, signClass, ago, stamp, ticker, ok, undoable,
 } from "./core.js";
 import { initChart, loadWatchlist, refreshChartTheme, restoreIndicators, openSaved, chartState, liveQuote, chartFocused, setFocus, loadSymbol, LAYERS, toggleLayer } from "./chart.js";
 import { initTips } from "./tips.js";
@@ -428,9 +428,22 @@ const loadSnapshots = guard(async () => {
   host.replaceChildren(...items.map(snapCard));
 });
 
+// removeSnapshot takes a saved chart off the list at once, with a few
+// seconds to take it back.
+function removeSnapshot(s) {
+  const card = $(`.snap-card[data-id="${s.id}"]`);
+  undoable({
+    text: `"${s.name}" silindi`,
+    url: `/api/snapshots/${s.id}`,
+    apply: () => { if (card) card.hidden = true; },
+    revert: () => { if (card) card.hidden = false; },
+  });
+}
+
 function snapCard(s) {
   return el("div", {
     class: "snap-card",
+    "data-id": String(s.id),
     onclick: (ev) => {
       if (ev.target.closest("button")) return; // the card's own actions
       openDetail(s.id);
@@ -462,11 +475,7 @@ function snapCard(s) {
         }),
         el("button", {
           class: "ghost small danger", text: "Sil", title: "Kaydı sil",
-          onclick: guard(async () => {
-            if (!confirm(`"${s.name}" silinsin mi?`)) return;
-            await del(`/api/snapshots/${s.id}`);
-            loadSnapshots();
-          }),
+          onclick: () => removeSnapshot(s),
         }),
       ]),
     ]),
@@ -518,12 +527,7 @@ const openDetail = guard(async (id) => {
     el("div", { class: "dlg-actions" }, [
       el("button", {
         class: "ghost", text: "Sil",
-        onclick: guard(async () => {
-          if (!confirm(`"${s.name}" silinsin mi?`)) return;
-          await del(`/api/snapshots/${s.id}`);
-          dlg.close();
-          loadSnapshots();
-        }),
+        onclick: () => { dlg.close(); removeSnapshot(s); },
       }),
       el("button", {
         class: "ghost", text: "Canlı chart'ta aç",

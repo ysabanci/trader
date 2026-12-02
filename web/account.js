@@ -1,7 +1,7 @@
 // Account menu in the top bar: who is signed in, sign out, sign out
 // everywhere — and, for an admin, the sign-up requests waiting for review.
 
-import { $, el, api, post, guard, toast } from "./core.js";
+import { $, el, api, post, guard, toast, ask } from "./core.js";
 
 export function initAccount() {
   const btn = $("#account-btn");
@@ -40,7 +40,7 @@ export function initAccount() {
   }));
 
   $("#logout-all-btn").addEventListener("click", guard(async () => {
-    if (!confirm("Bu cihaz dahil bütün cihazlardaki oturumlar kapatılsın mı?")) return;
+    if (!(await ask({ title: "Bütün oturumlar kapatılsın mı?", text: "Bu cihaz dahil her yerden çıkış yapılır; yeniden giriş gerekir.", ok: "Hepsini kapat", danger: true }))) return;
     const res = await post("/api/auth/logout-all", {});
     toast(`${res.ended} oturum kapatıldı`);
     location.replace("/login");
@@ -107,7 +107,7 @@ async function render() {
       el("button", {
         type: "button", class: "ghost small", text: "Reddet",
         onclick: guard(async (ev) => {
-          if (!confirm(`${r.firstName} ${r.lastName} (@${r.username}) başvurusu reddedilsin mi? Kişiye e-posta gitmez.`)) return;
+          if (!(await ask({ title: "Başvuru reddedilsin mi?", text: `${r.firstName} ${r.lastName} (@${r.username}). Kişiye e-posta gitmez.`, ok: "Reddet", danger: true }))) return;
           ev.target.disabled = true;
           await post(`/api/admin/registrations/${r.id}/reject`, {});
           toast("Başvuru reddedildi");

@@ -8,6 +8,15 @@ running build is identified by its commit (`/api/health` → `build`).
 
 ## Unreleased
 
+- No more browser pop-ups: deleting a journal trade or a saved chart is
+  immediate with a few seconds to **Geri al**; sessions, the prop account,
+  profiles and clearing drawings ask in the panel's own dialog, and the demo
+  reset takes its balance there too.
+- A Journal card field that saved says so (✓ kaydedildi); one that failed
+  shows a red edge.
+- The Journal and Backtest lists by keyboard: ↑/↓ pick a row, Enter goes
+  into its card, Esc comes back.
+
 - The panel moves: buttons, tabs, rows, cards and pills change colour over
   120 ms instead of snapping, a button gives under the press, menus,
   popovers, dialogs and toasts fade in, and a page settles in when it

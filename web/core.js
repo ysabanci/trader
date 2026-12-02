@@ -337,10 +337,81 @@ export function toast(msg, isError = false) {
   const node = $("#toast");
   if (!node) return;
   node.textContent = msg;
+  delete node.dataset.undo;
   node.className = "toast" + (isError ? " error" : "");
   node.hidden = false;
   clearTimeout(toastTimer);
   toastTimer = setTimeout(() => { node.hidden = true; }, isError ? 6000 : 2600);
+}
+
+// undoable deletes something the way a modern app does: it is gone from the
+// page at once, a toast offers to take it back, and the server hears of it
+// a few seconds later. apply and revert change the page; url is what is
+// deleted. Leaving the page sends what is still waiting.
+const pendingDeletes = new Set();
+export function undoable({ text, apply, revert, url, ms = 5000 }) {
+  apply();
+  const node = $("#toast");
+  let done = false;
+  const finish = () => {
+    done = true;
+    pendingDeletes.delete(entry);
+    clearTimeout(timer);
+    if (node?.dataset.undo === id) { node.hidden = true; delete node.dataset.undo; }
+  };
+  const id = String(Math.random());
+  const entry = { flush: () => { if (!done) { finish(); fetch(url, { method: "DELETE", keepalive: true }); } } };
+  pendingDeletes.add(entry);
+  const timer = setTimeout(async () => {
+    if (done) return;
+    finish();
+    try { await del(url); } catch (err) { revert(); toast(err.message, true); }
+  }, ms);
+  if (!node) return;
+  clearTimeout(toastTimer);
+  node.className = "toast toast-undo";
+  node.dataset.undo = id;
+  node.replaceChildren(el("span", { text }), el("button", { type: "button", class: "ghost small", text: "Geri al", onclick: () => {
+    if (done) return;
+    finish();
+    revert();
+    toast("Geri alındı");
+  } }));
+  node.hidden = false;
+}
+addEventListener("pagehide", () => { for (const e of [...pendingDeletes]) e.flush(); });
+
+// ask is the page's own question in place of the browser's confirm() and
+// prompt(): a title, a line of text, the action's name, and optionally one
+// field. It resolves to true (or the field's value) when confirmed, to
+// false (or null) otherwise.
+let askDlg = null;
+export function ask({ title, text = "", ok = "Tamam", danger = false, field = null }) {
+  if (!askDlg) {
+    askDlg = el("dialog", { class: "dlg ask-dlg" });
+    document.body.append(askDlg);
+  }
+  const input = field ? el("input", { type: field.type || "text", value: field.value ?? "", step: field.type === "number" ? "any" : null, "aria-label": field.label }) : null;
+  const form = el("form", { method: "dialog" }, [
+    el("h3", { text: title }),
+    text ? el("p", { class: "dlg-note ask-text", text }) : null,
+    input ? el("label", {}, [field.label, input]) : null,
+    el("div", { class: "dlg-actions" }, [
+      el("button", { type: "submit", value: "cancel", class: "ghost", formnovalidate: "" , text: "Vazgeç" }),
+      el("button", { type: "submit", value: "ok", class: danger ? "primary danger" : "primary", text: ok }),
+    ]),
+  ].filter(Boolean));
+  askDlg.replaceChildren(form);
+  askDlg.returnValue = "";
+  return new Promise((resolve) => {
+    askDlg.addEventListener("close", () => {
+      const yes = askDlg.returnValue === "ok";
+      resolve(field ? (yes ? input.value : null) : yes);
+    }, { once: true });
+    askDlg.showModal();
+    (input || form.querySelector('button[value="ok"]')).focus();
+    input?.select?.();
+  });
 }
 
 // guard runs an async action and surfaces failures instead of leaving the UI

@@ -1,6 +1,6 @@
 // Profile page: username and name, password, and sessions on other devices.
 
-import { $, el, api, post, guard, toast } from "./core.js";
+import { $, el, api, post, guard, toast, ask } from "./core.js";
 
 const dateFmt = new Intl.DateTimeFormat("tr-TR", { dateStyle: "medium", timeStyle: "short" });
 
@@ -106,7 +106,7 @@ function wire() {
   }));
 
   $("#ss-others").addEventListener("click", guard(async () => {
-    if (!confirm("Bu cihaz dışındaki bütün oturumlar kapatılsın mı?")) return;
+    if (!(await ask({ title: "Öteki oturumlar kapatılsın mı?", text: "Bu cihaz dışındaki her yerden çıkış yapılır.", ok: "Kapat", danger: true }))) return;
     const r = await post("/api/auth/logout-others", {});
     toast(`${r.ended} oturum kapatıldı`);
     await loadSessions();

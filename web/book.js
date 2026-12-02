@@ -5,7 +5,7 @@
 // list, with the İstatistik and Ayarlar sheets beside it. Demo trades arrive
 // on their own, prices and K/Z filled.
 
-import { $, $$, el, api, post, del, toast, guard, onLive, money, ticker, placeMenu, NUM_LOCALE } from "./core.js";
+import { $, $$, el, api, post, del, toast, guard, onLive, money, ticker, placeMenu, NUM_LOCALE, undoable } from "./core.js";
 import { rows, perf, account, breakdown, fromTR, trParts, DAYS, dayTotals, monthGrid, monthTotals, equityDays, latestAccount } from "./bookmath.js";
 import { balanceChart } from "./bookcharts.js";
 import { openDialog as openTradeDialog } from "./journal.js";
@@ -157,6 +157,33 @@ function wire() {
   $("#bk-import-settings").addEventListener("change", importButton);
   $("#bk-import-form").addEventListener("submit", (ev) => { ev.preventDefault(); guard(commitImport)(); });
   $("#bk-import-dialog").addEventListener("close", () => { state.importing = null; });
+  // The list by keyboard: ↑/↓ pick the row above or below, Enter goes into
+  // its card, Esc from the card comes back to the row. Typing in a field or
+  // an open dialog keeps the keys for themselves.
+  document.addEventListener("keydown", (ev) => {
+    if ($("#view-book").hidden || !$("#bk-list-body") || document.querySelector("dialog[open]")) return;
+    const typing = ev.target.closest?.("input, select, textarea");
+    if (ev.key === "Escape" && typing && ev.target.closest("#bk-panel")) {
+      ev.target.blur();
+      $("#bk-list-body tr.sel")?.focus();
+      return;
+    }
+    if (typing || ev.metaKey || ev.ctrlKey || ev.altKey) return;
+    if (ev.key === "ArrowDown" || ev.key === "ArrowUp") {
+      ev.preventDefault();
+      const rows = $$("#bk-list-body tr.bk-row");
+      const at = rows.findIndex((r) => r.classList.contains("sel"));
+      const next = rows[Math.max(0, Math.min(rows.length - 1, at + (ev.key === "ArrowDown" ? 1 : -1)))];
+      if (!next) return;
+      next.click();
+      const row = $("#bk-list-body tr.sel");
+      row?.focus({ preventScroll: true });
+      row?.scrollIntoView({ block: "nearest" });
+    } else if (ev.key === "Enter" && !ev.target.closest("button")) {
+      const first = $("#bk-panel .dj-card input, #bk-panel .dj-card select");
+      if (first) { ev.preventDefault(); first.focus(); }
+    }
+  });
   // A demo fill or close, or a trade saved elsewhere, changes the sheet.
   onLive("demo", () => { if (!$("#view-book").hidden) softReload(); });
   onLive("prop", () => { if (!$("#view-book").hidden) softReload(); });
@@ -380,8 +407,27 @@ function inputFor(c, x, draft) {
     node = el("input", { type, value: v, step: type === "number" ? "any" : null, list: c.free ? `bk-dl-${c.list}` : null, placeholder: c.k === "shot" ? "https://…" : "" });
   }
   node.className = "bk-in" + (c.wide ? " wide" : "");
-  node.addEventListener("change", guard(() => edit(x, c, node.value, draft)));
+  // Each field saves on its own; a brief ✓ beside it says it did, a red
+  // edge that it did not (the value goes back and the error is shown).
+  node.addEventListener("change", guard(async () => {
+    const field = node.closest(".dj-f");
+    try {
+      await edit(x, c, node.value, draft);
+      flashField(field, "saved");
+    } catch (err) {
+      flashField(field, "failed");
+      throw err;
+    }
+  }));
   return node;
+}
+
+function flashField(field, cls) {
+  if (!field?.isConnected) return;
+  field.classList.remove("saved", "failed");
+  void field.offsetWidth; // restart the animation
+  field.classList.add(cls);
+  setTimeout(() => field.classList.remove(cls), 1600);
 }
 
 /* ── editing ────────────────────────────────────────────────────────── */
@@ -506,12 +552,24 @@ async function removeRow(x, draft) {
     render();
     return;
   }
-  const what = `${x.date} ${ticker(x.t.symbol)} ${x.t.side === "short" ? "Short" : "Long"}`;
-  if (!confirm(`${what} işlemi silinsin mi?${x.t.source === "demo" ? "\nDemo hesaptaki kaydı kalır, yalnız Journal satırı silinir." : ""}`)) return;
-  await del(`/api/journal/${x.t.id}`);
-  state.trades = state.trades.filter((t) => t.id !== x.t.id);
-  if (state.sel === x.t.id) state.sel = null;
-  render();
+  // Gone at once, with a few seconds to take it back; the server hears of it
+  // after that. A demo trade's record in the demo account stays either way.
+  const trade = x.t;
+  const what = `${ticker(trade.symbol)} ${trade.side === "short" ? "Short" : "Long"}`;
+  undoable({
+    text: `${what} işlemi silindi`,
+    url: `/api/journal/${trade.id}`,
+    apply: () => {
+      state.trades = state.trades.filter((t) => t.id !== trade.id);
+      if (state.sel === trade.id) state.sel = null;
+      render();
+    },
+    revert: () => {
+      if (!state.trades.some((t) => t.id === trade.id)) state.trades.push(trade);
+      state.sel = trade.id;
+      render();
+    },
+  });
 }
 
 /* ── the calendar ───────────────────────────────────────────────────── */
