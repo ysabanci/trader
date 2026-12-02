@@ -59,6 +59,31 @@ try {
   await shot("v111_chart");
   const ver = await js(`fetch('/api/health').then((r) => r.json()).then((h) => h.version)`);
   check("T12 sürüm bildiriliyor", /^\d+\.\d+\.\d+$/.test(ver || ""), ver);
+
+  // Every page has an address: back and forward move between pages, a
+  // reload stays put, the Journal's own pages included.
+  const at = () => js(`({ hash: location.hash, view: [...document.querySelectorAll('.view')].filter((v) => !v.hidden).map((v) => v.id).join(), page: document.querySelector('.bk-tab.on')?.dataset.page || '' })`);
+  // Typed into the address bar (the Pano tab would reopen its group's last
+  // page, Haberler, from earlier in this suite).
+  await js(`location.hash = '#pano'`); await sleep(900);
+  const a1 = await at();
+  await js(`document.querySelector('.tab[data-group="book"]').click()`); await sleep(900);
+  await js(`document.querySelector('.bk-tab[data-page="journal"]').click()`); await sleep(500);
+  await js(`document.querySelector('.bk-tab[data-page="stats"]').click()`); await sleep(700);
+  const a3 = await at();
+  check("T13 adresler: #pano, #journal/istatistik", a1.hash === "#pano" && a1.view === "view-home" && a3.hash === "#journal/istatistik" && a3.page === "stats", JSON.stringify({ a1, a3 }));
+  await js(`history.back()`); await sleep(900);
+  const b1 = await at();
+  await js(`history.back()`); await sleep(900);
+  const b2 = await at();
+  await js(`history.forward()`); await sleep(900);
+  const f1 = await at();
+  check("T14 geri: İstatistik → Journal → Pano; ileri: Journal", b1.view === "view-book" && b1.page === "journal" && b2.view === "view-home" && f1.view === "view-book" && f1.page === "journal",
+    JSON.stringify({ b1, b2, f1 }));
+  await js(`location.hash = '#journal/istatistik'`); await sleep(400);
+  await js(`location.reload()`); await sleep(3500);
+  const r1 = await at();
+  check("T15 adresle yenileyince aynı sayfa", r1.view === "view-book" && r1.page === "stats" && r1.hash === "#journal/istatistik", JSON.stringify(r1));
 } catch (err) {
   check("betik", false, err.message);
 }

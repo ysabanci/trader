@@ -168,7 +168,10 @@ function paintPill(m) {
   const pill = $("#guard-pill");
   if (!pill) return;
   const lv = level(m);
+  const was = state.lastLevel;
+  state.lastLevel = lv;
   pill.className = `guard-pill ${lv}`;
+  if (was && was !== lv && lv !== "idle") { void pill.offsetWidth; pill.classList.add("gp-pulse"); }
   const shield = svg("M12 3l7 3v5.5c0 4.4-3 8-7 9.5-4-1.5-7-5.1-7-9.5V6z");
   shield.classList.add("gp-icon");
   if (!m) {

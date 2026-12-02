@@ -50,7 +50,7 @@ export const SECTIONS = [
   {
     id: "ust-cubuk",
     title: "Üst çubuk",
-    lead: "Ekranın en üstündeki şerit, her sekmede aynıdır. Üç sekme vardır; her sekmenin içindeki sayfalar yanındaki **▾** menüsündedir (açık sekmeye yeniden tıklamak da menüyü açar). Her sayfaya **⌘K** ile adını yazarak da gidilir.",
+    lead: "Ekranın en üstündeki şerit, her sekmede aynıdır. Her sayfanın kendi adresi vardır (#pano, #journal/istatistik…): tarayıcının geri ve ileri tuşları sayfalar arasında gezer, yenileyince aynı sayfa açılır. Üç sekme vardır; her sekmenin içindeki sayfalar yanındaki **▾** menüsündedir (açık sekmeye yeniden tıklamak da menüyü açar). Her sayfaya **⌘K** ile adını yazarak da gidilir.",
     blocks: [
       {
         items: [

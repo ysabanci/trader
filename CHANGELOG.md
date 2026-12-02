@@ -8,6 +8,15 @@ running build is identified by its commit (`/api/health` → `build`).
 
 ## Unreleased
 
+- Every page has an address (#pano, #grafik, #journal/istatistik…): the
+  browser's back and forward move between pages and the Journal's own
+  pages, a reload stays where it was, and a page can be linked.
+- A button whose action takes a moment shows a small spinner and takes no
+  second press until it is done.
+- Figures that change say so: the demo balance when a position closes, the
+  Journal's strip after an edit, a brief green or red glow; the prop pill
+  pulses once when it moves to another level.
+
 - No more browser pop-ups: deleting a journal trade or a saved chart is
   immediate with a few seconds to **Geri al**; sessions, the prop account,
   profiles and clearing drawings ask in the panel's own dialog, and the demo

@@ -3,7 +3,7 @@
 // room to its floors, the watchlist, the last alerts and the latest news.
 // Each card leads to where the thing lives.
 
-import { $, el, api, guard, onLive, quotes, money, ticker, ago, extLink, NUM_LOCALE } from "./core.js";
+import { $, el, api, guard, onLive, quotes, money, ticker, ago, extLink, NUM_LOCALE, markChange } from "./core.js";
 import { nextReleases } from "./calendar.js";
 import { rows, account, equityDays, latestAccount } from "./bookmath.js";
 import { balanceChart } from "./bookcharts.js";
@@ -137,7 +137,7 @@ function demoBody(v) {
   const total = v.equity - a.start;
   return el("div", {}, [
     el("div", { class: "home-figs" }, [
-      fig("Bakiye", `${money(a.balance)} $`, "", "Bakiye = başlangıç + kapanan işlemlerin K/Z'si"),
+      markFig(fig("Bakiye", `${money(a.balance)} $`, "", "Bakiye = başlangıç + kapanan işlemlerin K/Z'si"), "home.demo.balance", a.balance),
       fig("Equity", `${money(v.equity)} $`, "", `Equity = bakiye + açık K/Z\n= ${money(a.balance)} ${usd(v.float)}`),
       fig("Açık K/Z", usd(v.float), cls(v.float), "Açık pozisyonların canlı fiyatla K/Z'si; long bid'le, short ask'le"),
       fig("Toplam", `${usd(total)} (${pct(total / a.start * 100)})`, cls(total),
@@ -205,6 +205,12 @@ function newsBody(items) {
 }
 
 // fig is a labelled figure; tip, when given, is how it is worked out.
+// markFig tints a figure's value when it changed since the last visit.
+function markFig(node, key, value) {
+  markChange(node.querySelector("b"), key, value);
+  return node;
+}
+
 function fig(label, value, c = "", tip = "") {
   return el("div", { class: "home-fig" }, [el("span", { text: label }), el("b", { class: c, text: value, title: tip || null })]);
 }

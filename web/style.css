@@ -2346,6 +2346,24 @@ button:not(:disabled):active { transform: translateY(0.5px) scale(.985); }
 .ask-dlg .ask-text { white-space: pre-line; }
 .primary.danger { background: var(--down); border-color: var(--down); }
 
+/* A figure that just changed (markChange in core.js) glows for a moment:
+   green up, red down, accent for text; the prop pill pulses once when its
+   level changes. */
+@keyframes ui-chg-up { from { background: color-mix(in srgb, var(--up) 30%, transparent); } to { background: transparent; } }
+@keyframes ui-chg-down { from { background: color-mix(in srgb, var(--down) 30%, transparent); } to { background: transparent; } }
+@keyframes ui-chg { from { background: var(--accent-dim); } to { background: transparent; } }
+@keyframes ui-pulse { 0% { box-shadow: 0 0 0 0 color-mix(in srgb, currentColor 45%, transparent); } 100% { box-shadow: 0 0 0 8px transparent; } }
+.chg-up { animation: ui-chg-up .9s var(--ease); border-radius: 3px; }
+.chg-down { animation: ui-chg-down .9s var(--ease); border-radius: 3px; }
+.chg { animation: ui-chg .9s var(--ease); border-radius: 3px; }
+.guard-pill.gp-pulse { animation: ui-pulse .9s var(--ease) 2; }
+
+/* A button whose action takes a moment (guard in core.js) spins and waits. */
+@keyframes ui-spin { to { transform: rotate(360deg); } }
+button.busy { cursor: progress; opacity: .85; }
+button.busy::after { content: ""; display: inline-block; width: 9px; height: 9px; margin-left: 6px; vertical-align: -1px;
+  border: 1.5px solid currentColor; border-right-color: transparent; border-radius: 50%; animation: ui-spin .7s linear infinite; }
+
 /* A card field that just saved shows a ✓ beside its label for a moment; one
    that failed flashes a red edge. */
 @keyframes ui-saved { 0% { opacity: 0; transform: translateY(2px); } 15%, 70% { opacity: 1; transform: none; } 100% { opacity: 0; } }

@@ -416,8 +416,42 @@ export function ask({ title, text = "", ok = "Tamam", danger = false, field = nu
 
 // guard runs an async action and surfaces failures instead of leaving the UI
 // silently stuck, which is what a bare unhandled rejection does.
+// markChange gives a figure a brief tint when it differs from the last value
+// seen under the same key: green or red by direction for a number, neutral
+// for text. The first sighting of a key shows nothing, so opening a page or
+// moving to another month does not light everything up.
+const lastSeen = new Map();
+export function markChange(node, key, value) {
+  if (!node) return;
+  const prev = lastSeen.get(key);
+  lastSeen.set(key, value);
+  if (prev === undefined || prev === value) return;
+  const dir = typeof value === "number" && typeof prev === "number" ? (value > prev ? "chg-up" : "chg-down") : "chg";
+  node.classList.remove("chg", "chg-up", "chg-down");
+  void node.offsetWidth; // restart the animation
+  node.classList.add(dir);
+}
+
+// When the action was a button's and takes a moment, the button says it is
+// working (a small spinner) and takes no second press until it is done; a
+// quick one shows nothing, so nothing flickers.
 export function guard(fn) {
-  return (...args) => Promise.resolve(fn(...args)).catch((err) => toast(err.message, true));
+  return (...args) => {
+    const btn = args[0]?.currentTarget instanceof HTMLButtonElement ? args[0].currentTarget : null;
+    const before = btn?.disabled;
+    const slow = btn && setTimeout(() => { btn.classList.add("busy"); btn.disabled = true; }, 150);
+    // The action runs now, not on a later tick: a handler's preventDefault
+    // or stopPropagation only counts while the event is still dispatching.
+    let run;
+    try { run = Promise.resolve(fn(...args)); } catch (err) { run = Promise.reject(err); }
+    return run
+      .catch((err) => toast(err.message, true))
+      .finally(() => {
+        if (!btn) return;
+        clearTimeout(slow);
+        if (btn.classList.contains("busy")) { btn.classList.remove("busy"); btn.disabled = before; }
+      });
+  };
 }
 
 /* ── live event bus ──────────────────────────────────────────────────── */
