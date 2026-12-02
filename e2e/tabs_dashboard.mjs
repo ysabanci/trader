@@ -40,9 +40,12 @@ try {
 
   await js(`document.querySelector('.tab[data-group="book"]').click()`); await sleep(1500);
   check("T7 Journal → Journal sayfası", (await view()) === "view-book", await view());
+  // The old Günlük and Araştırma pages left the menu: the Journal is the one
+  // place trades live.
   await js(`document.querySelector('.tab[data-group="book"]').click()`); await sleep(300); // the open tab shows its menu
-  await menuPick("Günlük");
-  check("T8 açık sekmeye tıkla → menü → Günlük", (await view()) === "view-journal" && (await selected())[0] === "Journal · Günlük", `${await view()} ${await selected()}`);
+  const bookMenu = await js(`[...document.querySelectorAll('.group-menu button')].map((b) => b.textContent)`);
+  await menuPick("Journal");
+  check("T8 Journal menüsünde yalnız Journal; Günlük ve Araştırma yok", bookMenu.join() === "Journal" && (await view()) === "view-book", `${JSON.stringify(bookMenu)} ${await view()}`);
 
   await js(`document.getElementById('account-btn')?.click() ?? document.querySelector('.account button').click()`); await sleep(300);
   const acct = await js(`[...document.querySelectorAll('#account-menu button')].map((b) => b.textContent.trim())`);

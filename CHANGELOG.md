@@ -8,6 +8,13 @@ running build is identified by its commit (`/api/health` → `build`).
 
 ## Unreleased
 
+- One place for trades: the old Günlük page and the strategy tester
+  (Araştırma) leave the menu. A typed trade's ✎ in the Journal opens it in
+  the trade ticket, where its outcome is read off the candles. Prop
+  profiles move into the prop panel: add, edit and delete them where the
+  account is set up. İstatistik with no trade offers the first one; the
+  calendar's footnote is a legend; saved charts name symbols plainly.
+
 - The dashboard opens on the balance chart across its width, and every
   empty card offers the step that fills it: add a journal trade, open the
   demo account or a trade, add a prop account, add a symbol.

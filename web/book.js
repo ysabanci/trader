@@ -8,6 +8,7 @@
 import { $, $$, el, api, post, del, toast, guard, onLive, money, ticker, placeMenu, NUM_LOCALE } from "./core.js";
 import { rows, perf, account, breakdown, fromTR, trParts, DAYS, dayTotals, monthGrid, monthTotals, equityDays } from "./bookmath.js";
 import { balanceChart } from "./bookcharts.js";
+import { openDialog as openTradeDialog } from "./journal.js";
 import { btRows, btGroup, btTargets, btChallenges, btCosts } from "./btmath.js";
 
 const state = {
@@ -332,7 +333,7 @@ function rowNode(x, draft = null) {
     tr.append(td);
   }
   const act = el("td", { class: "auto" });
-  act.append(el("button", { type: "button", class: "ghost small bk-del", title: draft ? "Taslağı sil" : "İşlemi sil", text: "✕", onclick: guard(() => removeRow(x, draft)) }));
+  act.append(...[detailBtn(x, draft), el("button", { type: "button", class: "ghost small bk-del", title: draft ? "Taslağı sil" : "İşlemi sil", text: "✕", onclick: guard(() => removeRow(x, draft)) })].filter(Boolean));
   tr.append(act);
   return tr;
 }
@@ -664,8 +665,17 @@ function topParts(x, draft) {
     x.result ? el("span", { class: "dj-res " + ({ Win: "bk-win", Loss: "bk-loss", BE: "bk-be" }[x.result] || ""), text: x.result }) : null,
     el("span", { class: "dj-sum", text: bits.join(" · ") }),
     el("b", { class: "dj-pnl " + sign(t.pnl), text: typeof t.pnl === "number" ? usdText(t.pnl) : "" }),
+    detailBtn(x, draft),
     el("button", { type: "button", class: "ghost small bk-del", title: draft ? "Taslağı sil" : "İşlemi sil", text: "✕", onclick: guard(() => removeRow(x, draft)) }),
   ];
+}
+
+// detailBtn opens a saved trade in the trade ticket: its chart interval, and
+// the outcome, exit and worst price read off the candles. A demo trade has
+// none of that to find (the demo account dealt it), and a draft is not saved.
+function detailBtn(x, draft) {
+  if (draft || !x.t.id || x.t.source === "demo" || x.t.book === "backtest") return null;
+  return el("button", { type: "button", class: "ghost small bk-more", title: "Ayrıntı: sonucu mumlardan bul, periyot, en kötü fiyat", text: "✎", onclick: () => openTradeDialog(x.t) });
 }
 
 function cardNode(x, draft = null) {
@@ -841,6 +851,18 @@ async function commitImport() {
 
 function renderStats(body) {
   const rs = state.rows;
+  // With no trade there is nothing to measure: one line and the step that
+  // starts it, rather than cards of dashes.
+  if (!rs.length) {
+    body.replaceChildren(el("div", { class: "bk-blank" }, [
+      el("p", { text: state.filter ? `${state.filter} hesabında henüz işlem yok.` : "Henüz işlem yok. İstatistikler ilk işlemle başlar." }),
+      el("button", { type: "button", class: "primary small", text: "İlk işlemini ekle", onclick: () => {
+        document.querySelector('.bk-tab[data-page="journal"]')?.click();
+        setTimeout(() => $("#bk-new")?.click(), 50);
+      } }),
+    ]));
+    return;
+  }
   const p = perf(rs);
   const a = account(rs, state.settings, startFor());
   const R = (v) => (v === null ? "—" : `${fmtN(v)}R`);

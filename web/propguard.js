@@ -23,6 +23,25 @@ const LEVELS = [0.5, 0.8, 1]; // share of the daily limit used
 
 /* ── wiring ─────────────────────────────────────────────────────────── */
 
+// The profiles live here now: the setup form offers to add and edit them, and
+// hears when the dialog saved one, picking a profile that was just added.
+// The dialog is prop.js's; app.js hands its two ends over, so this module
+// (and its test) does not load a page's worth of dialog wiring.
+let openProfile = () => {};
+
+export function useProfiles({ open, subscribe }) {
+  openProfile = open;
+  subscribe((list) => {
+    const known = new Set((state.profiles || []).map((p) => p.id));
+    const added = list.find((p) => !known.has(p.id));
+    // The first list to arrive is what there was, not what was just added.
+    if (added && state.profilesSeen) state.pick = added.id;
+    state.profilesSeen = true;
+    state.profiles = list;
+    if (isOpen() && state.editing) render();
+  });
+}
+
 export function initPropGuard({ tz } = {}) {
   if (tz) state.tz = tz;
   $("#guard-pill")?.addEventListener("click", (ev) => toggle(ev.currentTarget));
@@ -396,17 +415,13 @@ function form() {
   ]);
   if (!profiles.length) {
     return [head, el("div", { class: "guard-form" }, [
-      el("p", { class: "muted", text: "Önce bir prop firma profili gerekli: Araştırma → Prop firma profilleri → + Yeni profil (hazır FTMO/Finotive profilleri var)." }),
-      el("button", { type: "button", class: "primary small", text: "Profillere git", onclick: () => {
-        $("#guard-pop").hidden = true;
-        document.querySelector('.tab[data-view="research"]')?.click();
-        setTimeout(() => $("#prop-panel")?.scrollIntoView({ block: "start" }), 300);
-      } }),
+      el("p", { class: "muted", text: "Önce hesabının firmasını seç: hazır FTMO ve Finotive kuralları var, ya da kendi kurallarını gir." }),
+      el("button", { type: "button", class: "primary small", text: "+ Yeni profil", onclick: () => openProfile(null) }),
     ])];
   }
   const sel = el("select", { id: "guard-profile" }, profiles.map((p) => el("option", {
     value: String(p.id), text: `${p.firm ? p.firm + " · " : ""}${p.name}`,
-    selected: (acct ? acct.profileId === p.id : false) ? "" : null,
+    selected: (state.pick ? state.pick === p.id : acct ? acct.profileId === p.id : false) ? "" : null,
   })));
   const chosen = () => profiles.find((p) => String(p.id) === sel.value) || profiles[0];
   const num = (id, value, placeholder) => el("input", { id, type: "number", min: "0", step: "0.01", value: value ?? "", placeholder: placeholder || "" });
@@ -440,6 +455,10 @@ function form() {
   for (const i of [balance, dayStart, peak]) i.addEventListener("keydown", (ev) => { if (ev.key === "Enter") save(); });
   return [head, el("div", { class: "guard-form" }, [
     el("label", { class: "guard-field" }, ["Profil", sel]),
+    el("div", { class: "guard-prof" }, [
+      el("button", { type: "button", class: "linkish", text: "Düzenle", onclick: () => openProfile(chosen()) }),
+      el("button", { type: "button", class: "linkish", text: "+ Yeni profil", onclick: () => openProfile(null) }),
+    ]),
     el("label", { class: "guard-field" }, ["Güncel bakiye", balance]),
     el("label", { class: "guard-field" }, ["Gün başı bakiye (isteğe bağlı)", dayStart]),
     peakRow,

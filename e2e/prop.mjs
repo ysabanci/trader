@@ -12,8 +12,14 @@ const state = () => js(`({ more: document.getElementById('prop-more').open, name
   presetNote: !document.getElementById('prop-preset-note').hidden, open: document.getElementById('prop-dialog').open })`);
 
 try {
-  await js(`document.querySelector('.tab[data-view="research"]').click()`); await sleep(1200);
-  await js(`document.getElementById('prop-new').click()`); await sleep(400);
+  // Profiles live in the prop panel: the top bar's pill opens it, and with
+  // no profile yet it offers to add one.
+  for (const p of (await api("/api/prop/profiles")).body || []) await api(`/api/prop/profiles/${p.id}`, { method: "DELETE" });
+  await js(`location.reload()`); await sleep(3000);
+  await js(`document.getElementById('guard-pill').click()`); await sleep(600);
+  const offer = await js(`[...document.querySelectorAll('#guard-pop button')].map((b) => b.textContent)`);
+  check("P0 Prop paneli profil yokken + Yeni profil sunuyor", offer.includes("+ Yeni profil"), JSON.stringify(offer));
+  await js(`[...document.querySelectorAll('#guard-pop button')].find((b) => b.textContent === '+ Yeni profil').click()`); await sleep(400);
   let s = await state();
   check("P1 yeni profil: kendi kurallarım, alanlar açık, özet varsayılan kurallar, not gizli", s.open && s.more && s.sum.length === 3 && !s.note && !s.presetNote, JSON.stringify(s));
 
@@ -35,7 +41,15 @@ try {
   const list = (await api("/api/prop/profiles")).body || [];
   const saved = list.find((p) => p.name === "E2E prop");
   check("P5 kaydedildi: pencere kapandı, hedef 8, öteki kurallar hazır profilden", !(await state()).open && saved && saved.profitTargetPct === 8 && saved.dailyLossPct > 0, JSON.stringify(saved || list.map((p) => p.name)));
-  if (saved) await api(`/api/prop/profiles/${saved.id}`, { method: "DELETE" });
+  // Back in the panel, the new profile is the one picked; Düzenle opens it
+  // with Sil, which removes it.
+  const picked = await js(`(() => { const s = document.getElementById('guard-profile'); return s ? s.options[s.selectedIndex].textContent : null; })()`);
+  check("P6 panelde yeni profil seçili", picked && picked.includes("E2E prop"), String(picked));
+  await js(`[...document.querySelectorAll('#guard-pop button')].find((b) => b.textContent === 'Düzenle').click()`); await sleep(400);
+  const del = await js(`!document.getElementById('prop-delete').hidden && document.getElementById('prop-name').value`);
+  await js(`window.confirm = () => true; document.getElementById('prop-delete').click()`); await sleep(1200);
+  const left = ((await api("/api/prop/profiles")).body || []).filter((p) => p.name === "E2E prop").length;
+  check("P7 Düzenle → Sil profili siler", del === "E2E prop" && left === 0 && !(await state()).open, JSON.stringify({ del, left }));
 } catch (err) {
   check("betik", false, err.message);
 }

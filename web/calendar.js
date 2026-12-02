@@ -340,7 +340,11 @@ function render() {
       currencyChips(),
     ]),
     el("div", { class: "cal-body" }, body),
-    el("div", { class: "cal-foot muted", text: "Kırmızı = yüksek etki. Kaynak haftalık yayımlar; gelecek haftanın takvimi pazar günü gelir." }),
+    // A legend in the rows' own marks; when the next week arrives is a tip.
+    el("div", { class: "cal-foot muted", title: "Takvim haftalık yayımlanır; gelecek haftanınki pazar günü gelir." }, [
+      el("span", { class: "cal-row imp-high cal-key" }, [el("span", { class: "cal-imp" }), "yüksek etki"]),
+      el("span", { class: "cal-row imp-medium cal-key" }, [el("span", { class: "cal-imp" }), "orta etki"]),
+    ]),
   ].filter(Boolean));
   const scroller = pop.querySelector(".cal-body");
   if (state.scrollToNext) {

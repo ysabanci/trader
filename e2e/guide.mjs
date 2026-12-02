@@ -99,7 +99,7 @@ const g = await js(`(() => ({ sections: document.querySelectorAll('.g-section').
   tools: document.querySelectorAll('.g-tool').length, inds: document.querySelectorAll('.g-ind').length,
   raw: /\\*\\*|\`/.test(document.querySelector('.guide-body').textContent), brokenIcons: [...document.querySelectorAll('.g-ui.icon svg')].filter((s) => !s.querySelector('path')).length }))()`);
 const railTools = await js(`import(document.querySelector('script[src$="app.js"]').src.replace('app.js', '') + 'tools.js').then((m) => Object.values(m.TOOLS).filter((d) => !d.generated).length)`);
-check("G2 ? düğmesi açtı; 27 bölüm, 27 içindekiler bağlantısı", g.sections === 27 && g.links === 27, JSON.stringify(g));
+check("G2 ? düğmesi açtı; 26 bölüm, 26 içindekiler bağlantısı", g.sections === 26 && g.links === 26, JSON.stringify(g));
 check("G3 bütün çizim araçları ve göstergeler listede", g.tools === railTools && g.inds === 13, `${g.tools}/${railTools} araç, ${g.inds}/13 gösterge`);
 check("G4 sayfada ham ** ya da ` işareti kalmamış, ikonlar dolu", !g.raw && g.brokenIcons === 0, JSON.stringify(g));
 await shot("G-desktop");
@@ -127,7 +127,7 @@ check("G9 sonuçsuz aramada açıklayıcı mesaj", none);
 await send("Input.dispatchKeyEvent", { type: "rawKeyDown", key: "Escape", code: "Escape", windowsVirtualKeyCode: 27 });
 await send("Input.dispatchKeyEvent", { type: "keyUp", key: "Escape", code: "Escape", windowsVirtualKeyCode: 27 }); await sleep(400);
 const back = await js(`document.querySelectorAll('.g-section:not([hidden])').length`);
-check("G10 Esc aramayı temizledi", back === 27, `${back}`);
+check("G10 Esc aramayı temizledi", back === 26, `${back}`);
 
 // 4. Every clickable control on the site is explained. Each control is
 // mapped to the words the guide uses for it; the rail's buttons are read
@@ -142,12 +142,10 @@ const controls = {
   "#btn-magnet": "Mıknatıs", "#btn-hide-draw": "Çizimleri gizle", "#btn-lock-draw": "Çizimleri kilitle", "#btn-log": "Logaritmik ölçek", "#btn-auto": "Otomatik ölçek", "#btn-realtime": "En yeni bara git",
   "#btn-replay": "Geri oynatma", "#btn-journal": "İşlem kaydet", "#btn-screenshot": "Grafiği kaydet", "#btn-focus": "Odak modu", "#btn-clear-draw": "Çizimleri temizle",
   "#news-refresh": "Yenile", "#news-search": "Başlıklarda arar", "#news-only-fav": "Yalnız favoriler",
-  "#news-symbol": "Enstrüman", "#saved-search": "İsimde, notta", "#jr-prop": "Prop profili", "#jr-risk": "Varsayılan risk",
-  "#jr-new": "+ İşlem", "#bt-run": "Backtest çalıştır", "#prop-new": "+ Yeni profil", "#pf-save": "Kaydet",
+  "#news-symbol": "Enstrüman", "#saved-search": "İsimde, notta", 
+  "#prop-new": "+ Yeni profil", "#pf-save": "Kaydet",
   "#pw-save": "Şifre değiştir", "#ss-others": "Diğer cihazlardan çık", "#jr-resolve": "İşlemi ileri sar",
-  "#jr-side-long": "SAT · AL", "#jr-lot-up": "Lotu ben gireyim", "#bt-short": "Açığa satışa izin ver", "#bt-stop": "Stop (ATR katı)",
-  "#bt-tp": "Hedef (R)", "#bt-risk": "İşlem başı risk", "#bt-lev": "Maks. kaldıraç", "#bt-test": "Sınav dönemi", "#bt-fee": "Komisyon",
-  "#prop-preset": "Firma ve hesap", "#prop-mode": "Düşüş türü", "#prop-trail": "Takip başlangıç bakiyesinde dursun",
+  "#jr-side-long": "SAT · AL", "#jr-lot-up": "Lotu ben gireyim",     "#prop-preset": "Firma ve hesap", "#prop-mode": "Düşüş türü", "#prop-trail": "Takip başlangıç bakiyesinde dursun",
   "#prop-bestday": "Tutarlılık", "#prop-mindays": "Asgari işlem günü", "#prop-daily": "Günlük zarar limiti", "#prop-max": "Toplam zarar limiti",
   "#prop-target": "Kâr hedefi", "#save-tags": "Etiketler", "#jr-setup": "Setup", "#jr-outcome": "Sonucu elle gir",
   "#bk-excel": "Excel ▾", "#bk-import-settings": "Ayarlar sayfasını da al",

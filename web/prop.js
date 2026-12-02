@@ -36,13 +36,19 @@ export const loadProfiles = guard(async () => {
   onProfiles(profiles);
 });
 
-// The journal page keeps its own profile picker; it is fed from here so the two
-// lists cannot fall out of step after a profile is added or deleted.
-let onProfiles = () => {};
+// Other pickers (the prop panel's, the trade ticket's) are fed from here, so
+// no list falls out of step after a profile is added, changed or deleted.
+const listeners = [];
+const onProfiles = (list) => listeners.forEach((fn) => fn(list));
 
 export function subscribeProfiles(fn) {
-  onProfiles = fn;
+  listeners.push(fn);
   if (profiles.length) fn(profiles);
+}
+
+// openProfile opens the profile dialog: a new profile, or the one given.
+export function openProfile(profile) {
+  openDialog(profile || null);
 }
 
 export const initProp = guard(async () => {
@@ -134,6 +140,7 @@ function openDialog(profile) {
   $("#prop-preset").parentElement.hidden = !!editingID;
   $("#prop-preset-note").hidden = true;
   $("#prop-error").hidden = true;
+  $("#prop-delete").hidden = !editingID;
   fill(profile || blank());
   // Own rules and an edit are about the rules, so they open on them; a firm
   // picked from the list closes them again (the summary says what it set).
@@ -301,6 +308,14 @@ $("#prop-preset").addEventListener("change", (ev) => {
 $("#prop-form").addEventListener("input", (ev) => {
   if (ev.target.id !== "prop-preset" && ev.target.id !== "prop-note") syncSummary();
 });
+$("#prop-delete").addEventListener("click", guard(async () => {
+  const name = val("name") || "Bu profil";
+  if (!editingID || !confirm(`"${name}" profili silinsin mi?`)) return;
+  await del(`/api/prop/profiles/${editingID}`);
+  $("#prop-dialog").close();
+  toast("Profil silindi");
+  await loadProfiles();
+}));
 $("#prop-note-add").addEventListener("click", () => {
   $("#prop-note-add").hidden = true;
   $("#prop-note-row").hidden = false;

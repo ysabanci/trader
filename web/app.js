@@ -11,14 +11,14 @@ import { initChart, loadWatchlist, refreshChartTheme, restoreIndicators, openSav
 import { initTips } from "./tips.js";
 import { initPalette, registerCommands } from "./palette.js";
 import { enterChartGo, leaveChartGo } from "./chartgo.js";
-import { initProp, renderPropReport, subscribeProfiles } from "./prop.js";
+import { initProp, renderPropReport, subscribeProfiles, openProfile } from "./prop.js";
 import { loadJournal, openDialog as openTradeDialog, fillPropSelect } from "./journal.js";
 import { loadBook } from "./book.js";
 import { initHome, loadHome } from "./home.js";
 import { initAccount } from "./account.js";
 import { loadProfile } from "./profile.js";
 import { initCalendar } from "./calendar.js";
-import { initPropGuard } from "./propguard.js";
+import { initPropGuard, useProfiles } from "./propguard.js";
 import { initSidebar, togglePane } from "./sidebar.js";
 
 /* ── routing ────────────────────────────────────────────────────────── */
@@ -35,7 +35,7 @@ let current = "chart";
 // GROUPS are the three tabs and the pages inside each, the first its own.
 const GROUPS = {
   chart: [["chart", "Canlı Chart"], ["chartgo", "ChartGo"], ["saved", "Kayıtlı Chartlar"]],
-  book: [["book", "Journal"], ["journal", "Günlük"], ["research", "Araştırma"]],
+  book: [["book", "Journal"]],
   home: [["home", "Pano"], ["news", "Haberler"]],
 };
 const GROUP_NAMES = { chart: "Grafik", book: "Journal", home: "Pano" };
@@ -506,7 +506,7 @@ const openDetail = guard(async (id) => {
     ]),
     s.hasImage ? el("img", { class: "detail-img", src: `/api/snapshots/${s.id}/image`, alt: s.name }) : null,
     el("div", { class: "detail-meta" }, [
-      el("span", { text: s.symbol }),
+      el("span", { text: ticker(s.symbol), title: s.symbol }),
       el("span", { text: s.interval }),
       el("span", { text: `kayıt: ${stamp(s.created)}` }),
       s.from && s.to ? el("span", { text: `${stamp(s.from)} → ${stamp(s.to)}` }) : null,
@@ -767,11 +767,9 @@ registerCommands([
   { label: "Canlı Chart", hint: "Grafik", words: "grafik chart", run: () => show("chart") },
   { label: "Pano", hint: "Sekme", words: "dashboard özet ana sayfa", run: () => show("home") },
   { label: "Journal", hint: "Sekme", words: "işlem günlüğü istatistik", run: () => show("book") },
-  { label: "Günlük", hint: "Sekme", words: "journal işlem kayıt", run: () => show("journal") },
   { label: "Haberler", hint: "Sekme", words: "news haber", run: () => show("news") },
   { label: "ChartGo", hint: "Sekme", words: "ict", run: () => show("chartgo") },
   { label: "Kayıtlı Chartlar", hint: "Sekme", words: "kayıt snapshot", run: () => show("saved") },
-  { label: "Araştırma", hint: "Sekme", words: "backtest strateji", run: () => show("research") },
   { label: "Profil", hint: "Sekme", words: "hesap şifre oturum", run: () => show("profile") },
   { label: "Kılavuz", hint: "Yardım", keys: "?", words: "yardım guide nasıl", run: () => show("guide") },
   ...[["watch", "İzleme listesi", "watchlist liste semboller"], ["demo", "Demo hesap", "pozisyon emir geçmiş"],
@@ -848,10 +846,14 @@ loadWatchlist();
 ensureSources();
 initProp();
 subscribeProfiles(fillPropSelect);
+useProfiles({ open: openProfile, subscribe: subscribeProfiles });
 
 // A stored view from an older build — or a renamed one — must not leave every
 // section hidden and the page blank.
-const stored = localStorage.getItem("view");
+// The old Günlük and Araştırma pages left the menu; one stored from before
+// opens the Journal that replaced them.
+const RETIRED = { journal: "book", research: "book" };
+const stored = RETIRED[localStorage.getItem("view")] || localStorage.getItem("view");
 show(SECTION[stored] ? stored : "chart");
 
 // Expose a little state for debugging from the console.
