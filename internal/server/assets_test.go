@@ -129,6 +129,52 @@ func TestUnknownPathOpensTheApp(t *testing.T) {
 	}
 }
 
+// TestPagePathsOpenTheApp: the app's own addresses open it, deep ones too,
+// and one holding a symbol with a dot (DX-Y.NYB) — which would otherwise
+// read as a file name and 404.
+func TestPagePathsOpenTheApp(t *testing.T) {
+	h := newAssetHandler(assetFS("// v1"))
+	for _, p := range []string{"/pano", "/journal/istatistik", "/journal/2026-11-05", "/grafik/BTCUSDT/15m",
+		"/grafik/yahoo%3ADX-Y.NYB/1h", "/kayitli/42", "/kilavuz/demo-hesap"} {
+		w := getAsset(h, p, "")
+		if w.Code != http.StatusOK || !strings.Contains(w.Body.String(), `type="module"`) {
+			t.Fatalf("%s: %d %q", p, w.Code, w.Body.String())
+		}
+	}
+	if w := getAsset(h, "/journal/../app.js", ""); w.Code == http.StatusOK && strings.Contains(w.Body.String(), `type="module"`) {
+		t.Fatal("'..' içeren yol sayfa sayıldı")
+	}
+}
+
+// TestPagePathSignedOutCarriesTheAddress: a page asked for without a session
+// goes to the sign-in page with its address as next; the API and files still
+// get a bare 401.
+func TestPagePathSignedOutCarriesTheAddress(t *testing.T) {
+	e := newAuthEnv(t)
+	w := e.do("GET", "/journal/istatistik", reqOpts{})
+	if w.Code != http.StatusFound || w.Header().Get("Location") != "/login?next=%2Fjournal%2Fistatistik" {
+		t.Fatalf("oturumsuz sayfa: %d %q", w.Code, w.Header().Get("Location"))
+	}
+	if w := e.do("GET", "/", reqOpts{}); w.Code != http.StatusFound || w.Header().Get("Location") != "/login" {
+		t.Fatalf("oturumsuz /: %d %q", w.Code, w.Header().Get("Location"))
+	}
+	if w := e.do("GET", "/app.js", reqOpts{}); w.Code != http.StatusUnauthorized {
+		t.Fatalf("oturumsuz app.js %d döndü", w.Code)
+	}
+}
+
+// TestSafeNext: sign-in sends on only to this site's own addresses.
+func TestSafeNext(t *testing.T) {
+	for in, want := range map[string]string{
+		"/journal/istatistik": "/journal/istatistik", "/grafik/BTCUSDT/15m?x=1": "/grafik/BTCUSDT/15m?x=1",
+		"": "/", "//evil.example/x": "/", "/\\evil.example": "/", "https://evil.example": "/", "journal": "/",
+	} {
+		if got := safeNext(in); got != want {
+			t.Fatalf("safeNext(%q) = %q, %q bekleniyordu", in, got, want)
+		}
+	}
+}
+
 // TestUnknownPathStillNeedsASession: opening the app at an unknown address
 // asks for a session as the app's own address does.
 func TestUnknownPathStillNeedsASession(t *testing.T) {

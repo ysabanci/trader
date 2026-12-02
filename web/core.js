@@ -69,8 +69,12 @@ export const ICON = {
 
 // toLogin leaves the panel for the sign-in page once the session has ended —
 // signed out elsewhere, expired, or the password changed.
+// toLogin sends an ended session to the sign-in page, carrying the page it
+// was on so signing in comes back to it.
 function toLogin() {
-  if (location.pathname !== "/login") location.replace("/login");
+  if (location.pathname === "/login") return;
+  const here = location.pathname + location.search + location.hash;
+  location.replace(here === "/" ? "/login" : `/login?next=${encodeURIComponent(here)}`);
 }
 
 async function checkSession() {

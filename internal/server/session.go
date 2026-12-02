@@ -189,7 +189,8 @@ func (s *Server) routeAuth(mux *http.ServeMux) {
 // the panel.
 func (s *Server) loginPage(w http.ResponseWriter, r *http.Request) {
 	if authedOf(r) != nil || s.sessions == nil {
-		http.Redirect(w, r, "/", http.StatusFound)
+		// Already signed in: straight on to where the link pointed.
+		http.Redirect(w, r, safeNext(r.URL.Query().Get("next")), http.StatusFound)
 		return
 	}
 	noStore(w)
