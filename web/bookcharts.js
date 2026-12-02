@@ -57,10 +57,19 @@ function bar(x, w, yBase, yVal, cls) {
 }
 
 // refLine draws a limit across a panel, named at its right end.
-function refLine(g, x0, x1, y, cls, text) {
+// A second name within a line's height of one already written goes under its
+// line instead of over it, so two limits close together stay readable.
+function refLine(g, x0, x1, y, cls, text, taken = []) {
   g.append(svg("line", { x1: x0, x2: x1, y1: y, y2: y, class: `bc-ref ${cls}` }));
-  if (text) g.append(svg("text", { x: x1 - 4, y: y - 4, class: `bc-ref-t ${cls}`, "text-anchor": "end" }, [document.createTextNode(text)]));
+  if (!text) return;
+  let ty = y - 4;
+  if (taken.some((t) => Math.abs(t - ty) < 12)) ty = y + 12;
+  taken.push(ty);
+  g.append(svg("text", { x: x1 - 4, y: ty, class: `bc-ref-t ${cls}`, "text-anchor": "end" }, [document.createTextNode(text)]));
 }
+
+// clean drops float dust and negative zero, so an axis never reads "−0".
+const clean = (v) => (Math.abs(v) < 1e-9 ? 0 : v);
 
 // balanceChart returns the card. days come from equityDays(); o carries the
 // account's start balance, its limits in dollars and fractions, and the
@@ -68,7 +77,7 @@ function refLine(g, x0, x1, y, cls, text) {
 export function balanceChart(days, o) {
   const card = el("section", { class: "bk-card bc-card" });
   const head = el("div", { class: "bc-head" }, [
-    el("h3", { text: "Bakiye ve drawdown" }),
+    el("h3", { text: o.title || "Bakiye ve drawdown" }),
     el("span", { class: "bc-sub", text: "işlem günleri · K/Z'si girilmiş işlemler" }),
   ]);
   card.append(head);
@@ -82,11 +91,17 @@ export function balanceChart(days, o) {
   host.append(tip);
   card.append(host);
 
-  let lastW = 0;
+  let lastW = 0, frame = 0;
+  // Drawn on the next frame, not inside the observer: drawing changes the
+  // card's height, and doing it in the callback makes the browser report a
+  // ResizeObserver loop as an error.
   const ro = new ResizeObserver(() => {
     if (!host.isConnected) { ro.disconnect(); return; }
-    const w = Math.floor(host.clientWidth);
-    if (w && w !== lastW) { lastW = w; draw(w); }
+    cancelAnimationFrame(frame);
+    frame = requestAnimationFrame(() => {
+      const w = Math.floor(host.clientWidth);
+      if (w && w !== lastW) { lastW = w; draw(w); }
+    });
   });
   ro.observe(host);
 
@@ -114,9 +129,15 @@ export function balanceChart(days, o) {
     const lo = Math.min(o.start, ...bals), hi = Math.max(o.start, targetBal ?? -Infinity, ...bals);
     const ye = scale(lo, hi, y0eq, H.eq);
     title(y0eq, "Bakiye");
-    for (const v of ticks(lo, hi)) { hline(ye(v)); label(ye(v), o.compact(v)); }
-    refLine(marks, LEFT, plotR, ye(o.start), "bc-start", "Başlangıç");
-    if (targetBal !== null) refLine(marks, LEFT, plotR, ye(targetBal), "bc-target", "Kâr hedefi");
+    // The start is always on the axis; a round tick too close to it gives way.
+    for (const v of ticks(lo, hi)) {
+      hline(ye(v));
+      if (Math.abs(ye(v) - ye(o.start)) >= 12) label(ye(v), o.compact(clean(v)));
+    }
+    label(ye(o.start), o.compact(o.start));
+    const names = [];
+    refLine(marks, LEFT, plotR, ye(o.start), "bc-start", "Başlangıç", names);
+    if (targetBal !== null) refLine(marks, LEFT, plotR, ye(targetBal), "bc-target", "Kâr hedefi", names);
     const pts = days.map((d, i) => `${X(i).toFixed(1)},${ye(d.balance).toFixed(1)}`);
     const floor = y0eq + H.eq;
     marks.append(svg("path", { d: `M${X(0)},${floor}L${pts.join("L")}L${X(n - 1)},${floor}Z`, class: "bc-eq-area" }));

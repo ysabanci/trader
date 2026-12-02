@@ -5,7 +5,7 @@
 
 import { $, el, api, guard, onLive, quotes, money, ticker, ago, extLink, NUM_LOCALE } from "./core.js";
 import { nextReleases } from "./calendar.js";
-import { rows, account, equityDays } from "./bookmath.js";
+import { rows, account, equityDays, latestAccount } from "./bookmath.js";
 import { balanceChart } from "./bookcharts.js";
 import { setPane } from "./sidebar.js";
 
@@ -40,7 +40,7 @@ export const loadHome = guard(async () => {
   ]);
   state.watch = (watch?.items || watch || []).map((w) => w.symbol || w).filter(Boolean);
   root.replaceChildren(
-    balanceCard(trades, settings),
+    balanceCard(trades, settings, demo?.account?.start),
     card("Sıradaki haber", "Takvim", () => $("#cal-pill")?.click(), releasesBody()),
     card("Demo hesap", "Grafiğe git", () => state.go("chart"), demoBody(demo)),
     card("Prop hesabı", "Ayrıntı", () => $("#guard-pill")?.click(), propBody(prop)),
@@ -60,15 +60,20 @@ export const loadHome = guard(async () => {
 // balanceCard is the Journal's balance chart over every journal trade (the
 // backtest book left out), as İstatistik draws it with no account picked.
 // With nothing to draw it says how the chart fills and leads to the Journal.
-function balanceCard(trades, s) {
+function balanceCard(trades, s, demoStart) {
   const fmt = (v, d = 2) => v.toLocaleString(NUM_LOCALE, { minimumFractionDigits: d, maximumFractionDigits: d });
   if (!s) return el("span", { hidden: "" });
-  const rs = rows((trades || []).filter((t) => t.book !== "backtest"), s);
-  const a = account(rs, s);
+  // One account, the one last traded, from its own start: balances of
+  // different accounts do not add up.
+  const acct = latestAccount(trades);
+  const start = acct === "Demo" && demoStart ? demoStart : s.startBalance;
+  const rs = rows((trades || []).filter((t) => t.book !== "backtest" && (!acct || t.account === acct)), s, start);
+  const a = account(rs, s, start);
   const days = equityDays(rs);
   const dayShort = new Intl.DateTimeFormat("tr-TR", { day: "numeric", month: "short", timeZone: "UTC" });
   const dayLong = new Intl.DateTimeFormat("tr-TR", { weekday: "short", day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
   const chart = balanceChart(days, {
+    title: acct ? `Bakiye ve drawdown · ${acct}` : null,
     start: a.start, target: a.target, dailyLimit: a.dailyLimit, maxDD: s.maxDrawdown,
     money: (v) => `${fmt(v)} $`,
     signed: (v) => `${v > 0 ? "+" : v < 0 ? "−" : ""}${fmt(Math.abs(v))} $`,

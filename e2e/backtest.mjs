@@ -1,6 +1,6 @@
 // backtest: the Journal tab's Backtest and BT Analiz pages — the workbook's
-// sample backtest row typed in, a priceless row in R, the grey columns, the
-// journal kept apart, and the analysis tables.
+// sample backtest row typed into the card, a priceless row in R, the net R
+// on the list and the card, the journal kept apart, and the analysis tables.
 import { open, tally, sleep } from "./lib.mjs";
 
 const { check, print } = tally();
@@ -8,24 +8,25 @@ const b = await open({ width: 1600, height: 900 });
 const { js, shot, issues } = b;
 const api = (path, opts = {}) => js(`fetch(${JSON.stringify(path)}, ${JSON.stringify({ headers: { "Content-Type": "application/json" }, ...opts })}).then(async (r) => ({ status: r.status, body: await r.json().catch(() => null) }))`);
 const page = async (p) => { await js(`document.querySelector('.bk-tab[data-page="${p}"]').click()`); await sleep(600); };
-// fill types into the last draft, or into the row holding the given symbol.
-const fill = async (sym, k, v) => {
+// fill types into the open card: the draft, or the trade it became.
+const fill = async (_sym, k, v) => {
   await js(`(() => {
-    const rows = [...document.querySelectorAll('.bk-sheet tbody tr')];
-    const r = rows.find((tr) => tr.classList.contains('bk-draft')) || rows.find((tr) => tr.querySelector('td[data-k="symbol"] input')?.value === ${JSON.stringify(sym)});
-    const i = r.querySelector('td[data-k="${k}"] input, td[data-k="${k}"] select'); i.value = ${JSON.stringify(v)}; i.dispatchEvent(new Event('change', { bubbles: true }));
+    const i = document.querySelector('#bk-panel .dj-card [data-k="${k}"] input, #bk-panel .dj-card [data-k="${k}"] select'); i.value = ${JSON.stringify(v)}; i.dispatchEvent(new Event('change', { bubbles: true }));
   })()`);
   await sleep(500);
 };
-const cell = (sym, k) => js(`(() => { const r = [...document.querySelectorAll('.bk-sheet tbody tr')].find((tr) => tr.querySelector('td[data-k="symbol"] input')?.value === ${JSON.stringify(sym)}); return r ? r.querySelector('td[data-k="${k}"]').textContent : null; })()`);
+// The open card's head, and the selected row's cells.
+const top = () => js(`document.querySelector('#bk-panel .dj-top')?.textContent || ''`);
+const selRow = () => js(`(() => { const r = document.querySelector('.bk-list tbody tr.sel'); return r ? [...r.cells].map((c) => c.textContent) : null; })()`);
 
 try {
   for (const t of (await api("/api/journal")).body || []) if (t.book === "backtest") await api(`/api/journal/${t.id}`, { method: "DELETE" });
 
   await js(`document.querySelector('.tab[data-view="book"]').click()`); await sleep(1500);
   await page("backtest");
-  const heads = await js(`[...document.querySelectorAll('.bk-sheet thead th')].map((t) => t.textContent)`);
-  check("K1 Backtest 35 sütun", heads.length === 36 && heads[9] === "Giriş TF" && heads[21] === "Net R" && heads[34] === "Challenge", `${heads.length}: ${heads.slice(19, 23).join(",")}`);
+  const heads = await js(`[...document.querySelectorAll('.bk-list thead th')].map((t) => t.textContent)`);
+  const empty = await js(`!!document.querySelector('#bk-body .bk-blank')`);
+  check("K1 Backtest boşken tek satır ve düğme", empty || heads.join() === "Tarih,Parite,Setup,Seans,Sürüm,Örneklem,Net R,MFE,", `${empty} ${heads.join()}`);
 
   // The workbook's sample row.
   await js(`document.getElementById('bk-new').click()`); await sleep(400);
@@ -36,22 +37,24 @@ try {
   await sleep(600);
   const saved = (await api("/api/journal")).body.find((t) => t.symbol === "XAUUSD" && t.book === "backtest");
   check("K2 satır backtest defterine kaydedildi", saved && saved.ruleVersion === "v1" && saved.sample === "Geliştirme" && saved.mfeR === 2.6, JSON.stringify(saved || {}).slice(0, 200));
-  const g = { gross: await cell("XAUUSD", "gross"), cost: await cell("XAUUSD", "cost"), net: await cell("XAUUSD", "net"), result: await cell("XAUUSD", "result"), check: await cell("XAUUSD", "check"), trial: await cell("XAUUSD", "trial") };
-  check("K3 brüt 2.00, maliyet 0.064, net 1.94, Win, kontrol boş", g.gross === "2.00" && g.cost === "0.064" && g.net === "1.94" && g.result === "Win" && g.check === "" && g.trial === "1", JSON.stringify(g));
+  const heads2 = await js(`[...document.querySelectorAll('.bk-list thead th')].map((t) => t.textContent)`);
+  const g = { row: await selRow(), top: await top() };
+  check("K3 R tablosu; satırda net +1.94R, uyarı yok; kartta Win ve net", heads2.join() === "Tarih,Parite,Setup,Seans,Sürüm,Örneklem,Net R,MFE," && g.row && g.row.includes("+1.94R") && g.row.at(-1) === "" && /Win/.test(g.top) && /net \+1\.94R/.test(g.top), JSON.stringify({ heads2, ...g }));
 
   // A row with no prices: the result typed in as R.
   await js(`document.getElementById('bk-new').click()`); await sleep(400);
   await fill("", "date", "2026-09-17"); await fill("", "symbol", "EURUSD"); await fill("", "side", "Short");
   await fill("", "manualR", "-1"); await sleep(600);
   await fill("EURUSD", "mfeR", "0.3"); await sleep(600);
-  const p = { net: await cell("EURUSD", "net"), result: await cell("EURUSD", "result"), cum: await cell("EURUSD", "cum") };
-  check("K4 fiyatsız satır: net −1.05, Loss, kümülatif 0.89", p.net === "-1.05" && p.result === "Loss" && p.cum === "0.89", JSON.stringify(p));
-  await shot("backtest_sheet");
+  const p = { row: await selRow(), top: await top(), rows: await js(`document.querySelectorAll('.bk-list tbody tr').length`) };
+  check("K4 fiyatsız satır: net −1.05R, Loss; iki satır", p.row && p.row.includes("−1.05R") && /Loss/.test(p.top) && p.rows === 2, JSON.stringify(p));
+  await shot("backtest_list");
 
   // The journal stays the journal.
   await page("journal");
-  const jrows = await js(`[...document.querySelectorAll('.bk-sheet tbody tr td[data-k="symbol"] input')].map((i) => i.value)`);
-  check("K5 Journal sayfası backtest satırlarını göstermiyor", !jrows.includes("XAUUSD") && !jrows.includes("EURUSD"), JSON.stringify(jrows));
+  await js(`document.querySelector('#bk-mode [data-mode="list"]').click()`); await sleep(400);
+  const jtext = await js(`document.getElementById('bk-body').textContent`);
+  check("K5 Journal sayfası backtest satırlarını göstermiyor", !/2026-09-1[67]|16 Eyl|17 Eyl/.test(jtext), jtext.slice(0, 120));
 
   // BT Analiz.
   await page("analysis");

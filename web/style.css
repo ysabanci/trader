@@ -1969,6 +1969,28 @@ td { font-family: var(--mono); font-variant-numeric: tabular-nums; }
 .bk-legend { margin: var(--space-4) var(--space-1) 0; font-size: var(--fs-11); color: var(--text-muted); }
 .bk-empty { margin: var(--space-4) var(--space-1); color: var(--text-muted); }
 
+/* The list: a table to read beside the selected trade's card. */
+.bk-split { display: grid; grid-template-columns: minmax(0, 1fr) 420px; gap: var(--space-4); align-items: start; }
+@media (max-width: 1100px) { .bk-split { grid-template-columns: minmax(0, 1fr); } }
+.bk-list-wrap { min-width: 0; overflow-x: auto; border: 1px solid var(--border); border-radius: var(--r); background: var(--surface-1); }
+.bk-list { width: 100%; border-collapse: collapse; font-size: var(--fs-12); font-variant-numeric: tabular-nums; }
+.bk-list th { position: sticky; top: 0; background: var(--surface-1); text-align: left; font-weight: 500; font-size: 10.5px; letter-spacing: .06em; text-transform: uppercase; color: var(--text-muted); padding: var(--space-3) var(--space-4); border-bottom: 1px solid var(--border); white-space: nowrap; }
+.bk-list td { padding: 0 var(--space-4); height: var(--row-md); border-bottom: 1px solid var(--border); white-space: nowrap; }
+.bk-list .r { text-align: right; }
+.bk-list td.wide { max-width: 220px; overflow: hidden; text-overflow: ellipsis; }
+.bk-list td.pos { color: var(--up); } .bk-list td.neg { color: var(--down); } .bk-list td.muted { color: var(--text-muted); }
+.bk-list td.bk-alarm { color: var(--down); font-weight: 700; }
+.bk-row { cursor: pointer; }
+.bk-row:hover { background: var(--surface-2); }
+.bk-row:focus-visible { outline: 1px solid var(--accent); outline-offset: -1px; }
+.bk-row.sel { background: var(--accent-dim); }
+.bk-row.bk-demo td:first-child { box-shadow: inset 3px 0 0 var(--accent); }
+.bk-row.bk-draft td { font-style: italic; }
+.bk-panel { position: sticky; top: 0; max-height: calc(100vh - 140px); overflow: auto; }
+.bk-panel-empty { margin: 0; padding: var(--space-5); border: 1px dashed var(--border); border-radius: var(--r); font-size: var(--fs-12); }
+.bk-panel .dj-fields { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.bk-panel .dj-notes { grid-template-columns: minmax(0, 1fr); }
+
 /* ── Journal: the month and a day's page (book.js) ── */
 .bk-mode { display: inline-flex; border: 1px solid var(--border); border-radius: var(--r); overflow: hidden; }
 .bk-mode[hidden] { display: none; }
@@ -2102,7 +2124,8 @@ h2.cal-title { margin: 0 var(--space-2); font: 600 var(--fs-16) var(--sans); }
 .bc-card { grid-column: 1 / -1; }
 .bk-blank { display: flex; flex-direction: column; align-items: flex-start; gap: var(--space-3); padding: var(--space-6) var(--space-5); color: var(--text-muted); font-size: var(--fs-13); }
 .bk-blank p { margin: 0; }
-.bc-head { display: flex; align-items: baseline; gap: var(--space-3); }
+.bc-head { display: flex; align-items: center; gap: var(--space-3); min-height: var(--row-md); margin: 0 calc(-1 * var(--space-5)) var(--space-3); padding: 0 var(--space-5); border-bottom: 1px solid var(--border); }
+.bk-card .bc-head h3 { margin: 0; padding: 0; border-bottom: 0; min-height: 0; }
 .bc-sub { font-size: var(--fs-11); color: var(--text-muted); }
 .bc-empty { margin: 0; padding: var(--space-3) 0; font-size: var(--fs-12); color: var(--text-muted); }
 .bc-host { position: relative; }

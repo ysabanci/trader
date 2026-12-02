@@ -30,6 +30,9 @@ try {
 
   await js(`document.querySelector('.tab[data-view="book"]').click()`); await sleep(1200);
   await js(`document.querySelector('.bk-tab[data-page="journal"]').click()`); await sleep(400);
+  // The Journal opens on the account last traded (another suite's, here);
+  // this one's trades are E2E's.
+  await js(`(() => { const f = document.getElementById('bk-filter'); f.value = 'E2E'; f.dispatchEvent(new Event('change')); })()`); await sleep(400);
   await js(`document.querySelector('#bk-mode button[data-mode="calendar"]').click()`); await sleep(600);
   // To July 2026.
   for (let i = 0; i < 24 && (await text(".cal-title")) !== "Temmuz 2026"; i++) {

@@ -1,12 +1,15 @@
-// e2e_book: the Journal tab — its sheet with the workbook's columns, the demo
-// trade arriving filled in, typing a new trade, the grey columns, the
-// statistics and the settings.
+// e2e_book: the Journal tab's list — a table to read beside the selected
+// trade's card — the demo trade arriving filled in, typing a new trade in
+// the card, the computed figures, the statistics and the settings.
 import { open, tally, sleep } from "./lib.mjs";
 
 const { check, print } = tally();
 const b = await open({ width: 1600, height: 900 });
 const { js, shot, issues } = b;
 const api = (path, opts = {}) => js(`fetch(${JSON.stringify(path)}, ${JSON.stringify({ headers: { "Content-Type": "application/json" }, ...opts })}).then(async (r) => ({ status: r.status, body: await r.json().catch(() => null) }))`);
+const setFilter = async (v) => { await js(`document.getElementById('bk-filter').value = ${JSON.stringify(v)}; document.getElementById('bk-filter').dispatchEvent(new Event('change'))`); await sleep(400); };
+const card = () => js(`(() => { const c = document.querySelector('#bk-panel .dj-card'); if (!c) return null;
+  return { id: c.dataset.id, draft: c.classList.contains('bk-draft'), demo: c.classList.contains('bk-demo'), top: c.querySelector('.dj-top').textContent }; })()`);
 
 try {
   // Clean: remove hand-written trades left by an earlier run.
@@ -17,22 +20,25 @@ try {
     lists: { account: ["Demo", "Challenge Faz 1"], symbol: ["XAUUSD", "EURUSD"], session: ["London KZ", "NY AM KZ"], setup: ["Sweep + CHoCH + FVG"], emotion: ["Sakin", "FOMO"], tf: ["5m"], version: ["v1"] }, costs: { XAUUSD: 0.35 } }) });
 
   await js(`document.querySelector('.tab[data-view="book"]').click()`); await sleep(1500);
-  await js(`document.querySelector('.bk-tab[data-page="journal"]').click()`); await sleep(500);
-  const heads = await js(`[...document.querySelectorAll('.bk-sheet thead th')].map((t) => t.textContent)`);
-  check("B1 34 sütun + sil (Excel 32 + MAE/MFE R)", heads.length === 35 && heads[0] === "No" && heads[17] === "K/Z ($)" && heads[21] === "MAE (R)" && heads[22] === "MFE (R)" && heads[33] === "Kazanç serisi", `${heads.length}: ${heads.slice(0, 6).join(",")}…`);
-  const blue = await js(`[...document.querySelectorAll('.bk-sheet thead th.in')].length`);
-  check("B2 mavi başlıklar (girilen)", blue === 21, String(blue));
+  await js(`document.querySelector('.bk-tab[data-page="journal"]').click()`); await sleep(400);
+  await js(`document.querySelector('#bk-mode [data-mode="list"]').click()`); await sleep(500);
+  await setFilter("");
+  const heads = await js(`[...document.querySelectorAll('.bk-list thead th')].map((t) => t.textContent)`);
+  check("B1 okuma tablosu: 9 sütun (hepsi seçiliyken Hesap da)", heads.join() === "Tarih,Hesap,Parite,Yön,Setup,Seans,R,K/Z,Kural", heads.join());
+  const fits = await js(`(() => { const w = document.querySelector('.bk-list-wrap'); return { over: w.scrollWidth - w.clientWidth, inputs: w.querySelectorAll('input, select').length }; })()`);
+  check("B2 yatay kaydırma yok, tabloda yazı kutusu yok", fits.over <= 1 && fits.inputs === 0, JSON.stringify(fits));
 
-  const demoRow = await js(`(() => { const r = [...document.querySelectorAll('.bk-sheet tr.bk-demo')].find((tr) => tr.querySelector('td[data-k="pnl"]').textContent !== ''); if (!r) return null;
-    const c = (k) => r.querySelector('td[data-k="' + k + '"]'); return { acct: c('account').textContent, pnl: c('pnl').textContent, lock: c('entryPrice').className, r: c('r').textContent, setup: !!c('setup').querySelector('input') }; })()`);
-  check("B3 demo işlemi hesap=Demo, K/Z dolu, fiyat kilitli, setup yazılabilir", demoRow && demoRow.acct === "Demo" && demoRow.pnl !== "" && demoRow.lock.includes("lock") && demoRow.setup, JSON.stringify(demoRow));
+  // The demo trade: its card shows the dealt prices locked, the notes open.
+  await js(`document.querySelector('.bk-list tr.bk-demo')?.click()`); await sleep(300);
+  const demo = await js(`(() => { const c = document.querySelector('#bk-panel .dj-card'); if (!c || !c.classList.contains('bk-demo')) return null;
+    const f = (k) => c.querySelector('[data-k="' + k + '"]'); return { acct: f('account').textContent, lock: !!f('entryPrice').querySelector('.dj-lock'), setup: !!f('setup').querySelector('input'), more: !!c.querySelector('.bk-more') }; })()`);
+  check("B3 demo işlemi kartta: hesap Demo, fiyat kilitli, setup yazılabilir", demo && /Demo/.test(demo.acct) && demo.lock && demo.setup, JSON.stringify(demo));
 
-  // A new trade: the workbook's sample row.
-  await js(`document.getElementById('bk-filter').value = ''; document.getElementById('bk-filter').dispatchEvent(new Event('change'))`); await sleep(300);
+  // A new trade: the workbook's sample row, typed into the card.
   await js(`document.getElementById('bk-new').click()`); await sleep(400);
+  check("B4a + İşlem taslağı kartta açar", (await card())?.draft === true, JSON.stringify(await card()));
   const fill = async (k, v) => {
-    await js(`(() => { const r = [...document.querySelectorAll('.bk-sheet tr.bk-draft')].pop() || [...document.querySelectorAll('.bk-sheet tbody tr')].find((tr) => tr.querySelector('td[data-k="symbol"] input')?.value === 'XAUUSD' && tr.querySelector('td[data-k="entryPrice"] input')?.value === '3718.5');
-      const i = r.querySelector('td[data-k="${k}"] input, td[data-k="${k}"] select'); i.value = ${JSON.stringify(v)}; i.dispatchEvent(new Event('change', { bubbles: true })); })()`);
+    await js(`(() => { const i = document.querySelector('#bk-panel .dj-card [data-k="${k}"] input, #bk-panel .dj-card [data-k="${k}"] select'); i.value = ${JSON.stringify(v)}; i.dispatchEvent(new Event('change', { bubbles: true })); })()`);
     await sleep(500);
   };
   await fill("date", "2026-10-14"); await fill("time", "15:05"); await fill("account", "Challenge Faz 1");
@@ -41,31 +47,31 @@ try {
   await sleep(800);
   let list = (await api("/api/journal")).body;
   let gold = list.find((t) => t.symbol === "XAUUSD");
-  check("B4 parite+yön+giriş girilince kaydedildi", !!gold && gold.side === "short" && gold.account === "Challenge Faz 1", JSON.stringify(gold || {}).slice(0, 160));
+  const after = await card();
+  check("B4 parite+yön+giriş girilince kaydedildi, kart kayıtlı işleme döndü", !!gold && gold.side === "short" && gold.account === "Challenge Faz 1" && after && !after.draft && after.id === String(gold.id),
+    JSON.stringify({ gold: gold && gold.id, after }));
   for (const [k, v] of [["stopPrice", "3723.5"], ["targetPrice", "3708.5"], ["exitPrice", "3713.5"], ["lots", "0.02"], ["riskUsd", "10"], ["pnl", "9.4"], ["session", "NY AM KZ"], ["rulesOk", "Evet"], ["emotion", "Sakin"], ["lesson", "TP'ye gelmeden erken kapattım"], ["shot", "https://www.tradingview.com/x/abc/"]]) await fill(k, v);
   await sleep(800);
   gold = (await api("/api/journal")).body.find((t) => t.symbol === "XAUUSD");
-  check("B5 sütunlar kaydedildi", gold.pnl === 9.4 && gold.riskUsd === 10 && gold.outcome === "manual" && gold.sessionTag === "NY AM KZ" && gold.rulesOk === "Evet" && gold.shot.startsWith("https://"), JSON.stringify(gold).slice(0, 300));
+  check("B5 alanlar kaydedildi", gold.pnl === 9.4 && gold.riskUsd === 10 && gold.outcome === "manual" && gold.sessionTag === "NY AM KZ" && gold.rulesOk === "Evet" && gold.shot.startsWith("https://"), JSON.stringify(gold).slice(0, 300));
 
   // ✎ opens a typed trade in the trade ticket (where the candles give its
-  // outcome); a demo trade has none, the demo account dealt it.
-  const more = await js(`(() => { const rows = [...document.querySelectorAll('.bk-sheet tbody tr')];
-    const gold = rows.find((r) => r.querySelector('td[data-k="symbol"] input')?.value === 'XAUUSD' || r.querySelector('td[data-k="symbol"]')?.textContent === 'XAUUSD');
-    const demo = rows.find((r) => r.classList.contains('bk-demo'));
-    return { gold: !!gold?.querySelector('.bk-more'), demo: demo ? !!demo.querySelector('.bk-more') : null }; })()`);
-  await js(`[...document.querySelectorAll('.bk-sheet tbody tr')].find((r) => r.querySelector('.bk-more'))?.querySelector('.bk-more').click()`); await sleep(500);
+  // outcome); a demo trade's card has none, the demo account dealt it.
+  await js(`document.querySelector('#bk-panel .bk-more')?.click()`); await sleep(500);
   const ticket = await js(`({ open: document.getElementById('jr-dialog').open, sym: document.getElementById('jr-symbol').value })`);
   await js(`document.getElementById('jr-dialog').close()`);
-  check("B5b ✎ elle girilen işlemi biletle açar, demo işleminde yok", more.gold && more.demo === false && ticket.open && /XAU/.test(ticket.sym), JSON.stringify({ more, ticket }));
+  check("B5b ✎ elle girilen işlemi biletle açar, demo kartında yok", ticket.open && /XAU/.test(ticket.sym) && demo && demo.more === false, JSON.stringify({ ticket, demoMore: demo?.more }));
 
-  await js(`document.getElementById('bk-filter').value = 'Challenge Faz 1'; document.getElementById('bk-filter').dispatchEvent(new Event('change'))`); await sleep(500);
-  const auto = await js(`(() => { const r = document.querySelector('.bk-sheet tbody tr'); const c = (k) => r.querySelector('td[data-k="' + k + '"]');
-    return { day: c('day').textContent, rr: c('planRR').textContent, r: c('r').textContent, res: c('result').textContent, resCls: c('result').className, riskPct: c('riskPct').textContent, bal: c('balance').textContent, on: c('overnight').querySelector('select').value }; })()`);
-  check("B6 gri sütunlar: Çar, R:R 2, 0.94R, Win, 0.10%, 10,009.40", auto.day === "Çar" && auto.rr === "2.00" && auto.r === "0.94" && auto.res === "Win" && auto.resCls.includes("bk-win") && auto.riskPct === "0.10%" && auto.bal === "10,009.40", JSON.stringify(auto));
-  check("B7 gece taşındı kendiliğinden Hayır", auto.on === "Hayır", auto.on);
-  const link = await js(`document.querySelector('.bk-sheet td[data-k="shot"] a')?.getAttribute('href')`);
+  // The computed figures: on the row (R, K/Z, rules) and in the card's head.
+  await setFilter("Challenge Faz 1");
+  const row = await js(`(() => { const r = [...document.querySelectorAll('.bk-list tbody tr')].find((tr) => tr.textContent.includes('XAUUSD')); return r ? [...r.cells].map((c) => c.textContent) : null; })()`);
+  const top = (await card())?.top || "";
+  check("B6 satırda +0.94R, +9.40 $, ✓; kartta Win, plan 2.00R, risk 0.10%", row && row.includes("+0.94R") && row.includes("+9.40 $") && row.includes("✓") && /Win/.test(top) && /plan 2\.00R/.test(top) && /risk 0\.10%/.test(top), JSON.stringify({ row, top }));
+  const on = await js(`document.querySelector('#bk-panel [data-k="overnight"] select')?.value`);
+  check("B7 gece taşındı kendiliğinden Hayır", on === "Hayır", String(on));
+  const link = await js(`document.querySelector('#bk-panel [data-k="shot"] a')?.getAttribute('href')`);
   check("B8 ekran görüntüsü bağlantısı", link === "https://www.tradingview.com/x/abc/", link);
-  await shot("book_sheet");
+  await shot("book_list");
 
   // Statistics for the filtered account.
   await js(`document.querySelector('.bk-tab[data-page="stats"]').click()`); await sleep(500);
@@ -80,15 +86,16 @@ try {
   await js(`document.getElementById('bs-start').value = '25000'; document.querySelector('.bk-settings button[type=submit]').click()`); await sleep(1000);
   const s = (await api("/api/book/settings")).body;
   check("B11 ayarlar kaydedildi", s.startBalance === 25000 && s.lists.account.includes("Challenge Faz 1"), JSON.stringify(s).slice(0, 120));
-  await js(`document.querySelector('.bk-tab[data-page="journal"]').click()`); await sleep(500);
-  const bal = await js(`document.querySelector('.bk-sheet tbody tr td[data-k="balance"]').textContent`);
-  check("B12 bakiye yeni başlangıçtan", bal === "25,009.40", bal);
-  await shot("book_settings_applied");
+  await js(`document.querySelector('.bk-tab[data-page="stats"]').click()`); await sleep(500);
+  const bal = await js(`[...document.querySelectorAll('.bk-kv')].map((k) => k.textContent).find((t) => t.startsWith('Güncel bakiye'))`);
+  check("B12 bakiye yeni başlangıçtan", bal === "Güncel bakiye25,009.40 $", bal);
 
-  // Delete the trade from the sheet.
-  await js(`window.confirm = () => true; document.querySelector('.bk-sheet tbody tr .bk-del').click()`); await sleep(1000);
+  // Delete the trade from its card.
+  await js(`document.querySelector('.bk-tab[data-page="journal"]').click()`); await sleep(500);
+  await js(`[...document.querySelectorAll('.bk-list tbody tr')].find((tr) => tr.textContent.includes('XAUUSD'))?.click()`); await sleep(300);
+  await js(`window.confirm = () => true; document.querySelector('#bk-panel .bk-del').click()`); await sleep(1000);
   list = (await api("/api/journal")).body;
-  check("B13 satır silindi", !list.some((t) => t.symbol === "XAUUSD"), String(list.length));
+  check("B13 işlem silindi", !list.some((t) => t.symbol === "XAUUSD"), String(list.length));
   await api("/api/book/settings", { method: "POST", body: JSON.stringify({ ...s, startBalance: 10000 }) });
 } catch (err) {
   check("betik", false, err.message);

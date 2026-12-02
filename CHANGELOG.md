@@ -8,6 +8,15 @@ running build is identified by its commit (`/api/health` → `build`).
 
 ## Unreleased
 
+- The Journal's list and Backtest are tables to read, newest first, with
+  the selected trade's card beside them where it is edited: nine columns
+  for the journal, net R and MFE for the backtest, no sideways scrolling.
+  The workbook's every column stays in the Excel import and export.
+- The Journal opens on the account last traded; the balance chart is
+  always one account's, from its own start (the dashboard's too), and asks
+  for an account when all are shown. Chart labels no longer overlap and
+  the axis shows the start; "−0" is gone.
+
 - One place for trades: the old Günlük page and the strategy tester
   (Araştırma) leave the menu. A typed trade's ✎ in the Journal opens it in
   the trade ticket, where its outcome is read off the candles. Prop
@@ -97,6 +106,8 @@ running build is identified by its commit (`/api/health` → `build`).
   new timeframe's name meanwhile.
 
 ### Fixes
+- The balance chart no longer raises a "ResizeObserver loop" error on
+  İstatistik and the dashboard.
 - Forex, commodities, indices and shares showed a week's change as the
   day's (NVDA +21.52% for +3.23%): the quote asked Yahoo for five days and
   measured from the close before them. It asks for one day, so the change
