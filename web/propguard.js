@@ -6,7 +6,7 @@
 // after it (internal/prop, Stand), and the open journal trades are priced here
 // against the live quotes — so the floors move with the market, tick by tick.
 
-import { $, el, svg, api, post, del, toast, guard, onLive, quotes, money, ticker } from "./core.js";
+import { $, el, svg, api, post, del, toast, guard, onLive, quotes, money, ticker, ask } from "./core.js";
 import { chime } from "./alerts.js";
 
 const state = {
@@ -467,7 +467,7 @@ function form() {
       acct ? el("button", {
         type: "button", class: "ghost small danger", text: "Hesabı kaldır",
         onclick: guard(async () => {
-          if (!confirm("Prop hesabı takibi kaldırılsın mı? Profil ve günlük durur.")) return;
+          if (!(await ask({ title: "Prop hesabı takibi kaldırılsın mı?", text: "Profil ve günlük kayıtları durur; yalnız takip kapanır.", ok: "Kaldır", danger: true }))) return;
           await del("/api/prop/account");
           state.view = null;
           state.editing = false;

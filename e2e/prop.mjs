@@ -47,7 +47,11 @@ try {
   check("P6 panelde yeni profil seçili", picked && picked.includes("E2E prop"), String(picked));
   await js(`[...document.querySelectorAll('#guard-pop button')].find((b) => b.textContent === 'Düzenle').click()`); await sleep(400);
   const del = await js(`!document.getElementById('prop-delete').hidden && document.getElementById('prop-name').value`);
-  await js(`window.confirm = () => true; document.getElementById('prop-delete').click()`); await sleep(1200);
+  // The page asks in its own dialog, not the browser's confirm.
+  await js(`window.confirm = () => { throw new Error('confirm çağrıldı'); }; document.getElementById('prop-delete').click()`); await sleep(400);
+  const asked = await js(`(() => { const d = document.querySelector('.ask-dlg'); return d && d.open ? d.querySelector('h3').textContent : null; })()`);
+  await js(`document.querySelector('.ask-dlg button[value="ok"]').click()`); await sleep(1200);
+  check("P7a silme uygulamanın kendi penceresinde soruluyor", asked === "Profil silinsin mi?", String(asked));
   const left = ((await api("/api/prop/profiles")).body || []).filter((p) => p.name === "E2E prop").length;
   check("P7 Düzenle → Sil profili siler", del === "E2E prop" && left === 0 && !(await state()).open, JSON.stringify({ del, left }));
 } catch (err) {

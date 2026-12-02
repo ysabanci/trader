@@ -62,6 +62,29 @@ try {
   await js(`document.getElementById('jr-dialog').close()`);
   check("B5b ✎ elle girilen işlemi biletle açar, demo kartında yok", ticket.open && /XAU/.test(ticket.sym) && demo && demo.more === false, JSON.stringify({ ticket, demoMore: demo?.more }));
 
+  // A field that saved says so beside its label.
+  await fill("note", "klavye öncesi not");
+  const savedCue = await js(`document.querySelector('#bk-panel [data-k="note"]')?.classList.contains('saved')`);
+  check("B5c alan kaydedilince ✓ kaydedildi", savedCue === true, String(savedCue));
+
+  // The list by keyboard: ↓ picks the next row, Enter goes into the card,
+  // Esc comes back to the row.
+  const key = async (k, code, vk) => {
+    for (const type of ["rawKeyDown", "keyUp"]) await b.send("Input.dispatchKeyEvent", { type, key: k, code, windowsVirtualKeyCode: vk });
+    await sleep(250);
+  };
+  await js(`(() => { const r = document.querySelector('#bk-list-body tr.bk-row'); r.click(); r.focus(); })()`); await sleep(200);
+  const first = await js(`document.querySelector('#bk-list-body tr.sel')?.dataset.id`);
+  await key("ArrowDown", "ArrowDown", 40);
+  const second = await js(`document.querySelector('#bk-list-body tr.sel')?.dataset.id`);
+  const panelFollows = await js(`document.querySelector('#bk-panel .dj-card')?.dataset.id`);
+  await key("Enter", "Enter", 13);
+  const inCard = await js(`!!document.activeElement.closest('#bk-panel')`);
+  await key("Escape", "Escape", 27);
+  const backOnRow = await js(`document.activeElement.matches('#bk-list-body tr.sel')`);
+  check("B5d ↓ sonraki satır ve kartı, Enter karta, Esc satıra", first && second && first !== second && panelFollows === second && inCard && backOnRow,
+    JSON.stringify({ first, second, panelFollows, inCard, backOnRow }));
+
   // The computed figures: on the row (R, K/Z, rules) and in the card's head.
   await setFilter("Challenge Faz 1");
   const row = await js(`(() => { const r = [...document.querySelectorAll('.bk-list tbody tr')].find((tr) => tr.textContent.includes('XAUUSD')); return r ? [...r.cells].map((c) => c.textContent) : null; })()`);
@@ -93,9 +116,19 @@ try {
   // Delete the trade from its card.
   await js(`document.querySelector('.bk-tab[data-page="journal"]').click()`); await sleep(500);
   await js(`[...document.querySelectorAll('.bk-list tbody tr')].find((tr) => tr.textContent.includes('XAUUSD'))?.click()`); await sleep(300);
-  await js(`window.confirm = () => true; document.querySelector('#bk-panel .bk-del').click()`); await sleep(1000);
+  // Deleting is immediate on the page, undoable for a few seconds, and only
+  // then reaches the server; no browser confirm.
+  const listed = () => js(`[...document.querySelectorAll('.bk-list tbody tr')].some((tr) => tr.textContent.includes('XAUUSD'))`);
+  await js(`window.confirm = () => { throw new Error('confirm çağrıldı'); }; document.querySelector('#bk-panel .bk-del').click()`); await sleep(300);
+  const undoShown = await js(`(() => { const t = document.getElementById('toast'); return !t.hidden && !!t.querySelector('button') && t.textContent.includes('Geri al'); })()`);
+  const goneNow = !(await listed());
+  await js(`document.querySelector('#toast button').click()`); await sleep(300);
+  const back = await listed();
+  check("B13a sil → satır hemen gitti, Geri al çıktı; Geri al → satır döndü", goneNow && undoShown && back, JSON.stringify({ goneNow, undoShown, back }));
+  await js(`[...document.querySelectorAll('.bk-list tbody tr')].find((tr) => tr.textContent.includes('XAUUSD'))?.click()`); await sleep(200);
+  await js(`document.querySelector('#bk-panel .bk-del').click()`); await sleep(5800);
   list = (await api("/api/journal")).body;
-  check("B13 işlem silindi", !list.some((t) => t.symbol === "XAUUSD"), String(list.length));
+  check("B13 işlem birkaç saniye sonra sunucudan silindi", !list.some((t) => t.symbol === "XAUUSD"), String(list.length));
   await api("/api/book/settings", { method: "POST", body: JSON.stringify({ ...s, startBalance: 10000 }) });
 } catch (err) {
   check("betik", false, err.message);

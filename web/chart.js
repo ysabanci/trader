@@ -3,7 +3,7 @@
 
 import {
   $, $$, el, svg, api, post, del, css, toast, guard, onLive, quotes,
-  digitsFor, compact, ticker, venue, signClass, hhmm, placeMenu, ICON,
+  digitsFor, compact, ticker, venue, signClass, hhmm, placeMenu, ICON, ask
 } from "./core.js";
 
 // The chart page writes prices the way the chart's axis does (80,712.04), so
@@ -2879,7 +2879,7 @@ function bindToolbar() {
   $("#btn-clear-draw").addEventListener("click", guard(async () => {
     const n = state.layer.items.length;
     if (!n || state.layer.readOnly()) return;
-    if (!confirm(`${ticker(state.symbol)} üzerindeki ${n} çizimin hepsi, bütün periyotlarda silinsin mi?`)) return;
+    if (!(await ask({ title: `${n} çizim silinsin mi?`, text: `${ticker(state.symbol)} üzerindeki bütün çizimler, bütün periyotlarda. ⌘Z hepsini geri getirir.`, ok: "Hepsini sil", danger: true }))) return;
     const gone = await state.layer.clearAll();
     toast(`${gone} çizim silindi · geri al ⌘Z`);
   }));

@@ -1,7 +1,7 @@
 // Prop firm profiles: the rule sets an account is judged against, and the
 // verdict a simulation gets when one is selected.
 
-import { $, el, api, post, del, toast, guard, money, num0, ok } from "./core.js";
+import { $, el, api, post, del, toast, guard, money, num0, ok, ask } from "./core.js";
 
 const MODE_LABEL = {
   static: "statik",
@@ -91,7 +91,7 @@ function renderList() {
         el("button", {
           class: "ghost small danger", type: "button", text: "Sil",
           onclick: guard(async () => {
-            if (!confirm(`"${p.name}" profili silinsin mi?`)) return;
+            if (!(await ask({ title: "Profil silinsin mi?", text: p.name, ok: "Sil", danger: true }))) return;
             await del(`/api/prop/profiles/${p.id}`);
             toast("Profil silindi");
             await loadProfiles();
@@ -310,7 +310,7 @@ $("#prop-form").addEventListener("input", (ev) => {
 });
 $("#prop-delete").addEventListener("click", guard(async () => {
   const name = val("name") || "Bu profil";
-  if (!editingID || !confirm(`"${name}" profili silinsin mi?`)) return;
+  if (!editingID || !(await ask({ title: "Profil silinsin mi?", text: name, ok: "Sil", danger: true }))) return;
   await del(`/api/prop/profiles/${editingID}`);
   $("#prop-dialog").close();
   toast("Profil silindi");
