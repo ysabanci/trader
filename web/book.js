@@ -5,7 +5,7 @@
 // list, with the İstatistik and Ayarlar sheets beside it. Demo trades arrive
 // on their own, prices and K/Z filled.
 
-import { $, $$, el, api, post, del, toast, guard, onLive, money, ticker, placeMenu, NUM_LOCALE, undoable } from "./core.js";
+import { $, $$, el, api, post, del, toast, guard, onLive, money, ticker, placeMenu, NUM_LOCALE, undoable, markChange } from "./core.js";
 import { rows, perf, account, breakdown, fromTR, trParts, DAYS, dayTotals, monthGrid, monthTotals, equityDays, latestAccount } from "./bookmath.js";
 import { balanceChart } from "./bookcharts.js";
 import { openDialog as openTradeDialog } from "./journal.js";
@@ -135,9 +135,25 @@ export const loadBook = guard(async () => {
   render();
 });
 
+// The Journal's pages have addresses (#journal/istatistik…): the app hears
+// of a page picked here, and can open one from an address.
+let pageHook = () => {};
+export function onBookPage(fn) { pageHook = fn; }
+export const bookPage = () => state.tab;
+const PAGES = ["journal", "backtest", "stats", "analysis", "settings"];
+export function openBookPage(page) {
+  if (!PAGES.includes(page)) return;
+  state.tab = page;
+  state.pageFromAddress = true;
+  try { localStorage.setItem(PAGE_KEY, page); } catch { /* private window */ }
+  if (state.settings) render();
+}
+
 function wire() {
   state.wired = true;
-  try { state.tab = localStorage.getItem(PAGE_KEY) || "journal"; } catch { /* private window */ }
+  if (!state.pageFromAddress) {
+    try { state.tab = localStorage.getItem(PAGE_KEY) || "journal"; } catch { /* private window */ }
+  }
   try { state.view = localStorage.getItem(VIEW_KEY) === "list" ? "list" : "calendar"; } catch { /* idem */ }
   for (const b of $$("#bk-mode button")) b.addEventListener("click", () => {
     state.view = b.dataset.mode;
@@ -146,9 +162,8 @@ function wire() {
   });
   $("#bk-excel").addEventListener("click", (ev) => openExcelMenu(ev.currentTarget));
   for (const b of $$(".bk-tab")) b.addEventListener("click", () => {
-    state.tab = b.dataset.page;
-    try { localStorage.setItem(PAGE_KEY, state.tab); } catch { /* private window */ }
-    render();
+    openBookPage(b.dataset.page);
+    pageHook(state.tab);
   });
   $("#bk-filter").addEventListener("change", (ev) => { state.filter = ev.target.value; render(); });
   $("#bk-new").addEventListener("click", addDraft);
@@ -604,7 +619,11 @@ const TIP = {
 };
 
 function kpi(label, value, cls = "", sub = "", tip = "") {
-  return el("div", { class: "bk-kpi" }, [el("span", { text: label }), el("b", { class: cls, text: value, title: tip || null }), sub ? el("small", { text: sub }) : null]);
+  const b = el("b", { class: cls, text: value, title: tip || null });
+  // A figure an edit changed lights up for a moment; the same month or day
+  // drawn again with the same figure does not.
+  markChange(b, `kpi|${state.tab}|${state.view === "day" ? state.day : state.month}|${state.filter}|${label}`, value);
+  return el("div", { class: "bk-kpi" }, [el("span", { text: label }), b, sub ? el("small", { text: sub }) : null]);
 }
 
 function openDay(date) {

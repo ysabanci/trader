@@ -6,7 +6,7 @@
 // the chart — entry, stop and target as lines, the stop and target dragged to
 // move them, a pending order dragged to its new price.
 
-import { $, $$, el, api, post, del, toast, guard, onLive, quotes, placeMenu, money, stamp, ask } from "./core.js";
+import { $, $$, el, api, post, del, toast, guard, onLive, quotes, placeMenu, money, stamp, ask, markChange } from "./core.js";
 import { chime } from "./alerts.js";
 import { onPane, setPane, sidePane, setRailCount } from "./sidebar.js";
 
@@ -315,14 +315,28 @@ function renderFigures() {
   const f = figures();
   const box = $("#dd-figs");
   if (!box || !f) return;
-  const cls = tone;
   const share = f.total / f.start * 100;
   const shareText = Math.abs(share) < 0.005 ? "0.00" : `${share > 0 ? "+" : "−"}${Math.abs(share).toFixed(2)}`;
-  box.innerHTML = `
-    <span>Bakiye <b title="Bakiye = başlangıç + kapanan işlemlerin K/Z'si">${money(f.bal)}</b></span>
-    <span>Equity <b title="Equity = bakiye + açık K/Z">${money(f.equity)}</b></span>
-    <span>Açık K/Z <b class="${cls(f.float)}" title="Açık pozisyonların canlı fiyatla K/Z'si; long bid'le, short ask'le">${usd(f.float)}</b></span>
-    <span>Toplam <b class="${cls(f.total)}" title="Toplam = equity − başlangıç (${money(f.start)} $)&#10;Yüzde: toplam ÷ başlangıç">${usd(f.total)}</b> <i>${shareText}%</i></span>`;
+  // Built once and then updated in place: it is redrawn on every tick, and
+  // a figure that just changed keeps its tint instead of being replaced.
+  if (!box.querySelector("[data-f]")) {
+    box.innerHTML = `
+    <span>Bakiye <b data-f="bal" title="Bakiye = başlangıç + kapanan işlemlerin K/Z'si"></b></span>
+    <span>Equity <b data-f="equity" title="Equity = bakiye + açık K/Z"></b></span>
+    <span>Açık K/Z <b data-f="float" title="Açık pozisyonların canlı fiyatla K/Z'si; long bid'le, short ask'le"></b></span>
+    <span>Toplam <b data-f="total"></b> <i data-f="share"></i></span>`;
+  }
+  const put = (k, text, toneOf) => {
+    const n = box.querySelector(`[data-f="${k}"]`);
+    if (n.textContent !== text) n.textContent = text;
+    if (toneOf !== undefined) n.classList.toggle("pos", tone(toneOf) === "pos"), n.classList.toggle("neg", tone(toneOf) === "neg");
+    return n;
+  };
+  markChange(put("bal", money(f.bal)), "demo.balance", Math.round(f.bal * 100) / 100);
+  put("equity", money(f.equity));
+  put("float", usd(f.float), f.float);
+  put("total", usd(f.total), f.total).title = `Toplam = equity − başlangıç (${money(f.start)} $)\nYüzde: toplam ÷ başlangıç`;
+  put("share", `${shareText}%`);
 }
 
 function renderDock() {

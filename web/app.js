@@ -13,7 +13,7 @@ import { initPalette, registerCommands } from "./palette.js";
 import { enterChartGo, leaveChartGo } from "./chartgo.js";
 import { initProp, renderPropReport, subscribeProfiles, openProfile } from "./prop.js";
 import { loadJournal, openDialog as openTradeDialog, fillPropSelect } from "./journal.js";
-import { loadBook } from "./book.js";
+import { loadBook, onBookPage, bookPage, openBookPage } from "./book.js";
 import { initHome, loadHome } from "./home.js";
 import { initAccount } from "./account.js";
 import { loadProfile } from "./profile.js";
@@ -69,7 +69,45 @@ function openGroupMenu(tab) {
   setTimeout(() => document.addEventListener("pointerdown", off, true), 0);
 }
 
-function show(view) {
+// Every page has an address, so the browser's back and forward move between
+// pages, a reload stays where it was, and a page can be linked. The
+// Journal's own pages too: #journal/istatistik.
+const SLUG = { home: "pano", news: "haberler", chart: "grafik", chartgo: "chartgo", saved: "kayitli", book: "journal", profile: "profil", guide: "kilavuz" };
+const VIEW_OF = Object.fromEntries(Object.entries(SLUG).map(([v, s]) => [s, v]));
+const BOOK_SLUG = { backtest: "backtest", stats: "istatistik", analysis: "bt-analiz", settings: "ayarlar" };
+const BOOK_OF = Object.fromEntries(Object.entries(BOOK_SLUG).map(([p, s]) => [s, p]));
+
+function routeOf(hash) {
+  const [a, b] = decodeURIComponent(hash.replace(/^#/, "")).split("/");
+  const view = VIEW_OF[a];
+  if (!view) return null;
+  return { view, page: view === "book" ? BOOK_OF[b] || "journal" : null };
+}
+
+function addressOf(view) {
+  if (!SLUG[view]) return null;
+  const sub = view === "book" ? BOOK_SLUG[bookPage()] : null;
+  return `#${SLUG[view]}${sub ? `/${sub}` : ""}`;
+}
+
+// remember writes the open page into the address: a new history entry for a
+// page the user moved to, the same entry for one arrived at by address.
+function remember(view, how) {
+  const at = addressOf(view);
+  if (!at || how === "none" || location.hash === at) return;
+  if (how === "replace") history.replaceState(null, "", at);
+  else history.pushState(null, "", at);
+}
+
+addEventListener("popstate", () => {
+  const r = routeOf(location.hash);
+  if (!r) return;
+  if (r.page) openBookPage(r.page);
+  show(r.view, "none");
+});
+onBookPage(() => remember("book", "push"));
+
+function show(view, how = "push") {
   const leavingGo = current === "chartgo" && view !== "chartgo";
   // Focus belongs to the chart: another page with the app's bar hidden would
   // have no way back.
@@ -80,6 +118,7 @@ function show(view) {
   for (const s of SECTIONS) $(`#view-${s}`).hidden = s !== SECTION[view];
   syncTabs(view);
   localStorage.setItem("view", view);
+  remember(view, how);
   if (view === "home") loadHome();
   if (view === "news") loadNews();
   if (view === "saved") loadSnapshots();
@@ -858,7 +897,9 @@ useProfiles({ open: openProfile, subscribe: subscribeProfiles });
 // opens the Journal that replaced them.
 const RETIRED = { journal: "book", research: "book" };
 const stored = RETIRED[localStorage.getItem("view")] || localStorage.getItem("view");
-show(SECTION[stored] ? stored : "chart");
+const arrived = routeOf(location.hash);
+if (arrived?.page) openBookPage(arrived.page);
+show(arrived ? arrived.view : SECTION[stored] ? stored : "chart", "replace");
 
 // Expose a little state for debugging from the console.
 window.terminal = { chartState };
