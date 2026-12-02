@@ -282,6 +282,11 @@ body.chart-focus .topbar, body.chart-focus .chart-status { display: none; }
 .guard-pill.danger, .guard-pill.breach { border-color: var(--down); background: #f236451f; }
 .guard-pill.danger .gp-val, .guard-pill.breach .gp-val { color: var(--down); font-weight: 600; }
 .guard-pill.breach { animation: calPulse 1.4s ease-in-out infinite; }
+/* Room left to the nearer limit, as a short bar after the figure. */
+.guard-pill .gp-bar { width: 36px; height: 4px; border-radius: 2px; background: var(--surface-3); overflow: hidden; }
+.guard-pill .gp-bar i { display: block; height: 100%; border-radius: 2px; background: var(--up); }
+.guard-pill.warn .gp-bar i { background: var(--warn); }
+.guard-pill.danger .gp-bar i, .guard-pill.breach .gp-bar i { background: var(--down); }
 @media (prefers-reduced-motion: reduce) { .guard-pill.breach { animation: none; } }
 @media (max-width: 760px) { .guard-pill .gp-label { display: none; } }
 
@@ -2209,6 +2214,13 @@ text.bc-ref-t { font: 10px var(--sans); stroke: none; }
 /* ── the dashboard ────────────────────────────────────────────────────── */
 #view-home { overflow: auto; }
 .home-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(340px, 1fr)); gap: var(--space-4); padding: var(--space-4); }
+/* The balance chart opens the dashboard across its width; an empty card
+   offers the one step that fills it. */
+.home-grid .home-wide { grid-column: 1 / -1; }
+.home-cta { align-self: flex-start; margin-top: var(--space-2); }
+.home-wide .home-cta { margin: 0 0 var(--space-4); }
+.home-line { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); }
+.home-line .home-empty { margin: 0; }
 .home-card { display: flex; flex-direction: column; background: var(--surface-1); border: 1px solid var(--border); border-radius: var(--r); min-height: 150px; color: var(--text); }
 /* The head strip of the chart's panels: the title left, the way on right. */
 .home-card header {

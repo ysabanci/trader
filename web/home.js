@@ -3,8 +3,11 @@
 // room to its floors, the watchlist, the last alerts and the latest news.
 // Each card leads to where the thing lives.
 
-import { $, el, api, guard, onLive, quotes, money, ticker, ago, extLink } from "./core.js";
+import { $, el, api, guard, onLive, quotes, money, ticker, ago, extLink, NUM_LOCALE } from "./core.js";
 import { nextReleases } from "./calendar.js";
+import { rows, account, equityDays } from "./bookmath.js";
+import { balanceChart } from "./bookcharts.js";
+import { setPane } from "./sidebar.js";
 
 const state = { go: null, timer: 0, watch: [], wired: false };
 
@@ -26,15 +29,18 @@ export const loadHome = guard(async () => {
     onLive("demo", () => { if (!$("#view-home").hidden) loadHome(); });
     onLive("alert", () => { if (!$("#view-home").hidden) loadHome(); });
   }
-  const [watch, demo, prop, alerts, news] = await Promise.all([
+  const [watch, demo, prop, alerts, news, trades, settings] = await Promise.all([
     api("/api/watchlist").catch(() => []),
     api("/api/demo").catch(() => null),
     api("/api/prop/account").catch(() => null),
     api("/api/alerts").catch(() => null),
     api("/api/news?limit=6").catch(() => []),
+    api("/api/journal").catch(() => []),
+    api("/api/book/settings").catch(() => null),
   ]);
   state.watch = (watch?.items || watch || []).map((w) => w.symbol || w).filter(Boolean);
   root.replaceChildren(
+    balanceCard(trades, settings),
     card("Sıradaki haber", "Takvim", () => $("#cal-pill")?.click(), releasesBody()),
     card("Demo hesap", "Grafiğe git", () => state.go("chart"), demoBody(demo)),
     card("Prop hesabı", "Ayrıntı", () => $("#guard-pill")?.click(), propBody(prop)),
@@ -50,6 +56,41 @@ export const loadHome = guard(async () => {
     $("#home-releases")?.replaceWith(releasesBody());
   }, 1000);
 });
+
+// balanceCard is the Journal's balance chart over every journal trade (the
+// backtest book left out), as İstatistik draws it with no account picked.
+// With nothing to draw it says how the chart fills and leads to the Journal.
+function balanceCard(trades, s) {
+  const fmt = (v, d = 2) => v.toLocaleString(NUM_LOCALE, { minimumFractionDigits: d, maximumFractionDigits: d });
+  if (!s) return el("span", { hidden: "" });
+  const rs = rows((trades || []).filter((t) => t.book !== "backtest"), s);
+  const a = account(rs, s);
+  const days = equityDays(rs);
+  const dayShort = new Intl.DateTimeFormat("tr-TR", { day: "numeric", month: "short", timeZone: "UTC" });
+  const dayLong = new Intl.DateTimeFormat("tr-TR", { weekday: "short", day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
+  const chart = balanceChart(days, {
+    start: a.start, target: a.target, dailyLimit: a.dailyLimit, maxDD: s.maxDrawdown,
+    money: (v) => `${fmt(v)} $`,
+    signed: (v) => `${v > 0 ? "+" : v < 0 ? "−" : ""}${fmt(Math.abs(v))} $`,
+    pct: (v) => `${(v * 100).toFixed(1)}%`,
+    compact: (v) => fmt(v, 0),
+    day: (d, long) => (long ? dayLong : dayShort).format(new Date(`${d}T00:00:00Z`)),
+  });
+  chart.classList.add("home-wide");
+  if (days.filter((d) => d.pnl !== null).length < 2) {
+    chart.append(cta("Journal'a işlem ekle", () => state.go("book")));
+  }
+  return chart;
+}
+
+// openDemo goes to the chart with the demo account's buttons on.
+function openDemo() {
+  state.go("chart");
+  setTimeout(() => { if (document.getElementById("demo-quick")?.hidden) document.getElementById("btn-demo")?.click(); }, 80);
+}
+
+// cta is the one button an empty card offers: the step that fills it.
+const cta = (text, run) => el("button", { type: "button", class: "primary small home-cta", text, onclick: run });
 
 function card(title, action, run, body) {
   return el("section", { class: "home-card" }, [
@@ -77,7 +118,10 @@ function releasesBody() {
 }
 
 function demoBody(v) {
-  if (!v?.account) return el("p", { class: "home-empty", text: "Demo hesap açılmamış. Grafikte alt çubuktaki Demo hesap düğmesiyle başla." });
+  if (!v?.account) return el("div", {}, [
+    el("p", { class: "home-empty", text: "Sanal parayla canlı fiyattan işlem dene; gerçek para gerekmez." }),
+    cta("Demo hesabı aç", openDemo),
+  ]);
   const a = v.account;
   const total = v.equity - a.start;
   return el("div", {}, [
@@ -93,13 +137,19 @@ function demoBody(v) {
       el("button", { type: "button", class: "home-link", text: ticker(p.symbol), onclick: () => state.openSymbol(p.symbol) }),
       el("b", { class: `home-num ${cls(p.float)}`, text: usd(p.float) }),
     ])),
-    v.positions?.length ? null : el("p", { class: "home-empty", text: "Açık pozisyon yok." }),
+    v.positions?.length ? null : el("div", { class: "home-line" }, [
+      el("p", { class: "home-empty", text: "Açık pozisyon yok." }),
+      cta("Grafikte işlem aç", openDemo),
+    ]),
   ]);
 }
 
 function propBody(v) {
   const st = v?.standing;
-  if (!st) return el("p", { class: "home-empty", text: v?.error || "Prop hesabı tanımlı değil. Üst çubuktaki Prop düğmesinden bakiyeni gir." });
+  if (!st) return el("div", {}, [
+    el("p", { class: "home-empty", text: v?.error || "Prop hesabının günlük ve toplam zarar limitine ne kadar kaldığını burada ve üst çubukta izle." }),
+    cta("Prop hesabı ekle", () => $("#guard-pill")?.click()),
+  ]);
   const room = (floor) => (floor == null ? null : st.balance - floor);
   const daily = room(st.dailyFloor), max = room(st.maxFloor);
   return el("div", { class: "home-figs" }, [
@@ -156,7 +206,14 @@ function paintWatch() {
     painting = 0;
     const box = $("#home-watch");
     if (!box) return;
-    if (!state.watch.length) { box.replaceChildren(el("p", { class: "home-empty", text: "İzleme listen boş." })); return; }
+    if (!state.watch.length) {
+      box.replaceChildren(el("p", { class: "home-empty", text: "İzleme listen boş." }), cta("Sembol ekle", () => {
+        state.go("chart");
+        setPane("watch");
+        setTimeout(() => { if ($("#watch-add-form")?.hidden) $("#watch-add-btn")?.click(); $("#watch-add-input")?.focus(); }, 80);
+      }));
+      return;
+    }
     box.replaceChildren(...state.watch.slice(0, 10).map((sym) => {
       const q = quotes.get(sym);
       return el("div", { class: "home-row" }, [
