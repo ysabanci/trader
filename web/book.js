@@ -116,6 +116,13 @@ const isBT = () => state.tab === "backtest" || state.tab === "analysis";
 
 export const loadBook = guard(async () => {
   if (!state.wired) wire();
+  // The first visit shows the page's shape until the trades arrive; later
+  // visits keep the last page up while it refreshes.
+  if (!state.settings) {
+    $("#bk-body").replaceChildren(el("div", { class: "skel-list" }, [
+      el("div", { class: "skel head" }), ...Array.from({ length: 8 }, () => el("div", { class: "skel row" })),
+    ]));
+  }
   const [trades, settings, demo] = await Promise.all([
     api("/api/journal"),
     api("/api/book/settings"),
@@ -216,6 +223,15 @@ function render() {
   $("#bk-filter").hidden = isBT() || state.tab === "settings";
   state.rows = computeRows();
   const body = $("#bk-body");
+  // A new page (another tab, view, day or account) settles in; a refresh of
+  // the same page is drawn in place, with nothing moving.
+  const key = `${state.tab}|${state.view}|${state.day}|${state.filter}`;
+  if (key !== state.pageKey) {
+    state.pageKey = key;
+    body.classList.remove("bk-swap");
+    void body.offsetWidth; // restart the animation
+    body.classList.add("bk-swap");
+  }
   body.classList.toggle("bk-fill", state.tab === "journal" && state.view !== "list");
   if (state.tab === "journal" && state.view === "day" && state.day) renderDay(body);
   else if (state.tab === "journal" && state.view !== "list") renderCalendar(body);

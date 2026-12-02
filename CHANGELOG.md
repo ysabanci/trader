@@ -8,6 +8,13 @@ running build is identified by its commit (`/api/health` → `build`).
 
 ## Unreleased
 
+- The panel moves: buttons, tabs, rows, cards and pills change colour over
+  120 ms instead of snapping, a button gives under the press, menus,
+  popovers, dialogs and toasts fade in, and a page settles in when it
+  changes (not when its data refreshes). The dashboard and the Journal show
+  their shape on a first visit until the data arrives. All of it stays
+  still for people whose system asks for less motion.
+
 - The Journal's list and Backtest are tables to read, newest first, with
   the selected trade's card beside them where it is edited: nine columns
   for the journal, net R and MFE for the backtest, no sideways scrolling.

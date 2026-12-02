@@ -23,6 +23,12 @@ export function initHome({ go, openSymbol }) {
 
 export const loadHome = guard(async () => {
   const root = $("#home-root");
+  // The first visit shows the page's shape until its data arrives; later
+  // visits keep the last page up and replace it in place.
+  if (!root.children.length) {
+    root.replaceChildren(el("div", { class: "skel home-wide", style: "height:220px" }),
+      ...Array.from({ length: 6 }, () => el("div", { class: "skel", style: "height:150px" })));
+  }
   if (!state.wired) {
     state.wired = true;
     onLive("quote", () => { if (!$("#view-home").hidden) paintWatch(); });

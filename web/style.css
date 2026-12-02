@@ -2286,3 +2286,53 @@ text.bc-ref-t { font: 10px var(--sans); stroke: none; }
 .bk-cut tr.bk-best td { background: #08998122; font-weight: 600; }
 .bk-cut td.pos { color: var(--up); }
 .bk-cut td.neg { color: var(--down); }
+
+/* ── motion ────────────────────────────────────────────────────────────
+   Every state change used to snap: hover, select, open, a page arriving.
+   Short, quiet transitions (120–180 ms) on colour and edges, a small press
+   on buttons, overlays that fade in from a few pixels below, and a page
+   that settles in when it changes. Nothing moves for people who asked their
+   system for less motion. */
+:root {
+  --dur-1: 120ms;
+  --dur-2: 180ms;
+  --ease: cubic-bezier(.2, .8, .2, 1);
+}
+button, .tab, .bk-tab, .wtab, .watch-row, .bk-row, .home-card, .guard-pill, .dd-card, .dj-card, .bk-card,
+.cal-d, .cal-row, .chart-cell, .status-btn, .rail-btn, .linkish, a,
+input, select, textarea {
+  transition: background-color var(--dur-1) var(--ease), color var(--dur-1) var(--ease),
+    border-color var(--dur-1) var(--ease), box-shadow var(--dur-1) var(--ease), opacity var(--dur-1) var(--ease);
+}
+button:not(:disabled):active { transform: translateY(0.5px) scale(.985); }
+.bk-tab, .tab { transition-property: background-color, color, box-shadow; }
+
+@keyframes ui-pop { from { opacity: 0; transform: translateY(4px) scale(.985); } to { opacity: 1; transform: none; } }
+@keyframes ui-fade { from { opacity: 0; } to { opacity: 1; } }
+@keyframes ui-toast { from { opacity: 0; transform: translate(-50%, 8px); } to { opacity: 1; transform: translate(-50%, 0); } }
+@keyframes ui-settle { from { opacity: 0; transform: translateY(3px); } to { opacity: 1; transform: none; } }
+.popover:not([hidden]), .menu:not([hidden]), .account-menu:not([hidden]), .group-menu:not([hidden]) {
+  animation: ui-pop var(--dur-2) var(--ease); transform-origin: top;
+}
+.dlg[open] { animation: ui-pop var(--dur-2) var(--ease); }
+.dlg[open]::backdrop { animation: ui-fade var(--dur-2) var(--ease); }
+.toast:not([hidden]) { animation: ui-toast var(--dur-2) var(--ease); }
+/* A page settles in when it changes: a section shown, or the Journal's
+   page or day switched (bk-swap is set on those, not on a data refresh). */
+.view:not([hidden]), #bk-body.bk-swap { animation: ui-settle var(--dur-2) var(--ease); }
+
+/* Placeholders for a page's first load, until its data arrives. */
+@keyframes ui-shimmer { from { background-position: 100% 0; } to { background-position: -100% 0; } }
+.skel { border-radius: var(--r); background: linear-gradient(90deg, var(--surface-2) 25%, var(--surface-3) 50%, var(--surface-2) 75%);
+  background-size: 200% 100%; animation: ui-shimmer 1.2s linear infinite; }
+.skel-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(340px, 1fr)); gap: var(--space-4); padding: var(--space-4); }
+.skel-grid .wide { grid-column: 1 / -1; height: 220px; }
+.skel-grid .card { height: 150px; }
+.skel-list { display: flex; flex-direction: column; gap: var(--space-2); padding: var(--space-4); }
+.skel-list .row { height: var(--row-md); }
+.skel-list .head { height: 56px; margin-bottom: var(--space-3); }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition: none !important; }
+  button:not(:disabled):active { transform: none; }
+}
