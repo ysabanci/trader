@@ -188,7 +188,7 @@ func (s *Server) register(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if taken, err := s.store.UsernameTaken(req.Username); err != nil {
-		writeErr(w, http.StatusInternalServerError, errors.New("başvuru alınamadı"))
+		writeErr(w, http.StatusInternalServerError, say("başvuru alınamadı"))
 		return
 	} else if taken {
 		writeJSON(w, http.StatusConflict, fieldError{Error: "Bu kullanıcı adı alınmış", Field: "username"})
@@ -224,7 +224,7 @@ func (s *Server) register(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if err != nil {
-		writeErr(w, http.StatusInternalServerError, errors.New("başvuru alınamadı"))
+		writeErr(w, http.StatusInternalServerError, say("başvuru alınamadı"))
 		return
 	}
 	s.store.LogAuthEvent(store.AuthEvent{Time: now, Email: email, Kind: "signup_request", IP: ip, Agent: r.UserAgent()})
@@ -260,12 +260,12 @@ func (s *Server) activate(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, http.StatusConflict, errors.New("Bu bilgilerle zaten bir hesap var, giriş yapın"))
 		return
 	case err != nil:
-		writeErr(w, http.StatusInternalServerError, errors.New("hesap açılamadı"))
+		writeErr(w, http.StatusInternalServerError, say("hesap açılamadı"))
 		return
 	}
 	s.store.LogAuthEvent(store.AuthEvent{Time: now, UserID: u.ID, Email: u.Email, Kind: "account_activated", IP: ip, Agent: r.UserAgent()})
 	if err := s.startSession(w, r, u, now); err != nil {
-		writeErr(w, http.StatusInternalServerError, errors.New("hesap açıldı ama oturum başlatılamadı, giriş yapın"))
+		writeErr(w, http.StatusInternalServerError, say("hesap açıldı ama oturum başlatılamadı, giriş yapın"))
 		return
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"email": u.Email})
@@ -370,7 +370,7 @@ func (s *Server) resetPassword(w http.ResponseWriter, r *http.Request) {
 	// whoever made the owner reset their password is thrown out too.
 	ended, err := s.store.SetPassword(u.ID, pw, now)
 	if err != nil {
-		writeErr(w, http.StatusInternalServerError, errors.New("şifre değiştirilemedi"))
+		writeErr(w, http.StatusInternalServerError, say("şifre değiştirilemedi"))
 		return
 	}
 	s.sessions.byAccount.Reset("acct:u" + strconv.FormatInt(u.ID, 10))

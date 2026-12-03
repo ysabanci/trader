@@ -69,7 +69,7 @@ func (s *Server) updateProfile(w http.ResponseWriter, r *http.Request) {
 	username := store.NormalizeUsername(req.Username)
 	if username != a.user.Username {
 		if taken, err := s.store.UsernameTaken(username); err != nil {
-			writeErr(w, http.StatusInternalServerError, errors.New("profil kaydedilemedi"))
+			writeErr(w, http.StatusInternalServerError, say("profil kaydedilemedi"))
 			return
 		} else if taken {
 			writeJSON(w, http.StatusConflict, fieldError{Error: "Bu kullanıcı adı alınmış", Field: "username"})
@@ -81,7 +81,7 @@ func (s *Server) updateProfile(w http.ResponseWriter, r *http.Request) {
 			writeJSON(w, http.StatusConflict, fieldError{Error: "Bu kullanıcı adı alınmış", Field: "username"})
 			return
 		}
-		writeErr(w, http.StatusInternalServerError, errors.New("profil kaydedilemedi"))
+		writeErr(w, http.StatusInternalServerError, say("profil kaydedilemedi"))
 		return
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"username": username, "firstName": first, "lastName": last})
@@ -145,7 +145,7 @@ func (s *Server) changePassword(w http.ResponseWriter, r *http.Request) {
 	}
 	ended, err := s.store.SetPassword(a.user.ID, hash, now)
 	if err != nil {
-		writeErr(w, http.StatusInternalServerError, errors.New("şifre değiştirilemedi"))
+		writeErr(w, http.StatusInternalServerError, say("şifre değiştirilemedi"))
 		return
 	}
 	m.byAccount.Reset(key)
@@ -154,7 +154,7 @@ func (s *Server) changePassword(w http.ResponseWriter, r *http.Request) {
 	m.tell("🔑 Trader: şifre değiştirildi, diğer oturumlar kapatıldı\n%s\nIP: %s", a.user.Email, clientIP(r))
 	// SetPassword ended this session too; open a new one for this browser.
 	if err := s.startSession(w, r, a.user, now); err != nil {
-		writeErr(w, http.StatusInternalServerError, errors.New("şifre değişti, yeniden giriş yapın"))
+		writeErr(w, http.StatusInternalServerError, say("şifre değişti, yeniden giriş yapın"))
 		return
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"ended": max(ended-1, 0)})

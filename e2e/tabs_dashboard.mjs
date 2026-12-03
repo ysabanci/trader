@@ -59,6 +59,13 @@ try {
   await shot("v111_chart");
   const ver = await js(`fetch('/api/health').then((r) => r.json()).then((h) => h.version)`);
   check("T12 sürüm bildiriliyor", /^\d+\.\d+\.\d+$/.test(ver || ""), ver);
+  // Errors carry a code beside the sentence; no connection says so in words.
+  const errs = await js(`${b.MOD("core.js")}.then(async (C) => {
+    const grab = (p) => p.then(() => null, (e) => ({ name: e.name, code: e.code, status: e.status, msg: e.message }));
+    return { gone: await grab(C.api('/api/journal/999999999', { method: 'DELETE' })), net: await grab(C.api('http://127.0.0.1:1/x')) }; })`);
+  check("T12b hatalar kodlu: olmayan kayıt not_found, bağlantı yok network ve Türkçe",
+    errs.gone?.name === "ApiError" && errs.gone.code === "not_found" && errs.gone.status === 404 && !/^HTTP/.test(errs.gone.msg) && errs.net?.code === "network" && /Bağlantı kurulamadı/.test(errs.net.msg),
+    JSON.stringify(errs));
 
   // Every page has an address (a real path): back and forward move between
   // pages, a reload stays put, deep places open from their address, an old

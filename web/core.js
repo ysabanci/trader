@@ -84,20 +84,50 @@ async function checkSession() {
   } catch { /* offline: the stream's own retry handles it */ }
 }
 
+// ApiError is a failed call: the sentence to show, and the server's code
+// ("not_found", "rate_limited", … — internal/server/errcode.go) to act on.
+// A server-side trouble carries a short reference that is also in the log.
+export class ApiError extends Error {
+  constructor(message, { status = 0, code = "", ref = "" } = {}) {
+    super(message);
+    this.name = "ApiError";
+    this.status = status;
+    this.code = code;
+    this.ref = ref;
+  }
+}
+
+// Words for what the server could not say itself: no connection at all, or
+// a page from nginx instead of the app's JSON (the app restarting).
+const NO_NET = "Bağlantı kurulamadı; internet bağlantını kontrol et.";
+const NO_APP = "Sunucuya şu an ulaşılamıyor; biraz sonra tekrar dene.";
+
 export async function api(path, opts = {}) {
-  const res = await fetch(path, {
-    ...opts,
-    headers: opts.body ? { "Content-Type": "application/json", ...(opts.headers || {}) } : opts.headers,
-  });
+  let res;
+  try {
+    res = await fetch(path, {
+      ...opts,
+      headers: opts.body ? { "Content-Type": "application/json", ...(opts.headers || {}) } : opts.headers,
+    });
+  } catch (err) {
+    if (err?.name === "AbortError") throw err;
+    throw new ApiError(NO_NET, { code: "network" });
+  }
   if (res.status === 401) {
     toLogin();
-    throw new Error("oturum sona erdi");
+    throw new ApiError("oturum sona erdi", { status: 401, code: "unauthenticated" });
   }
   if (res.status === 204) return null;
   const text = await res.text();
   let data = null;
   try { data = text ? JSON.parse(text) : null; } catch { /* non-JSON error body */ }
-  if (!res.ok) throw new Error(data?.error || text || `HTTP ${res.status}`);
+  if (!res.ok) {
+    if (!data?.error) {
+      throw new ApiError(res.status >= 500 ? NO_APP : `İstek yapılamadı (HTTP ${res.status})`, { status: res.status, code: res.status >= 500 ? "unavailable" : "invalid" });
+    }
+    const ref = data.ref || "";
+    throw new ApiError(ref ? `${data.error} (kod ${ref})` : data.error, { status: res.status, code: data.code || "", ref });
+  }
   return data;
 }
 

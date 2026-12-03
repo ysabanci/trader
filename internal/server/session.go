@@ -233,7 +233,7 @@ func (s *Server) login(w http.ResponseWriter, r *http.Request) {
 	// allowance — twice the guesses.
 	u, lookupErr := s.store.UserByLogin(ident)
 	if lookupErr != nil && !errors.Is(lookupErr, store.ErrUserNotFound) {
-		writeErr(w, http.StatusInternalServerError, errors.New("giriş şu an yapılamıyor"))
+		writeErr(w, http.StatusInternalServerError, say("giriş şu an yapılamıyor"))
 		return
 	}
 	acctKey := "acct:" + ident
@@ -287,7 +287,7 @@ func (s *Server) login(w http.ResponseWriter, r *http.Request) {
 	m.byAccount.Reset(acctKey)
 	m.byIP.Reset(ipKey)
 	if err := s.startSession(w, r, u, now); err != nil {
-		writeErr(w, http.StatusInternalServerError, errors.New("oturum açılamadı"))
+		writeErr(w, http.StatusInternalServerError, say("oturum açılamadı"))
 		return
 	}
 	s.store.LogAuthEvent(store.AuthEvent{Time: now, UserID: u.ID, Email: u.Email, Kind: "login_ok", IP: ip, Agent: agent})
