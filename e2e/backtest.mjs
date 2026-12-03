@@ -67,6 +67,10 @@ try {
   check("K8 TP simülasyonu 7 hedef + gerçekleşen, en iyi işaretli", tpRows === 8 && !!best, `${tpRows} satır, en iyi ${best}`);
   const ch = await js(`[...document.querySelectorAll('.bk-card')][2].textContent`);
   check("K9 challenge: 1 deneme sürüyor", /Deneme sayısı1/.test(ch) && /Sürüyor1/.test(ch), ch.slice(0, 160));
+  const verdict = await js(`({ head: document.querySelector('#bt-verdict .bt-v-head')?.textContent, bar: document.querySelector('#bt-verdict .bt-progress span')?.textContent,
+    facts: [...document.querySelectorAll('#bt-facts .bk-kpi > span')].map((x) => x.textContent), folded: document.getElementById('bk-fold-analysis')?.open === false })`);
+  check("K9b BT Analiz önce hüküm: kanıtlanmadı, 2/30; üç bilgi; tablolar katlı", verdict.head === "Henüz kanıtlanmadı" && verdict.bar === "2/30 işlem" &&
+    verdict.facts.join("|") === "En iyi hedef|Challenge|Maliyetin payı" && verdict.folded, JSON.stringify(verdict));
   await shot("backtest_analysis");
 
   for (const t of (await api("/api/journal")).body || []) if (t.book === "backtest") await api(`/api/journal/${t.id}`, { method: "DELETE" });

@@ -78,11 +78,18 @@ try {
   await shot("journal_day");
 
   // A card saves as the sheet does, and the day's strip follows.
+  // A saved trade reads first; Düzenle makes it the form.
+  const readFirst = await js(`(() => { const c = document.querySelectorAll('#bk-body .dj-card')[1]; return { read: c.classList.contains('dj-read'), inputs: c.querySelectorAll('input, select').length, edit: c.querySelector('.dj-edit')?.textContent }; })()`);
+  check("C8b gün kartı okuma modunda açılır, Düzenle düğmesi var", readFirst.read && readFirst.inputs === 0 && readFirst.edit === "Düzenle", JSON.stringify(readFirst));
+  await js(`document.querySelectorAll('#bk-body .dj-card')[1].querySelector('.dj-edit').click()`); await sleep(300);
   await js(`(() => { const i = document.querySelectorAll('#bk-body .dj-card')[1].querySelector('.dj-f[data-k="pnl"] input'); i.value = '-5'; i.dispatchEvent(new Event('change', { bubbles: true })); })()`);
   await sleep(900);
   dk = await kpis();
   const saved = (await ours()).find((t) => t.rulesOk === "Hayır");
   check("C9 kartta K/Z değişti: kaydedildi, gün +15.00 $", saved?.pnl === -5 && dk[0] === "Günün K/Z=+15.00 $", `${saved?.pnl} · ${dk[0]}`);
+  await js(`document.querySelectorAll('#bk-body .dj-card')[1].querySelector('.dj-edit').click()`); await sleep(300);
+  const back = await js(`(() => { const c = document.querySelectorAll('#bk-body .dj-card')[1]; return { read: c.classList.contains('dj-read'), alarm: !!c.querySelector('.dj-f[data-k="rulesOk"].bk-alarm') }; })()`);
+  check("C9b Bitti okuma moduna döndürür", back.read && back.alarm, JSON.stringify(back));
 
   // A new trade on this day.
   await js(`document.getElementById('bk-new').click()`); await sleep(500);

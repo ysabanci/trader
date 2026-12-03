@@ -8,6 +8,16 @@ running build is identified by its commit (`/api/health` → `build`).
 
 ## Unreleased
 
+- The Journal reads before it asks: İstatistik opens on five figures (net
+  K/Z, win rate, profit factor, expectancy, max drawdown), with anything
+  that needs attention flagged and the full tables under **Ayrıntılar**;
+  BT Analiz opens on a plain verdict for the latest rule set (proven or not,
+  with progress to 30 trades) and three facts, the four tables folded.
+- Ayarlar saves itself: figures when left, lists as chips to add and
+  remove, pair costs as a table; breakeven and the priceless cost sit under
+  **Gelişmiş**. No more one-option-per-line text boxes or a Kaydet button.
+- On the day page a saved trade reads first; **Düzenle** (or a double
+  click) makes it the form, **Bitti** or Esc turns it back.
 - Every page, and the places inside it, has a real address: /pano,
   /grafik/BTCUSDT/15m, /journal/istatistik, /journal/2026-11-05,
   /journal/liste/42, /kayitli/12, /kilavuz/demo-hesap. Back and forward
