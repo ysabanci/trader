@@ -26,11 +26,34 @@ type Binance struct {
 	mu      sync.Mutex
 	streams []string
 	wake    chan struct{}
+	// quiet are streams kept for what they tell the collector — the day's
+	// candle, read for the day's open — whose bars no chart asked for and so
+	// are not broadcast.
+	quiet map[string]bool
+	// days holds each symbol's UTC day so far, from its 1d candle stream.
+	days map[string]dayBar
+}
+
+// dayBar is a symbol's day so far: TradingView's crypto day, 00:00 UTC.
+type dayBar struct {
+	start                         int64 // ms
+	open, high, low, volume, qvol float64
 }
 
 // NewBinance returns a collector publishing into hub.
 func NewBinance(hub *Hub) *Binance {
-	return &Binance{hub: hub, wake: make(chan struct{}, 1)}
+	return &Binance{hub: hub, wake: make(chan struct{}, 1), quiet: map[string]bool{}, days: map[string]dayBar{}}
+}
+
+// SetQuiet names the streams whose bars are not broadcast (see quiet).
+func (b *Binance) SetQuiet(streams []string) {
+	q := make(map[string]bool, len(streams))
+	for _, s := range streams {
+		q[strings.ToLower(s)] = true
+	}
+	b.mu.Lock()
+	b.quiet = q
+	b.mu.Unlock()
 }
 
 // Name identifies the collector in status messages.
@@ -203,7 +226,7 @@ func (b *Binance) handleTicker(data []byte) {
 	if err := json.Unmarshal(data, &t); err != nil {
 		return
 	}
-	b.hub.PublishQuote(Quote{
+	q := Quote{
 		Symbol:      "binance:" + strings.ToUpper(t.Symbol),
 		Price:       f(t.Last),
 		Open:        f(t.Open),
@@ -217,7 +240,24 @@ func (b *Binance) handleTicker(data []byte) {
 		Bid:         f(t.Bid),
 		Ask:         f(t.Ask),
 		Time:        time.UnixMilli(t.EventTime).UTC(),
-	})
+	}
+	// The ticker's figures are a rolling 24 hours. The chart's day — its daily
+	// candle, its daily open line, TradingView's change — starts at 00:00 UTC,
+	// and the forex rows beside it measure from the previous close: so once
+	// today's candle is known, the day's own open, range and volume are what
+	// the quote carries, and the change is measured from that open.
+	b.mu.Lock()
+	day, ok := b.days[strings.ToUpper(t.Symbol)]
+	b.mu.Unlock()
+	today := q.Time.Truncate(24 * time.Hour).UnixMilli()
+	if ok && day.start == today && day.open > 0 && q.Price > 0 {
+		q.Open, q.PrevClose = day.open, day.open
+		q.High, q.Low = max(day.high, q.Price), min(day.low, q.Price)
+		q.Volume, q.QuoteVolume = day.volume, day.qvol
+		q.Change = q.Price - day.open
+		q.ChangePct = q.Change / day.open * 100
+	}
+	b.hub.PublishQuote(q)
 }
 
 // bnKline mirrors Binance's kline payload. As with bnTicker every key is
@@ -254,6 +294,16 @@ func (b *Binance) handleKline(data []byte) {
 	var k bnKline
 	if err := json.Unmarshal(data, &k); err != nil {
 		return
+	}
+	if k.K.Interval == "1d" {
+		sym := strings.ToUpper(k.Symbol)
+		b.mu.Lock()
+		b.days[sym] = dayBar{start: k.K.Start, open: f(k.K.Open), high: f(k.K.High), low: f(k.K.Low), volume: f(k.K.Volume), qvol: f(k.K.QuoteVolume)}
+		quiet := b.quiet[strings.ToLower(k.Symbol)+"@kline_1d"]
+		b.mu.Unlock()
+		if quiet {
+			return
+		}
 	}
 	b.hub.PublishBar(Bar{
 		Symbol:   "binance:" + strings.ToUpper(k.Symbol),

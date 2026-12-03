@@ -9,8 +9,11 @@ import (
 
 func klines(m *Manager) []string {
 	var out []string
+	m.binance.mu.Lock()
+	quiet := m.binance.quiet
+	m.binance.mu.Unlock()
 	for _, s := range m.binance.current() {
-		if strings.Contains(s, "@kline_") {
+		if strings.Contains(s, "@kline_") && !quiet[s] { // a chart's, not a day open's
 			out = append(out, s)
 		}
 	}

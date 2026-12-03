@@ -211,6 +211,7 @@ func (m *Manager) apply() {
 
 	var streams []string
 	var polled []string
+	day := map[string]bool{} // each symbol's daily candle, for the day's open
 	for _, ref := range all {
 		provider, sym, ok := strings.Cut(ref, ":")
 		if !ok {
@@ -218,6 +219,7 @@ func (m *Manager) apply() {
 		}
 		if provider == "binance" {
 			streams = append(streams, strings.ToLower(sym)+"@ticker")
+			day[strings.ToLower(sym)+"@kline_1d"] = true
 		} else {
 			polled = append(polled, ref)
 		}
@@ -229,8 +231,15 @@ func (m *Manager) apply() {
 		if iv := binanceInterval(c.interval); iv != "" {
 			sym := strings.ToLower(strings.TrimPrefix(c.symbol, "binance:"))
 			streams = append(streams, sym+"@kline_"+iv)
+			delete(day, sym+"@kline_"+iv) // a daily chart wants its bars
 		}
 	}
+	var quiet []string
+	for s := range day {
+		streams = append(streams, s)
+		quiet = append(quiet, s)
+	}
+	m.binance.SetQuiet(quiet)
 	m.binance.SetStreams(streams)
 	m.poller.SetCharts(polledCharts(charts))
 	// Not dedupeSorted: that lowercases, which is right for Binance stream names
