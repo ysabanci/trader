@@ -8,6 +8,10 @@ running build is identified by its commit (`/api/health` → `build`).
 
 ## Unreleased
 
+- A deploy costs a returning browser only what changed: every file is
+  addressed by its own version instead of one version for the whole panel,
+  so an update to one module no longer downloads all 33 again. Modules find
+  each other through an import map the page carries.
 - Lighter: a cold load is 410 KB instead of 490 (the second typeface file
   carries only the Turkish letters it was loaded for: 3 KB instead of 85),
   the assets are compressed once when the service starts rather than on

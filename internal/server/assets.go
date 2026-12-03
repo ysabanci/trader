@@ -4,8 +4,9 @@ import (
 	"bytes"
 	"compress/gzip"
 	"crypto/sha256"
+	"encoding/base64"
 	"encoding/hex"
-	"io"
+	"encoding/json"
 	"io/fs"
 	"log"
 	"mime"
@@ -26,63 +27,140 @@ import (
 //
 // That request is not always honoured. Cloudflare, in front of the panel,
 // replaces a short Cache-Control with its own browser TTL — four hours — so a
-// browser kept a script from before a deploy and ran it against the new page:
-// the new "?" button was there and did nothing. So the pages no longer link
-// /app.js but /v/<version>/app.js, where the version is a digest of every
-// asset. A deploy that changes anything changes every address, no cache
-// anywhere has the new one, and the modules a page imports — all relative —
-// come from the same version as the page.
+// browser kept a script from before a deploy and ran it against the new page.
+// So the pages link every file as /v/<version>/<name>, the version a digest of
+// that file alone: the address changes exactly when the file does, and it can
+// be kept for good. A deploy that changes one module costs a returning browser
+// that module, not the whole panel (it used to be one version for every file,
+// so any change sent all of them again).
+//
+// Modules import each other by name — import … from "./core.js" — and a
+// relative name resolves against the importing file's address, which now has
+// its own version in it. So the served modules name their siblings "@/core.js"
+// instead, and each page carries an import map from those names to the
+// versioned addresses.
 type assetHandler struct {
-	fsys    fs.FS
-	etags   map[string]string
-	version string            // digest of every asset; part of every address a page links
-	pages   map[string][]byte // the HTML files, their asset links pointed at the version
-	gz      map[string][]byte // each file gzipped once, at the best level, when that saves anything
+	files map[string][]byte // every file as served: modules renamed, links versioned
+	etags map[string]string // a digest of each, quoted
+	ver   map[string]string // the version in a file's address: its digest, short
+	gz    map[string][]byte // each file gzipped once, at the best level, when that saves anything
+	csp   map[string]string // a page's policy, allowing its own import map
 }
 
 // assetLink is an absolute script or stylesheet link in a page.
 var assetLink = regexp.MustCompile(`(src|href)="/([A-Za-z0-9_./-]+\.(?:js|css))"`)
 
+// siblingSpecifier is how a module names a sibling — in a static import or
+// export, a side-effect import or an import() — which is rewritten to the
+// import map's "@/" name.
+var siblingSpecifier = regexp.MustCompile(`(\bfrom\s*|\bimport\s*\(\s*|\bimport\s+)(["'])\./([A-Za-z0-9_-]+\.js)(["'])`)
+
+// cssURL is a relative url() in the stylesheet (the typefaces).
+var cssURL = regexp.MustCompile(`url\(([A-Za-z0-9_./-]+\.(?:woff2|woff|png|svg))\)`)
+
 func newAssetHandler(fsys fs.FS) *assetHandler {
-	h := &assetHandler{fsys: fsys, etags: map[string]string{}, pages: map[string][]byte{}, gz: map[string][]byte{}}
+	h := &assetHandler{files: map[string][]byte{}, etags: map[string]string{}, ver: map[string]string{},
+		gz: map[string][]byte{}, csp: map[string]string{}}
 	fs.WalkDir(fsys, ".", func(p string, d fs.DirEntry, err error) error {
 		if err != nil || d.IsDir() {
 			return nil
 		}
-		b, err := fs.ReadFile(fsys, p)
-		if err != nil {
-			return nil
+		if b, err := fs.ReadFile(fsys, p); err == nil {
+			h.files[p] = b
 		}
-		h.etags[p] = digest(b)
 		return nil
 	})
-
-	names := make([]string, 0, len(h.etags))
-	for n := range h.etags {
+	names := make([]string, 0, len(h.files))
+	for n := range h.files {
 		names = append(names, n)
 	}
 	sort.Strings(names)
-	all := sha256.New()
-	for _, n := range names {
-		io.WriteString(all, n+" "+h.etags[n]+"\n")
-	}
-	h.version = hex.EncodeToString(all.Sum(nil))[:12]
 
+	// In dependency order: modules and binaries stand alone, the stylesheet
+	// names the typefaces' versions, the pages name everyone's.
 	for _, n := range names {
-		if !strings.HasSuffix(n, ".html") {
-			continue
+		if strings.HasSuffix(n, ".js") && !strings.Contains(n, "/") {
+			h.files[n] = siblingSpecifier.ReplaceAll(h.files[n], []byte(`$1$2@/$3$4`))
 		}
-		b, err := fs.ReadFile(fsys, n)
-		if err != nil {
-			continue
+		if !strings.HasSuffix(n, ".css") && !strings.HasSuffix(n, ".html") {
+			h.seal(n)
 		}
-		page := assetLink.ReplaceAll(b, []byte(`$1="/v/`+h.version+`/$2"`))
-		page = h.preload(page)
-		h.pages[n] = page
-		h.etags[n] = digest(page)
+	}
+	for _, n := range names {
+		if strings.HasSuffix(n, ".css") {
+			dir := path.Dir(n)
+			h.files[n] = cssURL.ReplaceAllFunc(h.files[n], func(m []byte) []byte {
+				ref := path.Join(dir, string(cssURL.FindSubmatch(m)[1]))
+				if v, ok := h.ver[ref]; ok {
+					return []byte("url(/v/" + v + "/" + ref + ")")
+				}
+				return m
+			})
+			h.seal(n)
+		}
+	}
+	for _, n := range names {
+		if strings.HasSuffix(n, ".html") {
+			h.page(n)
+			h.seal(n)
+		}
 	}
 	h.compressAll(names)
 	return h
+}
+
+// seal records a file's digest and the version its address carries.
+func (h *assetHandler) seal(name string) {
+	h.etags[name] = digest(h.files[name])
+	h.ver[name] = strings.Trim(h.etags[name], `"`)
+}
+
+// page points a page's links at their versions and, when its module entry
+// imports anything, gives it the import map and lists every module the entry
+// needs, however deep (modulepreload). A browser only learns of a module's
+// imports once it has the module: the panel's chain is eight deep, eight
+// round trips on a cold load — most of a second on a phone. Told every file at
+// once, it asks for them side by side.
+func (h *assetHandler) page(name string) {
+	b := assetLink.ReplaceAllFunc(h.files[name], func(m []byte) []byte {
+		sm := assetLink.FindSubmatch(m)
+		ref := string(sm[2])
+		if v, ok := h.ver[ref]; ok {
+			return []byte(string(sm[1]) + `="/v/` + v + `/` + ref + `"`)
+		}
+		return m
+	})
+	h.files[name] = b
+	m := pageModule.FindSubmatch(b)
+	if m == nil {
+		return
+	}
+	entry := string(m[1]) + string(m[2])
+	graph := h.moduleGraph(entry)
+	if len(graph) == 0 {
+		return
+	}
+	imports := map[string]string{}
+	for n := range h.files {
+		if strings.HasSuffix(n, ".js") && !strings.Contains(n, "/") {
+			imports["@/"+n] = "/v/" + h.ver[n] + "/" + n
+		}
+	}
+	js, _ := json.Marshal(map[string]any{"imports": imports})
+	var head bytes.Buffer
+	// The map must come before anything that loads a module.
+	head.WriteString(`<script type="importmap">` + string(js) + "</script>\n")
+	for _, mod := range graph {
+		head.WriteString(`<link rel="modulepreload" href="/v/` + h.ver[mod] + `/` + mod + `">` + "\n")
+	}
+	if i := bytes.Index(b, []byte("</head>")); i >= 0 {
+		b = append(b[:i:i], append(head.Bytes(), b[i:]...)...)
+	}
+	h.files[name] = b
+	// An inline script, which the policy only allows by its digest.
+	sum := sha256.Sum256(js)
+	h.csp[name] = strings.Replace(contentSecurityPolicy, "script-src 'self'",
+		"script-src 'self' 'sha256-"+base64.StdEncoding.EncodeToString(sum[:])+"'", 1)
 }
 
 // compressAll gzips every file that gains from it, once. The assets never
@@ -91,13 +169,7 @@ func newAssetHandler(fsys fs.FS) *assetHandler {
 // and over, and at a lighter level than this.
 func (h *assetHandler) compressAll(names []string) {
 	for _, n := range names {
-		b, ok := h.pages[n]
-		if !ok {
-			var err error
-			if b, err = fs.ReadFile(h.fsys, n); err != nil {
-				continue
-			}
-		}
+		b := h.files[n]
 		if len(b) < gzipMinSize || !shouldCompress(mime.TypeByExtension(path.Ext(n))) {
 			continue
 		}
@@ -163,16 +235,24 @@ func (h *assetHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	// file — an old bookmark, a page refreshed after something changed its
 	// address — opens the app rather than a bare "404 page not found".
 	// A path that is not a clean name (one climbing out with "..") stays a 404.
-	if _, ok := h.pages[name]; !ok && fs.ValidPath(name) && !strings.Contains(r.URL.Path, "..") &&
-		!strings.HasPrefix(r.URL.Path, "/v/") && !strings.Contains(path.Base(name), ".") {
-		if _, err := fs.Stat(h.fsys, name); err != nil {
-			log.Printf("assets: bilinmeyen yol %s, uygulama açıldı", r.URL.Path)
-			name = "index.html"
-		}
+	if _, ok := h.files[name]; !ok && fs.ValidPath(name) && !strings.Contains(r.URL.Path, "..") &&
+		!strings.HasPrefix(r.URL.Path, "/v/") && !strings.Contains(path.Base(name), ".") && !h.isDir(name) {
+		log.Printf("assets: bilinmeyen yol %s, uygulama açıldı", r.URL.Path)
+		name = "index.html"
 	}
 
-	var content io.ReadSeeker
-	gzipped := false
+	b, ok := h.files[name]
+	if !ok || strings.Contains(r.URL.Path, "..") {
+		// A missing file is worth knowing about: the access log only covers
+		// the API.
+		log.Printf("assets: %s bulunamadı", r.URL.Path)
+		http.NotFound(w, r)
+		return
+	}
+	if p, ok := h.csp[name]; ok {
+		w.Header().Set("Content-Security-Policy", p)
+	}
+	content, gzipped := bytes.NewReader(b), false
 	if z, ok := h.gz[name]; ok && strings.Contains(r.Header.Get("Accept-Encoding"), "gzip") {
 		content, gzipped = bytes.NewReader(z), true
 		w.Header().Set("Content-Encoding", "gzip")
@@ -180,29 +260,6 @@ func (h *assetHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		if ct := mime.TypeByExtension(path.Ext(name)); ct != "" {
 			w.Header().Set("Content-Type", ct)
 		}
-	} else if page, ok := h.pages[name]; ok {
-		content = bytes.NewReader(page)
-	} else {
-		f, err := h.fsys.Open(name)
-		if err != nil {
-			// A missing file is worth knowing about: the access log only
-			// covers the API.
-			log.Printf("assets: %s bulunamadı", r.URL.Path)
-			http.NotFound(w, r)
-			return
-		}
-		defer f.Close()
-		info, err := f.Stat()
-		if err != nil || info.IsDir() {
-			http.NotFound(w, r)
-			return
-		}
-		rs, ok := f.(io.ReadSeeker)
-		if !ok {
-			http.Error(w, "varlık okunamadı", http.StatusInternalServerError)
-			return
-		}
-		content = rs
 	}
 
 	if tag := h.etags[name]; tag != "" {
@@ -218,14 +275,14 @@ func (h *assetHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	switch {
-	case version != "" && version == h.version:
+	case version != "" && version == h.ver[name] && !strings.HasSuffix(name, ".html"):
 		// The address changes whenever the content does, so this one can be
 		// kept for good. Private: shared caches — Cloudflare's — keep none of
 		// it, as most of these files are only for a signed-in browser.
 		w.Header().Set("Cache-Control", "private, max-age=31536000, immutable")
 	case w.Header().Get("Cache-Control") == "":
 		// Pages, unversioned addresses, and a page from before a deploy asking
-		// for its old version (it gets today's file, and must not keep it).
+		// for an old version (it gets today's file, and must not keep it).
 		w.Header().Set("Cache-Control", "no-cache")
 	}
 	// A zero modtime tells ServeContent to skip Last-Modified entirely, which is
@@ -233,34 +290,25 @@ func (h *assetHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	http.ServeContent(w, r, name, time.Time{}, content)
 }
 
-// moduleImport is a static import or re-export of a sibling module:
-// import … from "./x.js", export … from "./x.js", import "./x.js".
-// A dynamic import("./x.js") is left out on purpose: it loads when it is used.
-var moduleImport = regexp.MustCompile(`(?m)^\s*(?:import|export)\s+(?:[^"';]*?\s+from\s+)?["']\./([A-Za-z0-9_-]+\.js)["']`)
+// isDir reports whether name is a folder of the panel (lib): an address that
+// is a folder stays a 404 rather than opening the app.
+func (h *assetHandler) isDir(name string) bool {
+	for n := range h.files {
+		if strings.HasPrefix(n, name+"/") {
+			return true
+		}
+	}
+	return false
+}
+
+// moduleImport is a static import or re-export of a sibling module, as the
+// served files name it: import … from "@/x.js", export … from "@/x.js",
+// import "@/x.js" (or "./x.js", before the rename). A dynamic import() is
+// left out on purpose: it loads when it is used.
+var moduleImport = regexp.MustCompile(`(?m)^\s*(?:import|export)\s+(?:[^"';]*?\s+from\s+)?["'](?:\./|@/)([A-Za-z0-9_-]+\.js)["']`)
 
 // pageModule is a page's module entry point: <script type="module" src="…">.
 var pageModule = regexp.MustCompile(`<script[^>]*\ssrc="/v/[0-9a-f]+/([A-Za-z0-9_-]+\.js)"[^>]*type="module"|<script[^>]*type="module"[^>]*\ssrc="/v/[0-9a-f]+/([A-Za-z0-9_-]+\.js)"`)
-
-// preload lists, in a page's head, every module its entry point imports,
-// however deep. A browser only learns of a module's imports once it has the
-// module: the panel's chain is eight deep, eight round trips on a cold load
-// — most of a second on a phone. Told every file at once, it asks for them
-// side by side.
-func (h *assetHandler) preload(page []byte) []byte {
-	m := pageModule.FindSubmatch(page)
-	if m == nil {
-		return page
-	}
-	entry := string(m[1]) + string(m[2])
-	var links bytes.Buffer
-	for _, mod := range h.moduleGraph(entry) {
-		links.WriteString(`<link rel="modulepreload" href="/v/` + h.version + `/` + mod + `">` + "\n")
-	}
-	if links.Len() == 0 {
-		return page
-	}
-	return bytes.Replace(page, []byte("</head>"), append(links.Bytes(), []byte("</head>")...), 1)
-}
 
 // moduleGraph is every module entry statically imports, entry excluded, in
 // a stable order.
@@ -271,11 +319,7 @@ func (h *assetHandler) moduleGraph(entry string) []string {
 	for len(queue) > 0 {
 		cur := queue[0]
 		queue = queue[1:]
-		b, err := fs.ReadFile(h.fsys, cur)
-		if err != nil {
-			continue
-		}
-		for _, m := range moduleImport.FindAllSubmatch(b, -1) {
+		for _, m := range moduleImport.FindAllSubmatch(h.files[cur], -1) {
 			name := string(m[1])
 			if !seen[name] {
 				seen[name] = true

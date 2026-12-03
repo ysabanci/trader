@@ -61,7 +61,7 @@ const key = async (k) => {
 
 const results = [];
 const check = (name, ok, detail = "") => { results.push(`${ok ? "✓" : "✗"} ${name}${detail ? " — " + detail : ""}`); console.error(`· ${ok ? "ok" : "FAIL"} ${name}`); };
-const S = (body) => js(`import(document.querySelector('script[src$="app.js"]').src.replace('app.js', '') + 'chart.js').then(async (M) => { const S = M.chartState(); const ts = S.chart.timeScale(); ${body} })`);
+const S = (body) => js(`import('@/chart.js').then(async (M) => { const S = M.chartState(); const ts = S.chart.timeScale(); ${body} })`);
 const info = () => S(`const r = ts.getVisibleLogicalRange(); const n = S.candles.length;
   const mid = Math.max(0, Math.min(n - 1, Math.round((r.from + r.to) / 2)));
   return { n, first: S.candles[0]?.time, last: S.candles[n - 1]?.time, from: r.from, to: r.to, mid: S.candles[mid]?.time,
@@ -71,7 +71,7 @@ const waitFor = async (cond, ms = 15000) => {
   while (Date.now() - t0 < ms) { if (await S(`return !!(${cond});`)) return true; await sleep(300); }
   return false;
 };
-const load = async (sym, iv) => { await js(`import(document.querySelector('script[src$="app.js"]').src.replace('app.js', '') + 'chart.js').then((m) => m.loadSymbol('${sym}', '${iv}'))`); await sleep(800); };
+const load = async (sym, iv) => { await js(`import('@/chart.js').then((m) => m.loadSymbol('${sym}', '${iv}'))`); await sleep(800); };
 const fmt = (t) => new Date(t * 1000).toISOString().slice(0, 16).replace("T", " ");
 const toastText = () => js(`document.getElementById('toast')?.hidden ? '' : document.getElementById('toast')?.textContent || ''`);
 
@@ -170,7 +170,7 @@ await waitFor(`S.cells[0].symbol === 'binance:SOLUSDT' && S.cells[1].symbol === 
 const c7 = await cells();
 check("M11 ayrılan grafik kendi sembolünde kaldı, bağlılar ana grafiği izledi",
   c7.cells[2].sym === "binance:ETHUSDT" && !c7.cells[2].linked && c7.cells[0].sym === "binance:SOLUSDT" && c7.cells[1].sym === "binance:SOLUSDT", JSON.stringify(c7.cells.map((c) => c.sym)));
-const ethRows = await js(`import(document.querySelector('script[src$="app.js"]').src.replace('app.js', '') + 'core.js').then((C) => C.api('/api/drawings?symbol=binance:ETHUSDT&space=')).then((r) => r.length)`);
+const ethRows = await js(`import('@/core.js').then((C) => C.api('/api/drawings?symbol=binance:ETHUSDT&space=')).then((r) => r.length)`);
 const ethIds = await S(`return S.cells[2].layer.items.every((i) => !S.layer.items.includes(i));`);
 check("M12 farklı sembolde kendi çizimleri, ana grafiğinkiler değil", c7.cells[2].items === ethRows && ethIds, `${c7.cells[2].items} öğe, sunucuda ETH ${ethRows}`);
 

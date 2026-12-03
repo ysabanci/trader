@@ -28,15 +28,15 @@ func getAsset(h http.Handler, path string, etag string) *httptest.ResponseRecord
 	return w
 }
 
-// TestPagesLinkVersionedAssets: a page links its scripts and stylesheets under
-// /v/<version>/, so a cache holding the files of an earlier deploy can never
-// answer for this one. Ordinary links are left alone.
+// TestPagesLinkVersionedAssets: a page links each script and stylesheet under
+// /v/<its own version>/, so a cache holding the files of an earlier deploy
+// can never answer for this one. Ordinary links are left alone.
 func TestPagesLinkVersionedAssets(t *testing.T) {
 	h := newAssetHandler(assetFS("// v1"))
 	w := getAsset(h, "/", "")
 	body := w.Body.String()
-	pre := "/v/" + h.version + "/"
-	for _, want := range []string{`href="` + pre + `style.css"`, `src="` + pre + `lib/chart.js"`, `src="` + pre + `app.js"`, `href="/login"`} {
+	v := func(n string) string { return "/v/" + h.ver[n] + "/" + n }
+	for _, want := range []string{`href="` + v("style.css") + `"`, `src="` + v("lib/chart.js") + `"`, `src="` + v("app.js") + `"`, `href="/login"`} {
 		if !strings.Contains(body, want) {
 			t.Fatalf("sayfada %s yok: %s", want, body)
 		}
@@ -55,7 +55,7 @@ func TestPagesLinkVersionedAssets(t *testing.T) {
 // with no-cache, so a page from before a deploy still works and keeps nothing.
 func TestVersionedAssetIsKeptForGood(t *testing.T) {
 	h := newAssetHandler(assetFS("// v1"))
-	w := getAsset(h, "/v/"+h.version+"/app.js", "")
+	w := getAsset(h, "/v/"+h.ver["app.js"]+"/app.js", "")
 	if w.Code != http.StatusOK || w.Body.String() != "// v1" {
 		t.Fatalf("sürümlü dosya: %d %q", w.Code, w.Body.String())
 	}
@@ -69,23 +69,27 @@ func TestVersionedAssetIsKeptForGood(t *testing.T) {
 		t.Fatalf("sürümsüz adres %q ile sunuldu", cc)
 	}
 	tag := w.Header().Get("ETag")
-	if c := getAsset(h, "/v/"+h.version+"/app.js", tag).Code; c != http.StatusNotModified {
+	if c := getAsset(h, "/v/"+h.ver["app.js"]+"/app.js", tag).Code; c != http.StatusNotModified {
 		t.Fatalf("ETag eşleşince %d, 304 olmalı", c)
 	}
-	if c := getAsset(h, "/v/"+h.version+"/../../../etc/passwd", "").Code; c != http.StatusNotFound {
+	if c := getAsset(h, "/v/"+h.ver["app.js"]+"/../../../etc/passwd", "").Code; c != http.StatusNotFound {
 		t.Fatalf("dışarı kaçan yol %d döndü", c)
 	}
 }
 
-// TestVersionFollowsContent: changing any file changes the version — that is
-// the whole guarantee — and an unchanged build keeps it.
+// TestVersionFollowsContent: changing a file changes its version — that is
+// the whole guarantee — and an unchanged file keeps its own, so a deploy
+// costs a browser only what changed.
 func TestVersionFollowsContent(t *testing.T) {
 	a, b, c := newAssetHandler(assetFS("// v1")), newAssetHandler(assetFS("// v1")), newAssetHandler(assetFS("// v2"))
-	if a.version != b.version {
+	if a.ver["app.js"] != b.ver["app.js"] {
 		t.Fatal("aynı içerik farklı sürüm verdi")
 	}
-	if a.version == c.version {
+	if a.ver["app.js"] == c.ver["app.js"] {
 		t.Fatal("değişen dosya sürümü değiştirmedi")
+	}
+	if a.ver["style.css"] != c.ver["style.css"] || a.ver["lib/chart.js"] != c.ver["lib/chart.js"] {
+		t.Fatal("değişmeyen dosyanın sürümü değişti")
 	}
 }
 
@@ -122,7 +126,7 @@ func TestUnknownPathOpensTheApp(t *testing.T) {
 			t.Fatalf("%s: %d %q", p, w.Code, w.Body.String())
 		}
 	}
-	for _, p := range []string{"/missing.js", "/v/" + h.version + "/missing", "/lib"} {
+	for _, p := range []string{"/missing.js", "/v/" + h.ver["app.js"] + "/missing", "/lib"} {
 		if w := getAsset(h, p, ""); w.Code != http.StatusNotFound {
 			t.Fatalf("%s: %d, 404 bekleniyordu", p, w.Code)
 		}

@@ -61,7 +61,7 @@ const key = async (k) => {
 
 const results = [];
 const check = (name, ok, detail = "") => { results.push(`${ok ? "✓" : "✗"} ${name}${detail ? " — " + detail : ""}`); console.error(`· ${ok ? "ok" : "FAIL"} ${name}`); };
-const S = (body) => js(`import(document.querySelector('script[src$="app.js"]').src.replace('app.js', '') + 'chart.js').then(async (M) => { const S = M.chartState(); const ts = S.chart.timeScale(); ${body} })`);
+const S = (body) => js(`import('@/chart.js').then(async (M) => { const S = M.chartState(); const ts = S.chart.timeScale(); ${body} })`);
 const info = () => S(`const r = ts.getVisibleLogicalRange(); const n = S.candles.length;
   const mid = Math.max(0, Math.min(n - 1, Math.round((r.from + r.to) / 2)));
   return { n, first: S.candles[0]?.time, last: S.candles[n - 1]?.time, from: r.from, to: r.to, mid: S.candles[mid]?.time,
@@ -71,7 +71,7 @@ const waitFor = async (cond, ms = 15000) => {
   while (Date.now() - t0 < ms) { if (await S(`return !!(${cond});`)) return true; await sleep(300); }
   return false;
 };
-const load = async (sym, iv) => { await js(`import(document.querySelector('script[src$="app.js"]').src.replace('app.js', '') + 'chart.js').then((m) => m.loadSymbol('${sym}', '${iv}'))`); await sleep(800); };
+const load = async (sym, iv) => { await js(`import('@/chart.js').then((m) => m.loadSymbol('${sym}', '${iv}'))`); await sleep(800); };
 const fmt = (t) => new Date(t * 1000).toISOString().slice(0, 16).replace("T", " ");
 const toastText = () => js(`document.getElementById('toast')?.hidden ? '' : document.getElementById('toast')?.textContent || ''`);
 
@@ -98,7 +98,7 @@ await js(`document.getElementById('guide-menu-btn').click()`); await sleep(800);
 const g = await js(`(() => ({ sections: document.querySelectorAll('.g-section').length, links: document.querySelectorAll('.guide-link').length,
   tools: document.querySelectorAll('.g-tool').length, inds: document.querySelectorAll('.g-ind').length,
   raw: /\\*\\*|\`/.test(document.querySelector('.guide-body').textContent), brokenIcons: [...document.querySelectorAll('.g-ui.icon svg')].filter((s) => !s.querySelector('path')).length }))()`);
-const railTools = await js(`import(document.querySelector('script[src$="app.js"]').src.replace('app.js', '') + 'tools.js').then((m) => Object.values(m.TOOLS).filter((d) => !d.generated).length)`);
+const railTools = await js(`import('@/tools.js').then((m) => Object.values(m.TOOLS).filter((d) => !d.generated).length)`);
 check("G2 ? düğmesi açtı; 26 bölüm, 26 içindekiler bağlantısı", g.sections === 26 && g.links === 26, JSON.stringify(g));
 check("G3 bütün çizim araçları ve göstergeler listede", g.tools === railTools && g.inds === 13, `${g.tools}/${railTools} araç, ${g.inds}/13 gösterge`);
 check("G4 sayfada ham ** ya da ` işareti kalmamış, ikonlar dolu", !g.raw && g.brokenIcons === 0, JSON.stringify(g));
