@@ -150,7 +150,7 @@ const moved = (how) => { if (how === "push") panelSheet(false); routeHook(how); 
 // On a phone the list's selected trade opens over the list, full screen, when
 // it is picked (not when the list picks its first row by itself); "← Liste"
 // or a move elsewhere puts it away.
-const onPhone = () => matchMedia("(max-width: 720px)").matches;
+const onPhone = () => matchMedia("(max-width: 720px), (pointer: coarse) and (max-height: 500px)").matches;
 function panelSheet(open) {
   $("#view-book")?.classList.toggle("bk-sheet-open", !!open && onPhone());
 }

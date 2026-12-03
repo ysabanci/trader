@@ -15,7 +15,7 @@ const listeners = new Map(); // pane → Set of fn(open)
 const watchers = new Set();   // fn(pane) on every change
 
 // A phone shows the panel as a sheet over the chart (style.css).
-export const isPhone = () => matchMedia("(max-width: 720px)").matches;
+export const isPhone = () => matchMedia("(max-width: 720px), (pointer: coarse) and (max-height: 500px)").matches;
 
 // onPaneChange calls fn with the open pane ("" for none) whenever it changes.
 export function onPaneChange(fn) { watchers.add(fn); }

@@ -349,9 +349,10 @@ export const SECTIONS = [
     title: "Alarmlar",
     lead: "Alarmlar sunucuda izlenir; sayfa kapalıyken de çalışır. Tetiklenince açık sayfaya bildirim düşer ve kısa bir ses çalar. İzin verdiysen tarayıcı bildirimi de gelir, Telegram bağlıysa yönetici hesabının alarmları Telegram'a da gönderilir: türüne göre sana, gruba ya da ikisine.",
     blocks: [
-      { h: "Alarm kurmanın üç yolu" },
+      { h: "Alarm kurmanın dört yolu" },
       {
         items: [
+          { ui: "+ Fiyat alarmı", t: "Fiyata alarm", d: "Alarmlar panelinin başında. Güncel fiyatla dolu bir form açar: fiyatı değiştir, **Yukarı keser / Aşağı keser / İkisi de**, tekrar ve süre seç, **Kur**. Telefonda alarm kurmanın yolu budur; form alttan açılır." },
           { ui: "Sağ tık", t: "Çizime alarm", d: "Çizime sağ tıkla → **Alarm kur…**. Yatay çizgi, yatay ışın, likidite, fiyat etiketi, trend, ışın, sonsuz çizgi, bilgi çizgisi, ok, dikdörtgen, FVG, order block ve breaker'da çalışır. Alarm çizime bağlanır: çizimi taşırsan alarm da taşınır, silersen alarm da silinir." },
           { ui: "Sağ tık", t: "Fiyata alarm", d: "Grafikte boş bir yere sağ tıkla → **Alarm kur · fiyat**: tıkladığın fiyata alarm." },
           { ui: "⌥A", t: "İmleçteki fiyat", d: "İmlecin altındaki fiyata alarm penceresi açar." },

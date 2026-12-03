@@ -127,10 +127,12 @@ check("T11 tema döngüsü koyu → açık → karma → koyu", seen.map((x) => 
 const mixed = seen[1];
 check("T12 karma: beyaz grafik, TV'nin siyah araç çubuğu", /#ffffff|rgb\(255, 255, 255\)/i.test(mixed.chart) && mixed.bar === "rgb(0, 0, 0)", JSON.stringify(mixed));
 
-// Phone width: the toolbar scrolls inside itself, the page does not.
+// Phone width: the page does not move sideways; the chart's head folds into
+// two rows that fit, and the timeframes scroll inside their own row.
 await send("Emulation.setDeviceMetricsOverride", { width: 390, height: 844, deviceScaleFactor: 2, mobile: true }); await sleep(900);
-const ph = await js(`(() => ({ sw: document.documentElement.scrollWidth, w: innerWidth, tb: getComputedStyle(document.querySelector('.chart-toolbar')).overflowX }))()`);
-check("T13 telefonda sayfa taşmıyor, araç çubuğu kendi içinde kayıyor", ph.tb === "auto", JSON.stringify(ph));
+const ph = await js(`(() => { const tb = document.querySelector('.chart-toolbar'), tf = document.getElementById('tf-group');
+  return { sw: document.documentElement.scrollWidth, w: innerWidth, tbOver: tb.scrollWidth - tb.clientWidth, tf: getComputedStyle(tf).overflowX }; })()`);
+check("T13 telefonda sayfa taşmıyor, başlık sığıyor, periyotlar kendi satırında kayıyor", ph.sw <= ph.w && ph.tbOver <= 1 && ph.tf === "auto", JSON.stringify(ph));
 await shot("tv-phone");
 await send("Emulation.clearDeviceMetricsOverride");
 

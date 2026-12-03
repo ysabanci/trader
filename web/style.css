@@ -1557,7 +1557,8 @@ td { font-family: var(--mono); font-variant-numeric: tabular-nums; }
    #mobile-nav), the chart fills what is between them, and the chart's panes
    open as a sheet over it. Every other page scrolls inside the shell. */
 .mobile-nav, .sp-close, .m-title, .sheet-scrim, .bk-panel-bar { display: none; }
-@media (max-width: 720px) {
+/* A phone held sideways (short and touched) gets the same shell. */
+@media (max-width: 720px), (pointer: coarse) and (max-height: 500px) {
   :root { --mnav-h: 58px; --topbar-h: calc(52px + env(safe-area-inset-top)); --r-m: 14px; }
   html, body { overscroll-behavior: none; }
   body { -webkit-tap-highlight-color: transparent; }
@@ -1611,8 +1612,10 @@ td { font-family: var(--mono); font-variant-numeric: tabular-nums; }
      large and the day's change as a pill, the tools as icons; under them
      the timeframes as chips that scroll. */
   .chart-toolbar { height: auto; flex-wrap: wrap; align-items: center; gap: 0 2px; padding: 8px 8px 6px; overflow: visible; border-bottom: 0; }
-  .chart-toolbar .tb-sep, #btn-alerts, #btn-replay { display: none; }
-  .sym-block { flex: 1 1 auto; min-width: 0; align-items: center; gap: 8px; padding: 0 4px; }
+  .chart-toolbar .tb-sep, #btn-alerts, #btn-replay, .chart-toolbar .spacer { display: none; }
+  .sym-block { order: 0; flex: 1 1 calc(100% - 46px); min-width: 0; align-items: center; gap: 8px; padding: 0 4px; }
+  #btn-more { order: 1; }
+  .chart-toolbar .tb-type, #btn-indicators, #btn-layers { order: 3; margin-top: 8px; }
   .sym { font-size: 17px; font-weight: 700; cursor: pointer; }
   .sym::after { content: ""; display: inline-block; width: 7px; height: 7px; margin: 0 2px 3px 6px; border: solid var(--text-muted); border-width: 0 1.5px 1.5px 0; transform: rotate(45deg); }
   .sym-price { font-size: 17px; font-weight: 600; }
@@ -1621,7 +1624,7 @@ td { font-family: var(--mono); font-variant-numeric: tabular-nums; }
   .sym-chg.neg { background: color-mix(in srgb, var(--down) 16%, transparent); }
   .sym-chg .chg-abs { display: none; }
   .chart-toolbar .tb, .tb-type { width: 38px; height: 38px; }
-  .tf-group { order: 10; flex: 1 1 100%; margin-top: 8px; gap: 6px; overflow-x: auto; scrollbar-width: none; padding: 0 4px; }
+  .tf-group { order: 2; flex: 1 1 0; min-width: 0; margin-top: 8px; gap: 6px; overflow-x: auto; scrollbar-width: none; padding: 0 4px; }
   .tf-group::-webkit-scrollbar { display: none; }
   .tf-group .tf { flex: none; height: 30px; padding: 0 12px; border-radius: 15px; background: var(--surface-2); font-size: 13px; }
   .tf-group .tf.on, .tf-group .tf[aria-pressed="true"] { background: var(--text); color: var(--surface-1); }
@@ -1636,7 +1639,7 @@ td { font-family: var(--mono); font-variant-numeric: tabular-nums; }
   .sheet-scrim:not([hidden]) { display: block; position: fixed; inset: 0 0 calc(var(--mnav-h) + env(safe-area-inset-bottom)); z-index: 34; background: rgba(0, 0, 0, .45); animation: scrim-in var(--dur-2, 180ms) ease; }
   .side-panel {
     position: fixed; left: 0; right: 0; bottom: calc(var(--mnav-h) + env(safe-area-inset-bottom)); z-index: 35;
-    width: auto; height: min(70dvh, 600px); border-radius: 18px 18px 0 0; border: 0;
+    width: auto; height: min(54dvh, 480px); border-radius: 18px 18px 0 0; border: 0;
     box-shadow: 0 -10px 40px rgba(0, 0, 0, .4); animation: sheet-up 240ms cubic-bezier(.2, .9, .3, 1);
     transition: transform 200ms cubic-bezier(.2, .9, .3, 1);
   }
@@ -1645,6 +1648,20 @@ td { font-family: var(--mono); font-variant-numeric: tabular-nums; }
     background: none; border: 0; padding: 0; cursor: grab; touch-action: none;
   }
   .sp-close span { width: 36px; height: 5px; border-radius: 3px; background: var(--border-2); }
+  /* The chart's legend — the demo's SAT / AL among it — stays above the
+     dimming: a position can be opened with the positions in view. */
+  body:has(#sheet-scrim:not([hidden])) .chart-legend { z-index: 36; }
+  /* Setting an alert is a sheet of its own, over the bar. */
+  :is(.alert-pop, .demo-ticket):not([hidden]) {
+    position: fixed !important; left: 0 !important; right: 0 !important; top: auto !important;
+    bottom: calc(var(--mnav-h) + env(safe-area-inset-bottom)); width: auto; z-index: 61;
+    border-radius: 18px 18px 0 0; box-shadow: 0 -10px 40px rgba(0, 0, 0, .45); animation: sheet-up 240ms cubic-bezier(.2, .9, .3, 1);
+  }
+  .alert-pop .alert-price { font-size: 18px !important; }
+  .alert-pop .tf-chip { padding: 8px 12px; font-size: 14px; border-radius: 8px; }
+  .alert-pop .tf-chips { gap: 6px; flex-wrap: wrap; }
+  .alert-pop .alert-foot .primary, .demo-ticket .primary { min-height: 44px; padding: 0 20px; font-size: 15px; }
+  .alert-pop .style-grid { row-gap: 12px; }
   .sp-pane { overflow: auto; zoom: 1.12; }
   .side-panel .side-head, .side-panel .pop-head { padding: 4px 16px 10px; font-size: 16px; font-weight: 600; }
 
@@ -2571,7 +2588,7 @@ input[type="number"]::-webkit-inner-spin-button, input[type="number"]::-webkit-o
 /* The Journal on a phone (after the Journal's own rules, which it narrows):
    tabs on one row that scrolls, its tools on the next, and the figures a
    strip that scrolls instead of five stacked cards. */
-@media (max-width: 720px) {
+@media (max-width: 720px), (pointer: coarse) and (max-height: 500px) {
   #view-book { border-radius: 0; border-left: 0; border-right: 0; }
   .bk-tabs { overflow-x: auto; scrollbar-width: none; flex: 1 1 100%; }
   .bk-tabs::-webkit-scrollbar { display: none; }

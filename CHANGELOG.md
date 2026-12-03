@@ -8,15 +8,23 @@ running build is identified by its commit (`/api/health` → `build`).
 
 ## Unreleased
 
+## v1.14.0 — On the phone (2026-12-04)
+
 - On a phone the panel is an app: the page's name large at the top, a
   frosted bar at the bottom with the pages and the two panes used most
-  (Pozisyon, Alarm), the chart filling the screen between them with its
-  instrument, price, change pill and timeframe chips as its head, and the
-  panes as sheets over a dimmed chart (pulled down or tapped away; the
-  symbol's name opens the watchlist). The Journal lists trades as cards, a
-  tapped trade opens full screen, and + İşlem is a floating button. Boxes
-  take 16px text (no zoom on focus), notices sit above the bar, and added to
-  the home screen it opens without the browser's bar.
+  (Pozisyon, Alarm), and the chart filling the screen between them, its head
+  the instrument (a tap lists the others), the price, a change pill and the
+  timeframes as chips. It pans and pinches by thumb.
+- The chart's panes are sheets over a dimmed chart, pulled down or tapped
+  away; with the positions up, SAT / AL stay in view to trade. A demo order
+  and a new alert open as sheets of their own, with choices a thumb can hit.
+- Alarmlar has a **+ Fiyat alarmı**, at the price now, on a phone and on the
+  desktop alike: the way to set an alert without a drawing or a key.
+- The Journal on a phone lists trades as cards, a tapped trade opens full
+  screen, and + İşlem is a floating button.
+- Boxes take 16px text (no zoom on focus), notices sit above the bar, a
+  phone held sideways keeps the shell, and added to the home screen the panel
+  opens without the browser's bar.
 
 ## v1.13.0 — Ready for others (2026-12-04)
 

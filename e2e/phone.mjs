@@ -5,7 +5,17 @@ import { open, tally, sleep } from "./lib.mjs";
 
 const { check, print } = tally();
 const b = await open({ port: 19360, width: 390, height: 844, scale: 2, theme: "dark" });
-const { js, shot, issues } = b;
+const { js, shot, issues, send } = b;
+// A thumb: touch events as a phone's screen sends them.
+const touch = (type, points) => send("Input.dispatchTouchEvent", { type, touchPoints: points.map(([x, y], i) => ({ x, y, id: i })) });
+const drag = async (from, to, steps = 10) => {
+  await touch("touchStart", from);
+  for (let i = 1; i <= steps; i++) { await touch("touchMove", from.map(([x, y], k) => [x + (to[k][0] - x) * i / steps, y + (to[k][1] - y) * i / steps])); await sleep(16); }
+  await touch("touchEnd", []);
+};
+const tap = async (x, y) => { await touch("touchStart", [[x, y]]); await sleep(60); await touch("touchEnd", []); await sleep(350); };
+const mid = (r) => [r.l + r.w / 2, r.t + r.h / 2];
+const span = () => js(`import('@/chart.js').then((m) => { const r = m.chartState().chart.timeScale().getVisibleLogicalRange(); return r ? { from: Math.round(r.from), to: Math.round(r.to) } : null; })`);
 const box = (sel) => js(`(() => { const n = document.querySelector(${JSON.stringify(sel)}); if (!n || !n.getClientRects().length) return null; const r = n.getBoundingClientRect(); return { t: Math.round(r.top), b: Math.round(r.bottom), l: Math.round(r.left), r: Math.round(r.right), h: Math.round(r.height), w: Math.round(r.width) }; })()`);
 const sideways = () => js(`document.documentElement.scrollWidth - innerWidth`);
 const nav = (sel) => js(`document.querySelector('#mobile-nav ${sel}').click()`);
@@ -90,6 +100,51 @@ try {
   check("P11 Journal listesi kart, işleme dokununca tam ekran, ← Liste geri", list.grid === "grid" && list.head === "none" && !list.panel && sheet2.pos === "fixed" && sheet2.t === 0 && sheet2.h >= 800 && sheet2.card && sheet2.back && closed,
     JSON.stringify({ list, sheet2, closed }));
   if (made?.id) await api(`/api/journal/${made.id}`, { method: "DELETE" });
+
+  // By thumb: the chart pans and pinches; with the positions up, SAT / AL
+  // stay above the sheet and the dimming, and open the order sheet; an alert
+  // is set from the alerts sheet's + Fiyat alarmı.
+  await send("Emulation.setTouchEmulationEnabled", { enabled: true, maxTouchPoints: 5 });
+  await js(`location.assign('/grafik/BTCUSDT/15m')`);
+  await until(`document.getElementById('chart-symbol')?.textContent === 'BTCUSDT'`);
+  await sleep(2500);
+  const s0 = await span();
+  await drag([[200, 450]], [[330, 450]]); await sleep(400);
+  const s1 = await span();
+  await drag([[160, 450], [230, 450]], [[80, 450], [310, 450]], 12); await sleep(400);
+  const s2 = await span();
+  check("P12 grafik parmakla kayıyor ve iki parmakla yakınlaşıyor, sayfa kaymıyor",
+    s0 && s1 && s2 && s1.from < s0.from && (s2.to - s2.from) < (s1.to - s1.from) && (await js(`document.scrollingElement.scrollTop`)) === 0, JSON.stringify({ s0, s1, s2 }));
+
+  await tap(...mid(await box('#mobile-nav [data-pane="demo"]'))); await sleep(500);
+  const buy = await box("#dq-buy"), sheet3 = await box("#side-panel");
+  if (buy) await tap(...mid(buy));
+  await sleep(600);
+  const ticket = await box("#demo-ticket");
+  check("P13 pozisyonlar açıkken AL görünür ve dokununca emir sayfası alttan açılıyor",
+    buy && sheet3 && buy.b < sheet3.t && ticket && ticket.l === 0 && ticket.w === 390 && ticket.b <= 786, JSON.stringify({ buy, sheet3, ticket }));
+  await js(`document.querySelector('#demo-ticket [aria-label="Kapat"], #demo-ticket .pop-head button')?.click(); document.getElementById('demo-ticket')?.setAttribute('hidden', '')`); await sleep(200);
+
+  await tap(...mid(await box('#mobile-nav [data-pane="alerts"]'))); await sleep(500);
+  const before = await js(`document.querySelectorAll('#sp-alerts .alert-row').length`);
+  await tap(...mid(await box(".alert-add"))); await sleep(500);
+  const form = await box("#alert-pop");
+  const kur = await js(`(() => { const b = [...document.querySelectorAll('#alert-pop button')].find((x) => x.textContent === 'Kur'); const r = b?.getBoundingClientRect(); return r ? { l: r.left, t: r.top, w: r.width, h: r.height } : null; })()`);
+  if (kur) await tap(...mid(kur));
+  await sleep(1200);
+  const after = await js(`document.querySelectorAll('#sp-alerts .alert-row').length`);
+  check("P14 + Fiyat alarmı: form alttan, Kur ile alarm kuruldu", form && form.w === 390 && kur && kur.h >= 40 && after === before + 1, JSON.stringify({ form, kur, before, after }));
+  for (const id of await js(`fetch('/api/alerts').then((r) => r.json()).then((l) => (l?.alerts || []).filter((a) => a.kind === 'price').map((a) => a.id))`)) {
+    await js(`fetch('/api/alerts?id=${id}', { method: 'DELETE' })`);
+  }
+
+  // A phone held sideways keeps the phone's shell.
+  await send("Emulation.setDeviceMetricsOverride", { width: 844, height: 390, deviceScaleFactor: 2, mobile: true });
+  await js(`location.assign('/grafik/BTCUSDT/15m')`); await sleep(4000);
+  const land = { nav: await box("#mobile-nav"), rail: await box("#draw-rail"), status: await box(".chart-status"), area: await box(".chart-area") };
+  check("P15 yan tutulan telefon: alt çubuk var, çizim şeridi ve durum çubuğu yok, grafik tam genişlik",
+    land.nav && land.nav.b === 390 && !land.rail && !land.status && land.area && land.area.w === 844, JSON.stringify(land));
+  await shot("phone_landscape");
 } catch (err) {
   check("betik", false, err.message);
 }
