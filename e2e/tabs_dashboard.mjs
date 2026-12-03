@@ -112,6 +112,12 @@ try {
   await js(`fetch('/api/auth/logout', { method: 'POST' })`); await sleep(500);
   await go("/journal/istatistik", 2000);
   const toLogin = await js(`location.pathname + location.search`);
+  // The sign-in page: its boxes one height, the password's eye shows and
+  // hides what was typed.
+  const signin = await js(`(() => { const e = document.getElementById('login-email'), p = document.getElementById('login-password'), eye = document.querySelector('.pw-eye');
+    const h = [e, p].map((x) => Math.round(x.getBoundingClientRect().height)); eye.click(); const shown = p.type; eye.click();
+    return { h, shown, back: p.type, tag: !!document.querySelector('.login-tag')?.textContent }; })()`);
+  check("T20b giriş sayfası: kutular aynı yükseklikte, göz şifreyi gösterip gizliyor", signin.h[0] === signin.h[1] && signin.shown === "text" && signin.back === "password" && signin.tag, JSON.stringify(signin));
   await js(`(() => { document.getElementById('login-email').value = ${JSON.stringify(process.env.E2E_EMAIL || "")}; document.getElementById('login-password').value = ${JSON.stringify(process.env.E2E_PASSWORD || "")}; document.getElementById('login-submit').click(); })()`);
   await sleep(3500);
   const landed = await js(`location.pathname`);

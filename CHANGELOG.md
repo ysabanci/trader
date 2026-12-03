@@ -8,6 +8,10 @@ running build is identified by its commit (`/api/health` → `build`).
 
 ## Unreleased
 
+- The sign-in pages: every box one height again (the form-control pass had
+  shrunk the password and e-mail boxes), an eye to show and hide a password,
+  a line saying what the app is for, and on a phone the page itself rather
+  than a framed box, with 16px boxes so it does not zoom in.
 - Form controls match the panel in both themes: selects and suggestion
   boxes wear one caret instead of the browser's, date and time boxes share
   the field frame with a quiet picker icon, number boxes lost their tiny

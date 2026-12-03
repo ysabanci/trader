@@ -6,6 +6,31 @@ const theme = (() => {
 })();
 if (theme) document.documentElement.dataset.theme = theme;
 
+// Every password box gets an eye: what was typed can be checked before it is
+// sent, which matters most for a 12-character new password typed twice.
+const EYE = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="3"/></svg>';
+const EYE_OFF = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3l18 18M10.6 5.6A9.6 9.6 0 0112 5.5C18 5.5 21.5 12 21.5 12a17 17 0 01-3.1 3.9M6.6 6.6C4 8.3 2.5 12 2.5 12S6 18.5 12 18.5c1.6 0 3-.4 4.3-1.1M9.9 9.9a3 3 0 004.2 4.2"/></svg>';
+for (const input of document.querySelectorAll('.login-field input[type="password"]')) {
+  const wrap = document.createElement("span");
+  wrap.className = "pw-wrap";
+  input.replaceWith(wrap);
+  const eye = document.createElement("button");
+  eye.type = "button";
+  eye.className = "pw-eye";
+  eye.setAttribute("aria-label", "Şifreyi göster");
+  eye.setAttribute("aria-pressed", "false");
+  eye.innerHTML = EYE;
+  eye.addEventListener("click", () => {
+    const show = input.type === "password";
+    input.type = show ? "text" : "password";
+    eye.innerHTML = show ? EYE_OFF : EYE;
+    eye.setAttribute("aria-label", show ? "Şifreyi gizle" : "Şifreyi göster");
+    eye.setAttribute("aria-pressed", String(show));
+    input.focus();
+  });
+  wrap.append(input, eye);
+}
+
 // nextPage is where signing in goes: the address that sent here, if it is
 // one of this site's own ("/journal/istatistik"), never another site's
 // ("//evil.example", "https://…", "/\\evil").
