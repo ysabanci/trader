@@ -8,6 +8,10 @@ running build is identified by its commit (`/api/health` → `build`).
 
 ## Unreleased
 
+- Form controls match the panel in both themes: selects and suggestion
+  boxes wear one caret instead of the browser's, date and time boxes share
+  the field frame with a quiet picker icon, number boxes lost their tiny
+  spinners (↑/↓ still step), and every box shows hover and disabled states.
 - The Journal reads before it asks: İstatistik opens on five figures (net
   K/Z, win rate, profit factor, expectancy, max drawdown), with anything
   that needs attention flagged and the full tables under **Ayrıntılar**;

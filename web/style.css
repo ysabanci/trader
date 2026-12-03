@@ -2426,3 +2426,51 @@ button.busy::after { content: ""; display: inline-block; width: 9px; height: 9px
 .dj-f { position: relative; }
 .dj-f.saved::after { content: "✓ kaydedildi"; position: absolute; top: 0; right: 0; font-size: 10.5px; color: var(--up); animation: ui-saved 1.6s var(--ease) forwards; pointer-events: none; }
 .dj-f.failed .bk-in { border-color: var(--down); box-shadow: 0 0 0 2px color-mix(in srgb, var(--down) 25%, transparent); }
+
+/* ── form controls ─────────────────────────────────────────────────────
+   One look for every select, date, time and number box, in both themes:
+   the control is the page's own box with its own caret; the list that
+   opens stays the system's (keyboard, screen readers and touch for free).
+   The caret and its room are !important because a dozen component rules
+   set the background and padding shorthands on their selects. */
+:root { --caret: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6' viewBox='0 0 10 6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%238b93a7' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E"); }
+select:not([multiple]):not([size]) {
+  -webkit-appearance: none; appearance: none; cursor: pointer; text-overflow: ellipsis;
+  background-image: var(--caret) !important; background-repeat: no-repeat !important;
+  background-position: right 8px center !important; background-size: 10px 6px !important;
+  padding-right: 24px !important;
+}
+/* A box with suggestions (Parite, Setup) wears the same caret; the browser's
+   own ▼ stays there, invisible, to open the list. */
+input[list] {
+  background-image: var(--caret) !important; background-repeat: no-repeat !important;
+  background-position: right 8px center !important; background-size: 10px 6px !important;
+  padding-right: 24px !important;
+}
+input[list]::-webkit-calendar-picker-indicator { opacity: 0 !important; cursor: pointer; }
+.chart-status .status-select { padding-right: 16px !important; background-position: right 2px center !important; }
+select option, select optgroup { background: var(--surface-1); color: var(--text); }
+
+input[type="date"], input[type="time"], input[type="datetime-local"], input[type="url"], input[type="email"], input[type="password"] {
+  background: var(--surface-2); border: 1px solid var(--border); color: var(--text);
+  padding: 4px 8px; border-radius: var(--r); min-width: 0;
+}
+input[type="date"], input[type="time"], input[type="datetime-local"] { font-variant-numeric: tabular-nums; }
+::-webkit-datetime-edit { padding: 0; }
+::-webkit-datetime-edit-fields-wrapper { padding: 0; }
+::-webkit-datetime-edit-text { color: var(--text-muted); padding: 0 1px; }
+::-webkit-datetime-edit-year-field:focus, ::-webkit-datetime-edit-month-field:focus, ::-webkit-datetime-edit-day-field:focus,
+::-webkit-datetime-edit-hour-field:focus, ::-webkit-datetime-edit-minute-field:focus, ::-webkit-datetime-edit-ampm-field:focus {
+  background: var(--accent-dim); color: var(--text); border-radius: 2px; outline: none;
+}
+::-webkit-calendar-picker-indicator { cursor: pointer; opacity: .5; margin-left: 4px; padding: 2px; border-radius: 3px; }
+input:hover::-webkit-calendar-picker-indicator { opacity: .85; }
+::-webkit-calendar-picker-indicator:hover { background-color: var(--surface-3); opacity: 1; }
+
+/* Number boxes are typed into (↑/↓ still step); the tiny spinners went. */
+input[type="number"] { -moz-appearance: textfield; appearance: textfield; }
+input[type="number"]::-webkit-inner-spin-button, input[type="number"]::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
+
+:is(input[type="search"], input[type="text"], input[type="number"], input[type="date"], input[type="time"], input[type="datetime-local"],
+  input[type="url"], input[type="email"], input[type="password"], select, textarea):hover:not(:focus):not(:disabled) { border-color: var(--border-2); }
+:is(input, select, textarea):disabled { opacity: .55; cursor: not-allowed; }
