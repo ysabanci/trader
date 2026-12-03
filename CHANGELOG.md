@@ -8,6 +8,11 @@ running build is identified by its commit (`/api/health` → `build`).
 
 ## Unreleased
 
+- Lighter: a cold load is 410 KB instead of 490 (the second typeface file
+  carries only the Turkish letters it was loaded for: 3 KB instead of 85),
+  the assets are compressed once when the service starts rather than on
+  every request, and the chart stops redrawing its overlay and clock while
+  another page is open.
 - A cold start asks for every module at once: the page lists the whole
   import chain from app.js (eight deep) as modulepreload links, so the
   browser fetches the files side by side instead of discovering them one

@@ -51,19 +51,26 @@ export function openProfile(profile) {
   openDialog(profile || null);
 }
 
+// The firms' ready-made rules are only for the profile form: they load the
+// first time it opens, not with every start.
+let presetsReady = null;
+function ensurePresets() {
+  presetsReady ??= api("/api/prop/presets").then((list) => {
+    presets = list;
+    $("#prop-preset").replaceChildren(
+      el("option", { value: "", text: "Kendi kurallarım" }),
+      ...presets.map((p, i) => el("option", { value: String(i), text: p.name })),
+    );
+  }).catch((err) => { presetsReady = null; throw err; });
+  return presetsReady;
+}
+
 export const initProp = guard(async () => {
-  const [zones, preset] = await Promise.all([
-    api("/api/prop/zones"),
-    api("/api/prop/presets"),
-  ]);
-  presets = preset;
+  const zones = await api("/api/prop/zones");
   zoneNames = Object.fromEntries(zones.map((z) => [z.id, z.label.split(" (")[0].split(" — ")[0].trim()]));
   $("#prop-zone").replaceChildren(...zones.map((z) =>
     el("option", { value: z.id, text: z.label })));
-  $("#prop-preset").replaceChildren(
-    el("option", { value: "", text: "Kendi kurallarım" }),
-    ...presets.map((p, i) => el("option", { value: String(i), text: p.name })),
-  );
+  $("#prop-preset").replaceChildren(el("option", { value: "", text: "Kendi kurallarım" }));
   await loadProfiles();
 });
 
@@ -134,6 +141,7 @@ function renderSelect() {
 /* ── dialog ─────────────────────────────────────────────────────────── */
 
 function openDialog(profile) {
+  if (!profile) ensurePresets().catch(() => {}); // a new profile offers them
   editingID = profile?.id || 0;
   $("#prop-dlg-title").textContent = editingID ? "Profili düzenle" : "Yeni prop firma profili";
   $("#prop-preset").value = "";

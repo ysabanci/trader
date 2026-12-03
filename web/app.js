@@ -202,7 +202,7 @@ function show(view, how = "push") {
   if (view === "saved") loadSnapshots();
   if (view === "journal") loadJournal();
   if (view === "book") loadBook();
-  if (view === "research") loadMeta();
+  if (view === "research" || view === "news") loadMeta();
   if (view === "profile") loadProfile();
   // The guide's code and words load the first time it is opened, not with
   // every page.
@@ -993,9 +993,9 @@ document.addEventListener("keydown", (ev) => {
   }
 });
 
-loadMeta();
+// What only one page needs loads when that page opens: the news sources and
+// the symbol list (meta) with Haberler, not with every start.
 loadWatchlist();
-ensureSources();
 initProp();
 subscribeProfiles(fillPropSelect);
 useProfiles({ open: openProfile, subscribe: subscribeProfiles });

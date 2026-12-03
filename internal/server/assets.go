@@ -2,11 +2,13 @@ package server
 
 import (
 	"bytes"
+	"compress/gzip"
 	"crypto/sha256"
 	"encoding/hex"
 	"io"
 	"io/fs"
 	"log"
+	"mime"
 	"net/http"
 	"path"
 	"regexp"
@@ -35,13 +37,14 @@ type assetHandler struct {
 	etags   map[string]string
 	version string            // digest of every asset; part of every address a page links
 	pages   map[string][]byte // the HTML files, their asset links pointed at the version
+	gz      map[string][]byte // each file gzipped once, at the best level, when that saves anything
 }
 
 // assetLink is an absolute script or stylesheet link in a page.
 var assetLink = regexp.MustCompile(`(src|href)="/([A-Za-z0-9_./-]+\.(?:js|css))"`)
 
 func newAssetHandler(fsys fs.FS) *assetHandler {
-	h := &assetHandler{fsys: fsys, etags: map[string]string{}, pages: map[string][]byte{}}
+	h := &assetHandler{fsys: fsys, etags: map[string]string{}, pages: map[string][]byte{}, gz: map[string][]byte{}}
 	fs.WalkDir(fsys, ".", func(p string, d fs.DirEntry, err error) error {
 		if err != nil || d.IsDir() {
 			return nil
@@ -78,7 +81,34 @@ func newAssetHandler(fsys fs.FS) *assetHandler {
 		h.pages[n] = page
 		h.etags[n] = digest(page)
 	}
+	h.compressAll(names)
 	return h
+}
+
+// compressAll gzips every file that gains from it, once. The assets never
+// change while the service runs, so compressing them on each request (as the
+// API's answers must be) would spend the server's time on the same bytes over
+// and over, and at a lighter level than this.
+func (h *assetHandler) compressAll(names []string) {
+	for _, n := range names {
+		b, ok := h.pages[n]
+		if !ok {
+			var err error
+			if b, err = fs.ReadFile(h.fsys, n); err != nil {
+				continue
+			}
+		}
+		if len(b) < gzipMinSize || !shouldCompress(mime.TypeByExtension(path.Ext(n))) {
+			continue
+		}
+		var out bytes.Buffer
+		zw, _ := gzip.NewWriterLevel(&out, gzip.BestCompression)
+		zw.Write(b)
+		zw.Close()
+		if out.Len() < len(b) {
+			h.gz[n] = out.Bytes()
+		}
+	}
 }
 
 func digest(b []byte) string {
@@ -142,7 +172,15 @@ func (h *assetHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 
 	var content io.ReadSeeker
-	if page, ok := h.pages[name]; ok {
+	gzipped := false
+	if z, ok := h.gz[name]; ok && strings.Contains(r.Header.Get("Accept-Encoding"), "gzip") {
+		content, gzipped = bytes.NewReader(z), true
+		w.Header().Set("Content-Encoding", "gzip")
+		w.Header().Add("Vary", "Accept-Encoding")
+		if ct := mime.TypeByExtension(path.Ext(name)); ct != "" {
+			w.Header().Set("Content-Type", ct)
+		}
+	} else if page, ok := h.pages[name]; ok {
 		content = bytes.NewReader(page)
 	} else {
 		f, err := h.fsys.Open(name)
@@ -168,7 +206,12 @@ func (h *assetHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 
 	if tag := h.etags[name]; tag != "" {
-		w.Header().Set("ETag", tag)
+		// The bytes on the wire differ by encoding, and so must their tag.
+		if gzipped {
+			w.Header().Set("ETag", "W/"+tag)
+		} else {
+			w.Header().Set("ETag", tag)
+		}
 		if match := r.Header.Get("If-None-Match"); match != "" && strings.Contains(match, tag) {
 			w.WriteHeader(http.StatusNotModified)
 			return
