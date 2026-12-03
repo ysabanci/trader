@@ -8,6 +8,10 @@ running build is identified by its commit (`/api/health` → `build`).
 
 ## Unreleased
 
+- A cold start asks for every module at once: the page lists the whole
+  import chain from app.js (eight deep) as modulepreload links, so the
+  browser fetches the files side by side instead of discovering them one
+  round trip at a time. The guide still loads when it is opened.
 - Privacy mode for a shared or watched screen: amounts of money blur
   (balances, P/L and risk in dollars, the prop account's sums, the balance
   chart's dollar scale) while percentages, R and prices stay. ⌥P, ⌘K or the

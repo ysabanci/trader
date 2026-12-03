@@ -74,6 +74,7 @@ func newAssetHandler(fsys fs.FS) *assetHandler {
 			continue
 		}
 		page := assetLink.ReplaceAll(b, []byte(`$1="/v/`+h.version+`/$2"`))
+		page = h.preload(page)
 		h.pages[n] = page
 		h.etags[n] = digest(page)
 	}
@@ -187,4 +188,59 @@ func (h *assetHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	// A zero modtime tells ServeContent to skip Last-Modified entirely, which is
 	// what we want: the ETag is the authority.
 	http.ServeContent(w, r, name, time.Time{}, content)
+}
+
+// moduleImport is a static import or re-export of a sibling module:
+// import … from "./x.js", export … from "./x.js", import "./x.js".
+// A dynamic import("./x.js") is left out on purpose: it loads when it is used.
+var moduleImport = regexp.MustCompile(`(?m)^\s*(?:import|export)\s+(?:[^"';]*?\s+from\s+)?["']\./([A-Za-z0-9_-]+\.js)["']`)
+
+// pageModule is a page's module entry point: <script type="module" src="…">.
+var pageModule = regexp.MustCompile(`<script[^>]*\ssrc="/v/[0-9a-f]+/([A-Za-z0-9_-]+\.js)"[^>]*type="module"|<script[^>]*type="module"[^>]*\ssrc="/v/[0-9a-f]+/([A-Za-z0-9_-]+\.js)"`)
+
+// preload lists, in a page's head, every module its entry point imports,
+// however deep. A browser only learns of a module's imports once it has the
+// module: the panel's chain is eight deep, eight round trips on a cold load
+// — most of a second on a phone. Told every file at once, it asks for them
+// side by side.
+func (h *assetHandler) preload(page []byte) []byte {
+	m := pageModule.FindSubmatch(page)
+	if m == nil {
+		return page
+	}
+	entry := string(m[1]) + string(m[2])
+	var links bytes.Buffer
+	for _, mod := range h.moduleGraph(entry) {
+		links.WriteString(`<link rel="modulepreload" href="/v/` + h.version + `/` + mod + `">` + "\n")
+	}
+	if links.Len() == 0 {
+		return page
+	}
+	return bytes.Replace(page, []byte("</head>"), append(links.Bytes(), []byte("</head>")...), 1)
+}
+
+// moduleGraph is every module entry statically imports, entry excluded, in
+// a stable order.
+func (h *assetHandler) moduleGraph(entry string) []string {
+	seen := map[string]bool{entry: true}
+	queue := []string{entry}
+	var out []string
+	for len(queue) > 0 {
+		cur := queue[0]
+		queue = queue[1:]
+		b, err := fs.ReadFile(h.fsys, cur)
+		if err != nil {
+			continue
+		}
+		for _, m := range moduleImport.FindAllSubmatch(b, -1) {
+			name := string(m[1])
+			if !seen[name] {
+				seen[name] = true
+				out = append(out, name)
+				queue = append(queue, name)
+			}
+		}
+	}
+	sort.Strings(out)
+	return out
 }
