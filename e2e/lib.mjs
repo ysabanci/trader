@@ -41,7 +41,7 @@ export async function open({ port = 19291, width = 1440, height = 810, scale = 2
     writeFileSync(`${OUT}/${name}.png`, Buffer.from(r.result.data, "base64"));
     return `${OUT}/${name}.png`;
   };
-  const MOD = (file) => `import(document.querySelector('script[src$="app.js"]').src.replace('app.js', '') + '${file}')`;
+  const MOD = (file) => `import('@/${file}')`;
   for (const d of ["Runtime", "Page"]) await send(`${d}.enable`);
   await send("Emulation.setDeviceMetricsOverride", { width, height, deviceScaleFactor: scale, mobile: width < 700 });
   await send("Page.navigate", { url: BASE + "/login" }); await sleep(1500);

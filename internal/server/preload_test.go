@@ -1,7 +1,11 @@
 package server
 
 import (
+	"crypto/sha256"
+	"encoding/base64"
+	"encoding/json"
 	"os"
+	"regexp"
 	"strings"
 	"testing"
 	"testing/fstest"
@@ -21,13 +25,13 @@ func TestPagePreloadsItsModules(t *testing.T) {
 		"lazy.js":    &fstest.MapFile{Data: []byte("export const l = 1;\n")},
 	}
 	h := newAssetHandler(fsys)
-	page := string(h.pages["index.html"])
+	page := string(h.files["index.html"])
 	for _, m := range []string{"a.js", "b.js", "deep.js", "side.js"} {
-		if !strings.Contains(page, `<link rel="modulepreload" href="/v/`+h.version+`/`+m+`">`) {
+		if !strings.Contains(page, `<link rel="modulepreload" href="/v/`+h.ver[m]+`/`+m+`">`) {
 			t.Fatalf("%s önceden yüklenmiyor:\n%s", m, page)
 		}
 	}
-	if strings.Contains(page, "lazy.js") || strings.Contains(page, `modulepreload" href="/v/`+h.version+`/app.js"`) {
+	if strings.Contains(page, `modulepreload" href="/v/`+h.ver["lazy.js"]+`/lazy.js"`) || strings.Contains(page, `modulepreload" href="/v/`+h.ver["app.js"]+`/app.js"`) {
 		t.Fatalf("gerektiğinde yüklenen modül ya da giriş listede:\n%s", page)
 	}
 	if strings.Index(page, "modulepreload") > strings.Index(page, "</head>") {
@@ -48,7 +52,51 @@ func TestPanelPreloadsItsChain(t *testing.T) {
 	if len(mods) < 20 || !has["core.js"] || !has["chart.js"] || !has["book.js"] || has["guide.js"] || has["guidetext.js"] {
 		t.Fatalf("%d modül: %v", len(mods), mods)
 	}
-	if n := strings.Count(string(h.pages["index.html"]), "modulepreload"); n != len(mods) {
+	if n := strings.Count(string(h.files["index.html"]), "modulepreload"); n != len(mods) {
 		t.Fatalf("sayfada %d bağlantı, %d modül", n, len(mods))
+	}
+}
+
+// TestModulesFindEachOtherThroughTheMap: served modules name their siblings
+// "@/x.js" (dynamic imports too), the page maps each name to that file's own
+// versioned address, the policy allows exactly that inline map, and the
+// stylesheet's typeface is linked by its version.
+func TestModulesFindEachOtherThroughTheMap(t *testing.T) {
+	h := newAssetHandler(fstest.MapFS{
+		"index.html":        &fstest.MapFile{Data: []byte(`<html><head><link rel="stylesheet" href="/style.css"></head><body><script src="/app.js" type="module"></script></body></html>`)},
+		"app.js":            &fstest.MapFile{Data: []byte("import { a } from \"./a.js\";\nconst g = () => import(\"./lazy.js\");\n")},
+		"a.js":              &fstest.MapFile{Data: []byte("export const a = 1;\n")},
+		"lazy.js":           &fstest.MapFile{Data: []byte("export const l = 1;\n")},
+		"style.css":         &fstest.MapFile{Data: []byte("@font-face { src: url(lib/fonts/x.woff2) format(\"woff2\"); }")},
+		"lib/fonts/x.woff2": &fstest.MapFile{Data: []byte("wOF2")},
+	})
+	app := string(h.files["app.js"])
+	if !strings.Contains(app, `from "@/a.js"`) || !strings.Contains(app, `import("@/lazy.js")`) || strings.Contains(app, "./") {
+		t.Fatalf("adlar çevrilmedi: %s", app)
+	}
+	page := string(h.files["index.html"])
+	m := regexp.MustCompile(`<script type="importmap">(.*?)</script>`).FindStringSubmatch(page)
+	if m == nil {
+		t.Fatalf("import map yok: %s", page)
+	}
+	var im struct{ Imports map[string]string }
+	if err := json.Unmarshal([]byte(m[1]), &im); err != nil {
+		t.Fatal(err)
+	}
+	for _, n := range []string{"app.js", "a.js", "lazy.js"} {
+		if im.Imports["@/"+n] != "/v/"+h.ver[n]+"/"+n {
+			t.Fatalf("%s eşlemesi %q", n, im.Imports["@/"+n])
+		}
+	}
+	if strings.Index(page, "importmap") > strings.Index(page, "modulepreload") {
+		t.Fatal("import map ön yüklemeden sonra")
+	}
+	sum := sha256.Sum256([]byte(m[1]))
+	w := getAsset(h, "/", "")
+	if !strings.Contains(w.Header().Get("Content-Security-Policy"), "'sha256-"+base64.StdEncoding.EncodeToString(sum[:])+"'") {
+		t.Fatalf("politika haritaya izin vermiyor: %s", w.Header().Get("Content-Security-Policy"))
+	}
+	if css := string(h.files["style.css"]); !strings.Contains(css, "url(/v/"+h.ver["lib/fonts/x.woff2"]+"/lib/fonts/x.woff2)") {
+		t.Fatalf("yazı tipi sürümsüz: %s", css)
 	}
 }

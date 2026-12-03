@@ -39,7 +39,7 @@ const js = async (expr) => {
 };
 const results = [];
 const check = (name, ok, detail = "") => { results.push(`${ok ? "✓" : "✗"} ${name}${detail ? " — " + detail : ""}`); console.error(`· ${ok ? "ok" : "FAIL"} ${name}`); };
-const MOD = (file) => `import(document.querySelector('script[src$="app.js"]').src.replace('app.js', '') + '${file}')`;
+const MOD = (file) => `import('@/${file}')`;
 const S = (body) => js(`${MOD("chart.js")}.then(async (M) => { const S = M.chartState(); const ts = S.chart.timeScale(); const ps = S.chart.priceScale('right'); ${body} })`);
 
 const mouse = (type, x, y, extra = {}) => send("Input.dispatchMouseEvent", { type, x, y, ...extra });

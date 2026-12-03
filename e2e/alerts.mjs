@@ -56,7 +56,7 @@ const key = async (k, code, { alt = false, meta = false } = {}) => {
 };
 const results = [];
 const check = (name, ok, detail = "") => { results.push(`${ok ? "✓" : "✗"} ${name}${detail ? " — " + detail : ""}`); console.error(`· ${ok ? "ok" : "FAIL"} ${name}`); };
-const L = `import(document.querySelector('script[src$="app.js"]').src.replace('app.js', '') + 'chart.js').then((m) => m.chartState().layer)`;
+const L = `import('@/chart.js').then((m) => m.chartState().layer)`;
 const layer = (body) => js(`${L}.then(async (L) => { ${body} })`);
 const apiGet = (p) => js(`fetch('${p}').then(r => r.json())`);
 const alerts = async () => (await apiGet("/api/alerts")).alerts;
@@ -66,7 +66,7 @@ await send("Page.navigate", { url: BASE + "/login" }); await sleep(1500);
 await js(`(() => { localStorage.setItem('layers.v1','1'); document.getElementById('login-email').value='${E2E_EMAIL}'; document.getElementById('login-password').value='${E2E_PASSWORD}'; document.getElementById('login-submit').click(); })()`);
 await sleep(4000);
 await js(`document.querySelector('.tab[data-view="chart"]').click()`); await sleep(800);
-await js(`import(document.querySelector('script[src$="app.js"]').src.replace('app.js', '') + 'chart.js').then((m) => m.loadSymbol('binance:BTCUSDT', '1m'))`); await sleep(4500);
+await js(`import('@/chart.js').then((m) => m.loadSymbol('binance:BTCUSDT', '1m'))`); await sleep(4500);
 await layer(`if (L.items.length) await L.clearAll();`);
 for (const a of await alerts()) await js(`fetch('/api/alerts?id=${a.id}', { method: 'DELETE' })`);
 
@@ -114,7 +114,7 @@ check("⌥A imleçteki fiyatla alarm penceresi açtı", !!dlgPrice && Number(dlg
 await key("Escape", "Escape");
 
 // 4. Live trigger: a price alert a hair away from BTC's live price.
-const live = Number(await js(`import(document.querySelector('script[src$="app.js"]').src.replace('app.js', '') + 'chart.js').then(m => { const c = m.chartState().candles; return c[c.length - 1].close; })`));
+const live = Number(await js(`import('@/chart.js').then(m => { const c = m.chartState().candles; return c[c.length - 1].close; })`));
 const lvl = live + 0.01;
 await js(`fetch('/api/alerts', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ symbol: 'binance:BTCUSDT', kind: 'price', price: ${lvl}, cond: 'cross' }) })`);
 await sleep(500);
@@ -146,7 +146,7 @@ const testToast = await js(`window.__alertToasts.join(' | ')`);
 check("deneme bildirimi sayfaya geldi", /Deneme bildirimi geldi/.test(testToast || ""), testToast);
 
 // 6. Marker painted, then deleting the drawing deletes its alert.
-const painted = await js(`import(document.querySelector('script[src$="app.js"]').src.replace('app.js', '') + 'chart.js').then(m => { const s = m.chartState(); return true; })`);
+const painted = await js(`import('@/chart.js').then(m => { const s = m.chartState(); return true; })`);
 await layer(`L.selected = '${lineId}'`);
 await js(`document.body.click()`);
 await key("Delete", "Delete");

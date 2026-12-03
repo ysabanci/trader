@@ -40,7 +40,7 @@ const js = async (expr) => {
 const shot = async (name) => { const r = await send("Page.captureScreenshot", { format: "png" }); writeFileSync(`${OUT}/${name}.png`, Buffer.from(r.result.data, "base64")); };
 const results = [];
 const check = (name, ok, detail = "") => { results.push(`${ok ? "✓" : "✗"} ${name}${detail ? " — " + detail : ""}`); console.error(`· ${ok ? "ok" : "FAIL"} ${name}`); };
-const MOD = (file) => `import(document.querySelector('script[src$="app.js"]').src.replace('app.js', '') + '${file}')`;
+const MOD = (file) => `import('@/${file}')`;
 const S = (body) => js(`${MOD("chart.js")}.then(async (M) => { const S = M.chartState(); const ts = S.chart.timeScale(); ${body} })`);
 
 for (const d of ["Runtime", "Page", "Network"]) await send(`${d}.enable`);
