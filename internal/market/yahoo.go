@@ -363,10 +363,18 @@ func snapToGrid(cs []Candle, iv Interval) []Candle {
 		if sec := c.Time.Unix(); sec >= anchor {
 			c.Time = time.Unix(anchor+(sec-anchor)/step*step, 0).UTC()
 		}
-		// A later reading of the same period replaces the earlier one: it is the
-		// same bar, simply further along.
+		// A later row of the same period is the same bar further along — and
+		// usually a lone reading stamped off the grid, carrying only the price
+		// at that moment (O=H=L=C). It is merged, not swapped in: the open stays
+		// the period's, the high and low widen, the close is the newest, volume
+		// the larger. Swapped, every bar still forming came out flat, its open
+		// the last price — and so did the day's open read from it.
 		if n := len(out); n > 0 && out[n-1].Time.Equal(c.Time) {
-			out[n-1] = c
+			prev := &out[n-1]
+			prev.High = max(prev.High, c.High)
+			prev.Low = min(prev.Low, c.Low)
+			prev.Close = c.Close
+			prev.Volume = max(prev.Volume, c.Volume)
 			continue
 		}
 		out = append(out, c)
