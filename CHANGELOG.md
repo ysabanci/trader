@@ -8,6 +8,11 @@ running build is identified by its commit (`/api/health` → `build`).
 
 ## Unreleased
 
+- Privacy mode for a shared or watched screen: amounts of money blur
+  (balances, P/L and risk in dollars, the prop account's sums, the balance
+  chart's dollar scale) while percentages, R and prices stay. ⌥P, ⌘K or the
+  account menu turn it on, an eye in the top bar while it is on turns it
+  off, and it is remembered.
 - Errors read as sentences, with a code behind them: the server's or a data
   provider's own trouble (a database message, a provider's URL) stays in
   the log and the panel says so plainly with a short reference to quote

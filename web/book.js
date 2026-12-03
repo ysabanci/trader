@@ -637,7 +637,10 @@ function kpi(label, value, cls = "", sub = "", tip = "") {
   // A figure an edit changed lights up for a moment; the same month or day
   // drawn again with the same figure does not.
   markChange(b, `kpi|${state.tab}|${state.view === "day" ? state.day : state.month}|${state.filter}|${label}`, value);
-  return el("div", { class: "bk-kpi" }, [el("span", { text: label }), b, sub ? el("small", { text: sub }) : null]);
+  if (/\$/.test(value)) b.dataset.money = "";
+  const small = sub ? el("small", { text: sub }) : null;
+  if (small && /\$/.test(sub)) small.dataset.money = "";
+  return el("div", { class: "bk-kpi" }, [el("span", { text: label }), b, small]);
 }
 
 function openDay(date) {
@@ -1050,7 +1053,7 @@ function renderStats(body) {
   const R = (v) => (v === null ? "—" : `${fmtN(v)}R`);
   const P = (v) => (v === null ? "—" : fmtPct(v, 1));
   const $v = (v) => (v === null ? "—" : `${fmtN(v)} $`);
-  const line = (k, v, cls = "", tip = "") => el("div", { class: "bk-kv" }, [el("span", { text: k }), el("b", { class: cls, text: v, title: tip || null })]);
+  const line = (k, v, cls = "", tip = "") => el("div", { class: "bk-kv" }, [el("span", { text: k }), el("b", { class: cls, text: v, title: tip || null, "data-money": /\$/.test(v) ? "" : null })]);
   const s = state.settings;
   const perfBox = el("section", { class: "bk-card" }, [
     el("h3", { text: "Performans" }),

@@ -84,6 +84,19 @@ async function checkSession() {
   } catch { /* offline: the stream's own retry handles it */ }
 }
 
+// Privacy mode: amounts of money blur (balances, P/L in dollars, the
+// balance chart's scale) for a screen shared or watched; percentages and R
+// stay, they say how it goes without saying how much. The page carries it
+// as a class on <html> (style.css), so nothing has to be drawn again.
+const PRIVACY_KEY = "privacy";
+try { if (localStorage.getItem(PRIVACY_KEY) === "1") document.documentElement.classList.add("privacy"); } catch { /* private window */ }
+export const privacyOn = () => document.documentElement.classList.contains("privacy");
+export function setPrivacy(on) {
+  document.documentElement.classList.toggle("privacy", !!on);
+  try { localStorage.setItem(PRIVACY_KEY, on ? "1" : "0"); } catch { /* private window */ }
+  document.dispatchEvent(new CustomEvent("privacy", { detail: !!on }));
+}
+
 // ApiError is a failed call: the sentence to show, and the server's code
 // ("not_found", "rate_limited", … — internal/server/errcode.go) to act on.
 // A server-side trouble carries a short reference that is also in the log.

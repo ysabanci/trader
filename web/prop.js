@@ -116,7 +116,7 @@ function rulesOf(p) {
 
 const rule = (k, v) => el("div", { class: "pc-rule" }, [
   el("span", { class: "k", text: k }),
-  el("span", { class: "v", text: v }),
+  el("span", { class: "v", text: v, "data-money": /bakiye|özsermaye/i.test(k) ? "" : null }),
 ]);
 
 function renderSelect() {

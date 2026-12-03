@@ -388,7 +388,7 @@ function renderRows() {
     if (!v.orders.length) html = `<p class="dd-empty">Bekleyen emir yok.</p>`;
     for (const o of v.orders) {
       html += card("order",
-        `${sym(o.symbol)}${side(o.side, orderName(o))}<b class="dd-pnl">${fmtFor(o.symbol, o.price)}</b>`,
+        `${sym(o.symbol)}${side(o.side, orderName(o))}<b class="dd-pnl dd-px">${fmtFor(o.symbol, o.price)}</b>`,
         field("Lot", lotsText(o.lots)) + field("SL", o.stop ? fmtFor(o.symbol, o.stop) : "—") + field("TP", o.target ? fmtFor(o.symbol, o.target) : "—"),
         `<span>Verildi ${stamp(o.created)}</span><button class="ghost small" data-cancel="${o.id}">İptal</button>`);
     }
