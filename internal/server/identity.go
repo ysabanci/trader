@@ -51,14 +51,14 @@ var publicPaths = map[string]bool{
 	"/style.css":    true,
 	// The typeface style.css asks for, on the sign-in pages too. Open
 	// licence (SIL OFL), nothing of the account's.
-	"/lib/fonts/inter-latin-wght-normal.woff2":     true,
-	"/lib/fonts/inter-latin-ext-wght-normal.woff2": true,
-	"/api/health":        true,
-	"/api/auth/login":    true,
-	"/api/auth/register": true,
-	"/api/auth/activate": true,
-	"/api/auth/forgot":   true,
-	"/api/auth/reset":    true,
+	"/lib/fonts/inter-latin-wght-normal.woff2": true,
+	"/lib/fonts/inter-tr-wght-normal.woff2":    true,
+	"/api/health":                              true,
+	"/api/auth/login":                          true,
+	"/api/auth/register":                       true,
+	"/api/auth/activate":                       true,
+	"/api/auth/forgot":                         true,
+	"/api/auth/reset":                          true,
 }
 
 // withOwner resolves the account once, before any handler runs, and refuses

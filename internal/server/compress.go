@@ -106,7 +106,9 @@ func (g *gzipWriter) decide(compressible bool) error {
 	// The size test belongs here as well as in Write: a response that ends
 	// before reaching the threshold arrives at this point with a short buffer,
 	// and compressing it would add a gzip header to save nothing.
-	if compressible && len(g.buf) >= gzipMinSize &&
+	// A body that arrives already encoded (the assets, compressed once at
+	// startup) passes as it is.
+	if compressible && len(g.buf) >= gzipMinSize && g.ResponseWriter.Header().Get("Content-Encoding") == "" &&
 		shouldCompress(g.ResponseWriter.Header().Get("Content-Type")) {
 		h := g.ResponseWriter.Header()
 		h.Set("Content-Encoding", "gzip")

@@ -1903,6 +1903,7 @@ function startChartClock() {
   const node = $("#chart-clock");
   if (!node) return;
   const tick = () => {
+    if (document.hidden || !chartShown()) return;
     const d = shifted(Date.now() / 1000);
     node.textContent = `${pad(d.getUTCHours())}:${pad(d.getUTCMinutes())}:${pad(d.getUTCSeconds())} ${tzSuffix()}`;
   };
@@ -2184,9 +2185,14 @@ function paintCountdown(ctx) {
 
 // startBarTimer repaints once a second so the count runs between ticks too —
 // a quiet market sends no price to redraw on.
+// chartShown: the chart page is the one open (not the Journal, Pano, …).
+function chartShown() { return !$("#view-chart")?.hidden; }
+
 function startBarTimer() {
+  // Only while the chart is on screen: on another page it would be drawing
+  // a canvas no one sees, a second at a time — a phone's battery.
   setInterval(() => {
-    if (!document.hidden && barLeft()) state.layer?.redraw();
+    if (!document.hidden && chartShown() && barLeft()) state.layer?.redraw();
   }, 1000);
 }
 
