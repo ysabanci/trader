@@ -8,6 +8,16 @@ running build is identified by its commit (`/api/health` → `build`).
 
 ## Unreleased
 
+- On a phone the panel is an app: the page's name large at the top, a
+  frosted bar at the bottom with the pages and the two panes used most
+  (Pozisyon, Alarm), the chart filling the screen between them with its
+  instrument, price, change pill and timeframe chips as its head, and the
+  panes as sheets over a dimmed chart (pulled down or tapped away; the
+  symbol's name opens the watchlist). The Journal lists trades as cards, a
+  tapped trade opens full screen, and + İşlem is a floating button. Boxes
+  take 16px text (no zoom on focus), notices sit above the bar, and added to
+  the home screen it opens without the browser's bar.
+
 ## v1.13.0 — Ready for others (2026-12-04)
 
 - Every page and the places inside it have a real address (/pano,

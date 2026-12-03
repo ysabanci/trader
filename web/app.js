@@ -20,7 +20,7 @@ import { initAccount } from "./account.js";
 import { loadProfile } from "./profile.js";
 import { initCalendar } from "./calendar.js";
 import { initPropGuard, useProfiles } from "./propguard.js";
-import { initSidebar, togglePane } from "./sidebar.js";
+import { initSidebar, togglePane, setPane, sidePane, onPaneChange, isPhone } from "./sidebar.js";
 
 /* ── routing ────────────────────────────────────────────────────────── */
 
@@ -57,8 +57,7 @@ function syncTabs(view) {
   }
 }
 
-function openGroupMenu(tab) {
-  const g = tab.dataset.group;
+function openGroupMenu(tab, g = tab.dataset.group) {
   document.querySelector(".group-menu")?.remove();
   const menu = el("div", { class: "rail-menu draw-ctx group-menu" }, GROUPS[g].map(([v, name]) => el("button", {
     type: "button", class: v === current ? "on" : "",
@@ -66,6 +65,12 @@ function openGroupMenu(tab) {
   }, [el("span", { text: name })])));
   document.body.append(menu);
   placeMenu(menu, tab, 2);
+  // From the phone's bottom bar the list opens upward, over its button.
+  if (tab.classList.contains("mn-btn")) {
+    const a = tab.getBoundingClientRect(), m = menu.getBoundingClientRect();
+    menu.style.top = `${Math.max(8, a.top - m.height - 6)}px`;
+    menu.style.left = `${Math.min(Math.max(8, a.left + a.width / 2 - m.width / 2), innerWidth - m.width - 8)}px`;
+  }
   const off = (ev) => { if (!menu.contains(ev.target) && ev.target !== tab && !tab.contains(ev.target)) { menu.remove(); document.removeEventListener("pointerdown", off, true); } };
   setTimeout(() => document.addEventListener("pointerdown", off, true), 0);
 }
@@ -192,9 +197,13 @@ function show(view, how = "push") {
   if (SECTION[view] !== "chart" && chartFocused()) setFocus(false);
   current = view;
   document.querySelector(".group-menu")?.remove();
+  // A phone's sheet belongs to the chart: another page does not keep it open
+  // underneath for later.
+  if (SECTION[view] !== "chart" && isPhone() && sidePane()) setPane("");
   if (groupOf(view)) lastIn[groupOf(view)] = view;
   for (const s of SECTIONS) $(`#view-${s}`).hidden = s !== SECTION[view];
   syncTabs(view);
+  syncMobileNav();
   localStorage.setItem("view", view);
   remember(view, how);
   if (view === "home") loadHome();
@@ -227,6 +236,37 @@ $$(".tab").forEach((tab) => tab.addEventListener("click", (ev) => {
   if (ev.target.closest(".tab-caret") || groupOf(current) === g) { openGroupMenu(tab); return; }
   show(lastIn[g] || tab.dataset.view);
 }));
+// The phone's bottom bar (index.html #mobile-nav). A page button goes to the
+// page last used in it, or lists its pages when it is already open (Grafik
+// with a sheet up first closes the sheet); a pane button opens that pane over
+// the chart, from any page.
+const PAGE_TITLE = { home: "Pano", news: "Haberler", chart: "Grafik", chartgo: "ChartGo", saved: "Kayıtlı", book: "Journal", profile: "Profil", guide: "Kılavuz" };
+function syncMobileNav() {
+  const g = groupOf(current), pane = SECTION[current] === "chart" ? sidePane() : "";
+  const title = $("#m-title");
+  if (title) title.textContent = PAGE_TITLE[current] || "";
+  for (const b of $$(".mn-btn")) {
+    const on = b.dataset.pane ? pane === b.dataset.pane : b.dataset.group === g && !(g === "chart" && (pane === "demo" || pane === "alerts"));
+    b.classList.toggle("on", on);
+    if (on) b.setAttribute("aria-current", "page"); else b.removeAttribute("aria-current");
+  }
+}
+onPaneChange(() => syncMobileNav());
+$$(".mn-btn").forEach((b) => b.addEventListener("click", () => {
+  if (b.dataset.pane) {
+    if (SECTION[current] === "chart") { togglePane(b.dataset.pane); return; }
+    show(SECTION[lastIn.chart] === "chart" ? lastIn.chart : "chart");
+    setPane(b.dataset.pane);
+    return;
+  }
+  const g = b.dataset.group;
+  if (groupOf(current) !== g) { show(lastIn[g] || GROUPS[g][0][0]); return; }
+  if (g === "chart" && SECTION[current] === "chart" && sidePane()) { setPane(""); return; }
+  openGroupMenu(b, g);
+}));
+// On a phone the instrument's name opens the watchlist, as a sheet.
+$("#chart-symbol").addEventListener("click", () => { if (isPhone()) togglePane("watch"); });
+
 $("#help-btn").addEventListener("click", () => show("guide"));
 $("#guide-menu-btn").addEventListener("click", () => { $("#account-menu").hidden = true; show("guide"); });
 $("#theme-menu-btn").addEventListener("click", () => $("#theme-toggle").click());

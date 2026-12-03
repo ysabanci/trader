@@ -9,7 +9,7 @@ const { check, print } = tally();
 const b = await open({ width: 1600, height: 900 });
 const { js, send, shot, issues } = b;
 
-const box = (sel) => js(`(() => { const n = document.querySelector(${JSON.stringify(sel)}); if (!n || !n.offsetParent) return null; const r = n.getBoundingClientRect(); return { l: Math.round(r.left), r: Math.round(r.right), t: Math.round(r.top), b: Math.round(r.bottom), w: Math.round(r.width) }; })()`);
+const box = (sel) => js(`(() => { const n = document.querySelector(${JSON.stringify(sel)}); if (!n || !n.getClientRects().length) return null; const r = n.getBoundingClientRect(); return { l: Math.round(r.left), r: Math.round(r.right), t: Math.round(r.top), b: Math.round(r.bottom), w: Math.round(r.width) }; })()`);
 const rail = (pane) => js(`document.querySelector('.sr-btn[data-pane="${pane}"]').click()`);
 const state = () => js(`(() => ({
   panel: !document.getElementById('side-panel').hidden,
@@ -105,12 +105,15 @@ try {
   await js(`document.getElementById('cal-pop').hidden = true`);
   await js(`document.querySelector('.tab[data-view="chart"]').click()`); await sleep(1000);
 
-  // The phone: the rail a row under the chart, the pane under it.
+  // The phone: no rail; the instrument's name opens the watchlist as a sheet
+  // over the chart, above the bottom bar (the rest is e2e/phone.mjs).
   await send("Emulation.setDeviceMetricsOverride", { width: 400, height: 860, deviceScaleFactor: 2, mobile: true });
   await sleep(1200);
-  await rail("watch"); await sleep(700);
-  const area = await box(".chart-area"), row = await box("#side-rail"), pane = await box("#side-panel");
-  check("S12 telefonda şerit grafiğin altında satır, panel onun altında", area && row && pane && row.t >= area.b && pane.t >= row.b && row.w > 300, `${JSON.stringify(area)} ${JSON.stringify(row)} ${JSON.stringify(pane)}`);
+  await js(`(async () => { const m = await ${b.MOD("sidebar.js")}; m.setPane(''); })()`); await sleep(300);
+  await js(`document.getElementById('chart-symbol').click()`); await sleep(700);
+  const area = await box(".chart-area"), row = await box("#side-rail"), pane = await box("#side-panel"), bar = await box("#mobile-nav");
+  check("S12 telefonda şerit yok; izleme listesi grafiğin üstünde, alt çubuğun üstünde sayfa", area && !row && pane && bar && pane.b <= bar.t + 1 && pane.t > area.t && pane.w >= 398,
+    `${JSON.stringify(area)} ${JSON.stringify(row)} ${JSON.stringify(pane)} ${JSON.stringify(bar)}`);
   await shot("sidebar_phone");
 } catch (err) {
   check("betik", false, err.message);

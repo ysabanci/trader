@@ -1,0 +1,97 @@
+// e2e_phone: the panel on a phone — an app's shell. The top bar fits, the
+// pages are on a bar at the bottom, the chart fills what is between them,
+// the chart's panes open as a sheet over it, and nothing moves sideways.
+import { open, tally, sleep } from "./lib.mjs";
+
+const { check, print } = tally();
+const b = await open({ port: 19360, width: 390, height: 844, scale: 2, theme: "dark" });
+const { js, shot, issues } = b;
+const box = (sel) => js(`(() => { const n = document.querySelector(${JSON.stringify(sel)}); if (!n || !n.getClientRects().length) return null; const r = n.getBoundingClientRect(); return { t: Math.round(r.top), b: Math.round(r.bottom), l: Math.round(r.left), r: Math.round(r.right), h: Math.round(r.height), w: Math.round(r.width) }; })()`);
+const sideways = () => js(`document.documentElement.scrollWidth - innerWidth`);
+const nav = (sel) => js(`document.querySelector('#mobile-nav ${sel}').click()`);
+const onBtn = () => js(`[...document.querySelectorAll('#mobile-nav .mn-btn.on')].map((b) => b.textContent.trim()).join()`);
+const view = () => js(`[...document.querySelectorAll('.view')].filter((v) => !v.hidden).map((v) => v.id).join()`);
+const until = async (cond, ms = 8000) => { for (let t = 0; t < ms; t += 300) { try { if (await js(cond)) { await sleep(200); return; } } catch { /* between documents */ } await sleep(300); } };
+
+try {
+  await js(`location.assign('/grafik/BTCUSDT/15m')`);
+  await until(`!!window.LightweightCharts && document.getElementById('chart-symbol')?.textContent === 'BTCUSDT'`);
+  await sleep(1500);
+
+  // The shell: the top bar fits on one line, the bottom bar has the five.
+  const acct = await box("#account-btn"), mnav = await box("#mobile-nav");
+  const labels = await js(`[...document.querySelectorAll('#mobile-nav .mn-btn')].map((b) => b.textContent.trim()).join('|')`);
+  check("P1 üst çubuk sığıyor, sayfa yana kaymıyor; altta beş düğme", acct && acct.r <= 390 && (await sideways()) <= 0 && mnav && mnav.b === 844 && labels === "Grafik|Pozisyon|Alarm|Journal|Pano",
+    JSON.stringify({ acct, mnav, labels, side: await sideways() }));
+
+  // The chart fills the space between the bars; no rail, no drawing tools.
+  const area = await box(".chart-area"), top = await box(".topbar");
+  const gone = await js(`({ rail: !document.getElementById('side-rail').getClientRects().length, draw: !document.getElementById('draw-rail').getClientRects().length, tabs: !document.querySelector('.topbar .tabs').getClientRects().length })`);
+  check("P2 grafik iki çubuğun arasını dolduruyor; şerit, çizim araçları ve üst sekmeler gizli", area && area.t <= top.b + 2 && area.b >= mnav.t - 2 && area.h > 600 && gone.rail && gone.draw && gone.tabs && (await onBtn()) === "Grafik",
+    JSON.stringify({ area, top, mnav, gone, on: await onBtn() }));
+  await shot("phone_chart");
+
+  // Pozisyon: the demo pane as a sheet over the chart, above the bar.
+  await nav('[data-pane="demo"]'); await sleep(600);
+  const sheet = await box("#side-panel");
+  const pane = await js(`({ demo: !document.getElementById('demo-dock').hidden, pos: getComputedStyle(document.getElementById('side-panel')).position })`);
+  check("P3 Pozisyon → demo paneli alttan sayfa olarak, çubuğun üstünde", sheet && pane.demo && pane.pos === "fixed" && sheet.b <= mnav.t + 1 && sheet.w === 390 && (await onBtn()) === "Pozisyon",
+    JSON.stringify({ sheet, pane, on: await onBtn() }));
+  await shot("phone_sheet");
+  await nav('[data-pane="alerts"]'); await sleep(500);
+  const alerts = await js(`!document.getElementById('sp-alerts').hidden && document.getElementById('demo-dock').hidden`);
+  await js(`document.getElementById('sp-close').click()`); await sleep(400);
+  check("P4 Alarm aynı sayfada paneli değiştiriyor; tutamaç kapatıyor", alerts && !(await box("#side-panel")) && (await onBtn()) === "Grafik", JSON.stringify({ alerts, on: await onBtn() }));
+
+  // The instrument's name opens the watchlist.
+  await js(`document.getElementById('chart-symbol').click()`); await sleep(500);
+  const watch = await js(`!document.getElementById('watch-panel').hidden`);
+  await nav('[data-group="chart"]'); await sleep(400);
+  check("P5 sembol adı izleme listesini açıyor; Grafik düğmesi sayfayı kapatıyor", watch && !(await box("#side-panel")), JSON.stringify({ watch }));
+
+  // Journal and Pano from the bar; the open page lists its pages.
+  await nav('[data-group="book"]'); await until(`!!document.querySelector('.bk-tab.on')`);
+  const jr = { view: await view(), on: await onBtn(), side: await sideways(), path: await js(`location.pathname`) };
+  check("P6 Journal düğmesi Journal'ı açıyor, yana kayma yok", jr.view === "view-book" && jr.on === "Journal" && jr.side <= 0 && jr.path.startsWith("/journal"), JSON.stringify(jr));
+  await shot("phone_journal");
+  await nav('[data-group="home"]'); await sleep(1500);
+  await nav('[data-group="home"]'); await sleep(300);
+  const menu = await js(`(() => { const m = document.querySelector('.group-menu'); if (!m) return null; const r = m.getBoundingClientRect(); return { items: [...m.querySelectorAll('button')].map((b) => b.textContent).join('|'), b: Math.round(r.bottom), l: Math.round(r.left), r: Math.round(r.right) }; })()`);
+  check("P7 açık sayfanın düğmesi sayfalarını yukarı doğru listeliyor", (await view()) === "view-home" && menu && menu.items === "Pano|Haberler" && menu.b <= mnav.t && menu.l >= 0 && menu.r <= 390, JSON.stringify(menu));
+  await js(`[...document.querySelectorAll('.group-menu button')].find((b) => b.textContent === 'Haberler').click()`); await sleep(1200);
+  const news = { view: await view(), on: await onBtn(), side: await sideways() };
+  check("P8 Haberler açıldı, alt çubukta Pano seçili", news.view === "view-news" && news.on === "Pano" && news.side <= 0, JSON.stringify(news));
+
+  // A pane button from another page goes to the chart with that sheet up.
+  await nav('[data-pane="demo"]'); await sleep(1200);
+  const back = { view: await view(), demo: await js(`!document.getElementById('demo-dock').hidden`), on: await onBtn() };
+  check("P9 başka sayfadan Pozisyon → grafik, demo sayfası açık", back.view === "view-chart" && back.demo && back.on === "Pozisyon", JSON.stringify(back));
+  // Pano returns to the page last used in it (Haberler); from its list, Pano.
+  await nav('[data-group="home"]'); await sleep(1200);
+  const again = { view: await view(), sheet: !(await box("#side-panel")), feed: await box("#view-news .news-layout > :last-child") };
+  await nav('[data-group="home"]'); await sleep(300);
+  await js(`[...document.querySelectorAll('.group-menu button')].find((b) => b.textContent === 'Pano').click()`); await sleep(1500);
+  const pano = { view: await view(), side: await sideways(), scroll: await js(`(() => { const v = document.getElementById('view-home'); return v.scrollHeight > v.clientHeight; })()`) };
+  check("P10 Pano son sayfaya (Haberler) döndü, grafik sayfası kapandı; Pano kabuğun içinde kayıyor, yana kayma yok",
+    again.view === "view-news" && again.sheet && again.feed && again.feed.t < 400 && pano.view === "view-home" && pano.side <= 0 && pano.scroll, JSON.stringify({ again, pano }));
+  await shot("phone_pano");
+
+  // The Journal's list as cards; a tapped trade is the screen, ← Liste back.
+  const api = (path, opts = {}) => js(`fetch(${JSON.stringify(path)}, ${JSON.stringify({ headers: { "Content-Type": "application/json" }, ...opts })}).then(async (r) => ({ status: r.status, body: await r.json().catch(() => null) }))`);
+  const made = (await api("/api/journal", { method: "POST", body: JSON.stringify({ symbol: "XAUUSD", side: "long", entryTime: "2026-11-20T10:00:00Z", entryPrice: 2650, stopPrice: 2645, exitPrice: 2660, exitTime: "2026-11-20T11:00:00Z", outcome: "target", lots: 0.1, pnl: 100, riskUsd: 50, account: "Telefon" }) })).body;
+  await js(`location.assign('/journal/liste')`); await until(`!!document.querySelector('#bk-list-body tr.bk-row')`);
+  const list = await js(`(() => { const tr = document.querySelector('#bk-list-body tr.bk-row'); const p = document.getElementById('bk-panel'); return { grid: getComputedStyle(tr).display, h: Math.round(tr.getBoundingClientRect().height), panel: !!p && !!p.getClientRects().length, head: getComputedStyle(document.querySelector('.bk-list thead')).display }; })()`);
+  await shot("phone_journal_list");
+  await js(`document.querySelector('#bk-list-body tr.bk-row').click()`); await sleep(500);
+  const sheet2 = await js(`(() => { const p = document.getElementById('bk-panel'); const r = p.getBoundingClientRect(); return { pos: getComputedStyle(p).position, t: Math.round(r.top), h: Math.round(r.height), card: !!p.querySelector('.dj-card'), back: !!p.querySelector('.bk-panel-back')?.getClientRects().length }; })()`);
+  await shot("phone_journal_trade");
+  await js(`document.querySelector('#bk-panel .bk-panel-back').click()`); await sleep(300);
+  const closed = await js(`!document.getElementById('bk-panel').getClientRects().length`);
+  check("P11 Journal listesi kart, işleme dokununca tam ekran, ← Liste geri", list.grid === "grid" && list.head === "none" && !list.panel && sheet2.pos === "fixed" && sheet2.t === 0 && sheet2.h >= 800 && sheet2.card && sheet2.back && closed,
+    JSON.stringify({ list, sheet2, closed }));
+  if (made?.id) await api(`/api/journal/${made.id}`, { method: "DELETE" });
+} catch (err) {
+  check("betik", false, err.message);
+}
+print(issues);
+b.close();

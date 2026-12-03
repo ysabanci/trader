@@ -2,7 +2,15 @@
 <html lang="tr">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<!-- Added to a phone's home screen it opens as an app: no browser bar, the
+     status bar over the app's own colour. -->
+<meta name="theme-color" content="#131722" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Terminal">
 <title>Terminal</title>
 <link rel="stylesheet" href="/style.css">
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'><text y='13' font-size='13'>📈</text></svg>">
@@ -11,6 +19,8 @@
 
 <header class="topbar">
   <div class="brand"><span class="mark">◪</span> <span class="brand-name">Terminal</span></div>
+  <!-- A phone names the page here (the tabs are on its bottom bar). -->
+  <h1 class="m-title" id="m-title"></h1>
   <!-- Direction B's toggle lives here, not in the chart toolbar: the summoned
        panel covers the toolbar, so a button placed there is unreachable exactly
        when it is needed. -->
@@ -187,8 +197,12 @@
       </div>
     </div>
 
+    <!-- Behind a phone's sheet: dims the chart, a tap closes the sheet. -->
+    <div class="sheet-scrim" id="sheet-scrim" hidden></div>
     <!-- The panel at the chart's right, one pane at a time: web/sidebar.js. -->
     <aside class="side-panel" id="side-panel" hidden>
+      <!-- On a phone the panel is a sheet over the chart; this closes it. -->
+      <button type="button" class="sp-close" id="sp-close" aria-label="Paneli kapat" title="Kapat"><span></span></button>
       <!-- watchlist -->
       <div class="watch sp-pane" id="watch-panel" data-pane="watch" hidden>
         <div class="side-head">
@@ -705,6 +719,17 @@
 </dialog>
 
 <div id="toast" class="toast" hidden></div>
+
+<!-- The phone's bar (≤720px): the three pages, and the two panes a trader
+     opens most on a phone, one thumb away. Tapping the open page lists the
+     pages inside it, as the tab does above. -->
+<nav class="mobile-nav" id="mobile-nav" aria-label="Ana gezinme">
+  <button type="button" class="mn-btn" data-group="chart"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M7 4v16M17 4v16"/><rect x="5" y="8" width="4" height="7" rx=".5"/><rect x="15" y="6" width="4" height="9" rx=".5"/></svg><span>Grafik</span></button>
+  <button type="button" class="mn-btn" data-pane="demo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="6.5" width="17" height="12" rx="1.5"/><path d="M3.5 10.5h17M16 14.5h1.5"/></svg><span>Pozisyon</span></button>
+  <button type="button" class="mn-btn" data-pane="alerts"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M6 10a6 6 0 0112 0c0 5 2 6 2 6H4s2-1 2-6M10 20a2 2 0 004 0"/></svg><span>Alarm</span></button>
+  <button type="button" class="mn-btn" data-group="book"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M5 4.5h11.5a2 2 0 012 2V20H7a2 2 0 01-2-2z"/><path d="M5 17.5a2 2 0 012-2h11.5M9 8.5h6M9 11.5h4"/></svg><span>Journal</span></button>
+  <button type="button" class="mn-btn" data-group="home"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"><rect x="4" y="4" width="7" height="8" rx="1"/><rect x="13" y="4" width="7" height="5" rx="1"/><rect x="4" y="14" width="7" height="6" rx="1"/><rect x="13" y="11" width="7" height="9" rx="1"/></svg><span>Pano</span></button>
+</nav>
 
 <script src="/lib/lightweight-charts.js"></script>
 <script src="/app.js" type="module"></script>

@@ -24,7 +24,7 @@ export const SECTIONS = [
       {
         items: [
           { t: "Üst çubuk", d: "Sekmeler, bağlantı durumu, saat, tema, kılavuz ve hesap menüsü." },
-          { t: "Yan panel", d: "Grafiğin sağında; en sağdaki ikon şeridinden bölme seçilir: **İzleme listesi**, **Demo hesap** (pozisyonlar, emirler, geçmiş), **Alarmlar** ve **Ekonomik takvim**. Bir anda bir bölme açık durur; aynı ikona yeniden tıklamak paneli kapatır, grafik genişliği geri alır. Açık bölme sayfa yenilenince de hatırlanır. Telefonda şerit grafiğin altında bir satırdır, bölme onun altında açılır." },
+          { t: "Yan panel", d: "Grafiğin sağında; en sağdaki ikon şeridinden bölme seçilir: **İzleme listesi**, **Demo hesap** (pozisyonlar, emirler, geçmiş), **Alarmlar** ve **Ekonomik takvim**. Bir anda bir bölme açık durur; aynı ikona yeniden tıklamak paneli kapatır, grafik genişliği geri alır. Açık bölme sayfa yenilenince de hatırlanır. Telefonda şerit yoktur: alttaki çubuktan **Pozisyon** demo hesabı, **Alarm** alarmları, sembolün adına dokunmak izleme listesini grafiğin üstünde alttan açılan bir sayfa olarak açar; tutamacı aşağı çekmek, karartılmış grafiğe dokunmak ya da **Grafik** kapatır. Journal telefonda işlemleri kart olarak listeler, dokunulan işlem tam ekran açılır (**← Liste** geri döner), **+** düğmesi sağ altta yüzer." },
           { t: "İzleme listesi", d: "Yan panelin bölmesi; takip ettiğin semboller ve anlık fiyatları. Kısayolu **W**." },
           { t: "Araç çubuğu", d: "Grafiğin üstünde; sembol, periyot, saat dilimi, grafik tipi ve grafik araçları." },
           { t: "Çizim rayı", d: "Grafiğin solundaki dikey şerit; çizim araçları, geri al/ileri al ve çizim listesi." },
