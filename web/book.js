@@ -510,6 +510,8 @@ async function edit(x, c, raw, draft) {
     if (draft.symbol && draft.side && (draft.entryPrice > 0 || (draft.book === "backtest" && typeof draft.manualR === "number"))) {
       const { date, time, ...t } = draft;
       const saved = await post("/api/journal", t);
+      // The trade being typed stays a form once it is saved.
+      editingCards.add(String(saved.id));
       state.drafts = state.drafts.filter((d) => d !== draft);
       if (state.selDraft === draft) { state.selDraft = null; state.sel = saved.id; }
       state.trades.push(saved);
@@ -732,7 +734,8 @@ function renderDay(body) {
   const kpis = el("div", { class: "bk-kpis", id: "dj-kpis" });
   fillDayKpis(kpis, rs);
   const list = el("div", { class: "dj-list" });
-  for (const x of rs) list.append(cardNode(x));
+  if (editingDay !== state.day) { editingCards.clear(); editingDay = state.day; }
+  for (const x of rs) list.append(dayCard(x));
   for (const d of drafts) list.append(cardNode(draftRow(d), d));
   if (!rs.length && !drafts.length) list.append(el("p", { class: "bk-empty", text: "Bu gün işlem yok. “+ İşlem” ile ekle." }));
   for (const name of ["symbol", "setup"]) {
@@ -741,6 +744,63 @@ function renderDay(body) {
     body.append(dl);
   }
   body.append(el("div", { class: "dj" }, [head, kpis, list]));
+}
+
+// The day page reads first: a saved trade's card shows what was filled in,
+// and Düzenle turns it into the form (Bitti turns it back). Drafts, and the
+// list's side panel, are always the form.
+const editingCards = new Set();
+let editingDay = null;
+const READ_FIELDS = ["account", "session", "setup", "bias", "lots", "riskUsd", "entryPrice", "stopPrice", "targetPrice", "exitPrice", "overnight", "rulesOk", "emotion"];
+
+function dayTop(x) {
+  const id = String(x.t.id);
+  const on = editingCards.has(id);
+  const parts = topParts(x, null);
+  parts.splice(parts.length - 2, 0, el("button", { type: "button", class: (on ? "primary" : "ghost") + " small dj-edit", text: on ? "Bitti" : "Düzenle",
+    "aria-pressed": String(on), title: on ? "Okuma görünümüne dön" : "Bu işlemi düzenle", onclick: () => toggleEdit(id) }));
+  return parts.filter(Boolean);
+}
+
+function toggleEdit(id) {
+  if (editingCards.has(id)) editingCards.delete(id); else editingCards.add(id);
+  const x = dayRows().find((y) => String(y.t.id) === id);
+  const old = $(`#bk-body .dj-card[data-id="${CSS.escape(id)}"]`);
+  if (!x || !old) { render(); return; }
+  const node = dayCard(x);
+  old.replaceWith(node);
+  (editingCards.has(id) ? node.querySelector(".dj-fields .bk-in") : node.querySelector(".dj-edit"))?.focus();
+}
+
+function dayCard(x) {
+  if (!editingCards.has(String(x.t.id))) return readCard(x);
+  const card = cardNode(x);
+  card.classList.add("dj-editing");
+  card.querySelector(".dj-top").replaceChildren(...dayTop(x));
+  // Esc in the form is Bitti.
+  card.addEventListener("keydown", (ev) => { if (ev.key === "Escape" && !ev.defaultPrevented) { ev.preventDefault(); toggleEdit(String(x.t.id)); } });
+  return card;
+}
+
+function readCard(x) {
+  const t = x.t;
+  const show = (c) => { const v = inputValue(c, x); return c.type === "number" && v !== "" ? fmtN(Number(v), c.k === "lots" ? 2 : undefined) : v; };
+  const pairs = READ_FIELDS.map((k) => [COL[k], show(COL[k])]).filter(([, v]) => v !== "");
+  const notes = ["lesson", "note"].filter((k) => t[k]);
+  const shot = /^https?:\/\//i.test(t.shot || "") ? t.shot : "";
+  const card = el("article", { class: "dj-card dj-read" + (t.source === "demo" ? " bk-demo" : ""), "data-id": String(t.id) });
+  card.append(el("header", { class: "dj-top" }, dayTop(x)));
+  if (pairs.length) {
+    card.append(el("dl", { class: "dj-rgrid" }, pairs.map(([c, v]) => el("div", { class: "dj-f dj-rf" + (c.k === "rulesOk" && v === "Hayır" ? " bk-alarm" : ""), "data-k": c.k }, [
+      el("dt", { text: c.h }), el("dd", { text: v }),
+    ]))));
+  }
+  for (const k of notes) card.append(el("div", { class: "dj-rnote", "data-k": k }, [el("span", { text: COL[k].h }), el("p", { text: t[k] })]));
+  if (shot) card.append(el("a", { class: "bk-link dj-rshot", href: shot, target: "_blank", rel: "noopener noreferrer", text: "Ekran görüntüsü ↗" }));
+  if (!pairs.length && !notes.length && !shot) card.append(el("p", { class: "dj-rempty", text: "Ayrıntı girilmemiş: setup, seans, duygu ve dersi Düzenle'den ekleyebilirsin." }));
+  // A double click anywhere on the card is Düzenle as well.
+  card.addEventListener("dblclick", (ev) => { if (!ev.target.closest("button, a")) toggleEdit(String(t.id)); });
+  return card;
 }
 
 function fillDayKpis(box, rs) {
@@ -823,7 +883,7 @@ function refreshDay() {
   const byId = new Map(rs.map((x) => [String(x.t.id), x]));
   for (const c of cards) {
     const x = byId.get(c.dataset.id);
-    c.querySelector(".dj-top").replaceChildren(...topParts(x, null).filter(Boolean));
+    c.querySelector(".dj-top").replaceChildren(...dayTop(x));
     c.querySelector('[data-k="rulesOk"]')?.classList.toggle("bk-alarm", x.t.rulesOk === "Hayır");
   }
   $("#bk-count").textContent = `${state.rows.length} işlem`;
@@ -960,6 +1020,17 @@ async function commitImport() {
 
 /* ── İstatistik ─────────────────────────────────────────────────────── */
 
+// fold is the "Ayrıntılar" of a page: the headline stays in view, the full
+// tables wait one click away, and the page remembers having been opened.
+function fold(key, label, kids) {
+  const d = el("details", { class: "bk-fold", id: `bk-fold-${key}` }, [
+    el("summary", { text: label }), el("div", { class: "bk-stats" }, kids),
+  ]);
+  d.open = localStorage.getItem(`book.more.${key}`) === "1";
+  d.addEventListener("toggle", () => localStorage.setItem(`book.more.${key}`, d.open ? "1" : "0"));
+  return d;
+}
+
 function renderStats(body) {
   const rs = state.rows;
   // With no trade there is nothing to measure: one line and the step that
@@ -1047,13 +1118,30 @@ function renderStats(body) {
       compact: (v) => fmtN(v, 0),
       day: (d, long) => (long ? dayLong : dayFmt).format(utcDay(d)),
     });
+  // Five figures answer "how am I doing"; everything else is a click away.
+  const kpis = el("div", { class: "bk-kpis", id: "bk-stats-kpis" }, [
+    kpi("Net K/Z", $v(a.total), sign(a.total), a.ret === null ? "" : `Getiri ${P(a.ret)}`, "Bütün işlemlerin K/Z toplamı · Getiri = toplam K/Z ÷ başlangıç bakiyesi"),
+    kpi("Win rate", P(p.winRate), "", `${p.win}K / ${p.loss}Z${p.be ? ` / ${p.be}BE` : ""}`, `Win ÷ (Win + Loss), BE sayılmaz\n${TIP.result(s.breakevenR)}`),
+    kpi("Profit factor", p.pf === null ? "—" : fmtN(p.pf), p.pf === null ? "" : p.pf >= 1 ? "pos" : "neg", `${p.n} işlem`, "Artı R toplamı ÷ eksi R toplamı (mutlak); 1'in üstü: kazançlar kayıplardan büyük"),
+    kpi("Beklenti", R(p.expectancy), sign(p.expectancy), `Toplam ${R(p.totalR)}`, `İşlem başı R = toplam R ÷ işlem sayısı (BE dahil)\n${TIP.r}`),
+    kpi("Maks. DD", P(a.maxDD), a.maxDD < 0 ? "neg" : "", a.toDDLimit === null ? "" : `Limite kalan ${P(a.toDDLimit)}`, "Zirveden en derin düşüş: her işlemden sonra bakiye ÷ o ana kadarki en yüksek bakiye − 1"),
+  ]);
+  // What needs attention is never folded away.
+  const flags = [];
+  if (a.status && a.status !== "Devam") flags.push([a.status, statusCls === "pos" ? "pos" : "bad"]);
+  if (a.worstDay !== null && a.worstDay <= -a.dailyLimit) flags.push([`Günlük kayıp limiti aşıldı: en kötü gün ${$v(a.worstDay)}`, "bad"]);
+  if (a.overRisk) flags.push([`${a.overRisk} işlemde risk hedefi (%${fmtN(s.riskTarget * 100)}) aşıldı`, "bad"]);
   body.innerHTML = "";
-  body.append(el("div", { class: "bk-stats" }, [
-    chart,
-    perfBox, acctBox,
-    cut("Seans", (x) => x.session), cut("Parite", (x) => ticker(x.t.symbol)), cut("Setup", (x) => x.t.setup),
-    cut("Gün", (x) => x.day), cut("Yön", (x) => (x.t.side === "short" ? "Short" : "Long")),
-  ]));
+  body.append(
+    kpis,
+    flags.length ? el("div", { class: "bk-flags" }, flags.map(([t, c]) => el("span", { class: `bk-flag ${c}`, text: t }))) : "",
+    el("div", { class: "bk-stats" }, [chart]),
+    fold("stats", "Ayrıntılar · performans, hesap durumu, seans / parite / setup / gün / yön kırılımları", [
+      perfBox, acctBox,
+      cut("Seans", (x) => x.session), cut("Parite", (x) => ticker(x.t.symbol)), cut("Setup", (x) => x.t.setup),
+      cut("Gün", (x) => x.day), cut("Yön", (x) => (x.t.side === "short" ? "Short" : "Long")),
+    ]),
+  );
 }
 
 /* ── BT Analiz ──────────────────────────────────────────────────────── */
@@ -1115,13 +1203,56 @@ function renderAnalysis(body) {
 
   const card = (title, note, ...kids) => el("section", { class: "bk-card bk-wide" }, [el("h3", { text: title }), note ? el("p", { class: "muted bk-note", text: note }) : null, ...kids]);
   body.innerHTML = "";
-  body.append(el("div", { class: "bk-stats" }, [
+  body.append(verdictCard(rs), el("div", { class: "bk-kpis", id: "bt-facts" }, [
+    kpi("En iyi hedef", tp.best === null ? "—" : `${fmtN(tp.best, 1)}R`, "",
+      tp.best === null ? "MFE girilen işlem yok" : `Beklenti ${R(tp.rows.find((r) => r.target === tp.best)?.expectancy)} · ${tp.rows[0]?.n ?? 0} işlem`,
+      "MFE'ye göre: hangi sabit hedef en yüksek net beklentiyi verirdi (TP simülasyonu)"),
+    kpi("Challenge", !ch.trials ? "—" : ch.passed + ch.failed ? `${ch.passed} / ${ch.passed + ch.failed} geçti` : "Sürüyor", ch.passed ? "pos" : ch.failed ? "neg" : "",
+      ch.trials ? `${ch.ongoing ? `${ch.ongoing} deneme sürüyor` : "Hepsi bitti"}${ch.passRate === null ? "" : ` · %${fmtN(ch.passRate * 100, 0)}`}` : "",
+      "Backtest sırasıyla, Ayarlar'daki risk ve kurallarla oynanan challenge denemeleri"),
+    kpi("Maliyetin payı", c.share === null ? "—" : P(c.share), c.share !== null && c.share >= 0.5 ? "neg" : "",
+      c.cost === null ? "" : `İşlem başı ${R(c.cost, 3)}`, "Spread + komisyonun brüt beklentiden yediği pay"),
+  ]), fold("analysis", "Ayrıntılar · güvenilirlik tablosu, TP simülasyonu, challenge, maliyet", [
     card("1) Güvenilirlik — beklenti gerçek mi, şans mı?", "t: ortalama R'nin kaç standart hatayla sıfırdan uzak olduğu; kabaca t > 2 şansla açıklanmaz. %95 alt sınır: gerçek beklentinin %95 ihtimalle bundan büyük olduğu değer; 0'ın üstünde değilse kenar kanıtlanmamıştır. Asıl karar Kör test satırına göre: Geliştirme'deki sonuç her zaman iyimserdir.", rel),
     card("2) TP simülasyonu — hangi hedef en iyi?", "MFE girilen işlemler: MFE ≥ hedef ise +hedef, değilse −1R (temkinli); hepsinden maliyet düşülür. En iyi hedef yeşil. Az işlemle (≲50) çıkan en iyi hedef çoğunlukla gürültüdür; Kör testte doğrula.", tpTable),
     el("section", { class: "bk-card" }, [el("h3", { text: "3) Challenge simülasyonu" }),
       el("p", { class: "muted bk-note", text: "Backtest sırasıyla, Ayarlar'daki risk ve kurallarla oynanır; geçince ya da kalınca yeni deneme başlar. Günlük limit gün içi kapanan K/Z ile ölçülür (işlem içi dalgalanma görünmez)." }), ...chBox]),
     el("section", { class: "bk-card" }, [el("h3", { text: "4) Maliyet etkisi" }), ...costBox]),
   ]));
+}
+
+// MIN_TRADES is where the reliability test starts to mean something.
+const MIN_TRADES = 30;
+
+// verdictCard answers the one question BT Analiz is for: is the rule set's
+// edge proven. It judges the latest rule version on its blind test when
+// there is one (the development sample always flatters), else on all of it.
+function verdictCard(rs) {
+  const last = rs.length ? rs[rs.length - 1].t.ruleVersion : "";
+  const pool = last ? rs.filter((x) => x.t.ruleVersion === last) : rs;
+  const blind = pool.filter((x) => x.t.sample === "Kör test");
+  const basis = blind.length ? blind : pool;
+  const g = btGroup(basis);
+  const name = last ? `Kural seti ${last}` : "Kural seti";
+  const [head, cls] = g.n < 2 ? ["Henüz karar için işlem yok", ""]
+    : g.n < MIN_TRADES ? ["Henüz kanıtlanmadı", ""]
+    : g.decision === "Anlamlı pozitif kenar" ? ["Kenar kanıtlandı", "pos"]
+    : g.decision === "Kenar yok" ? ["Kenar yok", "neg"]
+    : ["Pozitif, ama şans olabilir", "warn"];
+  const R = (v) => (v === null || v === undefined ? "—" : `${fmtN(v)}R`);
+  const facts = g.n ? `${g.n} işlem · ortalama ${R(g.mean)} · %95 alt sınır ${R(g.lower)}` : "Backtest'e işlem girdikçe burada karar çıkar.";
+  const why = blind.length ? "Kör teste göre." : g.n ? "Kör test işlemi yok: bu, Geliştirme dahil bütün işlemlere göre; gerçekte daha iyimser." : "";
+  const progress = g.n < MIN_TRADES ? el("div", { class: "bt-progress", role: "progressbar", "aria-valuemin": "0", "aria-valuemax": String(MIN_TRADES), "aria-valuenow": String(g.n), title: `Güvenilir karar için en az ${MIN_TRADES} işlem` }, [
+    el("i", { style: `width: ${Math.min(100, (g.n / MIN_TRADES) * 100).toFixed(1)}%` }),
+    el("span", { text: `${g.n}/${MIN_TRADES} işlem` }),
+  ]) : null;
+  return el("section", { class: `bt-verdict ${cls}`, id: "bt-verdict" }, [
+    el("div", { class: "bt-v-name", text: name }),
+    el("h2", { class: "bt-v-head", text: head }),
+    el("p", { class: "bt-v-facts", text: facts }),
+    progress,
+    why ? el("p", { class: "bt-v-why", text: why }) : null,
+  ]);
 }
 
 /* ── Ayarlar ────────────────────────────────────────────────────────── */
@@ -1131,54 +1262,153 @@ const LIST_NAMES = [
   ["emotion", "Duygu"], ["tf", "Giriş TF"], ["version", "Kural sürümü"],
 ];
 
+// The settings page saves itself: a figure when it is left, a list or cost
+// the moment it changes. Lists are chips (add, remove) and costs a table, so
+// nothing is typed in a format the page has to guess back.
+const settingsDraft = { lists: {}, costs: {} };
+
 function renderSettings(body) {
   const s = state.settings;
-  const pct = (id, label, v, hint) => el("label", { class: "bk-set" }, [
-    el("span", { text: label }), el("input", { id, type: "number", step: "any", value: +(v * 100).toFixed(4) }), el("i", { text: "%" }), el("small", { text: hint }),
-  ]);
-  const form = el("form", { class: "bk-settings", onsubmit: (ev) => { ev.preventDefault(); saveSettings(); } }, [
+  settingsDraft.lists = structuredClone(s.lists || {});
+  settingsDraft.costs = { ...(s.costs || {}) };
+  const field = (id, label, value, unit, hint) => {
+    const input = el("input", { id, type: "number", step: "any", inputmode: "decimal", value, onchange: () => queueSettings(input) });
+    return el("label", { class: "bk-set" }, [el("span", { text: label }), input, el("i", { text: unit }), el("small", { text: hint })]);
+  };
+  const pct = (v) => +(v * 100).toFixed(4);
+  const form = el("form", { class: "bk-settings", onsubmit: (ev) => ev.preventDefault() }, [
+    el("p", { class: "bk-set-note", id: "bs-status", text: "Değişiklikler kendiliğinden kaydedilir." }),
     el("section", { class: "bk-card" }, [
-      el("h3", { text: "Hesap ayarları" }),
-      el("label", { class: "bk-set" }, [el("span", { text: "Başlangıç bakiyesi" }), el("input", { id: "bs-start", type: "number", step: "any", value: s.startBalance }), el("i", { text: "$" }), el("small", { text: "Challenge ya da hesap büyüklüğün. Demo süzgecinde demo hesabın kendi başlangıcı kullanılır." })]),
-      pct("bs-risk", "İşlem başı risk hedefi", s.riskTarget, "Bunu aşan işlemler Journal'da kırmızı görünür."),
-      pct("bs-daily", "Günlük maks. kayıp", s.dailyLimit, "Firmanın kuralı; başlangıç bakiyesi üzerinden."),
-      pct("bs-dd", "Maks. toplam drawdown", s.maxDrawdown, "Zirveden."),
-      pct("bs-target", "Kâr hedefi", s.profitTarget, "Challenge fazının hedefi."),
-      el("label", { class: "bk-set" }, [el("span", { text: "Breakeven eşiği" }), el("input", { id: "bs-be", type: "number", step: "any", value: s.breakevenR }), el("i", { text: "R" }), el("small", { text: "Sonucu ±bu değerin içinde kalan işlem BE sayılır." })]),
-      el("label", { class: "bk-set" }, [el("span", { text: "Fiyatsız işlem maliyeti" }), el("input", { id: "bs-pcost", type: "number", step: "any", value: s.pricelessCostR ?? 0.05 }), el("i", { text: "R" }), el("small", { text: "Manuel R girilen ya da paritesinin maliyeti tanımsız backtest işleminden düşülür." })]),
+      el("h3", { text: "Hesap ve kurallar" }),
+      field("bs-start", "Başlangıç bakiyesi", s.startBalance, "$", "Challenge ya da hesap büyüklüğün. Demo süzgecinde demo hesabın kendi başlangıcı kullanılır."),
+      field("bs-risk", "İşlem başı risk hedefi", pct(s.riskTarget), "%", "Bunu aşan işlemler Journal'da kırmızı görünür."),
+      field("bs-daily", "Günlük maks. kayıp", pct(s.dailyLimit), "%", "Firmanın kuralı; başlangıç bakiyesi üzerinden."),
+      field("bs-dd", "Maks. toplam drawdown", pct(s.maxDrawdown), "%", "Zirveden."),
+      field("bs-target", "Kâr hedefi", pct(s.profitTarget), "%", "Challenge fazının hedefi."),
+      el("details", { class: "bk-fold bk-adv" }, [
+        el("summary", { text: "Gelişmiş" }),
+        field("bs-be", "Breakeven eşiği", s.breakevenR, "R", "Sonucu ±bu değerin içinde kalan işlem BE sayılır."),
+        field("bs-pcost", "Fiyatsız işlem maliyeti", s.pricelessCostR ?? 0.05, "R", "Manuel R girilen ya da paritesinin maliyeti tanımsız backtest işleminden düşülür."),
+      ]),
     ]),
-    el("section", { class: "bk-card" }, [
-      el("h3", { text: "Açılır listeler" }),
-      el("p", { class: "muted", text: "Her satıra bir seçenek. Yön, HTF Bias ve Evet/Hayır sabittir; hesaplar onları okur." }),
-      el("div", { class: "bk-lists" }, LIST_NAMES.map(([k, label]) => el("label", {}, [
-        el("span", { text: label }), el("textarea", { id: `bs-list-${k}`, rows: "8", text: (s.lists[k] || []).join("\n") }),
-      ]))),
+    el("section", { class: "bk-card bk-chips-card" }, [
+      el("h3", { text: "Seçenek listeleri" }),
+      el("p", { class: "muted bk-note", text: "Kartlardaki açılır listelerde çıkanlar. Yön, HTF Bias ve Evet/Hayır sabittir; hesaplar onları okur." }),
+      ...LIST_NAMES.map(([k, label]) => el("div", { class: "bk-chips-row" }, [
+        el("span", { class: "bk-chips-label", text: label }),
+        el("div", { class: "bk-chips", id: `bs-list-${k}`, "data-list": k }),
+      ])),
     ]),
     el("section", { class: "bk-card" }, [
       el("h3", { text: "Parite maliyetleri" }),
-      el("p", { class: "muted", text: "Spread + komisyon, fiyat biriminde, açılış ve kapanış toplamı (XAUUSD 0.35 = 35 cent). Backtest'in net R'si bunu düşer. Satır başına: PARİTE değer" }),
-      el("textarea", { id: "bs-costs", rows: "8", text: Object.entries(s.costs || {}).map(([k, v]) => `${k} ${v}`).join("\n") }),
+      el("p", { class: "muted bk-note", text: "Spread + komisyon, fiyat biriminde, açılış ve kapanış toplamı (XAUUSD 0.35 = 35 cent). Backtest'in net R'si bunu düşer." }),
+      el("table", { class: "bk-cut bk-costs", id: "bs-costs" }, [
+        el("thead", {}, [el("tr", {}, [el("th", { text: "Parite" }), el("th", { class: "r", text: "Maliyet" }), el("th", { "aria-label": "Sil" })])]),
+        el("tbody"),
+        el("tfoot", {}, [el("tr", {}, [
+          el("td", {}, [el("input", { id: "bs-cost-sym", placeholder: "Parite (ör. XAUUSD)", "aria-label": "Yeni parite", onkeydown: (ev) => { if (ev.key === "Enter") { ev.preventDefault(); addCost(); } } })]),
+          el("td", { class: "r" }, [el("input", { id: "bs-cost-val", type: "number", step: "any", inputmode: "decimal", placeholder: "0.35", "aria-label": "Maliyet", onkeydown: (ev) => { if (ev.key === "Enter") { ev.preventDefault(); addCost(); } } })]),
+          el("td", {}, [el("button", { type: "button", class: "ghost small", id: "bs-cost-add", text: "Ekle", onclick: () => addCost() })]),
+        ])]),
+      ]),
     ]),
-    el("div", { class: "bk-save" }, [el("button", { class: "primary", type: "submit", text: "Kaydet" })]),
   ]);
   body.innerHTML = "";
   body.append(form);
+  for (const [k] of LIST_NAMES) drawChips(k);
+  drawCosts();
 }
 
-const saveSettings = guard(async () => {
-  const val = (id) => Number(String($(`#${id}`).value).replace(",", "."));
-  const lists = {};
-  for (const [k] of LIST_NAMES) lists[k] = $(`#bs-list-${k}`).value.split("\n").map((v) => v.trim()).filter(Boolean);
-  const costs = {};
-  for (const line of $("#bs-costs").value.split("\n")) {
-    const m = line.trim().match(/^(\S+)\s+([\d.,]+)$/);
-    if (m) costs[m[1].toUpperCase()] = Number(m[2].replace(",", "."));
-  }
-  state.settings = await post("/api/book/settings", {
-    startBalance: val("bs-start"), riskTarget: val("bs-risk") / 100, dailyLimit: val("bs-daily") / 100,
-    maxDrawdown: val("bs-dd") / 100, profitTarget: val("bs-target") / 100, breakevenR: val("bs-be"), pricelessCostR: val("bs-pcost"), lists, costs,
+function drawChips(k) {
+  const box = $(`#bs-list-${k}`);
+  if (!box) return;
+  const items = settingsDraft.lists[k] || [];
+  const add = el("input", { class: "bk-chip-add", placeholder: "+ Ekle", "aria-label": `${LIST_NAMES.find((x) => x[0] === k)[1]} ekle`,
+    onkeydown: (ev) => {
+      if (ev.key === "Enter") { ev.preventDefault(); const v = add.value; add.value = ""; addChip(k, v); }
+      else if (ev.key === "Backspace" && !add.value && items.length) removeChip(k, items.length - 1);
+    },
+    onblur: () => { const v = add.value; add.value = ""; if (v.trim()) addChip(k, v, false); } });
+  box.replaceChildren(...items.map((v, i) => el("span", { class: "bk-chip" }, [
+    el("span", { text: v }),
+    el("button", { type: "button", class: "bk-chip-x", text: "×", "aria-label": `${v} kaldır`, title: "Kaldır", onclick: () => removeChip(k, i) }),
+  ])), add);
+}
+
+function addChip(k, raw, refocus = true) {
+  const v = raw.trim();
+  const list = settingsDraft.lists[k] || (settingsDraft.lists[k] = []);
+  if (v && !list.some((x) => x.toLowerCase() === v.toLowerCase())) list.push(v);
+  drawChips(k);
+  if (refocus) $(`#bs-list-${k} .bk-chip-add`)?.focus();
+  if (v) queueSettings($(`#bs-list-${k}`));
+}
+
+function removeChip(k, i) {
+  settingsDraft.lists[k].splice(i, 1);
+  drawChips(k);
+  $(`#bs-list-${k} .bk-chip-add`)?.focus();
+  queueSettings($(`#bs-list-${k}`));
+}
+
+function drawCosts() {
+  const tb = $("#bs-costs tbody");
+  if (!tb) return;
+  const rows = Object.entries(settingsDraft.costs).sort(([a], [b]) => a.localeCompare(b));
+  tb.replaceChildren(...rows.map(([sym, v]) => {
+    const input = el("input", { type: "number", step: "any", inputmode: "decimal", value: v, "aria-label": `${sym} maliyeti`,
+      onchange: () => { const n = Number(String(input.value).replace(",", ".")); if (Number.isFinite(n) && n >= 0) { settingsDraft.costs[sym] = n; queueSettings(input); } else flashField(input, "failed"); } });
+    return el("tr", { "data-sym": sym }, [el("td", { text: sym }), el("td", { class: "r" }, [input]),
+      el("td", {}, [el("button", { type: "button", class: "bk-chip-x", text: "×", "aria-label": `${sym} sil`, title: "Sil", onclick: () => { delete settingsDraft.costs[sym]; drawCosts(); queueSettings($("#bs-costs")); } })])]);
+  }));
+  if (!rows.length) tb.append(el("tr", {}, [el("td", { colspan: "3", class: "muted", text: "Henüz maliyet yok: backtest net R'si fiyatsız işlem maliyetini düşer." })]));
+}
+
+function addCost() {
+  const sym = $("#bs-cost-sym"), val = $("#bs-cost-val");
+  const name = sym.value.trim().toUpperCase().replace(/\s+/g, "");
+  const n = Number(String(val.value).replace(",", "."));
+  if (!name) { flashField(sym, "failed"); sym.focus(); return; }
+  if (val.value === "" || !Number.isFinite(n) || n < 0) { flashField(val, "failed"); val.focus(); return; }
+  settingsDraft.costs[name] = n;
+  sym.value = ""; val.value = "";
+  drawCosts();
+  sym.focus();
+  queueSettings($(`#bs-costs tr[data-sym="${CSS.escape(name)}"] input`) || $("#bs-costs"));
+}
+
+// queueSettings saves after a change, one save at a time: a change made while
+// one is on its way is sent right after it, with everything as it is then.
+let settingsBusy = null, settingsAgain = null;
+function queueSettings(field) {
+  if (settingsBusy) { settingsAgain = field; return; }
+  settingsBusy = saveSettings(field).finally(() => {
+    settingsBusy = null;
+    const next = settingsAgain;
+    settingsAgain = null;
+    if (next) queueSettings(next);
   });
-  renderFilter();
-  toast("Ayarlar kaydedildi");
-  render();
-});
+}
+
+async function saveSettings(field) {
+  const val = (id) => Number(String($(`#${id}`).value).replace(",", "."));
+  const ids = ["bs-start", "bs-risk", "bs-daily", "bs-dd", "bs-target", "bs-be", "bs-pcost"];
+  const bad = ids.find((id) => $(`#${id}`).value === "" || !Number.isFinite(val(id)) || val(id) < 0);
+  if (bad) { flashField($(`#${bad}`).closest(".bk-set"), "failed"); return; }
+  const status = $("#bs-status");
+  try {
+    state.settings = await post("/api/book/settings", {
+      startBalance: val("bs-start"), riskTarget: val("bs-risk") / 100, dailyLimit: val("bs-daily") / 100,
+      maxDrawdown: val("bs-dd") / 100, profitTarget: val("bs-target") / 100, breakevenR: val("bs-be"), pricelessCostR: val("bs-pcost"),
+      lists: settingsDraft.lists, costs: settingsDraft.costs,
+    });
+    renderFilter();
+    flashField(field?.closest(".bk-set, .bk-chips-row, tr") || field, "saved");
+    if (status?.isConnected) { status.textContent = "✓ Kaydedildi"; status.classList.add("ok"); }
+  } catch (err) {
+    flashField(field?.closest(".bk-set, .bk-chips-row, tr") || field, "failed");
+    if (status?.isConnected) { status.textContent = `Kaydedilemedi: ${err.message}`; status.classList.remove("ok"); }
+    toast(`Ayarlar kaydedilemedi: ${err.message}`, true);
+  }
+}
+

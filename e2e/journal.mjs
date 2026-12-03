@@ -106,12 +106,28 @@ try {
 
   // Settings: change the start balance; the balance follows.
   await js(`document.querySelector('.bk-tab[data-page="settings"]').click()`); await sleep(500);
-  await js(`document.getElementById('bs-start').value = '25000'; document.querySelector('.bk-settings button[type=submit]').click()`); await sleep(1000);
+  await js(`(() => { const i = document.getElementById('bs-start'); i.value = '25000'; i.dispatchEvent(new Event('change', { bubbles: true })); })()`); await sleep(1000);
   const s = (await api("/api/book/settings")).body;
   check("B11 ayarlar kaydedildi", s.startBalance === 25000 && s.lists.account.includes("Challenge Faz 1"), JSON.stringify(s).slice(0, 120));
   await js(`document.querySelector('.bk-tab[data-page="stats"]').click()`); await sleep(500);
   const bal = await js(`[...document.querySelectorAll('.bk-kv')].map((k) => k.textContent).find((t) => t.startsWith('Güncel bakiye'))`);
   check("B12 bakiye yeni başlangıçtan", bal === "Güncel bakiye25,009.40 $", bal);
+  const head = await js(`({ kpis: [...document.querySelectorAll('#bk-stats-kpis .bk-kpi > span')].map((x) => x.textContent), fold: !!document.getElementById('bk-fold-stats'), open: document.getElementById('bk-fold-stats')?.open })`);
+  check("B12b İstatistik 5 sayıyla açılır, ayrıntılar katlı", head.kpis.join("|") === "Net K/Z|Win rate|Profit factor|Beklenti|Maks. DD" && head.fold && head.open === false, JSON.stringify(head));
+
+  // Settings save themselves: a chip added and removed, a cost added.
+  await js(`document.querySelector('.bk-tab[data-page="settings"]').click()`); await sleep(500);
+  await js(`(() => { const i = document.querySelector('#bs-list-setup .bk-chip-add'); i.value = 'E2E Setup'; i.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true })); })()`); await sleep(900);
+  const added = (await api("/api/book/settings")).body.lists.setup;
+  await js(`[...document.querySelectorAll('#bs-list-setup .bk-chip')].find((c) => c.textContent.startsWith('E2E Setup')).querySelector('button').click()`); await sleep(900);
+  const removed = (await api("/api/book/settings")).body.lists.setup;
+  await js(`document.getElementById('bs-cost-sym').value = 'e2eusd'; document.getElementById('bs-cost-val').value = '0.7'; document.getElementById('bs-cost-add').click()`); await sleep(900);
+  const costs = (await api("/api/book/settings")).body.costs;
+  const ui = await js(`({ textareas: document.querySelectorAll('.bk-settings textarea').length, submit: !!document.querySelector('.bk-settings button[type=submit]'), status: document.getElementById('bs-status').textContent, row: !!document.querySelector('#bs-costs tr[data-sym="E2EUSD"]') })`);
+  await shot("book_settings");
+  check("B12c Ayarlar: etiket eklendi/çıkarıldı, maliyet eklendi, kendiliğinden kaydedildi",
+    added.includes("E2E Setup") && !removed.includes("E2E Setup") && costs.E2EUSD === 0.7 && ui.textareas === 0 && !ui.submit && ui.status === "✓ Kaydedildi" && ui.row,
+    JSON.stringify({ added: added.slice(-2), removed: removed.slice(-2), cost: costs.E2EUSD, ui }));
 
   // Delete the trade from its card.
   await js(`document.querySelector('.bk-tab[data-page="journal"]').click()`); await sleep(500);
