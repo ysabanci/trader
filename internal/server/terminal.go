@@ -119,7 +119,7 @@ func (s *Server) live(w http.ResponseWriter, r *http.Request) {
 	}
 	flusher, ok := w.(http.Flusher)
 	if !ok {
-		writeErr(w, http.StatusInternalServerError, errors.New("akış desteklenmiyor"))
+		writeErr(w, http.StatusInternalServerError, say("akış desteklenmiyor"))
 		return
 	}
 	h := w.Header()

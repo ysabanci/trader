@@ -8,6 +8,12 @@ running build is identified by its commit (`/api/health` → `build`).
 
 ## Unreleased
 
+- Errors read as sentences, with a code behind them: the server's or a data
+  provider's own trouble (a database message, a provider's URL) stays in
+  the log and the panel says so plainly with a short reference to quote
+  (kod 3f9a1c); no connection says "Bağlantı kurulamadı" instead of
+  "Failed to fetch"; nginx's page while the app restarts no longer shows
+  as HTML in a notice.
 - Telegram messages wait in the database until they are sent: a dropped
   connection or a Telegram error is tried again a little later each time, a
   rate limit waits as long as Telegram asks, a restart no longer loses them.

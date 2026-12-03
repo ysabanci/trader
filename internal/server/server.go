@@ -197,7 +197,7 @@ func writeJSON(w http.ResponseWriter, code int, v any) {
 		log.Printf("encode response: %v", err)
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(http.StatusInternalServerError)
-		w.Write([]byte(`{"error":"yanıt oluşturulamadı"}`))
+		w.Write([]byte(`{"error":"yanıt oluşturulamadı","code":"internal"}`))
 		return
 	}
 	w.Header().Set("Content-Type", "application/json; charset=utf-8")
@@ -205,8 +205,9 @@ func writeJSON(w http.ResponseWriter, code int, v any) {
 	w.Write(body)
 }
 
+// writeErr answers with an error and its code (errcode.go).
 func writeErr(w http.ResponseWriter, code int, err error) {
-	writeJSON(w, code, map[string]string{"error": err.Error()})
+	writeJSON(w, code, errorBody(code, err))
 }
 
 // health answers without a session, so it says nothing but "up". With
