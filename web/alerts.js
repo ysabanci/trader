@@ -183,7 +183,7 @@ export function openAlertDialog({ symbol, drawing = null, space = "", at = null,
   })));
 
   const priceInput = drawing ? null : el("input", {
-    type: "number", step: "any", value: level ? String(+level.toPrecision(8)) : "",
+    type: "number", step: "any", inputmode: "decimal", value: level ? String(+level.toPrecision(8)) : "",
     class: "alert-price", oninput: (ev) => { level = Number(ev.target.value); },
   });
   const note = el("input", { type: "text", maxlength: "200", placeholder: "Not (isteğe bağlı) — ör. Londra'da short ara" });
@@ -282,16 +282,21 @@ function renderList() {
     }, svg("M6 6l12 12M18 6L6 18")),
   ]);
 
+  // A price alert at the price now, to edit: the way to set one without a
+  // drawing or a keyboard — the only way on a phone.
+  const add = el("button", { type: "button", class: "primary small alert-add", text: "+ Fiyat alarmı",
+    onclick: () => openAlertDialog({ symbol: sym, anchor: add }) });
   pop.replaceChildren(
     el("div", { class: "pop-head" }, [
       el("span", { text: "Alarmlar" }),
+      add,
       el("div", { class: "tf-chips" }, [["symbol", ticker(sym)], ["all", "Hepsi"]].map(([v, label]) => el("button", {
         type: "button", class: "tf-chip" + (state.scope === v ? " on" : ""), text: label,
         onclick: () => { state.scope = v; renderList(); },
       }))),
     ]),
     el("div", { class: "alert-body" }, items.length ? items.filter((a) => a.kind !== "sweep" || state.scope === "all").map(row)
-      : [el("div", { class: "muted alert-empty", text: "Alarm yok. Çizime sağ tıkla → Alarm kur, ya da imleç bir fiyattayken ⌥A." })]),
+      : [el("div", { class: "muted alert-empty", text: "Alarm yok. + Fiyat alarmı ile kur; grafikte çizime sağ tıkla → Alarm kur, ya da imleç bir fiyattayken ⌥A." })]),
     el("label", { class: "alert-sweep" }, [
       el("input", {
         type: "checkbox", checked: sweep?.active ? "" : null,

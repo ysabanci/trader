@@ -24,7 +24,7 @@ export const SECTIONS = [
       {
         items: [
           { t: "Üst çubuk", d: "Sekmeler, bağlantı durumu, saat, tema, kılavuz ve hesap menüsü." },
-          { t: "Yan panel", d: "Grafiğin sağında; en sağdaki ikon şeridinden bölme seçilir: **İzleme listesi**, **Demo hesap** (pozisyonlar, emirler, geçmiş), **Alarmlar** ve **Ekonomik takvim**. Bir anda bir bölme açık durur; aynı ikona yeniden tıklamak paneli kapatır, grafik genişliği geri alır. Açık bölme sayfa yenilenince de hatırlanır. Telefonda şerit grafiğin altında bir satırdır, bölme onun altında açılır." },
+          { t: "Yan panel", d: "Grafiğin sağında; en sağdaki ikon şeridinden bölme seçilir: **İzleme listesi**, **Demo hesap** (pozisyonlar, emirler, geçmiş), **Alarmlar** ve **Ekonomik takvim**. Bir anda bir bölme açık durur; aynı ikona yeniden tıklamak paneli kapatır, grafik genişliği geri alır. Açık bölme sayfa yenilenince de hatırlanır. Telefonda şerit yoktur: alttaki çubuktan **Pozisyon** demo hesabı, **Alarm** alarmları, sembolün adına dokunmak izleme listesini grafiğin üstünde alttan açılan bir sayfa olarak açar; tutamacı aşağı çekmek, karartılmış grafiğe dokunmak ya da **Grafik** kapatır. Journal telefonda işlemleri kart olarak listeler, dokunulan işlem tam ekran açılır (**← Liste** geri döner), **+** düğmesi sağ altta yüzer." },
           { t: "İzleme listesi", d: "Yan panelin bölmesi; takip ettiğin semboller ve anlık fiyatları. Kısayolu **W**." },
           { t: "Araç çubuğu", d: "Grafiğin üstünde; sembol, periyot, saat dilimi, grafik tipi ve grafik araçları." },
           { t: "Çizim rayı", d: "Grafiğin solundaki dikey şerit; çizim araçları, geri al/ileri al ve çizim listesi." },
@@ -349,9 +349,10 @@ export const SECTIONS = [
     title: "Alarmlar",
     lead: "Alarmlar sunucuda izlenir; sayfa kapalıyken de çalışır. Tetiklenince açık sayfaya bildirim düşer ve kısa bir ses çalar. İzin verdiysen tarayıcı bildirimi de gelir, Telegram bağlıysa yönetici hesabının alarmları Telegram'a da gönderilir: türüne göre sana, gruba ya da ikisine.",
     blocks: [
-      { h: "Alarm kurmanın üç yolu" },
+      { h: "Alarm kurmanın dört yolu" },
       {
         items: [
+          { ui: "+ Fiyat alarmı", t: "Fiyata alarm", d: "Alarmlar panelinin başında. Güncel fiyatla dolu bir form açar: fiyatı değiştir, **Yukarı keser / Aşağı keser / İkisi de**, tekrar ve süre seç, **Kur**. Telefonda alarm kurmanın yolu budur; form alttan açılır." },
           { ui: "Sağ tık", t: "Çizime alarm", d: "Çizime sağ tıkla → **Alarm kur…**. Yatay çizgi, yatay ışın, likidite, fiyat etiketi, trend, ışın, sonsuz çizgi, bilgi çizgisi, ok, dikdörtgen, FVG, order block ve breaker'da çalışır. Alarm çizime bağlanır: çizimi taşırsan alarm da taşınır, silersen alarm da silinir." },
           { ui: "Sağ tık", t: "Fiyata alarm", d: "Grafikte boş bir yere sağ tıkla → **Alarm kur · fiyat**: tıkladığın fiyata alarm." },
           { ui: "⌥A", t: "İmleçteki fiyat", d: "İmlecin altındaki fiyata alarm penceresi açar." },

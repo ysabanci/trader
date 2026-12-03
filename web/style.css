@@ -1295,7 +1295,7 @@ td { font-family: var(--mono); font-variant-numeric: tabular-nums; }
 ::-webkit-scrollbar-track { background: transparent; }
 
 @media (max-width: 900px) {
-  .news-layout { grid-template-columns: 1fr; }
+  .news-layout { grid-template-columns: 1fr; grid-template-rows: auto minmax(0, 1fr); }
   .news-side { max-height: 200px; }
   .side-panel { width: 280px; }
 }
@@ -1550,50 +1550,125 @@ td { font-family: var(--mono); font-variant-numeric: tabular-nums; }
 .go-ict-settings { width: 360px; }
 @media (max-width: 480px) { .go-ict-settings { width: calc(100vw - 32px); } }
 
-/* ── E · dar ekran: kart akışı ──────────────────────────────────────── */
+/* ── E · telefon (≤720px): uygulama kabuğu ─────────────────────────── */
 
-/* Direction E reuses the panels that are already here rather than building a
-   second set for the phone: the difference between the two layouts is where
-   things sit, not what they are. On a narrow screen the app stops being a
-   fixed shell and becomes a column you scroll — chart first, then the
-   watchlist, then whatever else the page carries. */
-@media (max-width: 720px) {
-  /* The desktop shell pins itself to the viewport; a phone needs the page to
-     scroll, and needs dvh because the address bar changes what 100vh means. */
-  body { overflow: auto; }
-  main { height: auto; min-height: calc(100dvh - var(--topbar-h)); }
-  .view { height: auto; overflow: visible; }
-  #view-chart { overflow: visible; }
+/* A phone gets an app's shell, not a page to scroll: the top bar keeps the
+   pills and the account, the pages move to a bar at the bottom (index.html
+   #mobile-nav), the chart fills what is between them, and the chart's panes
+   open as a sheet over it. Every other page scrolls inside the shell. */
+.mobile-nav, .sp-close, .m-title, .sheet-scrim, .bk-panel-bar { display: none; }
+/* A phone held sideways (short and touched) gets the same shell. */
+@media (max-width: 720px), (pointer: coarse) and (max-height: 500px) {
+  :root { --mnav-h: 58px; --topbar-h: calc(52px + env(safe-area-inset-top)); --r-m: 14px; }
+  html, body { overscroll-behavior: none; }
+  body { -webkit-tap-highlight-color: transparent; }
+  main { height: calc(100% - var(--topbar-h) - var(--mnav-h) - env(safe-area-inset-bottom)); }
 
-  .topbar { gap: 10px; padding: 0 8px; overflow-x: auto; }
-  .tabs { flex: none; }
+  /* The top bar: the page's name large on the left, the pills and the
+     account on the right. */
+  .topbar {
+    height: var(--topbar-h); padding: env(safe-area-inset-top) 12px 0; gap: 8px;
+    border-bottom-color: transparent; box-shadow: 0 1px 0 var(--border);
+  }
+  .topbar .brand, .topbar .tabs, #conn-text { display: none; }
+  .m-title { display: block; margin: 0; font-size: 20px; font-weight: 700; letter-spacing: -.01em; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; flex: 1; }
+  .topbar-right { gap: 6px; margin-left: 0; }
+  .guard-pill, .cal-pill { height: 32px; padding: 0 10px; }
+  .cal-pill { max-width: 40vw; }
+  .conn { padding: 0 2px; }
+  #account-btn { width: 36px; height: 36px; padding: 0; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; background: var(--surface-2); border: 1px solid var(--border); }
+  #account-btn svg { width: 19px; height: 19px; }
 
-  .chart-layout { display: flex; flex-direction: column; height: auto; gap: 8px; }
+  /* The bottom bar: frosted, the open page's icon in a pill. */
+  .mobile-nav {
+    display: grid; grid-template-columns: repeat(5, 1fr); position: fixed; left: 0; right: 0; bottom: 0; z-index: 40;
+    height: calc(var(--mnav-h) + env(safe-area-inset-bottom)); padding: 0 4px env(safe-area-inset-bottom);
+    background: color-mix(in srgb, var(--surface-1) 82%, transparent);
+    -webkit-backdrop-filter: blur(18px) saturate(1.6); backdrop-filter: blur(18px) saturate(1.6);
+    border-top: 1px solid color-mix(in srgb, var(--border) 70%, transparent);
+  }
+  .mn-btn {
+    position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
+    background: none; border: 0; border-radius: 0; color: var(--text-muted); font-size: 11px; font-weight: 500; letter-spacing: .01em; cursor: pointer;
+  }
+  .mn-btn svg { width: 22px; height: 22px; padding: 4px 18px; box-sizing: content-box; border-radius: 16px; transition: background-color var(--dur-2, 180ms) var(--ease, ease), color var(--dur-1, 120ms); }
+  .mn-btn.on { color: var(--text); font-weight: 600; }
+  .mn-btn.on svg { background: var(--accent-dim); color: var(--accent); }
+  .mn-btn:active svg { transform: scale(.92); }
+  .mn-btn[data-count]:not([data-count=""])::after {
+    content: attr(data-count); position: absolute; top: 4px; left: calc(50% + 8px);
+    min-width: 16px; height: 16px; padding: 0 4px; border-radius: 8px; box-sizing: border-box;
+    background: var(--down); color: #fff; font: 600 10px/16px var(--sans); text-align: center; box-shadow: 0 0 0 2px var(--surface-1);
+  }
+  .group-menu { z-index: 60; border-radius: 12px; padding: 6px; min-width: 180px; box-shadow: 0 12px 32px rgba(0, 0, 0, .35); }
+  .group-menu button { min-height: 44px; font-size: 15px; border-radius: 8px; }
 
-  /* The chart is the first card and keeps a fixed slice of the screen: tall
-     enough to read, short enough that what is under it is discoverable. */
-  .chart-area { order: 1; }
-  .chart-body { height: 46dvh; min-height: 240px; }
+  /* The chart fills the screen between the bars. */
+  .chart-layout { display: flex; flex-direction: column; gap: 0; padding: 0; height: 100%; }
+  .chart-area { flex: 1; min-height: 0; border-radius: 0; }
+  .side-rail, .draw-rail, .chart-status { display: none; }
 
-  /* The rail becomes a row of tabs under the chart and the open pane the next
-     card down: beside the chart there is no room on a phone. */
-  .side-rail { order: 2; width: auto; flex-direction: row; justify-content: center; padding: 4px; }
-  .side-panel { order: 3; width: auto; max-height: none; }
-  .sp-pane { overflow: visible; }
-  .watch-list { overflow: visible; }
-  .dd-body { overflow: visible; }
+  /* The chart's head: the instrument (a tap lists the others), its price
+     large and the day's change as a pill, the tools as icons; under them
+     the timeframes as chips that scroll. */
+  .chart-toolbar { height: auto; flex-wrap: wrap; align-items: center; gap: 0 2px; padding: 8px 8px 6px; overflow: visible; border-bottom: 0; }
+  .chart-toolbar .tb-sep, #btn-alerts, #btn-replay, .chart-toolbar .spacer { display: none; }
+  .sym-block { order: 0; flex: 1 1 calc(100% - 46px); min-width: 0; align-items: center; gap: 8px; padding: 0 4px; }
+  #btn-more { order: 1; }
+  .chart-toolbar .tb-type, #btn-indicators, #btn-layers { order: 3; margin-top: 8px; }
+  .sym { font-size: 17px; font-weight: 700; cursor: pointer; }
+  .sym::after { content: ""; display: inline-block; width: 7px; height: 7px; margin: 0 2px 3px 6px; border: solid var(--text-muted); border-width: 0 1.5px 1.5px 0; transform: rotate(45deg); }
+  .sym-price { font-size: 17px; font-weight: 600; }
+  .sym-chg { font-size: 12px; font-weight: 600; padding: 2px 7px; border-radius: 6px; background: var(--surface-2); }
+  .sym-chg.pos { background: color-mix(in srgb, var(--up) 16%, transparent); }
+  .sym-chg.neg { background: color-mix(in srgb, var(--down) 16%, transparent); }
+  .sym-chg .chg-abs { display: none; }
+  .chart-toolbar .tb, .tb-type { width: 38px; height: 38px; }
+  .tf-group { order: 2; flex: 1 1 0; min-width: 0; margin-top: 8px; gap: 6px; overflow-x: auto; scrollbar-width: none; padding: 0 4px; }
+  .tf-group::-webkit-scrollbar { display: none; }
+  .tf-group .tf { flex: none; height: 30px; padding: 0 12px; border-radius: 15px; background: var(--surface-2); font-size: 13px; }
+  .tf-group .tf.on, .tf-group .tf[aria-pressed="true"] { background: var(--text); color: var(--surface-1); }
 
-  /* No drawing by thumb: the rail promises a gesture that does not work at
-     this size, so it does not appear. The objects still render. */
-  .draw-rail { display: none; }
+  /* The chart itself, uncluttered: the session table and the layer rows
+     stay on the desktop (Katmanlar still switches them). */
+  .kl-table, .kl-wait, #ind-legend, #ict-legend, .chart-legend .lg-title { display: none; }
+  .chart-stage { touch-action: pan-x pan-y pinch-zoom; }
 
-  /* Vertical swipe scrolls the page, horizontal belongs to the chart. Without
-     stating it the browser decides, and it decides against the chart. */
-  .chart-stage { touch-action: pan-y; }
+  /* A pane is a sheet over the chart, above the bottom bar, the chart dimmed
+     behind it. */
+  .sheet-scrim:not([hidden]) { display: block; position: fixed; inset: 0 0 calc(var(--mnav-h) + env(safe-area-inset-bottom)); z-index: 34; background: rgba(0, 0, 0, .45); animation: scrim-in var(--dur-2, 180ms) ease; }
+  .side-panel {
+    position: fixed; left: 0; right: 0; bottom: calc(var(--mnav-h) + env(safe-area-inset-bottom)); z-index: 35;
+    width: auto; height: min(54dvh, 480px); border-radius: 18px 18px 0 0; border: 0;
+    box-shadow: 0 -10px 40px rgba(0, 0, 0, .4); animation: sheet-up 240ms cubic-bezier(.2, .9, .3, 1);
+    transition: transform 200ms cubic-bezier(.2, .9, .3, 1);
+  }
+  .sp-close {
+    display: flex; justify-content: center; align-items: center; flex: none; width: 100%; height: 26px;
+    background: none; border: 0; padding: 0; cursor: grab; touch-action: none;
+  }
+  .sp-close span { width: 36px; height: 5px; border-radius: 3px; background: var(--border-2); }
+  /* The chart's legend — the demo's SAT / AL among it — stays above the
+     dimming: a position can be opened with the positions in view. */
+  body:has(#sheet-scrim:not([hidden])) .chart-legend { z-index: 36; }
+  /* Setting an alert is a sheet of its own, over the bar. */
+  :is(.alert-pop, .demo-ticket):not([hidden]) {
+    position: fixed !important; left: 0 !important; right: 0 !important; top: auto !important;
+    bottom: calc(var(--mnav-h) + env(safe-area-inset-bottom)); width: auto; z-index: 61;
+    border-radius: 18px 18px 0 0; box-shadow: 0 -10px 40px rgba(0, 0, 0, .45); animation: sheet-up 240ms cubic-bezier(.2, .9, .3, 1);
+  }
+  .alert-pop .alert-price { font-size: 18px !important; }
+  .alert-pop .tf-chip { padding: 8px 12px; font-size: 14px; border-radius: 8px; }
+  .alert-pop .tf-chips { gap: 6px; flex-wrap: wrap; }
+  .alert-pop .alert-foot .primary, .demo-ticket .primary { min-height: 44px; padding: 0 20px; font-size: 15px; }
+  .alert-pop .style-grid { row-gap: 12px; }
+  .sp-pane { overflow: auto; zoom: 1.12; }
+  .side-panel .side-head, .side-panel .pop-head { padding: 4px 16px 10px; font-size: 16px; font-weight: 600; }
 
-  .chart-toolbar { gap: 6px; padding: 6px; }
-  .chart-toolbar .tool-group { flex-wrap: wrap; }
-  .sym { font-size: 15px; }
+  /* Touch: boxes big enough for a thumb, and 16px text in them so a phone
+     does not zoom in on focus. */
+  input, select, textarea { font-size: 16px !important; }
+  button.ghost, button.primary { min-height: 36px; }
 
   /* A modal on a phone is the screen, not a box on it. */
   .dlg { max-width: 100vw; width: 100vw; border-radius: 0; border: 0; }
@@ -1606,6 +1681,9 @@ td { font-family: var(--mono); font-variant-numeric: tabular-nums; }
      frame so the page never moves sideways. */
   .table-view { overflow-x: auto; }
 }
+
+@keyframes sheet-up { from { transform: translateY(100%); } to { transform: none; } }
+@keyframes scrim-in { from { opacity: 0; } to { opacity: 1; } }
 
 /* Narrow numeric field; a class rather than an inline style, which the CSP blocks. */
 .w-70 { width: 70px; }
@@ -2507,3 +2585,72 @@ input[type="number"]::-webkit-inner-spin-button, input[type="number"]::-webkit-o
 }
 .privacy-btn { color: var(--accent); }
 
+/* The Journal on a phone (after the Journal's own rules, which it narrows):
+   tabs on one row that scrolls, its tools on the next, and the figures a
+   strip that scrolls instead of five stacked cards. */
+@media (max-width: 720px), (pointer: coarse) and (max-height: 500px) {
+  #view-book { border-radius: 0; border-left: 0; border-right: 0; }
+  .bk-tabs { overflow-x: auto; scrollbar-width: none; flex: 1 1 100%; }
+  .bk-tabs::-webkit-scrollbar { display: none; }
+  .bk-head .panel-tools { flex-wrap: wrap; width: 100%; margin-left: 0; row-gap: var(--space-2); }
+  #bk-count { display: none; }
+  .bk-kpis { grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: minmax(132px, 40%); overflow-x: auto; scrollbar-width: none; gap: var(--space-2); }
+  .bk-kpis::-webkit-scrollbar { display: none; }
+  .bk-kpi { padding: var(--space-2) var(--space-3); }
+  .bk-body { padding: var(--space-3); }
+
+  /* The list as cards: the pair and its side, the money on the right; the
+     date and R under them. The rest of the columns are on the trade. */
+  .bk-list-wrap { border: 0; background: none; overflow: visible; }
+  .bk-list, .bk-list tbody { display: block; }
+  .bk-list thead { display: none; }
+  .bk-list tr.bk-row {
+    display: grid; grid-template-columns: auto auto 1fr auto; grid-template-areas: "sym side . pnl" "date date . r";
+    align-items: baseline; column-gap: 8px; row-gap: 3px; padding: 12px 14px; margin-bottom: 8px;
+    background: var(--surface-1); border: 1px solid var(--border); border-radius: var(--r-m, 14px);
+  }
+  .bk-list tr.bk-row.sel { border-color: var(--border); background: var(--surface-1); }
+  .bk-list tr.bk-row:active { background: var(--surface-2); }
+  .bk-list tr.bk-row.bk-demo { box-shadow: inset 3px 0 0 var(--accent); }
+  .bk-list tr.bk-draft { display: block; }
+  .bk-list tr.bk-row td { display: none; height: auto; padding: 0; border: 0; background: none; white-space: nowrap; }
+  .bk-list tr.bk-row td[data-c="Parite"] { display: block; grid-area: sym; font-size: 15px; font-weight: 600; color: var(--text); }
+  .bk-list tr.bk-row td[data-c="Yön"] { display: block; grid-area: side; font-size: 12px; font-weight: 600; }
+  .bk-list tr.bk-row td:is([data-c="K/Z"], [data-c="Net R"]) { display: block; grid-area: pnl; font-size: 15px; font-weight: 600; text-align: right; }
+  .bk-list tr.bk-row td[data-c="Tarih"] { display: block; grid-area: date; font-size: 12px; color: var(--text-muted); }
+  .bk-list tr.bk-row td[data-c="R"] { display: block; grid-area: r; font-size: 12px; text-align: right; }
+
+  /* + İşlem is the screen's floating button, above the bottom bar. */
+  #bk-new {
+    position: fixed; right: 16px; bottom: calc(var(--mnav-h) + env(safe-area-inset-bottom) + 16px); z-index: 39;
+    width: 56px; height: 56px; padding: 0; border-radius: 18px; font-size: 0; line-height: 0;
+    box-shadow: 0 8px 24px color-mix(in srgb, var(--accent) 40%, transparent), 0 2px 6px rgba(0, 0, 0, .3);
+  }
+  #bk-new::before { content: "+"; font-size: 30px; font-weight: 400; line-height: 56px; }
+  #bk-new:active { transform: scale(.94); }
+  .bk-body { padding-bottom: 96px; }
+
+  /* A picked trade is the screen, with a way back. */
+  .bk-panel { position: static; max-height: none; }
+  #view-book:not(.bk-sheet-open) .bk-panel { display: none; }
+  #view-book.bk-sheet-open .bk-panel {
+    display: block; position: fixed; inset: 0; z-index: 50; overflow: auto; background: var(--bg);
+    padding: env(safe-area-inset-top) 12px calc(24px + env(safe-area-inset-bottom)); animation: page-in 220ms cubic-bezier(.2, .9, .3, 1);
+  }
+  .bk-panel-bar { display: flex; position: sticky; top: 0; z-index: 1; margin: 0 -12px 8px; padding: 8px 8px; background: color-mix(in srgb, var(--bg) 86%, transparent); -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); }
+  .bk-panel-back { font-size: 16px; font-weight: 600; border: 0; background: none; color: var(--accent); }
+  .bk-panel .dj-card { border-radius: var(--r-m, 14px); }
+  .bk-panel .dj-fields { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+
+  /* Notices sit above the bottom bar, across the screen. */
+  .toast { bottom: calc(var(--mnav-h) + env(safe-area-inset-bottom) + 12px); left: 12px; right: 12px; transform: none; border-radius: 12px; padding: 12px 14px; font-size: 14px; word-break: break-word; }
+  .toast:not([hidden]) { animation: toast-up var(--dur-2, 180ms) var(--ease, ease); }
+  .home-grid { padding: 12px; gap: 12px; }
+  .home-card { min-height: 0; }
+
+  /* Cards everywhere get the phone's rounder corners. */
+  :is(.home-card, .bk-card, .dj-card, .bk-kpi, .bt-verdict, .cal-head + .bk-kpis .bk-kpi) { border-radius: var(--r-m, 14px); }
+  #view-home { padding-bottom: 12px; }
+}
+@keyframes page-in { from { transform: translateX(24px); opacity: 0; } to { transform: none; opacity: 1; } }
+@keyframes toast-up { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }

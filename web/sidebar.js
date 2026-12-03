@@ -12,6 +12,13 @@ const PANES = ["watch", "demo", "alerts", "calendar"];
 
 let current = "";
 const listeners = new Map(); // pane → Set of fn(open)
+const watchers = new Set();   // fn(pane) on every change
+
+// A phone shows the panel as a sheet over the chart (style.css).
+export const isPhone = () => matchMedia("(max-width: 720px), (pointer: coarse) and (max-height: 500px)").matches;
+
+// onPaneChange calls fn with the open pane ("" for none) whenever it changes.
+export function onPaneChange(fn) { watchers.add(fn); }
 
 export const sidePane = () => current;
 
@@ -34,6 +41,9 @@ export function setPane(name) {
     b.setAttribute("aria-pressed", String(on));
   }
   try { localStorage.setItem(KEY, next); } catch { /* private window */ }
+  const scrim = $("#sheet-scrim");
+  if (scrim) scrim.hidden = !next;
+  for (const fn of watchers) { try { fn(next); } catch (err) { console.error(err); } }
   if (prev === next) return;
   // One pane's failure must not keep the others from hearing.
   const tell = (name, open) => {
@@ -52,17 +62,51 @@ export const togglePane = (name) => setPane(current === name ? "" : name);
 
 // setRailCount puts a count on a pane's icon: open positions, alerts set.
 export function setRailCount(name, n) {
-  const b = $(`.sr-btn[data-pane="${name}"]`);
-  if (b) b.dataset.count = n ? String(n) : "";
+  for (const b of $$(`.sr-btn[data-pane="${name}"], .mn-btn[data-pane="${name}"]`)) b.dataset.count = n ? String(n) : "";
 }
 
 export function initSidebar() {
   for (const b of $$(".sr-btn")) b.addEventListener("click", () => togglePane(b.dataset.pane));
+  $("#sp-close")?.addEventListener("click", () => setPane(""));
+  $("#sheet-scrim")?.addEventListener("click", () => setPane(""));
+  dragToClose();
   let saved = "";
   try {
     saved = localStorage.getItem(KEY);
     // The watchlist used to be a panel over the chart with its own flag.
     if (saved === null) saved = localStorage.getItem("watch-open") === "1" ? "watch" : "";
   } catch { /* private window */ }
-  setPane(saved || "");
+  // A sheet that opens by itself would cover the chart a phone came to see.
+  setPane(isPhone() ? "" : saved || "");
+}
+
+// dragToClose lets a phone's sheet be pulled down by its handle: past a
+// quarter of its height (or flicked) it closes, otherwise it springs back.
+function dragToClose() {
+  const grip = $("#sp-close"), panel = $("#side-panel");
+  if (!grip || !panel) return;
+  let y0 = 0, t0 = 0, dy = 0, id = null;
+  grip.addEventListener("pointerdown", (ev) => {
+    if (!isPhone()) return;
+    id = ev.pointerId; y0 = ev.clientY; t0 = performance.now(); dy = 0;
+    grip.setPointerCapture(id);
+    panel.style.transition = "none";
+  });
+  grip.addEventListener("pointermove", (ev) => {
+    if (ev.pointerId !== id) return;
+    dy = Math.max(0, ev.clientY - y0);
+    panel.style.transform = `translateY(${dy}px)`;
+  });
+  const end = (ev) => {
+    if (ev.pointerId !== id) return;
+    id = null;
+    const fast = dy > 30 && dy / Math.max(1, performance.now() - t0) > 0.6;
+    panel.style.transition = "";
+    panel.style.transform = "";
+    // A tap on the handle is a click, which closes it anyway.
+    if (dy > 8 && (fast || dy > panel.getBoundingClientRect().height / 4)) setPane("");
+    if (dy > 8) grip.addEventListener("click", (e) => e.stopImmediatePropagation(), { capture: true, once: true });
+  };
+  grip.addEventListener("pointerup", end);
+  grip.addEventListener("pointercancel", end);
 }

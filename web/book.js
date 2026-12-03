@@ -144,7 +144,16 @@ export const loadBook = guard(async () => {
 // "replace" for a step within one, and can open a place from an address.
 let routeHook = () => {};
 export function onBookRoute(fn) { routeHook = fn; }
-const moved = (how) => routeHook(how);
+// A move to another place also closes a phone's open trade (panelSheet).
+const moved = (how) => { if (how === "push") panelSheet(false); routeHook(how); };
+
+// On a phone the list's selected trade opens over the list, full screen, when
+// it is picked (not when the list picks its first row by itself); "← Liste"
+// or a move elsewhere puts it away.
+const onPhone = () => matchMedia("(max-width: 720px), (pointer: coarse) and (max-height: 500px)").matches;
+function panelSheet(open) {
+  $("#view-book")?.classList.toggle("bk-sheet-open", !!open && onPhone());
+}
 export const bookRoute = () => ({ page: state.tab, view: state.view, month: state.month, day: state.day, sel: state.sel });
 const PAGES = ["journal", "backtest", "stats", "analysis", "settings"];
 export function openBookRoute(r) {
@@ -392,13 +401,13 @@ function fillList() {
   const cs = listCols();
   const rowsOut = [];
   for (const d of state.drafts) {
-    rowsOut.push(el("tr", { class: "bk-row bk-draft" + (state.selDraft === d ? " sel" : ""), onclick: () => { state.selDraft = d; state.sel = null; fillList(); fillPanel(); } },
+    rowsOut.push(el("tr", { class: "bk-row bk-draft" + (state.selDraft === d ? " sel" : ""), onclick: () => { state.selDraft = d; state.sel = null; fillList(); fillPanel(); panelSheet(true); } },
       [el("td", { colspan: String(cs.length), class: "muted", text: `Yeni işlem · ${d.symbol || "parite, yön ve giriş bekleniyor"}` })]));
   }
   for (const x of [...state.rows].reverse()) {
     const tr = el("tr", { class: "bk-row" + (x.t.source === "demo" ? " bk-demo" : "") + (state.sel === x.t.id ? " sel" : ""), "data-id": String(x.t.id), tabindex: "0" },
-      cs.map((c) => el("td", { class: [c.r ? "r" : "", c.c ? c.c(x) : "", c.wide ? "wide" : ""].join(" ").trim(), text: c.v(x), title: c.tip ? c.tip(x) : null })));
-    const pick = () => { state.sel = x.t.id; state.selDraft = null; fillList(); fillPanel(); moved("replace"); };
+      cs.map((c) => el("td", { class: [c.r ? "r" : "", c.c ? c.c(x) : "", c.wide ? "wide" : ""].join(" ").trim(), text: c.v(x), title: c.tip ? c.tip(x) : null, "data-c": c.h })));
+    const pick = () => { state.sel = x.t.id; state.selDraft = null; fillList(); fillPanel(); moved("replace"); panelSheet(true); };
     tr.addEventListener("click", pick);
     tr.addEventListener("keydown", (ev) => { if (ev.key === "Enter") pick(); });
     rowsOut.push(tr);
@@ -415,7 +424,11 @@ function fillPanel() {
     panel.replaceChildren(el("p", { class: "muted bk-panel-empty", text: "Ayrıntısını görmek ve düzenlemek için bir işlem seç." }));
     return;
   }
-  panel.replaceChildren(cardNode(x, state.selDraft || null));
+  // The bar only a phone shows (style.css): back to the list.
+  const bar = el("div", { class: "bk-panel-bar" }, [
+    el("button", { type: "button", class: "ghost bk-panel-back", text: "← Liste", onclick: () => panelSheet(false) }),
+  ]);
+  panel.replaceChildren(bar, cardNode(x, state.selDraft || null));
 }
 
 function draftRow(d) {
@@ -570,6 +583,7 @@ function addDraft() {
   });
   if (state.view === "list" || state.tab === "backtest") { state.selDraft = state.drafts.at(-1); state.sel = null; }
   render();
+  if (state.selDraft) panelSheet(true);
   toast(state.tab === "backtest" ? "Parite, yön ve giriş fiyatı (ya da manuel R) girilince kaydedilir" : "Parite, yön ve giriş fiyatı girilince kaydedilir");
   const last = $$("#bk-body .dj-card.bk-draft").pop();
   last?.querySelector('[data-k="symbol"] input')?.focus();
