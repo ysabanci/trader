@@ -1,9 +1,11 @@
 package server
 
 import (
+	"bytes"
 	"crypto/sha256"
 	"encoding/base64"
 	"encoding/json"
+	"log"
 	"os"
 	"regexp"
 	"strings"
@@ -98,5 +100,37 @@ func TestModulesFindEachOtherThroughTheMap(t *testing.T) {
 	}
 	if css := string(h.files["style.css"]); !strings.Contains(css, "url(/v/"+h.ver["lib/fonts/x.woff2"]+"/lib/fonts/x.woff2)") {
 		t.Fatalf("yazı tipi sürümsüz: %s", css)
+	}
+}
+
+// TestMinifiedPanelKeepsItsChain: minified, the panel's files shrink, keep
+// their "@/" names, and the page preloads exactly what it did before; no
+// file falls back to being served as written.
+func TestMinifiedPanelKeepsItsChain(t *testing.T) {
+	var logged bytes.Buffer
+	prev := log.Writer()
+	log.SetOutput(&logged)
+	t.Cleanup(func() { log.SetOutput(prev) })
+	plain, small := buildAssets(os.DirFS("../../web"), false), buildAssets(os.DirFS("../../web"), true)
+	if strings.Contains(logged.String(), "küçültülemedi") {
+		t.Fatalf("küçültülemeyen dosya: %s", logged.String())
+	}
+	if a, b := strings.Join(plain.moduleGraph("app.js"), ","), strings.Join(small.moduleGraph("app.js"), ","); a != b || a == "" {
+		t.Fatalf("zincir değişti:\n%s\n%s", a, b)
+	}
+	var before, after int
+	for n, b := range plain.files {
+		if strings.HasSuffix(n, ".js") && !strings.Contains(n, "/") || n == "style.css" {
+			before, after = before+len(b), after+len(small.files[n])
+		}
+	}
+	if after > before*3/4 {
+		t.Fatalf("küçülmedi: %d → %d", before, after)
+	}
+	if app := string(small.files["app.js"]); !strings.Contains(app, `"@/core.js"`) {
+		t.Fatal("@/ adları kayboldu")
+	}
+	if small.files["lib/lightweight-charts.js"] == nil || !bytes.Equal(small.files["lib/lightweight-charts.js"], plain.files["lib/lightweight-charts.js"]) {
+		t.Fatal("lib/ dokunuldu")
 	}
 }

@@ -16,6 +16,10 @@ import (
 	"sort"
 	"strings"
 	"time"
+
+	"github.com/tdewolff/minify/v2"
+	"github.com/tdewolff/minify/v2/css"
+	"github.com/tdewolff/minify/v2/js"
 )
 
 // assetHandler serves the embedded panel.
@@ -40,11 +44,12 @@ import (
 // instead, and each page carries an import map from those names to the
 // versioned addresses.
 type assetHandler struct {
-	files map[string][]byte // every file as served: modules renamed, links versioned
-	etags map[string]string // a digest of each, quoted
-	ver   map[string]string // the version in a file's address: its digest, short
-	gz    map[string][]byte // each file gzipped once, at the best level, when that saves anything
-	csp   map[string]string // a page's policy, allowing its own import map
+	files map[string][]byte   // every file as served: modules renamed, links versioned
+	etags map[string]string   // a digest of each, quoted
+	ver   map[string]string   // the version in a file's address: its digest, short
+	gz    map[string][]byte   // each file gzipped once, at the best level, when that saves anything
+	csp   map[string]string   // a page's policy, allowing its own import map
+	deps  map[string][]string // the modules each module imports, read before minifying
 }
 
 // assetLink is an absolute script or stylesheet link in a page.
@@ -58,9 +63,34 @@ var siblingSpecifier = regexp.MustCompile(`(\bfrom\s*|\bimport\s*\(\s*|\bimport\
 // cssURL is a relative url() in the stylesheet (the typefaces).
 var cssURL = regexp.MustCompile(`url\(([A-Za-z0-9_./-]+\.(?:woff2|woff|png|svg))\)`)
 
-func newAssetHandler(fsys fs.FS) *assetHandler {
+// newAssetHandler serves the files as written (tests read them back).
+func newAssetHandler(fsys fs.FS) *assetHandler { return buildAssets(fsys, false) }
+
+// buildAssets reads and rewrites every file once; with small it also
+// minifies the panel's own scripts and stylesheet — comments and spaces, a
+// third of what a first visit downloads, gzipped. The libraries under lib/
+// come minified already and are left alone; a file the minifier cannot read
+// is served as written.
+func buildAssets(fsys fs.FS, small bool) *assetHandler {
 	h := &assetHandler{files: map[string][]byte{}, etags: map[string]string{}, ver: map[string]string{},
-		gz: map[string][]byte{}, csp: map[string]string{}}
+		gz: map[string][]byte{}, csp: map[string]string{}, deps: map[string][]string{}}
+	var mini *minify.M
+	if small {
+		mini = minify.New()
+		mini.AddFunc("text/javascript", js.Minify)
+		mini.AddFunc("text/css", css.Minify)
+	}
+	shrink := func(name, kind string) {
+		if mini == nil || strings.Contains(name, "/") {
+			return
+		}
+		out, err := mini.Bytes(kind, h.files[name])
+		if err != nil {
+			log.Printf("assets: %s küçültülemedi, olduğu gibi sunuluyor: %v", name, err)
+			return
+		}
+		h.files[name] = out
+	}
 	fs.WalkDir(fsys, ".", func(p string, d fs.DirEntry, err error) error {
 		if err != nil || d.IsDir() {
 			return nil
@@ -81,6 +111,12 @@ func newAssetHandler(fsys fs.FS) *assetHandler {
 	for _, n := range names {
 		if strings.HasSuffix(n, ".js") && !strings.Contains(n, "/") {
 			h.files[n] = siblingSpecifier.ReplaceAll(h.files[n], []byte(`$1$2@/$3$4`))
+			// Read while each import still has its own line: minified, they
+			// run together.
+			for _, m := range moduleImport.FindAllSubmatch(h.files[n], -1) {
+				h.deps[n] = append(h.deps[n], string(m[1]))
+			}
+			shrink(n, "text/javascript")
 		}
 		if !strings.HasSuffix(n, ".css") && !strings.HasSuffix(n, ".html") {
 			h.seal(n)
@@ -96,6 +132,7 @@ func newAssetHandler(fsys fs.FS) *assetHandler {
 				}
 				return m
 			})
+			shrink(n, "text/css")
 			h.seal(n)
 		}
 	}
@@ -319,8 +356,7 @@ func (h *assetHandler) moduleGraph(entry string) []string {
 	for len(queue) > 0 {
 		cur := queue[0]
 		queue = queue[1:]
-		for _, m := range moduleImport.FindAllSubmatch(h.files[cur], -1) {
-			name := string(m[1])
+		for _, name := range h.deps[cur] {
 			if !seen[name] {
 				seen[name] = true
 				out = append(out, name)

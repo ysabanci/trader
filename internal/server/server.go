@@ -10,6 +10,7 @@ import (
 	"log"
 	"net"
 	"net/http"
+	"os"
 	"strconv"
 	"strings"
 	"sync"
@@ -82,7 +83,7 @@ func New(f *feed.Feed, st *store.Store, webFS fs.FS, addr string) *Server {
 	if err != nil {
 		host = addr
 	}
-	return &Server{feed: f, store: st, web: webFS, host: host, assets: newAssetHandler(webFS)}
+	return &Server{feed: f, store: st, web: webFS, host: host, assets: buildAssets(webFS, os.Getenv("TRADER_MINIFY") != "0")}
 }
 
 // handlerTimeout bounds a single request's work. Unlike the server's

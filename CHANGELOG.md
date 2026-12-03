@@ -8,6 +8,9 @@ running build is identified by its commit (`/api/health` → `build`).
 
 ## Unreleased
 
+- The panel's scripts and stylesheet are minified when the service starts:
+  a first visit downloads 243 KB of page, scripts and styles instead of
+  342 (gzipped). TRADER_MINIFY=0 serves them as written, for debugging.
 - A deploy costs a returning browser only what changed: every file is
   addressed by its own version instead of one version for the whole panel,
   so an update to one module no longer downloads all 33 again. Modules find
