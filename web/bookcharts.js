@@ -119,7 +119,7 @@ export function balanceChart(days, o) {
     const marks = svg("g");
     root.append(grid, marks);
 
-    const label = (y, text, cls = "") => grid.append(svg("text", { x: plotR + 6, y: y + 3.5, class: `bc-tick ${cls}` }, [document.createTextNode(text)]));
+    const label = (y, text, cls = "") => grid.append(svg("text", { x: plotR + 6, y: y + 3.5, class: `bc-tick bc-ytick ${cls}` }, [document.createTextNode(text)]));
     const title = (y, text) => grid.append(svg("text", { x: LEFT + 2, y: y - 6, class: "bc-ptitle" }, [document.createTextNode(text)]));
     const hline = (y) => grid.append(svg("line", { x1: LEFT, x2: plotR, y1: y, y2: y, class: "bc-gl" }));
 

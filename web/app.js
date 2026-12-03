@@ -6,6 +6,7 @@ import {
   $, $$, el, extLink, api, post, patch, del, toast, guard, onLive, placeMenu,
   initTheme, onTheme, connectLive, startClock,
   price, pct, money, num0, num1, signClass, ago, stamp, ticker, ok, undoable,
+  privacyOn, setPrivacy,
 } from "./core.js";
 import { initChart, loadWatchlist, refreshChartTheme, restoreIndicators, openSaved, chartState, liveQuote, chartFocused, setFocus, loadSymbol, LAYERS, toggleLayer, startOn } from "./chart.js";
 import { initTips } from "./tips.js";
@@ -229,6 +230,21 @@ $$(".tab").forEach((tab) => tab.addEventListener("click", (ev) => {
 $("#help-btn").addEventListener("click", () => show("guide"));
 $("#guide-menu-btn").addEventListener("click", () => { $("#account-menu").hidden = true; show("guide"); });
 $("#theme-menu-btn").addEventListener("click", () => $("#theme-toggle").click());
+
+// Privacy mode (core.js): the menu, ⌥P, ⌘K and the top bar's eye.
+function syncPrivacy() {
+  const on = privacyOn();
+  $("#privacy-btn").hidden = !on;
+  $("#privacy-menu-btn").firstChild.textContent = on ? "Tutarları göster " : "Tutarları gizle ";
+}
+const togglePrivacy = () => { setPrivacy(!privacyOn()); toast(privacyOn() ? "Tutarlar gizlendi (⌥P ile göster)" : "Tutarlar görünüyor"); };
+$("#privacy-menu-btn").addEventListener("click", () => { $("#account-menu").hidden = true; togglePrivacy(); });
+$("#privacy-btn").addEventListener("click", togglePrivacy);
+document.addEventListener("privacy", syncPrivacy);
+document.addEventListener("keydown", (ev) => {
+  if (ev.altKey && !ev.metaKey && !ev.ctrlKey && ev.code === "KeyP") { ev.preventDefault(); togglePrivacy(); }
+});
+syncPrivacy();
 
 // "?" opens the guide from anywhere — but not while typing, where it is a
 // question mark, and not over an open dialog.
@@ -925,6 +941,7 @@ registerCommands([
   { label: "Grafiği kaydet", hint: "Grafik", words: "ekran görüntüsü screenshot", run: onChart(click("#btn-screenshot")) },
   { label: "Geri oynatma", hint: "Grafik", words: "replay", run: onChart(click("#btn-replay")) },
   { label: "Tema değiştir", hint: "Görünüm", words: "koyu açık dark light", run: click("#theme-toggle") },
+  { label: "Tutarları gizle / göster", hint: "⌥P", words: "gizlilik privacy bakiye para ekran paylaş", run: () => togglePrivacy() },
 ]);
 
 

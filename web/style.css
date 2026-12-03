@@ -2493,3 +2493,15 @@ input[type="number"]::-webkit-inner-spin-button, input[type="number"]::-webkit-o
 :is(input[type="search"], input[type="text"], input[type="number"], input[type="date"], input[type="time"], input[type="datetime-local"],
   input[type="url"], input[type="email"], input[type="password"], select, textarea):hover:not(:focus):not(:disabled) { border-color: var(--border-2); }
 :is(input, select, textarea):disabled { opacity: .55; cursor: not-allowed; }
+
+/* ── privacy mode (core.js setPrivacy) ───────────────────────────────────
+   Amounts of money blur; percentages, R and prices stay. */
+:root.privacy :is(
+  [data-money], .home-fig b, .dd-figs b, .dd-pnl:not(.dd-px), .dj-pnl, .cd-pnl, .cal-w b, .gp-val, .gp-pnl, .gf-v,
+  .bc-ytick, .bc-ref-t, .bc-tip, .bk-list td[data-c="K/Z"],
+  .dj-f:is([data-k="pnl"], [data-k="riskUsd"]) :is(.bk-in, dd, .dj-lock), .dj-rf:is([data-k="pnl"], [data-k="riskUsd"]) dd
+) {
+  filter: blur(6px); user-select: none; pointer-events: none;
+}
+.privacy-btn { color: var(--accent); }
+

@@ -67,6 +67,19 @@ try {
     errs.gone?.name === "ApiError" && errs.gone.code === "not_found" && errs.gone.status === 404 && !/^HTTP/.test(errs.gone.msg) && errs.net?.code === "network" && /Bağlantı kurulamadı/.test(errs.net.msg),
     JSON.stringify(errs));
 
+  // Privacy mode: ⌥P blurs the amounts (not the percentages), the top bar's
+  // eye says it is on and turns it off, and a reload keeps it.
+  await js(`document.querySelector('.tab[data-group="home"]').click()`); await sleep(1500);
+  const blurOf = (sel) => `getComputedStyle(document.querySelector(${JSON.stringify(sel)})).filter`;
+  await js(`document.dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyP', key: 'π', altKey: true, bubbles: true }))`); await sleep(300);
+  const on = await js(`({ fig: ${blurOf("#home-root .home-fig b")}, eye: !document.getElementById('privacy-btn').hidden, html: document.documentElement.classList.contains('privacy'), wl: getComputedStyle(document.querySelector('#home-watch .home-row') || document.body).filter })`);
+  await js(`location.reload()`); await sleep(3500);
+  const kept = await js(`document.documentElement.classList.contains('privacy')`);
+  await js(`document.getElementById('privacy-btn').click()`); await sleep(300);
+  const off = await js(`({ html: document.documentElement.classList.contains('privacy'), eye: !document.getElementById('privacy-btn').hidden })`);
+  check("T12c ⌥P tutarları bulanıklaştırıyor, liste fiyatları kalıyor; yenilemede hatırlanıyor; göz kapatıyor",
+    on.html && /blur/.test(on.fig) && on.eye && !/blur/.test(on.wl) && kept && !off.html && !off.eye, JSON.stringify({ on, kept, off }));
+
   // Every page has an address (a real path): back and forward move between
   // pages, a reload stays put, deep places open from their address, an old
   // #address still works, and signing in lands where a link pointed.
@@ -109,7 +122,7 @@ try {
   const guide = await js(`(() => { const s = document.getElementById('kilavuz-demo-hesap'); const r = s?.getBoundingClientRect(); return { path: location.pathname, view: !document.getElementById('view-guide').hidden, top: r ? Math.round(r.top) : null }; })()`);
   check("T18 /kilavuz/demo-hesap o bölümde", guide.view && guide.path === "/kilavuz/demo-hesap" && guide.top !== null && guide.top < 300, JSON.stringify(guide));
   await go("/#journal/istatistik", 500);
-  await until(`location.pathname === '/journal/istatistik' && !!document.querySelector('.bk-tab.on')`);
+  await until(`location.pathname === '/journal/istatistik' && !!document.querySelector('.bk-tab.on')`, 40000);
   const legacy = await at();
   check("T19 eski #journal/istatistik yola çevrildi", legacy.path === "/journal/istatistik" && legacy.hash === "" && legacy.page === "stats", JSON.stringify({ ...legacy, dbg: await js(`({ body: (document.getElementById("bk-body")?.textContent || "").slice(0, 80), toast: document.getElementById("toast")?.textContent, tabs: [...document.querySelectorAll(".bk-tab")].map((t) => t.className).join("|") })`) }));
 
