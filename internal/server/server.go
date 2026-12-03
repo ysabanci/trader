@@ -218,7 +218,7 @@ func writeErr(w http.ResponseWriter, code int, err error) {
 // unauthenticated data endpoint to probe instead.
 // Version is the milestone the service belongs to: the CHANGELOG's latest
 // release. Fixes between milestones do not change it; Build tells them apart.
-const Version = "1.13.0"
+const Version = "1.14.0"
 
 // Build is the commit the binary was built from, set by deploy.sh
 // (-ldflags "-X trader/internal/server.Build=…"); "dev" for a local build.
