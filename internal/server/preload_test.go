@@ -52,4 +52,3 @@ func TestPanelPreloadsItsChain(t *testing.T) {
 		t.Fatalf("sayfada %d bağlantı, %d modül", n, len(mods))
 	}
 }
-
