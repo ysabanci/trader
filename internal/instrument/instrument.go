@@ -86,12 +86,13 @@ func isJPYQuote(sym string) bool { return strings.HasSuffix(sym, "JPY") }
 var metalSymbols = map[string]bool{
 	// PAXGUSDT is the real-time gold the panel charts; sized as XAUUSD, so a
 	// position measured on it means what it would at the broker.
-	"XAUUSD": true, "GC=F": true, "GOLD": true, "PAXGUSDT": true,
-	"XAGUSD": true, "SI=F": true, "SILVER": true,
+	"XAUUSD": true, "GC=F": true, "GOLD": true, "PAXGUSDT": true, "XAUUSDT": true,
+	"XAGUSD": true, "SI=F": true, "SILVER": true, "XAGUSDT": true,
 }
 
 var energySymbols = map[string]bool{
 	"CL=F": true, "WTI": true, "USOIL": true, "BZ=F": true, "UKOIL": true, "NG=F": true,
+	"CLUSDT": true, "BZUSDT": true, "NATGASUSDT": true,
 }
 
 var cryptoQuotes = []string{"USDT", "USDC", "FDUSD", "BUSD"}

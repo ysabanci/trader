@@ -29,6 +29,7 @@ type Manager struct {
 	Hub *Hub
 
 	binance *Binance
+	futures *Binance // fapi: gold and the other perpetuals on spot prices
 	poller  *Poller
 
 	mu     sync.Mutex
@@ -72,6 +73,7 @@ func NewManager(hub *Hub, src PriceSource) *Manager {
 	return &Manager{
 		Hub:     hub,
 		binance: NewBinance(hub),
+		futures: NewBinanceFutures(hub),
 		poller:  NewPoller(hub, src),
 		charts:  map[string][]chartSub{},
 		now:     time.Now,
@@ -81,8 +83,9 @@ func NewManager(hub *Hub, src PriceSource) *Manager {
 // Run starts the collectors and blocks until ctx is cancelled.
 func (m *Manager) Run(ctx context.Context) {
 	var wg sync.WaitGroup
-	wg.Add(3)
+	wg.Add(4)
 	go func() { defer wg.Done(); m.binance.Run(ctx) }()
+	go func() { defer wg.Done(); m.futures.Run(ctx) }()
 	go func() { defer wg.Done(); m.poller.Run(ctx) }()
 	go func() {
 		defer wg.Done()
@@ -209,38 +212,45 @@ func (m *Manager) apply() {
 		all = append(all, c.symbol)
 	}
 
-	var streams []string
+	// Each Binance market streams its own symbols: tickers, each symbol's daily
+	// candle (for the day's open, quiet unless a daily chart is open on it),
+	// and the open charts' candles. Everything else is polled.
+	collectors := map[string]*Binance{"binance": m.binance, "binancef": m.futures}
+	streams := map[string][]string{}
+	day := map[string]map[string]bool{"binance": {}, "binancef": {}}
 	var polled []string
-	day := map[string]bool{} // each symbol's daily candle, for the day's open
 	for _, ref := range all {
 		provider, sym, ok := strings.Cut(ref, ":")
 		if !ok {
 			continue
 		}
-		if provider == "binance" {
-			streams = append(streams, strings.ToLower(sym)+"@ticker")
-			day[strings.ToLower(sym)+"@kline_1d"] = true
+		if collectors[provider] != nil {
+			streams[provider] = append(streams[provider], strings.ToLower(sym)+"@ticker")
+			day[provider][strings.ToLower(sym)+"@kline_1d"] = true
 		} else {
 			polled = append(polled, ref)
 		}
 	}
 	for _, c := range charts {
-		if !strings.HasPrefix(c.symbol, "binance:") {
+		provider, sym, _ := strings.Cut(c.symbol, ":")
+		if collectors[provider] == nil {
 			continue
 		}
-		if iv := binanceInterval(c.interval); iv != "" {
-			sym := strings.ToLower(strings.TrimPrefix(c.symbol, "binance:"))
-			streams = append(streams, sym+"@kline_"+iv)
-			delete(day, sym+"@kline_"+iv) // a daily chart wants its bars
+		if iv := binanceInterval(c.interval); iv != "" && !(provider == "binancef" && iv == "1s") {
+			s := strings.ToLower(sym) + "@kline_" + iv
+			streams[provider] = append(streams[provider], s)
+			delete(day[provider], s) // a daily chart wants its bars
 		}
 	}
-	var quiet []string
-	for s := range day {
-		streams = append(streams, s)
-		quiet = append(quiet, s)
+	for provider, b := range collectors {
+		var quiet []string
+		for s := range day[provider] {
+			streams[provider] = append(streams[provider], s)
+			quiet = append(quiet, s)
+		}
+		b.SetQuiet(quiet)
+		b.SetStreams(streams[provider])
 	}
-	m.binance.SetQuiet(quiet)
-	m.binance.SetStreams(streams)
 	m.poller.SetCharts(polledCharts(charts))
 	// Not dedupeSorted: that lowercases, which is right for Binance stream names
 	// but would corrupt a canonical symbol like yahoo:EURUSD=X and stop the
@@ -264,7 +274,7 @@ func binanceInterval(iv string) string {
 func polledCharts(charts []chartSub) []chartRef {
 	var out []chartRef
 	for _, c := range charts {
-		if strings.HasPrefix(c.symbol, "binance:") {
+		if strings.HasPrefix(c.symbol, "binance:") || strings.HasPrefix(c.symbol, "binancef:") {
 			continue
 		}
 		iv := market.Interval(c.interval)

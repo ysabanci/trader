@@ -524,11 +524,14 @@ func TestSearchFindsIndustryAliasesForFuturesAndIndices(t *testing.T) {
 		query      string
 		wantSymbol string
 	}{
-		{"xauusd", "yahoo:GC=F"},
-		{"XAUUSD", "yahoo:GC=F"},
-		{"xagusd", "yahoo:SI=F"},
-		{"usoil", "yahoo:CL=F"},
-		{"ukoil", "yahoo:BZ=F"},
+		// Metals and energy: Binance's perpetuals on the spot price, not the
+		// exchange futures a percent away (see NewBinanceFutures).
+		{"xauusd", "binancef:XAUUSDT"},
+		{"XAUUSD", "binancef:XAUUSDT"},
+		{"xagusd", "binancef:XAGUSDT"},
+		{"usoil", "binancef:CLUSDT"},
+		{"ukoil", "binancef:BZUSDT"},
+		{"gc=f", "yahoo:GC=F"}, // the future, by its own name
 		{"us500", "yahoo:^GSPC"},
 		{"nas100", "yahoo:^NDX"},
 		{"us30", "yahoo:^DJI"},
@@ -571,7 +574,7 @@ func TestSearchStillFindsInstrumentsByTheirYahooSymbol(t *testing.T) {
 func TestSearchAliasIsNotSentAsARef(t *testing.T) {
 	r := NewRegistryWith(NewYahoo(nil))
 	for _, m := range r.Search("xauusd", 10) {
-		if strings.Contains(m.Symbol, "XAUUSD") {
+		if _, sym, _ := strings.Cut(m.Symbol, ":"); sym == "XAUUSD" || m.Provider == "" {
 			t.Fatalf("alias sembol alanına sızmış: %+v", m)
 		}
 	}

@@ -13,15 +13,20 @@ import (
 	"github.com/coder/websocket"
 )
 
-// binanceWSBase is the public combined-stream endpoint. Market data streams need
-// no API key and this client never authenticates or sends orders.
-const binanceWSBase = "wss://stream.binance.com:9443/stream?streams="
+// The public combined-stream endpoints, spot and USDⓈ-M futures. Market data
+// streams need no API key and this client never authenticates or sends orders.
+const (
+	binanceWSBase  = "wss://stream.binance.com:9443/stream?streams="
+	binanceFWSBase = "wss://fstream.binance.com/stream?streams="
+)
 
 // Binance streams live tickers and candles over one combined WebSocket. The set
 // of streams changes as the user edits the watchlist or opens another chart, so
 // the connection is rebuilt on demand rather than one socket per symbol.
 type Binance struct {
-	hub *Hub
+	hub    *Hub
+	prefix string // the provider in the references it publishes: binance, binancef
+	ws     string
 
 	mu      sync.Mutex
 	streams []string
@@ -42,7 +47,15 @@ type dayBar struct {
 
 // NewBinance returns a collector publishing into hub.
 func NewBinance(hub *Hub) *Binance {
-	return &Binance{hub: hub, wake: make(chan struct{}, 1), quiet: map[string]bool{}, days: map[string]dayBar{}}
+	return &Binance{hub: hub, prefix: "binance", ws: binanceWSBase, wake: make(chan struct{}, 1), quiet: map[string]bool{}, days: map[string]dayBar{}}
+}
+
+// NewBinanceFutures returns the collector for the futures market (gold's
+// XAUUSDT, see market.NewBinanceFutures): the same streams, another endpoint.
+func NewBinanceFutures(hub *Hub) *Binance {
+	b := NewBinance(hub)
+	b.prefix, b.ws = "binancef", binanceFWSBase
+	return b
 }
 
 // SetQuiet names the streams whose bars are not broadcast (see quiet).
@@ -57,7 +70,7 @@ func (b *Binance) SetQuiet(streams []string) {
 }
 
 // Name identifies the collector in status messages.
-func (b *Binance) Name() string { return "binance" }
+func (b *Binance) Name() string { return b.prefix }
 
 // SetStreams replaces the subscription set, e.g. ["btcusdt@ticker",
 // "btcusdt@kline_15m"]. It reconnects only when the set actually changed.
@@ -125,7 +138,7 @@ func (b *Binance) session(ctx context.Context, streams []string) error {
 	ctx, cancel := context.WithCancel(ctx)
 	defer cancel()
 
-	url := binanceWSBase + strings.Join(streams, "/")
+	url := b.ws + strings.Join(streams, "/")
 	dialCtx, dialCancel := context.WithTimeout(ctx, 15*time.Second)
 	conn, _, err := websocket.Dial(dialCtx, url, nil)
 	dialCancel()
@@ -227,7 +240,7 @@ func (b *Binance) handleTicker(data []byte) {
 		return
 	}
 	q := Quote{
-		Symbol:      "binance:" + strings.ToUpper(t.Symbol),
+		Symbol:      b.prefix + ":" + strings.ToUpper(t.Symbol),
 		Price:       f(t.Last),
 		Open:        f(t.Open),
 		High:        f(t.High),
@@ -306,7 +319,7 @@ func (b *Binance) handleKline(data []byte) {
 		}
 	}
 	b.hub.PublishBar(Bar{
-		Symbol:   "binance:" + strings.ToUpper(k.Symbol),
+		Symbol:   b.prefix + ":" + strings.ToUpper(k.Symbol),
 		Interval: k.K.Interval,
 		Time:     time.UnixMilli(k.K.Start).UTC(),
 		Open:     f(k.K.Open),

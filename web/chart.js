@@ -3,7 +3,7 @@
 
 import {
   $, $$, el, svg, api, post, del, css, toast, guard, onLive, quotes,
-  digitsFor, compact, ticker, venue, signClass, hhmm, placeMenu, ICON, ask
+  digitsFor, compact, ticker, venue, onBinance, venueTag, signClass, hhmm, placeMenu, ICON, ask
 } from "./core.js";
 
 // The chart page writes prices the way the chart's axis does (80,712.04), so
@@ -119,7 +119,7 @@ export function chartPrice(v, digits = state.digits) {
 const symbolDigits = new Map(); // symbol -> digits, from its bars
 
 function chartDigits(symbol, bars) {
-  if (venue(symbol) !== "binance" || !bars.length) return guessDigits(symbol, bars.at(-1)?.close);
+  if (!onBinance(symbol) || !bars.length) return guessDigits(symbol, bars.at(-1)?.close);
   let d = 0;
   for (const b of bars.slice(-300)) for (const v of [b.open, b.high, b.low, b.close]) d = Math.max(d, placesOf(v));
   return Math.min(8, d);
@@ -1242,7 +1242,7 @@ const STALE_AFTER = { binance: 30_000, other: 70_000 };
 const lastSeen = new Map();
 
 function staleAfter(symbol) {
-  return venue(symbol) === "binance" ? STALE_AFTER.binance : STALE_AFTER.other;
+  return onBinance(symbol) ? STALE_AFTER.binance : STALE_AFTER.other;
 }
 
 // quoteAge returns milliseconds since the quote arrived, falling back to the
@@ -1363,7 +1363,7 @@ export const loadWatchlist = guard(async () => {
 const KINDS = [
   { key: "crypto", label: "Kripto", test: (s) => s.startsWith("binance:") && s !== "binance:PAXGUSDT" },
   { key: "fx", label: "FX", test: (s) => s.includes("=X") },
-  { key: "commodity", label: "Emtia", test: (s) => s.includes("=F") || s === "binance:PAXGUSDT" },
+  { key: "commodity", label: "Emtia", test: (s) => s.includes("=F") || s === "binance:PAXGUSDT" || s.startsWith("binancef:") },
   { key: "index", label: "Endeks", test: (s) => s.includes(":^") || s.includes("-Y.") },
   { key: "stock", label: "Hisse", test: (s) => s.startsWith("yahoo:") },
 ];
@@ -1529,7 +1529,7 @@ function watchEditRow(w, index) {
   }, [
     el("span", { class: "grip", "aria-hidden": "true", text: "⠿" }),
     el("span", { class: "tick", text: ticker(w.symbol), title: w.symbol }),
-    el("span", { class: "venue", text: venue(w.symbol) === "binance" ? "BIN" : "FX" }),
+    el("span", { class: "venue", text: venueTag(w.symbol) }),
     el("button", {
       class: "rm",
       title: `${ticker(w.symbol)} sembolünü listeden çıkar`,
@@ -2129,7 +2129,7 @@ function renderLegend(bar = null) {
         el("span", { class: "lg-sep", text: "·" }),
         el("span", { text: state.interval }),
         el("span", { class: "lg-sep", text: "·" }),
-        el("span", { class: "lg-venue", text: venue(state.symbol) === "binance" ? "Binance" : "Yahoo" }),
+        el("span", { class: "lg-venue", text: venue(state.symbol) === "binancef" ? "Binance vadeli" : venue(state.symbol) === "binance" ? "Binance" : "Yahoo" }),
       ]),
       v("A", fmt(bar.open)), v("Y", fmt(bar.high)), v("D", fmt(bar.low)), v("K", fmt(bar.close ?? bar.value)),
       el("span", { class: cls, text: `${move >= 0 ? "+" : ""}${fmt(move)} (${chg >= 0 ? "+" : ""}${chg.toFixed(2)}%)` }),
@@ -2935,7 +2935,7 @@ function bindSymbolSearch() {
       }, [
         el("span", { class: "s", text: ticker(m.symbol) }),
         el("span", { class: "l", text: m.label }),
-        el("span", { class: "v", text: m.provider === "binance" ? "BIN" : "FX" }),
+        el("span", { class: "v", text: venueTag(m.symbol) }),
       ])));
     results.hidden = false;
   };

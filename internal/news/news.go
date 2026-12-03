@@ -578,9 +578,9 @@ var instruments = []struct {
 	{"yahoo:GBPUSD=X", []string{"gbp/usd", "gbpusd", "sterling", "pound"}},
 	{"yahoo:USDJPY=X", []string{"usd/jpy", "usdjpy", "yen"}},
 	{"yahoo:USDTRY=X", []string{"usd/try", "usdtry", "lira", "türk lirası"}},
-	{"yahoo:GC=F", []string{"gold", "altın", "xau"}},
-	{"yahoo:SI=F", []string{"silver", "gümüş", "xag"}},
-	{"yahoo:CL=F", []string{"crude", "oil", "petrol", "wti"}},
+	{"binancef:XAUUSDT", []string{"gold", "altın", "xau"}},
+	{"binancef:XAGUSDT", []string{"silver", "gümüş", "xag"}},
+	{"binancef:CLUSDT", []string{"crude", "oil", "petrol", "wti"}},
 	{"yahoo:^GSPC", []string{"s&p 500", "s&p500", "sp500"}},
 
 	// Popular US large-caps. Same rule as the crypto block: a name that

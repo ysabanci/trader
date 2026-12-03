@@ -94,15 +94,24 @@ var forexCatalogue = []Match{
 	{Symbol: "yahoo:EURCHF=X", Label: "EUR/CHF"},
 	{Symbol: "yahoo:USDTRY=X", Label: "USD/TRY"},
 	{Symbol: "yahoo:EURTRY=X", Label: "EUR/TRY"},
-	// Yahoo has no true spot XAUUSD/XAGUSD ticker; these are the nearest real
-	// data (the futures contract) with the industry name attached as an alias
-	// so "xauusd" finds gold the way a trader expects to search for it.
-	{Symbol: "yahoo:GC=F", Label: "Altın (XAUUSD)", Alias: "XAUUSD"},
-	{Symbol: "yahoo:SI=F", Label: "Gümüş (XAGUSD)", Alias: "XAGUSD"},
-	{Symbol: "yahoo:CL=F", Label: "Ham petrol WTI (USOIL)", Alias: "USOIL"},
-	{Symbol: "yahoo:BZ=F", Label: "Brent petrol (UKOIL)", Alias: "UKOIL"},
-	{Symbol: "yahoo:NG=F", Label: "Doğalgaz (NATGAS)", Alias: "NATGAS"},
-	{Symbol: "yahoo:HG=F", Label: "Bakır (COPPER)", Alias: "COPPER"},
+	// Metals and energy in real time: Binance's perpetuals on the spot price
+	// (see NewBinanceFutures), under the names a broker's Market Watch uses.
+	// "xauusd" finds gold the way a trader expects to search for it.
+	{Symbol: "binancef:XAUUSDT", Label: "Altın (XAUUSD)", Alias: "XAUUSD"},
+	{Symbol: "binancef:XAGUSDT", Label: "Gümüş (XAGUSD)", Alias: "XAGUSD"},
+	{Symbol: "binancef:CLUSDT", Label: "Ham petrol WTI (USOIL)", Alias: "USOIL"},
+	{Symbol: "binancef:BZUSDT", Label: "Brent petrol (UKOIL)", Alias: "UKOIL"},
+	{Symbol: "binancef:NATGASUSDT", Label: "Doğalgaz (NATGAS)", Alias: "NATGAS"},
+	{Symbol: "binancef:COPPERUSDT", Label: "Bakır (COPPER)", Alias: "COPPER"},
+	{Symbol: "binancef:XPTUSDT", Label: "Platin (XPTUSD)", Alias: "XPTUSD"},
+	// The exchange futures themselves stay, by their own names: a percent
+	// off spot in contango and, on the public feed, ten minutes late.
+	{Symbol: "yahoo:GC=F", Label: "Altın vadeli COMEX (GC=F)"},
+	{Symbol: "yahoo:SI=F", Label: "Gümüş vadeli COMEX (SI=F)"},
+	{Symbol: "yahoo:CL=F", Label: "WTI vadeli NYMEX (CL=F)"},
+	{Symbol: "yahoo:BZ=F", Label: "Brent vadeli (BZ=F)"},
+	{Symbol: "yahoo:NG=F", Label: "Doğalgaz vadeli (NG=F)"},
+	{Symbol: "yahoo:HG=F", Label: "Bakır vadeli (HG=F)"},
 	{Symbol: "yahoo:^GSPC", Label: "S&P 500 (US500)", Alias: "US500"},
 	{Symbol: "yahoo:^NDX", Label: "Nasdaq 100 (NAS100)", Alias: "NAS100"},
 	{Symbol: "yahoo:^DJI", Label: "Dow Jones (US30)", Alias: "US30"},
@@ -128,14 +137,14 @@ func (r *Registry) Search(q string, limit int) []Match {
 			strings.Contains(strings.ToUpper(m.Symbol), upper) ||
 			strings.Contains(strings.ToUpper(m.Label), upper) ||
 			(m.Alias != "" && strings.Contains(m.Alias, upper)) {
-			m.Provider = "yahoo"
+			m.Provider, _, _ = strings.Cut(m.Symbol, ":")
 			out = append(out, m)
 		}
 	}
 
 	for _, p := range r.providers {
 		bn, ok := p.(*Binance)
-		if !ok {
+		if !ok || bn.Futures() { // the futures worth offering are in the catalogue
 			continue
 		}
 		for _, sym := range bn.Search(q, limit) {

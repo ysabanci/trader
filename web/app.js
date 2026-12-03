@@ -93,8 +93,14 @@ const BOOK_OF = Object.fromEntries(Object.entries(BOOK_SLUG).map(([p, s]) => [s,
 const DAY = /^\d{4}-\d{2}-\d{2}$/, MONTH = /^\d{4}-\d{2}$/;
 
 // A Binance symbol is written bare (BTCUSDT); any other keeps its source.
-const symbolSlug = (sym) => (sym.startsWith("binance:") ? sym.slice(8) : encodeURIComponent(sym));
-const symbolOf = (slug) => { const s = decodeURIComponent(slug); return s.includes(":") ? s : `binance:${s}`; };
+// Binance spot reads bare (/grafik/BTCUSDT), a Binance perpetual as
+// TradingView writes one (/grafik/XAUUSDT.P), anything else as its reference.
+const symbolSlug = (sym) => (sym.startsWith("binance:") ? sym.slice(8) : sym.startsWith("binancef:") ? `${sym.slice(9)}.P` : encodeURIComponent(sym));
+const symbolOf = (slug) => {
+  const s = decodeURIComponent(slug);
+  if (s.includes(":")) return s;
+  return /^[A-Z0-9]+\.P$/.test(s) ? `binancef:${s.slice(0, -2)}` : `binance:${s}`;
+};
 
 let savedOpen = null;   // the saved chart whose detail is open
 let chartPending = null; // the instrument an address asked for, while it loads
