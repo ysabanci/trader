@@ -8,6 +8,11 @@ running build is identified by its commit (`/api/health` → `build`).
 
 ## Unreleased
 
+- Telegram messages wait in the database until they are sent: a dropped
+  connection or a Telegram error is tried again a little later each time, a
+  rate limit waits as long as Telegram asks, a restart no longer loses them.
+  One that went out late says so (⏱ Gecikmeli · when it happened); one more
+  than 12 hours old is not sent; a refusal that will not change is logged.
 - The sign-in pages: every box one height again (the form-control pass had
   shrunk the password and e-mail boxes), an eye to show and hide a password,
   a line saying what the app is for, and on a phone the page itself rather

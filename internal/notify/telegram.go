@@ -83,14 +83,32 @@ type message struct{ to, text string }
 // set up, a group.
 //
 // Sending never blocks the caller: a sign-in must not wait on, or fail
-// because of, Telegram. Messages go into a small queue drained by one
-// goroutine; if the queue is full the message is dropped and logged. The
-// alternative — blocking — would let a flood of failed logins stall real ones.
+// because of, Telegram. Messages go into a small hand-over queue that one
+// goroutine drains into the outbox; if the queue is full the message is
+// dropped and logged. The alternative — blocking — would let a flood of
+// failed logins stall real ones.
+//
+// The outbox keeps every message until Telegram has it. A dropped
+// connection or a 5xx is tried again later, a little later each time; a rate
+// limit waits as long as Telegram says; a refusal that will not change (no
+// such chat, the bot blocked) is logged and given up. A message that waited
+// long is marked as late, and one that waited too long is not sent at all: a
+// price alert half a day old says something that is no longer true.
 type Telegram struct {
 	token string
 	api   string
 	hc    *http.Client
 	queue chan message
+	box   Outbox
+	wake  chan struct{}
+
+	// For tests: the clock, how long a failed message waits before its
+	// next try, and how often the outbox is looked at without a new message.
+	now   func() time.Time
+	delay func(attempts int) time.Duration
+	tick  time.Duration
+
+	pausedUntil time.Time // a rate limit stops every send until then
 
 	mu      sync.Mutex
 	private string
@@ -98,11 +116,29 @@ type Telegram struct {
 	routes  func() Routes // nil: DefaultRoutes
 }
 
+// MaxAge is how long a message may wait before it is not worth sending, and
+// LateAfter when one that does go out is marked as late.
+const (
+	MaxAge    = 12 * time.Hour
+	LateAfter = 2 * time.Minute
+)
+
+// backoff is the wait before attempt n+1: 5s, 10s, 20s … at most 5 minutes.
+func backoff(attempts int) time.Duration {
+	d := 5 * time.Second
+	for i := 1; i < attempts && d < 5*time.Minute; i++ {
+		d *= 2
+	}
+	return min(d, 5*time.Minute)
+}
+
 // FromEnv builds a notifier from TRADER_TELEGRAM_TOKEN, TRADER_TELEGRAM_CHAT
 // and, optionally, TRADER_TELEGRAM_GROUP. It returns nil, and says so once,
 // when the token or the owner's chat is missing: the service runs without
 // notices rather than refusing to start.
-func FromEnv(ctx context.Context) *Telegram {
+//
+// box keeps the messages until they are sent; nil keeps them in memory.
+func FromEnv(ctx context.Context, box Outbox) *Telegram {
 	token := strings.TrimSpace(os.Getenv("TRADER_TELEGRAM_TOKEN"))
 	chat := strings.TrimSpace(os.Getenv("TRADER_TELEGRAM_CHAT"))
 	group := strings.TrimSpace(os.Getenv("TRADER_TELEGRAM_GROUP"))
@@ -111,6 +147,9 @@ func FromEnv(ctx context.Context) *Telegram {
 		return nil
 	}
 	t := New(token, chat, group, "https://api.telegram.org")
+	if box != nil {
+		t.box = box
+	}
 	go t.run(ctx)
 	if group != "" {
 		log.Printf("notify: Telegram bildirimi açık (özel sohbet + grup)")
@@ -124,7 +163,8 @@ func FromEnv(ctx context.Context) *Telegram {
 // started for messages to be delivered; FromEnv does that.
 func New(token, private, group, api string) *Telegram {
 	return &Telegram{token: token, private: private, group: group, api: strings.TrimRight(api, "/"),
-		hc: &http.Client{Timeout: 15 * time.Second}, queue: make(chan message, 32)}
+		hc: &http.Client{Timeout: 15 * time.Second}, queue: make(chan message, 256),
+		box: &MemOutbox{}, wake: make(chan struct{}, 1), now: time.Now, delay: backoff, tick: 5 * time.Second}
 }
 
 // SetRoutes sets where each kind goes. f is asked on every message, so a
@@ -209,17 +249,106 @@ func (t *Telegram) enqueue(m message) {
 }
 
 func (t *Telegram) run(ctx context.Context) {
+	tick := time.NewTicker(t.tick)
+	defer tick.Stop()
+	t.deliver(ctx) // what an earlier run left behind
 	for {
 		select {
 		case <-ctx.Done():
 			return
 		case m := <-t.queue:
-			if err := t.send(ctx, m); err != nil {
-				// The token is part of the URL; never let it into the log.
-				log.Printf("notify: gönderilemedi (%s): %s", m.to, strings.ReplaceAll(err.Error(), t.token, "***"))
+			t.keep(m)
+			for more := true; more; { // everything else already handed over
+				select {
+				case m := <-t.queue:
+					t.keep(m)
+				default:
+					more = false
+				}
 			}
+			t.deliver(ctx)
+		case <-tick.C:
+			t.deliver(ctx)
 		}
 	}
+}
+
+// keep moves a message from the hand-over queue into the outbox.
+func (t *Telegram) keep(m message) {
+	if err := t.box.Put(m.to, m.text, t.now()); err != nil {
+		log.Printf("notify: bildirim saklanamadı, atlandı (%s): %v", m.to, err)
+	}
+}
+
+// deliver sends what is due, oldest first. A failure that is Telegram's or
+// the network's stops the round (the next message would meet the same wall)
+// and puts the message off; one that is the message's own drops it.
+func (t *Telegram) deliver(ctx context.Context) {
+	now := t.now()
+	if now.Before(t.pausedUntil) {
+		return
+	}
+	due, err := t.box.Due(now, 20)
+	if err != nil {
+		log.Printf("notify: kuyruk okunamadı: %v", err)
+		return
+	}
+	for _, p := range due {
+		if ctx.Err() != nil {
+			return
+		}
+		age := now.Sub(p.Created)
+		if age > MaxAge {
+			log.Printf("notify: %s önceki bildirim gönderilmedi, artık geçerli değil (%s)", age.Round(time.Minute), p.To)
+			t.box.Done(p.ID)
+			continue
+		}
+		text := p.Text
+		if age > LateAfter {
+			text = fmt.Sprintf("⏱ Gecikmeli · %s'de oluştu\n%s", p.Created.In(trTime).Format("15:04"), text)
+		}
+		err := t.send(ctx, message{p.To, text})
+		if err == nil {
+			t.box.Done(p.ID)
+			continue
+		}
+		// The token is part of the URL; never let it into the log.
+		msg := strings.ReplaceAll(err.Error(), t.token, "***")
+		var he errHTTP
+		if errors.As(err, &he) && he.permanent() {
+			log.Printf("notify: gönderilemedi, bırakıldı (%s): %s", p.To, msg)
+			t.box.Done(p.ID)
+			continue
+		}
+		wait := t.delay(p.Attempts + 1)
+		if he.retryAfter > 0 {
+			wait = he.retryAfter
+			t.pausedUntil = now.Add(wait)
+		}
+		log.Printf("notify: gönderilemedi, %s sonra yeniden denenecek (%s, %d. deneme): %s", wait.Round(time.Second), p.To, p.Attempts+1, msg)
+		t.box.Later(p.ID, now.Add(wait), p.Attempts+1, msg)
+		return
+	}
+}
+
+// trTime is the time the messages are written in, as everywhere else.
+var trTime = time.FixedZone("TRT", 3*3600)
+
+// errHTTP is Telegram's refusal: its status, and how long it asked to wait
+// when it was a rate limit.
+type errHTTP struct {
+	status     int
+	retryAfter time.Duration
+	body       string
+}
+
+func (e errHTTP) Error() string { return fmt.Sprintf("http %d: %s", e.status, e.body) }
+
+// permanent: a refusal sending it again would only repeat — a bad request,
+// no such chat, the bot blocked or its token revoked. A rate limit and
+// Telegram's own errors pass.
+func (e errHTTP) permanent() bool {
+	return e.status >= 400 && e.status < 500 && e.status != http.StatusTooManyRequests && e.status != http.StatusRequestTimeout
 }
 
 func (t *Telegram) chat(to string) string {
@@ -272,13 +401,19 @@ func (t *Telegram) post(ctx context.Context, chat, text string) error {
 		b, _ := io.ReadAll(io.LimitReader(resp.Body, 512))
 		var e struct {
 			Parameters struct {
-				MigrateTo int64 `json:"migrate_to_chat_id"`
+				MigrateTo  int64 `json:"migrate_to_chat_id"`
+				RetryAfter int   `json:"retry_after"`
 			} `json:"parameters"`
 		}
-		if json.Unmarshal(b, &e) == nil && e.Parameters.MigrateTo != 0 {
+		ok := json.Unmarshal(b, &e) == nil
+		if ok && e.Parameters.MigrateTo != 0 {
 			return errMigrated{e.Parameters.MigrateTo}
 		}
-		return fmt.Errorf("http %d: %s", resp.StatusCode, b)
+		he := errHTTP{status: resp.StatusCode, body: string(b)}
+		if resp.StatusCode == http.StatusTooManyRequests {
+			he.retryAfter = time.Duration(max(e.Parameters.RetryAfter, 1)) * time.Second
+		}
+		return he
 	}
 	return nil
 }

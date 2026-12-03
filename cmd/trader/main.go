@@ -88,7 +88,9 @@ func main() {
 	// locally" is not a protection here: everything arrives from 127.0.0.1.
 	ctx, stopCollectors := context.WithCancel(context.Background())
 	defer stopCollectors()
-	tg := notify.FromEnv(ctx)
+	// The outbox in the database: a message that meets a dropped connection,
+	// a rate limit or a restart goes out later instead of being lost.
+	tg := notify.FromEnv(ctx, st.Outbox())
 	srv.SetTelegram(tg)
 	srv.EnableSessions(tg.For(notify.KindSecurity)) // a nil tg's Sender sends nothing
 	// Links in mails point at TRADER_PUBLIC_URL; the fallback only suits a
