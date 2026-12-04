@@ -338,6 +338,7 @@ const TG_KINDS = [
   ["demo", "Demo hesap: dolan emir, SL, TP"],
   ["news", "Haber uyarıları"],
   ["security", "Giriş ve güvenlik"],
+  ["system", "Sunucu: veritabanı ve disk doluluğu"],
 ];
 
 // telegramRoutes is the admin's table of which messages reach their own chat
