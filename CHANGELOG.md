@@ -8,6 +8,28 @@ running build is identified by its commit (`/api/health` → `build`).
 
 ## Unreleased
 
+## v1.15.0 — What the broker shows (2026-12-04)
+
+- Gold is spot gold, live: XAUUSD comes from Binance's XAUUSDT perpetual,
+  a dollar from the spot index, where PAXG had been 22 $ under it and the
+  COMEX future 14 $ over and ten minutes late (measured 2026-12-04).
+  Silver, oil, natural gas, copper and platinum come the same way; PAXG and
+  the Yahoo futures (GC·vadeli, …) keep names that say what they are, and
+  /grafik/XAUUSDT.P opens as TradingView writes it.
+- Gold and forex are drawn on the broker's day: their daily, weekly and
+  4-hour candles run from 17:00 New York, as at an MT5 broker and on OANDA's
+  TradingView chart, and the weekend has no bars. The previous day's and
+  week's high, low and open now sit exactly on the candles under them —
+  before, PAXG's previous daily candle read 3685/3569 under a PDH/PDL of
+  3768/3630. Gold's daily chart stays as live as its 15-minute one.
+- The change column measures crypto from the day's open at 00:00 UTC, as
+  its daily candle and TradingView do, not over a rolling 24 hours; gold
+  from the broker day's open, Friday's over the weekend.
+- Yahoo's bar still forming keeps its range: it had been flattened to the
+  latest reading, the day's open lost with it.
+- Daily and weekly bars are named by their trading date in every time
+  zone, and the broker week's countdown ends on Friday.
+
 ## v1.14.0 — On the phone (2026-12-04)
 
 - On a phone the panel is an app: the page's name large at the top, a
