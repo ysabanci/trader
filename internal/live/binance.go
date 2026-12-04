@@ -11,6 +11,9 @@ import (
 	"time"
 
 	"github.com/coder/websocket"
+
+	"trader/internal/keylevels"
+	"trader/internal/market"
 )
 
 // The public combined-stream endpoints, spot and USDⓈ-M futures. Market data
@@ -37,6 +40,12 @@ type Binance struct {
 	quiet map[string]bool
 	// days holds each symbol's UTC day so far, from its 1d candle stream.
 	days map[string]dayBar
+	// formed holds the bars the open broker-day charts are forming (gold's
+	// 4-hour, daily, weekly), keyed "SYM|interval": built on the 17:00 New
+	// York day by the feed and seeded from it (SetFormed), then carried tick by
+	// tick on the ticker's price (carry) — Binance's own candles for them cut
+	// the day at midnight UTC.
+	formed map[string]Bar
 }
 
 // dayBar is a symbol's day so far: TradingView's crypto day, 00:00 UTC.
@@ -47,7 +56,7 @@ type dayBar struct {
 
 // NewBinance returns a collector publishing into hub.
 func NewBinance(hub *Hub) *Binance {
-	return &Binance{hub: hub, prefix: "binance", ws: binanceWSBase, wake: make(chan struct{}, 1), quiet: map[string]bool{}, days: map[string]dayBar{}}
+	return &Binance{hub: hub, prefix: "binance", ws: binanceWSBase, wake: make(chan struct{}, 1), quiet: map[string]bool{}, days: map[string]dayBar{}, formed: map[string]Bar{}}
 }
 
 // NewBinanceFutures returns the collector for the futures market (gold's
@@ -56,6 +65,72 @@ func NewBinanceFutures(hub *Hub) *Binance {
 	b := NewBinance(hub)
 	b.prefix, b.ws = "binancef", binanceFWSBase
 	return b
+}
+
+// SetDay records a symbol's day so far from elsewhere: a broker-day symbol's
+// (gold's), whose day is 17:00 New York rather than Binance's midnight UTC.
+func (b *Binance) SetDay(sym string, d dayBar) {
+	b.mu.Lock()
+	b.days[strings.ToUpper(sym)] = d
+	b.mu.Unlock()
+}
+
+// SetFormedCharts names the broker-day charts open on this market, as
+// "SYM|interval"; the bars of any other are let go.
+func (b *Binance) SetFormedCharts(keys []string) {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	next := make(map[string]Bar, len(keys))
+	for _, k := range keys {
+		next[k] = b.formed[k]
+	}
+	b.formed = next
+}
+
+// SetFormed seeds the bar a broker-day chart is forming from the feed's,
+// keeping what the ticker has carried it to since: its price, and any high or
+// low the feed's hourly bars have not caught up with yet.
+func (b *Binance) SetFormed(sym string, bar Bar) {
+	k := strings.ToUpper(sym) + "|" + bar.Interval
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	cur, open := b.formed[k]
+	switch {
+	case !open:
+	case cur.Time.IsZero() || bar.Time.After(cur.Time):
+		b.formed[k] = bar
+	case bar.Time.Equal(cur.Time):
+		bar.High, bar.Low, bar.Close = max(bar.High, cur.High), min(bar.Low, cur.Low), cur.Close
+		b.formed[k] = bar
+	}
+}
+
+// carry takes the broker-day bars open on sym to price at t, and publishes
+// them: what keeps a gold daily chart as live as its 15-minute one. A bar's
+// end opens the next at the price; the broker's weekend moves nothing.
+func (b *Binance) carry(sym string, price float64, t time.Time) {
+	if price <= 0 || keylevels.NY17.Closed(t) {
+		return
+	}
+	var out []Bar
+	b.mu.Lock()
+	for k, bar := range b.formed {
+		s, iv, _ := strings.Cut(k, "|")
+		if s != sym || bar.Time.IsZero() {
+			continue
+		}
+		if start := keylevels.BrokerStart(t, market.Interval(iv)); start.After(bar.Time) {
+			bar = Bar{Symbol: bar.Symbol, Interval: iv, Time: start, Open: price, High: price, Low: price, Close: price}
+		} else {
+			bar.High, bar.Low, bar.Close = max(bar.High, price), min(bar.Low, price), price
+		}
+		b.formed[k] = bar
+		out = append(out, bar)
+	}
+	b.mu.Unlock()
+	for _, bar := range out {
+		b.hub.PublishBar(bar)
+	}
 }
 
 // SetQuiet names the streams whose bars are not broadcast (see quiet).
@@ -263,6 +338,15 @@ func (b *Binance) handleTicker(data []byte) {
 	day, ok := b.days[strings.ToUpper(t.Symbol)]
 	b.mu.Unlock()
 	today := q.Time.Truncate(24 * time.Hour).UnixMilli()
+	if keylevels.BrokerDay(q.Symbol) { // gold: the broker's day, 17:00 New York
+		// Over the broker's weekend the day is still Friday's, as on its
+		// chart: the perpetual trading on is measured from Friday's open.
+		at := q.Time
+		for i := 0; i < 72 && keylevels.NY17.Closed(at); i++ {
+			at = at.Add(-time.Hour)
+		}
+		today = keylevels.BrokerStart(at, market.Day1).UnixMilli()
+	}
 	if ok && day.start == today && day.open > 0 && q.Price > 0 {
 		q.Open, q.PrevClose = day.open, day.open
 		q.High, q.Low = max(day.high, q.Price), min(day.low, q.Price)
@@ -271,6 +355,7 @@ func (b *Binance) handleTicker(data []byte) {
 		q.ChangePct = q.Change / day.open * 100
 	}
 	b.hub.PublishQuote(q)
+	b.carry(strings.ToUpper(t.Symbol), q.Price, q.Time)
 }
 
 // bnKline mirrors Binance's kline payload. As with bnTicker every key is
@@ -308,7 +393,7 @@ func (b *Binance) handleKline(data []byte) {
 	if err := json.Unmarshal(data, &k); err != nil {
 		return
 	}
-	if k.K.Interval == "1d" {
+	if k.K.Interval == "1d" && !keylevels.BrokerDay(b.prefix+":"+strings.ToUpper(k.Symbol)) {
 		sym := strings.ToUpper(k.Symbol)
 		b.mu.Lock()
 		b.days[sym] = dayBar{start: k.K.Start, open: f(k.K.Open), high: f(k.K.High), low: f(k.K.Low), volume: f(k.K.Volume), qvol: f(k.K.QuoteVolume)}
@@ -318,8 +403,14 @@ func (b *Binance) handleKline(data []byte) {
 			return
 		}
 	}
+	// The broker's weekend is not on its chart (feed.Candles): gold's
+	// perpetual trading through it does not put bars there.
+	ref := b.prefix + ":" + strings.ToUpper(k.Symbol)
+	if keylevels.BrokerDay(ref) && keylevels.NY17.Closed(time.UnixMilli(k.K.Start)) {
+		return
+	}
 	b.hub.PublishBar(Bar{
-		Symbol:   b.prefix + ":" + strings.ToUpper(k.Symbol),
+		Symbol:   ref,
 		Interval: k.K.Interval,
 		Time:     time.UnixMilli(k.K.Start).UTC(),
 		Open:     f(k.K.Open),

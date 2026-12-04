@@ -227,6 +227,17 @@ function shifted(time) {
   return new Date((time + state.tz * 60) * 1000);
 }
 
+// barSeconds is where a bar's time is read for its label. A bar of a day or
+// longer is named by its trading date, whatever the zone, as TradingView names
+// it: the broker's day opens at 17:00 New York the evening before (22:00 UTC),
+// a Tokyo index's at 15:00 UTC, crypto's at midnight — half a day on, each is
+// on its date. Shorter bars read on the chosen zone's clock.
+function barSeconds(time) {
+  if ((TF_SECONDS[state.interval] || 0) >= 86400) return Math.floor((time + 43200) / 86400) * 86400;
+  return time + state.tz * 60;
+}
+const barDate = (time) => new Date(barSeconds(time) * 1000);
+
 const pad = (n) => String(n).padStart(2, "0");
 
 const MONTHS = ["Oca", "Şub", "Mar", "Nis", "May", "Haz", "Tem", "Ağu", "Eyl", "Eki", "Kas", "Ara"];
@@ -236,7 +247,7 @@ const WEEKDAYS = ["Paz", "Pzt", "Sal", "Çar", "Per", "Cum", "Cmt"];
 // a new month its name, a new day only its number, everything else a clock.
 // The library sets the larger of these in bold.
 function tzLabel(time, tickType) {
-  const d = shifted(time);
+  const d = barDate(time);
   switch (tickType) {
     case 0: return String(d.getUTCFullYear());
     case 1: return MONTHS[d.getUTCMonth()];
@@ -248,7 +259,7 @@ function tzLabel(time, tickType) {
 // tzStamp is the crosshair's full timestamp, TradingView's way: Çar 28 Eki
 // '26  21:00, the clock left off where a bar is a day or longer.
 function tzStamp(time) {
-  const d = shifted(time);
+  const d = barDate(time);
   const day = `${WEEKDAYS[d.getUTCDay()]} ${d.getUTCDate()} ${MONTHS[d.getUTCMonth()]} '${String(d.getUTCFullYear()).slice(2)}`;
   if ((TF_SECONDS[state.interval] || 0) >= 86400) return day;
   return `${day}  ${pad(d.getUTCHours())}:${pad(d.getUTCMinutes())}`;
@@ -2159,7 +2170,11 @@ function barLeft() {
   const sec = TF_SECONDS[state.interval];
   if (!sec || !state.candles.length || state.replay !== null) return null;
   const last = state.candles[state.candles.length - 1].time;
-  const left = Math.max(0, Math.floor(((last + sec) * 1000 - Date.now()) / 1000));
+  let end = last + sec;
+  // The broker's week opens on Sunday's 17:00 New York and shuts on Friday's:
+  // five days, not seven. (Every other week opens on a Monday.)
+  if (state.interval === "1w" && new Date(last * 1000).getUTCDay() === 0) end -= 2 * 86400;
+  const left = Math.max(0, Math.floor((end * 1000 - Date.now()) / 1000));
   const h = Math.floor(left / 3600), m = Math.floor((left % 3600) / 60), s = left % 60;
   const pad = (n) => String(n).padStart(2, "0");
   return h ? `${pad(h)}:${pad(m)}:${pad(s)}` : `${pad(m)}:${pad(s)}`;
@@ -2211,7 +2226,7 @@ const TICK_GAP = 80; // the library's spacing for 12px labels
 // and minutes. It returns the weight and the tick type tzLabel formats. Plain
 // arithmetic within a day: it runs for every bar in view on every frame.
 function tickWeight(t, prev) {
-  const s = t + state.tz * 60, p = prev + state.tz * 60;
+  const s = barSeconds(t), p = barSeconds(prev);
   if (Math.floor(s / 86400) !== Math.floor(p / 86400)) {
     const a = new Date(s * 1000), b = new Date(p * 1000);
     if (a.getUTCFullYear() !== b.getUTCFullYear()) return [70, 0];
