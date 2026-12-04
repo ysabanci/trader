@@ -2,7 +2,7 @@
 // scored in R and — with a firm profile selected — put through the same rule
 // engine a simulation goes through.
 
-import { $, el, api, post, del, toast, guard, money, num0, ok, ticker, venue, ask } from "./core.js";
+import { $, el, api, post, del, toast, guard, money, num0, ok, ticker, venue, venueTag, ask } from "./core.js";
 import { renderPropReport } from "./prop.js";
 import { loadSpec, recalc, showQuote, currentSize } from "./ticket.js";
 
@@ -106,7 +106,7 @@ function renderSymbols() {
     }, [
       el("span", { class: "s", text: name }),
       el("span", { class: "l", text: m.label && m.label !== name ? m.label : "" }),
-      el("span", { class: "v", text: venue(m.symbol) === "binance" ? "BIN" : "FX" }),
+      el("span", { class: "v", text: venueTag(m.symbol) }),
     ]);
   }));
   box.hidden = false;

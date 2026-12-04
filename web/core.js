@@ -284,12 +284,16 @@ export function ago(t) {
 // XAUUSD ticker — but the row a trader reads should say what the instrument is
 // in the industry's own vocabulary, not the data provider's.
 const DISPLAY_NAMES = {
-  // Gold in real time is Binance's PAXG, a token redeemable for one ounce of
-  // London gold, which trades within a fraction of spot every second. The
-  // COMEX future reaches the public feed ten minutes late and at a premium to
-  // spot, so it keeps a name that says so rather than passing for XAUUSD.
-  "PAXGUSDT": "XAUUSD", "GC=F": "GC·vadeli", "SI=F": "XAGUSD", "HG=F": "COPPER",
-  "CL=F": "USOIL", "BZ=F": "UKOIL", "NG=F": "NATGAS",
+  // Metals and energy in real time are Binance's perpetuals on the spot price
+  // (binancef:XAUUSDT…), within a dollar of spot gold, and they take the
+  // broker's names. The exchange futures — a percent off spot in contango and
+  // ten minutes late on the public feed — and the PAXG token, half a percent
+  // under spot, keep names that say what they are rather than pass for XAUUSD
+  // (measured 2026-12-04).
+  "XAUUSDT": "XAUUSD", "XAGUSDT": "XAGUSD", "XPTUSDT": "XPTUSD", "CLUSDT": "USOIL", "BZUSDT": "UKOIL",
+  "NATGASUSDT": "NATGAS", "COPPERUSDT": "COPPER",
+  "PAXGUSDT": "PAXG", "GC=F": "GC·vadeli", "SI=F": "SI·vadeli", "HG=F": "HG·vadeli",
+  "CL=F": "CL·vadeli", "BZ=F": "BZ·vadeli", "NG=F": "NG·vadeli",
   "^GSPC": "US500", "^NDX": "NAS100", "^DJI": "US30",
   "^GDAXI": "GER40", "^FTSE": "UK100", "^N225": "JP225",
   "^XU100.IS": "TR100", "DX-Y.NYB": "DXY", "^TNX": "US10Y",
@@ -307,6 +311,10 @@ export function venue(ref) {
   const i = (ref || "").indexOf(":");
   return i < 0 ? "" : ref.slice(0, i);
 }
+// onBinance: spot or futures — real-time streams, prices on the tick.
+export const onBinance = (ref) => venue(ref) === "binance" || venue(ref) === "binancef";
+// venueTag is the venue in three letters, as a list row shows it.
+export const venueTag = (ref) => (onBinance(ref) ? "BIN" : "FX");
 
 /* ── css tokens ──────────────────────────────────────────────────────── */
 

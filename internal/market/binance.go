@@ -16,35 +16,56 @@ import (
 // binanceMaxLimit is the largest page size the klines endpoint accepts.
 const binanceMaxLimit = 1000
 
-// Binance reads spot klines from the public REST API. No API key is involved:
+// Binance reads klines from the public REST API — the spot market, or the
+// USDⓈ-M futures market (see NewBinanceFutures). No API key is involved:
 // market data endpoints are unauthenticated and this client never places orders.
 type Binance struct {
 	hc   *http.Client
 	base string
+	name string // "binance" (spot) or "binancef" (futures)
+	api  string // "/api/v3" or "/fapi/v1"
+	ivs  []Interval
 
 	mu    sync.RWMutex
-	pairs map[string]bool // real spot symbols, loaded by Warm
+	pairs map[string]bool // real symbols, loaded by Warm
 }
 
 // NewBinance returns a provider backed by api.binance.com.
 func NewBinance(hc *http.Client) *Binance {
-	return &Binance{hc: hc, base: "https://api.binance.com"}
+	return &Binance{hc: hc, base: "https://api.binance.com", name: "binance", api: "/api/v3",
+		ivs: []Interval{Sec1, Min1, Min5, Min15, Min30, Hour1, Hour4, Day1, Week1}}
+}
+
+// NewBinanceFutures returns a provider backed by fapi.binance.com, Binance's
+// USDⓈ-M perpetuals. It is here for what spot does not carry: XAUUSDT, a
+// perpetual on spot gold whose index is spot XAU and which trades within a
+// dollar of it in real time — where Yahoo's GC=F is the COMEX future, a
+// percent above spot and ten minutes late, and PAXG a token half a percent
+// under it (measured 2026-12-04). Silver, oil and gas come the same way.
+// Futures have no one-second bars.
+func NewBinanceFutures(hc *http.Client) *Binance {
+	return &Binance{hc: hc, base: "https://fapi.binance.com", name: "binancef", api: "/fapi/v1",
+		ivs: []Interval{Min1, Min5, Min15, Min30, Hour1, Hour4, Day1, Week1}}
 }
 
 // Name identifies the provider in symbol references.
-func (b *Binance) Name() string { return "binance" }
+func (b *Binance) Name() string { return b.name }
 
-// Intervals lists the bar sizes Binance serves.
-func (b *Binance) Intervals() []Interval {
-	return []Interval{Sec1, Min1, Min5, Min15, Min30, Hour1, Hour4, Day1, Week1}
-}
+// Futures reports whether this is the futures market.
+func (b *Binance) Futures() bool { return b.name == "binancef" }
+
+// Intervals lists the bar sizes this market serves.
+func (b *Binance) Intervals() []Interval { return b.ivs }
 
 // Warm loads the real spot symbol list so routing is a lookup rather than a
 // guess. USDTRY, for one, ends in a quote asset Binance uses but is not a pair
 // it lists; only the real list can tell the two apart.
 func (b *Binance) Warm(ctx context.Context) error {
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet,
-		b.base+"/api/v3/exchangeInfo?permissions=SPOT", nil)
+	info := b.base + b.api + "/exchangeInfo"
+	if !b.Futures() {
+		info += "?permissions=SPOT"
+	}
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, info, nil)
 	if err != nil {
 		return err
 	}
@@ -60,18 +81,20 @@ func (b *Binance) Warm(ctx context.Context) error {
 	if resp.StatusCode != http.StatusOK {
 		return fmt.Errorf("exchangeInfo: http %d: %s", resp.StatusCode, snippet(body))
 	}
-	var info struct {
+	var list struct {
 		Symbols []struct {
-			Symbol string `json:"symbol"`
-			Status string `json:"status"`
+			Symbol       string `json:"symbol"`
+			Status       string `json:"status"`
+			ContractType string `json:"contractType"`
 		} `json:"symbols"`
 	}
-	if err := json.Unmarshal(body, &info); err != nil {
+	if err := json.Unmarshal(body, &list); err != nil {
 		return fmt.Errorf("exchangeInfo: %w", err)
 	}
-	pairs := make(map[string]bool, len(info.Symbols))
-	for _, s := range info.Symbols {
-		if s.Status == "TRADING" {
+	pairs := make(map[string]bool, len(list.Symbols))
+	for _, s := range list.Symbols {
+		// Futures: perpetuals only — a dated contract (BTCUSDT_261226) expires.
+		if s.Status == "TRADING" && (!b.Futures() || s.ContractType == "PERPETUAL" || s.ContractType == "TRADIFI_PERPETUAL") {
 			pairs[strings.ToUpper(s.Symbol)] = true
 		}
 	}
@@ -100,6 +123,11 @@ func (b *Binance) Supports(symbol string) bool {
 	if pairs != nil {
 		return pairs[s]
 	}
+	// Futures are only ever reached by name ("binancef:XAUUSDT"): guessing
+	// would hand spot's bare pairs to the futures market.
+	if b.Futures() {
+		return false
+	}
 	for _, q := range quoteAssets {
 		if len(s) > len(q) && strings.HasSuffix(s, q) {
 			return true
@@ -116,7 +144,7 @@ var binanceInterval = map[Interval]string{
 // Candles pages through the klines endpoint until it covers [start, end).
 func (b *Binance) Candles(ctx context.Context, symbol string, interval Interval, start, end time.Time) ([]Candle, error) {
 	native, ok := binanceInterval[interval]
-	if !ok {
+	if !ok || (b.Futures() && interval == Sec1) {
 		return nil, fmt.Errorf("%q periyodu desteklenmiyor", interval)
 	}
 	var out []Candle
@@ -158,7 +186,7 @@ func (b *Binance) page(ctx context.Context, symbol, interval string, start, end 
 	if !end.IsZero() {
 		q.Set("endTime", strconv.FormatInt(end.UnixMilli(), 10))
 	}
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, b.base+"/api/v3/klines?"+q.Encode(), nil)
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, b.base+b.api+"/klines?"+q.Encode(), nil)
 	if err != nil {
 		return nil, err
 	}

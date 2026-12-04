@@ -163,12 +163,14 @@ func newYahooFeed(t *testing.T) (*Feed, *yahooEmu) {
 	return f, emu
 }
 
-// load asks for the last 30 days as the panel does and waits for any
-// background refresh to land.
+// load asks for the last 30 days of Yahoo's own daily bars and waits for any
+// background refresh to land. (The chart's daily EURUSD is built on the
+// broker's day from hourly bars — see Candles; Yahoo's own days are what
+// stand beyond that, and what this cache keeps.)
 func load(t *testing.T, f *Feed, emu *yahooEmu, now time.Time) {
 	t.Helper()
 	emu.set(now)
-	if _, err := f.Candles(context.Background(), "yahoo:EURUSD=X", market.Day1, now.AddDate(0, 0, -30), now); err != nil {
+	if _, err := f.candles(context.Background(), "yahoo:EURUSD=X", market.Day1, now.AddDate(0, 0, -30), now); err != nil {
 		t.Fatal(err)
 	}
 	f.tailWG.Wait()

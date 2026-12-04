@@ -39,6 +39,10 @@ func Pair(canon string) (other string, inverse bool) {
 	switch sym {
 	case "BTCUSDT":
 		return "binance:ETHUSDT", false
+	case "XAUUSDT":
+		return "binancef:XAGUSDT", false
+	case "XAGUSDT":
+		return "binancef:XAUUSDT", false
 	case "PAXGUSDT", "GC=F":
 		return "yahoo:SI=F", false
 	case "SI=F":

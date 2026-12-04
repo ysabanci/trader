@@ -8,6 +8,7 @@ import (
 	"sync"
 	"time"
 
+	"trader/internal/keylevels"
 	"trader/internal/market"
 )
 
@@ -29,7 +30,12 @@ type Manager struct {
 	Hub *Hub
 
 	binance *Binance
+	futures *Binance // fapi: gold and the other perpetuals on spot prices
 	poller  *Poller
+	src     PriceSource
+	// kick asks brokerDays to run now: a broker-day chart was just opened and
+	// its forming bar wants seeding before the ticker can carry it.
+	kick chan struct{}
 
 	mu     sync.Mutex
 	watch  []string // canonical provider:symbol
@@ -72,7 +78,10 @@ func NewManager(hub *Hub, src PriceSource) *Manager {
 	return &Manager{
 		Hub:     hub,
 		binance: NewBinance(hub),
+		futures: NewBinanceFutures(hub),
 		poller:  NewPoller(hub, src),
+		src:     src,
+		kick:    make(chan struct{}, 1),
 		charts:  map[string][]chartSub{},
 		now:     time.Now,
 	}
@@ -81,9 +90,24 @@ func NewManager(hub *Hub, src PriceSource) *Manager {
 // Run starts the collectors and blocks until ctx is cancelled.
 func (m *Manager) Run(ctx context.Context) {
 	var wg sync.WaitGroup
-	wg.Add(3)
+	wg.Add(5)
 	go func() { defer wg.Done(); m.binance.Run(ctx) }()
+	go func() { defer wg.Done(); m.futures.Run(ctx) }()
 	go func() { defer wg.Done(); m.poller.Run(ctx) }()
+	go func() {
+		defer wg.Done()
+		t := time.NewTicker(brokerDayEvery)
+		defer t.Stop()
+		for {
+			m.brokerDays(ctx)
+			select {
+			case <-ctx.Done():
+				return
+			case <-t.C:
+			case <-m.kick:
+			}
+		}
+	}()
 	go func() {
 		defer wg.Done()
 		t := time.NewTicker(time.Minute)
@@ -209,34 +233,133 @@ func (m *Manager) apply() {
 		all = append(all, c.symbol)
 	}
 
-	var streams []string
+	// Each Binance market streams its own symbols: tickers, each symbol's daily
+	// candle (for the day's open, quiet unless a daily chart is open on it),
+	// and the open charts' candles. Everything else is polled.
+	collectors := map[string]*Binance{"binance": m.binance, "binancef": m.futures}
+	streams := map[string][]string{}
+	day := map[string]map[string]bool{"binance": {}, "binancef": {}}
 	var polled []string
 	for _, ref := range all {
 		provider, sym, ok := strings.Cut(ref, ":")
 		if !ok {
 			continue
 		}
-		if provider == "binance" {
-			streams = append(streams, strings.ToLower(sym)+"@ticker")
+		if collectors[provider] != nil {
+			streams[provider] = append(streams[provider], strings.ToLower(sym)+"@ticker")
+			// A broker-day symbol's day is not Binance's: brokerDays brings it.
+			if !keylevels.BrokerDay(ref) {
+				day[provider][strings.ToLower(sym)+"@kline_1d"] = true
+			}
 		} else {
 			polled = append(polled, ref)
 		}
 	}
+	formed := map[string][]string{}
 	for _, c := range charts {
-		if !strings.HasPrefix(c.symbol, "binance:") {
+		provider, sym, _ := strings.Cut(c.symbol, ":")
+		if collectors[provider] == nil {
 			continue
 		}
-		if iv := binanceInterval(c.interval); iv != "" {
-			sym := strings.ToLower(strings.TrimPrefix(c.symbol, "binance:"))
-			streams = append(streams, sym+"@kline_"+iv)
+		if brokerBuilt(c) {
+			formed[provider] = append(formed[provider], strings.ToUpper(sym)+"|"+c.interval)
+			continue
+		}
+		if iv := binanceInterval(c.interval); iv != "" && !(provider == "binancef" && iv == "1s") {
+			s := strings.ToLower(sym) + "@kline_" + iv
+			streams[provider] = append(streams[provider], s)
+			delete(day[provider], s) // a daily chart wants its bars
 		}
 	}
-	m.binance.SetStreams(streams)
+	for provider, b := range collectors {
+		var quiet []string
+		for s := range day[provider] {
+			streams[provider] = append(streams[provider], s)
+			quiet = append(quiet, s)
+		}
+		b.SetQuiet(quiet)
+		b.SetFormedCharts(formed[provider])
+		b.SetStreams(streams[provider])
+	}
+	if len(formed) > 0 {
+		select {
+		case m.kick <- struct{}{}:
+		default:
+		}
+	}
 	m.poller.SetCharts(polledCharts(charts))
 	// Not dedupeSorted: that lowercases, which is right for Binance stream names
 	// but would corrupt a canonical symbol like yahoo:EURUSD=X and stop the
 	// watchlist from ever matching its own quote.
 	m.poller.SetSymbols(dedupeRefs(polled))
+}
+
+// brokerDayEvery is how often the broker's day so far, and the bars its open
+// charts are forming, are read for the broker-day symbols streamed from
+// Binance.
+const brokerDayEvery = 30 * time.Second
+
+// brokerDays hands the Binance collectors the broker's day so far — 17:00
+// New York to now, built by the feed — for the broker-day symbols they stream
+// (gold's XAUUSDT): its open is what their change is measured from, as the
+// chart's daily candle and the forex rows measure theirs.
+func (m *Manager) brokerDays(ctx context.Context) {
+	if m.src == nil {
+		return
+	}
+	m.mu.Lock()
+	refs := append([]string(nil), m.watch...)
+	var built []chartSub
+	for _, cs := range m.charts {
+		for _, c := range cs {
+			refs = append(refs, c.symbol)
+			if brokerBuilt(c) {
+				built = append(built, c)
+			}
+		}
+	}
+	m.mu.Unlock()
+	collectors := map[string]*Binance{"binance": m.binance, "binancef": m.futures}
+	now := m.now().UTC()
+	done := map[string]bool{}
+	for _, c := range built {
+		provider, sym, _ := strings.Cut(c.symbol, ":")
+		b, iv := collectors[provider], market.Interval(c.interval)
+		if b == nil || done[c.symbol+c.interval] || ctx.Err() != nil {
+			continue
+		}
+		done[c.symbol+c.interval] = true
+		cs, err := m.src.Candles(ctx, c.symbol, iv, keylevels.BrokerStart(now, iv).Add(-time.Hour), now)
+		if err != nil || len(cs) == 0 {
+			continue
+		}
+		last := cs[len(cs)-1]
+		b.SetFormed(sym, Bar{Symbol: c.symbol, Interval: c.interval, Time: last.Time, Open: last.Open, High: last.High, Low: last.Low, Close: last.Close, Volume: last.Volume})
+	}
+	seen := map[string]bool{}
+	for _, ref := range refs {
+		provider, sym, _ := strings.Cut(ref, ":")
+		b := collectors[provider]
+		if b == nil || seen[ref] || !keylevels.BrokerDay(ref) || ctx.Err() != nil {
+			continue
+		}
+		seen[ref] = true
+		cs, err := m.src.Candles(ctx, ref, market.Day1, now.Add(-4*24*time.Hour), now)
+		if err != nil || len(cs) == 0 {
+			continue
+		}
+		last := cs[len(cs)-1]
+		b.SetDay(sym, dayBar{start: last.Time.UnixMilli(), open: last.Open, high: last.High, low: last.Low, volume: last.Volume})
+	}
+}
+
+// brokerBuilt: gold's (and any broker-day instrument's) 4-hour, daily and
+// weekly bars are built on the 17:00 New York day (feed.Candles). Binance's own
+// candles for them cut the day at midnight UTC; streamed, they would overwrite
+// the chart's bar with a different one. On Binance such a chart's bar is
+// seeded from the feed and carried on the ticker (Binance.carry).
+func brokerBuilt(c chartSub) bool {
+	return keylevels.BrokerDay(c.symbol) && keylevels.Derived(market.Interval(c.interval))
 }
 
 // binanceInterval maps our interval vocabulary onto Binance's kline suffixes.
@@ -255,7 +378,7 @@ func binanceInterval(iv string) string {
 func polledCharts(charts []chartSub) []chartRef {
 	var out []chartRef
 	for _, c := range charts {
-		if strings.HasPrefix(c.symbol, "binance:") {
+		if strings.HasPrefix(c.symbol, "binance:") || strings.HasPrefix(c.symbol, "binancef:") {
 			continue
 		}
 		iv := market.Interval(c.interval)

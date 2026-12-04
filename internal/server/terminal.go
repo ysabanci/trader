@@ -37,7 +37,7 @@ var defaultWatchlist = []string{
 	"binance:BTCUSDT", "binance:ETHUSDT", "binance:SOLUSDT",
 	"yahoo:EURUSD=X", "yahoo:GBPUSD=X", "yahoo:USDJPY=X",
 	"yahoo:AUDUSD=X", "yahoo:USDCAD=X", "yahoo:USDCHF=X", "yahoo:USDTRY=X",
-	"binance:PAXGUSDT", "yahoo:SI=F", "yahoo:CL=F",
+	"binancef:XAUUSDT", "binancef:XAGUSDT", "binancef:CLUSDT",
 	"yahoo:^GSPC", "yahoo:^NDX",
 }
 

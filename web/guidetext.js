@@ -87,7 +87,7 @@ export const SECTIONS = [
           { t: "Alt satır", d: "Listede kaç sembol olduğu; varsa katlı gruplarda kaçının durduğu." },
         ],
       },
-      { tip: "**XAUUSD** gerçek zamanlı altındır; Binance'teki PAXG (altına endeksli token) fiyatından gelir. **GC·vadeli** ise CME altın vadeli kontratıdır ve 10 dakika gecikmelidir." },
+      { tip: "**XAUUSD** gerçek zamanlı altındır; Binance'in XAUUSDT sürekli vadeli kontratından gelir ve spot altını yakından izler. **PAXG** altına endeksli bir token'dır, **GC·vadeli** ise CME altın vadeli kontratıdır ve 10 dakika gecikmelidir." },
     ],
   },
 
@@ -259,7 +259,7 @@ export const SECTIONS = [
       },
       { p: "Renk döneme göredir, TradingView'deki SpacemanBTC Key Levels gibi: **gün** açık mavi, **hafta** sarı (beyaz grafikte okunabilsin diye biraz koyu), **ay** yeşil, **çeyrek** kırmızı, **yıl** gri. Aynı fiyata düşen seviyeler tek çizgi ve “Monthly Open / Quarterly Open” gibi tek etiketle yazılır. Birbirine çok yakın etiketler üst üste binmesin diye aralanır; tablonun arkasında kalacak bir etiket tablonun soluna geçer. Haftalık grafikte günlük çizgiler çizilmez." },
       { h: "Gün ne zaman başlar?" },
-      { p: "Kriptoda gün **00:00 UTC**'de başlar; bu Binance'in günlük mumudur. Forex, altın (XAUUSD dahil), vadeli ve endekslerde gün **New York 17:00**'de başlar; bu da aracı kurumların ve TradingView'deki OANDA grafiğinin günlük mumudur. Cuma 17:00 ile Pazar 17:00 arası hiçbir güne sayılmaz: Pazartesinin açılışı Pazar akşamının ilk fiyatıdır. Piyasa kapalıyken, tıpkı TradingView'deki gibi Cuma hâlâ “bugün”dür." },
+      { p: "Kriptoda gün **00:00 UTC**'de başlar; bu Binance'in günlük mumudur. Forex, altın (XAUUSD dahil), vadeli ve endekslerde gün **New York 17:00**'de başlar; bu da aracı kurumların ve TradingView'deki OANDA grafiğinin günlük mumudur. Cuma 17:00 ile Pazar 17:00 arası hiçbir güne sayılmaz: Pazartesinin açılışı Pazar akşamının ilk fiyatıdır. Piyasa kapalıyken, tıpkı TradingView'deki gibi Cuma hâlâ “bugün”dür. Forex, metal ve enerjide grafiğin günlük ve haftalık mumları da bu güne göre kurulur: PDH/PDL önceki günlük mumun tepesine ve dibine tam oturur." },
       { h: "Seans tablosu" },
       {
         items: [
@@ -809,10 +809,10 @@ export const SECTIONS = [
       {
         items: [
           { t: "Binance (kripto)", d: "Gerçek zamanlı. Saniyelik (**1s**) periyot da vardır. Geçmişte sınır yok." },
-          { t: "Yahoo (forex, emtia, endeks)", d: "Fiyatlar 15 saniyede bir yenilenir. Vadeli kontratlar (GC=F altın, SI=F gümüş, CL=F petrol) borsa lisansı nedeniyle 10 dakika gecikmelidir." },
-          { t: "XAUUSD", d: "Gerçek zamanlı altın: Binance'teki PAXG fiyatı. PAXG fiziki altına endeksli bir token'dır; fiyatı spot altına çok yakındır." },
-          { t: "4 saatlik barlar", d: "Yahoo 4 saatlik bar vermez; terminal bunları saatlik barlardan UTC 00, 04, 08… saatlerine göre kurar." },
-          { t: "Geçmiş sınırları", d: "Yahoo'da **1m** için son ~7 gün, **5m–30m** için ~59 gün, **1h** ve **4h** için ~2 yıl. Günlük ve haftalıkta sınır yok." },
+          { t: "Binance vadeli (altın, gümüş, petrol)", d: "Gerçek zamanlı. **XAUUSD**, XAGUSD, USOIL, UKOIL, NATGAS, COPPER ve XPTUSD Binance'in sürekli vadeli kontratlarından (XAUUSDT gibi) gelir; fiyatları spotu yakından izler. Bu kontratlar hafta sonu da işlem görür, ama grafikte hafta sonu barı gösterilmez." },
+          { t: "Yahoo (forex, vadeli, endeks)", d: "Fiyatlar 15 saniyede bir yenilenir. Borsa vadelileri (GC·vadeli altın, SI·vadeli gümüş, CL·vadeli petrol) borsa lisansı nedeniyle 10 dakika gecikmelidir. PAXG ise Binance'te altına endeksli bir token'dır; spot altından biraz farklı fiyatlanır." },
+          { t: "Mumların günü", d: "Forex, metal ve enerjide 4 saatlik, günlük ve haftalık mumlar saatlik barlardan aracı kurumun gününe göre kurulur: gün New York 17:00'de başlar, 4 saatlikler 17:00, 21:00, 01:00… New York saatinde açılır, Cuma 17:00 ile Pazar 17:00 arası bar yoktur. Kripto Binance'in UTC gününde, endeksler borsanın gününde kalır; Yahoo endekslerinde 4 saatlikler UTC 00, 04, 08… saatlerine göre kurulur." },
+          { t: "Geçmiş sınırları", d: "Yahoo'da **1m** için son ~7 gün, **5m–30m** için ~59 gün, **1h** ve **4h** için ~2 yıl. Günlük ve haftalıkta sınır yok; forex'te ~2 yıldan eski günlük ve haftalık mumlar Yahoo'nun kendi gününe göredir." },
           { t: "Hacim", d: "Forex'te hacim verisi yoktur; hacim çubukları ve VWAP boş kalır." },
           { t: "Ekonomik takvim (ForexFactory)", d: "Haftalık takvim saatte bir indirilir. Etki dereceleri prop firmaların \"kırmızı haber\" dediği ForexFactory derecelendirmesidir. Gerçekleşen değerler kaynakta yoktur; olayın adına tıklayıp ForexFactory'de bakabilirsin." },
           { t: "Saatler", d: "Barlar UTC'de saklanır. Saat dilimi seçimi yalnız gösterimi değiştirir; seans kutuları New York saatine göre çizilir." },

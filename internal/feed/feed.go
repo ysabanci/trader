@@ -9,6 +9,7 @@ import (
 	"sync"
 	"time"
 
+	"trader/internal/keylevels"
 	"trader/internal/market"
 	"trader/internal/store"
 )
@@ -120,14 +121,69 @@ func (f *Feed) lock(key string) *sync.Mutex {
 	return m.(*sync.Mutex)
 }
 
-// Candles returns bars for ref in [start, end).
+// Candles returns bars for ref in [start, end), as the chart shows them.
+//
+// Forex, metals and energy are read on the broker's day (keylevels.BrokerDay):
+// their 4-hour, daily and weekly bars are built from hourly ones on the
+// 17:00 New York day, and the broker's weekend is left out of every
+// timeframe. Everything else is the source's own bars.
+func (f *Feed) Candles(ctx context.Context, ref string, iv market.Interval, start, end time.Time) ([]market.Candle, error) {
+	if !keylevels.BrokerDay(ref) {
+		return f.candles(ctx, ref, iv, start, end)
+	}
+	if !keylevels.Derived(iv) {
+		cs, err := f.candles(ctx, ref, iv, start, end)
+		return keylevels.DropClosed(cs), err
+	}
+	return f.brokerBars(ctx, ref, iv, start, end)
+}
+
+// brokerHorizon is how far back broker-day bars are built from hourly ones:
+// inside Yahoo's 730-day hourly limit. Before it, the source's own bars
+// stand — the same market, its day cut at another hour.
+const brokerHorizon = 700 * 24 * time.Hour
+
+// brokerBars builds iv on the broker's day (see Candles).
+func (f *Feed) brokerBars(ctx context.Context, ref string, iv market.Interval, start, end time.Time) ([]market.Candle, error) {
+	if end.IsZero() {
+		end = f.clock()
+	}
+	from := keylevels.BrokerStart(start, iv)
+	hFrom := from
+	if horizon := keylevels.BrokerStart(end.Add(-brokerHorizon), iv); horizon.After(hFrom) {
+		hFrom = horizon
+	}
+	hourly, err := f.candles(ctx, ref, market.Hour1, hFrom, end)
+	if err != nil {
+		return nil, err
+	}
+	bars := keylevels.BrokerBars(hourly, iv)
+	if hFrom.After(from) {
+		older, oerr := f.candles(ctx, ref, iv, from, hFrom)
+		if oerr == nil {
+			older = keylevels.DropClosed(older)
+			cut := hFrom
+			if len(bars) > 0 {
+				cut = bars[0].Time
+			}
+			n := 0
+			for n < len(older) && older[n].Time.Before(cut) {
+				n++
+			}
+			bars = append(older[:n:n], bars...)
+		}
+	}
+	return bars, nil
+}
+
+// candles returns the source's own bars for ref in [start, end).
 //
 // Only windows that have never been downloaded are fetched; the cache records
 // what it asked for, not merely the oldest and newest bar it holds, so a hole in
 // the middle of a series is detected and refilled instead of silently persisting.
 // If a download fails but the cache already holds bars for the window, those are
 // returned rather than an error, so the app keeps working offline.
-func (f *Feed) Candles(ctx context.Context, ref string, iv market.Interval, start, end time.Time) ([]market.Candle, error) {
+func (f *Feed) candles(ctx context.Context, ref string, iv market.Interval, start, end time.Time) ([]market.Candle, error) {
 	p, sym, err := f.Reg.Resolve(ref)
 	if err != nil {
 		return nil, err
