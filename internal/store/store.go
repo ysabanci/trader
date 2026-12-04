@@ -254,6 +254,21 @@ var onceMigrations = []struct {
 			 WHERE n.favorite = 1`,
 		},
 	},
+	{
+		// Gold on the watchlist was PAXG, a token on Binance's spot market
+		// shown as XAUUSD — 22 $ under spot gold (2026-12-04). XAUUSD is now
+		// Binance's XAUUSDT perpetual, a dollar from spot; the old row reads
+		// "PAXG". Each list's PAXG becomes XAUUSDT where it stood. A list that
+		// already has XAUUSDT keeps its PAXG: there it was chosen. Alerts and
+		// drawings stay on PAXG — set at PAXG's prices, moved they would fire
+		// and sit 22 $ off.
+		name: "gold-is-xauusdt",
+		stmts: []string{
+			`UPDATE watchlist SET symbol = 'binancef:XAUUSDT'
+			 WHERE symbol = 'binance:PAXGUSDT'
+			   AND owner NOT IN (SELECT owner FROM watchlist WHERE symbol = 'binancef:XAUUSDT')`,
+		},
+	},
 }
 
 // runOnce applies each one-off migration not yet recorded, together with its
