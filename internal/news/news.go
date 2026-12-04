@@ -10,6 +10,7 @@ import (
 	"crypto/sha1"
 	"encoding/hex"
 	"encoding/xml"
+	"errors"
 	"fmt"
 	"html"
 	"io"
@@ -20,6 +21,7 @@ import (
 	"strings"
 	"sync"
 	"time"
+	"unicode/utf8"
 
 	"trader/internal/store"
 )
@@ -78,7 +80,6 @@ func DefaultSources() []Source {
 		// Desk.
 		{Name: "Foreks", URL: "https://www.foreks.com/rss", Category: "makro", Tier: TierDesk, Enabled: true},
 		{Name: "ForexLive", URL: "https://www.forexlive.com/feed/", Category: "forex", Tier: TierDesk, Enabled: true},
-		{Name: "FXStreet", URL: "https://www.fxstreet.com/rss/news", Category: "forex", Tier: TierDesk, Enabled: true},
 
 		// Wire.
 		{Name: "AA Ekonomi", URL: "https://www.aa.com.tr/tr/rss/default?cat=ekonomi", Category: "makro", Tier: TierWire, Enabled: true},
@@ -112,6 +113,32 @@ type Collector struct {
 	// OnNew is called after a poll that produced fresh headlines, so the panel
 	// can be told without waiting for its next refresh.
 	OnNew func(added int)
+
+	// get downloads one source; replaced in tests.
+	get func(ctx context.Context, s Source) ([]store.NewsItem, error)
+
+	mu sync.Mutex
+	// refused holds when each feed last answered 401 or 403. A publisher that
+	// refuses automated readers has said so; it is not asked again until
+	// refuseFor has passed — FXStreet had been asked every five minutes for a
+	// month (2,235 refusals, 2026-12-05).
+	refused map[string]time.Time
+}
+
+// refuseFor is how long a feed that refused is left alone.
+const refuseFor = 6 * time.Hour
+
+// statusError is a feed's answer other than 200.
+type statusError int
+
+func (e statusError) Error() string { return fmt.Sprintf("http %d", int(e)) }
+
+// leftAlone reports whether url refused recently enough to be skipped.
+func (c *Collector) leftAlone(url string, now time.Time) bool {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	at, ok := c.refused[url]
+	return ok && now.Sub(at) < refuseFor
 }
 
 // New returns a collector that polls whatever the accounts have configured.
@@ -119,6 +146,7 @@ func New(st *store.Store) *Collector {
 	// Feed addresses are user-supplied; see guard.go for why this client refuses
 	// internal destinations.
 	c := &Collector{store: st, hc: guardedClient(20 * time.Second)}
+	c.get = c.fetch
 	c.Feeds = func() ([]Source, error) {
 		rows, err := st.AllEnabledNewsSources()
 		if err != nil {
@@ -192,15 +220,16 @@ func (c *Collector) Poll(ctx context.Context) int {
 		return 0
 	}
 	type result struct {
-		items []store.NewsItem
-		err   error
-		name  string
+		items     []store.NewsItem
+		err       error
+		name, url string
 	}
 	ch := make(chan result, len(sources))
 	sem := make(chan struct{}, pollConcurrency)
 	var live int
+	now := time.Now()
 	for _, s := range sources {
-		if !s.Enabled {
+		if !s.Enabled || c.leftAlone(s.URL, now) {
 			continue
 		}
 		live++
@@ -211,12 +240,12 @@ func (c *Collector) Poll(ctx context.Context) int {
 			select {
 			case sem <- struct{}{}:
 			case <-ctx.Done():
-				ch <- result{nil, ctx.Err(), s.Name}
+				ch <- result{nil, ctx.Err(), s.Name, s.URL}
 				return
 			}
 			defer func() { <-sem }()
-			items, err := c.fetch(ctx, s)
-			ch <- result{items, err, s.Name}
+			items, err := c.get(ctx, s)
+			ch <- result{items, err, s.Name, s.URL}
 		}(s)
 	}
 
@@ -225,6 +254,17 @@ func (c *Collector) Poll(ctx context.Context) int {
 		r := <-ch
 		if r.err != nil {
 			// One dead feed must not silence the rest.
+			var se statusError
+			if errors.As(r.err, &se) && (se == http.StatusUnauthorized || se == http.StatusForbidden) {
+				c.mu.Lock()
+				if c.refused == nil {
+					c.refused = map[string]time.Time{}
+				}
+				c.refused[r.url] = now
+				c.mu.Unlock()
+				log.Printf("news: %s: %v — %s boyunca sorulmayacak", r.name, r.err, refuseFor)
+				continue
+			}
 			log.Printf("news: %s: %v", r.name, r.err)
 			continue
 		}
@@ -258,7 +298,7 @@ func (c *Collector) fetch(ctx context.Context, s Source) ([]store.NewsItem, erro
 	}
 	defer resp.Body.Close()
 	if resp.StatusCode != http.StatusOK {
-		return nil, fmt.Errorf("http %d", resp.StatusCode)
+		return nil, statusError(resp.StatusCode)
 	}
 	body, err := io.ReadAll(io.LimitReader(resp.Body, 8<<20))
 	if err != nil {
@@ -305,8 +345,43 @@ type link struct {
 // URL prefers RSS's element text and falls back to Atom's href.
 func (l link) URL() string { return firstNonEmpty(l.Text, l.Href) }
 
+// toUTF8 repairs a feed's text for the decoder, which reads UTF-8 only.
+// Feeds declare one charset and write another: EIA's says ISO-8859-1 and is
+// UTF-8 most days, until a Windows quote mark (0x92) arrives — and the whole
+// feed failed to parse, 1,260 times in 30 days (2026-12-05). Every valid UTF-8
+// sequence is kept; a byte that starts none is read as Windows-1252, where
+// such stray bytes come from (it agrees with ISO-8859-1 on every letter).
+func toUTF8(b []byte) []byte {
+	if utf8.Valid(b) {
+		return b
+	}
+	out := make([]byte, 0, len(b)+len(b)/8)
+	for len(b) > 0 {
+		r, n := utf8.DecodeRune(b)
+		if r == utf8.RuneError && n == 1 {
+			r = rune(b[0])
+			if r >= 0x80 && r <= 0x9f {
+				if w := cp1252[r-0x80]; w != 0 {
+					r = w
+				}
+			}
+		}
+		out = utf8.AppendRune(out, r)
+		b = b[n:]
+	}
+	return out
+}
+
+// cp1252 is what Windows-1252 puts at 0x80–0x9F, where ISO-8859-1 has
+// control codes; zero where it has nothing.
+var cp1252 = [32]rune{
+	0x20AC, 0, 0x201A, 0x0192, 0x201E, 0x2026, 0x2020, 0x2021, 0x02C6, 0x2030, 0x0160, 0x2039, 0x0152, 0, 0x017D, 0,
+	0, 0x2018, 0x2019, 0x201C, 0x201D, 0x2022, 0x2013, 0x2014, 0x02DC, 0x2122, 0x0161, 0x203A, 0x0153, 0, 0x017E, 0x0178,
+}
+
 func parse(body []byte, source, feedURL string) ([]store.NewsItem, error) {
 	var f feed
+	body = toUTF8(body)
 	dec := xml.NewDecoder(strings.NewReader(string(body)))
 	dec.Strict = false
 	// Feeds in the wild declare charsets Go does not know; the text is

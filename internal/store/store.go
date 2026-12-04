@@ -269,6 +269,16 @@ var onceMigrations = []struct {
 			   AND owner NOT IN (SELECT owner FROM watchlist WHERE symbol = 'binancef:XAUUSDT')`,
 		},
 	},
+	{
+		// FXStreet answers 403 to automated readers and has for at least a
+		// month: its feed is switched off where it was on, and no longer
+		// offered to new accounts. The row stays, so it can be turned back on
+		// if they ever open it.
+		name: "fxstreet-refuses",
+		stmts: []string{
+			`UPDATE news_sources SET enabled = 0 WHERE url = 'https://www.fxstreet.com/rss/news'`,
+		},
+	},
 }
 
 // runOnce applies each one-off migration not yet recorded, together with its
