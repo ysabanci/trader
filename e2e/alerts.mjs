@@ -113,10 +113,14 @@ const dlgPrice = await js(`document.querySelector('#alert-pop .alert-price')?.va
 check("⌥A imleçteki fiyatla alarm penceresi açtı", !!dlgPrice && Number(dlgPrice) > 0, dlgPrice);
 await key("Escape", "Escape");
 
-// 4. Live trigger: a price alert a hair away from BTC's live price.
+// 4. Live trigger: price alerts a hair above and below BTC's live price.
+// Alerts fire on a cross, and one level on one side waited for a move that
+// way — on a falling market it never came. One of the two is crossed by the
+// first tick either way; the other is deleted after.
 const live = Number(await js(`import('@/chart.js').then(m => { const c = m.chartState().candles; return c[c.length - 1].close; })`));
-const lvl = live + 0.01;
-await js(`fetch('/api/alerts', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ symbol: 'binance:BTCUSDT', kind: 'price', price: ${lvl}, cond: 'cross' }) })`);
+for (const lvl of [live + 0.01, live - 0.01]) {
+  await js(`fetch('/api/alerts', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ symbol: 'binance:BTCUSDT', kind: 'price', price: ${lvl}, cond: 'cross' }) })`);
+}
 await sleep(500);
 await js(`window.__alertToasts = []; new MutationObserver(() => { const t = document.getElementById('toast'); if (t && !t.hidden) window.__alertToasts.push(t.textContent); }).observe(document.getElementById('toast'), { attributes: true, childList: true, characterData: true, subtree: true })`);
 let fired = null;
@@ -126,9 +130,14 @@ for (let i = 0; i < 90 && !fired; i++) {
   if (/🔔 BTC /.test(toasts || "")) fired = toasts.split("\n").find((t) => /🔔 BTC /.test(t));
 }
 list = await alerts();
-const spent = list.find((a) => a.kind === "price" && !a.drawingId);
+const spent = list.find((a) => a.kind === "price" && !a.drawingId && a.fired === 1);
 check("canlı fiyat alarmı tetiklendi, sayfaya düştü ve kapandı", !!fired && spent && !spent.active && spent.fired === 1,
   fired ? `"${fired}" · ${spent?.fired} tetik` : `90 sn içinde tetiklenmedi (fiyat ${live})`);
+// The level on the other side, crossed or not since: out of the way.
+for (const a of list.filter((a) => a.kind === "price" && !a.drawingId && a.id !== spent?.id)) {
+  await js(`fetch("/api/alerts?id=${a.id}", { method: "DELETE" })`);
+}
+await sleep(500);
 await shot("02-tetiklendi");
 
 // 5. Bell list, the sweep switch and the test message.

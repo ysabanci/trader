@@ -33,6 +33,8 @@ export async function loadProfile() {
   const me = await api("/api/auth/me");
   $("#pf-email").value = me.email;
   $("#pf-role").textContent = me.role === "admin" ? "yönetici" : "";
+  // The version in the About panel; the panel stands without it.
+  fetch("/api/health").then((r) => r.json()).then((h) => { $("#pf-version").textContent = h.version ? `v${h.version}` : ""; }).catch(() => {});
   const f = $("#pf-form");
   f.elements.username.value = me.username || "";
   f.elements.firstName.value = me.firstName || "";

@@ -52,6 +52,8 @@ func main() {
 	// and -shm sidecars behind that the service can no longer write.
 	backupDir := flag.String("backup-dir", "", "directory for automatic backups (default: backups/ next to the database)")
 	backupEvery := flag.Duration("backup-every", 24*time.Hour, "how often to back up; 0 turns backups off")
+	warnDBMB := flag.Int64("warn-db-mb", 500, "warn on Telegram once the database passes this many MB; 0 turns it off")
+	warnDiskPct := flag.Float64("warn-disk-pct", 80, "warn on Telegram once the disk is this full, in percent; 0 turns it off")
 	backupKeep := flag.Int("backup-keep", 7, "how many backups to keep; 0 keeps every one")
 	flag.Parse()
 
@@ -149,6 +151,11 @@ func main() {
 	go newsWarner.Run(ctx)
 	go newsCollector.Run(ctx, 5*time.Minute)
 	go srv.RunAuthHousekeeping(ctx)
+	var system func(string)
+	if tg != nil {
+		system = tg.For(notify.KindSystem).Notify
+	}
+	go watchSize(ctx, *dbPath, sizeLimits{dbBytes: *warnDBMB << 20, diskPct: *warnDiskPct}, system)
 	go func() {
 		sock := filepath.Join(filepath.Dir(*dbPath), "admin.sock")
 		if err := srv.ServeAdmin(ctx, sock); err != nil {

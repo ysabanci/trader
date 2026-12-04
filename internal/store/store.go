@@ -254,6 +254,31 @@ var onceMigrations = []struct {
 			 WHERE n.favorite = 1`,
 		},
 	},
+	{
+		// Gold on the watchlist was PAXG, a token on Binance's spot market
+		// shown as XAUUSD — 22 $ under spot gold (2026-12-04). XAUUSD is now
+		// Binance's XAUUSDT perpetual, a dollar from spot; the old row reads
+		// "PAXG". Each list's PAXG becomes XAUUSDT where it stood. A list that
+		// already has XAUUSDT keeps its PAXG: there it was chosen. Alerts and
+		// drawings stay on PAXG — set at PAXG's prices, moved they would fire
+		// and sit 22 $ off.
+		name: "gold-is-xauusdt",
+		stmts: []string{
+			`UPDATE watchlist SET symbol = 'binancef:XAUUSDT'
+			 WHERE symbol = 'binance:PAXGUSDT'
+			   AND owner NOT IN (SELECT owner FROM watchlist WHERE symbol = 'binancef:XAUUSDT')`,
+		},
+	},
+	{
+		// FXStreet answers 403 to automated readers and has for at least a
+		// month: its feed is switched off where it was on, and no longer
+		// offered to new accounts. The row stays, so it can be turned back on
+		// if they ever open it.
+		name: "fxstreet-refuses",
+		stmts: []string{
+			`UPDATE news_sources SET enabled = 0 WHERE url = 'https://www.fxstreet.com/rss/news'`,
+		},
+	},
 }
 
 // runOnce applies each one-off migration not yet recorded, together with its

@@ -8,6 +8,17 @@ running build is identified by its commit (`/api/health` → `build`).
 
 ## Unreleased
 
+- A watchlist's gold row, PAXG since v1.15.0, is XAUUSD again where it
+  stood; alerts and drawings set on PAXG stay on it.
+- The server says on Telegram when its database passes 500 MB or its disk
+  80 % (a new kind, Sunucu, to the owner's own chat); nothing is deleted.
+- Profil has an About panel: the version, where prices come from, the chart
+  library's notice and link, and that nothing shown is investment advice;
+  the sign-in and sign-up pages say the same in a line.
+- News: EIA's energy feed is read again (a stray Windows quote mark had
+  dropped it); FXStreet, which refuses automated readers, is switched off,
+  and a feed that answers 401 or 403 is left alone for six hours.
+
 ## v1.15.0 — What the broker shows (2026-12-04)
 
 - Gold is spot gold, live: XAUUSD comes from Binance's XAUUSDT perpetual,

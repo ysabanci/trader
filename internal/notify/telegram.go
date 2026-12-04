@@ -28,10 +28,11 @@ const (
 	KindNews     = "news"     // economic calendar warnings
 	KindDemo     = "demo"     // demo account fills, stops and targets
 	KindSecurity = "security" // sign-ins, password changes, sign-up requests
+	KindSystem   = "system"   // the server's own health: the database's size, the disk
 )
 
 // Kinds lists every kind, in the order the settings show them.
-var Kinds = []string{KindAlert, KindSweep, KindICT, KindLiq, KindNews, KindDemo, KindSecurity}
+var Kinds = []string{KindAlert, KindSweep, KindICT, KindLiq, KindNews, KindDemo, KindSecurity, KindSystem}
 
 // Route is where one kind of message goes.
 type Route struct {
@@ -55,6 +56,7 @@ func DefaultRoutes() Routes {
 		KindNews:     {Private: true},
 		KindDemo:     {Private: true},
 		KindSecurity: {Private: true},
+		KindSystem:   {Private: true},
 	}
 }
 
