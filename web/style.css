@@ -1336,6 +1336,8 @@ td { font-family: var(--mono); font-variant-numeric: tabular-nums; }
   background: var(--surface-2); border: 1px solid var(--border);
   border-radius: 2px; padding: 1px 6px; white-space: nowrap;
 }
+.stale-flag.act { cursor: pointer; }
+.stale-flag.act:hover { border-color: var(--warn); }
 
 /* ── prop firm profiles ─────────────────────────────────────────────── */
 

@@ -16,6 +16,10 @@ running build is identified by its commit (`/api/health` → `build`).
   drawings set on them stay there.
 - A polled instrument's day (open, previous close, change) turns with the
   day itself instead of up to an hour later.
+- EURUSD, GBPUSD, AUDUSD and NZDUSD at one minute come from Yahoo as one
+  price a bar, with no wicks (measured: 99.8–100 % of bars). The chart's
+  flag now says so and, clicked, moves to fifteen minutes, where under 1 %
+  of bars are flat; the guide lists which pairs and timeframes are affected.
 - Gold, silver, oil and the other futures move live again: Binance serves
   their tickers and candles only at a new address, and the old one had gone
   quiet, so their prices, alerts and demo stops stood still.
