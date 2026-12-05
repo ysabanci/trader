@@ -136,15 +136,23 @@ check("T13 telefonda sayfa taşmıyor, başlık sığıyor, periyotlar kendi sat
 await shot("tv-phone");
 await send("Emulation.clearDeviceMetricsOverride");
 
-// Yahoo's EURUSD at one minute is one price a bar: the flag says so and,
-// clicked, takes the chart to fifteen minutes, where it is not raised.
-await js(`${MOD("chart.js")}.then((m) => m.loadSymbol('yahoo:EURUSD=X', '1m'))`); await sleep(5000);
-const flat1 = await js(`(() => { const b = document.getElementById('chart-flat'); return { hidden: b.hidden, text: b.textContent, role: b.getAttribute('role') }; })()`);
-await js(`document.getElementById('chart-flat').click()`); await sleep(5000);
-const flat15 = await S(`return { iv: S.interval, hidden: document.getElementById('chart-flat').hidden };`);
-check("T15 EURUSD 1m düz barlar: uyarı 15m'yi öneriyor, tıklayınca 15m'de uyarı yok",
-  !flat1.hidden && /15m'ye geç/.test(flat1.text) && flat1.role === "button" && flat15.iv === "15m" && flat15.hidden,
-  JSON.stringify({ flat1, flat15 }));
+// Yahoo's EURUSD is one price a minute: its bars are joined, each opening
+// where the one before closed, so 1m, 5m and 15m read without gaps. A
+// minute whose price did not change stays flat (about half, in quiet hours),
+// so at 1m the flag may still say so; from 5m up it has no cause.
+const joins = [];
+for (const iv of ["1m", "5m", "15m"]) {
+  await js(`${MOD("chart.js")}.then((m) => m.loadSymbol('yahoo:EURUSD=X', '${iv}'))`); await sleep(5000);
+  joins.push(await S(`const cs = S.candles; let gaps = 0, flat = 0;
+    for (let i = 1; i < cs.length; i++) {
+      if (cs[i].time - cs[i-1].time < 6 * 3600 && cs[i].open !== cs[i-1].close) gaps++;
+      if (cs[i].open === cs[i].high && cs[i].high === cs[i].low && cs[i].low === cs[i].close) flat++;
+    }
+    return { iv: S.interval, n: cs.length, gaps, flat: Math.round(100 * flat / cs.length), flag: !document.getElementById('chart-flat').hidden };`));
+  await shot(`tv-eurusd-${iv}`);
+}
+check("T15 EURUSD 1m/5m/15m barlar boşluksuz (önceki kapanıştan açılıyor), 5m ve üstünde düz bar uyarısı yok",
+  joins.every((j) => j.n > 100 && j.gaps === 0) && !joins[1].flag && !joins[2].flag, JSON.stringify(joins));
 
 check("T14 konsol temiz", issues.length === 0, issues.join(" | "));
 console.log(results.join("\n"));

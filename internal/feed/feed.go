@@ -9,6 +9,7 @@ import (
 	"sync"
 	"time"
 
+	"trader/internal/instrument"
 	"trader/internal/keylevels"
 	"trader/internal/market"
 	"trader/internal/store"
@@ -126,8 +127,69 @@ func (f *Feed) lock(key string) *sync.Mutex {
 // Forex, metals and energy are read on the broker's day (keylevels.BrokerDay):
 // their 4-hour, daily and weekly bars are built from hourly ones on the
 // 17:00 New York day, and the broker's weekend is left out of every
-// timeframe. Everything else is the source's own bars.
+// timeframe. Everything else is the source's own bars. Yahoo's forex is
+// sampled, and its bars are joined (see continuous).
 func (f *Feed) Candles(ctx context.Context, ref string, iv market.Interval, start, end time.Time) ([]market.Candle, error) {
+	if !f.sampled(ref) || start.IsZero() || iv == market.Week1 {
+		return f.onDay(ctx, ref, iv, start, end)
+	}
+	// One bar before the window too, so its first bar opens where the one
+	// before it closed, as it does when the window is a larger one.
+	cs, err := f.onDay(ctx, ref, iv, start.Add(-iv.Duration()), end)
+	cs = continuous(cs, iv)
+	n := 0
+	for n < len(cs) && cs[n].Time.Before(start) {
+		n++
+	}
+	return cs[n:], err
+}
+
+// sampled reports whether ref is Yahoo's forex: quoted from samples — on
+// EURUSD one a minute, its one-minute bars 99.9 % a single price (measured
+// 2026-12-05) — not from every trade.
+func (f *Feed) sampled(ref string) bool {
+	p, _, err := f.Reg.Resolve(ref)
+	if err != nil || p.Name() != "yahoo" {
+		return false
+	}
+	switch instrument.Infer(ref).Class {
+	case instrument.ClassForex, instrument.ClassForexJPY:
+		return true
+	}
+	return false
+}
+
+// joinGap is the longest pause between two bars across which the market is
+// taken to have traded on. Forex pauses longer only over the weekend and the
+// holidays, where the gap the chart shows is real.
+const joinGap = 6 * time.Hour
+
+// continuous opens each bar where the one before it closed, its range taking
+// in that open. A sampled bar opens at its first sample, so the move since the
+// bar before's last sample showed as a gap between every two candles — at one
+// minute, where a bar is one sample, a row of dashes at different heights. The
+// market traded through it: the price went from the one to the other, and the
+// bar that opens takes the move in. Weekly bars, and bars across the weekend
+// (joinGap), keep the gap that is there.
+func continuous(cs []market.Candle, iv market.Interval) []market.Candle {
+	out := make([]market.Candle, len(cs))
+	copy(out, cs)
+	d := iv.Duration()
+	for i := 1; i < len(out); i++ {
+		prev := out[i-1]
+		if out[i].Time.Sub(prev.Time.Add(d)) > joinGap {
+			continue
+		}
+		c := &out[i]
+		c.Open = prev.Close
+		c.High = max(c.High, c.Open)
+		c.Low = min(c.Low, c.Open)
+	}
+	return out
+}
+
+// onDay returns ref's bars on the day its market keeps (see Candles).
+func (f *Feed) onDay(ctx context.Context, ref string, iv market.Interval, start, end time.Time) ([]market.Candle, error) {
 	if !keylevels.BrokerDay(ref) {
 		return f.candles(ctx, ref, iv, start, end)
 	}
