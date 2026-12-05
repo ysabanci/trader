@@ -44,6 +44,7 @@ export function attachDemo(ctx) {
   $("#dq-sell")?.addEventListener("click", (ev) => openTicket("short", ev.currentTarget));
   $("#dq-buy")?.addEventListener("click", (ev) => openTicket("long", ev.currentTarget));
   onLive("demo", onEvent);
+  onLive("resync", () => refresh());
   onLive("quote", onQuote);
   onLive("snapshot", () => paintQuick());
   bindPointer();
@@ -420,10 +421,16 @@ function bindDock() {
     const b = ev.target.closest("button");
     if (!b) return;
     if (b.dataset.open) state.ctx?.open(b.dataset.open);
-    if (b.dataset.close) { await post(`/api/demo/positions/${b.dataset.close}/close`, {}); await refresh(); }
-    if (b.dataset.half) { await closeHalf(Number(b.dataset.half)); await refresh(); }
-    if (b.dataset.be) { await breakeven(Number(b.dataset.be)); await refresh(); }
-    if (b.dataset.cancel) { await del(`/api/demo/orders/${b.dataset.cancel}`); await refresh(); }
+    const run = b.dataset.close ? () => post(`/api/demo/positions/${b.dataset.close}/close`, {})
+      : b.dataset.half ? () => closeHalf(Number(b.dataset.half))
+      : b.dataset.be ? () => breakeven(Number(b.dataset.be))
+      : b.dataset.cancel ? () => del(`/api/demo/orders/${b.dataset.cancel}`)
+      : null;
+    if (!run) return;
+    // Reread whatever the answer: a position the server already closed (its
+    // stop filled while the page was asleep) answers 409, and only a fresh
+    // list stops its row asking to be closed again.
+    try { await run(); } finally { await refresh(); }
   }));
   body.addEventListener("change", guard(async (ev) => {
     const inp = ev.target.closest(".dd-lv");
@@ -740,19 +747,22 @@ const up = guard(async (ev) => {
 });
 
 const act = guard(async (hit) => {
-  if (hit.act === "close") {
-    await post(`/api/demo/positions/${hit.id}/close`, {});
-  } else if (hit.act === "half") {
-    await closeHalf(hit.id);
-  } else if (hit.act === "be") {
-    await breakeven(hit.id);
-  } else if (hit.act === "cancel") {
-    await del(`/api/demo/orders/${hit.id}`);
-  } else if (hit.act === "clear") {
-    const p = state.view.positions.find((x) => x.id === hit.id);
-    if (p) await post(`/api/demo/positions/${p.id}`, { stop: p.stop, target: p.target, [hit.kind]: 0 });
+  try {
+    if (hit.act === "close") {
+      await post(`/api/demo/positions/${hit.id}/close`, {});
+    } else if (hit.act === "half") {
+      await closeHalf(hit.id);
+    } else if (hit.act === "be") {
+      await breakeven(hit.id);
+    } else if (hit.act === "cancel") {
+      await del(`/api/demo/orders/${hit.id}`);
+    } else if (hit.act === "clear") {
+      const p = state.view.positions.find((x) => x.id === hit.id);
+      if (p) await post(`/api/demo/positions/${p.id}`, { stop: p.stop, target: p.target, [hit.kind]: 0 });
+    }
+  } finally {
+    await refresh(); // as in the dock: a 409 means the list on screen is old
   }
-  await refresh();
 });
 
 // demoMenuItems offers TradingView's right-click orders at a price on the

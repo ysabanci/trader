@@ -37,6 +37,7 @@ export function attachAlerts(ctx) {
   state.ctx = ctx;
   onLive("alert", onFired);
   onLive("alerts", () => refresh());
+  onLive("resync", () => refresh()); // alerts that fired while the stream was down
   $("#btn-alerts")?.addEventListener("click", () => openAlertList());
   onPane("alerts", (open) => { if (open) { renderList(); refresh(); } });
   refresh();

@@ -139,6 +139,40 @@ try {
   await js(`document.querySelector('.dd-tab[data-tab="history"]').click()`); await sleep(400);
   await shot("demo_history");
 
+  // A machine that sleeps leaves the stream dead without an error, while the
+  // server closes the position: the row on screen is old. Its close answers
+  // 409 and the list is reread, not left to be clicked again; and on waking
+  // (the page's clock jumps), what changed meanwhile shows without a click.
+  // The page is reloaded with EventSource wrapped, so a test can end the
+  // stream the way sleep does: closed, no error.
+  await send("Page.addScriptToEvaluateOnNewDocument", { source: `(() => { const ES = window.EventSource; window.__es = [];
+    window.EventSource = class extends ES { constructor(...a) { super(...a); window.__es.push(this); } }; })()` });
+  await send("Page.reload"); await sleep(5000);
+  await js(`document.querySelector('.tab[data-view="chart"]').click()`); await sleep(1500);
+  await js(`document.querySelector('.dd-tab[data-tab="positions"]').click()`); await sleep(300);
+  const bid = await js(`(${MOD("core.js")}).then((m) => m.quotes.get('binance:BTCUSDT').price)`);
+  const placeBuy = () => api("/api/demo/orders", { method: "POST", body: JSON.stringify({ symbol: "binance:BTCUSDT", side: "long", type: "market", lots: 0.1, stop: Math.round(bid - 2000), target: Math.round(bid + 4000) }) });
+  const pb = await placeBuy(); await sleep(1500);
+  const cards = () => js(`document.querySelectorAll('#dd-body .dd-card').length`);
+  check("D19a yeni pozisyon panelde", pb.status === 200 && (await cards()) === 1, JSON.stringify({ status: pb.status, cards: await cards() }));
+  await js(`window.__es.at(-1).close()`); // asleep
+  v = (await api("/api/demo")).body;
+  await api(`/api/demo/positions/${v.positions[0].id}/close`, { method: "POST", body: "{}" }); await sleep(1500);
+  const stale = await cards();
+  await js(`document.querySelector('#dd-body [data-close]')?.click()`); await sleep(1500);
+  check("D19b akış yokken sunucuda kapanan satır: Kapat 409 alıp listeyi yeniliyor", stale === 1 && (await cards()) === 0, JSON.stringify({ stale, after: await cards() }));
+  const pb2 = await placeBuy(); await sleep(1000);
+  const before = await cards();
+  await js(`(() => { const real = Date.now.bind(Date); window.__now = real; Date.now = () => real() + 60_000; })()`); // wakes
+  await sleep(18000);
+  await js(`Date.now = window.__now`);
+  check("D19c uyanınca akış yeniden açılıyor, kaçan değişiklik kendiliğinden görünüyor",
+    pb2.status === 200 && before === 0 && (await cards()) === 1 && (await js(`window.__es.length`)) >= 2,
+    JSON.stringify({ before, after: await cards(), streams: await js(`window.__es.length`) }));
+  v = (await api("/api/demo")).body;
+  for (const p of v?.positions || []) await api(`/api/demo/positions/${p.id}/close`, { method: "POST", body: "{}" });
+  await sleep(1200);
+
   // Off again: the panel goes, the chart has its room back.
   await js(`document.getElementById('dd-close').click()`); await sleep(500);
   const off = await js(`({ dock: document.getElementById('demo-dock').hidden, quick: document.getElementById('demo-quick').hidden })`);

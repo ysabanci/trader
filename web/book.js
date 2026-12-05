@@ -223,6 +223,7 @@ function wire() {
   // A demo fill or close, or a trade saved elsewhere, changes the sheet.
   onLive("demo", () => { if (!$("#view-book").hidden) softReload(); });
   onLive("prop", () => { if (!$("#view-book").hidden) softReload(); });
+  onLive("resync", () => { if (!$("#view-book").hidden) softReload(); });
 }
 
 // softReload re-reads the trades without disturbing a cell being typed into.

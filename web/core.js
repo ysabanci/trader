@@ -528,7 +528,27 @@ function emit(type, data) {
 // The latest quote per symbol, so a page that renders later still has prices.
 export const quotes = new Map();
 
-let source, retry = 1000;
+let source, retry = 1000, retryTimer = null, snapshots = 0;
+
+// A machine that slept leaves the stream dead without an error, and what
+// happened meanwhile — a demo stop filled on the server, an alert fired —
+// never arrives: a position closed at dawn still showed at noon and refused
+// five closes (2026-12-03). So the stream is opened afresh on waking (a
+// timer that fires far later than set) and on coming back to a tab hidden
+// for a while; every snapshot after the first is a "resync", the cue for
+// each view to reread what it shows.
+const WAKE_CHECK = 15_000;
+const WAKE_LATE = 45_000;
+const HIDDEN_LONG = 60_000;
+
+function reconnect() {
+  if (!source) return;
+  clearTimeout(retryTimer);
+  source.close();
+  openLive();
+}
+
+let openLive = () => {};
 
 export function connectLive() {
   const setState = (cls, text) => {
@@ -549,6 +569,7 @@ export function connectLive() {
       if (msg.type === "snapshot") {
         for (const q of msg.data.quotes || []) quotes.set(q.symbol, q);
         emit("snapshot", msg.data);
+        if (snapshots++ > 0) emit("resync");
         return;
       }
       if (msg.type === "quote") quotes.set(msg.data.symbol, msg.data);
@@ -564,12 +585,28 @@ export function connectLive() {
       checkSession();
       // EventSource retries on its own, but only for transport errors; an
       // explicit backoff also covers the server being restarted.
-      setTimeout(open, retry);
+      clearTimeout(retryTimer);
+      retryTimer = setTimeout(open, retry);
       retry = Math.min(retry * 2, 20000);
     };
   };
 
+  openLive = open;
   open();
+
+  // A hidden tab's timers are slowed to once a minute by the browser: there
+  // lateness means nothing, and the return to the tab is checked instead.
+  let tick = Date.now();
+  setInterval(() => {
+    const now = Date.now();
+    if (now - tick > WAKE_LATE && !document.hidden) reconnect();
+    tick = now;
+  }, WAKE_CHECK);
+  let hiddenAt = 0;
+  document.addEventListener("visibilitychange", () => {
+    if (document.hidden) { hiddenAt = Date.now(); return; }
+    if (hiddenAt && Date.now() - hiddenAt > HIDDEN_LONG) reconnect();
+  });
 }
 
 /* ── clock ───────────────────────────────────────────────────────────── */
