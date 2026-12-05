@@ -16,10 +16,13 @@ running build is identified by its commit (`/api/health` → `build`).
   drawings set on them stay there.
 - A polled instrument's day (open, previous close, change) turns with the
   day itself instead of up to an hour later.
-- EURUSD, GBPUSD, AUDUSD and NZDUSD at one minute come from Yahoo as one
-  price a bar, with no wicks (measured: 99.8–100 % of bars). The chart's
-  flag now says so and, clicked, moves to fifteen minutes, where under 1 %
-  of bars are flat; the guide lists which pairs and timeframes are affected.
+- Forex charts from Yahoo have no gaps between candles: Yahoo samples them
+  (EURUSD, GBPUSD, AUDUSD and NZDUSD once a minute), so each bar opened
+  apart from the one before and the one-minute chart was a row of flat
+  dashes. Each bar now opens where the one before closed, as the market
+  that traded between the samples did; the weekend's gap stays. The chart's
+  flat-bar flag, for any source still sending flat bars, says so and moves
+  the chart to fifteen minutes.
 - A page left open overnight catches up when the machine wakes or the tab
   is looked at again: the live stream is reopened, and the demo positions,
   alerts, prop guard, home, sheet and news reread what changed meanwhile;
