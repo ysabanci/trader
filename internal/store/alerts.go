@@ -73,6 +73,7 @@ type Alert struct {
 	DrawingID string       `json:"drawingId,omitempty"`
 	Tool      string       `json:"tool,omitempty"`
 	Mode      string       `json:"mode"`
+	Close     string       `json:"close,omitempty"` // a timeframe: fire on its candle's close, not on a touch
 	Expires   *time.Time   `json:"expires,omitempty"`
 	Note      string       `json:"note"`
 	Active    bool         `json:"active"`
@@ -97,6 +98,9 @@ func (a *Alert) Validate() error {
 	if a.Mode != ModeOnce && a.Mode != ModeEvery {
 		return fmt.Errorf("bilinmeyen alarm sıklığı %q", a.Mode)
 	}
+	if a.Close != "" && !CloseFrames[a.Close] {
+		return fmt.Errorf("mum kapanışı için bilinmeyen periyot %q", a.Close)
+	}
 	switch a.Kind {
 	case AlertPrice:
 		if !(a.Price > 0) {
@@ -118,7 +122,7 @@ func (a *Alert) Validate() error {
 		}
 		a.Cond = CondEnter
 	case AlertSweep:
-		a.Cond, a.Price, a.Points = "", 0, nil
+		a.Cond, a.Price, a.Points, a.Close = "", 0, nil, ""
 	default:
 		return fmt.Errorf("bilinmeyen alarm türü %q", a.Kind)
 	}
@@ -130,7 +134,10 @@ func (a *Alert) Validate() error {
 	return nil
 }
 
-const alertCols = `id, owner, symbol, kind, cond, price, geom, drawing_id, tool, mode, expires, note, active, fired, triggered, created`
+// CloseFrames are the timeframes an alert can wait for a candle close on.
+var CloseFrames = map[string]bool{"1m": true, "5m": true, "15m": true, "30m": true, "1h": true, "4h": true, "1d": true}
+
+const alertCols = `id, owner, symbol, kind, cond, price, geom, drawing_id, tool, mode, close_tf, expires, note, active, fired, triggered, created`
 
 func scanAlert(row interface{ Scan(...any) error }) (Alert, error) {
 	var a Alert
@@ -138,7 +145,7 @@ func scanAlert(row interface{ Scan(...any) error }) (Alert, error) {
 	var expires, triggered, created int64
 	var active int
 	if err := row.Scan(&a.ID, &a.Owner, &a.Symbol, &a.Kind, &a.Cond, &a.Price, &geom, &a.DrawingID,
-		&a.Tool, &a.Mode, &expires, &a.Note, &active, &a.Fired, &triggered, &created); err != nil {
+		&a.Tool, &a.Mode, &a.Close, &expires, &a.Note, &active, &a.Fired, &triggered, &created); err != nil {
 		return a, err
 	}
 	if geom != "" {
@@ -184,9 +191,9 @@ func (s *Store) AddAlert(a Alert) (int64, error) {
 	if n >= MaxAlertsPerOwner {
 		return 0, fmt.Errorf("en fazla %d alarm kurulabilir; eskilerden silin", MaxAlertsPerOwner)
 	}
-	res, err := s.db.Exec(`INSERT INTO alerts (owner, symbol, kind, cond, price, geom, drawing_id, tool, mode, expires, note, active, created)
-		VALUES (?,?,?,?,?,?,?,?,?,?,?,1,?)`,
-		a.Owner, a.Symbol, a.Kind, a.Cond, a.Price, geomOf(a.Points), a.DrawingID, a.Tool, a.Mode,
+	res, err := s.db.Exec(`INSERT INTO alerts (owner, symbol, kind, cond, price, geom, drawing_id, tool, mode, close_tf, expires, note, active, created)
+		VALUES (?,?,?,?,?,?,?,?,?,?,?,?,1,?)`,
+		a.Owner, a.Symbol, a.Kind, a.Cond, a.Price, geomOf(a.Points), a.DrawingID, a.Tool, a.Mode, a.Close,
 		msOrZero(a.Expires), a.Note, time.Now().UTC().UnixMilli())
 	if err != nil {
 		return 0, err
@@ -260,6 +267,7 @@ type AlertPatch struct {
 	Active  *bool      `json:"active"`
 	Cond    *string    `json:"cond"`
 	Mode    *string    `json:"mode"`
+	Close   *string    `json:"close"`
 	Note    *string    `json:"note"`
 	Expires *time.Time `json:"expires"`
 	// NoExpiry clears the expiry; a nil Expires cannot say that by itself.
@@ -284,6 +292,9 @@ func (s *Store) UpdateAlert(owner string, id int64, p AlertPatch) (Alert, error)
 	if p.Mode != nil {
 		a.Mode = *p.Mode
 	}
+	if p.Close != nil {
+		a.Close = *p.Close
+	}
 	if p.Note != nil {
 		a.Note = *p.Note
 	}
@@ -300,10 +311,10 @@ func (s *Store) UpdateAlert(owner string, id int64, p AlertPatch) (Alert, error)
 	if a.Active {
 		active = 1
 	}
-	q := `UPDATE alerts SET cond=?, mode=?, note=?, expires=?, active=? WHERE owner=? AND id=?`
-	args := []any{a.Cond, a.Mode, a.Note, msOrZero(a.Expires), active, owner, id}
+	q := `UPDATE alerts SET cond=?, mode=?, close_tf=?, note=?, expires=?, active=? WHERE owner=? AND id=?`
+	args := []any{a.Cond, a.Mode, a.Close, a.Note, msOrZero(a.Expires), active, owner, id}
 	if rearm {
-		q = `UPDATE alerts SET cond=?, mode=?, note=?, expires=?, active=?, fired=0, triggered=0 WHERE owner=? AND id=?`
+		q = `UPDATE alerts SET cond=?, mode=?, close_tf=?, note=?, expires=?, active=?, fired=0, triggered=0 WHERE owner=? AND id=?`
 		a.Fired, a.Triggered = 0, nil
 	}
 	if _, err := s.db.Exec(q, args...); err != nil {

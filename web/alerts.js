@@ -135,6 +135,9 @@ function askPermission() {
 
 const COND = { up: "yukarı keserse", down: "aşağı keserse", cross: "keserse", enter: "bölgeye girerse" };
 const MODE = { once: "bir kez", every: "her seferinde" };
+// The timeframes an alert can wait for a candle close on (store.CloseFrames).
+const CLOSE = [["1m", "1 dk"], ["5m", "5 dk"], ["15m", "15 dk"], ["30m", "30 dk"], ["1h", "1 saatlik"], ["4h", "4 saatlik"], ["1d", "Günlük"]];
+const closeName = (v) => CLOSE.find(([k]) => k === v)?.[1].toLocaleLowerCase("tr-TR") || v;
 
 function subject(a) {
   const name = TOOLS[a.tool]?.name;
@@ -151,7 +154,8 @@ function subject(a) {
 }
 
 function describe(a) {
-  return a.kind === "sweep" ? "seviye süpürülünce" : (COND[a.cond] || "");
+  if (a.kind === "sweep") return "seviye süpürülünce";
+  return (COND[a.cond] || "") + (a.close ? ` · ${closeName(a.close)} kapanışta` : "");
 }
 
 function when(iso) {
@@ -179,6 +183,7 @@ export function openAlertDialog({ symbol, drawing = null, space = "", at = null,
     cond: isZone ? "enter" : (tool && LINE_TOOLS.includes(tool)) ? "cross"
       : current && level ? (level > current ? "up" : "down") : "cross",
     mode: "once",
+    close: "",
     days: 0,
     note: "",
   };
@@ -200,6 +205,7 @@ export function openAlertDialog({ symbol, drawing = null, space = "", at = null,
 
   const submit = guard(async () => {
     const body = { symbol, mode: form.mode, note: note.value.trim() };
+    if (form.close) body.close = form.close;
     if (form.days) body.expires = new Date(Date.now() + form.days * 864e5).toISOString();
     if (drawing) {
       Object.assign(body, { drawingId: drawing.id, space, cond: form.cond });
@@ -225,6 +231,15 @@ export function openAlertDialog({ symbol, drawing = null, space = "", at = null,
         : priceInput,
       isZone ? null : el("span", { text: "Koşul" }),
       isZone ? null : chips("cond", [["up", "Yukarı keser"], ["down", "Aşağı keser"], ["cross", "İkisi de"]]),
+      el("span", { text: "Tetik" }),
+      el("select", {
+        class: "alert-close", "aria-label": "Tetik",
+        title: "Dokununca: fiyat seviyeye gelince. Kapanış: o periyodun mumu seviyenin ötesinde kapanınca.",
+        onchange: (ev) => { form.close = ev.target.value; },
+      }, [
+        el("option", { value: "", text: "Dokununca" }),
+        ...CLOSE.map(([v, label]) => el("option", { value: v, text: `${label} mum kapanışı` })),
+      ]),
       el("span", { text: "Tekrar" }),
       chips("mode", [["once", "Bir kez"], ["every", "Her seferinde"]]),
       el("span", { text: "Süre" }),

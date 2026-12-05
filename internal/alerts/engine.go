@@ -42,6 +42,7 @@ type Engine struct {
 	hub    *live.Hub
 	tg     Notifier    // nil: no Telegram configured
 	sweeps SweepSource // nil: sweep alerts never fire
+	bars   BarSource   // nil: only live samples are checked, and close alerts never fire
 	now    func() time.Time
 
 	mu       sync.Mutex
@@ -50,17 +51,22 @@ type Engine struct {
 	lastFire map[int64]time.Time
 	seen     map[int64]map[string]bool // sweep alert -> levels already reported
 
+	wickDone  map[string]time.Time // symbol -> last one-minute candle looked at
+	closeDone map[string]time.Time // symbol|timeframe -> last closed candle looked at
+	closeNext map[string]time.Time // symbol|timeframe -> when to look again
+
 	reload chan struct{}
 }
 
 // New returns an engine. tg may be nil; it decides per owner where their
 // alerts go.
-func New(st *store.Store, hub *live.Hub, tg Notifier, sweeps SweepSource) *Engine {
+func New(st *store.Store, hub *live.Hub, tg Notifier, sweeps SweepSource, bars BarSource) *Engine {
 	return &Engine{
-		store: st, hub: hub, tg: tg, sweeps: sweeps,
+		store: st, hub: hub, tg: tg, sweeps: sweeps, bars: bars,
 		now:   time.Now,
 		armed: map[string][]*store.Alert{}, last: map[string]float64{},
 		lastFire: map[int64]time.Time{}, seen: map[int64]map[string]bool{},
+		wickDone: map[string]time.Time{}, closeDone: map[string]time.Time{}, closeNext: map[string]time.Time{},
 		reload: make(chan struct{}, 1),
 	}
 }
@@ -84,6 +90,9 @@ func (e *Engine) Run(ctx context.Context) {
 	e.load()
 	events, cancel := e.hub.Subscribe()
 	defer cancel()
+	// Candles are read apart from the samples: a slow read must not hold up
+	// the prices queued behind it.
+	go e.barLoop(ctx)
 	tick := time.NewTicker(sweepEvery)
 	defer tick.Stop()
 	for {
@@ -144,6 +153,9 @@ func (e *Engine) OnPrice(symbol string, price float64) {
 		if a.Expires != nil && now.After(*a.Expires) {
 			continue // Expire() disarms it; it must not fire in the meantime
 		}
+		if a.Close != "" || a.Kind == store.AlertSweep {
+			continue // waits for its candle to close (CheckBars), or for the detector
+		}
 		var ok bool
 		var dir string
 		switch a.Kind {
@@ -169,7 +181,7 @@ func (e *Engine) OnPrice(symbol string, price float64) {
 	}
 	e.mu.Unlock()
 	for _, h := range hits {
-		e.fire(h.a, price, h.dir, now, "")
+		e.fire(h.a, price, h.dir, now, "", "")
 	}
 }
 
@@ -186,12 +198,13 @@ func (e *Engine) disarmLocked(id int64, symbol string) {
 
 // fire records a trigger and delivers it. A once-alert is disarmed in the
 // same write, so a restart cannot deliver it a second time.
-func (e *Engine) fire(a *store.Alert, price float64, dir string, at time.Time, detail string) {
+// extra, when given, follows the line: what the candle saw.
+func (e *Engine) fire(a *store.Alert, price float64, dir string, at time.Time, detail, extra string) {
 	once := a.Mode == store.ModeOnce
 	if err := e.store.MarkAlertFired(a.ID, at, once); err != nil {
 		log.Printf("alerts: %d kaydedilemedi: %v", a.ID, err)
 	}
-	text := e.message(a, price, dir, detail)
+	text := e.message(a, price, dir, detail, extra)
 	if e.tg != nil {
 		kind := notify.KindAlert
 		if a.Kind == store.AlertSweep {
@@ -289,7 +302,7 @@ func (e *Engine) CheckSweeps(ctx context.Context) {
 			if price <= 0 { // no live price yet: the level is the best there is
 				price = l.Price
 			}
-			e.fire(a, price, "", *l.Swept, sweepDetail(l))
+			e.fire(a, price, "", *l.Swept, sweepDetail(l), "")
 		}
 	}
 }
@@ -310,7 +323,7 @@ var toolNames = map[string]string{
 // message says what happened in one line — the symbol, the level and which
 // way — and nothing about what it may mean: the chart is there for that, and
 // a phone is read at a glance. A note written on the alert follows it.
-func (e *Engine) message(a *store.Alert, price float64, dir string, detail string) string {
+func (e *Engine) message(a *store.Alert, price float64, dir, detail, extra string) string {
 	sym := notify.Symbol(a.Symbol)
 	var line string
 	switch {
@@ -326,6 +339,9 @@ func (e *Engine) message(a *store.Alert, price float64, dir string, detail strin
 		line = fmt.Sprintf("🔔 %s %s %s · %s", sym, nameOf(a, "Çizgi"), dirWord(dir), notify.Price(price))
 	default:
 		line = fmt.Sprintf("🔔 %s %s %s", sym, notify.Price(a.Price), dirWord(dir))
+	}
+	if extra != "" {
+		line += " · " + extra
 	}
 	if a.Note != "" {
 		line += "\n" + a.Note

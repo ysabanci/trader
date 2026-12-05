@@ -59,7 +59,7 @@ func newRig(t *testing.T) *rig {
 	}
 	t.Cleanup(func() { st.Close() })
 	r := &rig{t: t, st: st, hub: live.NewHub(), ph: &phone{}, clock: time.Date(2026, 10, 22, 12, 0, 0, 0, time.UTC)}
-	r.e = New(st, r.hub, r.ph, nil)
+	r.e = New(st, r.hub, r.ph, nil, nil)
 	r.e.now = func() time.Time { return r.clock }
 	return r
 }

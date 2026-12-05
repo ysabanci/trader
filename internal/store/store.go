@@ -152,6 +152,9 @@ func migrate(db *sql.DB) error {
 		{"demo_positions", "realized", "REAL NOT NULL DEFAULT 0"},
 		// The address a headline came from, which decides who sees it.
 		{"news", "feed", "TEXT NOT NULL DEFAULT ''"},
+		// The timeframe whose candle has to close beyond an alert's level;
+		// empty: the alert fires when the price touches it.
+		{"alerts", "close_tf", "TEXT NOT NULL DEFAULT ''"},
 	} {
 		has, err := hasColumn(db, m.table, m.column)
 		if err != nil {

@@ -169,6 +169,23 @@ await sleep(600);
 list = await alerts();
 check("çizim silinince alarmı da silindi", !list.some((a) => a.drawingId === lineId), `${list.length} alarm kaldı`);
 
+// 7. A close alert: the dialog's trigger picks a timeframe whose candle has
+// to close beyond the level; the list says so, and an unknown one is refused.
+await mouse("mouseMoved", X(0.6), Y(0.45), "none"); await sleep(200);
+await key("å", "KeyA", { alt: true }); await sleep(300);
+const closeOpts = await js(`[...document.querySelectorAll('#alert-pop .alert-close option')].map(o => o.value).join(',')`);
+await js(`(() => { const s = document.querySelector('#alert-pop .alert-close'); s.value = '15m'; s.dispatchEvent(new Event('change')); })()`);
+await js(`[...document.querySelectorAll('#alert-pop button')].find(b => b.textContent === 'Kur').click()`); await sleep(800);
+list = await alerts();
+const ca = list.find((a) => a.close === "15m");
+await sleep(300);
+const closeRow = await js(`[...document.querySelectorAll('#sp-alerts .alert-meta, #sp-alerts .alert-main')].map(n => n.textContent).join(' | ')`);
+check("Tetik: 15 dk mum kapanışı alarmı kuruldu ve listede yazıyor", closeOpts === ",1m,5m,15m,30m,1h,4h,1d" && !!ca && ca.active && /15 dk kapanışta/.test(closeRow || ""),
+  `${closeOpts} · ${ca ? ca.close : "yok"} · ${(closeRow || "").slice(0, 160)}`);
+const badClose = await js(`fetch('/api/alerts', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ symbol: 'binance:BTCUSDT', kind: 'price', price: 1, cond: 'up', close: '2h' }) }).then(r => r.status)`);
+check("bilinmeyen kapanış periyodu reddedildi", badClose === 400, String(badClose));
+if (ca) await js(`fetch('/api/alerts?id=${ca.id}', { method: 'DELETE' })`);
+
 console.log(results.join("\n"));
 console.log(issues.length ? "KONSOL:\n  " + [...new Set(issues)].join("\n  ") : "konsol temiz");
 ws.close(); chrome.kill(); process.exit(0);
