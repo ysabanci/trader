@@ -136,6 +136,16 @@ check("T13 telefonda sayfa taşmıyor, başlık sığıyor, periyotlar kendi sat
 await shot("tv-phone");
 await send("Emulation.clearDeviceMetricsOverride");
 
+// Yahoo's EURUSD at one minute is one price a bar: the flag says so and,
+// clicked, takes the chart to fifteen minutes, where it is not raised.
+await js(`${MOD("chart.js")}.then((m) => m.loadSymbol('yahoo:EURUSD=X', '1m'))`); await sleep(5000);
+const flat1 = await js(`(() => { const b = document.getElementById('chart-flat'); return { hidden: b.hidden, text: b.textContent, role: b.getAttribute('role') }; })()`);
+await js(`document.getElementById('chart-flat').click()`); await sleep(5000);
+const flat15 = await S(`return { iv: S.interval, hidden: document.getElementById('chart-flat').hidden };`);
+check("T15 EURUSD 1m düz barlar: uyarı 15m'yi öneriyor, tıklayınca 15m'de uyarı yok",
+  !flat1.hidden && /15m'ye geç/.test(flat1.text) && flat1.role === "button" && flat15.iv === "15m" && flat15.hidden,
+  JSON.stringify({ flat1, flat15 }));
+
 check("T14 konsol temiz", issues.length === 0, issues.join(" | "));
 console.log(results.join("\n"));
 ws.close(); chrome.kill();
