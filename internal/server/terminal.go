@@ -303,7 +303,11 @@ func (s *Server) watchAdd(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if err := s.store.AddWatch(owner(r), canon); err != nil {
-		writeErr(w, http.StatusInternalServerError, err)
+		code := http.StatusInternalServerError
+		if errors.Is(err, store.ErrWatchlistFull) {
+			code = http.StatusBadRequest
+		}
+		writeErr(w, code, err)
 		return
 	}
 	s.resubscribe()

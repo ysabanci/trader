@@ -32,6 +32,13 @@ running build is identified by its commit (`/api/health` → `build`).
 - The database no longer answers "database is locked" when two writes meet
   (seen twice on the chart cache, and on a demo reset): transactions take
   the write lock when they begin and wait their turn for it.
+- Ready for more accounts: each account's requests are paced (market data
+  2 a second, writes 1, any request 5, each after a burst well above real
+  use; a news refresh or a test alert 1 in 30 seconds), and a watchlist holds
+  up to 100 symbols and the news up to 50 sources. Past a limit the answer
+  says how many seconds to wait. Every account shares the server's address
+  with the price sources and its Telegram bot, so one account asking too fast
+  would have them throttled for all; the admin is not limited.
 - Gold, silver, oil and the other futures move live again: Binance serves
   their tickers and candles only at a new address, and the old one had gone
   quiet, so their prices, alerts and demo stops stood still.
