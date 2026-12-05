@@ -74,6 +74,9 @@ type Server struct {
 	// calendar downloads the economic calendar (calendar.go). Nil in handler
 	// tests; the endpoints then serve whatever the store holds.
 	calendar *calendar.Collector
+
+	// reqLimits is every account's request buckets (ratelimit.go).
+	reqLimits *limiter
 }
 
 // New returns a server serving the panel from webFS. addr is the listen address,
@@ -83,7 +86,8 @@ func New(f *feed.Feed, st *store.Store, webFS fs.FS, addr string) *Server {
 	if err != nil {
 		host = addr
 	}
-	return &Server{feed: f, store: st, web: webFS, host: host, assets: buildAssets(webFS, os.Getenv("TRADER_MINIFY") != "0")}
+	return &Server{feed: f, store: st, web: webFS, host: host, assets: buildAssets(webFS, os.Getenv("TRADER_MINIFY") != "0"),
+		reqLimits: newLimiter()}
 }
 
 // handlerTimeout bounds a single request's work. Unlike the server's
@@ -122,7 +126,7 @@ func (s *Server) Handler() http.Handler {
 	s.routeCalendar(mux)
 	s.routeAuth(mux)
 	mux.Handle("/", s.assets)
-	return logging(s.guardHost(crossOrigin(securityHeaders(compress(s.withOwner(mux))))))
+	return logging(s.guardHost(crossOrigin(securityHeaders(compress(s.withOwner(s.limit(mux)))))))
 }
 
 // guardHost rejects requests whose Host header is not one this server answers

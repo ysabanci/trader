@@ -149,15 +149,41 @@ func (s *Store) AllWatchedSymbols() ([]string, error) {
 	return out, rows.Err()
 }
 
+// MaxWatchPerOwner bounds one account's watchlist. Every watched symbol is
+// polled for every account (AllWatchedSymbols), one after another against the
+// providers' shared quotas, so a list of hundreds would slow everyone's prices.
+const MaxWatchPerOwner = 100
+
+// ErrWatchlistFull is AddWatch's answer to a full list.
+var ErrWatchlistFull = fmt.Errorf("izleme listesine en fazla %d sembol eklenebilir; önce birini çıkarın", MaxWatchPerOwner)
+
 // AddWatch inserts a symbol for owner, keeping its favourite flag if it is
 // already there. The rank runs per account, so one person's ordering is not
-// pushed around by what anyone else adds.
+// pushed around by what anyone else adds. A full list takes no new symbol
+// (ErrWatchlistFull) but still answers for one it holds.
 func (s *Store) AddWatch(owner, symbol string) error {
-	_, err := s.db.Exec(`INSERT INTO watchlist (owner, symbol, favorite, rank, added)
-		VALUES (?, ?, 0, (SELECT COALESCE(MAX(rank), 0) + 1 FROM watchlist WHERE owner=?), ?)
-		ON CONFLICT (owner, symbol) DO NOTHING`,
-		owner, symbol, owner, time.Now().UTC().UnixMilli())
-	return err
+	tx, err := s.db.Begin()
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	var n, have int
+	if err := tx.QueryRow(`SELECT COUNT(*), COALESCE(SUM(symbol=?), 0) FROM watchlist WHERE owner=?`,
+		symbol, owner).Scan(&n, &have); err != nil {
+		return err
+	}
+	if have > 0 {
+		return nil
+	}
+	if n >= MaxWatchPerOwner {
+		return ErrWatchlistFull
+	}
+	if _, err := tx.Exec(`INSERT INTO watchlist (owner, symbol, favorite, rank, added)
+		VALUES (?, ?, 0, (SELECT COALESCE(MAX(rank), 0) + 1 FROM watchlist WHERE owner=?), ?)`,
+		owner, symbol, owner, time.Now().UTC().UnixMilli()); err != nil {
+		return err
+	}
+	return tx.Commit()
 }
 
 // RemoveWatch drops a symbol from owner's watchlist. Its drawings are left

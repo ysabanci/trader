@@ -47,6 +47,14 @@ type NewsSource struct {
 // already follows.
 var ErrSourceNameTaken = errors.New("bu isimde bir kaynak zaten var")
 
+// MaxNewsSourcesPerOwner bounds one account's feeds. The server fetches every
+// account's feeds on each round, so the number is what one account can make it
+// download from other people's sites; the starting set is under twenty.
+const MaxNewsSourcesPerOwner = 50
+
+// ErrNewsSourcesFull is AddNewsSource's answer to a full list.
+var ErrNewsSourcesFull = fmt.Errorf("en fazla %d haber kaynağı eklenebilir; önce birini silin", MaxNewsSourcesPerOwner)
+
 // NewsSourcesFor returns the feeds an account follows.
 func (s *Store) NewsSourcesFor(owner string) ([]NewsSource, error) {
 	rows, err := s.db.Query(
@@ -136,14 +144,29 @@ func (s *Store) AddNewsSource(owner string, src NewsSource) error {
 	if src.Tier == "" {
 		src.Tier = "ajans"
 	}
-	_, err := s.db.Exec(`INSERT INTO news_sources
+	tx, err := s.db.Begin()
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	var n int
+	if err := tx.QueryRow(`SELECT COUNT(*) FROM news_sources WHERE owner=?`, owner).Scan(&n); err != nil {
+		return err
+	}
+	if n >= MaxNewsSourcesPerOwner {
+		return ErrNewsSourcesFull
+	}
+	_, err = tx.Exec(`INSERT INTO news_sources
 		(owner, name, url, category, tier, kind, enabled, added) VALUES (?,?,?,?,?,?,1,?)`,
 		owner, src.Name, src.URL, src.Category, src.Tier, src.Kind,
 		time.Now().UTC().UnixMilli())
 	if err != nil && strings.Contains(strings.ToUpper(err.Error()), "UNIQUE") {
 		return ErrSourceNameTaken
 	}
-	return err
+	if err != nil {
+		return err
+	}
+	return tx.Commit()
 }
 
 // RemoveNewsSource drops one feed from an account.
