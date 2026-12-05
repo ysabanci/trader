@@ -11,39 +11,13 @@ import (
 	"trader/internal/alerts"
 	"trader/internal/levels"
 	"trader/internal/live"
+	"trader/internal/notify"
 	"trader/internal/store"
 )
 
 // SetAlerts attaches the alert engine. Without one the endpoints still store
 // alerts; nothing watches them.
 func (s *Server) SetAlerts(e *alerts.Engine) { s.alerts = e }
-
-// TelegramOwner reports whether an account's alerts may go to the configured
-// Telegram chat. The chat is one person's — the administrator's — so another
-// account's alerts must not land in it.
-//
-// owner is the key every row is filed under ("user:<id>"), not an address:
-// looking it up as an address found nobody, and no alert ever reached the
-// phone.
-func (s *Server) TelegramOwner(owner string) bool {
-	u, err := s.store.UserByOwner(owner)
-	return err == nil && u.IsAdmin()
-}
-
-// TelegramOwners lists the accounts whose messages may go to the chat.
-func (s *Server) TelegramOwners() []string {
-	users, err := s.store.Users()
-	if err != nil {
-		return nil
-	}
-	var out []string
-	for _, u := range users {
-		if u.IsAdmin() {
-			out = append(out, u.Owner())
-		}
-	}
-	return out
-}
 
 // SweepLevels is the detector's reading of a symbol right now, for sweep alerts.
 func (s *Server) SweepLevels(ctx context.Context, symbol string) ([]levels.Level, error) {
@@ -73,7 +47,8 @@ func (s *Server) alertList(w http.ResponseWriter, r *http.Request) {
 	}
 	writeJSON(w, http.StatusOK, map[string]any{
 		"alerts":   items,
-		"telegram": s.alerts.Telegram() && s.TelegramOwner(owner(r)),
+		"telegram": s.TelegramReaches(owner(r)),
+		"link":     s.telegramLinkState(r),
 	})
 }
 
@@ -175,15 +150,17 @@ func (s *Server) alertDelete(w http.ResponseWriter, r *http.Request) {
 }
 
 // alertTest proves both delivery paths work before an alert depends on them:
-// a message on this page, and one in every Telegram chat when Telegram is set
-// up — whatever the routes say, so a chat no message is routed to yet can be
-// checked too.
+// a message on this page, and one in Telegram. The administrator's goes to
+// every chat of the service whatever the routes say, so a chat no message is
+// routed to yet can be checked too; anyone else's to the chat they linked.
 func (s *Server) alertTest(w http.ResponseWriter, r *http.Request) {
 	text := "🔔 trader bağlandı — seçtiğin bildirimler buraya gelecek."
 	telegram, group := false, false
-	if s.tg != nil && s.TelegramOwner(owner(r)) {
+	if a := authedOf(r); s.tg != nil && a != nil && a.user.IsAdmin() {
 		group = s.tg.Broadcast(text)
 		telegram = true
+	} else {
+		telegram = s.Tell(owner(r), notify.KindAlert, text)
 	}
 	if s.hub != nil {
 		s.hub.Publish(live.Event{Type: "alert", Owner: owner(r), Data: map[string]any{

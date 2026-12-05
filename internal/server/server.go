@@ -123,6 +123,7 @@ func (s *Server) Handler() http.Handler {
 	s.routeICT(mux)
 	s.routeAlerts(mux)
 	s.routeTelegram(mux)
+	s.routeTelegramLink(mux)
 	s.routeCalendar(mux)
 	s.routeAuth(mux)
 	mux.Handle("/", s.assets)

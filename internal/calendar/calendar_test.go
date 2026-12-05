@@ -231,10 +231,11 @@ type phone struct {
 	msgs []string
 }
 
-func (p *phone) Notify(text string) {
+func (p *phone) Tell(_, _, text string) bool {
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	p.msgs = append(p.msgs, text)
+	return true
 }
 
 func (p *phone) count() int {

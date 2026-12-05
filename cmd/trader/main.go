@@ -111,14 +111,15 @@ func main() {
 		hub.Publish(live.Event{Type: "news", Data: map[string]any{"added": added}})
 	}
 	srv.Attach(hub, manager, newsCollector)
-	// A nil *Telegram in the interface would not compare equal to nil, and the
-	// engine would report a phone it cannot reach.
+	// Each account's messages go where it reads them (srv.Tell): the
+	// administrator's through the service's chats, anyone else's to the chat
+	// they linked. Without Telegram there is no phone to tell at all.
 	var phone alerts.Notifier
 	var newsPhone calendar.Notifier
 	if tg != nil {
-		phone, newsPhone = tg, tg.For(notify.KindNews)
+		phone, newsPhone = srv, srv
 	}
-	alertEngine := alerts.New(st, hub, phone, srv.TelegramOwner, srv.SweepLevels)
+	alertEngine := alerts.New(st, hub, phone, srv.SweepLevels)
 	srv.SetAlerts(alertEngine)
 	demoEngine := demo.New(st, hub, srv.DemoValue)
 	srv.SetDemo(demoEngine)
@@ -149,6 +150,7 @@ func main() {
 	go demoEngine.Run(ctx)
 	go cal.Run(ctx)
 	go newsWarner.Run(ctx)
+	go srv.ListenTelegram(ctx)
 	go newsCollector.Run(ctx, 5*time.Minute)
 	go srv.RunAuthHousekeeping(ctx)
 	var system func(string)

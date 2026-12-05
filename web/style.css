@@ -1142,6 +1142,7 @@ input::placeholder, textarea::placeholder { color: var(--text-muted); }
 }
 .alert-tg > :nth-child(3n+2), .alert-tg > :nth-child(3n) { justify-self: center; }
 .alert-tg-title { color: var(--text); }
+.alert-tg-link { display: flex; align-items: center; gap: 8px; min-width: 0; font-size: 12px; }
 
 /* drawing context menu — the rail menu's look, opened at the pointer */
 .draw-ctx { min-width: 196px; }

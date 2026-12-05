@@ -21,13 +21,11 @@ import (
 const demoStart = 100000
 
 // SetDemo attaches the demo engine and tells it where its messages go: the
-// owner's pages always, the Telegram chat when the chat is theirs.
+// owner's pages always, and Telegram where the owner reads it (Tell).
 func (s *Server) SetDemo(e *demo.Engine) {
 	s.demo = e
 	e.Tell(func(ownerKey, text string) {
-		if s.tg != nil && s.TelegramOwner(ownerKey) {
-			s.tg.For(notify.KindDemo).Notify(text)
-		}
+		s.Tell(ownerKey, notify.KindDemo, text)
 	}, func(ownerKey string, data map[string]any) {
 		// A fill or a close opens or ends a symbol's need to stream, and
 		// changes the journal.
