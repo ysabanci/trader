@@ -8,6 +8,13 @@ running build is identified by its commit (`/api/health` → `build`).
 
 ## Unreleased
 
+- ICT alerts are each account's own: in the alerts pane, ICT alarmları picks
+  up to ten symbols from the watchlist, the timeframes (15m, 1h, 4h), the
+  events (MSS, CISD, SMT, CRT) and optionally the killzones they may come
+  in, and they go to that account's Telegram. A symbol and timeframe
+  several accounts watch is read once per close. Before, BTC on 1h and 4h
+  went to the administrator alone; an administrator who has not chosen
+  still gets exactly that.
 - One-click level alerts: the alerts pane has a switch for each of the
   symbol's levels — PDH, PDL, PWH, PWL, the Asian and London ranges' high
   and low, the New York midnight open — set to fire on a touch or on a

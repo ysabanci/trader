@@ -203,6 +203,20 @@ await js(`document.querySelector('#sp-alerts [data-level="pdh"]')?.click()`); aw
 list = await alerts();
 check("yanan düğmeye ikinci tık alarmı kaldırdı", !list.some((a) => a.kind === "level"), `${list.filter((a) => a.kind === "level").length} seviye alarmı`);
 
+// 9. ICT alerts: the administrator who never chose sees the old BTC 1h/4h
+// reading folded to one line; a click on a frame is saved at once.
+const ict0 = await apiGet("/api/alerts/ict");
+const sum0 = await js(`document.querySelector('#sp-alerts .alert-ict-sum')?.textContent || ''`);
+check("ICT: yöneticinin varsayılanı BTC 1h 4h, özet satırında", ict0 && ict0.chosen === false && ict0.prefs.symbols.join() === "binance:BTCUSDT" &&
+  ict0.prefs.frames.join() === "1h,4h" && /BTCUSDT · 1h 4h · tüm olaylar/.test(sum0), `${JSON.stringify(ict0?.prefs)} · ${sum0}`);
+await js(`document.querySelector('#sp-alerts .alert-ict summary')?.click()`); await sleep(300);
+await js(`[...document.querySelectorAll('#sp-alerts .alert-ict .tf-chip')].find(b => b.textContent === '15m')?.click()`); await sleep(900);
+const ict1 = await apiGet("/api/alerts/ict");
+const sum1 = await js(`document.querySelector('#sp-alerts .alert-ict-sum')?.textContent || ''`);
+check("ICT: 15m tıklanınca kaydedildi ve özet güncellendi", ict1?.chosen === true && ict1.prefs.frames.join() === "15m,1h,4h" && /15m 1h 4h/.test(sum1),
+  `${JSON.stringify(ict1?.prefs)} · ${sum1}`);
+await js(`fetch('/api/alerts/ict', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ symbols: ['binance:BTCUSDT'], frames: ['1h', '4h'] }) })`);
+
 console.log(results.join("\n"));
 console.log(issues.length ? "KONSOL:\n  " + [...new Set(issues)].join("\n  ") : "konsol temiz");
 ws.close(); chrome.kill(); process.exit(0);
