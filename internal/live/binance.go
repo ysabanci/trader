@@ -19,8 +19,11 @@ import (
 // The public combined-stream endpoints, spot and USDⓈ-M futures. Market data
 // streams need no API key and this client never authenticates or sends orders.
 const (
-	binanceWSBase  = "wss://stream.binance.com:9443/stream?streams="
-	binanceFWSBase = "wss://fstream.binance.com/stream?streams="
+	binanceWSBase = "wss://stream.binance.com:9443/stream?streams="
+	// Futures streams are routed by kind: tickers and candles only under
+	// /market. The unrouted address still accepts the connection but sends
+	// none of them, so the collector saw only silence.
+	binanceFWSBase = "wss://fstream.binance.com/market/stream?streams="
 )
 
 // Binance streams live tickers and candles over one combined WebSocket. The set

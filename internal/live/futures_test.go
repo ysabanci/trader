@@ -8,6 +8,16 @@ import (
 	"time"
 )
 
+// TestFuturesStreamsUseTheMarketRoute: Binance serves futures tickers and
+// candles only on the /market route; on the unrouted address the socket opens
+// and stays silent, and gold, silver and oil never moved.
+func TestFuturesStreamsUseTheMarketRoute(t *testing.T) {
+	b := NewBinanceFutures(NewHub())
+	if !strings.HasPrefix(b.ws, "wss://fstream.binance.com/market/stream?streams=") {
+		t.Fatalf("vadeli akış /market yolunda değil: %s", b.ws)
+	}
+}
+
 // TestFuturesChartsStreamFromTheFuturesMarket: a chart on binancef:XAUUSDT
 // opens its ticker and candles on the futures stream — none on spot's — and
 // is not polled; Binance's own daily candle is not opened for it (gold's day

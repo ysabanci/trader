@@ -8,6 +8,9 @@ running build is identified by its commit (`/api/health` → `build`).
 
 ## Unreleased
 
+- Gold, silver, oil and the other futures move live again: Binance serves
+  their tickers and candles only at a new address, and the old one had gone
+  quiet, so their prices, alerts and demo stops stood still.
 - A watchlist's gold row, PAXG since v1.15.0, is XAUUSD again where it
   stood; alerts and drawings set on PAXG stay on it.
 - The server says on Telegram when its database passes 500 MB or its disk
