@@ -74,6 +74,21 @@ func TestBrokerBarsOnTheNY17Day(t *testing.T) {
 	}
 }
 
+// TestBrokerDayInstruments: forex, metals and energy, and Hyperliquid's
+// round-the-clock index perpetuals are read on the broker's day; Yahoo's
+// cash indices keep the exchange's own; crypto has no broker day.
+func TestBrokerDayInstruments(t *testing.T) {
+	for ref, want := range map[string]bool{
+		"yahoo:EURUSD=X": true, "binancef:XAUUSDT": true, "binancef:CLUSDT": true,
+		"hl:SP500": true, "hl:XYZ100": true,
+		"yahoo:^GSPC": false, "yahoo:^NDX": false, "binance:BTCUSDT": false,
+	} {
+		if got := BrokerDay(ref); got != want {
+			t.Errorf("BrokerDay(%s) = %v, beklenen %v", ref, got, want)
+		}
+	}
+}
+
 func stamps(cs []market.Candle) []string {
 	out := make([]string, len(cs))
 	for i, c := range cs {

@@ -99,10 +99,11 @@ type Registry struct {
 	providers []Provider
 }
 
-// NewRegistry builds the default registry: Binance for crypto, Yahoo for everything else.
+// NewRegistry builds the default registry: Binance for crypto, metals and
+// energy, Hyperliquid for US indices, Yahoo for everything else.
 func NewRegistry() *Registry {
 	hc := &http.Client{Timeout: 20 * time.Second}
-	return &Registry{providers: []Provider{NewBinance(hc), NewBinanceFutures(hc), NewYahoo(hc)}}
+	return &Registry{providers: []Provider{NewBinance(hc), NewBinanceFutures(hc), NewHyperliquid(hc), NewYahoo(hc)}}
 }
 
 // NewRegistryWith builds a registry over an explicit provider list, in routing

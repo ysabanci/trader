@@ -181,7 +181,8 @@ func goldLike(ref, bare string) Spec {
 
 func isIndexName(bare string) bool {
 	for _, n := range []string{"GSPC", "SPX", "NDX", "IXIC", "DJI", "US30", "US500",
-		"NAS100", "GER40", "DAX", "UK100", "XU100", "FTSE", "N225"} {
+		"NAS100", "GER40", "DAX", "UK100", "XU100", "FTSE", "N225",
+		"SP500", "XYZ100"} { // Hyperliquid's US500 and NAS100
 		if bare == n {
 			return true
 		}

@@ -3,7 +3,7 @@
 
 import {
   $, $$, el, svg, api, post, del, css, toast, guard, onLive, quotes,
-  digitsFor, compact, ticker, venue, onBinance, venueTag, signClass, hhmm, placeMenu, ICON, ask
+  digitsFor, compact, ticker, onBinance, venueTag, venueName, signClass, hhmm, placeMenu, ICON, ask
 } from "./core.js";
 
 // The chart page writes prices the way the chart's axis does (80,712.04), so
@@ -1375,7 +1375,7 @@ const KINDS = [
   { key: "crypto", label: "Kripto", test: (s) => s.startsWith("binance:") && s !== "binance:PAXGUSDT" },
   { key: "fx", label: "FX", test: (s) => s.includes("=X") },
   { key: "commodity", label: "Emtia", test: (s) => s.includes("=F") || s === "binance:PAXGUSDT" || s.startsWith("binancef:") },
-  { key: "index", label: "Endeks", test: (s) => s.includes(":^") || s.includes("-Y.") },
+  { key: "index", label: "Endeks", test: (s) => s.includes(":^") || s.includes("-Y.") || s.startsWith("hl:") },
   { key: "stock", label: "Hisse", test: (s) => s.startsWith("yahoo:") },
 ];
 const OTHER_KIND = { key: "other", label: "Diğer" };
@@ -2140,7 +2140,7 @@ function renderLegend(bar = null) {
         el("span", { class: "lg-sep", text: "·" }),
         el("span", { text: state.interval }),
         el("span", { class: "lg-sep", text: "·" }),
-        el("span", { class: "lg-venue", text: venue(state.symbol) === "binancef" ? "Binance vadeli" : venue(state.symbol) === "binance" ? "Binance" : "Yahoo" }),
+        el("span", { class: "lg-venue", text: venueName(state.symbol) }),
       ]),
       v("A", fmt(bar.open)), v("Y", fmt(bar.high)), v("D", fmt(bar.low)), v("K", fmt(bar.close ?? bar.value)),
       el("span", { class: cls, text: `${move >= 0 ? "+" : ""}${fmt(move)} (${chg >= 0 ? "+" : ""}${chg.toFixed(2)}%)` }),

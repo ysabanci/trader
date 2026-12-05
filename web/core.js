@@ -294,7 +294,9 @@ const DISPLAY_NAMES = {
   "NATGASUSDT": "NATGAS", "COPPERUSDT": "COPPER",
   "PAXGUSDT": "PAXG", "GC=F": "GC·vadeli", "SI=F": "SI·vadeli", "HG=F": "HG·vadeli",
   "CL=F": "CL·vadeli", "BZ=F": "BZ·vadeli", "NG=F": "NG·vadeli",
-  "^GSPC": "US500", "^NDX": "NAS100", "^DJI": "US30",
+  // US500 and NAS100 are Hyperliquid's perpetuals at the cash level, around
+  // the clock; Yahoo's cash indices keep their exchange names.
+  "SP500": "US500", "XYZ100": "NAS100", "^GSPC": "SPX", "^NDX": "NDX", "^DJI": "US30",
   "^GDAXI": "GER40", "^FTSE": "UK100", "^N225": "JP225",
   "^XU100.IS": "TR100", "DX-Y.NYB": "DXY", "^TNX": "US10Y",
 };
@@ -314,7 +316,10 @@ export function venue(ref) {
 // onBinance: spot or futures — real-time streams, prices on the tick.
 export const onBinance = (ref) => venue(ref) === "binance" || venue(ref) === "binancef";
 // venueTag is the venue in three letters, as a list row shows it.
-export const venueTag = (ref) => (onBinance(ref) ? "BIN" : "FX");
+export const venueTag = (ref) => (onBinance(ref) ? "BIN" : venue(ref) === "hl" ? "HL" : "FX");
+// venueName is the venue as a chart's legend names it.
+export const venueName = (ref) =>
+  ({ binancef: "Binance vadeli", binance: "Binance", hl: "Hyperliquid" })[venue(ref)] || "Yahoo";
 
 /* ── css tokens ──────────────────────────────────────────────────────── */
 

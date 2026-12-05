@@ -532,8 +532,10 @@ func TestSearchFindsIndustryAliasesForFuturesAndIndices(t *testing.T) {
 		{"usoil", "binancef:CLUSDT"},
 		{"ukoil", "binancef:BZUSDT"},
 		{"gc=f", "yahoo:GC=F"}, // the future, by its own name
-		{"us500", "yahoo:^GSPC"},
-		{"nas100", "yahoo:^NDX"},
+		{"us500", "hl:SP500"},
+		{"nas100", "hl:XYZ100"},
+		{"spx", "yahoo:^GSPC"},
+		{"ndx", "yahoo:^NDX"},
 		{"us30", "yahoo:^DJI"},
 		{"ger40", "yahoo:^GDAXI"},
 		{"dxy", "yahoo:DX-Y.NYB"},

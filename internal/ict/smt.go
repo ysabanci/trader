@@ -57,6 +57,10 @@ func Pair(canon string) (other string, inverse bool) {
 		return "yahoo:AUDUSD=X", false
 	case "USDJPY=X", "USDCHF=X", "USDCAD=X":
 		return "yahoo:DX-Y.NYB", false
+	case "SP500":
+		return "hl:XYZ100", false
+	case "XYZ100":
+		return "hl:SP500", false
 	case "^GSPC":
 		return "yahoo:^NDX", false
 	case "^NDX", "^DJI":
