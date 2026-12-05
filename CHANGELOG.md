@@ -20,6 +20,15 @@ running build is identified by its commit (`/api/health` → `build`).
   price a bar, with no wicks (measured: 99.8–100 % of bars). The chart's
   flag now says so and, clicked, moves to fifteen minutes, where under 1 %
   of bars are flat; the guide lists which pairs and timeframes are affected.
+- A page left open overnight catches up when the machine wakes or the tab
+  is looked at again: the live stream is reopened, and the demo positions,
+  alerts, prop guard, home, sheet and news reread what changed meanwhile;
+  the chart fills the bars it missed. A demo position the server had
+  already closed (its stop filled at dawn) showed at noon and refused five
+  closes; now a close that finds it gone rereads the list.
+- The database no longer answers "database is locked" when two writes meet
+  (seen twice on the chart cache, and on a demo reset): transactions take
+  the write lock when they begin and wait their turn for it.
 - Gold, silver, oil and the other futures move live again: Binance serves
   their tickers and candles only at a new address, and the old one had gone
   quiet, so their prices, alerts and demo stops stood still.

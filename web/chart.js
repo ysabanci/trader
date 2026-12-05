@@ -488,6 +488,7 @@ export function initChart() {
   onLive("quote", onQuote);
   onLive("bar", onBar);
   onLive("snapshot", () => renderWatchlist());
+  onLive("resync", catchUp);
   setInterval(sweepFreshness, 5000);
 
   applyLayout(state.layout);
@@ -1168,6 +1169,24 @@ function heikinAshi(bars) {
 }
 
 /* ── live updates ───────────────────────────────────────────────────── */
+
+// catchUp puts in the bars the stream missed while it was down (the machine
+// slept, the network dropped), each as a live bar would go in, so the view
+// stays where the reader left it. A gap too long to feed bar by bar reloads
+// the chart instead.
+const CATCHUP_MAX = 500;
+const catchUp = guard(async () => {
+  if (state.replay !== null || !state.symbol || !state.candles.length) return;
+  const { symbol, interval } = state;
+  const last = state.candles[state.candles.length - 1].time;
+  const missed = (Date.now() / 1000 - last) / (TF_SECONDS[interval] || 60);
+  if (missed < 2) return; // only the forming bar: the stream carries it
+  if (missed > CATCHUP_MAX) { await loadSymbol(symbol, interval); return; }
+  const q = new URLSearchParams({ symbol, interval, start: new Date(last * 1000).toISOString() });
+  const res = await api(`/api/candles?${q}`);
+  if (symbol !== state.symbol || interval !== state.interval) return;
+  for (const c of res.candles || []) onBar({ ...c, symbol, interval });
+});
 
 function onBar(bar) {
   for (const c of state.cells) c.onBar(bar);

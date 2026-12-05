@@ -77,7 +77,13 @@ type Store struct {
 
 // Open opens (creating if needed) the database at path and applies the schema.
 func Open(path string) (*Store, error) {
-	db, err := sql.Open("sqlite", path+"?_pragma=busy_timeout(5000)&_pragma=journal_mode(WAL)&_pragma=foreign_keys(1)")
+	// Transactions begin IMMEDIATE: they take the write lock at BEGIN, waiting
+	// for it as busy_timeout allows. Begun deferred, one that reads before it
+	// writes holds a snapshot SQLite cannot turn into a write once another
+	// connection has written, and fails at once with "database is locked"
+	// (SQLITE_BUSY_SNAPSHOT) — busy_timeout does not apply. Every transaction
+	// here writes, and none writes outside itself while open.
+	db, err := sql.Open("sqlite", path+"?_pragma=busy_timeout(5000)&_pragma=journal_mode(WAL)&_pragma=foreign_keys(1)&_txlock=immediate")
 	if err != nil {
 		return nil, err
 	}

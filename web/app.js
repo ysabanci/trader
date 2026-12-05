@@ -604,6 +604,7 @@ $("#news-symbol").addEventListener("change", (ev) => {
 
 // A fresh batch arriving while the page is open refreshes it in place.
 onLive("news", () => { if (current === "news") loadNews(); });
+onLive("resync", () => { if (current === "news") loadNews(); });
 
 /* ── 3 · saved charts ───────────────────────────────────────────────── */
 

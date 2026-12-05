@@ -46,6 +46,7 @@ export function initPropGuard({ tz } = {}) {
   if (tz) state.tz = tz;
   $("#guard-pill")?.addEventListener("click", (ev) => toggle(ev.currentTarget));
   onLive("prop", () => load());
+  onLive("resync", () => load());
   // A position's value moves with its price; the pill repaints at most once
   // a second however fast the quotes come.
   onLive("quote", (q) => {

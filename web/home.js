@@ -34,6 +34,7 @@ export const loadHome = guard(async () => {
     onLive("quote", () => { if (!$("#view-home").hidden) paintWatch(); });
     onLive("demo", () => { if (!$("#view-home").hidden) loadHome(); });
     onLive("alert", () => { if (!$("#view-home").hidden) loadHome(); });
+    onLive("resync", () => { if (!$("#view-home").hidden) loadHome(); });
   }
   const [watch, demo, prop, alerts, news, trades, settings] = await Promise.all([
     api("/api/watchlist").catch(() => []),
