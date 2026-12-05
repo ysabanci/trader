@@ -1346,9 +1346,11 @@ function updateFlatWarning() {
       (TF_SECONDS[state.interval] || 0) < TF_SECONDS[FLAT_BETTER] ? FLAT_BETTER : "";
     box.hidden = false;
     box.classList.toggle("act", !!better);
+    // The share in brackets, not with a case ending: Turkish suffixes follow
+    // the number's sound (%99'u, %100'ü), and a wrong one reads worse.
     box.textContent = better
-      ? `⚠ ${state.interval} barların %${pct}'i düz · ${better}'ye geç`
-      : `⚠ barların %${pct}'i düz geldi`;
+      ? `⚠ ${state.interval} barlar düz (%${pct}) · ${better}'ye geç`
+      : `⚠ barlar düz geldi (%${pct})`;
     box.title = better
       ? `Sağlayıcı bu sembolü ${state.interval}'de bar başına tek fiyatla veriyor: fitil ve gövde yok. ${better} ve üstünde barlar gerçek hareketi taşır. Tıkla: ${better}'ye geç.`
       : FLAT_TITLE;
