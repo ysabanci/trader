@@ -38,7 +38,7 @@ var defaultWatchlist = []string{
 	"yahoo:EURUSD=X", "yahoo:GBPUSD=X", "yahoo:USDJPY=X",
 	"yahoo:AUDUSD=X", "yahoo:USDCAD=X", "yahoo:USDCHF=X", "yahoo:USDTRY=X",
 	"binancef:XAUUSDT", "binancef:XAGUSDT", "binancef:CLUSDT",
-	"yahoo:^GSPC", "yahoo:^NDX",
+	"hl:SP500", "hl:XYZ100",
 }
 
 // Resubscribe points the collectors at every account's watched symbols. main

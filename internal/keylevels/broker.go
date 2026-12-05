@@ -1,6 +1,7 @@
 package keylevels
 
 import (
+	"strings"
 	"time"
 
 	"trader/internal/instrument"
@@ -16,12 +17,16 @@ import (
 // for EURUSD and in New York for GC=F; Binance's is midnight UTC and trades
 // the weekend. So the chart's daily candle and the previous day's high and
 // low it draws over it measured different days — on gold 80 $ apart
-// (2026-12-04). Indices stay on their source: Yahoo's cash index carries
-// the exchange's official open and close, which hourly bars would lose.
+// (2026-12-04). Yahoo's cash indices stay on their source: they carry the
+// exchange's official open and close, which hourly bars would lose.
+// Hyperliquid's index perpetuals (hl:SP500) trade around the clock like a
+// broker's US500, so they take the broker's day and week.
 func BrokerDay(ref string) bool {
 	switch instrument.Infer(ref).Class {
 	case instrument.ClassForex, instrument.ClassForexJPY, instrument.ClassMetal, instrument.ClassEnergy:
 		return true
+	case instrument.ClassIndex:
+		return strings.HasPrefix(strings.ToLower(ref), "hl:")
 	}
 	return false
 }

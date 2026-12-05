@@ -427,8 +427,14 @@ type chartRef struct {
 
 type dailyContext struct {
 	open, high, low, prevClose float64
+	day                        time.Time // the daily bar's start
 	fetched                    time.Time
 }
+
+// sessionRetry is how often a day that should have ended is asked for again.
+// Over a weekend or a holiday no new bar comes, and asking every round would
+// spend the source's patience on nothing.
+const sessionRetry = 5 * time.Minute
 
 // NewPoller returns a poller publishing into hub.
 func NewPoller(hub *Hub, src PriceSource) *Poller {
@@ -565,6 +571,11 @@ func (p *Poller) quote(ctx context.Context, ref string) (Quote, error) {
 		if q.Time.IsZero() {
 			q.Time = time.Now().UTC()
 		}
+		// A provider that publishes only its price (Hyperliquid) leaves the
+		// day to the candles, read on the chart's own day.
+		if q.Open == 0 && q.PrevClose == 0 {
+			p.withDay(ctx, &q)
+		}
 		return q, nil
 	}
 
@@ -573,35 +584,46 @@ func (p *Poller) quote(ctx context.Context, ref string) (Quote, error) {
 		return Quote{}, err
 	}
 	q := Quote{Symbol: ref, Price: price, Time: ts}
-	if d, ok := p.session(ctx, ref); ok {
-		q.Open, q.High, q.Low, q.PrevClose = d.open, d.high, d.low, d.prevClose
-		if price > d.high {
-			q.High = price
-		}
-		if d.low > 0 && price < d.low {
-			q.Low = price
-		}
-	}
+	p.withDay(ctx, &q)
 	return q, nil
 }
 
-// session returns today's open/high/low and the previous close, refreshed at
-// most hourly.
+// withDay fills a quote's day — open, range, previous close — from the
+// session's daily bars, the range stretched to take in the price.
+func (p *Poller) withDay(ctx context.Context, q *Quote) {
+	d, ok := p.session(ctx, q.Symbol)
+	if !ok {
+		return
+	}
+	q.Open, q.High, q.Low, q.PrevClose = d.open, d.high, d.low, d.prevClose
+	if q.Price > d.high {
+		q.High = q.Price
+	}
+	if d.low > 0 && q.Price < d.low {
+		q.Low = q.Price
+	}
+}
+
+// session returns today's open/high/low and the previous close, refreshed
+// hourly — and as soon as the day it holds is over, so a market that turns
+// its day at 17:00 New York does not measure its change from yesterday's
+// open for the hour after.
 func (p *Poller) session(ctx context.Context, ref string) (dailyContext, bool) {
+	now := p.now().UTC()
 	p.mu.Lock()
 	d, ok := p.daily[ref]
 	p.mu.Unlock()
-	if ok && time.Since(d.fetched) < time.Hour {
+	age := now.Sub(d.fetched)
+	if ok && age < time.Hour && (now.Before(d.day.Add(24*time.Hour)) || age < sessionRetry) {
 		return d, true
 	}
 
-	now := time.Now().UTC()
 	cs, err := p.src.Candles(ctx, ref, market.Day1, now.AddDate(0, 0, -10), now)
 	if err != nil || len(cs) == 0 {
 		return dailyContext{}, false
 	}
 	last := cs[len(cs)-1]
-	d = dailyContext{open: last.Open, high: last.High, low: last.Low, fetched: now}
+	d = dailyContext{open: last.Open, high: last.High, low: last.Low, day: last.Time, fetched: now}
 	if len(cs) >= 2 {
 		d.prevClose = cs[len(cs)-2].Close
 	}

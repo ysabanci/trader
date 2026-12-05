@@ -8,6 +8,14 @@ running build is identified by its commit (`/api/health` → `build`).
 
 ## Unreleased
 
+- US500 and NAS100 trade around the clock and in real time: they are
+  Hyperliquid's S&P 500 and Nasdaq 100 perpetuals, at the cash index's
+  level, read on the broker's 17:00 New York day like gold and forex. A
+  watchlist's cash S&P 500 and Nasdaq 100 rows move to them where they
+  stood; the cash indices stay searchable as SPX and NDX, and alerts and
+  drawings set on them stay there.
+- A polled instrument's day (open, previous close, change) turns with the
+  day itself instead of up to an hour later.
 - Gold, silver, oil and the other futures move live again: Binance serves
   their tickers and candles only at a new address, and the old one had gone
   quiet, so their prices, alerts and demo stops stood still.

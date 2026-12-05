@@ -656,7 +656,9 @@ var instruments = []struct {
 	{"binancef:XAUUSDT", []string{"gold", "altın", "xau"}},
 	{"binancef:XAGUSDT", []string{"silver", "gümüş", "xag"}},
 	{"binancef:CLUSDT", []string{"crude", "oil", "petrol", "wti"}},
-	{"yahoo:^GSPC", []string{"s&p 500", "s&p500", "sp500"}},
+	{"hl:SP500", []string{"s&p 500", "s&p500", "sp500"}},
+	// Not a bare "nasdaq": every Nasdaq-listed company's headline says it.
+	{"hl:XYZ100", []string{"nasdaq 100", "nasdaq-100", "nasdaq100"}},
 
 	// Popular US large-caps. Same rule as the crypto block: a name that
 	// doubles as ordinary financial vocabulary is left off rather than

@@ -143,6 +143,16 @@ func (f *Feed) Candles(ctx context.Context, ref string, iv market.Interval, star
 // stand — the same market, its day cut at another hour.
 const brokerHorizon = 700 * 24 * time.Hour
 
+// brokerGap is how much later than asked the hourly bars may begin before
+// the source's own bars are fetched for the part they miss: longer than a
+// weekend and a holiday, which leave no hours either.
+const brokerGap = 4 * 24 * time.Hour
+
+// partialSlack is how late the first hour may come after the bar it opens
+// and still count as that bar's start: Yahoo's forex opens an hour or two
+// after Sunday's 17:00.
+const partialSlack = 3 * time.Hour
+
 // brokerBars builds iv on the broker's day (see Candles).
 func (f *Feed) brokerBars(ctx context.Context, ref string, iv market.Interval, start, end time.Time) ([]market.Candle, error) {
 	if end.IsZero() {
@@ -158,13 +168,35 @@ func (f *Feed) brokerBars(ctx context.Context, ref string, iv market.Interval, s
 		return nil, err
 	}
 	bars := keylevels.BrokerBars(hourly, iv)
-	if hFrom.After(from) {
-		older, oerr := f.candles(ctx, ref, iv, from, hFrom)
+	// Where the hourly bars stop short — past the horizon, or on a source
+	// that keeps fewer of them than of its daily ones (Hyperliquid: 5000 of
+	// each, 208 days of hours) — the source's own bars stand in before them.
+	first := func() time.Time {
+		if len(bars) > 0 {
+			return bars[0].Time
+		}
+		return end // no hours at all: a window older than the hours kept
+	}
+	cut := first()
+	if hFrom.After(from) || cut.Sub(from) > brokerGap {
+		// Hours that begin inside the first bar they build leave it without
+		// its start: the source's own bar stands in for it too.
+		if len(bars) > 0 && hourly[0].Time.Sub(bars[0].Time) > partialSlack {
+			bars = bars[1:]
+			cut = first()
+		}
+		// Weeks are built from the source's days, which are kept for longer
+		// than hours are: its own weeks may begin on any weekday
+		// (Hyperliquid's on Thursday, as 1970 did).
+		olderIv := iv
+		if iv == market.Week1 {
+			olderIv = market.Day1
+		}
+		older, oerr := f.candles(ctx, ref, olderIv, from, cut)
 		if oerr == nil {
 			older = keylevels.DropClosed(older)
-			cut := hFrom
-			if len(bars) > 0 {
-				cut = bars[0].Time
+			if iv == market.Week1 {
+				older = keylevels.BrokerBars(older, market.Week1)
 			}
 			n := 0
 			for n < len(older) && older[n].Time.Before(cut) {
