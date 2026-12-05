@@ -27,6 +27,8 @@ const state = {
   tg: null,         // where each kind of message goes (/api/telegram), admin only
   link: null,       // this account's Telegram: available, admin, linked, name
   linkURL: null,    // a t.me link handed out and not used yet
+  levelCond: "cross", // what a new level alert waits for: a touch or a sweep
+  levels: { sym: null, at: 0, list: [], loading: null }, // the symbol's levels as they stand
   ctx: null,       // what the chart hands over: symbol, layer, series, redraw
   scope: "symbol",  // the list shows this symbol's alerts, or all of them
 };
@@ -138,6 +140,13 @@ const MODE = { once: "bir kez", every: "her seferinde" };
 // The timeframes an alert can wait for a candle close on (store.CloseFrames).
 const CLOSE = [["1m", "1 dk"], ["5m", "5 dk"], ["15m", "15 dk"], ["30m", "30 dk"], ["1h", "1 saatlik"], ["4h", "4 saatlik"], ["1d", "Günlük"]];
 const closeName = (v) => CLOSE.find(([k]) => k === v)?.[1].toLocaleLowerCase("tr-TR") || v;
+// The levels a level alert can follow (store.LevelKeys), in the pane's order.
+const LEVELS = [
+  ["pdh", "PDH"], ["pdl", "PDL"], ["pwh", "PWH"], ["pwl", "PWL"],
+  ["asia_high", "Asya H"], ["asia_low", "Asya L"], ["london_high", "Londra H"], ["london_low", "Londra L"],
+  ["dopen", "Gece yarısı açılışı"],
+];
+const levelLabel = (k) => LEVELS.find(([v]) => v === k)?.[1] || k;
 
 function subject(a) {
   const name = TOOLS[a.tool]?.name;
@@ -149,12 +158,14 @@ function subject(a) {
       return `${name || "Bölge"} ${price(Math.min(p.price, q.price))}–${price(Math.max(p.price, q.price))}`;
     }
     case "sweep": return "ChartGo süpürme";
+    case "level": return levelLabel(a.level);
   }
   return a.kind;
 }
 
 function describe(a) {
   if (a.kind === "sweep") return "seviye süpürülünce";
+  if (a.kind === "level") return a.cond === "sweep" ? "süpürüp dönünce" : "dokununca";
   return (COND[a.cond] || "") + (a.close ? ` · ${closeName(a.close)} kapanışta` : "");
 }
 
@@ -291,7 +302,7 @@ function renderList() {
     el("div", { class: "alert-text" }, [
       el("div", { class: "alert-main", text: `${state.scope === "all" ? ticker(a.symbol) + " · " : ""}${subject(a)} ${describe(a)}` }),
       el("div", { class: "alert-meta", text: [
-        MODE[a.mode],
+        a.kind === "level" && a.mode === "every" ? "her yeni seviyede" : MODE[a.mode],
         a.triggered ? `son ${when(a.triggered)}` : null,
         a.expires && a.active ? `bitiş ${when(a.expires)}` : null,
         a.note || null,
@@ -338,6 +349,7 @@ function renderList() {
       }),
       el("span", { text: `${ticker(sym)}: PDH/PDL, Asya ve hafta seviyeleri süpürülünce haber ver` }),
     ]),
+    levelSwitches(sym),
     ...(state.tg ? [telegramRoutes()] : []),
     el("div", { class: "alert-foot" }, [
       telegramStatus(),
@@ -352,6 +364,61 @@ function renderList() {
       }),
     ]),
   );
+}
+
+// levelSwitches sets an alert on one of the symbol's levels in one click. The
+// alert follows the level as the day or week turns, so it is set once, not
+// every morning; clicking a lit switch removes it.
+function levelSwitches(sym) {
+  const lv = state.levels;
+  if (lv.sym !== sym || Date.now() - lv.at > 60e3) loadLevels(sym);
+  const mine = forSymbol(sym).filter((a) => a.kind === "level" && a.active);
+  const now = new Map(lv.sym === sym ? lv.list.map((l) => [l.kind, l]) : []);
+  return el("div", { class: "alert-levels" }, [
+    el("div", { class: "alert-levels-head" }, [
+      el("span", { text: "Seviye alarmları" }),
+      el("div", { class: "tf-chips" }, [["cross", "Dokununca"], ["sweep", "Süpürüp dönünce"]].map(([v, label]) => el("button", {
+        type: "button", class: "tf-chip" + (state.levelCond === v ? " on" : ""), text: label,
+        title: v === "sweep" ? "Seviyenin ötesine geçip geri kapanınca (15 dk mumla)" : "Fiyat seviyeye gelince",
+        onclick: () => { state.levelCond = v; renderList(); },
+      }))),
+    ]),
+    el("div", { class: "tf-chips" }, LEVELS.map(([key, label]) => {
+      const on = mine.find((a) => a.level === key);
+      const l = now.get(key);
+      const cannot = !on && key === "dopen" && state.levelCond === "sweep";
+      return el("button", {
+        type: "button", class: "tf-chip" + (on ? " on" : ""), text: label, "data-level": key,
+        disabled: cannot ? "" : null,
+        title: [
+          l ? `Şu an ${price(l.price)}` : "Bugün henüz oluşmadı",
+          l?.swept ? "süpürüldü" : null,
+          cannot ? "Açılış süpürülmez; Dokununca ile kur"
+            : on ? `Kurulu: ${describe(on)} · tıkla, kaldır` : "Tıkla, kur · her gün yeni seviyeye geçer",
+        ].filter(Boolean).join(" · "),
+        onclick: guard(async () => {
+          if (on) {
+            await del(`/api/alerts?id=${on.id}`);
+          } else {
+            askPermission();
+            await post("/api/alerts", { symbol: sym, kind: "level", level: key, cond: state.levelCond, mode: "every" });
+          }
+          await refresh();
+        }),
+      });
+    })),
+  ]);
+}
+
+async function loadLevels(sym) {
+  if (state.levels.loading === sym) return;
+  state.levels.loading = sym;
+  let list = [];
+  try {
+    list = (await api(`/api/alerts/levels?symbol=${encodeURIComponent(sym)}`))?.levels || [];
+  } catch { /* the switches still work; only the prices in their titles are missing */ }
+  state.levels = { sym, at: Date.now(), list, loading: null };
+  if (state.ctx?.symbol() === sym) renderList();
 }
 
 // telegramStatus says where this account's messages go. The admin's follow
@@ -462,7 +529,7 @@ export function paintAlerts(ctx, env) {
   const right = env.w - axis;
   const nowSec = Date.now() / 1000;
   for (const a of forSymbol(c.symbol())) {
-    if (!a.active || a.kind === "sweep") continue;
+    if (!a.active || a.kind === "sweep" || a.kind === "level") continue;
     let level;
     if (a.kind === "price") level = a.price;
     else if (a.kind === "line" && a.points?.length === 2) {

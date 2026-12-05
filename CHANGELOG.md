@@ -8,6 +8,14 @@ running build is identified by its commit (`/api/health` → `build`).
 
 ## Unreleased
 
+- One-click level alerts: the alerts pane has a switch for each of the
+  symbol's levels — PDH, PDL, PWH, PWL, the Asian and London ranges' high
+  and low, the New York midnight open — set to fire on a touch or on a
+  sweep (traded through and closed back on 15-minute candles). The alert
+  follows the level: when the day or the week turns it moves to the new
+  one, and it reports each level once, so it is set once rather than every
+  morning. The London range is new to the level detector; the older
+  "swept" switch keeps to the levels it names.
 - Alerts read candles as well as live prices. A touch alert also looks at
   every one-minute candle that closes: a spike to the level between two
   samples (fifteen seconds apart on a polled market, a second on a stream)

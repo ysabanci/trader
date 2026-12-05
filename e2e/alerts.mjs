@@ -186,6 +186,23 @@ const badClose = await js(`fetch('/api/alerts', { method: 'POST', headers: { 'Co
 check("bilinmeyen kapanış periyodu reddedildi", badClose === 400, String(badClose));
 if (ca) await js(`fetch('/api/alerts?id=${ca.id}', { method: 'DELETE' })`);
 
+// 8. Level alerts: one click on a level's switch sets an alert that follows
+// it; a second click removes it. The levels themselves come from BTC's real
+// candles.
+const lv = await apiGet("/api/alerts/levels?symbol=binance:BTCUSDT");
+const kinds = (lv?.levels || []).map((l) => l.kind);
+check("seviyeler okundu (PDH, PDL, gece yarısı açılışı)", ["pdh", "pdl", "dopen"].every((k) => kinds.includes(k)), kinds.join(","));
+await sleep(500);
+await js(`document.querySelector('#sp-alerts [data-level="pdh"]')?.click()`); await sleep(900);
+list = await alerts();
+const pdh = list.find((a) => a.kind === "level" && a.level === "pdh");
+const lit = await js(`document.querySelector('#sp-alerts [data-level="pdh"]')?.classList.contains('on')`);
+check("PDH düğmesi seviye alarmı kurdu (dokununca, her yeni seviyede)", !!pdh && pdh.cond === "cross" && pdh.mode === "every" && pdh.active && lit === true,
+  pdh ? `${pdh.cond} ${pdh.mode} yanık=${lit}` : "yok");
+await js(`document.querySelector('#sp-alerts [data-level="pdh"]')?.click()`); await sleep(900);
+list = await alerts();
+check("yanan düğmeye ikinci tık alarmı kaldırdı", !list.some((a) => a.kind === "level"), `${list.filter((a) => a.kind === "level").length} seviye alarmı`);
+
 console.log(results.join("\n"));
 console.log(issues.length ? "KONSOL:\n  " + [...new Set(issues)].join("\n  ") : "konsol temiz");
 ws.close(); chrome.kill(); process.exit(0);

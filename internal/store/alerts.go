@@ -42,11 +42,16 @@ const (
 	AlertLine  = "line"  // a sloped line through two points, extended right: up, down, cross
 	AlertZone  = "zone"  // a price band: cond enter
 	AlertSweep = "sweep" // ChartGo reports a level swept on the symbol
+	// AlertLevel follows one of the detector's levels (Level) as it rolls to
+	// the new day's or week's: cond cross, or sweep for traded through and
+	// closed back.
+	AlertLevel = "level"
 
 	CondUp    = "up"
 	CondDown  = "down"
 	CondCross = "cross"
 	CondEnter = "enter"
+	CondSweep = "sweep"
 
 	ModeOnce  = "once"
 	ModeEvery = "every"
@@ -74,6 +79,7 @@ type Alert struct {
 	Tool      string       `json:"tool,omitempty"`
 	Mode      string       `json:"mode"`
 	Close     string       `json:"close,omitempty"` // a timeframe: fire on its candle's close, not on a touch
+	Level     string       `json:"level,omitempty"` // a level alert's level: one of LevelKeys
 	Expires   *time.Time   `json:"expires,omitempty"`
 	Note      string       `json:"note"`
 	Active    bool         `json:"active"`
@@ -123,6 +129,21 @@ func (a *Alert) Validate() error {
 		a.Cond = CondEnter
 	case AlertSweep:
 		a.Cond, a.Price, a.Points, a.Close = "", 0, nil, ""
+	case AlertLevel:
+		sweepable, ok := LevelKeys[a.Level]
+		if !ok {
+			return fmt.Errorf("bilinmeyen seviye %q", a.Level)
+		}
+		if a.Cond == "" {
+			a.Cond = CondCross
+		}
+		if a.Cond != CondCross && a.Cond != CondSweep {
+			return fmt.Errorf("seviye alarmı için koşul cross/sweep olmalı, %q geldi", a.Cond)
+		}
+		if a.Cond == CondSweep && !sweepable {
+			return errors.New("bu seviye süpürülmez; dokununca seçilebilir")
+		}
+		a.Price, a.Points, a.Close = 0, nil, ""
 	default:
 		return fmt.Errorf("bilinmeyen alarm türü %q", a.Kind)
 	}
@@ -134,10 +155,19 @@ func (a *Alert) Validate() error {
 	return nil
 }
 
+// LevelKeys are the levels a level alert can follow (internal/levels kinds),
+// each with whether it can be swept: a day's open is a reference, not a pool
+// of orders.
+var LevelKeys = map[string]bool{
+	"pdh": true, "pdl": true, "pwh": true, "pwl": true,
+	"asia_high": true, "asia_low": true, "london_high": true, "london_low": true,
+	"dopen": false,
+}
+
 // CloseFrames are the timeframes an alert can wait for a candle close on.
 var CloseFrames = map[string]bool{"1m": true, "5m": true, "15m": true, "30m": true, "1h": true, "4h": true, "1d": true}
 
-const alertCols = `id, owner, symbol, kind, cond, price, geom, drawing_id, tool, mode, close_tf, expires, note, active, fired, triggered, created`
+const alertCols = `id, owner, symbol, kind, cond, price, geom, drawing_id, tool, mode, close_tf, level_key, expires, note, active, fired, triggered, created`
 
 func scanAlert(row interface{ Scan(...any) error }) (Alert, error) {
 	var a Alert
@@ -145,7 +175,7 @@ func scanAlert(row interface{ Scan(...any) error }) (Alert, error) {
 	var expires, triggered, created int64
 	var active int
 	if err := row.Scan(&a.ID, &a.Owner, &a.Symbol, &a.Kind, &a.Cond, &a.Price, &geom, &a.DrawingID,
-		&a.Tool, &a.Mode, &a.Close, &expires, &a.Note, &active, &a.Fired, &triggered, &created); err != nil {
+		&a.Tool, &a.Mode, &a.Close, &a.Level, &expires, &a.Note, &active, &a.Fired, &triggered, &created); err != nil {
 		return a, err
 	}
 	if geom != "" {
@@ -191,9 +221,9 @@ func (s *Store) AddAlert(a Alert) (int64, error) {
 	if n >= MaxAlertsPerOwner {
 		return 0, fmt.Errorf("en fazla %d alarm kurulabilir; eskilerden silin", MaxAlertsPerOwner)
 	}
-	res, err := s.db.Exec(`INSERT INTO alerts (owner, symbol, kind, cond, price, geom, drawing_id, tool, mode, close_tf, expires, note, active, created)
-		VALUES (?,?,?,?,?,?,?,?,?,?,?,?,1,?)`,
-		a.Owner, a.Symbol, a.Kind, a.Cond, a.Price, geomOf(a.Points), a.DrawingID, a.Tool, a.Mode, a.Close,
+	res, err := s.db.Exec(`INSERT INTO alerts (owner, symbol, kind, cond, price, geom, drawing_id, tool, mode, close_tf, level_key, expires, note, active, created)
+		VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,1,?)`,
+		a.Owner, a.Symbol, a.Kind, a.Cond, a.Price, geomOf(a.Points), a.DrawingID, a.Tool, a.Mode, a.Close, a.Level,
 		msOrZero(a.Expires), a.Note, time.Now().UTC().UnixMilli())
 	if err != nil {
 		return 0, err

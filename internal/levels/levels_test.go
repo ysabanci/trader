@@ -469,3 +469,49 @@ func TestAsiaSessionIsTheJournalOne(t *testing.T) {
 	}
 	t.Fatal("journal.Sessions() Asya içermiyor")
 }
+
+// TestLondonRangeOnlyWhenAsked: the London killzone (02:00–05:00 New York)
+// is measured only with Options.London, once it has closed, over its own
+// hours; a sweep of it is read like any other.
+func TestLondonRangeOnlyWhenAsked(t *testing.T) {
+	// Hourly from 00:00: 01:00 and 05:00 spike outside the window, 03:00 is
+	// the session's top, and 07:00 trades through it and closes back below.
+	cs := bars(at(2026, time.August, 19, 0), 9, func(i int) float64 {
+		switch i {
+		case 1, 5:
+			return 500
+		case 3:
+			return 110
+		}
+		return 100
+	})
+	cs[7].High = 120
+	if _, ok := find(t, cs, at(2026, time.August, 19, 8))[LondonHigh]; ok {
+		t.Fatal("istenmeden Londra seviyesi geldi")
+	}
+	london := func(now time.Time) map[Kind]Level {
+		ls, err := Find(cs, Options{Now: now, London: true})
+		if err != nil {
+			t.Fatal(err)
+		}
+		out := map[Kind]Level{}
+		for _, l := range ls {
+			out[l.Kind] = l
+		}
+		return out
+	}
+	if _, ok := london(at(2026, time.August, 19, 4))[LondonHigh]; ok {
+		t.Fatal("Londra kapanmadan seviye yayınlandı")
+	}
+	got := london(at(2026, time.August, 19, 8))
+	hi, lo := got[LondonHigh], got[LondonLow]
+	if hi.Price != 111 || lo.Price != 99 || hi.Label != "Londra H" {
+		t.Fatalf("Londra aralığı %v–%v (%q), 99–111 bekleniyordu", lo.Price, hi.Price, hi.Label)
+	}
+	if hi.Swept == nil || !hi.Swept.Equal(cs[7].Time) {
+		t.Fatalf("Londra tepesinin süpürülmesi: %v", hi.Swept)
+	}
+	if !Sweepable(LondonLow) {
+		t.Fatal("Londra düşüğü süpürülebilir sayılmalı")
+	}
+}

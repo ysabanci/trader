@@ -145,7 +145,18 @@ func (e *Engine) checkWicks(ctx context.Context, now time.Time, sym string, list
 			if a.Mode == store.ModeEvery && now.Sub(e.lastFire[a.ID]) < cooldown {
 				continue
 			}
-			ok, dir, level := touchedIn(a, b)
+			probe := a
+			if a.Kind == store.AlertLevel {
+				// The level as it stands, and only candles after it existed.
+				l, live := e.levelLocked(a, now)
+				if !live || b.Time.Before(l.From) {
+					continue
+				}
+				cp := *a
+				cp.Kind, cp.Price = store.AlertPrice, l.Price
+				probe = &cp
+			}
+			ok, dir, level := touchedIn(probe, b)
 			if !ok {
 				continue
 			}

@@ -41,6 +41,29 @@ func (s *Server) routeAlerts(mux *http.ServeMux) {
 	mux.HandleFunc("PATCH /api/alerts", s.alertUpdate)
 	mux.HandleFunc("DELETE /api/alerts", s.alertDelete)
 	mux.HandleFunc("POST /api/alerts/test", s.alertTest)
+	mux.HandleFunc("GET /api/alerts/levels", s.alertLevels)
+}
+
+// alertLevels lists the levels a level alert can follow on a symbol, as they
+// stand now, for the pane to show beside each switch.
+func (s *Server) alertLevels(w http.ResponseWriter, r *http.Request) {
+	sym := strings.TrimSpace(r.URL.Query().Get("symbol"))
+	if sym == "" {
+		writeErr(w, http.StatusBadRequest, say("sembol gerekli"))
+		return
+	}
+	ls, err := s.detect(r.Context(), sym)
+	if err != nil {
+		writeErr(w, http.StatusBadGateway, err)
+		return
+	}
+	out := make([]levels.Level, 0, len(ls))
+	for _, l := range ls {
+		if _, ok := store.LevelKeys[string(l.Kind)]; ok {
+			out = append(out, l)
+		}
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"levels": out})
 }
 
 // alertsChanged makes a change take effect: the engine re-reads what to
@@ -73,6 +96,7 @@ func (s *Server) alertCreate(w http.ResponseWriter, r *http.Request) {
 		Space     string     `json:"space"`
 		Mode      string     `json:"mode"`
 		Close     string     `json:"close"`
+		Level     string     `json:"level"`
 		Expires   *time.Time `json:"expires"`
 		Note      string     `json:"note"`
 	}
@@ -82,7 +106,7 @@ func (s *Server) alertCreate(w http.ResponseWriter, r *http.Request) {
 	}
 	a := store.Alert{
 		Owner: owner(r), Symbol: req.Symbol, Kind: req.Kind, Price: req.Price, Cond: req.Cond,
-		Mode: req.Mode, Close: req.Close, Expires: req.Expires, Note: req.Note,
+		Mode: req.Mode, Close: req.Close, Level: req.Level, Expires: req.Expires, Note: req.Note,
 	}
 	// An alert on a drawing takes its geometry from the stored drawing, not
 	// from the request: the two can then never disagree, and the drawing's
