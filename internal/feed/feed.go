@@ -50,6 +50,11 @@ func (f *Feed) clock() time.Time {
 	return time.Now().UTC()
 }
 
+// fetchTimeout bounds the downloads one request starts, whether or not its
+// reader is still there: a request may ask for at most 200,000 bars (the
+// server's maxBars), which Binance serves in about 200 pages.
+const fetchTimeout = 60 * time.Second
+
 // tailRefreshTimeout bounds a background refresh. It is generous: nobody is
 // waiting on it, and abandoning it early would only mean doing it again.
 const tailRefreshTimeout = 30 * time.Second
@@ -317,6 +322,15 @@ func (f *Feed) candles(ctx context.Context, ref string, iv market.Interval, star
 	now := f.clock()
 	tailFresh := f.tailWindow(iv)
 
+	// A download in front of the reply is finished and kept even when the
+	// reader stops waiting for it. Readers leave mid-download all the time — a
+	// click on the next pair, a second click on this one — and a download cut
+	// off there was thrown away whole, so the same gap was asked for again on
+	// every return: 2026-12-05, BTCUSDT's 5-minute hole was started nine times
+	// in ten seconds and never finished. Kept, the next request finds it.
+	dl, cancelDL := context.WithTimeout(context.WithoutCancel(ctx), fetchTimeout)
+	defer cancelDL()
+
 	var failed error
 	for _, gap := range missing {
 		from, err := f.windowStart(p.Name(), sym, iv, gap.Start)
@@ -347,7 +361,7 @@ func (f *Feed) candles(ctx context.Context, ref string, iv market.Interval, star
 			f.refreshTail(ctx, p, sym, iv, key, from, gap)
 			continue
 		}
-		fresh, ferr := p.Candles(ctx, sym, iv, from, gap.End)
+		fresh, ferr := p.Candles(dl, sym, iv, from, gap.End)
 		if ferr != nil {
 			failed = ferr
 			break

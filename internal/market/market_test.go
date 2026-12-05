@@ -464,10 +464,11 @@ func TestResolveRejectsAbsurdRefs(t *testing.T) {
 	}
 }
 
-// TestBinancePaginationStopsWhenTheServerStopsAdvancing guards the paging loop
-// against a server that answers every request with the same full page. Without
-// a progress check the cursor is recomputed to the value it already held and
-// the loop never ends.
+// TestBinancePaginationStopsWhenTheServerStopsAdvancing guards paging against
+// a server that answers every request with the same full page. A window of
+// several pages is laid out in time up front, so it asks once per page and
+// stops; each page keeps only its own span, so the repeated bars are not
+// returned again and again.
 func TestBinancePaginationStopsWhenTheServerStopsAdvancing(t *testing.T) {
 	var hits atomic.Int32
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
@@ -482,17 +483,23 @@ func TestBinancePaginationStopsWhenTheServerStopsAdvancing(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
 	done := make(chan struct{})
+	var cs []Candle
 	go func() {
 		defer close(done)
-		b.Candles(ctx, "BTCUSDT", Day1, dayAt(0), dayAt(5000))
+		cs, _ = b.Candles(ctx, "BTCUSDT", Day1, dayAt(0), dayAt(5000))
 	}()
 	select {
 	case <-done:
 	case <-ctx.Done():
 		t.Fatalf("Candles did not return: %d requests and still paging", hits.Load())
 	}
-	if n := hits.Load(); n > 2 {
-		t.Fatalf("want the loop to stop as soon as the cursor stalls, got %d requests", n)
+	if n := hits.Load(); n > 5 {
+		t.Fatalf("want one request per page of the window (5), got %d", n)
+	}
+	// The stuck page is the first page's bars; the later pages are given the
+	// same ones, outside their spans, and keep none of them.
+	if len(cs) > binanceMaxLimit {
+		t.Fatalf("the stuck page was kept once per page: %d bars", len(cs))
 	}
 }
 

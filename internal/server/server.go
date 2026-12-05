@@ -91,8 +91,9 @@ func New(f *feed.Feed, st *store.Store, webFS fs.FS, addr string) *Server {
 }
 
 // handlerTimeout bounds a single request's work. Unlike the server's
-// WriteTimeout it cancels the request context, so an abandoned request actually
-// stops downloading instead of burning CPU and provider quota to no one.
+// WriteTimeout it cancels the request context, so an abandoned request stops
+// its own work. Candle downloads are the exception: they are finished and
+// kept for the next reader, within the feed's own fetchTimeout.
 const handlerTimeout = 90 * time.Second
 
 // maxBars caps how much history one request may ask for. Without it a single

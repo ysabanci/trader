@@ -147,6 +147,10 @@ func (b *Binance) Candles(ctx context.Context, symbol string, interval Interval,
 	if !ok || (b.Futures() && interval == Sec1) {
 		return nil, fmt.Errorf("%q periyodu desteklenmiyor", interval)
 	}
+	if d := interval.Duration(); d > 0 && !start.IsZero() && !end.IsZero() &&
+		end.Sub(start) > time.Duration(binanceMaxLimit)*d {
+		return b.pages(ctx, strings.ToUpper(symbol), native, d, start, end)
+	}
 	var out []Candle
 	cursor := start
 	for {
@@ -171,6 +175,80 @@ func (b *Binance) Candles(ctx context.Context, symbol string, interval Interval,
 			return nil, fmt.Errorf("klines %s: sayfalama ilerlemiyor (%s)", symbol, next.UTC().Format(time.RFC3339))
 		}
 		cursor = next
+	}
+	return out, nil
+}
+
+// binancePagesAtOnce is how many pages of a long window are asked for
+// together. One page is about 0.35–0.85 s from the server (measured
+// 2026-12-05), so sixteen days of 5-minute bars, five pages, took 4–6 s one
+// after another in front of a chart switch. A page weighs 2 of the 6000 an
+// address may spend a minute.
+const binancePagesAtOnce = 4
+
+// pages reads a window of more than one page with several requests at once.
+// The pages are laid out in time — binanceMaxLimit bars each, so none can be
+// cut short by the limit — rather than each starting where the last ended.
+func (b *Binance) pages(ctx context.Context, symbol, native string, d time.Duration, start, end time.Time) ([]Candle, error) {
+	span := time.Duration(binanceMaxLimit) * d
+	var froms []time.Time
+	for t := start; t.Before(end); t = t.Add(span) {
+		froms = append(froms, t)
+	}
+	got := make([][]Candle, len(froms))
+	ctx, cancel := context.WithCancel(ctx)
+	defer cancel()
+	var (
+		mu    sync.Mutex
+		first error
+		wg    sync.WaitGroup
+	)
+	sem := make(chan struct{}, binancePagesAtOnce)
+	for i, from := range froms {
+		to := from.Add(span)
+		if to.After(end) {
+			to = end
+		}
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			select {
+			case sem <- struct{}{}:
+			case <-ctx.Done():
+				return
+			}
+			defer func() { <-sem }()
+			// endTime is inclusive: each page stops a millisecond short of
+			// where the next one starts.
+			page, err := b.page(ctx, symbol, native, from, to.Add(-time.Millisecond))
+			if err != nil {
+				mu.Lock()
+				if first == nil {
+					first = err
+				}
+				mu.Unlock()
+				cancel()
+				return
+			}
+			// Only the page's own span is kept: a server ignoring startTime
+			// would otherwise hand every page the same bars.
+			for _, c := range page {
+				if !c.Time.Before(from) && c.Time.Before(to) {
+					got[i] = append(got[i], c)
+				}
+			}
+		}()
+	}
+	wg.Wait()
+	if first == nil {
+		first = ctx.Err()
+	}
+	if first != nil {
+		return nil, first
+	}
+	var out []Candle
+	for _, page := range got {
+		out = append(out, page...)
 	}
 	return out, nil
 }

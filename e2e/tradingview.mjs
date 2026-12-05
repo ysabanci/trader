@@ -154,6 +154,27 @@ for (const iv of ["1m", "5m", "15m"]) {
 check("T15 EURUSD 1m/5m/15m barlar boşluksuz (önceki kapanıştan açılıyor), 5m ve üstünde düz bar uyarısı yok",
   joins.every((j) => j.n > 100 && j.gaps === 0) && !joins[1].flag && !joins[2].flag, JSON.stringify(joins));
 
+// A pair slow to come, clicked again and again, is loaded once: the clicks
+// wait for the load under way instead of cancelling it and starting over.
+const again = await js(`(async () => {
+  const m = await ${MOD("chart.js")};
+  const asked = [];
+  const real = window.fetch;
+  window.fetch = (u, o) => { if (String(u).includes('/api/candles')) asked.push(String(u)); return real(u, o); };
+  try {
+    const loads = [m.loadSymbol('binance:SOLUSDT', '30m')];
+    await new Promise((r) => setTimeout(r, 150));
+    loads.push(m.loadSymbol('binance:SOLUSDT', '30m'));
+    await new Promise((r) => setTimeout(r, 150));
+    loads.push(m.loadSymbol('binance:SOLUSDT', '30m'));
+    await Promise.all(loads);
+  } finally { window.fetch = real; }
+  const S = m.chartState();
+  return { asked: asked.length, symbol: S.symbol, iv: S.interval, n: S.candles.length };
+})()`);
+check("T16 yüklenen sembole üç tık: tek istek, grafik o sembolde",
+  again.asked === 1 && again.symbol === "binance:SOLUSDT" && again.iv === "30m" && again.n > 100, JSON.stringify(again));
+
 check("T14 konsol temiz", issues.length === 0, issues.join(" | "));
 console.log(results.join("\n"));
 ws.close(); chrome.kill();
