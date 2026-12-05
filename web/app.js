@@ -94,11 +94,17 @@ const DAY = /^\d{4}-\d{2}-\d{2}$/, MONTH = /^\d{4}-\d{2}$/;
 
 // A Binance symbol is written bare (BTCUSDT); any other keeps its source.
 // Binance spot reads bare (/grafik/BTCUSDT), a Binance perpetual as
-// TradingView writes one (/grafik/XAUUSDT.P), anything else as its reference.
-const symbolSlug = (sym) => (sym.startsWith("binance:") ? sym.slice(8) : sym.startsWith("binancef:") ? `${sym.slice(9)}.P` : encodeURIComponent(sym));
+// TradingView writes one (/grafik/XAUUSDT.P), a Hyperliquid one with its
+// venue (/grafik/SP500.HL), anything else as its reference.
+const symbolSlug = (sym) =>
+  sym.startsWith("binance:") ? sym.slice(8)
+  : sym.startsWith("binancef:") ? `${sym.slice(9)}.P`
+  : sym.startsWith("hl:") ? `${sym.slice(3)}.HL`
+  : encodeURIComponent(sym);
 const symbolOf = (slug) => {
   const s = decodeURIComponent(slug);
   if (s.includes(":")) return s;
+  if (/^[A-Z0-9]+\.HL$/.test(s)) return `hl:${s.slice(0, -3)}`;
   return /^[A-Z0-9]+\.P$/.test(s) ? `binancef:${s.slice(0, -2)}` : `binance:${s}`;
 };
 

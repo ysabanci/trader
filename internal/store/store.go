@@ -276,6 +276,23 @@ var onceMigrations = []struct {
 		},
 	},
 	{
+		// US500 and NAS100 on the watchlist were Yahoo's cash indices, which
+		// stop at the bell. They are now Hyperliquid's perpetuals at the cash
+		// level, around the clock and in real time; the cash rows read SPX and
+		// NDX. Each list's cash index becomes the perpetual where it stood,
+		// unless the list already has it. Alerts and drawings stay where they
+		// were set.
+		name: "indices-on-hyperliquid",
+		stmts: []string{
+			`UPDATE watchlist SET symbol = 'hl:SP500'
+			 WHERE symbol = 'yahoo:^GSPC'
+			   AND owner NOT IN (SELECT owner FROM watchlist WHERE symbol = 'hl:SP500')`,
+			`UPDATE watchlist SET symbol = 'hl:XYZ100'
+			 WHERE symbol = 'yahoo:^NDX'
+			   AND owner NOT IN (SELECT owner FROM watchlist WHERE symbol = 'hl:XYZ100')`,
+		},
+	},
+	{
 		// FXStreet answers 403 to automated readers and has for at least a
 		// month: its feed is switched off where it was on, and no longer
 		// offered to new accounts. The row stays, so it can be turned back on

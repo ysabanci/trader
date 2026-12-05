@@ -8,6 +8,18 @@ running build is identified by its commit (`/api/health` → `build`).
 
 ## Unreleased
 
+- US500 and NAS100 trade around the clock and in real time: they are
+  Hyperliquid's S&P 500 and Nasdaq 100 perpetuals, at the cash index's
+  level, read on the broker's 17:00 New York day like gold and forex. A
+  watchlist's cash S&P 500 and Nasdaq 100 rows move to them where they
+  stood; the cash indices stay searchable as SPX and NDX, and alerts and
+  drawings set on them stay there.
+- A polled instrument's day (open, previous close, change) turns with the
+  day itself instead of up to an hour later.
+- EURUSD, GBPUSD, AUDUSD and NZDUSD at one minute come from Yahoo as one
+  price a bar, with no wicks (measured: 99.8–100 % of bars). The chart's
+  flag now says so and, clicked, moves to fifteen minutes, where under 1 %
+  of bars are flat; the guide lists which pairs and timeframes are affected.
 - A page left open overnight catches up when the machine wakes or the tab
   is looked at again: the live stream is reopened, and the demo positions,
   alerts, prop guard, home, sheet and news reread what changed meanwhile;

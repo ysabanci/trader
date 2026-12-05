@@ -3,7 +3,7 @@
 
 import {
   $, $$, el, svg, api, post, del, css, toast, guard, onLive, quotes,
-  digitsFor, compact, ticker, venue, onBinance, venueTag, signClass, hhmm, placeMenu, ICON, ask
+  digitsFor, compact, ticker, onBinance, venueTag, venueName, signClass, hhmm, placeMenu, ICON, ask
 } from "./core.js";
 
 // The chart page writes prices the way the chart's axis does (80,712.04), so
@@ -1336,6 +1336,13 @@ function updateHeaderFreshness() {
 // broken rather than merely quiet, so flag it instead of leaving the reader to
 // wonder if the chart failed to load.
 const FLAT_WARN_THRESHOLD = 0.5;
+// Measured 2026-12-05: Yahoo sends EURUSD, GBPUSD, AUDUSD and NZDUSD at one
+// minute as one price a bar (99.8–100 % flat; AUD and NZD at two minutes
+// too), and their inverses (EUR=X…) are the same series turned over, so
+// there is nothing to rebuild the minute from. At fifteen minutes under 1 %
+// of bars are flat on every pair. The flag says where the moves are and
+// takes the chart there.
+const FLAT_BETTER = "15m";
 
 // Driven from applySeriesData, which is the one place the visible series
 // changes — a load, a timeframe switch, a replay step. Running it off the
@@ -1353,12 +1360,36 @@ function updateFlatWarning() {
   }
   const ratio = flat / bars.length;
   if (ratio >= FLAT_WARN_THRESHOLD) {
+    const pct = Math.round(ratio * 100);
+    const better = state.intervals.includes(FLAT_BETTER) &&
+      (TF_SECONDS[state.interval] || 0) < TF_SECONDS[FLAT_BETTER] ? FLAT_BETTER : "";
     box.hidden = false;
-    box.textContent = `⚠ barların %${Math.round(ratio * 100)}'i düz geldi`;
+    box.classList.toggle("act", !!better);
+    // The share in brackets, not with a case ending: Turkish suffixes follow
+    // the number's sound (%99'u, %100'ü), and a wrong one reads worse.
+    box.textContent = better
+      ? `⚠ ${state.interval} barlar düz (%${pct}) · ${better}'ye geç`
+      : `⚠ barlar düz geldi (%${pct})`;
+    box.title = better
+      ? `Sağlayıcı bu sembolü ${state.interval}'de bar başına tek fiyatla veriyor: fitil ve gövde yok. ${better} ve üstünde barlar gerçek hareketi taşır. Tıkla: ${better}'ye geç.`
+      : FLAT_TITLE;
+    const go = better ? () => loadSymbol(state.symbol, better) : null;
+    box.onclick = go;
+    box.onkeydown = go && ((ev) => {
+      if (ev.key === "Enter" || ev.key === " ") { ev.preventDefault(); go(); }
+    });
+    if (go) {
+      box.tabIndex = 0;
+      box.setAttribute("role", "button");
+    } else {
+      box.removeAttribute("tabindex");
+      box.removeAttribute("role");
+    }
   } else {
     box.hidden = true;
   }
 }
+const FLAT_TITLE = "Görünen barların çoğu sağlayıcıdan gövdesiz/fitilsiz (O=H=L=C) geldi — bu periyotta gerçek fiyat hareketi kaybolmuş olabilir";
 
 /* ── watchlist ──────────────────────────────────────────────────────── */
 
@@ -1394,7 +1425,7 @@ const KINDS = [
   { key: "crypto", label: "Kripto", test: (s) => s.startsWith("binance:") && s !== "binance:PAXGUSDT" },
   { key: "fx", label: "FX", test: (s) => s.includes("=X") },
   { key: "commodity", label: "Emtia", test: (s) => s.includes("=F") || s === "binance:PAXGUSDT" || s.startsWith("binancef:") },
-  { key: "index", label: "Endeks", test: (s) => s.includes(":^") || s.includes("-Y.") },
+  { key: "index", label: "Endeks", test: (s) => s.includes(":^") || s.includes("-Y.") || s.startsWith("hl:") },
   { key: "stock", label: "Hisse", test: (s) => s.startsWith("yahoo:") },
 ];
 const OTHER_KIND = { key: "other", label: "Diğer" };
@@ -2159,7 +2190,7 @@ function renderLegend(bar = null) {
         el("span", { class: "lg-sep", text: "·" }),
         el("span", { text: state.interval }),
         el("span", { class: "lg-sep", text: "·" }),
-        el("span", { class: "lg-venue", text: venue(state.symbol) === "binancef" ? "Binance vadeli" : venue(state.symbol) === "binance" ? "Binance" : "Yahoo" }),
+        el("span", { class: "lg-venue", text: venueName(state.symbol) }),
       ]),
       v("A", fmt(bar.open)), v("Y", fmt(bar.high)), v("D", fmt(bar.low)), v("K", fmt(bar.close ?? bar.value)),
       el("span", { class: cls, text: `${move >= 0 ? "+" : ""}${fmt(move)} (${chg >= 0 ? "+" : ""}${chg.toFixed(2)}%)` }),

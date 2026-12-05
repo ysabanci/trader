@@ -112,8 +112,13 @@ var forexCatalogue = []Match{
 	{Symbol: "yahoo:BZ=F", Label: "Brent vadeli (BZ=F)"},
 	{Symbol: "yahoo:NG=F", Label: "Doğalgaz vadeli (NG=F)"},
 	{Symbol: "yahoo:HG=F", Label: "Bakır vadeli (HG=F)"},
-	{Symbol: "yahoo:^GSPC", Label: "S&P 500 (US500)", Alias: "US500"},
-	{Symbol: "yahoo:^NDX", Label: "Nasdaq 100 (NAS100)", Alias: "NAS100"},
+	// US indices as a broker's US500 and NAS100: Hyperliquid's perpetuals at
+	// the cash level, around the clock, in real time (see NewHyperliquid).
+	// The cash indices themselves stay under their exchange names.
+	{Symbol: "hl:SP500", Label: "S&P 500 (US500)", Alias: "US500"},
+	{Symbol: "hl:XYZ100", Label: "Nasdaq 100 (NAS100)", Alias: "NAS100"},
+	{Symbol: "yahoo:^GSPC", Label: "S&P 500 nakit endeks (SPX)", Alias: "SPX"},
+	{Symbol: "yahoo:^NDX", Label: "Nasdaq 100 nakit endeks (NDX)", Alias: "NDX"},
 	{Symbol: "yahoo:^DJI", Label: "Dow Jones (US30)", Alias: "US30"},
 	{Symbol: "yahoo:^GDAXI", Label: "DAX (GER40)", Alias: "GER40"},
 	{Symbol: "yahoo:^FTSE", Label: "FTSE 100 (UK100)", Alias: "UK100"},
