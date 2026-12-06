@@ -18,6 +18,11 @@ running build is identified by its commit (`/api/health` → `build`).
   flash without forcing a layout per quote.
 - Coming back after minutes away no longer leaves the chart without live
   candles: the page tells the server its charts again on every resync.
+- Added to a home screen, the app has its own icon and opens without the
+  browser's bars (a web app manifest). A phone held sideways gets one chart,
+  as its shell already treated it as a phone; the sign-in page and the
+  Journal's panels follow the browser's bar as it comes and goes; asked for
+  less transparency, the frosted bars are solid.
 - ICT alerts are each account's own: in the alerts pane, ICT alarmları picks
   up to ten symbols from the watchlist, the timeframes (15m, 1h, 4h), the
   events (MSS, CISD, SMT, CRT) and optionally the killzones they may come

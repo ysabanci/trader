@@ -64,6 +64,8 @@ func newAuthEnv(t *testing.T) *authEnv {
 		"forgot.html":   &fstest.MapFile{Data: []byte("<h1>unuttum</h1>")},
 		"reset.html":    &fstest.MapFile{Data: []byte("<h1>sıfırla</h1>")},
 		"activate.html": &fstest.MapFile{Data: []byte("<h1>etkinleştir</h1>")},
+		"manifest.json": &fstest.MapFile{Data: []byte(`{"name":"Terminal"}`)},
+		"icon-192.png":  &fstest.MapFile{Data: []byte("\x89PNG")},
 		"authpages.js":  &fstest.MapFile{Data: []byte("// pages")},
 	}
 	providers := []market.Provider{&stubProvider{name: "binance"}}
@@ -159,6 +161,8 @@ func TestNothingIsServedWithoutASession(t *testing.T) {
 		"/login":             200,
 		"/login.js":          200,
 		"/style.css":         200,
+		"/manifest.json":     200, // "add to home screen" sends no cookie
+		"/icon-192.png":      200,
 		"/api/health":        200,
 		"/api/health?deep=1": 200,
 	} {

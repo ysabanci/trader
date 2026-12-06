@@ -17,7 +17,7 @@ import { killzoneAt } from "./sessions.js";
 import { logicalToX } from "./coords.js";
 import { attachAlerts, paintAlerts, openAlertDialog, canAlert, alertsSymbolChanged } from "./alerts.js";
 import { attachDemo, paintDemo, demoSymbolChanged, demoMenuItems, demoTipAt } from "./demo.js";
-import { setPane, sidePane } from "./sidebar.js";
+import { setPane, sidePane, PHONE } from "./sidebar.js";
 import { IndicatorSet, closePanel as closeIndicatorPanel, openPanel as openIndicatorPanel } from "./indicators.js";
 import { sma } from "./indmath.js";
 import { MiniChart, LINKS } from "./minichart.js";
@@ -498,7 +498,7 @@ export function initChart() {
   applyLayout(state.layout);
   // A window narrowed to phone width drops to one chart, and gets the
   // layout back when it widens again.
-  try { matchMedia("(max-width: 720px)").addEventListener("change", () => applyLayout(state.layout)); } catch { /* old engine */ }
+  try { matchMedia(PHONE).addEventListener("change", () => applyLayout(state.layout)); } catch { /* old engine */ }
 }
 
 function buildMainSeries() {
@@ -3419,7 +3419,8 @@ function saveCells() {
 function applyLayout(name) {
   if (!LAYOUTS[name]) name = "1";
   // A phone gets one chart: four on a 390-pixel screen are four unreadable ones.
-  const narrow = window.matchMedia?.("(max-width: 720px)").matches ?? false;
+  // Held sideways it is still a phone (the shell says so), not a desktop.
+  const narrow = window.matchMedia?.(PHONE).matches ?? false;
   const want = narrow ? 0 : LAYOUTS[name].cells;
   state.layout = name;
   try { localStorage.setItem("layout", name); } catch { /* a preference */ }
