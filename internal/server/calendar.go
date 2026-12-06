@@ -45,6 +45,7 @@ func (s *Server) calendarList(w http.ResponseWriter, r *http.Request) {
 		"source":     calendar.Source,
 		"error":      lastErr,
 		"telegram":   s.TelegramReaches(owner(r)),
+		"phone":      s.Reaches(owner(r)),
 	}
 	if !updated.IsZero() {
 		res["updated"] = updated

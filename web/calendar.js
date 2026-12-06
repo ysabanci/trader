@@ -8,7 +8,7 @@
 
 import { $, el, api, post, toast, guard, onLive, extLink } from "./core.js";
 import { logicalToX } from "./coords.js";
-import { chime } from "./alerts.js";
+import { chime, pushOnHere } from "./alerts.js";
 import { onPane, togglePane, sidePane } from "./sidebar.js";
 
 const IMPACT_LABEL = { high: "Kırmızı", medium: "Turuncu", low: "Düşük", holiday: "Tatil" };
@@ -21,7 +21,7 @@ const state = {
   updated: null,
   error: "",
   source: "",
-  telegram: false,
+  phone: false,     // the account's messages reach Telegram or a browser's notifications
   view: readView(), // the list's grade filter: high | medium | all
   settings: false,  // the settings strip is open
   scrollToNext: false,
@@ -78,7 +78,7 @@ const load = guard(async () => {
   state.updated = res?.updated ? Date.parse(res.updated) : null;
   state.error = res?.error || "";
   state.source = res?.source || "";
-  state.telegram = !!res?.telegram;
+  state.phone = !!res?.phone;
   regroup();
   tick();
   if (isOpen()) render();
@@ -203,7 +203,9 @@ function announce(text, g, kind) {
   toast(text);
   chime();
   try {
-    if ("Notification" in window && Notification.permission === "granted") {
+    // The server's warning comes as this browser's notification already.
+    const pushed = pushOnHere() && state.prefs?.telegram;
+    if (!pushed && "Notification" in window && Notification.permission === "granted") {
       new Notification(text, { body: g.events.map((e) => `${e.currency} · ${e.title}`).join("\n"), tag: `cal-${key}` });
     }
   } catch { /* the toast and the sound remain */ }
@@ -437,7 +439,7 @@ function settings() {
     el("label", {}, ["Geri sayım ", sel("impact", [["high", "yalnız kırmızı"], ["medium", "kırmızı + turuncu"]], "Hangi haberler geri sayılır, uyarılır ve grafikte gösterilir")]),
     el("label", {}, ["Uyarı ", sel("leadMin", [[0, "kapalı"], [5, "5 dk önce"], [10, "10 dk önce"], [15, "15 dk önce"], [30, "30 dk önce"], [60, "1 saat önce"]], "Haberden ne kadar önce haber verilsin")]),
     el("label", {}, ["Yasak penceresi ", sel("windowMin", [[0, "yok"], [1, "±1 dk"], [2, "±2 dk"], [3, "±3 dk"], [5, "±5 dk"], [10, "±10 dk"], [15, "±15 dk"]], "Haberin öncesi ve sonrasında işlem açılmaması gereken süre (FTMO ve çoğu firma ±2 dk)")]),
-    check("telegram", "Telegram", state.telegram ? "Uyarı telefona da gitsin" : "Telegram bağlı değil — Alarmlar penceresinden bağla", !state.telegram),
+    check("telegram", "Telefona", state.phone ? "Uyarı Telegram'a ya da bildirim olarak da gitsin" : "Telegram ya da bildirim açık değil — Alarmlar penceresinden aç", !state.phone),
     check("chartLines", "Grafikte işaret", "Haberler gün içi grafiklerin altında para birimi rozetiyle görünsün"),
   ]);
 }

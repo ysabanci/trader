@@ -23,10 +23,11 @@ export async function open({ port = 19291, width = 1440, height = 810, scale = 2
   }
   const ws = new WebSocket(target.webSocketDebuggerUrl);
   await new Promise((r) => ws.addEventListener("open", r, { once: true }));
-  let id = 0; const pending = new Map(); const issues = [];
+  let id = 0; const pending = new Map(); const issues = []; const listeners = [];
   ws.addEventListener("message", (ev) => {
     const m = JSON.parse(ev.data);
     if (m.id && pending.has(m.id)) { pending.get(m.id)(m); pending.delete(m.id); return; }
+    for (const f of listeners) f(m);
     if (m.method === "Runtime.exceptionThrown") issues.push("istisna: " + (m.params.exceptionDetails.exception?.description || m.params.exceptionDetails.text).slice(0, 300));
     if (m.method === "Runtime.consoleAPICalled" && (m.params.type === "error" || m.params.type === "warning")) issues.push(m.params.type + ": " + JSON.stringify(m.params.args.map((a) => a.value ?? a.description)).slice(0, 300));
   });
@@ -55,7 +56,9 @@ export async function open({ port = 19291, width = 1440, height = 810, scale = 2
     await sleep(wait);
   };
   const close = () => { try { ws.close(); } catch {} chrome.kill(); };
-  return { send, js, shot, MOD, load, issues, close };
+  // on hears the protocol's events (a domain must be enabled first).
+  const on = (fn) => listeners.push(fn);
+  return { send, js, shot, MOD, load, issues, close, on };
 }
 
 // Results, printed the way the other suites print them.

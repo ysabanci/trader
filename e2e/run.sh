@@ -13,7 +13,7 @@ set -uo pipefail
 cd "$(dirname "$0")/.."
 
 # The order matters: journal reads the demo trade demo leaves behind.
-ALL="demo journal backtest excel_import journal_calendar prop chart_layers tabs_dashboard tradingview navigation focus alerts guide layouts sidebar phone"
+ALL="demo journal backtest excel_import journal_calendar prop chart_layers tabs_dashboard tradingview navigation focus alerts guide layouts sidebar phone push"
 SUITES="${*:-$ALL}"
 
 PORT="${E2E_PORT:-18750}"

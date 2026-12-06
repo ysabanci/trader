@@ -8,6 +8,23 @@ running build is identified by its commit (`/api/health` → `build`).
 
 ## Unreleased
 
+### Features
+
+- Notifications on a device, without Telegram. **Bu cihaza bildirim aç** in
+  the alerts pane turns on Web Push for that browser: alerts, ICT events,
+  demo fills and calendar warnings then arrive as notifications with the
+  page closed — on an iPhone in the home-screen app (iOS 16.4+), on Android
+  and desktop browsers as they are. The server encrypts each message to the
+  browser (RFC 8291) and signs it with its own VAPID key (RFC 8292), made
+  once and kept in the database; it posts only to the known push services
+  (Google, Mozilla, Apple, Microsoft). A device stays on when its session
+  merely runs out, and is dropped when it is signed out of, when the account
+  signs out elsewhere or changes its password, or when its push service says
+  it is gone; an account keeps ten. With notifications on here, the open
+  page no longer shows a second notification of its own. Checked end to end
+  against Google's push service: a test message from the server came back
+  to Chrome and was shown.
+
 ### Fixes
 
 - The chart opens sooner, most of all on a phone's line. A live bar that

@@ -95,6 +95,11 @@ func main() {
 	tg := notify.FromEnv(ctx, st.Outbox())
 	srv.SetTelegram(tg)
 	srv.EnableSessions(tg.For(notify.KindSecurity)) // a nil tg's Sender sends nothing
+	// Notifications to the browsers people turn them on in. Without them
+	// the panel still runs: Telegram and the open page are untouched.
+	if err := srv.EnablePush(); err != nil {
+		log.Printf("push: bildirim anahtarı yüklenemedi, tarayıcı bildirimleri kapalı: %v", err)
+	}
 	// Links in mails point at TRADER_PUBLIC_URL; the fallback only suits a
 	// local run, where the panel is reached on the listen address itself.
 	mc := mail.FromEnv(ctx, "http://"+*addr)
@@ -111,15 +116,10 @@ func main() {
 		hub.Publish(live.Event{Type: "news", Data: map[string]any{"added": added}})
 	}
 	srv.Attach(hub, manager, newsCollector)
-	// Each account's messages go where it reads them (srv.Tell): the
-	// administrator's through the service's chats, anyone else's to the chat
-	// they linked. Without Telegram there is no phone to tell at all.
-	var phone alerts.Notifier
-	var newsPhone calendar.Notifier
-	if tg != nil {
-		phone, newsPhone = srv, srv
-	}
-	alertEngine := alerts.New(st, hub, phone, srv.SweepLevels, srv.AlertBars)
+	// Each account's messages go where it reads them (srv.Tell): Telegram —
+	// the administrator's through the service's chats, anyone else's to the
+	// chat they linked — and the browsers it turned notifications on in.
+	alertEngine := alerts.New(st, hub, srv, srv.SweepLevels, srv.AlertBars)
 	srv.SetAlerts(alertEngine)
 	demoEngine := demo.New(st, hub, srv.DemoValue)
 	srv.SetDemo(demoEngine)
@@ -132,19 +132,20 @@ func main() {
 		hub.Publish(live.Event{Type: "calendar", Data: map[string]any{"updated": time.Now().UTC()}})
 	}
 	srv.SetCalendar(cal)
-	newsWarner := calendar.NewWarner(st, newsPhone, srv.TelegramOwners)
+	newsWarner := calendar.NewWarner(st, srv, srv.NotifyOwners)
 
-	// ICT events go to each account's Telegram as it chose them (the
-	// administrator's default: BTC on 1h and 4h), and BTC's estimated
-	// liquidation zones to the administrator's; with no Telegram there is
-	// nowhere to tell them.
+	// ICT events go to each account as it chose them (the administrator's
+	// default: BTC on 1h and 4h), wherever its messages reach — the watch
+	// follows only the accounts something reaches (ICTSubs). BTC's estimated
+	// liquidation zones go to the administrator's Telegram; with no Telegram
+	// there is nowhere to tell them.
+	ictWatch := ictalert.NewMulti(fd.Candles, srv.ICTSubs, func(owner, text string) {
+		srv.Tell(owner, notify.KindICT, text)
+	})
+	go ictWatch.Run(ctx)
 	if tg != nil {
-		ictWatch := ictalert.NewMulti(fd.Candles, srv.ICTSubs, func(owner, text string) {
-			srv.Tell(owner, notify.KindICT, text)
-		})
 		liqWatch := liqmap.New("BTCUSDT", liqmap.Binance{Client: &http.Client{Timeout: 30 * time.Second}},
 			tg.For(notify.KindLiq).Notify)
-		go ictWatch.Run(ctx)
 		go liqWatch.Run(ctx)
 	}
 
