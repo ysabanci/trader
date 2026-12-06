@@ -55,6 +55,7 @@ const state = {
   volume: null,
   layer: null,
   candles: [],
+  barsOf: "", // "symbol|interval" the candles belong to, once a load has put them in
   ind: null, // the indicators on this chart — see indicators.js
   // Off unless asked for, as on TradingView: the bars took a quarter of the
   // pane on every chart, whether or not anyone was reading them.
@@ -800,19 +801,23 @@ async function loadSymbolNow(symbol, interval) {
   state.replay = null;
   $("#btn-replay").classList.remove("on");
 
+  // The first page is asked for alongside the symbol's timeframes, not after
+  // them: that wait was a round trip on every first open of a symbol, most of
+  // a fifth of a second on a phone. Only a symbol without this timeframe asks
+  // again, for the one it does have.
+  const asked = state.interval;
+  const early = intervalCache.has(symbol) ? null : new AbortController();
+  if (early) ctl.signal.addEventListener("abort", () => early.abort());
+  const earlyPage = early && firstPage(symbol, asked, early.signal);
+  earlyPage?.catch(() => {}); // read below, or dropped
   await refreshIntervals(symbol, ctl.signal);
   if (superseded()) return;
-
-  // The server counts days as whole numbers, so a shorter window is asked for
-  // as an explicit start rather than a fraction it would reject.
-  const q = new URLSearchParams({ symbol, interval: state.interval });
-  const hours = TF_HOURS[state.interval];
-  if (hours) q.set("start", new Date(Date.now() - hours * 3600e3).toISOString());
-  else q.set("days", String(TF_DAYS[state.interval] || 365));
+  const useEarly = earlyPage && state.interval === asked;
+  if (early && !useEarly) early.abort();
 
   let res;
   try {
-    res = await api(`/api/candles?${q}`, { signal: ctl.signal });
+    res = await (useEarly ? earlyPage : firstPage(symbol, state.interval, ctl.signal));
   } catch (err) {
     // An abort is this function's own doing, not a failure to report.
     if (err.name === "AbortError" || superseded()) return;
@@ -822,6 +827,7 @@ async function loadSymbolNow(symbol, interval) {
 
   state.symbol = res.symbol;
   state.candles = (res.candles || []).map(toBar);
+  state.barsOf = `${state.symbol}|${state.interval}`;
   state.history = freshHistory();
 
   if (state.candles.length) {
@@ -1009,6 +1015,17 @@ function pageIfNearEdge() {
 function pageSeconds() {
   const hours = TF_HOURS[state.interval];
   return hours ? hours * 3600 : (TF_DAYS[state.interval] || 365) * 86400;
+}
+
+// firstPage asks for a chart's opening bars: its timeframe's usual span.
+function firstPage(symbol, interval, signal) {
+  // The server counts days as whole numbers, so a shorter window is asked for
+  // as an explicit start rather than a fraction it would reject.
+  const q = new URLSearchParams({ symbol, interval });
+  const hours = TF_HOURS[interval];
+  if (hours) q.set("start", new Date(Date.now() - hours * 3600e3).toISOString());
+  else q.set("days", String(TF_DAYS[interval] || 365));
+  return api(`/api/candles?${q}`, { signal });
 }
 
 // loadOlder fetches the page before the oldest loaded bar — or, given a start,
@@ -1204,6 +1221,12 @@ const catchUp = guard(async () => {
 function onBar(bar) {
   for (const c of state.cells) c.onBar(bar);
   if (bar.symbol !== state.symbol || bar.interval !== state.interval) return;
+  // state.symbol names the chart being loaded before its bars are in: a live
+  // bar then went into an empty chart (or the last instrument's bars), the
+  // pager read that lone bar as the left edge and fetched a page before it,
+  // thrown away when the real page landed — on a phone, most opens raced a
+  // second 15m page (138 KB, most of a second on its line) against the first.
+  if (state.barsOf !== `${bar.symbol}|${bar.interval}`) return;
   if (state.replay !== null) return; // replay owns the view
 
   const t = Math.floor(new Date(bar.time).getTime() / 1000);
@@ -1423,9 +1446,44 @@ const FLAT_TITLE = "Görünen barların çoğu sağlayıcıdan gövdesiz/fitilsi
 let startAt = null;
 export function startOn(symbol, interval) { startAt = { symbol, interval }; }
 
+// openFirst opens the chart's first instrument at start alongside the
+// watchlist, not after it: waiting for the list put a round trip before the
+// candles were even asked for, a fifth of a second on a phone. The address's
+// instrument needs nothing from the list. The last session's is opened on
+// trust, and the list, once in, still has the last word: one no longer on it
+// gives way to the list's first, as it always did. A first start, with
+// neither, waits for the list.
+let trusted = null; // the last session's instrument, opened before the list confirmed it
+export function openFirst() {
+  if (state.symbol) return;
+  if (startAt) {
+    if (startAt.interval) state.interval = startAt.interval;
+    const at = startAt;
+    startAt = null;
+    loadSymbol(at.symbol);
+    return;
+  }
+  const saved = localStorage.getItem("last-symbol");
+  if (!saved) return;
+  const iv = localStorage.getItem("last-interval");
+  if (iv) state.interval = iv;
+  trusted = saved;
+  loadSymbol(saved);
+}
+
 export const loadWatchlist = guard(async () => {
   state.watch = await api("/api/watchlist");
   renderWatchlist();
+  if (trusted) {
+    const was = trusted;
+    trusted = null;
+    // Only while the chart is still on it: something opened since is the
+    // user's own choice.
+    if (state.symbol === was && state.watch.length && !state.watch.some((w) => w.symbol === was)) {
+      await loadSymbol(state.watch[0].symbol);
+    }
+    return;
+  }
   if (!state.symbol && startAt) {
     if (startAt.interval) state.interval = startAt.interval;
     const at = startAt;

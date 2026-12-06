@@ -145,6 +145,48 @@ try {
   check("P15 yan tutulan telefon: alt çubuk var, çizim şeridi ve durum çubuğu yok, grafik tam genişlik",
     land.nav && land.nav.b === 390 && !land.rail && !land.status && land.area && land.area.w === 844, JSON.stringify(land));
   await shot("phone_landscape");
+
+  // Opening on a phone's line (150 ms each way): what the page asks for while
+  // it opens, read off the new document's own resource timings. The first
+  // candle page goes out with the watchlist and the symbol's timeframes, not
+  // after them; nothing is asked twice while the first answer is on its way;
+  // no page of older bars is fetched before anyone scrolled.
+  await send("Emulation.setDeviceMetricsOverride", { width: 390, height: 844, deviceScaleFactor: 2, mobile: true });
+  await send("Network.enable");
+  await send("Network.emulateNetworkConditions", { offline: false, latency: 150, downloadThroughput: -1, uploadThroughput: -1 });
+  const opening = async (path, ready) => {
+    await js(`window.__before = 1; location.assign('${path}')`);
+    await until(`!window.__before && (${ready})`, 20000);
+    await sleep(1000);
+    return js(`performance.getEntriesByType('resource').filter((e) => e.initiatorType === 'fetch' && e.name.includes('/api/') && !e.name.includes('/api/chart/active'))
+      .map((e) => { const u = new URL(e.name); return { path: u.pathname + u.search, s: e.startTime, e: e.responseEnd }; })`);
+  };
+  const first = (reqs, path) => reqs.find((r) => r.path.startsWith(path));
+  const firstPage = (reqs) => reqs.find((r) => r.path.startsWith("/api/candles") && !r.path.includes("end="));
+  const older = (reqs) => reqs.filter((r) => r.path.startsWith("/api/candles") && r.path.includes("end=")).length;
+  const twice = (reqs) => reqs.filter((a, i) => reqs.some((b, j) => j > i && b.path === a.path && b.s < a.e)).map((r) => r.path);
+  const barsOf = (sym) => `(window.terminal?.chartState?.()?.candles?.length || 0) >= 100 && window.terminal.chartState().symbol === ${JSON.stringify(sym)}`;
+
+  const routed = await opening("/grafik/BTCUSDT/15m", barsOf("binance:BTCUSDT"));
+  const rPage = firstPage(routed), rList = first(routed, "/api/watchlist"), rIvs = first(routed, "/api/resolve");
+  check("P16 adresli açılış: ilk mum sayfası listeyi ve zaman dilimlerini beklemiyor, eski sayfa yok, ikinci istek yok",
+    rPage && rList && rIvs && rPage.s < rList.e && rPage.s < rIvs.e && older(routed) === 0 && twice(routed).length === 0,
+    JSON.stringify({ page: rPage && Math.round(rPage.s), list: rList && Math.round(rList.e), resolve: rIvs && Math.round(rIvs.e), older: older(routed), twice: twice(routed) }));
+
+  const watched = await js(`fetch('/api/watchlist').then((r) => r.json()).then((l) => l.map((w) => w.symbol))`);
+  await js(`localStorage.setItem('last-symbol', ${JSON.stringify(watched.at(-1))}); localStorage.setItem('last-interval', '15m')`);
+  const fromPano = await opening("/pano", barsOf(watched.at(-1)));
+  const pPage = firstPage(fromPano), pList = first(fromPano, "/api/watchlist");
+  check("P17 Pano'dan açılış: son sembol listeyi beklemeden açılıyor, hiçbir istek ikinci kez gitmiyor",
+    pPage && pList && pPage.path.includes(encodeURIComponent(watched.at(-1))) && pPage.s < pList.e && twice(fromPano).length === 0 && older(fromPano) === 0,
+    JSON.stringify({ page: pPage?.path, twice: twice(fromPano), older: older(fromPano) }));
+
+  const offList = ["binance:DOGEUSDT", "binance:LTCUSDT", "binance:ADAUSDT", "binance:LINKUSDT", "binance:DOTUSDT"].find((s) => !watched.includes(s));
+  await js(`localStorage.setItem('last-symbol', ${JSON.stringify(offList)}); localStorage.setItem('view', 'chart')`);
+  await opening("/", barsOf(watched[0]));
+  const ended = await js(`window.terminal.chartState().symbol`);
+  check("P18 listeden çıkmış son sembol listenin ilkine yol veriyor", ended === watched[0], JSON.stringify({ offList, ended, first: watched[0] }));
+  await send("Network.emulateNetworkConditions", { offline: false, latency: 0, downloadThroughput: -1, uploadThroughput: -1 });
 } catch (err) {
   check("betik", false, err.message);
 }
