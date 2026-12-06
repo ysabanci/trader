@@ -8,28 +8,15 @@ running build is identified by its commit (`/api/health` → `build`).
 
 ## Unreleased
 
-- Switching pairs is quick again. A pair not opened for a while has a gap
-  to fetch first, and the fetch was cancelled whenever the reader moved on
-  or clicked again, so it started over each time and never finished (seen:
-  ten seconds and nine starts for BTCUSDT 5m). Now a fetch is finished and
-  kept even if nobody waits for it, a click on what is already loading
-  waits for that load, and Binance's long gaps come four pages at once
-  (sixteen days of 5-minute bars: 1.8 s to 0.6 s).
-- Lighter on a phone. The live stream sends a page only the prices it can
-  show (the account's watchlist, demo orders and positions, open journal
-  trades, the session's charts) and only its charts' candles; before, every
-  page got every symbol anyone streamed. On a phone or tablet the stream
-  closes once the page has been in the background for 30 seconds and
-  reopens on return, catching up as after a sleep; a desktop keeps it for
-  the alert's notification. The watchlist is painted once a frame, its
-  flash without forcing a layout per quote.
-- Coming back after minutes away no longer leaves the chart without live
-  candles: the page tells the server its charts again on every resync.
-- Added to a home screen, the app has its own icon and opens without the
-  browser's bars (a web app manifest). A phone held sideways gets one chart,
-  as its shell already treated it as a phone; the sign-in page and the
-  Journal's panels follow the browser's bar as it comes and goes; asked for
-  less transparency, the frosted bars are solid.
+## v1.16.0 — Alerts for everyone (2026-12-06)
+
+- Every account can link its own Telegram: Alerts → Telegram'ı bağla opens
+  the bot with a one-time code, good for ten minutes, and pressing Start
+  there sends that account's alerts, demo fills and calendar warnings to
+  that chat. Before, only the administrator's alerts reached Telegram;
+  anyone else's stayed on the page. Ayır in the pane, or /stop in the chat,
+  unlinks it. The administrator's messages still follow the service's chats
+  and the private/group table.
 - ICT alerts are each account's own: in the alerts pane, ICT alarmları picks
   up to ten symbols from the watchlist, the timeframes (15m, 1h, 4h), the
   events (MSS, CISD, SMT, CRT) and optionally the killzones they may come
@@ -53,37 +40,25 @@ running build is identified by its commit (`/api/health` → `build`).
   for a candle close instead, from one minute to daily: it fires when a
   candle of that timeframe closes beyond the level after the one before
   closed short of it (inside a zone, for a zone), and touches do not count.
-- Every account can link its own Telegram: Alerts → Telegram'ı bağla opens
-  the bot with a one-time code, good for ten minutes, and pressing Start
-  there sends that account's alerts, demo fills and calendar warnings to
-  that chat. Before, only the administrator's alerts reached Telegram;
-  anyone else's stayed on the page. Ayır in the pane, or /stop in the chat,
-  unlinks it. The administrator's messages still follow the service's chats
-  and the private/group table.
 - US500 and NAS100 trade around the clock and in real time: they are
   Hyperliquid's S&P 500 and Nasdaq 100 perpetuals, at the cash index's
   level, read on the broker's 17:00 New York day like gold and forex. A
   watchlist's cash S&P 500 and Nasdaq 100 rows move to them where they
   stood; the cash indices stay searchable as SPX and NDX, and alerts and
   drawings set on them stay there.
-- A polled instrument's day (open, previous close, change) turns with the
-  day itself instead of up to an hour later.
-- Forex charts from Yahoo have no gaps between candles: Yahoo samples them
-  (EURUSD, GBPUSD, AUDUSD and NZDUSD once a minute), so each bar opened
-  apart from the one before and the one-minute chart was a row of flat
-  dashes. Each bar now opens where the one before closed, as the market
-  that traded between the samples did; the weekend's gap stays. The chart's
-  flat-bar flag, for any source still sending flat bars, says so and moves
-  the chart to fifteen minutes.
-- A page left open overnight catches up when the machine wakes or the tab
-  is looked at again: the live stream is reopened, and the demo positions,
-  alerts, prop guard, home, sheet and news reread what changed meanwhile;
-  the chart fills the bars it missed. A demo position the server had
-  already closed (its stop filled at dawn) showed at noon and refused five
-  closes; now a close that finds it gone rereads the list.
-- The database no longer answers "database is locked" when two writes meet
-  (seen twice on the chart cache, and on a demo reset): transactions take
-  the write lock when they begin and wait their turn for it.
+- Lighter on a phone. The live stream sends a page only the prices it can
+  show (the account's watchlist, demo orders and positions, open journal
+  trades, the session's charts) and only its charts' candles; before, every
+  page got every symbol anyone streamed. On a phone or tablet the stream
+  closes once the page has been in the background for 30 seconds and
+  reopens on return, catching up as after a sleep; a desktop keeps it for
+  the alert's notification. The watchlist is painted once a frame, its
+  flash without forcing a layout per quote.
+- Added to a home screen, the app has its own icon and opens without the
+  browser's bars (a web app manifest). A phone held sideways gets one chart,
+  as its shell already treated it as a phone; the sign-in page and the
+  Journal's panels follow the browser's bar as it comes and goes; asked for
+  less transparency, the frosted bars are solid.
 - Ready for more accounts: each account's requests are paced (market data
   2 a second, writes 1, any request 5, each after a burst well above real
   use; a news refresh or a test alert 1 in 30 seconds), and a watchlist holds
@@ -91,16 +66,46 @@ running build is identified by its commit (`/api/health` → `build`).
   says how many seconds to wait. Every account shares the server's address
   with the price sources and its Telegram bot, so one account asking too fast
   would have them throttled for all; the admin is not limited.
-- Gold, silver, oil and the other futures move live again: Binance serves
-  their tickers and candles only at a new address, and the old one had gone
-  quiet, so their prices, alerts and demo stops stood still.
-- A watchlist's gold row, PAXG since v1.15.0, is XAUUSD again where it
-  stood; alerts and drawings set on PAXG stay on it.
-- The server says on Telegram when its database passes 500 MB or its disk
-  80 % (a new kind, Sunucu, to the owner's own chat); nothing is deleted.
 - Profil has an About panel: the version, where prices come from, the chart
   library's notice and link, and that nothing shown is investment advice;
   the sign-in and sign-up pages say the same in a line.
+- The server says on Telegram when its database passes 500 MB or its disk
+  80 % (a new kind, Sunucu, to the owner's own chat); nothing is deleted.
+
+### Fixes
+
+- Gold, silver, oil and the other futures move live again: Binance serves
+  their tickers and candles only at a new address, and the old one had gone
+  quiet, so their prices, alerts and demo stops stood still.
+- Switching pairs is quick again. A pair not opened for a while has a gap
+  to fetch first, and the fetch was cancelled whenever the reader moved on
+  or clicked again, so it started over each time and never finished (seen:
+  ten seconds and nine starts for BTCUSDT 5m). Now a fetch is finished and
+  kept even if nobody waits for it, a click on what is already loading
+  waits for that load, and Binance's long gaps come four pages at once
+  (sixteen days of 5-minute bars: 1.8 s to 0.6 s).
+- Coming back after minutes away no longer leaves the chart without live
+  candles: the page tells the server its charts again on every resync.
+- A page left open overnight catches up when the machine wakes or the tab
+  is looked at again: the live stream is reopened, and the demo positions,
+  alerts, prop guard, home, sheet and news reread what changed meanwhile;
+  the chart fills the bars it missed. A demo position the server had
+  already closed (its stop filled at dawn) showed at noon and refused five
+  closes; now a close that finds it gone rereads the list.
+- Forex charts from Yahoo have no gaps between candles: Yahoo samples them
+  (EURUSD, GBPUSD, AUDUSD and NZDUSD once a minute), so each bar opened
+  apart from the one before and the one-minute chart was a row of flat
+  dashes. Each bar now opens where the one before closed, as the market
+  that traded between the samples did; the weekend's gap stays. The chart's
+  flat-bar flag, for any source still sending flat bars, says so and moves
+  the chart to fifteen minutes.
+- A polled instrument's day (open, previous close, change) turns with the
+  day itself instead of up to an hour later.
+- A watchlist's gold row, PAXG since v1.15.0, is XAUUSD again where it
+  stood; alerts and drawings set on PAXG stay on it.
+- The database no longer answers "database is locked" when two writes meet
+  (seen twice on the chart cache, and on a demo reset): transactions take
+  the write lock when they begin and wait their turn for it.
 - News: EIA's energy feed is read again (a stray Windows quote mark had
   dropped it); FXStreet, which refuses automated readers, is switched off,
   and a feed that answers 401 or 403 is left alone for six hours.
