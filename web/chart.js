@@ -758,18 +758,27 @@ function resetChart() {
 // finish into nothing.
 let loadSeq = 0;
 let inFlight = null;
+// loading is the load under way and what it loads. Asked for the same again —
+// a second click on a pair that is slow to come — it is waited on, not started
+// over: starting over cancelled the request it was waiting for.
+let loading = null;
 
 // loadSymbol shows that bars are on their way when they take a moment — a
 // cold week of minute bars takes seconds — so the old bars under the new
 // timeframe's name are not taken for the new ones. The newest load owns the
 // sign: one superseded leaves it to its successor.
 export const loadSymbol = guard(async (symbol, interval) => {
+  const key = `${symbol}|${interval || state.interval}`;
+  if (loading?.key === key) return loading.done;
   const mine = loadSeq + 1;
   const sign = $("#chart-loading");
   const shown = setTimeout(() => { if (sign && loadSeq === mine) sign.hidden = false; }, 300);
+  const done = loadSymbolNow(symbol, interval);
+  loading = { key, done };
   try {
-    await loadSymbolNow(symbol, interval);
+    await done;
   } finally {
+    if (loading?.done === done) loading = null;
     clearTimeout(shown);
     if (sign && loadSeq === mine) sign.hidden = true;
   }

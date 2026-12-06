@@ -8,6 +8,13 @@ running build is identified by its commit (`/api/health` → `build`).
 
 ## Unreleased
 
+- Switching pairs is quick again. A pair not opened for a while has a gap
+  to fetch first, and the fetch was cancelled whenever the reader moved on
+  or clicked again, so it started over each time and never finished (seen:
+  ten seconds and nine starts for BTCUSDT 5m). Now a fetch is finished and
+  kept even if nobody waits for it, a click on what is already loading
+  waits for that load, and Binance's long gaps come four pages at once
+  (sixteen days of 5-minute bars: 1.8 s to 0.6 s).
 - Lighter on a phone. The live stream sends a page only the prices it can
   show (the account's watchlist, demo orders and positions, open journal
   trades, the session's charts) and only its charts' candles; before, every
