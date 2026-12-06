@@ -2589,31 +2589,80 @@ function bindDrawingMenu(stage) {
   stage.addEventListener("pointermove", (ev) => { lastPointer = { x: ev.clientX, y: ev.clientY }; }, true);
   stage.addEventListener("pointerleave", () => { lastPointer = null; });
   stage.addEventListener("contextmenu", (ev) => {
-    if (state.layer.tool) return;
-    const r = stage.getBoundingClientRect();
-    const x = ev.clientX - r.left, y = ev.clientY - r.top;
-    if (y > state.layer.h) return; // an oscillator pane: the browser keeps its menu
-    const item = state.layer.hitItem(x, y);
-    if (!item) {
-      // On the plot, off any object, the one thing worth offering is an alert
-      // at that price. Over the axes the browser keeps its own menu.
-      const axis = state.chart.priceScale("right").width();
-      const timeAxis = state.chart.timeScale().height();
-      if (x > r.width - axis || y > r.height - timeAxis) return;
-      const at = state.main.coordinateToPrice(y);
-      if (at === null || !(at > 0)) return;
+    // The platform's own long press (Android's): it opens the menu, not ours.
+    if (press.timer) { clearTimeout(press.timer); press.timer = 0; }
+    // Ours opened it already; the browser's menu must not follow.
+    if (press.opened && Date.now() - press.opened < 1000) {
       ev.preventDefault();
       ev.stopPropagation();
-      openPriceMenu(at, ev.clientX, ev.clientY);
       return;
     }
-    ev.preventDefault();
-    ev.stopPropagation();
-    state.layer.selected = item.id;
-    state.layer.redraw();
-    renderDrawList();
-    openDrawingMenu(item, ev.clientX, ev.clientY);
+    if (menuAt(stage, ev.clientX, ev.clientY)) {
+      ev.preventDefault();
+      ev.stopPropagation();
+    }
   }, true);
+  bindLongPress(stage);
+}
+
+// menuAt opens the chart's menu for a point on the page — a drawing's, or
+// the price's on the empty plot — and reports whether there was one. Where
+// there is none the browser keeps its own.
+function menuAt(stage, cx, cy) {
+  if (state.layer.tool) return false;
+  const r = stage.getBoundingClientRect();
+  const x = cx - r.left, y = cy - r.top;
+  if (y > state.layer.h) return false; // an oscillator pane
+  const item = state.layer.hitItem(x, y);
+  if (!item) {
+    // On the plot, off any object, the one thing worth offering is an alert
+    // at that price. Over the axes the browser keeps its own menu.
+    const axis = state.chart.priceScale("right").width();
+    const timeAxis = state.chart.timeScale().height();
+    if (x > r.width - axis || y > r.height - timeAxis) return false;
+    const at = state.main.coordinateToPrice(y);
+    if (at === null || !(at > 0)) return false;
+    openPriceMenu(at, cx, cy);
+    return true;
+  }
+  state.layer.selected = item.id;
+  state.layer.redraw();
+  renderDrawList();
+  openDrawingMenu(item, cx, cy);
+  return true;
+}
+
+// A still finger held on the chart opens the same menu as a right click.
+// iPhone's Safari never sends contextmenu for a long press, so there a price
+// could not be picked for an alert at all; Android sends one, which then
+// wins (above). A finger that moves is panning, two are zooming.
+const LONG_PRESS = 500; // ms, as long as the platforms' own
+const PRESS_SLOP = 10;  // px a finger may wander and still be still
+const press = { timer: 0, x: 0, y: 0, opened: 0 };
+function bindLongPress(stage) {
+  const cancel = () => { clearTimeout(press.timer); press.timer = 0; };
+  stage.addEventListener("touchstart", (ev) => {
+    cancel();
+    press.opened = 0;
+    if (ev.touches.length !== 1) return;
+    press.x = ev.touches[0].clientX;
+    press.y = ev.touches[0].clientY;
+    press.timer = setTimeout(() => {
+      press.timer = 0;
+      if (menuAt(stage, press.x, press.y)) press.opened = Date.now();
+    }, LONG_PRESS);
+  }, { capture: true, passive: true });
+  stage.addEventListener("touchmove", (ev) => {
+    const t = ev.touches[0];
+    if (ev.touches.length !== 1 || Math.hypot(t.clientX - press.x, t.clientY - press.y) > PRESS_SLOP) cancel();
+  }, { capture: true, passive: true });
+  // Lifting the finger that opened the menu is not a tap on what lies under
+  // it now: the menu's first row.
+  stage.addEventListener("touchend", (ev) => {
+    cancel();
+    if (press.opened && ev.cancelable) ev.preventDefault();
+  }, { capture: true, passive: false });
+  stage.addEventListener("touchcancel", cancel, { capture: true, passive: true });
 }
 
 function openDrawingMenu(item, x, y) {

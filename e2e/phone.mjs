@@ -187,6 +187,55 @@ try {
   const ended = await js(`window.terminal.chartState().symbol`);
   check("P18 listeden çıkmış son sembol listenin ilkine yol veriyor", ended === watched[0], JSON.stringify({ offList, ended, first: watched[0] }));
   await send("Network.emulateNetworkConditions", { offline: false, latency: 0, downloadThroughput: -1, uploadThroughput: -1 });
+
+  // A still finger held on the chart opens its menu. iPhone's Safari never
+  // sends contextmenu: here the page's own copy is swallowed before the chart
+  // sees it, so only the long press itself can open the menu.
+  const menus = () => js(`[...document.querySelectorAll('.draw-ctx')].map((m) => m.querySelector('button')?.textContent || '')`);
+  const shut = () => js(`document.querySelectorAll('.draw-ctx').forEach((m) => m.remove())`);
+  const plot = await box("#chart-stage");
+  const [px, py] = [plot.l + plot.w * 0.4, plot.t + plot.h * 0.4];
+  const hold = async (ms, moveTo) => {
+    await touch("touchStart", [[px, py]]);
+    if (moveTo) for (let i = 1; i <= 10; i++) { await touch("touchMove", [[px + (moveTo[0] - px) * i / 10, py + (moveTo[1] - py) * i / 10]]); await sleep(ms / 10); }
+    else await sleep(ms);
+    await touch("touchEnd", []);
+    await sleep(300);
+  };
+  await shut();
+  await js(`window.__noCtx = (e) => e.stopImmediatePropagation(); addEventListener('contextmenu', window.__noCtx, true)`);
+  await hold(700);
+  const iphone = { menus: await menus(), alert: !!(await box("#alert-pop")) };
+  check("P19 iPhone: parmağı basılı tutunca fiyat menüsü açılıyor, kaldırınca menü yerinde",
+    iphone.menus.length === 1 && iphone.menus[0].startsWith("Alarm kur ·") && !iphone.alert, JSON.stringify(iphone));
+  await shut();
+  await hold(150);
+  const short = await menus();
+  await hold(700, [px + 80, py + 40]);
+  const moved = await menus();
+  check("P20 kısa dokunuş ve kaydırma menü açmıyor", short.length === 0 && moved.length === 0, JSON.stringify({ short, moved }));
+  await shut();
+  await js(`removeEventListener('contextmenu', window.__noCtx, true)`);
+  // Android sends its own contextmenu for a long press, before or after ours
+  // would fire. Either way one menu opens, once: the first one stays (it is
+  // marked), and a late contextmenu is cancelled.
+  const platform = (mark) => js(`(() => { ${mark ? "document.querySelector('.draw-ctx')?.setAttribute('data-first', '1');" : ""}
+    const ev = new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: ${px}, clientY: ${py} });
+    document.elementFromPoint(${px}, ${py}).dispatchEvent(ev); return ev.defaultPrevented; })()`);
+  const marked = () => js(`[...document.querySelectorAll('.draw-ctx')].map((m) => m.dataset.first === '1')`);
+  await touch("touchStart", [[px, py]]); await sleep(400);
+  const early = await platform(false);
+  await js(`document.querySelector('.draw-ctx')?.setAttribute('data-first', '1')`);
+  await sleep(400); await touch("touchEnd", []); await sleep(300);
+  const kept = await marked();
+  await shut();
+  await touch("touchStart", [[px, py]]); await sleep(600);
+  const late = await platform(true);
+  await sleep(200); await touch("touchEnd", []); await sleep(300);
+  const stayed = await marked();
+  await shut();
+  check("P21 Android'in kendi uzun basması önce de sonra da gelse menü bir kez açılıyor",
+    early && kept.length === 1 && kept[0] && late && stayed.length === 1 && stayed[0], JSON.stringify({ early, kept, late, stayed }));
 } catch (err) {
   check("betik", false, err.message);
 }
