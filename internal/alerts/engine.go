@@ -51,9 +51,10 @@ type Engine struct {
 	lastFire map[int64]time.Time
 	seen     map[int64]map[string]bool // sweep alert -> levels already reported
 
-	wickDone  map[string]time.Time // symbol -> last one-minute candle looked at
-	closeDone map[string]time.Time // symbol|timeframe -> last closed candle looked at
-	closeNext map[string]time.Time // symbol|timeframe -> when to look again
+	lvl       map[string]map[levels.Kind]levels.Level // symbol -> the detector's last reading, for level alerts
+	wickDone  map[string]time.Time                    // symbol -> last one-minute candle looked at
+	closeDone map[string]time.Time                    // symbol|timeframe -> last closed candle looked at
+	closeNext map[string]time.Time                    // symbol|timeframe -> when to look again
 
 	reload chan struct{}
 }
@@ -67,6 +68,7 @@ func New(st *store.Store, hub *live.Hub, tg Notifier, sweeps SweepSource, bars B
 		armed: map[string][]*store.Alert{}, last: map[string]float64{},
 		lastFire: map[int64]time.Time{}, seen: map[int64]map[string]bool{},
 		wickDone: map[string]time.Time{}, closeDone: map[string]time.Time{}, closeNext: map[string]time.Time{},
+		lvl:    map[string]map[levels.Kind]levels.Level{},
 		reload: make(chan struct{}, 1),
 	}
 }
@@ -145,8 +147,9 @@ func (e *Engine) OnPrice(symbol string, price float64) {
 	}
 	now := e.now()
 	type hit struct {
-		a   *store.Alert
-		dir string
+		a     *store.Alert
+		dir   string
+		price float64
 	}
 	var hits []hit
 	for _, a := range e.armed[symbol] {
@@ -158,6 +161,7 @@ func (e *Engine) OnPrice(symbol string, price float64) {
 		}
 		var ok bool
 		var dir string
+		at := price
 		switch a.Kind {
 		case store.AlertPrice:
 			ok, dir = crossed(a.Cond, prev, price, a.Price)
@@ -166,6 +170,11 @@ func (e *Engine) OnPrice(symbol string, price float64) {
 		case store.AlertZone:
 			ok = entered(prev, price, a.Points[0].Price, a.Points[1].Price)
 			dir = store.CondEnter
+		case store.AlertLevel:
+			if l, live := e.levelLocked(a, now); live {
+				ok, dir = crossed(store.CondCross, prev, price, l.Price)
+				at = l.Price
+			}
 		}
 		if !ok {
 			continue
@@ -177,11 +186,11 @@ func (e *Engine) OnPrice(symbol string, price float64) {
 		if a.Mode == store.ModeOnce {
 			e.disarmLocked(a.ID, symbol)
 		}
-		hits = append(hits, hit{a, dir})
+		hits = append(hits, hit{a, dir, at})
 	}
 	e.mu.Unlock()
 	for _, h := range hits {
-		e.fire(h.a, price, h.dir, now, "", "")
+		e.fire(h.a, h.price, h.dir, now, "", "")
 	}
 }
 
@@ -248,28 +257,50 @@ func (e *Engine) CheckSweeps(ctx context.Context) {
 		return
 	}
 	e.mu.Lock()
-	var watch []*store.Alert
-	for _, list := range e.armed {
+	var watch, levelAlerts []*store.Alert
+	need := map[string]bool{}
+	for sym, list := range e.armed {
 		for _, a := range list {
-			if a.Kind == store.AlertSweep {
+			switch a.Kind {
+			case store.AlertSweep:
 				watch = append(watch, a)
+				need[sym] = true
+			case store.AlertLevel:
+				levelAlerts = append(levelAlerts, a)
+				need[sym] = true
 			}
 		}
 	}
 	e.mu.Unlock()
 
+	// One reading per symbol serves both kinds.
 	bySymbol := map[string][]levels.Level{}
+	for sym := range need {
+		if ctx.Err() != nil {
+			return
+		}
+		c, cancel := context.WithTimeout(ctx, 30*time.Second)
+		got, err := e.sweeps(c, sym)
+		cancel()
+		if err != nil {
+			log.Printf("alerts: %s seviyeleri okunamadı: %v", sym, err)
+			continue
+		}
+		bySymbol[sym] = got
+		m := make(map[levels.Kind]levels.Level, len(got))
+		for _, l := range got {
+			m[l.Kind] = l
+		}
+		e.mu.Lock()
+		e.lvl[sym] = m
+		e.mu.Unlock()
+	}
+	e.checkLevelSweeps(levelAlerts, e.now())
+
 	for _, a := range watch {
 		lv, ok := bySymbol[a.Symbol]
 		if !ok {
-			c, cancel := context.WithTimeout(ctx, 30*time.Second)
-			got, err := e.sweeps(c, a.Symbol)
-			cancel()
-			if err != nil {
-				log.Printf("alerts: %s seviyeleri okunamadı: %v", a.Symbol, err)
-				continue
-			}
-			bySymbol[a.Symbol], lv = got, got
+			continue
 		}
 		e.mu.Lock()
 		seen, primed := e.seen[a.ID]
@@ -279,7 +310,7 @@ func (e *Engine) CheckSweeps(ctx context.Context) {
 		}
 		var fresh []levels.Level
 		for _, l := range lv {
-			if l.Swept == nil {
+			if l.Swept == nil || !sweepAlertKinds[l.Kind] {
 				continue
 			}
 			key := sweepKey(l)
@@ -337,6 +368,8 @@ func (e *Engine) message(a *store.Alert, price float64, dir, detail, extra strin
 		}
 	case a.Kind == store.AlertLine:
 		line = fmt.Sprintf("🔔 %s %s %s · %s", sym, nameOf(a, "Çizgi"), dirWord(dir), notify.Price(price))
+	case a.Kind == store.AlertLevel:
+		line = fmt.Sprintf("🔔 %s %s %s %s", sym, levelName(levels.Kind(a.Level)), notify.Price(price), dirWord(dir))
 	default:
 		line = fmt.Sprintf("🔔 %s %s %s", sym, notify.Price(a.Price), dirWord(dir))
 	}
@@ -351,12 +384,15 @@ func (e *Engine) message(a *store.Alert, price float64, dir, detail, extra strin
 
 // levelNames are the swept levels' names, as the chart writes them.
 var levelNames = map[levels.Kind]string{
-	levels.PrevDayHigh:  "PDH",
-	levels.PrevDayLow:   "PDL",
-	levels.PrevWeekHigh: "PWH",
-	levels.PrevWeekLow:  "PWL",
-	levels.AsiaHigh:     "Asya yükseği",
-	levels.AsiaLow:      "Asya düşüğü",
+	levels.PrevDayHigh:   "PDH",
+	levels.PrevDayLow:    "PDL",
+	levels.PrevWeekHigh:  "PWH",
+	levels.PrevWeekLow:   "PWL",
+	levels.AsiaHigh:      "Asya yükseği",
+	levels.AsiaLow:       "Asya düşüğü",
+	levels.LondonHigh:    "Londra yükseği",
+	levels.LondonLow:     "Londra düşüğü",
+	levels.CurrentDayOpn: "Gece yarısı açılışı",
 }
 
 // sweepDetail says which level was swept, at what price.
@@ -366,6 +402,13 @@ func sweepDetail(l levels.Level) string {
 		name = l.Label
 	}
 	return fmt.Sprintf("%s %s süpürüldü", name, notify.Price(l.Price))
+}
+
+func levelName(k levels.Kind) string {
+	if n := levelNames[k]; n != "" {
+		return n
+	}
+	return k.Label()
 }
 
 func nameOf(a *store.Alert, fallback string) string {

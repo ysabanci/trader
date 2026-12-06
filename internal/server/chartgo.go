@@ -11,7 +11,8 @@ import (
 // The detector's levels — the previous day's and week's highs and lows and
 // the Asian range — once also written into ChartGo as lines. The key levels
 // draw those live on every chart now, and ChartGo draws the ICT reading
-// (ict.go); the detector remains what sweep alerts watch.
+// (ict.go); the detector remains what sweep and level alerts watch, the
+// London range included for the latter.
 
 // goInterval is what the levels are measured on. It has to be intraday for a
 // session range to exist at all, and fine enough that a sweep is a wick rather
@@ -33,5 +34,5 @@ func (s *Server) detect(ctx context.Context, symbol string) ([]levels.Level, err
 	if err != nil {
 		return nil, err
 	}
-	return levels.Find(cs, levels.Options{Now: now})
+	return levels.Find(cs, levels.Options{Now: now, London: true})
 }

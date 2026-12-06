@@ -574,7 +574,7 @@ input::placeholder, textarea::placeholder { color: var(--text-muted); }
 /* The alerts and the calendar, drawn for a popover, fill the pane instead. */
 .sp-alerts .alert-body, .sp-cal .cal-body { flex: 1; max-height: none; min-height: 0; }
 .sp-alerts .pop-head, .sp-cal .pop-head { flex: none; }
-.sp-alerts .alert-sweep, .sp-alerts .alert-foot, .sp-cal .cal-foot { flex: none; }
+.sp-alerts .alert-sweep, .sp-alerts .alert-levels, .sp-alerts .alert-foot, .sp-cal .cal-foot { flex: none; }
 /* The side pane is narrow: the forecast and previous figures go under the
    title so it keeps the row's width, and the countdown takes only its own. */
 .sp-cal .cal-row { grid-template-columns: 44px 8px 32px minmax(0, 1fr) auto; row-gap: 0; }
@@ -1143,6 +1143,11 @@ input::placeholder, textarea::placeholder { color: var(--text-muted); }
 .alert-tg > :nth-child(3n+2), .alert-tg > :nth-child(3n) { justify-self: center; }
 .alert-tg-title { color: var(--text); }
 .alert-tg-link { display: flex; align-items: center; gap: 8px; min-width: 0; font-size: 12px; }
+.alert-levels {
+  display: grid; gap: 6px; padding: 8px 10px; border-top: 1px solid var(--border);
+  font-size: 12px; color: var(--text-2);
+}
+.alert-levels-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 
 /* drawing context menu — the rail menu's look, opened at the pointer */
 .draw-ctx { min-width: 196px; }

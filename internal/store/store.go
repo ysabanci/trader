@@ -155,6 +155,8 @@ func migrate(db *sql.DB) error {
 		// The timeframe whose candle has to close beyond an alert's level;
 		// empty: the alert fires when the price touches it.
 		{"alerts", "close_tf", "TEXT NOT NULL DEFAULT ''"},
+		// The level a level alert follows (store.LevelKeys).
+		{"alerts", "level_key", "TEXT NOT NULL DEFAULT ''"},
 	} {
 		has, err := hasColumn(db, m.table, m.column)
 		if err != nil {
