@@ -11,6 +11,7 @@ import (
 	"trader/internal/alerts"
 	"trader/internal/levels"
 	"trader/internal/live"
+	"trader/internal/market"
 	"trader/internal/notify"
 	"trader/internal/store"
 )
@@ -22,6 +23,16 @@ func (s *Server) SetAlerts(e *alerts.Engine) { s.alerts = e }
 // SweepLevels is the detector's reading of a symbol right now, for sweep alerts.
 func (s *Server) SweepLevels(ctx context.Context, symbol string) ([]levels.Level, error) {
 	return s.detect(ctx, symbol)
+}
+
+// AlertBars reads a symbol's candles for the alert engine: the ones its chart
+// shows, through the same cache.
+func (s *Server) AlertBars(ctx context.Context, symbol string, iv market.Interval, from, to time.Time) ([]market.Candle, error) {
+	canon, err := s.feed.Canonical(symbol)
+	if err != nil {
+		return nil, err
+	}
+	return s.feed.Candles(ctx, canon, iv, from, to)
 }
 
 func (s *Server) routeAlerts(mux *http.ServeMux) {
@@ -61,6 +72,7 @@ func (s *Server) alertCreate(w http.ResponseWriter, r *http.Request) {
 		DrawingID string     `json:"drawingId"`
 		Space     string     `json:"space"`
 		Mode      string     `json:"mode"`
+		Close     string     `json:"close"`
 		Expires   *time.Time `json:"expires"`
 		Note      string     `json:"note"`
 	}
@@ -70,7 +82,7 @@ func (s *Server) alertCreate(w http.ResponseWriter, r *http.Request) {
 	}
 	a := store.Alert{
 		Owner: owner(r), Symbol: req.Symbol, Kind: req.Kind, Price: req.Price, Cond: req.Cond,
-		Mode: req.Mode, Expires: req.Expires, Note: req.Note,
+		Mode: req.Mode, Close: req.Close, Expires: req.Expires, Note: req.Note,
 	}
 	// An alert on a drawing takes its geometry from the stored drawing, not
 	// from the request: the two can then never disagree, and the drawing's

@@ -8,6 +8,14 @@ running build is identified by its commit (`/api/health` → `build`).
 
 ## Unreleased
 
+- Alerts read candles as well as live prices. A touch alert also looks at
+  every one-minute candle that closes: a spike to the level between two
+  samples (fifteen seconds apart on a polled market, a second on a stream)
+  went unnoticed and now fires, at most about a minute late, naming the
+  candle's time. A new Tetik choice in the alert dialog makes an alert wait
+  for a candle close instead, from one minute to daily: it fires when a
+  candle of that timeframe closes beyond the level after the one before
+  closed short of it (inside a zone, for a zone), and touches do not count.
 - Every account can link its own Telegram: Alerts → Telegram'ı bağla opens
   the bot with a one-time code, good for ten minutes, and pressing Start
   there sends that account's alerts, demo fills and calendar warnings to

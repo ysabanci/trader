@@ -119,7 +119,7 @@ func main() {
 	if tg != nil {
 		phone, newsPhone = srv, srv
 	}
-	alertEngine := alerts.New(st, hub, phone, srv.SweepLevels)
+	alertEngine := alerts.New(st, hub, phone, srv.SweepLevels, srv.AlertBars)
 	srv.SetAlerts(alertEngine)
 	demoEngine := demo.New(st, hub, srv.DemoValue)
 	srv.SetDemo(demoEngine)

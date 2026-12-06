@@ -363,6 +363,7 @@ export const SECTIONS = [
         items: [
           { t: "Konu", d: "Alarmın neye kurulduğu: bir fiyat ya da bir çizim." },
           { t: "Koşul", d: "**Yukarı keser**, **Aşağı keser** ya da **İkisi de**. Eğimli çizgilerde kesişim, çizginin o anki fiyatına göre hesaplanır. Bölgelerde koşul fiyatın **bölgeye girmesidir**." },
+          { t: "Tetik", d: "**Dokununca**: fiyat seviyeye gelince. Sunucu canlı fiyatın yanında kapanan her 1 dakikalık mumun yükseğine ve düşüğüne de bakar; iki fiyat örneği arasında seviyeye değip dönen bir fitil de alarmı çalar, mesajda o mumun saati yazar (en fazla bir dakika kadar geç gelir). **… mum kapanışı** (1 dk'dan günlüğe): o periyodun mumu seviyenin ötesinde kapanınca, bir önceki mum berisinde kapandıysa çalar; dokunmalar sayılmaz. Bölgede mum bölgenin içinde kapanınca çalar." },
           { t: "Tekrar", d: "**Bir kez**: tetiklenince kapanır. **Her seferinde**: her kesişimde yeniden haber verir, en fazla dakikada bir." },
           { t: "Süre", d: "**Süresiz**, **1 gün**, **1 hafta** ya da **1 ay**; süre dolunca alarm kapanır." },
           { t: "Not", d: "Bildirimin ikinci satırında görünecek hatırlatma; örneğin “Londra'da short ara”." },
