@@ -144,12 +144,19 @@ func (s *Server) live(w http.ResponseWriter, r *http.Request) {
 		return true
 	}
 
+	// Only what this page shows: see liveInterest. The wait is taken before
+	// the read, so a change made while reading still wakes the loop below.
+	changed := s.interest.wait()
+	want := s.liveInterest(r)
+
 	// Open with everything already known so the page paints immediately instead
 	// of waiting for the next tick of every instrument.
 	quotes := s.hub.Quotes()
 	snapshot := make([]live.Quote, 0, len(quotes))
 	for _, q := range quotes {
-		snapshot = append(snapshot, q)
+		if want.wants(live.Event{Type: "quote", Data: q}) {
+			snapshot = append(snapshot, q)
+		}
 	}
 	if !send(live.Event{Type: "snapshot", Data: map[string]any{
 		"quotes": snapshot, "status": s.hub.Statuses(),
@@ -178,6 +185,16 @@ func (s *Server) live(w http.ResponseWriter, r *http.Request) {
 			if s.manager != nil {
 				s.manager.KeepChart(viewerKey(r))
 			}
+		case <-changed:
+			changed = s.interest.wait()
+			next := s.liveInterest(r)
+			latest := s.hub.Quotes()
+			for _, sym := range next.added(want) {
+				if q, ok := latest[sym]; ok && !send(live.Event{Type: "quote", Data: q}) {
+					return
+				}
+			}
+			want = next
 		case ev, ok := <-events:
 			if !ok {
 				return
@@ -185,6 +202,9 @@ func (s *Server) live(w http.ResponseWriter, r *http.Request) {
 			// The hub fans out to every stream; one addressed to an account
 			// goes no further than that account's.
 			if ev.Owner != "" && ev.Owner != owner(r) {
+				continue
+			}
+			if !want.wants(ev) {
 				continue
 			}
 			if !send(ev) {
@@ -239,6 +259,7 @@ func (s *Server) chartActive(w http.ResponseWriter, r *http.Request) {
 	}
 	if s.manager != nil {
 		s.manager.SetCharts(viewerKey(r), refs)
+		s.interest.fire() // the page's stream now carries these charts
 	}
 	resp := map[string]any{"charts": out}
 	if len(out) > 0 {
@@ -361,6 +382,8 @@ func (s *Server) watchReorder(w http.ResponseWriter, r *http.Request) {
 
 // resubscribe pushes the current watchlist to the collectors.
 func (s *Server) resubscribe() {
+	// Every caller changed what some page may be shown live.
+	s.interest.fire()
 	if s.manager == nil {
 		return
 	}

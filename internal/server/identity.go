@@ -53,12 +53,19 @@ var publicPaths = map[string]bool{
 	// licence (SIL OFL), nothing of the account's.
 	"/lib/fonts/inter-latin-wght-normal.woff2": true,
 	"/lib/fonts/inter-tr-wght-normal.woff2":    true,
-	"/api/health":                              true,
-	"/api/auth/login":                          true,
-	"/api/auth/register":                       true,
-	"/api/auth/activate":                       true,
-	"/api/auth/forgot":                         true,
-	"/api/auth/reset":                          true,
+	// What "add to home screen" reads: the browser fetches the manifest
+	// without the session's cookie, and from the sign-in page there is none.
+	"/manifest.json":     true,
+	"/icon-180.png":      true,
+	"/icon-192.png":      true,
+	"/icon-512.png":      true,
+	"/icon-maskable.png": true,
+	"/api/health":        true,
+	"/api/auth/login":    true,
+	"/api/auth/register": true,
+	"/api/auth/activate": true,
+	"/api/auth/forgot":   true,
+	"/api/auth/reset":    true,
 }
 
 // withOwner resolves the account once, before any handler runs, and refuses

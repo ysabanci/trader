@@ -21,11 +21,17 @@ type phone struct {
 	kinds []string
 }
 
-func (p *phone) Send(kind, text string) {
+// Tell stands in for the server's: only the administrator's messages reach
+// this phone.
+func (p *phone) Tell(owner, kind, text string) bool {
+	if owner != admin {
+		return false
+	}
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	p.sent = append(p.sent, text)
 	p.kinds = append(p.kinds, kind)
+	return true
 }
 
 func (p *phone) count() int {
@@ -53,7 +59,7 @@ func newRig(t *testing.T) *rig {
 	}
 	t.Cleanup(func() { st.Close() })
 	r := &rig{t: t, st: st, hub: live.NewHub(), ph: &phone{}, clock: time.Date(2026, 10, 22, 12, 0, 0, 0, time.UTC)}
-	r.e = New(st, r.hub, r.ph, func(o string) bool { return o == admin }, nil)
+	r.e = New(st, r.hub, r.ph, nil, nil)
 	r.e.now = func() time.Time { return r.clock }
 	return r
 }

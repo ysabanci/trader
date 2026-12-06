@@ -546,6 +546,15 @@ const WAKE_CHECK = 15_000;
 const WAKE_LATE = 45_000;
 const HIDDEN_LONG = 60_000;
 
+// A phone or tablet put away leaves its page "open" for as long as the
+// browser lets it, and an open stream there is radio and battery spent on
+// prices no one sees. So on a touch device the stream is closed once the page
+// has been hidden this long and opened again on return; the snapshot that
+// opens it is a resync, so each view catches up as after a sleep. A desktop
+// keeps it: a background tab there still shows the alert's notification.
+const PARK_AFTER = 30_000;
+const pocketDevice = () => globalThis.matchMedia?.("(hover: none) and (pointer: coarse)").matches ?? false;
+
 function reconnect() {
   if (!source) return;
   clearTimeout(retryTimer);
@@ -607,9 +616,24 @@ export function connectLive() {
     if (now - tick > WAKE_LATE && !document.hidden) reconnect();
     tick = now;
   }, WAKE_CHECK);
-  let hiddenAt = 0;
+  let hiddenAt = 0, parkTimer = 0, parked = false;
+  const park = () => {
+    if (!document.hidden || parked) return;
+    parked = true;
+    clearTimeout(retryTimer);
+    source?.close();
+    setState("down", "beklemede");
+  };
   document.addEventListener("visibilitychange", () => {
-    if (document.hidden) { hiddenAt = Date.now(); return; }
+    if (document.hidden) {
+      hiddenAt = Date.now();
+      if (pocketDevice()) parkTimer = setTimeout(park, PARK_AFTER);
+      return;
+    }
+    clearTimeout(parkTimer);
+    // The wake check would read the gap as a sleep and open it a second time.
+    tick = Date.now();
+    if (parked) { parked = false; openLive(); return; }
     if (hiddenAt && Date.now() - hiddenAt > HIDDEN_LONG) reconnect();
   });
 }

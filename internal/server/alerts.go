@@ -11,6 +11,8 @@ import (
 	"trader/internal/alerts"
 	"trader/internal/levels"
 	"trader/internal/live"
+	"trader/internal/market"
+	"trader/internal/notify"
 	"trader/internal/store"
 )
 
@@ -18,36 +20,19 @@ import (
 // alerts; nothing watches them.
 func (s *Server) SetAlerts(e *alerts.Engine) { s.alerts = e }
 
-// TelegramOwner reports whether an account's alerts may go to the configured
-// Telegram chat. The chat is one person's — the administrator's — so another
-// account's alerts must not land in it.
-//
-// owner is the key every row is filed under ("user:<id>"), not an address:
-// looking it up as an address found nobody, and no alert ever reached the
-// phone.
-func (s *Server) TelegramOwner(owner string) bool {
-	u, err := s.store.UserByOwner(owner)
-	return err == nil && u.IsAdmin()
-}
-
-// TelegramOwners lists the accounts whose messages may go to the chat.
-func (s *Server) TelegramOwners() []string {
-	users, err := s.store.Users()
-	if err != nil {
-		return nil
-	}
-	var out []string
-	for _, u := range users {
-		if u.IsAdmin() {
-			out = append(out, u.Owner())
-		}
-	}
-	return out
-}
-
 // SweepLevels is the detector's reading of a symbol right now, for sweep alerts.
 func (s *Server) SweepLevels(ctx context.Context, symbol string) ([]levels.Level, error) {
 	return s.detect(ctx, symbol)
+}
+
+// AlertBars reads a symbol's candles for the alert engine: the ones its chart
+// shows, through the same cache.
+func (s *Server) AlertBars(ctx context.Context, symbol string, iv market.Interval, from, to time.Time) ([]market.Candle, error) {
+	canon, err := s.feed.Canonical(symbol)
+	if err != nil {
+		return nil, err
+	}
+	return s.feed.Candles(ctx, canon, iv, from, to)
 }
 
 func (s *Server) routeAlerts(mux *http.ServeMux) {
@@ -56,6 +41,29 @@ func (s *Server) routeAlerts(mux *http.ServeMux) {
 	mux.HandleFunc("PATCH /api/alerts", s.alertUpdate)
 	mux.HandleFunc("DELETE /api/alerts", s.alertDelete)
 	mux.HandleFunc("POST /api/alerts/test", s.alertTest)
+	mux.HandleFunc("GET /api/alerts/levels", s.alertLevels)
+}
+
+// alertLevels lists the levels a level alert can follow on a symbol, as they
+// stand now, for the pane to show beside each switch.
+func (s *Server) alertLevels(w http.ResponseWriter, r *http.Request) {
+	sym := strings.TrimSpace(r.URL.Query().Get("symbol"))
+	if sym == "" {
+		writeErr(w, http.StatusBadRequest, say("sembol gerekli"))
+		return
+	}
+	ls, err := s.detect(r.Context(), sym)
+	if err != nil {
+		writeErr(w, http.StatusBadGateway, err)
+		return
+	}
+	out := make([]levels.Level, 0, len(ls))
+	for _, l := range ls {
+		if _, ok := store.LevelKeys[string(l.Kind)]; ok {
+			out = append(out, l)
+		}
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"levels": out})
 }
 
 // alertsChanged makes a change take effect: the engine re-reads what to
@@ -73,7 +81,8 @@ func (s *Server) alertList(w http.ResponseWriter, r *http.Request) {
 	}
 	writeJSON(w, http.StatusOK, map[string]any{
 		"alerts":   items,
-		"telegram": s.alerts.Telegram() && s.TelegramOwner(owner(r)),
+		"telegram": s.TelegramReaches(owner(r)),
+		"link":     s.telegramLinkState(r),
 	})
 }
 
@@ -86,6 +95,8 @@ func (s *Server) alertCreate(w http.ResponseWriter, r *http.Request) {
 		DrawingID string     `json:"drawingId"`
 		Space     string     `json:"space"`
 		Mode      string     `json:"mode"`
+		Close     string     `json:"close"`
+		Level     string     `json:"level"`
 		Expires   *time.Time `json:"expires"`
 		Note      string     `json:"note"`
 	}
@@ -95,7 +106,7 @@ func (s *Server) alertCreate(w http.ResponseWriter, r *http.Request) {
 	}
 	a := store.Alert{
 		Owner: owner(r), Symbol: req.Symbol, Kind: req.Kind, Price: req.Price, Cond: req.Cond,
-		Mode: req.Mode, Expires: req.Expires, Note: req.Note,
+		Mode: req.Mode, Close: req.Close, Level: req.Level, Expires: req.Expires, Note: req.Note,
 	}
 	// An alert on a drawing takes its geometry from the stored drawing, not
 	// from the request: the two can then never disagree, and the drawing's
@@ -175,15 +186,17 @@ func (s *Server) alertDelete(w http.ResponseWriter, r *http.Request) {
 }
 
 // alertTest proves both delivery paths work before an alert depends on them:
-// a message on this page, and one in every Telegram chat when Telegram is set
-// up — whatever the routes say, so a chat no message is routed to yet can be
-// checked too.
+// a message on this page, and one in Telegram. The administrator's goes to
+// every chat of the service whatever the routes say, so a chat no message is
+// routed to yet can be checked too; anyone else's to the chat they linked.
 func (s *Server) alertTest(w http.ResponseWriter, r *http.Request) {
 	text := "🔔 trader bağlandı — seçtiğin bildirimler buraya gelecek."
 	telegram, group := false, false
-	if s.tg != nil && s.TelegramOwner(owner(r)) {
+	if a := authedOf(r); s.tg != nil && a != nil && a.user.IsAdmin() {
 		group = s.tg.Broadcast(text)
 		telegram = true
+	} else {
+		telegram = s.Tell(owner(r), notify.KindAlert, text)
 	}
 	if s.hub != nil {
 		s.hub.Publish(live.Event{Type: "alert", Owner: owner(r), Data: map[string]any{

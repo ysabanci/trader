@@ -43,6 +43,10 @@ type Server struct {
 	manager *live.Manager
 	news    *news.Collector
 
+	// interest fires when what some page may be shown live has changed, so
+	// each event stream re-reads its own (liveinterest.go).
+	interest signal
+
 	// Identity (identity.go). sessions is set by EnableSessions and is the
 	// only mode main installs; soleOwner exists for handler tests. With
 	// neither, every request is refused.
@@ -124,6 +128,8 @@ func (s *Server) Handler() http.Handler {
 	s.routeICT(mux)
 	s.routeAlerts(mux)
 	s.routeTelegram(mux)
+	s.routeTelegramLink(mux)
+	s.routeICTAlerts(mux)
 	s.routeCalendar(mux)
 	s.routeAuth(mux)
 	mux.Handle("/", s.assets)

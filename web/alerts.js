@@ -25,6 +25,11 @@ const state = {
   all: [],          // every alert of this account, newest first
   telegram: false,
   tg: null,         // where each kind of message goes (/api/telegram), admin only
+  link: null,       // this account's Telegram: available, admin, linked, name
+  linkURL: null,    // a t.me link handed out and not used yet
+  levelCond: "cross", // what a new level alert waits for: a touch or a sweep
+  levels: { sym: null, at: 0, list: [], loading: null }, // the symbol's levels as they stand
+  ict: { data: null, watch: [], at: 0, loading: false, open: false }, // the account's ICT choice (/api/alerts/ict)
   ctx: null,       // what the chart hands over: symbol, layer, series, redraw
   scope: "symbol",  // the list shows this symbol's alerts, or all of them
 };
@@ -38,6 +43,12 @@ export function attachAlerts(ctx) {
   onLive("alert", onFired);
   onLive("alerts", () => refresh());
   onLive("resync", () => refresh()); // alerts that fired while the stream was down
+  onLive("telegram", (d) => {
+    state.linkURL = null;
+    state.ict.data = null; // whether ICT events can reach it changed
+    toast(d?.linked ? `Telegram bağlandı${d.name ? ` · ${d.name}` : ""}` : "Telegram bağlantısı kaldırıldı");
+    refresh();
+  });
   $("#btn-alerts")?.addEventListener("click", () => openAlertList());
   onPane("alerts", (open) => { if (open) { renderList(); refresh(); } });
   refresh();
@@ -48,9 +59,11 @@ export async function refresh() {
     const res = await api("/api/alerts");
     state.all = res?.alerts || [];
     state.telegram = !!res?.telegram;
-    // Only the account whose alerts reach Telegram — the admin — may see or
-    // change where they go.
-    state.tg = state.telegram ? await api("/api/telegram").catch(() => state.tg) : null;
+    state.link = res?.link || null;
+    if (state.link?.linked) state.linkURL = null;
+    // Only the admin, whose messages follow the service's chats, may see or
+    // change where each kind goes; anyone else links a chat of their own.
+    state.tg = state.link?.admin && state.telegram ? await api("/api/telegram").catch(() => state.tg) : null;
   } catch { /* the list stays as it was; the next event retries */ }
   updateBadge();
   state.ctx?.redraw();
@@ -126,6 +139,16 @@ function askPermission() {
 
 const COND = { up: "yukarı keserse", down: "aşağı keserse", cross: "keserse", enter: "bölgeye girerse" };
 const MODE = { once: "bir kez", every: "her seferinde" };
+// The timeframes an alert can wait for a candle close on (store.CloseFrames).
+const CLOSE = [["1m", "1 dk"], ["5m", "5 dk"], ["15m", "15 dk"], ["30m", "30 dk"], ["1h", "1 saatlik"], ["4h", "4 saatlik"], ["1d", "Günlük"]];
+const closeName = (v) => CLOSE.find(([k]) => k === v)?.[1].toLocaleLowerCase("tr-TR") || v;
+// The levels a level alert can follow (store.LevelKeys), in the pane's order.
+const LEVELS = [
+  ["pdh", "PDH"], ["pdl", "PDL"], ["pwh", "PWH"], ["pwl", "PWL"],
+  ["asia_high", "Asya H"], ["asia_low", "Asya L"], ["london_high", "Londra H"], ["london_low", "Londra L"],
+  ["dopen", "Gece yarısı açılışı"],
+];
+const levelLabel = (k) => LEVELS.find(([v]) => v === k)?.[1] || k;
 
 function subject(a) {
   const name = TOOLS[a.tool]?.name;
@@ -137,12 +160,15 @@ function subject(a) {
       return `${name || "Bölge"} ${price(Math.min(p.price, q.price))}–${price(Math.max(p.price, q.price))}`;
     }
     case "sweep": return "ChartGo süpürme";
+    case "level": return levelLabel(a.level);
   }
   return a.kind;
 }
 
 function describe(a) {
-  return a.kind === "sweep" ? "seviye süpürülünce" : (COND[a.cond] || "");
+  if (a.kind === "sweep") return "seviye süpürülünce";
+  if (a.kind === "level") return a.cond === "sweep" ? "süpürüp dönünce" : "dokununca";
+  return (COND[a.cond] || "") + (a.close ? ` · ${closeName(a.close)} kapanışta` : "");
 }
 
 function when(iso) {
@@ -170,6 +196,7 @@ export function openAlertDialog({ symbol, drawing = null, space = "", at = null,
     cond: isZone ? "enter" : (tool && LINE_TOOLS.includes(tool)) ? "cross"
       : current && level ? (level > current ? "up" : "down") : "cross",
     mode: "once",
+    close: "",
     days: 0,
     note: "",
   };
@@ -191,6 +218,7 @@ export function openAlertDialog({ symbol, drawing = null, space = "", at = null,
 
   const submit = guard(async () => {
     const body = { symbol, mode: form.mode, note: note.value.trim() };
+    if (form.close) body.close = form.close;
     if (form.days) body.expires = new Date(Date.now() + form.days * 864e5).toISOString();
     if (drawing) {
       Object.assign(body, { drawingId: drawing.id, space, cond: form.cond });
@@ -216,6 +244,15 @@ export function openAlertDialog({ symbol, drawing = null, space = "", at = null,
         : priceInput,
       isZone ? null : el("span", { text: "Koşul" }),
       isZone ? null : chips("cond", [["up", "Yukarı keser"], ["down", "Aşağı keser"], ["cross", "İkisi de"]]),
+      el("span", { text: "Tetik" }),
+      el("select", {
+        class: "alert-close", "aria-label": "Tetik",
+        title: "Dokununca: fiyat seviyeye gelince. Kapanış: o periyodun mumu seviyenin ötesinde kapanınca.",
+        onchange: (ev) => { form.close = ev.target.value; },
+      }, [
+        el("option", { value: "", text: "Dokununca" }),
+        ...CLOSE.map(([v, label]) => el("option", { value: v, text: `${label} mum kapanışı` })),
+      ]),
       el("span", { text: "Tekrar" }),
       chips("mode", [["once", "Bir kez"], ["every", "Her seferinde"]]),
       el("span", { text: "Süre" }),
@@ -267,7 +304,7 @@ function renderList() {
     el("div", { class: "alert-text" }, [
       el("div", { class: "alert-main", text: `${state.scope === "all" ? ticker(a.symbol) + " · " : ""}${subject(a)} ${describe(a)}` }),
       el("div", { class: "alert-meta", text: [
-        MODE[a.mode],
+        a.kind === "level" && a.mode === "every" ? "her yeni seviyede" : MODE[a.mode],
         a.triggered ? `son ${when(a.triggered)}` : null,
         a.expires && a.active ? `bitiş ${when(a.expires)}` : null,
         a.note || null,
@@ -314,9 +351,11 @@ function renderList() {
       }),
       el("span", { text: `${ticker(sym)}: PDH/PDL, Asya ve hafta seviyeleri süpürülünce haber ver` }),
     ]),
+    levelSwitches(sym),
+    ictSection(),
     ...(state.tg ? [telegramRoutes()] : []),
     el("div", { class: "alert-foot" }, [
-      el("span", { class: "muted", text: state.telegram ? "Telegram bağlı" : "Telegram bağlı değil" }),
+      telegramStatus(),
       el("button", {
         class: "ghost small", type: "button", text: "Deneme bildirimi",
         onclick: guard(async () => {
@@ -330,11 +369,181 @@ function renderList() {
   );
 }
 
+// levelSwitches sets an alert on one of the symbol's levels in one click. The
+// alert follows the level as the day or week turns, so it is set once, not
+// every morning; clicking a lit switch removes it.
+function levelSwitches(sym) {
+  const lv = state.levels;
+  if (lv.sym !== sym || Date.now() - lv.at > 60e3) loadLevels(sym);
+  const mine = forSymbol(sym).filter((a) => a.kind === "level" && a.active);
+  const now = new Map(lv.sym === sym ? lv.list.map((l) => [l.kind, l]) : []);
+  return el("div", { class: "alert-levels" }, [
+    el("div", { class: "alert-levels-head" }, [
+      el("span", { text: "Seviye alarmları" }),
+      el("div", { class: "tf-chips" }, [["cross", "Dokununca"], ["sweep", "Süpürüp dönünce"]].map(([v, label]) => el("button", {
+        type: "button", class: "tf-chip" + (state.levelCond === v ? " on" : ""), text: label,
+        title: v === "sweep" ? "Seviyenin ötesine geçip geri kapanınca (15 dk mumla)" : "Fiyat seviyeye gelince",
+        onclick: () => { state.levelCond = v; renderList(); },
+      }))),
+    ]),
+    el("div", { class: "tf-chips" }, LEVELS.map(([key, label]) => {
+      const on = mine.find((a) => a.level === key);
+      const l = now.get(key);
+      const cannot = !on && key === "dopen" && state.levelCond === "sweep";
+      return el("button", {
+        type: "button", class: "tf-chip" + (on ? " on" : ""), text: label, "data-level": key,
+        disabled: cannot ? "" : null,
+        title: [
+          l ? `Şu an ${price(l.price)}` : "Bugün henüz oluşmadı",
+          l?.swept ? "süpürüldü" : null,
+          cannot ? "Açılış süpürülmez; Dokununca ile kur"
+            : on ? `Kurulu: ${describe(on)} · tıkla, kaldır` : "Tıkla, kur · her gün yeni seviyeye geçer",
+        ].filter(Boolean).join(" · "),
+        onclick: guard(async () => {
+          if (on) {
+            await del(`/api/alerts?id=${on.id}`);
+          } else {
+            askPermission();
+            await post("/api/alerts", { symbol: sym, kind: "level", level: key, cond: state.levelCond, mode: "every" });
+          }
+          await refresh();
+        }),
+      });
+    })),
+  ]);
+}
+
+const ICT_KINDS = [["mss", "MSS"], ["cisd", "CISD"], ["smt", "SMT"], ["crt", "CRT"]];
+
+// ictSection is the account's choice of ICT events for Telegram: which of its
+// watched symbols, on which timeframes, which events, and optionally only in
+// some killzones. Folded to one line of what is on; each click is saved.
+function ictSection() {
+  const st = state.ict;
+  if (!st.data) {
+    if (!st.loading && Date.now() - st.at > 5e3) loadICT();
+    return el("div", { class: "alert-ict" }, [el("span", { class: "muted", text: "ICT alarmları…" })]);
+  }
+  const d = st.data;
+  const p = d.prefs;
+  const save = guard(async (next) => {
+    const r = await put("/api/alerts/ict", next);
+    st.data = { ...d, prefs: r.prefs, chosen: true };
+    renderList();
+  });
+  const toggle = (list, v) => (list.includes(v) ? list.filter((x) => x !== v) : [...list, v]);
+  const chip = (label, on, onclick) => el("button", { type: "button", class: "tf-chip" + (on ? " on" : ""), text: label, onclick });
+  const symbols = [...new Set([...st.watch, ...p.symbols])];
+  const kindsOn = p.kinds.length ? p.kinds : ICT_KINDS.map(([k]) => k);
+  const summary = p.symbols.length && p.frames.length
+    ? [p.symbols.map(ticker).join(", "), p.frames.join(" "),
+      p.kinds.length ? p.kinds.map((k) => k.toUpperCase()).join(" ") : "tüm olaylar",
+      p.zones.length ? p.zones.join(", ") : null].filter(Boolean).join(" · ")
+    : "kapalı";
+  return el("details", { class: "alert-ict", open: st.open ? "" : null, ontoggle: (ev) => { st.open = ev.currentTarget.open; } }, [
+    el("summary", {}, [el("span", { text: "ICT alarmları" }), el("span", { class: "muted alert-ict-sum", text: summary })]),
+    el("div", { class: "alert-ict-body" }, [
+      d.telegram ? null : el("div", { class: "muted", text: "Telegram bağlı değil — ICT alarmları yalnız Telegram'a gelir." }),
+      el("span", { class: "muted", text: `Semboller · izleme listen, en fazla ${d.max}` }),
+      el("div", { class: "tf-chips" }, symbols.length ? symbols.map((s) => chip(ticker(s), p.symbols.includes(s), () => {
+        if (!p.symbols.includes(s) && p.symbols.length >= d.max) return toast(`En fazla ${d.max} sembol`);
+        save({ ...p, symbols: toggle(p.symbols, s) });
+      })) : [el("span", { class: "muted", text: "İzleme listen boş" })]),
+      el("span", { class: "muted", text: "Periyot" }),
+      el("div", { class: "tf-chips" }, d.frames.map((f) => chip(f, p.frames.includes(f), () => save({ ...p, frames: toggle(p.frames, f) })))),
+      el("span", { class: "muted", text: "Olaylar" }),
+      el("div", { class: "tf-chips" }, ICT_KINDS.map(([k, label]) => chip(label, kindsOn.includes(k), () => {
+        const next = toggle(kindsOn, k);
+        if (!next.length) return toast("En az bir olay seç");
+        save({ ...p, kinds: next.length === ICT_KINDS.length ? [] : next });
+      }))),
+      el("span", { class: "muted", text: "Killzone · seçmezsen her saat" }),
+      el("div", { class: "tf-chips" }, d.zones.map((z) => chip(z, p.zones.includes(z), () => save({ ...p, zones: toggle(p.zones, z) })))),
+    ]),
+  ]);
+}
+
+async function loadICT() {
+  const st = state.ict;
+  st.loading = true;
+  try {
+    const [data, watch] = await Promise.all([api("/api/alerts/ict"), api("/api/watchlist").catch(() => [])]);
+    st.data = data;
+    st.watch = (watch || []).map((w) => w.symbol).filter(Boolean);
+  } catch { /* shown as loading; asked again in a few seconds */ }
+  st.loading = false;
+  st.at = Date.now();
+  renderList();
+}
+
+async function loadLevels(sym) {
+  if (state.levels.loading === sym) return;
+  state.levels.loading = sym;
+  let list = [];
+  try {
+    list = (await api(`/api/alerts/levels?symbol=${encodeURIComponent(sym)}`))?.levels || [];
+  } catch { /* the switches still work; only the prices in their titles are missing */ }
+  state.levels = { sym, at: Date.now(), list, loading: null };
+  if (state.ctx?.symbol() === sym) renderList();
+}
+
+// telegramStatus says where this account's messages go. The admin's follow
+// the table above. Anyone else links a chat of their own: the button opens the
+// bot with a one-time code, and the page hears back (a "telegram" event) once
+// Start is pressed there.
+function telegramStatus() {
+  const l = state.link;
+  if (!l?.available) return el("span", { class: "muted", text: "Telegram bu sunucuda kurulu değil" });
+  if (l.admin) return el("span", { class: "muted", text: state.telegram ? "Telegram bağlı" : "Telegram bağlı değil" });
+  if (l.linked) {
+    return el("span", { class: "alert-tg-link" }, [
+      el("span", { class: "muted", text: `Telegram: ${l.name || "bağlı"}` }),
+      el("button", {
+        class: "ghost small", type: "button", text: "Ayır", title: "Bu hesabın bildirimleri artık Telegram'a gitmez",
+        onclick: guard(async () => {
+          await del("/api/telegram/link");
+          await refresh();
+        }),
+      }),
+    ]);
+  }
+  if (state.linkURL) {
+    // Shown as a link too: a popup blocker may have stopped the new tab, and
+    // on a phone the link opens the Telegram app.
+    return el("span", { class: "alert-tg-link" }, [
+      el("a", { href: state.linkURL, target: "_blank", rel: "noopener", text: "Telegram'da aç" }),
+      el("span", { class: "muted", text: "→ Başlat'a bas (10 dk)" }),
+    ]);
+  }
+  return el("button", {
+    class: "ghost small", type: "button", text: "Telegram'ı bağla",
+    title: "Telegram'da botu açar; Başlat'a basınca bu hesabın alarmları oraya da gelir",
+    onclick: guard(async () => {
+      // The tab is opened before the request: opened after it, a popup
+      // blocker takes it for one the page opened on its own.
+      const win = window.open("", "_blank");
+      let r;
+      try {
+        r = await post("/api/telegram/link", {});
+      } catch (err) {
+        win?.close();
+        throw err;
+      }
+      state.linkURL = r.url;
+      if (win) {
+        win.opener = null;
+        win.location.href = r.url;
+      }
+      renderList();
+    }),
+  });
+}
+
 // The kinds of Telegram message, in the server's order (notify.Kinds).
 const TG_KINDS = [
   ["alert", "Fiyat ve çizim alarmları"],
   ["sweep", "Süpürme alarmları"],
-  ["ict", "BTC ICT olayları (MSS, CISD, SMT, CRT)"],
+  ["ict", "ICT olayları (MSS, CISD, SMT, CRT)"],
   ["liq", "BTC likidasyon bölgeleri"],
   ["demo", "Demo hesap: dolan emir, SL, TP"],
   ["news", "Haber uyarıları"],
@@ -386,7 +595,7 @@ export function paintAlerts(ctx, env) {
   const right = env.w - axis;
   const nowSec = Date.now() / 1000;
   for (const a of forSymbol(c.symbol())) {
-    if (!a.active || a.kind === "sweep") continue;
+    if (!a.active || a.kind === "sweep" || a.kind === "level") continue;
     let level;
     if (a.kind === "price") level = a.price;
     else if (a.kind === "line" && a.points?.length === 2) {

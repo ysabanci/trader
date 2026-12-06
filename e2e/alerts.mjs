@@ -149,6 +149,12 @@ await js(`document.querySelector('#sp-alerts .alert-sweep input').click()`); awa
 list = await alerts();
 check("süpürme alarmı anahtarı alarm kurdu", list.some((a) => a.kind === "sweep" && a.active));
 await shot("03-alarm-listesi");
+// The e2e server has no bot: the foot says so instead of offering a link.
+const tgFoot = await js(`document.querySelector('#sp-alerts .alert-foot')?.textContent || ''`);
+check("Telegram kurulu değilken alt satır bunu söylüyor, bağla düğmesi yok",
+  /Telegram bu sunucuda kurulu değil/.test(tgFoot) && !/Telegram'ı bağla/.test(tgFoot), tgFoot);
+const link = await js(`fetch('/api/telegram/link').then(r => r.json())`);
+check("bağlantı durumu: bot yok, yönetici, bağlı değil", link && link.available === false && link.admin === true && link.linked === false, JSON.stringify(link));
 await js(`window.__alertToasts = []`);
 await js(`[...document.querySelectorAll('#sp-alerts button')].find(b => b.textContent === 'Deneme bildirimi').click()`); await sleep(1500);
 const testToast = await js(`window.__alertToasts.join(' | ')`);
@@ -162,6 +168,54 @@ await key("Delete", "Delete");
 await sleep(600);
 list = await alerts();
 check("çizim silinince alarmı da silindi", !list.some((a) => a.drawingId === lineId), `${list.length} alarm kaldı`);
+
+// 7. A close alert: the dialog's trigger picks a timeframe whose candle has
+// to close beyond the level; the list says so, and an unknown one is refused.
+await mouse("mouseMoved", X(0.6), Y(0.45), "none"); await sleep(200);
+await key("å", "KeyA", { alt: true }); await sleep(300);
+const closeOpts = await js(`[...document.querySelectorAll('#alert-pop .alert-close option')].map(o => o.value).join(',')`);
+await js(`(() => { const s = document.querySelector('#alert-pop .alert-close'); s.value = '15m'; s.dispatchEvent(new Event('change')); })()`);
+await js(`[...document.querySelectorAll('#alert-pop button')].find(b => b.textContent === 'Kur').click()`); await sleep(800);
+list = await alerts();
+const ca = list.find((a) => a.close === "15m");
+await sleep(300);
+const closeRow = await js(`[...document.querySelectorAll('#sp-alerts .alert-meta, #sp-alerts .alert-main')].map(n => n.textContent).join(' | ')`);
+check("Tetik: 15 dk mum kapanışı alarmı kuruldu ve listede yazıyor", closeOpts === ",1m,5m,15m,30m,1h,4h,1d" && !!ca && ca.active && /15 dk kapanışta/.test(closeRow || ""),
+  `${closeOpts} · ${ca ? ca.close : "yok"} · ${(closeRow || "").slice(0, 160)}`);
+const badClose = await js(`fetch('/api/alerts', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ symbol: 'binance:BTCUSDT', kind: 'price', price: 1, cond: 'up', close: '2h' }) }).then(r => r.status)`);
+check("bilinmeyen kapanış periyodu reddedildi", badClose === 400, String(badClose));
+if (ca) await js(`fetch('/api/alerts?id=${ca.id}', { method: 'DELETE' })`);
+
+// 8. Level alerts: one click on a level's switch sets an alert that follows
+// it; a second click removes it. The levels themselves come from BTC's real
+// candles.
+const lv = await apiGet("/api/alerts/levels?symbol=binance:BTCUSDT");
+const kinds = (lv?.levels || []).map((l) => l.kind);
+check("seviyeler okundu (PDH, PDL, gece yarısı açılışı)", ["pdh", "pdl", "dopen"].every((k) => kinds.includes(k)), kinds.join(","));
+await sleep(500);
+await js(`document.querySelector('#sp-alerts [data-level="pdh"]')?.click()`); await sleep(900);
+list = await alerts();
+const pdh = list.find((a) => a.kind === "level" && a.level === "pdh");
+const lit = await js(`document.querySelector('#sp-alerts [data-level="pdh"]')?.classList.contains('on')`);
+check("PDH düğmesi seviye alarmı kurdu (dokununca, her yeni seviyede)", !!pdh && pdh.cond === "cross" && pdh.mode === "every" && pdh.active && lit === true,
+  pdh ? `${pdh.cond} ${pdh.mode} yanık=${lit}` : "yok");
+await js(`document.querySelector('#sp-alerts [data-level="pdh"]')?.click()`); await sleep(900);
+list = await alerts();
+check("yanan düğmeye ikinci tık alarmı kaldırdı", !list.some((a) => a.kind === "level"), `${list.filter((a) => a.kind === "level").length} seviye alarmı`);
+
+// 9. ICT alerts: the administrator who never chose sees the old BTC 1h/4h
+// reading folded to one line; a click on a frame is saved at once.
+const ict0 = await apiGet("/api/alerts/ict");
+const sum0 = await js(`document.querySelector('#sp-alerts .alert-ict-sum')?.textContent || ''`);
+check("ICT: yöneticinin varsayılanı BTC 1h 4h, özet satırında", ict0 && ict0.chosen === false && ict0.prefs.symbols.join() === "binance:BTCUSDT" &&
+  ict0.prefs.frames.join() === "1h,4h" && /BTCUSDT · 1h 4h · tüm olaylar/.test(sum0), `${JSON.stringify(ict0?.prefs)} · ${sum0}`);
+await js(`document.querySelector('#sp-alerts .alert-ict summary')?.click()`); await sleep(300);
+await js(`[...document.querySelectorAll('#sp-alerts .alert-ict .tf-chip')].find(b => b.textContent === '15m')?.click()`); await sleep(900);
+const ict1 = await apiGet("/api/alerts/ict");
+const sum1 = await js(`document.querySelector('#sp-alerts .alert-ict-sum')?.textContent || ''`);
+check("ICT: 15m tıklanınca kaydedildi ve özet güncellendi", ict1?.chosen === true && ict1.prefs.frames.join() === "15m,1h,4h" && /15m 1h 4h/.test(sum1),
+  `${JSON.stringify(ict1?.prefs)} · ${sum1}`);
+await js(`fetch('/api/alerts/ict', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ symbols: ['binance:BTCUSDT'], frames: ['1h', '4h'] }) })`);
 
 console.log(results.join("\n"));
 console.log(issues.length ? "KONSOL:\n  " + [...new Set(issues)].join("\n  ") : "konsol temiz");

@@ -34,6 +34,10 @@ const (
 	AsiaLow       Kind = "asia_low"
 	PrevDayClose  Kind = "pdc"
 	CurrentDayOpn Kind = "dopen"
+	// The London killzone's range, read like the Asian one; only when asked
+	// (Options.London).
+	LondonHigh Kind = "london_high"
+	LondonLow  Kind = "london_low"
 )
 
 // label is what the chart writes beside the line.
@@ -46,6 +50,8 @@ var label = map[Kind]string{
 	AsiaLow:       "Asya L",
 	PrevDayClose:  "PDC",
 	CurrentDayOpn: "Gün açılışı",
+	LondonHigh:    "Londra H",
+	LondonLow:     "Londra L",
 }
 
 // Label returns the short name shown on the chart.
@@ -97,14 +103,19 @@ func (s Session) crossesMidnight() bool { return s.UntilMin <= s.FromMin }
 // restated, so a level and the band it was measured in cannot disagree. They
 // once did: the band moved to the New York clock and this stayed at 00–06
 // UTC, an hour off all summer.
-var AsiaSession = func() Session {
+var AsiaSession = sessionNamed("Asya")
+
+// LondonSession is the London killzone as internal/journal defines it.
+var LondonSession = sessionNamed("Londra")
+
+func sessionNamed(name string) Session {
 	for _, s := range journal.Sessions() {
-		if s.Name == "Asya" {
+		if s.Name == name {
 			return Session{Name: s.Name, FromMin: s.From, UntilMin: s.To}
 		}
 	}
-	panic("levels: journal.Sessions() Asya seansını içermiyor")
-}()
+	panic("levels: journal.Sessions() " + name + " seansını içermiyor")
+}
 
 // newYork is the default clock: the killzones, and so the Asian range, are
 // defined on it, and a day that starts at New York midnight is the one those
@@ -129,6 +140,8 @@ type Options struct {
 	// carries changes with it; nil means New York, the clock the session bands
 	// on the chart use.
 	Location *time.Location
+	// London also measures today's London killzone range, once it has closed.
+	London bool
 }
 
 // Find computes the levels visible at opts.Now from a series of candles.
@@ -212,6 +225,16 @@ func Find(cs []market.Candle, opts Options) ([]Level, error) {
 		)
 	}
 
+	if opts.London {
+		if bars, end, ok := sessionBars(cs, midnight, LondonSession, loc); ok && !now.Before(end) {
+			hi, lo := extremes(bars)
+			out = append(out,
+				Level{Kind: LondonHigh, Price: hi, From: end, WindowStart: bars[0].Time, WindowEnd: end},
+				Level{Kind: LondonLow, Price: lo, From: end, WindowStart: bars[0].Time, WindowEnd: end},
+			)
+		}
+	}
+
 	if bars, end, ok := lastClosedWeek(cs, cal, today); ok {
 		hi, lo := extremes(bars)
 		out = append(out,
@@ -262,7 +285,7 @@ func sweptAt(cs []market.Candle, l Level) *time.Time {
 
 func isHigh(k Kind) bool {
 	switch k {
-	case PrevDayHigh, PrevWeekHigh, AsiaHigh:
+	case PrevDayHigh, PrevWeekHigh, AsiaHigh, LondonHigh:
 		return true
 	}
 	return false
@@ -273,7 +296,7 @@ func isHigh(k Kind) bool {
 // so price crossing them means nothing in particular.
 func Sweepable(k Kind) bool {
 	switch k {
-	case PrevDayHigh, PrevDayLow, PrevWeekHigh, PrevWeekLow, AsiaHigh, AsiaLow:
+	case PrevDayHigh, PrevDayLow, PrevWeekHigh, PrevWeekLow, AsiaHigh, AsiaLow, LondonHigh, LondonLow:
 		return true
 	}
 	return false

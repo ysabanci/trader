@@ -437,7 +437,7 @@ function settings() {
     el("label", {}, ["Geri sayım ", sel("impact", [["high", "yalnız kırmızı"], ["medium", "kırmızı + turuncu"]], "Hangi haberler geri sayılır, uyarılır ve grafikte gösterilir")]),
     el("label", {}, ["Uyarı ", sel("leadMin", [[0, "kapalı"], [5, "5 dk önce"], [10, "10 dk önce"], [15, "15 dk önce"], [30, "30 dk önce"], [60, "1 saat önce"]], "Haberden ne kadar önce haber verilsin")]),
     el("label", {}, ["Yasak penceresi ", sel("windowMin", [[0, "yok"], [1, "±1 dk"], [2, "±2 dk"], [3, "±3 dk"], [5, "±5 dk"], [10, "±10 dk"], [15, "±15 dk"]], "Haberin öncesi ve sonrasında işlem açılmaması gereken süre (FTMO ve çoğu firma ±2 dk)")]),
-    check("telegram", "Telegram", state.telegram ? "Uyarı telefona da gitsin" : "Telegram bu hesap için bağlı değil", !state.telegram),
+    check("telegram", "Telegram", state.telegram ? "Uyarı telefona da gitsin" : "Telegram bağlı değil — Alarmlar penceresinden bağla", !state.telegram),
     check("chartLines", "Grafikte işaret", "Haberler gün içi grafiklerin altında para birimi rozetiyle görünsün"),
   ]);
 }

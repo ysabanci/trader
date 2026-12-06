@@ -11,6 +11,7 @@ import (
 
 	"trader/internal/feed"
 	"trader/internal/market"
+	"trader/internal/notify"
 	"trader/internal/store"
 )
 
@@ -78,9 +79,11 @@ func TestCalendarListsStoredEvents(t *testing.T) {
 }
 
 // Rows are filed under "user:<id>". Looking that up as an e-mail address found
-// nobody, so the administrator's alerts never reached Telegram.
+// nobody, so the administrator's alerts never reached Telegram. Another
+// account's reach a phone only through a chat it linked itself.
 func TestTelegramOwnerReadsTheOwnerKey(t *testing.T) {
 	e := newAuthEnv(t)
+	e.srv.tg = notify.New("tok", "1", "", "http://127.0.0.1:0")
 	admin, err := e.st.UserByEmail(testEmail)
 	if err != nil {
 		t.Fatal(err)
@@ -95,18 +98,27 @@ func TestTelegramOwnerReadsTheOwnerKey(t *testing.T) {
 	if err := e.st.SetRole(other.ID, store.RoleUser); err != nil {
 		t.Fatal(err)
 	}
-	if !e.srv.TelegramOwner(admin.Owner()) {
+	if !e.srv.TelegramReaches(admin.Owner()) {
 		t.Fatal("yönetici hesabı Telegram'a yazamıyor")
 	}
-	if e.srv.TelegramOwner(other.Owner()) {
-		t.Fatal("başka hesabın mesajı yöneticinin sohbetine gidiyor")
+	if e.srv.TelegramReaches(other.Owner()) {
+		t.Fatal("sohbet bağlamamış hesabın mesajı bir yere gidiyor")
 	}
 	for _, bogus := range []string{"", "local", testEmail, "user:", "user:x"} {
-		if e.srv.TelegramOwner(bogus) {
-			t.Fatalf("%q yönetici sayıldı", bogus)
+		if e.srv.TelegramReaches(bogus) {
+			t.Fatalf("%q ulaşılabilir sayıldı", bogus)
 		}
 	}
 	if got := e.srv.TelegramOwners(); len(got) != 1 || got[0] != admin.Owner() {
 		t.Fatalf("Telegram sahipleri: %v", got)
+	}
+	if err := e.st.LinkTelegram(other.Owner(), "555", "@diger", e.clock); err != nil {
+		t.Fatal(err)
+	}
+	if !e.srv.TelegramReaches(other.Owner()) {
+		t.Fatal("bağlanan hesap ulaşılamaz sayıldı")
+	}
+	if got := e.srv.TelegramOwners(); len(got) != 2 || got[1] != other.Owner() {
+		t.Fatalf("bağlanan hesap sahipler arasında değil: %v", got)
 	}
 }

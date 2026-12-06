@@ -9,12 +9,15 @@ import (
 	"time"
 	_ "time/tzdata" // the message clock must resolve on a host without zoneinfo
 
+	"trader/internal/notify"
 	"trader/internal/store"
 )
 
 // Notifier delivers a message to the phone (Telegram).
 type Notifier interface {
-	Notify(text string)
+	// Tell sends an account's message where it reads it, and reports
+	// whether it went anywhere.
+	Tell(owner, kind, text string) bool
 }
 
 // warnedKey records, per account, the last release a warning went out for.
@@ -91,7 +94,7 @@ func (w *Warner) Check() {
 			if g.Time.UnixMilli() <= last {
 				continue
 			}
-			w.tg.Notify(Message(g, p, now, w.loc))
+			w.tg.Tell(owner, notify.KindNews, Message(g, p, now, w.loc))
 			last = g.Time.UnixMilli()
 			if err := w.store.SetPref(owner, warnedKey, last, now); err != nil {
 				log.Printf("calendar: uyarı kaydı yazılamadı: %v", err)

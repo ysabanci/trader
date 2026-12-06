@@ -574,7 +574,7 @@ input::placeholder, textarea::placeholder { color: var(--text-muted); }
 /* The alerts and the calendar, drawn for a popover, fill the pane instead. */
 .sp-alerts .alert-body, .sp-cal .cal-body { flex: 1; max-height: none; min-height: 0; }
 .sp-alerts .pop-head, .sp-cal .pop-head { flex: none; }
-.sp-alerts .alert-sweep, .sp-alerts .alert-foot, .sp-cal .cal-foot { flex: none; }
+.sp-alerts .alert-sweep, .sp-alerts .alert-levels, .sp-alerts .alert-ict, .sp-alerts .alert-foot, .sp-cal .cal-foot { flex: none; }
 /* The side pane is narrow: the forecast and previous figures go under the
    title so it keeps the row's width, and the countdown takes only its own. */
 .sp-cal .cal-row { grid-template-columns: 44px 8px 32px minmax(0, 1fr) auto; row-gap: 0; }
@@ -612,13 +612,7 @@ input::placeholder, textarea::placeholder { color: var(--text-muted); }
 .watch-row .fav { position: absolute; left: 2px; opacity: 0; font-size: 11px; }
 .watch-row:hover .fav, .watch-row .fav.on { opacity: 1; }
 .watch-row .spark { grid-column: 1 / -1; height: 0; }
-.watch-row.flash-up { animation: flashUp .45s ease-out; }
-.watch-row.flash-down { animation: flashDown .45s ease-out; }
-@keyframes flashUp   { from { background: #0899813d; } to { background: transparent; } }
-@keyframes flashDown { from { background: #f236453d; } to { background: transparent; } }
-@media (prefers-reduced-motion: reduce) {
-  .watch-row.flash-up, .watch-row.flash-down { animation: none; }
-}
+/* A row's price flash is a script animation: chart.js updateWatchRow. */
 /* Small on purpose, but it has to read as a control rather than a stray
    character: a chip with its own ground and edge is legible at 18px where a
    bare faint glyph was not. */
@@ -1112,7 +1106,7 @@ input::placeholder, textarea::placeholder { color: var(--text-muted); }
 }
 .alert-pop { width: 340px; }
 .alert-pop .pop-head { gap: 8px; }
-.alert-form input[type="text"], .alert-form .alert-price { width: 100%; min-width: 0; }
+.alert-form input[type="text"], .alert-form .alert-price, .alert-form .alert-close { width: 100%; min-width: 0; }
 .alert-subject { color: var(--text); font-family: var(--mono); font-size: 12px; }
 .alert-foot {
   display: flex; align-items: center; justify-content: space-between; gap: 8px;
@@ -1142,6 +1136,19 @@ input::placeholder, textarea::placeholder { color: var(--text-muted); }
 }
 .alert-tg > :nth-child(3n+2), .alert-tg > :nth-child(3n) { justify-self: center; }
 .alert-tg-title { color: var(--text); }
+.alert-tg-link { display: flex; align-items: center; gap: 8px; min-width: 0; font-size: 12px; }
+.alert-levels {
+  display: grid; gap: 6px; padding: 8px 10px; border-top: 1px solid var(--border);
+  font-size: 12px; color: var(--text-2);
+}
+.alert-levels-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.alert-ict { padding: 8px 10px; border-top: 1px solid var(--border); font-size: 12px; color: var(--text-2); }
+.alert-ict summary { display: flex; gap: 8px; align-items: baseline; cursor: pointer; list-style: none; }
+.alert-ict summary::-webkit-details-marker { display: none; }
+.alert-ict summary::before { content: "▸"; color: var(--text-muted); }
+.alert-ict[open] summary::before { content: "▾"; }
+.alert-ict-sum { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.alert-ict-body { display: grid; gap: 6px; padding-top: 8px; }
 
 /* drawing context menu — the rail menu's look, opened at the pointer */
 .draw-ctx { min-width: 196px; }
@@ -1693,7 +1700,7 @@ td { font-family: var(--mono); font-variant-numeric: tabular-nums; }
 /* ── sign-in ───────────────────────────────────────────────────────────── */
 
 .login-page { min-height: 100%; }
-.login-shell { min-height: 100vh; display: grid; place-items: center; padding: 16px; box-sizing: border-box; }
+.login-shell { min-height: 100vh; min-height: 100dvh; display: grid; place-items: center; padding: 16px; box-sizing: border-box; }
 .login-card { width: min(360px, 100%); padding: 28px 24px 24px; display: flex; flex-direction: column; gap: 14px; box-shadow: var(--shadow); }
 .login-brand { font-size: 18px; font-weight: 650; display: flex; align-items: center; gap: 8px; }
 .login-brand .mark { color: var(--accent); }
@@ -2030,7 +2037,7 @@ td { font-family: var(--mono); font-variant-numeric: tabular-nums; }
 }
 .bk-tab.on { color: var(--text); border-bottom-color: var(--accent); }
 .bk-body { flex: 1; min-height: 0; overflow: auto; padding: var(--space-4) var(--space-4) var(--space-5); }
-.bk-scroll { overflow: auto; max-height: calc(100vh - 170px); border: 1px solid var(--border); border-radius: var(--r); }
+.bk-scroll { overflow: auto; max-height: calc(100vh - 170px); max-height: calc(100dvh - 170px); border: 1px solid var(--border); border-radius: var(--r); }
 .bk-sheet { border-collapse: separate; border-spacing: 0; font-size: var(--fs-12); font-variant-numeric: tabular-nums; }
 .bk-sheet th {
   position: sticky; top: 0; z-index: 2; padding: var(--space-3) var(--space-4); white-space: nowrap; text-align: left; font-weight: 600;
@@ -2093,7 +2100,7 @@ td { font-family: var(--mono); font-variant-numeric: tabular-nums; }
 .bk-row.sel { background: var(--accent-dim); }
 .bk-row.bk-demo td:first-child { box-shadow: inset 3px 0 0 var(--accent); }
 .bk-row.bk-draft td { font-style: italic; }
-.bk-panel { position: sticky; top: 0; max-height: calc(100vh - 140px); overflow: auto; }
+.bk-panel { position: sticky; top: 0; max-height: calc(100vh - 140px); max-height: calc(100dvh - 140px); overflow: auto; }
 .bk-panel-empty { margin: 0; padding: var(--space-5); border: 1px dashed var(--border); border-radius: var(--r); font-size: var(--fs-12); }
 .bk-panel .dj-fields { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .bk-panel .dj-notes { grid-template-columns: minmax(0, 1fr); }
@@ -2662,3 +2669,9 @@ input[type="number"]::-webkit-inner-spin-button, input[type="number"]::-webkit-o
 }
 @keyframes page-in { from { transform: translateX(24px); opacity: 0; } to { transform: none; opacity: 1; } }
 @keyframes toast-up { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+
+/* Asked for less transparency (a system setting), the frosted bars are
+   solid: no blur, and nothing behind them shows through. */
+@media (prefers-reduced-transparency: reduce) {
+  .mobile-nav, .bk-panel-bar { -webkit-backdrop-filter: none; backdrop-filter: none; background: var(--surface-1); }
+}

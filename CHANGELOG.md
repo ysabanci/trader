@@ -15,6 +15,51 @@ running build is identified by its commit (`/api/health` → `build`).
   kept even if nobody waits for it, a click on what is already loading
   waits for that load, and Binance's long gaps come four pages at once
   (sixteen days of 5-minute bars: 1.8 s to 0.6 s).
+- Lighter on a phone. The live stream sends a page only the prices it can
+  show (the account's watchlist, demo orders and positions, open journal
+  trades, the session's charts) and only its charts' candles; before, every
+  page got every symbol anyone streamed. On a phone or tablet the stream
+  closes once the page has been in the background for 30 seconds and
+  reopens on return, catching up as after a sleep; a desktop keeps it for
+  the alert's notification. The watchlist is painted once a frame, its
+  flash without forcing a layout per quote.
+- Coming back after minutes away no longer leaves the chart without live
+  candles: the page tells the server its charts again on every resync.
+- Added to a home screen, the app has its own icon and opens without the
+  browser's bars (a web app manifest). A phone held sideways gets one chart,
+  as its shell already treated it as a phone; the sign-in page and the
+  Journal's panels follow the browser's bar as it comes and goes; asked for
+  less transparency, the frosted bars are solid.
+- ICT alerts are each account's own: in the alerts pane, ICT alarmları picks
+  up to ten symbols from the watchlist, the timeframes (15m, 1h, 4h), the
+  events (MSS, CISD, SMT, CRT) and optionally the killzones they may come
+  in, and they go to that account's Telegram. A symbol and timeframe
+  several accounts watch is read once per close. Before, BTC on 1h and 4h
+  went to the administrator alone; an administrator who has not chosen
+  still gets exactly that.
+- One-click level alerts: the alerts pane has a switch for each of the
+  symbol's levels — PDH, PDL, PWH, PWL, the Asian and London ranges' high
+  and low, the New York midnight open — set to fire on a touch or on a
+  sweep (traded through and closed back on 15-minute candles). The alert
+  follows the level: when the day or the week turns it moves to the new
+  one, and it reports each level once, so it is set once rather than every
+  morning. The London range is new to the level detector; the older
+  "swept" switch keeps to the levels it names.
+- Alerts read candles as well as live prices. A touch alert also looks at
+  every one-minute candle that closes: a spike to the level between two
+  samples (fifteen seconds apart on a polled market, a second on a stream)
+  went unnoticed and now fires, at most about a minute late, naming the
+  candle's time. A new Tetik choice in the alert dialog makes an alert wait
+  for a candle close instead, from one minute to daily: it fires when a
+  candle of that timeframe closes beyond the level after the one before
+  closed short of it (inside a zone, for a zone), and touches do not count.
+- Every account can link its own Telegram: Alerts → Telegram'ı bağla opens
+  the bot with a one-time code, good for ten minutes, and pressing Start
+  there sends that account's alerts, demo fills and calendar warnings to
+  that chat. Before, only the administrator's alerts reached Telegram;
+  anyone else's stayed on the page. Ayır in the pane, or /stop in the chat,
+  unlinks it. The administrator's messages still follow the service's chats
+  and the private/group table.
 - US500 and NAS100 trade around the clock and in real time: they are
   Hyperliquid's S&P 500 and Nasdaq 100 perpetuals, at the cash index's
   level, read on the broker's 17:00 New York day like gold and forex. A
