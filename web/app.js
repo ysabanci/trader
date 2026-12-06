@@ -8,7 +8,7 @@ import {
   price, pct, money, num0, num1, signClass, ago, stamp, ticker, ok, undoable,
   privacyOn, setPrivacy,
 } from "./core.js";
-import { initChart, loadWatchlist, refreshChartTheme, restoreIndicators, openSaved, chartState, liveQuote, chartFocused, setFocus, loadSymbol, LAYERS, toggleLayer, startOn } from "./chart.js";
+import { initChart, loadWatchlist, refreshChartTheme, restoreIndicators, openSaved, chartState, liveQuote, chartFocused, setFocus, loadSymbol, LAYERS, toggleLayer, startOn, openFirst } from "./chart.js";
 import { initTips } from "./tips.js";
 import { initPalette, registerCommands } from "./palette.js";
 import { enterChartGo, leaveChartGo } from "./chartgo.js";
@@ -1068,6 +1068,8 @@ if (arrived) {
 } else {
   show(SECTION[stored] ? stored : "chart", "replace");
 }
+// After the address is read: it may name the instrument to open.
+openFirst();
 
 // Expose a little state for debugging from the console.
 window.terminal = { chartState };

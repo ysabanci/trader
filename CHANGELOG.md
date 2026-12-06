@@ -8,6 +8,19 @@ running build is identified by its commit (`/api/health` → `build`).
 
 ## Unreleased
 
+### Fixes
+
+- The chart opens sooner, most of all on a phone's line. A live bar that
+  arrived before the chart's first page went into the empty chart, the
+  history pager took that lone bar for the left edge and fetched a second,
+  identical page, which then raced the real one for the line. The first page
+  is now asked for alongside the watchlist and the symbol's timeframes, not
+  after each of them in turn, and identical reads asked at the same moment
+  (the watchlist, the demo, the prop account and the alerts at start) go out
+  once. Measured on Lighthouse's phone profile (150 ms, 1.6 Mbps, CPU ×4),
+  median of five: chart ready from a cold cache 3.3 s → 3.0 s, warm 1.8 s →
+  1.4 s, Pano 2.2 s → 2.1 s; 137 KB less on most opens.
+
 ## v1.16.0 — Alerts for everyone (2026-12-06)
 
 - Every account can link its own Telegram: Alerts → Telegram'ı bağla opens

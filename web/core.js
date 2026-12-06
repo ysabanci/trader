@@ -115,7 +115,41 @@ export class ApiError extends Error {
 const NO_NET = "Bağlantı kurulamadı; internet bağlantını kontrol et.";
 const NO_APP = "Sunucuya şu an ulaşılamıyor; biraz sonra tekrar dene.";
 
-export async function api(path, opts = {}) {
+// Identical plain GETs in flight together are asked once: at start the
+// modules and the open page each read the watchlist, the demo, the prop
+// account and the alerts, and on a phone the second round cost a fifth of a
+// second before Pano could draw. Each later caller gets its own copy, taken
+// before anyone can change the first. A read with options of its own (an
+// abort signal) is never shared. Nothing is shared across a write: while one
+// is on its way every read goes out alone, and the reads from before it are
+// forgotten both when it starts and when it ends — a read that overlapped it
+// may hold the state from before it.
+const sharedGets = new Map();
+let writing = 0;
+export function api(path, opts = {}) {
+  if ((opts.method && opts.method !== "GET") || opts.body) {
+    writing++;
+    sharedGets.clear();
+    return request(path, opts).finally(() => { writing--; sharedGets.clear(); });
+  }
+  if (Object.keys(opts).length || writing) return request(path, opts);
+  const going = sharedGets.get(path);
+  if (going) return new Promise((resolve, reject) => going.joiners.push({ resolve, reject }));
+  const entry = { joiners: [] };
+  sharedGets.set(path, entry);
+  const done = () => { if (sharedGets.get(path) === entry) sharedGets.delete(path); };
+  return request(path).then((data) => {
+    done();
+    for (const j of entry.joiners) j.resolve(data && typeof data === "object" ? structuredClone(data) : data);
+    return data;
+  }, (err) => {
+    done();
+    for (const j of entry.joiners) j.reject(err);
+    throw err;
+  });
+}
+
+async function request(path, opts = {}) {
   let res;
   try {
     res = await fetch(path, {
