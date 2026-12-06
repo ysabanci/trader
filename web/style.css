@@ -612,13 +612,7 @@ input::placeholder, textarea::placeholder { color: var(--text-muted); }
 .watch-row .fav { position: absolute; left: 2px; opacity: 0; font-size: 11px; }
 .watch-row:hover .fav, .watch-row .fav.on { opacity: 1; }
 .watch-row .spark { grid-column: 1 / -1; height: 0; }
-.watch-row.flash-up { animation: flashUp .45s ease-out; }
-.watch-row.flash-down { animation: flashDown .45s ease-out; }
-@keyframes flashUp   { from { background: #0899813d; } to { background: transparent; } }
-@keyframes flashDown { from { background: #f236453d; } to { background: transparent; } }
-@media (prefers-reduced-motion: reduce) {
-  .watch-row.flash-up, .watch-row.flash-down { animation: none; }
-}
+/* A row's price flash is a script animation: chart.js updateWatchRow. */
 /* Small on purpose, but it has to read as a control rather than a stray
    character: a chip with its own ground and edge is legible at 18px where a
    bare faint glyph was not. */

@@ -149,6 +149,32 @@ func (s *Store) AllWatchedSymbols() ([]string, error) {
 	return out, rows.Err()
 }
 
+// LiveSymbols lists the symbols owner's pages price live, once each: the
+// watchlist, the demo orders and positions, and the journal trades still
+// open that were entered since since (the prop panel floats them). The live
+// stream sends an account no other symbol's quotes. Journal symbols are as
+// typed; the caller makes them canonical.
+func (s *Store) LiveSymbols(owner string, since time.Time) ([]string, error) {
+	rows, err := s.db.Query(`SELECT symbol FROM watchlist WHERE owner=?
+		UNION SELECT symbol FROM demo_orders WHERE owner=? AND status=?
+		UNION SELECT symbol FROM demo_positions WHERE owner=? AND outcome=?
+		UNION SELECT symbol FROM journal_trades WHERE owner=? AND outcome='open' AND lots > 0 AND entry_ts >= ?`,
+		owner, owner, DemoPending, owner, DemoOpen, owner, since.UnixMilli())
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := []string{}
+	for rows.Next() {
+		var sym string
+		if err := rows.Scan(&sym); err != nil {
+			return nil, err
+		}
+		out = append(out, sym)
+	}
+	return out, rows.Err()
+}
+
 // MaxWatchPerOwner bounds one account's watchlist. Every watched symbol is
 // polled for every account (AllWatchedSymbols), one after another against the
 // providers' shared quotas, so a list of hundreds would slow everyone's prices.
