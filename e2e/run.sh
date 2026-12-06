@@ -2,13 +2,19 @@
 # Runs the browser suites against a fresh server: builds trader, starts it on
 # an empty database with a test account, runs each suite in headless Chrome
 # and prints a tally. Everything lives in a temporary directory, removed at
-# the end unless E2E_KEEP=1. Needs Node, Chrome and network access to the
-# market data providers (Binance, Yahoo).
+# the end unless E2E_KEEP=1. Needs Node and Chrome.
+#
+# The server runs offline: prices are synthetic (trader -markets synthetic),
+# the calendar comes from e2e/fixtures.mjs, and a proxy that refuses every
+# connection stands in for the internet, so a run does not depend on what the
+# market did or on any provider answering. E2E_MARKETS=live runs on the real
+# providers instead, online.
 #
 #   ./e2e/run.sh                 # every suite
 #   ./e2e/run.sh demo journal    # some suites
 #
-# Settings: E2E_PORT (18750), E2E_CHROME (macOS Chrome), E2E_KEEP.
+# Settings: E2E_PORT (18750; fixtures on the next port), E2E_CHROME (macOS
+# Chrome), E2E_MARKETS (synthetic), E2E_KEEP.
 set -uo pipefail
 cd "$(dirname "$0")/.."
 
@@ -27,10 +33,21 @@ say() { printf '\033[1m%s\033[0m\n' "$*"; }
 say "derleniyor"
 go build -o "$E2E_TMP/trader" ./cmd/trader || exit 1
 mkdir -p "$E2E_TMP/db"
-"$E2E_TMP/trader" -addr "127.0.0.1:$PORT" -db "$E2E_TMP/db/trader.db" -backup-every 0 > "$E2E_TMP/server.log" 2>&1 &
+FIXTURES=$((PORT + 1))
+node e2e/fixtures.mjs "$FIXTURES" > "$E2E_TMP/fixtures.log" 2>&1 &
+FPID=$!
+disown "$FPID" # stopped by cleanup; no "Terminated" line for it
+if [ "${E2E_MARKETS:-synthetic}" = live ]; then
+  "$E2E_TMP/trader" -addr "127.0.0.1:$PORT" -db "$E2E_TMP/db/trader.db" -backup-every 0 > "$E2E_TMP/server.log" 2>&1 &
+else
+  # Loopback is never proxied: the fixtures stay reachable, nothing else is.
+  HTTP_PROXY=http://127.0.0.1:1 HTTPS_PROXY=http://127.0.0.1:1 NO_PROXY= \
+    "$E2E_TMP/trader" -addr "127.0.0.1:$PORT" -db "$E2E_TMP/db/trader.db" -backup-every 0 \
+    -markets synthetic -calendar-url "http://127.0.0.1:$FIXTURES/calendar.xml" > "$E2E_TMP/server.log" 2>&1 &
+fi
 PID=$!
 cleanup() {
-  kill "$PID" 2>/dev/null
+  kill "$PID" "$FPID" 2>/dev/null
   pkill -f "user-data-dir=$E2E_TMP" 2>/dev/null
   if [ "${E2E_KEEP:-}" = 1 ]; then echo "kayıtlar: $E2E_TMP"; else rm -rf "$E2E_TMP"; fi
 }

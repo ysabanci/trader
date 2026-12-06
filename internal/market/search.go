@@ -148,11 +148,17 @@ func (r *Registry) Search(q string, limit int) []Match {
 	}
 
 	for _, p := range r.providers {
-		bn, ok := p.(*Binance)
-		if !ok || bn.Futures() { // the futures worth offering are in the catalogue
-			continue
+		var found []string
+		switch v := p.(type) {
+		case *Binance:
+			if v.Futures() { // the futures worth offering are in the catalogue
+				continue
+			}
+			found = v.Search(q, limit)
+		case *Synthetic:
+			found = v.Search(q, limit)
 		}
-		for _, sym := range bn.Search(q, limit) {
+		for _, sym := range found {
 			out = append(out, Match{
 				Symbol:   "binance:" + sym,
 				Label:    sym,

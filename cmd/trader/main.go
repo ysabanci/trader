@@ -56,7 +56,19 @@ func main() {
 	flag.Int64Var(&cfg.warnDBMB, "warn-db-mb", 500, "warn on Telegram once the database passes this many MB; 0 turns it off")
 	flag.Float64Var(&cfg.warnDiskPct, "warn-disk-pct", 80, "warn on Telegram once the disk is this full, in percent; 0 turns it off")
 	flag.IntVar(&cfg.backupKeep, "backup-keep", 7, "how many backups to keep; 0 keeps every one")
+	// The browser suites (e2e/run.sh) run on made-up prices and a calendar of
+	// their own, so what they check does not depend on the day's market or on
+	// the providers answering.
+	markets := flag.String("markets", "live", "where prices come from: live, or synthetic (made up, for the browser tests)")
+	flag.StringVar(&cfg.calendarURL, "calendar-url", "", "economic calendar feed (default: ForexFactory's week)")
 	flag.Parse()
+	switch *markets {
+	case "live":
+	case "synthetic":
+		cfg.markets, cfg.pollOnly = market.NewSyntheticRegistry(), true
+	default:
+		log.Fatalf("-markets: %q bilinmiyor (live ya da synthetic)", *markets)
+	}
 
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
@@ -73,9 +85,10 @@ type config struct {
 	warnDBMB            int64
 	warnDiskPct         float64
 
-	// Left zero in production. The start-up test fills them so that nothing
-	// it starts reaches the internet, and so it learns the port it got.
+	// Left zero in production. -markets synthetic and the tests fill them so
+	// that nothing started reaches the internet.
 	markets     *market.Registry  // nil: the real providers
+	pollOnly    bool              // poll every price from markets, Binance's too
 	calendarURL string            // "": calendar.FeedURL
 	ready       func(addr string) // told the listening address once serving
 }
@@ -136,6 +149,13 @@ func run(parent context.Context, cfg config) error {
 
 	hub := live.NewHub()
 	manager := live.NewManager(hub, fd)
+	if cfg.pollOnly {
+		// In place of Binance's stream, which ticks every second: prices and
+		// the forming bars are read every two seconds from markets, which costs
+		// nothing when they are synthetic.
+		manager.PollOnly(2 * time.Second)
+		fd.TailFresh = 2 * time.Second
+	}
 	newsCollector := news.New(st)
 	newsCollector.OnNew = func(added int) {
 		hub.Publish(live.Event{Type: "news", Data: map[string]any{"added": added}})
