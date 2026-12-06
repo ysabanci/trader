@@ -56,7 +56,7 @@ func newRig(t *testing.T, startAt int) *rig {
 			}
 			return out, nil
 		},
-		func(s string) { r.sent = append(r.sent, s) })
+		func(e Event) { r.sent = append(r.sent, e.Text) })
 	r.w.now = func() time.Time { return r.now }
 	// Start just after bar startAt closed.
 	r.now = t0.Add(time.Duration(startAt+1)*time.Hour + time.Second)

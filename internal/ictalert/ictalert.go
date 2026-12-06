@@ -20,9 +20,14 @@ import (
 // Event is one thing the reading found, as a message says it.
 type Event struct {
 	Key   string    // what it is and when, so it is told once
+	Kind  string    // mss, cisd, smt or crt (Kinds)
+	Frame string    // the timeframe whose bars were read
 	Known time.Time // the close that made it a fact
 	Text  string
 }
+
+// Kinds are the events a reading tells, as an account picks them.
+var Kinds = []string{"mss", "cisd", "smt", "crt"}
 
 // crtFrames is the candle a timeframe's bars read ranges on: the 4-hour
 // candle from hourly bars, the day from 4-hour ones.
@@ -38,14 +43,16 @@ func Read(symbol string, iv market.Interval, cs, ps []market.Candle, pair string
 
 	for _, s := range ict.FindShifts(cs, d, false) {
 		out = append(out, Event{
-			Key:   fmt.Sprintf("mss|%s|%d", frame, s.At),
+			Key:  fmt.Sprintf("mss|%s|%d", frame, s.At),
+			Kind: "mss", Frame: frame,
 			Known: closeOf(s.At),
 			Text:  fmt.Sprintf("⚡ %s %s MSS %s %s%s", sym, frame, arrow(s.Dir), notify.Price(s.Level), took(s, iv)),
 		})
 	}
 	for _, c := range ict.FindCISD(cs) {
 		out = append(out, Event{
-			Key:   fmt.Sprintf("cisd|%s|%d", frame, c.At),
+			Key:  fmt.Sprintf("cisd|%s|%d", frame, c.At),
+			Kind: "cisd", Frame: frame,
 			Known: closeOf(c.At),
 			Text:  fmt.Sprintf("⚡ %s %s CISD %s %s", sym, frame, arrow(c.Dir), notify.Price(c.Level)),
 		})
@@ -54,7 +61,8 @@ func Read(symbol string, iv market.Interval, cs, ps []market.Candle, pair string
 		other := notify.Symbol(pair)
 		for _, v := range ict.FindSMT(cs, ps, d, ict.Options{}.Clamp(), pair, inverse) {
 			out = append(out, Event{
-				Key:   fmt.Sprintf("smt|%s|%d", frame, v.To),
+				Key:  fmt.Sprintf("smt|%s|%d", frame, v.To),
+				Kind: "smt", Frame: frame,
 				Known: time.Unix(v.Known, 0).UTC(),
 				Text:  fmt.Sprintf("⚡ %s %s SMT %s: %s", sym, frame, arrow(v.Dir), smtWhat(v, sym, other)),
 			})
@@ -68,7 +76,8 @@ func Read(symbol string, iv market.Interval, cs, ps []market.Candle, pair string
 				swept = r.Low
 			}
 			out = append(out, Event{
-				Key:   fmt.Sprintf("crt|%s|%d", f, r.End),
+				Key:  fmt.Sprintf("crt|%s|%d", f, r.End),
+				Kind: "crt", Frame: frame,
 				Known: time.Unix(r.End, 0).UTC(),
 				Text: fmt.Sprintf("⚡ %s %s CRT %s: %s süpürüldü, hedef %s",
 					sym, f, arrow(r.Dir), notify.Price(swept), notify.Price(r.Target)),
@@ -137,7 +146,7 @@ type Watcher struct {
 	symbol  string
 	frames  []market.Interval
 	candles Candles
-	send    func(text string)
+	send    func(Event)
 	now     func() time.Time
 
 	started time.Time
@@ -153,8 +162,8 @@ const bars = 400
 // have the closed bar.
 const settle = 20 * time.Second
 
-// New returns a watcher for symbol on frames. send delivers a message.
-func New(symbol string, frames []market.Interval, candles Candles, send func(string)) *Watcher {
+// New returns a watcher for symbol on frames. send delivers an event.
+func New(symbol string, frames []market.Interval, candles Candles, send func(Event)) *Watcher {
 	return &Watcher{
 		symbol: symbol, frames: frames, candles: candles, send: send, now: time.Now,
 		done: map[market.Interval]time.Time{}, seen: map[string]time.Time{},
@@ -235,7 +244,7 @@ func (w *Watcher) read(ctx context.Context, iv market.Interval, close time.Time)
 		// Only what this close made a fact, and nothing from before the
 		// watcher started; an older event first read now is not news.
 		if e.Known.After(w.started) && !e.Known.Before(close.Add(-d)) {
-			w.send(e.Text)
+			w.send(e)
 		}
 	}
 	return true

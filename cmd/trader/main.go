@@ -134,11 +134,14 @@ func main() {
 	srv.SetCalendar(cal)
 	newsWarner := calendar.NewWarner(st, newsPhone, srv.TelegramOwners)
 
-	// BTC's ICT events and its estimated liquidation zones go to Telegram as
-	// they happen; with no Telegram there is nowhere to tell them.
+	// ICT events go to each account's Telegram as it chose them (the
+	// administrator's default: BTC on 1h and 4h), and BTC's estimated
+	// liquidation zones to the administrator's; with no Telegram there is
+	// nowhere to tell them.
 	if tg != nil {
-		ictWatch := ictalert.New("binance:BTCUSDT", []market.Interval{market.Hour1, market.Hour4},
-			fd.Candles, tg.For(notify.KindICT).Notify)
+		ictWatch := ictalert.NewMulti(fd.Candles, srv.ICTSubs, func(owner, text string) {
+			srv.Tell(owner, notify.KindICT, text)
+		})
 		liqWatch := liqmap.New("BTCUSDT", liqmap.Binance{Client: &http.Client{Timeout: 30 * time.Second}},
 			tg.For(notify.KindLiq).Notify)
 		go ictWatch.Run(ctx)

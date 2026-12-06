@@ -29,6 +29,7 @@ const state = {
   linkURL: null,    // a t.me link handed out and not used yet
   levelCond: "cross", // what a new level alert waits for: a touch or a sweep
   levels: { sym: null, at: 0, list: [], loading: null }, // the symbol's levels as they stand
+  ict: { data: null, watch: [], at: 0, loading: false, open: false }, // the account's ICT choice (/api/alerts/ict)
   ctx: null,       // what the chart hands over: symbol, layer, series, redraw
   scope: "symbol",  // the list shows this symbol's alerts, or all of them
 };
@@ -44,6 +45,7 @@ export function attachAlerts(ctx) {
   onLive("resync", () => refresh()); // alerts that fired while the stream was down
   onLive("telegram", (d) => {
     state.linkURL = null;
+    state.ict.data = null; // whether ICT events can reach it changed
     toast(d?.linked ? `Telegram bağlandı${d.name ? ` · ${d.name}` : ""}` : "Telegram bağlantısı kaldırıldı");
     refresh();
   });
@@ -350,6 +352,7 @@ function renderList() {
       el("span", { text: `${ticker(sym)}: PDH/PDL, Asya ve hafta seviyeleri süpürülünce haber ver` }),
     ]),
     levelSwitches(sym),
+    ictSection(),
     ...(state.tg ? [telegramRoutes()] : []),
     el("div", { class: "alert-foot" }, [
       telegramStatus(),
@@ -408,6 +411,69 @@ function levelSwitches(sym) {
       });
     })),
   ]);
+}
+
+const ICT_KINDS = [["mss", "MSS"], ["cisd", "CISD"], ["smt", "SMT"], ["crt", "CRT"]];
+
+// ictSection is the account's choice of ICT events for Telegram: which of its
+// watched symbols, on which timeframes, which events, and optionally only in
+// some killzones. Folded to one line of what is on; each click is saved.
+function ictSection() {
+  const st = state.ict;
+  if (!st.data) {
+    if (!st.loading && Date.now() - st.at > 5e3) loadICT();
+    return el("div", { class: "alert-ict" }, [el("span", { class: "muted", text: "ICT alarmları…" })]);
+  }
+  const d = st.data;
+  const p = d.prefs;
+  const save = guard(async (next) => {
+    const r = await put("/api/alerts/ict", next);
+    st.data = { ...d, prefs: r.prefs, chosen: true };
+    renderList();
+  });
+  const toggle = (list, v) => (list.includes(v) ? list.filter((x) => x !== v) : [...list, v]);
+  const chip = (label, on, onclick) => el("button", { type: "button", class: "tf-chip" + (on ? " on" : ""), text: label, onclick });
+  const symbols = [...new Set([...st.watch, ...p.symbols])];
+  const kindsOn = p.kinds.length ? p.kinds : ICT_KINDS.map(([k]) => k);
+  const summary = p.symbols.length && p.frames.length
+    ? [p.symbols.map(ticker).join(", "), p.frames.join(" "),
+      p.kinds.length ? p.kinds.map((k) => k.toUpperCase()).join(" ") : "tüm olaylar",
+      p.zones.length ? p.zones.join(", ") : null].filter(Boolean).join(" · ")
+    : "kapalı";
+  return el("details", { class: "alert-ict", open: st.open ? "" : null, ontoggle: (ev) => { st.open = ev.currentTarget.open; } }, [
+    el("summary", {}, [el("span", { text: "ICT alarmları" }), el("span", { class: "muted alert-ict-sum", text: summary })]),
+    el("div", { class: "alert-ict-body" }, [
+      d.telegram ? null : el("div", { class: "muted", text: "Telegram bağlı değil — ICT alarmları yalnız Telegram'a gelir." }),
+      el("span", { class: "muted", text: `Semboller · izleme listen, en fazla ${d.max}` }),
+      el("div", { class: "tf-chips" }, symbols.length ? symbols.map((s) => chip(ticker(s), p.symbols.includes(s), () => {
+        if (!p.symbols.includes(s) && p.symbols.length >= d.max) return toast(`En fazla ${d.max} sembol`);
+        save({ ...p, symbols: toggle(p.symbols, s) });
+      })) : [el("span", { class: "muted", text: "İzleme listen boş" })]),
+      el("span", { class: "muted", text: "Periyot" }),
+      el("div", { class: "tf-chips" }, d.frames.map((f) => chip(f, p.frames.includes(f), () => save({ ...p, frames: toggle(p.frames, f) })))),
+      el("span", { class: "muted", text: "Olaylar" }),
+      el("div", { class: "tf-chips" }, ICT_KINDS.map(([k, label]) => chip(label, kindsOn.includes(k), () => {
+        const next = toggle(kindsOn, k);
+        if (!next.length) return toast("En az bir olay seç");
+        save({ ...p, kinds: next.length === ICT_KINDS.length ? [] : next });
+      }))),
+      el("span", { class: "muted", text: "Killzone · seçmezsen her saat" }),
+      el("div", { class: "tf-chips" }, d.zones.map((z) => chip(z, p.zones.includes(z), () => save({ ...p, zones: toggle(p.zones, z) })))),
+    ]),
+  ]);
+}
+
+async function loadICT() {
+  const st = state.ict;
+  st.loading = true;
+  try {
+    const [data, watch] = await Promise.all([api("/api/alerts/ict"), api("/api/watchlist").catch(() => [])]);
+    st.data = data;
+    st.watch = (watch || []).map((w) => w.symbol).filter(Boolean);
+  } catch { /* shown as loading; asked again in a few seconds */ }
+  st.loading = false;
+  st.at = Date.now();
+  renderList();
 }
 
 async function loadLevels(sym) {
@@ -477,7 +543,7 @@ function telegramStatus() {
 const TG_KINDS = [
   ["alert", "Fiyat ve çizim alarmları"],
   ["sweep", "Süpürme alarmları"],
-  ["ict", "BTC ICT olayları (MSS, CISD, SMT, CRT)"],
+  ["ict", "ICT olayları (MSS, CISD, SMT, CRT)"],
   ["liq", "BTC likidasyon bölgeleri"],
   ["demo", "Demo hesap: dolan emir, SL, TP"],
   ["news", "Haber uyarıları"],
