@@ -83,8 +83,9 @@ func (g *gzipWriter) Write(p []byte) (int, error) {
 }
 
 // Flush passes streaming responses straight through. An event stream must never
-// be buffered or compressed: the whole point is that each event leaves
-// immediately, and gzip would hold bytes back waiting for more input.
+// be buffered here: the whole point is that each event leaves immediately, and
+// this gzip would hold bytes back waiting for more input. The live stream
+// compresses itself, flushing after every event (livegzip.go).
 func (g *gzipWriter) Flush() {
 	if !g.decided {
 		g.decide(false)

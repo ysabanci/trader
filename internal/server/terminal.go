@@ -127,6 +127,8 @@ func (s *Server) live(w http.ResponseWriter, r *http.Request) {
 	h.Set("Cache-Control", "no-cache, no-transform")
 	h.Set("Connection", "keep-alive")
 	h.Set("X-Accel-Buffering", "no")
+	out := s.liveOutput(w, r, flusher) // livegzip.go
+	defer out.close()
 	w.WriteHeader(http.StatusOK)
 
 	events, cancel := s.hub.Subscribe()
@@ -137,11 +139,7 @@ func (s *Server) live(w http.ResponseWriter, r *http.Request) {
 		if err != nil {
 			return true
 		}
-		if _, err := fmt.Fprintf(w, "data: %s\n\n", payload); err != nil {
-			return false
-		}
-		flusher.Flush()
-		return true
+		return out.write("data: "+string(payload)+"\n\n") == nil
 	}
 
 	// Only what this page shows: see liveInterest. The wait is taken before
@@ -211,10 +209,9 @@ func (s *Server) live(w http.ResponseWriter, r *http.Request) {
 				return
 			}
 		case <-ping.C:
-			if _, err := fmt.Fprint(w, ": ping\n\n"); err != nil {
+			if out.write(": ping\n\n") != nil {
 				return
 			}
-			flusher.Flush()
 		}
 	}
 }

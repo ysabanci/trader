@@ -1,0 +1,89 @@
+package server
+
+import (
+	"compress/gzip"
+	"io"
+	"net/http"
+	"os"
+	"strings"
+)
+
+// The live stream is the panel's steadiest traffic: with a watchlist of
+// fifteen and a chart open, about 6 MB an hour, most of it quotes repeating
+// the same keys. Gzip over the whole stream, flushed after each event, sends
+// about a seventh of that (0.9 MB an hour, measured on a two-minute
+// recording; per-event gzip saved only a third). Each event still leaves at
+// once: a sync flush ends it on a byte boundary the browser can inflate.
+//
+// A writer holds about 800 KB for as long as its stream is open, so at most
+// liveGzipMax streams are compressed at once and the rest go as before.
+// TRADER_LIVE_GZIP=0 turns it off, should a proxy on the way start holding
+// the compressed stream back.
+
+const liveGzipMax = 64
+
+// liveGzip is the server's share of compressed streams.
+type liveGzip struct {
+	on    bool
+	slots chan struct{}
+}
+
+func newLiveGzip() liveGzip {
+	return liveGzip{on: os.Getenv("TRADER_LIVE_GZIP") != "0", slots: make(chan struct{}, liveGzipMax)}
+}
+
+// liveOut is where one stream's events go: straight to the response, or
+// through gzip.
+type liveOut struct {
+	w       io.Writer
+	gz      *gzip.Writer
+	flusher http.Flusher
+	release func()
+}
+
+// liveOutput chooses for r's stream, and must be called before the headers
+// are written: compressing sets Content-Encoding.
+func (s *Server) liveOutput(w http.ResponseWriter, r *http.Request, flusher http.Flusher) *liveOut {
+	out := &liveOut{w: w, flusher: flusher}
+	if !s.liveGzip.on || !strings.Contains(r.Header.Get("Accept-Encoding"), "gzip") {
+		return out
+	}
+	select {
+	case s.liveGzip.slots <- struct{}{}:
+	default:
+		return out // every slot taken: this one goes plain
+	}
+	gz, err := gzip.NewWriterLevel(w, gzip.DefaultCompression)
+	if err != nil {
+		<-s.liveGzip.slots
+		return out
+	}
+	w.Header().Set("Content-Encoding", "gzip")
+	out.w, out.gz = gz, gz
+	out.release = func() { <-s.liveGzip.slots }
+	return out
+}
+
+// write sends a piece of the stream and pushes it out at once.
+func (o *liveOut) write(s string) error {
+	if _, err := io.WriteString(o.w, s); err != nil {
+		return err
+	}
+	if o.gz != nil {
+		if err := o.gz.Flush(); err != nil {
+			return err
+		}
+	}
+	o.flusher.Flush()
+	return nil
+}
+
+// close ends the stream's gzip, if any, and gives back its slot.
+func (o *liveOut) close() {
+	if o.gz == nil {
+		return
+	}
+	o.gz.Close()
+	o.flusher.Flush()
+	o.release()
+}

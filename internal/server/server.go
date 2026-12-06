@@ -81,6 +81,9 @@ type Server struct {
 
 	// reqLimits is every account's request buckets (ratelimit.go).
 	reqLimits *limiter
+
+	// liveGzip bounds the live streams compressed at once (livegzip.go).
+	liveGzip liveGzip
 }
 
 // New returns a server serving the panel from webFS. addr is the listen address,
@@ -91,7 +94,7 @@ func New(f *feed.Feed, st *store.Store, webFS fs.FS, addr string) *Server {
 		host = addr
 	}
 	return &Server{feed: f, store: st, web: webFS, host: host, assets: buildAssets(webFS, os.Getenv("TRADER_MINIFY") != "0"),
-		reqLimits: newLimiter()}
+		reqLimits: newLimiter(), liveGzip: newLiveGzip()}
 }
 
 // handlerTimeout bounds a single request's work. Unlike the server's

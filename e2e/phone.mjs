@@ -138,6 +138,25 @@ try {
     await js(`fetch('/api/alerts?id=${id}', { method: 'DELETE' })`);
   }
 
+  // The live stream comes gzipped (a seventh of the bytes) and still event
+  // by event: the snapshot at once, then quotes as the market trades.
+  const stream = await js(`(async () => {
+    const ctl = new AbortController();
+    const r = await fetch('/api/live', { signal: ctl.signal });
+    const reader = r.body.pipeThrough(new TextDecoderStream()).getReader();
+    const t0 = performance.now(); let text = '', first = null;
+    while (performance.now() - t0 < 5000) {
+      const { value, done } = await Promise.race([reader.read(), new Promise((res) => setTimeout(() => res({ value: '' }), 500))]);
+      if (done) break;
+      text += value || '';
+      if (first === null && text.includes('"snapshot"')) first = Math.round(performance.now() - t0);
+    }
+    ctl.abort();
+    return { enc: r.headers.get('content-encoding'), first, quotes: (text.match(/"type":"quote"/g) || []).length };
+  })()`);
+  check("PZ1 canlı akış gzip'li ve olay olay geliyor: anlık durum hemen, fiyatlar akıyor",
+    stream.enc === "gzip" && stream.first !== null && stream.first < 1500 && stream.quotes > 0, JSON.stringify(stream));
+
   // A phone held sideways keeps the phone's shell.
   await send("Emulation.setDeviceMetricsOverride", { width: 844, height: 390, deviceScaleFactor: 2, mobile: true });
   await js(`location.assign('/grafik/BTCUSDT/15m')`); await sleep(4000);
