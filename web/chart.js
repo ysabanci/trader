@@ -489,6 +489,10 @@ export function initChart() {
   onLive("bar", onBar);
   onLive("snapshot", () => renderWatchlist());
   onLive("resync", catchUp);
+  // The server forgets a chart whose page went quiet for minutes (a phone
+  // put away, a laptop asleep): it is told again, or its live candles and
+  // its price stay off after the return.
+  onLive("resync", announceCharts);
   setInterval(sweepFreshness, 5000);
 
   applyLayout(state.layout);
@@ -1233,9 +1237,21 @@ function onBar(bar) {
   if (!state.hovering) renderLegend();
 }
 
+// The watchlist is painted once a frame with the latest quote of each
+// symbol, not on every message: a frame that would show two prices for one
+// row shows the second, and a hidden page paints nothing until it is back.
+const watchDue = new Map();
+let watchFrame = 0;
+function paintWatchDue() {
+  watchFrame = 0;
+  for (const q of watchDue.values()) updateWatchRow(q);
+  watchDue.clear();
+}
+
 function onQuote(q) {
   lastSeen.set(q.symbol, Date.now());
-  updateWatchRow(q);
+  watchDue.set(q.symbol, q);
+  if (!watchFrame) watchFrame = requestAnimationFrame(paintWatchDue);
   if (q.symbol === state.symbol) {
     updateHeaderQuote();
     keyLevelsQuote(q);
@@ -1726,12 +1742,18 @@ function updateWatchRow(q) {
   const chg = row.querySelector(".chg");
   chg.textContent = pct(q.changePct);
   chg.className = "chg dir " + signClass(q.changePct);
-  if (prev && q.price !== prev) {
-    row.classList.remove("flash-up", "flash-down");
-    void row.offsetWidth; // restart the animation
-    row.classList.add(q.price > prev ? "flash-up" : "flash-down");
+  if (prev && q.price !== prev && !calmMotion.matches) {
+    row.animate([{ backgroundColor: q.price > prev ? FLASH_UP : FLASH_DOWN }, { backgroundColor: "transparent" }],
+      { duration: 450, easing: "ease-out" });
   }
 }
+
+// A row's flash is started from script. Restarting a CSS animation meant
+// taking its class off, reading offsetWidth and putting it back: a forced
+// layout of the whole page for every quote, some twenty a second with a full
+// watchlist, which a phone drawing the chart beside it felt.
+const FLASH_UP = "#0899813d", FLASH_DOWN = "#f236453d";
+const calmMotion = matchMedia("(prefers-reduced-motion: reduce)");
 
 /* ── timeframes ─────────────────────────────────────────────────────── */
 

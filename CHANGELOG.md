@@ -8,6 +8,16 @@ running build is identified by its commit (`/api/health` → `build`).
 
 ## Unreleased
 
+- Lighter on a phone. The live stream sends a page only the prices it can
+  show (the account's watchlist, demo orders and positions, open journal
+  trades, the session's charts) and only its charts' candles; before, every
+  page got every symbol anyone streamed. On a phone or tablet the stream
+  closes once the page has been in the background for 30 seconds and
+  reopens on return, catching up as after a sleep; a desktop keeps it for
+  the alert's notification. The watchlist is painted once a frame, its
+  flash without forcing a layout per quote.
+- Coming back after minutes away no longer leaves the chart without live
+  candles: the page tells the server its charts again on every resync.
 - ICT alerts are each account's own: in the alerts pane, ICT alarmları picks
   up to ten symbols from the watchlist, the timeframes (15m, 1h, 4h), the
   events (MSS, CISD, SMT, CRT) and optionally the killzones they may come

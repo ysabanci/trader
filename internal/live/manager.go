@@ -173,6 +173,17 @@ func (m *Manager) SetCharts(viewer string, refs []ChartRef) {
 	}
 }
 
+// ViewerCharts returns the charts viewer has open, as SetCharts last set them.
+func (m *Manager) ViewerCharts(viewer string) []ChartRef {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	var out []ChartRef
+	for _, c := range m.charts[viewer] {
+		out = append(out, ChartRef{Symbol: c.symbol, Interval: c.interval})
+	}
+	return out
+}
+
 // KeepChart marks viewer as still looking at its charts.
 func (m *Manager) KeepChart(viewer string) {
 	m.mu.Lock()
