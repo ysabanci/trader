@@ -73,10 +73,12 @@ func (r Routes) Normalize() (Routes, error) {
 	return out, nil
 }
 
-// The two chats a message can go to.
+// The chats a message can go to: the owner's, the group, or one an account
+// linked, written toChat and its id.
 const (
 	toPrivate = "private"
 	toGroup   = "group"
+	toChat    = "chat:"
 )
 
 type message struct{ to, text string }
@@ -116,6 +118,7 @@ type Telegram struct {
 	private string
 	group   string        // empty: no group
 	routes  func() Routes // nil: DefaultRoutes
+	me      string        // the bot's username, once asked (Me)
 }
 
 // MaxAge is how long a message may wait before it is not worth sending, and
@@ -227,6 +230,15 @@ func (t *Telegram) Broadcast(text string) (group bool) {
 		return true
 	}
 	return false
+}
+
+// SendTo queues text for one chat, an account's own: it is kept and retried
+// like every other message.
+func (t *Telegram) SendTo(chat, text string) {
+	if t == nil || chat == "" {
+		return
+	}
+	t.enqueue(message{toChat + chat, text})
 }
 
 // Sender is a Telegram fixed to one kind of message, for callers that only
@@ -354,6 +366,9 @@ func (e errHTTP) permanent() bool {
 }
 
 func (t *Telegram) chat(to string) string {
+	if id, ok := strings.CutPrefix(to, toChat); ok {
+		return id
+	}
 	t.mu.Lock()
 	defer t.mu.Unlock()
 	if to == toGroup {

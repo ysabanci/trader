@@ -8,6 +8,13 @@ running build is identified by its commit (`/api/health` → `build`).
 
 ## Unreleased
 
+- Every account can link its own Telegram: Alerts → Telegram'ı bağla opens
+  the bot with a one-time code, good for ten minutes, and pressing Start
+  there sends that account's alerts, demo fills and calendar warnings to
+  that chat. Before, only the administrator's alerts reached Telegram;
+  anyone else's stayed on the page. Ayır in the pane, or /stop in the chat,
+  unlinks it. The administrator's messages still follow the service's chats
+  and the private/group table.
 - US500 and NAS100 trade around the clock and in real time: they are
   Hyperliquid's S&P 500 and Nasdaq 100 perpetuals, at the cash index's
   level, read on the broker's 17:00 New York day like gold and forex. A

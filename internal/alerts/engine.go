@@ -17,7 +17,9 @@ import (
 // Notifier delivers a message to Telegram. kind (notify.KindAlert or
 // notify.KindSweep) decides which chats it reaches.
 type Notifier interface {
-	Send(kind, text string)
+	// Tell sends an account's message where it reads it, and reports
+	// whether it went anywhere.
+	Tell(owner, kind, text string) bool
 }
 
 // SweepSource reads a symbol's ChartGo levels, swept ones marked.
@@ -38,9 +40,8 @@ const sweepEvery = time.Minute
 type Engine struct {
 	store  *store.Store
 	hub    *live.Hub
-	tg     Notifier                // nil: no Telegram configured
-	toTG   func(owner string) bool // whose alerts may go to that chat
-	sweeps SweepSource             // nil: sweep alerts never fire
+	tg     Notifier    // nil: no Telegram configured
+	sweeps SweepSource // nil: sweep alerts never fire
 	now    func() time.Time
 
 	mu       sync.Mutex
@@ -52,14 +53,11 @@ type Engine struct {
 	reload chan struct{}
 }
 
-// New returns an engine. tg may be nil; toTG decides per owner whether their
-// alerts go to the configured chat, which belongs to one person.
-func New(st *store.Store, hub *live.Hub, tg Notifier, toTG func(string) bool, sweeps SweepSource) *Engine {
-	if toTG == nil {
-		toTG = func(string) bool { return false }
-	}
+// New returns an engine. tg may be nil; it decides per owner where their
+// alerts go.
+func New(st *store.Store, hub *live.Hub, tg Notifier, sweeps SweepSource) *Engine {
 	return &Engine{
-		store: st, hub: hub, tg: tg, toTG: toTG, sweeps: sweeps,
+		store: st, hub: hub, tg: tg, sweeps: sweeps,
 		now:   time.Now,
 		armed: map[string][]*store.Alert{}, last: map[string]float64{},
 		lastFire: map[int64]time.Time{}, seen: map[int64]map[string]bool{},
@@ -194,12 +192,12 @@ func (e *Engine) fire(a *store.Alert, price float64, dir string, at time.Time, d
 		log.Printf("alerts: %d kaydedilemedi: %v", a.ID, err)
 	}
 	text := e.message(a, price, dir, detail)
-	if e.tg != nil && e.toTG(a.Owner) {
+	if e.tg != nil {
 		kind := notify.KindAlert
 		if a.Kind == store.AlertSweep {
 			kind = notify.KindSweep
 		}
-		e.tg.Send(kind, text)
+		e.tg.Tell(a.Owner, kind, text)
 	}
 	e.hub.Publish(live.Event{Type: "alert", Owner: a.Owner, Data: map[string]any{
 		"id": a.ID, "symbol": a.Symbol, "kind": a.Kind, "drawingId": a.DrawingID,

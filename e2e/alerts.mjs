@@ -149,6 +149,12 @@ await js(`document.querySelector('#sp-alerts .alert-sweep input').click()`); awa
 list = await alerts();
 check("süpürme alarmı anahtarı alarm kurdu", list.some((a) => a.kind === "sweep" && a.active));
 await shot("03-alarm-listesi");
+// The e2e server has no bot: the foot says so instead of offering a link.
+const tgFoot = await js(`document.querySelector('#sp-alerts .alert-foot')?.textContent || ''`);
+check("Telegram kurulu değilken alt satır bunu söylüyor, bağla düğmesi yok",
+  /Telegram bu sunucuda kurulu değil/.test(tgFoot) && !/Telegram'ı bağla/.test(tgFoot), tgFoot);
+const link = await js(`fetch('/api/telegram/link').then(r => r.json())`);
+check("bağlantı durumu: bot yok, yönetici, bağlı değil", link && link.available === false && link.admin === true && link.linked === false, JSON.stringify(link));
 await js(`window.__alertToasts = []`);
 await js(`[...document.querySelectorAll('#sp-alerts button')].find(b => b.textContent === 'Deneme bildirimi').click()`); await sleep(1500);
 const testToast = await js(`window.__alertToasts.join(' | ')`);

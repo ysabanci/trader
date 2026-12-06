@@ -25,6 +25,8 @@ const state = {
   all: [],          // every alert of this account, newest first
   telegram: false,
   tg: null,         // where each kind of message goes (/api/telegram), admin only
+  link: null,       // this account's Telegram: available, admin, linked, name
+  linkURL: null,    // a t.me link handed out and not used yet
   ctx: null,       // what the chart hands over: symbol, layer, series, redraw
   scope: "symbol",  // the list shows this symbol's alerts, or all of them
 };
@@ -38,6 +40,11 @@ export function attachAlerts(ctx) {
   onLive("alert", onFired);
   onLive("alerts", () => refresh());
   onLive("resync", () => refresh()); // alerts that fired while the stream was down
+  onLive("telegram", (d) => {
+    state.linkURL = null;
+    toast(d?.linked ? `Telegram bağlandı${d.name ? ` · ${d.name}` : ""}` : "Telegram bağlantısı kaldırıldı");
+    refresh();
+  });
   $("#btn-alerts")?.addEventListener("click", () => openAlertList());
   onPane("alerts", (open) => { if (open) { renderList(); refresh(); } });
   refresh();
@@ -48,9 +55,11 @@ export async function refresh() {
     const res = await api("/api/alerts");
     state.all = res?.alerts || [];
     state.telegram = !!res?.telegram;
-    // Only the account whose alerts reach Telegram — the admin — may see or
-    // change where they go.
-    state.tg = state.telegram ? await api("/api/telegram").catch(() => state.tg) : null;
+    state.link = res?.link || null;
+    if (state.link?.linked) state.linkURL = null;
+    // Only the admin, whose messages follow the service's chats, may see or
+    // change where each kind goes; anyone else links a chat of their own.
+    state.tg = state.link?.admin && state.telegram ? await api("/api/telegram").catch(() => state.tg) : null;
   } catch { /* the list stays as it was; the next event retries */ }
   updateBadge();
   state.ctx?.redraw();
@@ -316,7 +325,7 @@ function renderList() {
     ]),
     ...(state.tg ? [telegramRoutes()] : []),
     el("div", { class: "alert-foot" }, [
-      el("span", { class: "muted", text: state.telegram ? "Telegram bağlı" : "Telegram bağlı değil" }),
+      telegramStatus(),
       el("button", {
         class: "ghost small", type: "button", text: "Deneme bildirimi",
         onclick: guard(async () => {
@@ -328,6 +337,58 @@ function renderList() {
       }),
     ]),
   );
+}
+
+// telegramStatus says where this account's messages go. The admin's follow
+// the table above. Anyone else links a chat of their own: the button opens the
+// bot with a one-time code, and the page hears back (a "telegram" event) once
+// Start is pressed there.
+function telegramStatus() {
+  const l = state.link;
+  if (!l?.available) return el("span", { class: "muted", text: "Telegram bu sunucuda kurulu değil" });
+  if (l.admin) return el("span", { class: "muted", text: state.telegram ? "Telegram bağlı" : "Telegram bağlı değil" });
+  if (l.linked) {
+    return el("span", { class: "alert-tg-link" }, [
+      el("span", { class: "muted", text: `Telegram: ${l.name || "bağlı"}` }),
+      el("button", {
+        class: "ghost small", type: "button", text: "Ayır", title: "Bu hesabın bildirimleri artık Telegram'a gitmez",
+        onclick: guard(async () => {
+          await del("/api/telegram/link");
+          await refresh();
+        }),
+      }),
+    ]);
+  }
+  if (state.linkURL) {
+    // Shown as a link too: a popup blocker may have stopped the new tab, and
+    // on a phone the link opens the Telegram app.
+    return el("span", { class: "alert-tg-link" }, [
+      el("a", { href: state.linkURL, target: "_blank", rel: "noopener", text: "Telegram'da aç" }),
+      el("span", { class: "muted", text: "→ Başlat'a bas (10 dk)" }),
+    ]);
+  }
+  return el("button", {
+    class: "ghost small", type: "button", text: "Telegram'ı bağla",
+    title: "Telegram'da botu açar; Başlat'a basınca bu hesabın alarmları oraya da gelir",
+    onclick: guard(async () => {
+      // The tab is opened before the request: opened after it, a popup
+      // blocker takes it for one the page opened on its own.
+      const win = window.open("", "_blank");
+      let r;
+      try {
+        r = await post("/api/telegram/link", {});
+      } catch (err) {
+        win?.close();
+        throw err;
+      }
+      state.linkURL = r.url;
+      if (win) {
+        win.opener = null;
+        win.location.href = r.url;
+      }
+      renderList();
+    }),
+  });
 }
 
 // The kinds of Telegram message, in the server's order (notify.Kinds).
