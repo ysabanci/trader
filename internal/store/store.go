@@ -307,6 +307,17 @@ var onceMigrations = []struct {
 			`UPDATE news_sources SET enabled = 0 WHERE url = 'https://www.fxstreet.com/rss/news'`,
 		},
 	},
+	{
+		// drawings_symbol was (symbol, interval) in a new file and (owner,
+		// symbol, interval) in one whose drawings were rebuilt, so which index a
+		// file held depended on the release that created it. Every query on
+		// drawings filters on owner first, which drawings_owner_symbol serves:
+		// the first shape was never used and the second is a copy of it.
+		name: "drawings-symbol-index",
+		stmts: []string{
+			`DROP INDEX IF EXISTS drawings_symbol`,
+		},
+	},
 }
 
 // runOnce applies each one-off migration not yet recorded, together with its
@@ -508,7 +519,6 @@ func rebuildDrawings(db *sql.DB) error {
 		fmt.Sprintf("INSERT INTO drawings_owned (%s) SELECT %s FROM drawings", cols, cols),
 		"DROP TABLE drawings",
 		"ALTER TABLE drawings_owned RENAME TO drawings",
-		"CREATE INDEX IF NOT EXISTS drawings_symbol ON drawings (owner, symbol, interval)",
 	} {
 		if _, err := tx.Exec(q); err != nil {
 			tx.Rollback()

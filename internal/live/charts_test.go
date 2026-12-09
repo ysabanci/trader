@@ -118,3 +118,28 @@ func TestOneViewerStreamsEveryChartOfItsLayout(t *testing.T) {
 		t.Fatalf("canlı tutulan düzenin akış sayısı %d, 2 olmalı", n)
 	}
 }
+
+// TestPollOnlyPollsBinanceToo: with PollOnly, Binance's symbols and charts go
+// to the poller like any other provider's, and Run starts no Binance stream.
+func TestPollOnlyPollsBinanceToo(t *testing.T) {
+	m := NewManager(NewHub(), &fakeSource{})
+	m.PollOnly(time.Second)
+	m.SetWatchlist([]string{"binance:BTCUSDT", "binancef:XAUUSDT", "yahoo:EURUSD=X"})
+	m.SetChart("ali", "binance:ETHUSDT", "15m")
+
+	m.poller.mu.Lock()
+	symbols := strings.Join(m.poller.symbols, ",")
+	charts := fmt.Sprint(m.poller.charts)
+	m.poller.mu.Unlock()
+	for _, ref := range []string{"binance:BTCUSDT", "binancef:XAUUSDT", "yahoo:EURUSD=X", "binance:ETHUSDT"} {
+		if !strings.Contains(symbols, ref) {
+			t.Errorf("%s yoklanmıyor: %s", ref, symbols)
+		}
+	}
+	if !strings.Contains(charts, "binance:ETHUSDT") {
+		t.Errorf("ETH grafiği yoklanmıyor: %s", charts)
+	}
+	if len(m.streamers()) != 0 {
+		t.Fatalf("Binance toplayıcısı kaldı: %v", m.streamers())
+	}
+}
