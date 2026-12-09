@@ -64,16 +64,27 @@ try {
   // bars keeps the lines, and the points the steps below use, on the plot.
   await js(`(${MOD("chart.js")}).then((m) => m.chartState().chart.priceScale('right').applyOptions({ scaleMargins: { top: 0.3, bottom: 0.3 } }))`);
   await sleep(500);
-  // Then held still: a quote two seconds later that stretched the scale moved
-  // the stop line off the point measured for it, and the drag that followed
-  // panned the chart instead (D9, then D9b on the panned scale).
+  // Then held still, so the line stays where it is measured.
   await js(`(${MOD("chart.js")}).then((m) => m.chartState().chart.priceScale('right').applyOptions({ autoScale: false }))`);
 
-  // Drag the stop 40 px down on the chart.
-  const geo = await js(`(${MOD("chart.js")}).then((m) => { const s = m.chartState(); const r = document.getElementById('chart-stage').getBoundingClientRect();
+  // Drag the stop 40 px down on the chart, pressing only once the demo layer
+  // has the line under the point (its own hit test, as the hover tip asks
+  // it). Twice in CI the press missed the line — no stop reached the server —
+  // and the drag panned the chart instead (D9, then D9b on the panned scale);
+  // if the line is never there, what lies under the point is reported.
+  const measure = () => js(`(${MOD("chart.js")}).then((m) => { const s = m.chartState(); const r = document.getElementById('chart-stage').getBoundingClientRect();
     return { left: r.left, top: r.top, ySL: s.main.priceToCoordinate(${pos.stop}), yE: s.main.priceToCoordinate(${pos.entry}) }; })`);
   const mouse = (type, x, y, extra = {}) => send("Input.dispatchMouseEvent", { type, x, y, button: "left", buttons: type === "mouseReleased" ? 0 : 1, clickCount: 1, ...extra });
+  let geo = await measure();
   const X = geo.left + 400;
+  let offered = false, missed = "";
+  for (let i = 0; i < 10 && !offered; i++) {
+    geo = await measure();
+    const at = await js(`(${MOD("demo.js")}).then((d) => { const e = document.elementFromPoint(${X}, ${geo.top + geo.ySL});
+      return { tip: d.demoTipAt(400, ${geo.ySL}), inStage: document.getElementById('chart-stage').contains(e), el: e ? e.tagName + '.' + e.className : '' }; })`);
+    offered = /^Stop loss/.test(at.tip || "");
+    if (!offered) { missed = JSON.stringify({ ...at, ySL: Math.round(geo.ySL) }); await sleep(150); }
+  }
   await send("Input.dispatchMouseEvent", { type: "mouseMoved", x: X, y: geo.top + geo.ySL });
   await mouse("mousePressed", X, geo.top + geo.ySL);
   for (let i = 1; i <= 8; i++) { await mouse("mouseMoved", X, geo.top + geo.ySL + i * 5); await sleep(30); }
@@ -81,7 +92,7 @@ try {
   await sleep(1500);
   v = (await api("/api/demo")).body;
   const moved = v.positions[0]?.stop;
-  check("D9 SL sürüklenince aşağı taşındı", moved < pos.stop && moved > pos.stop - 2000, `${pos.stop} → ${moved}`);
+  check("D9 SL sürüklenince aşağı taşındı", moved < pos.stop && moved > pos.stop - 2000, `${pos.stop} → ${moved} · ${offered ? "çizgi tutuldu" : "çizgi tutulmadı " + missed}`);
 
   // Right-click above the price: a sell limit at that price. The point is a
   // price — 300 over the bid, under the target — not a fixed pixel offset,
