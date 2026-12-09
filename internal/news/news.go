@@ -135,7 +135,6 @@ type Collector struct {
 // refuseFor is how long a feed that refused is left alone.
 const refuseFor = 6 * time.Hour
 
-
 // statusError is a feed's answer other than 200.
 type statusError int
 
