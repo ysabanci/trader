@@ -75,6 +75,10 @@ type Server struct {
 	// a group. Nil when Telegram is not set up; its methods are nil-safe.
 	tg *notify.Telegram
 
+	// push sends to the browsers people turned notifications on in
+	// (push.go). Nil until EnablePush; its paths are then no-ops.
+	push *pushState
+
 	// calendar downloads the economic calendar (calendar.go). Nil in handler
 	// tests; the endpoints then serve whatever the store holds.
 	calendar *calendar.Collector
@@ -132,6 +136,7 @@ func (s *Server) Handler() http.Handler {
 	s.routeAlerts(mux)
 	s.routeTelegram(mux)
 	s.routeTelegramLink(mux)
+	s.routePush(mux)
 	s.routeICTAlerts(mux)
 	s.routeCalendar(mux)
 	s.routeAuth(mux)

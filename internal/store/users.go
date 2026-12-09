@@ -321,6 +321,9 @@ func (s *Store) SetPassword(userID int64, passwordHash string, now time.Time) (e
 		return 0, err
 	}
 	ended, _ = res.RowsAffected()
+	if _, err := tx.Exec(`DELETE FROM push_subs WHERE owner=?`, OwnerKey(userID)); err != nil {
+		return 0, err
+	}
 	return ended, tx.Commit()
 }
 
@@ -382,28 +385,47 @@ func (s *Store) TouchSession(hash string, now time.Time) error {
 	return err
 }
 
+// Ending a session on purpose — signing out, signing out elsewhere, a new
+// password — also stops the notifications of the browsers it covered
+// (push.go). A session that only ran out does not: notifications are for a
+// phone whose app stays closed.
+
 // DeleteSession ends one session.
 func (s *Store) DeleteSession(hash string) error {
-	_, err := s.db.Exec(`DELETE FROM sessions WHERE hash=?`, hash)
+	_, err := s.endSessions(`DELETE FROM sessions WHERE hash=?`, []any{hash},
+		`DELETE FROM push_subs WHERE session=?`, []any{hash})
 	return err
 }
 
 // DeleteUserSessions ends every session of an account.
 func (s *Store) DeleteUserSessions(userID int64) (int64, error) {
-	res, err := s.db.Exec(`DELETE FROM sessions WHERE user_id=?`, userID)
-	if err != nil {
-		return 0, err
-	}
-	return res.RowsAffected()
+	return s.endSessions(`DELETE FROM sessions WHERE user_id=?`, []any{userID},
+		`DELETE FROM push_subs WHERE owner=?`, []any{OwnerKey(userID)})
 }
 
 // DeleteOtherSessions ends every session of an account except keep.
 func (s *Store) DeleteOtherSessions(userID int64, keep string) (int64, error) {
-	res, err := s.db.Exec(`DELETE FROM sessions WHERE user_id=? AND hash<>?`, userID, keep)
+	return s.endSessions(`DELETE FROM sessions WHERE user_id=? AND hash<>?`, []any{userID, keep},
+		`DELETE FROM push_subs WHERE owner=? AND session<>?`, []any{OwnerKey(userID), keep})
+}
+
+// endSessions deletes sessions and their subscriptions together, and says
+// how many sessions ended.
+func (s *Store) endSessions(sessions string, sargs []any, subs string, pargs []any) (int64, error) {
+	tx, err := s.db.Begin()
 	if err != nil {
 		return 0, err
 	}
-	return res.RowsAffected()
+	defer tx.Rollback()
+	res, err := tx.Exec(sessions, sargs...)
+	if err != nil {
+		return 0, err
+	}
+	n, _ := res.RowsAffected()
+	if _, err := tx.Exec(subs, pargs...); err != nil {
+		return 0, err
+	}
+	return n, tx.Commit()
 }
 
 // SessionsFor lists an account's sessions, most recently used first.

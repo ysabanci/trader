@@ -60,6 +60,9 @@ var publicPaths = map[string]bool{
 	"/icon-192.png":      true,
 	"/icon-512.png":      true,
 	"/icon-maskable.png": true,
+	// The service worker that shows notifications. The browser checks it for
+	// updates on its own, sometimes long after the session ran out.
+	"/sw.js":             true,
 	"/api/health":        true,
 	"/api/auth/login":    true,
 	"/api/auth/register": true,

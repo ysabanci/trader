@@ -260,10 +260,12 @@ demo hesap, Journal, katmanlar ve ⌘K, sekmeler ve Pano, TradingView görünüm
 gezinme, odak modu, alarmlar, kılavuz, çoklu grafik. `./e2e/run.sh` programı
 derler, boş bir veritabanıyla geçici bir sunucu ve test hesabı açar, setleri
 sırayla çalıştırır ve temizler; `./e2e/run.sh demo journal` yalnız istenenleri.
-Node ve Chrome ister, internet istemez: sunucu `-markets synthetic` ile
+Node ve Chrome ister, piyasa için internet istemez: sunucu `-markets synthetic` ile
 zamanın sabit bir fonksiyonu olan fiyatlarla, takvimi `e2e/fixtures.mjs`'ten
 alarak ve her bağlantıyı reddeden bir proxy arkasında açılır; sonuç o günün
-piyasasına ya da sağlayıcıların cevap vermesine bağlı değildir.
+piyasasına ya da sağlayıcıların cevap vermesine bağlı değildir. Proxy'nin
+dışında yalnız push servisleri kalır: bildirim testi deneme mesajının FCM
+üzerinden tarayıcıya dönüşünü dener.
 `E2E_MARKETS=live` gerçek sağlayıcılarla çalıştırır. `E2E_KEEP=1` ekran
 görüntülerini ve logları bırakır.
 

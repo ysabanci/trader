@@ -83,6 +83,7 @@ func (s *Server) alertList(w http.ResponseWriter, r *http.Request) {
 		"alerts":   items,
 		"telegram": s.TelegramReaches(owner(r)),
 		"link":     s.telegramLinkState(r),
+		"push":     s.pushInfo(owner(r)),
 	})
 }
 
@@ -185,10 +186,11 @@ func (s *Server) alertDelete(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNoContent)
 }
 
-// alertTest proves both delivery paths work before an alert depends on them:
-// a message on this page, and one in Telegram. The administrator's goes to
-// every chat of the service whatever the routes say, so a chat no message is
-// routed to yet can be checked too; anyone else's to the chat they linked.
+// alertTest proves every delivery path works before an alert depends on
+// them: a message on this page, one in Telegram, and one on each browser with
+// notifications on. The administrator's Telegram message goes to every chat
+// of the service whatever the routes say, so a chat no message is routed to
+// yet can be checked too; anyone else's to the chat they linked.
 func (s *Server) alertTest(w http.ResponseWriter, r *http.Request) {
 	text := "🔔 trader bağlandı — seçtiğin bildirimler buraya gelecek."
 	telegram, group := false, false
@@ -196,14 +198,15 @@ func (s *Server) alertTest(w http.ResponseWriter, r *http.Request) {
 		group = s.tg.Broadcast(text)
 		telegram = true
 	} else {
-		telegram = s.Tell(owner(r), notify.KindAlert, text)
+		telegram = s.tellTelegram(owner(r), notify.KindAlert, text)
 	}
+	pushed := s.pushTell(owner(r), notify.KindAlert, text)
 	if s.hub != nil {
 		s.hub.Publish(live.Event{Type: "alert", Owner: owner(r), Data: map[string]any{
 			"test": true, "text": text, "at": time.Now().UTC(),
 		}})
 	}
-	writeJSON(w, http.StatusOK, map[string]any{"telegram": telegram, "group": group})
+	writeJSON(w, http.StatusOK, map[string]any{"telegram": telegram, "group": group, "push": pushed})
 }
 
 // syncDrawingAlerts keeps a drawing's alerts on the drawing after it is saved.
