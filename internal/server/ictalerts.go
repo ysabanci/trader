@@ -64,7 +64,7 @@ func (s *Server) ICTSubs() []ictalert.Sub {
 	var out []ictalert.Sub
 	for _, u := range users {
 		p, _ := s.ictPrefsOf(u.Owner(), u.IsAdmin())
-		if len(p.Symbols) == 0 || len(p.Frames) == 0 || !s.TelegramReaches(u.Owner()) {
+		if len(p.Symbols) == 0 || len(p.Frames) == 0 || !s.Reaches(u.Owner()) {
 			continue
 		}
 		sub := ictalert.Sub{Owner: u.Owner(), Symbols: p.Symbols, Kinds: p.Kinds, Zones: p.Zones}
@@ -104,6 +104,7 @@ func (s *Server) ictAlertsGet(w http.ResponseWriter, r *http.Request) {
 		"prefs": p.filled(), "chosen": chosen,
 		"frames": frameNames(), "kinds": ictalert.Kinds, "zones": zoneNames(),
 		"max": ictalert.MaxSymbols, "telegram": s.TelegramReaches(owner(r)),
+		"phone": s.Reaches(owner(r)),
 	})
 }
 

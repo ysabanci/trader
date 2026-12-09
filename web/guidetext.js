@@ -347,7 +347,7 @@ export const SECTIONS = [
   {
     id: "alarmlar",
     title: "Alarmlar",
-    lead: "Alarmlar sunucuda izlenir; sayfa kapalıyken de çalışır. Tetiklenince açık sayfaya bildirim düşer ve kısa bir ses çalar. İzin verdiysen tarayıcı bildirimi de gelir. Telegram'ı bağladıysan alarm Telegram'a da gönderilir: her hesap kendi sohbetini **Telegram'ı bağla** ile bağlar; yönetici hesabınınkiler türüne göre sana, gruba ya da ikisine gider.",
+    lead: "Alarmlar sunucuda izlenir; sayfa kapalıyken de çalışır. Tetiklenince açık sayfaya bildirim düşer ve kısa bir ses çalar. İzin verdiysen tarayıcı bildirimi de gelir. **Bu cihaza bildirim aç** dediğin cihazlara alarm, sayfa kapalıyken de bildirim olarak gelir. Telegram'ı bağladıysan alarm Telegram'a da gönderilir: her hesap kendi sohbetini **Telegram'ı bağla** ile bağlar; yönetici hesabınınkiler türüne göre sana, gruba ya da ikisine gider.",
     blocks: [
       { h: "Alarm kurmanın dört yolu" },
       {
@@ -382,13 +382,14 @@ export const SECTIONS = [
           { ui: "Telegram · Bana · Grup", t: "Telegram hedefleri", d: "Yalnız yöneticide görünür. Fiyat ve çizim alarmları, süpürme alarmları, ICT olayları, BTC likidasyon bölgeleri, haber uyarıları, demo hesap ve giriş/güvenlik bildirimleri için ayrı ayrı: **Bana** özel sohbetine, **Grup** Telegram grubuna gönderir. Değişiklik bir sonraki mesajdan geçerlidir. Grup sunucuda tanımlı değilse Grup sütunu soluktur. Giriş bildirimleri e-posta ve IP içerir; gruba açarsan gruptaki herkes görür." },
           { ui: "Telegram'ı bağla", t: "Kendi Telegram'ın", d: "Telegram'da botu tek kullanımlık bir kodla açar; orada **Başlat**'a basınca bu hesabın alarmları, demo işlemleri ve takvim uyarıları o sohbete gelir. Bağlantı 10 dakika geçerlidir; yeni sekme açılmazsa çıkan **Telegram'da aç** bağlantısına bas. Bağlıyken sohbetin adı ve **Ayır** görünür; Telegram'da **/stop** yazmak da ayırır." },
           { t: "Telegram bağlı / bağlı değil", d: "Yönetici hesabında: bildirimlerin sunucunun Telegram sohbetine gidip gitmediği." },
-          { ui: "Deneme bildirimi", t: "Deneme", d: "Bildirim yollarını sınar: sayfaya ve Telegram bağlıysa kendi sohbetine deneme mesajı gönderir. Yönetici hesabında hem sana hem gruba gider; hangi türün nereye gittiğinden bağımsızdır." },
+          { ui: "Bu cihaza bildirim aç", t: "Cihaz bildirimleri", d: "Tarayıcıdan bildirim izni ister ve bu cihazı kaydeder: alarmlar, ICT olayları, demo işlemleri ve takvim uyarıları sayfa kapalıyken de bildirim olarak gelir. Açılınca bir deneme bildirimi gönderilir. iPhone'da yalnız Ana Ekrana eklenen uygulamada çalışır (iOS 16.4+): Safari'de **Paylaş → Ana Ekrana Ekle**, sonra uygulamayı oradan açıp düğmeye bas. Açıkken **Kapat** bu cihazı çıkarır; bu tarayıcıda **Çıkış** yapmak, şifre değiştirmek ya da **diğer oturumları kapatmak** da o cihazların bildirimini durdurur. Oturumun yalnız süresi dolarsa bildirim gelmeye devam eder. Bir hesap en fazla 10 cihaz tutar; daha fazlasında en eskisi düşer." },
+          { ui: "Deneme bildirimi", t: "Deneme", d: "Bildirim yollarını sınar: sayfaya, Telegram bağlıysa kendi sohbetine ve bildirim açtığın her cihaza deneme mesajı gönderir. Yönetici hesabında hem sana hem gruba gider; hangi türün nereye gittiğinden bağımsızdır." },
         ],
       },
       { h: "Mesajlar" },
       { p: "Her mesaj tek satırdır ve yalnız olanı söyler; yorum, saat ya da seans yazmaz. On binin üstündeki fiyatlar bin cinsinden tek ondalıkla yazılır: **78.3K**. Örnekler: **🔔 BTC 78.3K aşağı kırıldı**, **💧 BTC PDH 81.2K süpürüldü**. Alarma not yazdıysan ikinci satırda durur." },
       { h: "ICT alarmları" },
-      { p: "Alarmlar panelindeki **ICT alarmları** bölümünü aç: izleme listendeki sembollerden en fazla onunu, periyodu (**15m**, **1h**, **4h**), olayları (**MSS**, **CISD**, **SMT**, **CRT**) ve istersen yalnız bazı killzone'ları (**Asya**, **Londra**, **NY AM**, **NY öğle**, **NY PM**; olayı kesinleştiren mumun bittiği an) seç; her tıklama hemen kaydedilir. Kapalıyken bölüm seçtiklerini tek satırda gösterir. Olaylar Telegram'ına gelir; bağlı değilse gelmez. Bir olay yalnız bir kez, onu kesinleştiren mum kapanınca gelir; yeni seçtiğin bir sembolün ya da sunucu yeniden başladığında eski olaylar haber olarak gönderilmez. Yönetici hesabı seçim yapmadıysa BTC 1h ve 4h'deki bütün olaylar gelir; sana mı gruba mı gideceği Telegram tablosundan seçilir." },
+      { p: "Alarmlar panelindeki **ICT alarmları** bölümünü aç: izleme listendeki sembollerden en fazla onunu, periyodu (**15m**, **1h**, **4h**), olayları (**MSS**, **CISD**, **SMT**, **CRT**) ve istersen yalnız bazı killzone'ları (**Asya**, **Londra**, **NY AM**, **NY öğle**, **NY PM**; olayı kesinleştiren mumun bittiği an) seç; her tıklama hemen kaydedilir. Kapalıyken bölüm seçtiklerini tek satırda gösterir. Olaylar Telegram'ına ve bildirim açtığın cihazlara gelir; ikisi de yoksa gelmez. Bir olay yalnız bir kez, onu kesinleştiren mum kapanınca gelir; yeni seçtiğin bir sembolün ya da sunucu yeniden başladığında eski olaylar haber olarak gönderilmez. Yönetici hesabı seçim yapmadıysa BTC 1h ve 4h'deki bütün olaylar gelir; sana mı gruba mı gideceği Telegram tablosundan seçilir." },
       {
         items: [
           { ui: "⚡ BTC 1h MSS ↑ 80.6K (PDL alındı)", t: "MSS", d: "1 saatlik ve 4 saatlik mumlarda ICT'nin piyasa yapısı kırılımı: önce likidite alınır (parantezde hangisi), sonra kısa vadeli swing displacement'lı kapanışla kırılır. Fiyat kırılan swing'dir." },
@@ -643,7 +644,7 @@ export const SECTIONS = [
       {
         items: [
           { ui: "● USD CPI 2s 14dk", t: "Sıradaki haber", d: "Gri nokta: yaklaşan önemli haber yok. Kırmızı nokta: sıradaki kırmızı haber; turuncu nokta: turuncu haber (yalnız **kırmızı + turuncu** seçiliyse). Aynı dakikadaki birden çok haber tek satırda **+2** gibi sayılır." },
-          { ui: "sarı", t: "Uyarı süresi", d: "Haberden **Uyarı** ayarı kadar önce hap sarıya döner; sayfada bir bildirim ve ses, Telegram açıksa telefona bir mesaj gelir." },
+          { ui: "sarı", t: "Uyarı süresi", d: "Haberden **Uyarı** ayarı kadar önce hap sarıya döner; sayfada bir bildirim ve ses, **Telefona** açıksa Telegram'a ya da bildirim açtığın cihazlara bir mesaj gelir." },
           { ui: "⛔ −0:42", t: "Yasak penceresi", d: "Haberden önceki ve sonraki birkaç dakika (varsayılan ±2 dk). Hap kırmızı yanıp söner; önce habere, yayımlandıktan sonra pencerenin bitişine kalan süreyi sayar. Bu sürede yeni işlem açma." },
         ],
       },
@@ -662,7 +663,7 @@ export const SECTIONS = [
           { ui: "Geri sayım", t: "Etki düzeyi", d: "**yalnız kırmızı** ya da **kırmızı + turuncu**: hangi haberler geri sayılır, uyarılır ve grafikte çizilir." },
           { ui: "Uyarı", t: "Uyarı süresi", d: "Haberden ne kadar önce haber verilsin: kapalı, 5, 10, 15, 30 dakika ya da 1 saat. Başlangıçta 15 dakika." },
           { ui: "Yasak penceresi", t: "Haber penceresi", d: "Haberin iki yanında işlem açılmaması gereken süre. FTMO ve çoğu firma ±2 dakika der; kendi firmanın kuralını seç." },
-          { ui: "☐ Telegram", t: "Telefona uyarı", d: "Uyarı Telegram'a da gönderilir. Aynı dakikadaki haberler tek mesajda gelir; mesajda tahmin, önceki değer ve işlem açmaman gereken saat aralığı yazar. Sana mı gruba mı gideceğini Alarmlar penceresindeki Telegram tablosu belirler. Hesabın Telegram'ı bağlı değilse (Alarmlar → **Telegram'ı bağla**) kutu soluktur." },
+          { ui: "☐ Telefona", t: "Telefona uyarı", d: "Uyarı Telegram'a ve bildirim açtığın cihazlara da gönderilir. Aynı dakikadaki haberler tek mesajda gelir; mesajda tahmin, önceki değer ve işlem açmaman gereken saat aralığı yazar. Sana mı gruba mı gideceğini Alarmlar penceresindeki Telegram tablosu belirler. Ne Telegram bağlıysa ne de bir cihazda bildirim açıksa (Alarmlar → **Telegram'ı bağla** ya da **Bu cihaza bildirim aç**) kutu soluktur." },
           { ui: "☐ Grafikte işaret", t: "Grafikte haberler", d: "Gün içi grafiklerde (4 saatlik ve altı) her haberin anına, TradingView'deki gibi grafiğin altına ülkenin yuvarlak bayrağı (kırmızı halka yüksek, turuncu orta etki; aynı anda birden çok para birimi varsa bayraklar üst üste) ve yasak penceresine en altta ince bir şerit çizilir; mumların üstünde çizgi kalmaz. Bayrakları göstermeyen sistemlerde (Windows) para biriminin kodu yazar. İmleç bayrağın üstüne gelince haberin saati ve adı alt çubukta yazar. Bayraklar gelecekteki haberler için de, son mumun sağında görünür." },
         ],
       },

@@ -22,9 +22,16 @@ import (
 // telegramCodeLife is how long a link from "Telegram'ı bağla" stays good.
 const telegramCodeLife = 10 * time.Minute
 
-// Tell sends an account's message where it reads it, and reports whether it
+// Tell sends an account's message where it reads it — Telegram, and the
+// browsers it turned notifications on in (push.go) — and reports whether it
 // went anywhere.
 func (s *Server) Tell(owner, kind, text string) bool {
+	pushed := s.pushTell(owner, kind, text)
+	return s.tellTelegram(owner, kind, text) || pushed
+}
+
+// tellTelegram is Tell's Telegram half.
+func (s *Server) tellTelegram(owner, kind, text string) bool {
 	if s.tg == nil {
 		return false
 	}
@@ -60,7 +67,32 @@ func (s *Server) TelegramReaches(owner string) bool {
 	return err == nil && ok
 }
 
-// TelegramOwners lists the accounts whose messages reach a phone: the
+// Reaches reports whether an account's messages reach it anywhere but an
+// open page: Telegram, or a browser with notifications on.
+func (s *Server) Reaches(owner string) bool {
+	return s.TelegramReaches(owner) || s.pushDevices(owner) > 0
+}
+
+// NotifyOwners lists the accounts Reaches is true for.
+func (s *Server) NotifyOwners() []string {
+	out := s.TelegramOwners()
+	seen := map[string]bool{}
+	for _, o := range out {
+		seen[o] = true
+	}
+	if s.push != nil {
+		if owners, err := s.store.PushOwners(); err == nil {
+			for _, o := range owners {
+				if !seen[o] {
+					out = append(out, o)
+				}
+			}
+		}
+	}
+	return out
+}
+
+// TelegramOwners lists the accounts whose messages reach Telegram: the
 // administrators and every account with a linked chat.
 func (s *Server) TelegramOwners() []string {
 	if s.tg == nil {

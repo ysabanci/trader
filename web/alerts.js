@@ -2,8 +2,9 @@
 // chart, and telling the trader when one is met.
 //
 // The server does the watching (internal/alerts): an alert keeps working with
-// this page closed and reaches the phone over Telegram. What happens here is
-// the part that needs a screen.
+// this page closed and reaches the phone over Telegram, or as a notification
+// on the browsers it was turned on in (sw.js). What happens here is the part
+// that needs a screen.
 
 import { $, el, svg, api, post, put, patch, del, toast, guard, onLive, placeMenu, price, ticker } from "./core.js";
 import { TOOLS } from "./tools.js";
@@ -24,6 +25,7 @@ const AMBER = "#e0a93b";
 const state = {
   all: [],          // every alert of this account, newest first
   telegram: false,
+  push: null,       // notifications: available, key to subscribe with, devices
   tg: null,         // where each kind of message goes (/api/telegram), admin only
   link: null,       // this account's Telegram: available, admin, linked, name
   linkURL: null,    // a t.me link handed out and not used yet
@@ -59,7 +61,12 @@ export async function refresh() {
     const res = await api("/api/alerts");
     state.all = res?.alerts || [];
     state.telegram = !!res?.telegram;
+    state.push = res?.push || null;
     state.link = res?.link || null;
+    if (!device.checked) {
+      device.checked = true;
+      await checkDevice();
+    }
     if (state.link?.linked) state.linkURL = null;
     // Only the admin, whose messages follow the service's chats, may see or
     // change where each kind goes; anyone else links a chat of their own.
@@ -98,7 +105,8 @@ function onFired(ev) {
   toast(ev.test ? "Deneme bildirimi geldi ✓" : [head, rest[0]].filter(Boolean).join(" · "));
   chime();
   try {
-    if ("Notification" in window && Notification.permission === "granted") {
+    // With notifications on here, the server's push shows this one.
+    if (!device.on && "Notification" in window && Notification.permission === "granted") {
       new Notification(head.replace(/^🔔\s*/, "") || "trader", { body: rest.join("\n"), tag: `alert-${ev.id || "test"}` });
     }
   } catch { /* notifications unavailable: the toast and the sound remain */ }
@@ -133,6 +141,124 @@ function askPermission() {
   try {
     if ("Notification" in window && Notification.permission === "default") Notification.requestPermission();
   } catch { /* unsupported */ }
+}
+
+/* ── notifications on this device ───────────────────────────────────── */
+
+// The server pushes an account's messages to the browsers it turned
+// notifications on in (internal/server/push.go), and sw.js shows them, the
+// page open or not. An iPhone allows it only to the app added to the home
+// screen (iOS 16.4 and later).
+const device = {
+  checked: false,
+  on: false, // this browser is one the account's messages reach
+};
+
+// pushOnHere reports whether this browser gets the account's notifications
+// from the server, so the page need not show its own as well.
+export const pushOnHere = () => device.on;
+
+const pushable = () => "serviceWorker" in navigator && "PushManager" in window && "Notification" in window;
+
+// inIPhoneBrowser: Safari on an iPhone or iPad, not the home-screen app —
+// where notifications would work once added.
+function inIPhoneBrowser() {
+  const ios = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+  return ios && !(navigator.standalone || matchMedia("(display-mode: standalone)").matches);
+}
+
+async function deviceSub() {
+  const reg = await navigator.serviceWorker.getRegistration("/");
+  return reg ? reg.pushManager.getSubscription() : null;
+}
+
+// checkDevice asks the server whether this browser's subscription is one it
+// sends to: the browser keeps it after signing out, when the server has
+// dropped it.
+async function checkDevice() {
+  device.on = false;
+  if (!state.push?.available || !pushable() || Notification.permission !== "granted") return;
+  try {
+    const sub = await deviceSub();
+    if (sub) device.on = !!(await post("/api/push/here", { endpoint: sub.endpoint }))?.here;
+  } catch { /* unknown: offered as off */ }
+}
+
+const keyBytes = (b64) => Uint8Array.from(atob(b64.replace(/-/g, "+").replace(/_/g, "/")), (c) => c.charCodeAt(0));
+const sameBytes = (a, b) => {
+  if (!a) return false;
+  const x = new Uint8Array(a);
+  return x.length === b.length && x.every((v, i) => v === b[i]);
+};
+
+async function turnOnHere() {
+  if (!state.push?.key) throw new Error("Bildirimler bu sunucuda kapalı");
+  // The worker installs alongside, but the permission is asked first, on
+  // the tap itself: Safari grants it to nothing else.
+  const registering = navigator.serviceWorker.register("/sw.js", { scope: "/", updateViaCache: "none" });
+  registering.catch(() => {}); // awaited below; refused permission leaves it unread
+  const perm = await Notification.requestPermission();
+  if (perm !== "granted") throw new Error("Bildirim izni verilmedi — tarayıcının site ayarlarından açılabilir");
+  const reg = await registering;
+  await navigator.serviceWorker.ready;
+  const key = keyBytes(state.push.key);
+  let sub = await reg.pushManager.getSubscription();
+  // One made with another key (the server's was replaced) cannot be reused.
+  if (sub && !sameBytes(sub.options?.applicationServerKey, key)) {
+    await sub.unsubscribe();
+    sub = null;
+  }
+  sub = sub || await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: key });
+  await post("/api/push/subscribe", sub.toJSON());
+  device.on = true;
+  await post("/api/push/test", { endpoint: sub.endpoint });
+  toast("Bildirimler bu cihazda açık — deneme gönderildi");
+}
+
+async function turnOffHere() {
+  const sub = await deviceSub();
+  if (sub) {
+    await post("/api/push/unsubscribe", { endpoint: sub.endpoint });
+    await sub.unsubscribe().catch(() => {});
+  }
+  device.on = false;
+  toast("Bu cihaza bildirim artık gelmez");
+}
+
+// deviceStatus is the notifications line of the alerts pane.
+function deviceStatus() {
+  if (!state.push?.available) return null;
+  if (!pushable()) {
+    return inIPhoneBrowser()
+      ? el("span", { class: "muted", text: "iPhone'da bildirim için: Paylaş → Ana Ekrana Ekle, sonra oradan aç" })
+      : null;
+  }
+  if (device.on) {
+    return el("span", { class: "alert-tg-link" }, [
+      el("span", { class: "muted", text: "Bu cihaza bildirim açık" }),
+      el("button", {
+        class: "ghost small", type: "button", text: "Kapat", title: "Bu cihaz artık bildirim almaz",
+        onclick: guard(async () => { await turnOffHere(); await refresh(); }),
+      }),
+    ]);
+  }
+  if (Notification.permission === "denied") {
+    return el("span", { class: "muted", text: "Bildirim izni kapalı — tarayıcının site ayarlarından aç" });
+  }
+  return el("button", {
+    class: "ghost small", type: "button", text: "Bu cihaza bildirim aç",
+    title: "Alarmlar bu cihaza bildirim olarak da gelir, sayfa kapalıyken bile",
+    onclick: guard(async () => { await turnOnHere(); await refresh(); }),
+  });
+}
+
+// reachText says where an alert goes besides this page.
+function reachText() {
+  const tg = state.telegram, pushed = state.push?.devices > 0;
+  if (tg && pushed) return "Telegram'a, bildirime ve bu sayfaya gelir";
+  if (tg) return "Telegram'a ve bu sayfaya gelir";
+  if (pushed) return "Bildirime ve bu sayfaya gelir";
+  return "Telegram ya da bildirim açık değil — yalnız bu sayfada";
 }
 
 /* ── describing an alert ────────────────────────────────────────────── */
@@ -229,7 +355,7 @@ export function openAlertDialog({ symbol, drawing = null, space = "", at = null,
     askPermission();
     await post("/api/alerts", body);
     pop.hidden = true;
-    toast(`Alarm kuruldu${state.telegram ? " · Telegram'a da gelecek" : ""}`);
+    toast(`Alarm kuruldu${state.telegram ? " · Telegram'a da gelecek" : state.push?.devices ? " · bildirim olarak da gelecek" : ""}`);
     await refresh();
   });
 
@@ -261,7 +387,7 @@ export function openAlertDialog({ symbol, drawing = null, space = "", at = null,
       note,
     ]),
     el("div", { class: "alert-foot" }, [
-      el("span", { class: "muted", text: state.telegram ? "Telegram'a ve bu sayfaya gelir" : "Telegram bağlı değil — yalnız bu sayfada" }),
+      el("span", { class: "muted", text: reachText() }),
       el("button", { class: "primary small", type: "button", text: "Kur", onclick: submit }),
     ]),
   );
@@ -354,6 +480,7 @@ function renderList() {
     levelSwitches(sym),
     ictSection(),
     ...(state.tg ? [telegramRoutes()] : []),
+    ...[deviceStatus()].filter(Boolean).map((s) => el("div", { class: "alert-device" }, [s])),
     el("div", { class: "alert-foot" }, [
       telegramStatus(),
       el("button", {
@@ -361,8 +488,8 @@ function renderList() {
         onclick: guard(async () => {
           askPermission();
           const r = await post("/api/alerts/test", {});
-          if (!r?.telegram) toast("Bu sayfaya gönderildi; Telegram bağlı değil");
-          else toast(r.group ? "Deneme Telegram'da sana ve gruba gönderildi" : "Deneme Telegram'a gönderildi");
+          const to = [r?.telegram && (r.group ? "Telegram'da sana ve gruba" : "Telegram'a"), r?.push && "bildirim olarak"].filter(Boolean);
+          toast(to.length ? `Deneme ${to.join(" ve ")} gönderildi` : "Bu sayfaya gönderildi; Telegram ya da bildirim açık değil");
         }),
       }),
     ]),
@@ -443,7 +570,7 @@ function ictSection() {
   return el("details", { class: "alert-ict", open: st.open ? "" : null, ontoggle: (ev) => { st.open = ev.currentTarget.open; } }, [
     el("summary", {}, [el("span", { text: "ICT alarmları" }), el("span", { class: "muted alert-ict-sum", text: summary })]),
     el("div", { class: "alert-ict-body" }, [
-      d.telegram ? null : el("div", { class: "muted", text: "Telegram bağlı değil — ICT alarmları yalnız Telegram'a gelir." }),
+      d.phone ? null : el("div", { class: "muted", text: "Telegram ya da bildirim açık değil — ICT alarmları yalnız oralara gelir." }),
       el("span", { class: "muted", text: `Semboller · izleme listen, en fazla ${d.max}` }),
       el("div", { class: "tf-chips" }, symbols.length ? symbols.map((s) => chip(ticker(s), p.symbols.includes(s), () => {
         if (!p.symbols.includes(s) && p.symbols.length >= d.max) return toast(`En fazla ${d.max} sembol`);

@@ -296,11 +296,10 @@ func (s *Server) login(w http.ResponseWriter, r *http.Request) {
 }
 
 // startSession opens a session for u and sets its cookie. A browser signing
-// in again replaces its old session rather than piling another on top.
+// in again replaces its old session rather than piling another on top; the
+// account's notifications on it move to the new one — signing in again after
+// a day away is no reason to stop them.
 func (s *Server) startSession(w http.ResponseWriter, r *http.Request, u store.User, now time.Time) error {
-	if old := sessionToken(r); old != "" {
-		s.store.DeleteSession(auth.HashToken(old))
-	}
 	tok, hash, err := auth.NewSessionToken()
 	if err != nil {
 		return err
@@ -309,6 +308,13 @@ func (s *Server) startSession(w http.ResponseWriter, r *http.Request, u store.Us
 	if err := s.store.CreateSession(store.Session{Hash: hash, UserID: u.ID, Created: now, LastSeen: now,
 		Expires: expires, IP: clientIP(r), Agent: r.UserAgent()}); err != nil {
 		return err
+	}
+	if old := sessionToken(r); old != "" {
+		oldHash := auth.HashToken(old)
+		if err := s.store.MovePushSubs(oldHash, hash, u.Owner()); err != nil {
+			log.Printf("push: abonelikler yeni oturuma taşınamadı: %v", err)
+		}
+		s.store.DeleteSession(oldHash)
 	}
 	setSessionCookie(w, r, tok, expires)
 	return nil
