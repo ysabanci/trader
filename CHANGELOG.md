@@ -16,6 +16,11 @@ running build is identified by its commit (`/api/health` → `build`).
   goes from 182 px to 308 px. Panes — Pozisyon, Alarm — open from the right
   with the chart beside them, and the notch is kept clear on either side.
   Held upright, nothing changes.
+- On an iPhone, a finger held still on the chart for half a second opens
+  the menu a right click opens: Alarm kur · fiyat and the demo orders on the
+  empty plot, the drawing's menu on a drawing. Safari sends no contextmenu
+  for a long press, so an alert at a price on the chart could not be set
+  there at all. Android, which sends its own, still opens the menu once.
 
 ### Fixes
 
