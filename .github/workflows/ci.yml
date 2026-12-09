@@ -66,5 +66,10 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: e2e
-          path: ${{ runner.temp }}/e2e
+          # The logs, screenshots and database; not the browser profiles and
+          # the binary, which made it 800 MB.
+          path: |
+            ${{ runner.temp }}/e2e
+            !${{ runner.temp }}/e2e/chrome-*
+            !${{ runner.temp }}/e2e/trader
           retention-days: 7
