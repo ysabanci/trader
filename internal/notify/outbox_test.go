@@ -9,7 +9,27 @@ import (
 	"sync"
 	"testing"
 	"time"
+
+	"trader/internal/health"
 )
+
+// TestHealthFollowsTheSends: a message tried again and one given up leave
+// their error on the Sistem page, without the token; a later send marks it
+// working again.
+func TestHealthFollowsTheSends(t *testing.T) {
+	api := &flaky{fail: []int{502, 403}}
+	tg, _ := quick(t, api, nil)
+	board := health.New()
+	tg.SetHealth(board)
+	tg.Send(KindAlert, "engelli")
+	tg.Send(KindAlert, "sonraki")
+	waitFor(t, "sonraki", func() bool { return len(api.received()) == 1 })
+	waitFor(t, "durum", func() bool { s := board.Snapshot(); return len(s) == 1 && s[0].State == health.OK })
+	c := board.Snapshot()[0]
+	if c.Key != HealthKey || c.LastErr.IsZero() || !strings.Contains(c.Err, "403") || strings.Contains(c.Err, "123:ABC") {
+		t.Fatalf("telegram satırı: %+v", c)
+	}
+}
 
 // flaky answers with the statuses in fail, one per request, then accepts.
 type flaky struct {

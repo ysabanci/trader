@@ -21,6 +21,7 @@ import (
 	"trader/internal/backtest"
 	"trader/internal/calendar"
 	"trader/internal/feed"
+	"trader/internal/health"
 	"trader/internal/live"
 	"trader/internal/market"
 	"trader/internal/news"
@@ -88,6 +89,14 @@ type Server struct {
 
 	// liveGzip bounds the live streams compressed at once (livegzip.go).
 	liveGzip liveGzip
+
+	// The Sistem page (syshealth.go): the board the parts report to, where
+	// the off-site backup leaves its result, the day's 5xx answers and when
+	// the server started.
+	board      *health.Board
+	offsiteDir string
+	errs       serverErrors
+	started    time.Time
 }
 
 // New returns a server serving the panel from webFS. addr is the listen address,
@@ -98,7 +107,7 @@ func New(f *feed.Feed, st *store.Store, webFS fs.FS, addr string) *Server {
 		host = addr
 	}
 	return &Server{feed: f, store: st, web: webFS, host: host, assets: buildAssets(webFS, os.Getenv("TRADER_MINIFY") != "0"),
-		reqLimits: newLimiter(), liveGzip: newLiveGzip()}
+		reqLimits: newLimiter(), liveGzip: newLiveGzip(), started: time.Now()}
 }
 
 // handlerTimeout bounds a single request's work. Unlike the server's
@@ -140,8 +149,9 @@ func (s *Server) Handler() http.Handler {
 	s.routeICTAlerts(mux)
 	s.routeCalendar(mux)
 	s.routeAuth(mux)
+	mux.HandleFunc("GET /api/admin/health", s.adminHealth)
 	mux.Handle("/", s.assets)
-	return logging(s.guardHost(crossOrigin(securityHeaders(compress(s.withOwner(s.limit(mux)))))))
+	return s.logging(s.guardHost(crossOrigin(securityHeaders(compress(s.withOwner(s.limit(mux)))))))
 }
 
 // guardHost rejects requests whose Host header is not one this server answers
@@ -165,11 +175,16 @@ func (s *Server) guardHost(next http.Handler) http.Handler {
 	})
 }
 
-func logging(next http.Handler) http.Handler {
+// logging writes the access log for the API and counts every 5xx answer for
+// the Sistem page.
+func (s *Server) logging(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		start := time.Now()
 		lw := &loggedWriter{ResponseWriter: w}
 		next.ServeHTTP(lw, r)
+		if lw.code() >= 500 {
+			s.errs.add(time.Now(), r.Method+" "+r.URL.Path)
+		}
 		if strings.HasPrefix(r.URL.Path, "/api/") {
 			log.Printf("%s %s %d %s", r.Method, r.URL.RequestURI(), lw.code(),
 				time.Since(start).Round(time.Millisecond))

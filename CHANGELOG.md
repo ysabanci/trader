@@ -10,6 +10,16 @@ running build is identified by its commit (`/api/health` → `build`).
 
 ### Features
 
+- **Sistem**, for the administrator, in the account menu: every part of the
+  server on one table — the build and uptime, the last day's 5xx answers,
+  the local and off-site backups, disk and database size, the Binance
+  streams, the price poller, the calendar, Telegram, mail, push, each news
+  source, pending sign-ups and alerts — each with its state, last success
+  and last error. The parts report as they work; one that stops reporting
+  success (a backup not taken for 36 hours) shows as failing. The off-site
+  backup job leaves its result beside the database for the page to read.
+  Until now a source refused for weeks or a push service that kept failing
+  was only in the log.
 - Notifications on a device, without Telegram. **Bu cihaza bildirim aç** in
   the alerts pane turns on Web Push for that browser: alerts, ICT events,
   demo fills and calendar warnings then arrive as notifications with the

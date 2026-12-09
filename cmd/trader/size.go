@@ -6,8 +6,11 @@ import (
 	"log"
 	"os"
 	"path/filepath"
+	"strings"
 	"syscall"
 	"time"
+
+	"trader/internal/health"
 )
 
 // sizeLimits are where the server says it is filling up. Zero turns a limit off.
@@ -26,15 +29,23 @@ const (
 // old candles are not all alike — Binance's can be downloaded again, Yahoo's
 // 1-minute bars only for about 30 days — so what to prune is decided with the
 // figures in hand (decided 2026-12-05). Without Telegram it only logs.
-func watchSize(ctx context.Context, dbPath string, lim sizeLimits, notify func(string)) {
+func watchSize(ctx context.Context, dbPath string, lim sizeLimits, notify func(string), board *health.Board) {
 	var last time.Time
 	check := func() {
 		db := fileSize(dbPath) + fileSize(dbPath+"-wal")
 		disk, err := diskUsedPct(filepath.Dir(dbPath))
 		if err != nil {
 			log.Printf("disk doluluğu okunamadı: %v", err)
+			board.Fail(healthDisk, fmt.Errorf("disk doluluğu okunamadı: %w", err))
 		}
 		msg := sizeWarning(db, disk, lim)
+		switch {
+		case err != nil:
+		case msg != "":
+			board.Warn(healthDisk, strings.TrimSuffix(strings.TrimPrefix(msg, "⚠️ Sunucu: "), " · hiçbir şey silinmedi"))
+		default:
+			board.OK(healthDisk, fmt.Sprintf("veritabanı %d MB · disk %%%.0f dolu", db>>20, disk))
+		}
 		if msg == "" {
 			last = time.Time{}
 			return

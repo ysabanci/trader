@@ -7,6 +7,7 @@ import (
 	"encoding/base64"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"log"
 	"net/http"
 	"net/url"
@@ -262,11 +263,16 @@ func (s *Server) pushSend(ctx context.Context, sub store.PushSub, m webpush.Mess
 	err := s.push.sender.Send(ctx, webpush.Subscription{Endpoint: sub.Endpoint, P256dh: sub.P256dh, Auth: sub.Auth},
 		s.pushSubject(sub.Origin), m)
 	switch {
+	case err == nil:
+		s.board.OK(PushHealthKey, "")
 	case errors.Is(err, webpush.ErrGone):
+		// The service answered: it is the subscription that is gone, which
+		// says nothing against the service.
+		s.board.OK(PushHealthKey, "")
 		if ferr := s.store.ForgetPushEndpoint(sub.Endpoint); ferr != nil {
 			log.Printf("push: geçersiz abonelik silinemedi: %v", ferr)
 		}
-	case err != nil:
+	default:
 		// The endpoint's path is the browser's address: a secret, so only
 		// the host goes in the log.
 		var ue *url.Error
@@ -278,6 +284,7 @@ func (s *Server) pushSend(ctx context.Context, sub store.PushSub, m webpush.Mess
 			host = u.Host
 		}
 		log.Printf("push: %s: %v", host, err)
+		s.board.Warn(PushHealthKey, fmt.Sprintf("%s: %v", host, err))
 	}
 	return err
 }

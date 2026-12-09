@@ -3,9 +3,11 @@ package news
 import (
 	"context"
 	"path/filepath"
+	"strings"
 	"sync"
 	"testing"
 
+	"trader/internal/health"
 	"trader/internal/store"
 )
 
@@ -34,6 +36,7 @@ func TestARefusingFeedIsLeftAlone(t *testing.T) {
 	}
 	defer st.Close()
 	c := New(st)
+	c.Health = health.New()
 	c.Feeds = func() ([]Source, error) {
 		return []Source{
 			{Name: "Ret", URL: "https://refuses.example/rss", Enabled: true},
@@ -59,5 +62,29 @@ func TestARefusingFeedIsLeftAlone(t *testing.T) {
 	c.Poll(context.Background())
 	if asked["Ret"] != 1 || asked["Bozuk"] != 2 || asked["Sağlam"] != 2 {
 		t.Fatalf("sorulma sayıları: %v", asked)
+	}
+
+	// The Sistem page: each source on its own line, a failing one a warning.
+	lines := map[string]health.Check{}
+	for _, l := range c.Health.Snapshot() {
+		lines[l.Name] = l
+	}
+	if l := lines["Ret"]; l.Group != health.GroupNews || l.State != health.Warn || !strings.Contains(l.Err, "boyunca sorulmayacak") {
+		t.Errorf("Ret: %+v", l)
+	}
+	if l := lines["Bozuk"]; l.State != health.Warn || l.Err == "" {
+		t.Errorf("Bozuk: %+v", l)
+	}
+	if l := lines["Sağlam"]; l.State != health.OK || l.Detail != "0 başlık" {
+		t.Errorf("Sağlam: %+v", l)
+	}
+
+	// Switched off: no longer a line.
+	c.Feeds = func() ([]Source, error) {
+		return []Source{{Name: "Sağlam", URL: "https://fine.example/rss", Enabled: true}, {Name: "Bozuk", URL: "https://broken.example/rss"}}, nil
+	}
+	c.Poll(context.Background())
+	if s := c.Health.Snapshot(); len(s) != 1 || s[0].Name != "Sağlam" {
+		t.Errorf("kapatılan kaynaklar sayfada kaldı: %+v", s)
 	}
 }

@@ -23,6 +23,7 @@ import (
 	"time"
 	"unicode/utf8"
 
+	"trader/internal/health"
 	"trader/internal/store"
 )
 
@@ -117,6 +118,12 @@ type Collector struct {
 	// get downloads one source; replaced in tests.
 	get func(ctx context.Context, s Source) ([]store.NewsItem, error)
 
+	// Health is told how each source fared, for the Sistem page. A source
+	// that fails is a warning there, not a failure: the others still feed the
+	// panel; one left alone after a refusal keeps its warning until it is
+	// asked again, and one switched off leaves the page. Nil reports nowhere.
+	Health *health.Board
+
 	mu sync.Mutex
 	// refused holds when each feed last answered 401 or 403. A publisher that
 	// refuses automated readers has said so; it is not asked again until
@@ -127,6 +134,7 @@ type Collector struct {
 
 // refuseFor is how long a feed that refused is left alone.
 const refuseFor = 6 * time.Hour
+
 
 // statusError is a feed's answer other than 200.
 type statusError int
@@ -224,6 +232,13 @@ func (c *Collector) Poll(ctx context.Context) int {
 		err       error
 		name, url string
 	}
+	enabled := map[string]bool{}
+	for _, s := range sources {
+		if s.Enabled {
+			enabled["news:"+s.Name] = true
+		}
+	}
+	c.Health.Prune("news:", func(key string) bool { return enabled[key] })
 	ch := make(chan result, len(sources))
 	sem := make(chan struct{}, pollConcurrency)
 	var live int
@@ -252,7 +267,10 @@ func (c *Collector) Poll(ctx context.Context) int {
 	var all []store.NewsItem
 	for i := 0; i < live; i++ {
 		r := <-ch
+		key := "news:" + r.name
+		c.Health.Define(key, health.GroupNews, r.name, 0)
 		if r.err != nil {
+			c.Health.Warn(key, r.err.Error())
 			// One dead feed must not silence the rest.
 			var se statusError
 			if errors.As(r.err, &se) && (se == http.StatusUnauthorized || se == http.StatusForbidden) {
@@ -263,11 +281,13 @@ func (c *Collector) Poll(ctx context.Context) int {
 				c.refused[r.url] = now
 				c.mu.Unlock()
 				log.Printf("news: %s: %v — %s boyunca sorulmayacak", r.name, r.err, refuseFor)
+				c.Health.Warn(key, fmt.Sprintf("%v — %s boyunca sorulmayacak", r.err, refuseFor))
 				continue
 			}
 			log.Printf("news: %s: %v", r.name, r.err)
 			continue
 		}
+		c.Health.OK(key, fmt.Sprintf("%d başlık", len(r.items)))
 		all = append(all, r.items...)
 	}
 	if len(all) == 0 {
