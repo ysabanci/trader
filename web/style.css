@@ -1645,7 +1645,8 @@ td { font-family: var(--mono); font-variant-numeric: tabular-nums; }
   /* The chart itself, uncluttered: the session table and the layer rows
      stay on the desktop (Katmanlar still switches them). */
   .kl-table, .kl-wait, #ind-legend, #ict-legend, .chart-legend .lg-title { display: none; }
-  .chart-stage { touch-action: pan-x pan-y pinch-zoom; }
+  /* A long press opens the chart's menu: not iOS's callout or a selection. */
+  .chart-stage { touch-action: pan-x pan-y pinch-zoom; -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
 
   /* A pane is a sheet over the chart, above the bottom bar, the chart dimmed
      behind it. */

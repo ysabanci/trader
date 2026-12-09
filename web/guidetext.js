@@ -354,7 +354,7 @@ export const SECTIONS = [
         items: [
           { ui: "+ Fiyat alarmı", t: "Fiyata alarm", d: "Alarmlar panelinin başında. Güncel fiyatla dolu bir form açar: fiyatı değiştir, **Yukarı keser / Aşağı keser / İkisi de**, tekrar ve süre seç, **Kur**. Telefonda alarm kurmanın yolu budur; form alttan açılır." },
           { ui: "Sağ tık", t: "Çizime alarm", d: "Çizime sağ tıkla → **Alarm kur…**. Yatay çizgi, yatay ışın, likidite, fiyat etiketi, trend, ışın, sonsuz çizgi, bilgi çizgisi, ok, dikdörtgen, FVG, order block ve breaker'da çalışır. Alarm çizime bağlanır: çizimi taşırsan alarm da taşınır, silersen alarm da silinir." },
-          { ui: "Sağ tık", t: "Fiyata alarm", d: "Grafikte boş bir yere sağ tıkla → **Alarm kur · fiyat**: tıkladığın fiyata alarm." },
+          { ui: "Sağ tık", t: "Fiyata alarm", d: "Grafikte boş bir yere sağ tıkla (telefonda parmağını yarım saniye basılı tut) → **Alarm kur · fiyat**: tıkladığın fiyata alarm." },
           { ui: "⌥A", t: "İmleçteki fiyat", d: "İmlecin altındaki fiyata alarm penceresi açar." },
         ],
       },
@@ -432,7 +432,7 @@ export const SECTIONS = [
           { ui: "Long 0.1 · −0.30 $ · ½ · ✕", t: "Pozisyon çizgisi", d: "Mavi çizgi giriş fiyatıdır; etiket yönü, lotu ve canlı kâr/zararı gösterir. **½** yarısını, ✕ tamamını piyasa fiyatından kapatır. Fiyat girişin lehine geçince **BE** çıkar: stop'u girişe çeker. SL ya da TP yoksa etikette **SL** / **TP** kutuları çıkar: sürükleyip bırakınca o fiyata konur." },
           { ui: "SL · TP", t: "Stop ve hedef", d: "Kırmızı kesik çizgi SL, yeşil kesik çizgi TP; etiket o fiyatta kapanırsa kaç dolar edeceğini yazar. Çizgiyi sürükleyip bırakmak taşır, ✕ kaldırır. Fiyatın öbür yanına taşınamaz." },
           { ui: "Sell limit 0.1 · ✕", t: "Bekleyen emir", d: "Noktalı çizgi; sürükleyip bırakmak emri yeni fiyata taşır, ✕ iptal eder." },
-          { ui: "Sağ tık", t: "Fiyata emir", d: "Grafikte boş bir yere sağ tıklayınca alarmın altında o fiyata **Buy limit / Sell stop** (fiyatın altında) ya da **Buy stop / Sell limit** (üstünde) çıkar; bilet o fiyatla açılır." },
+          { ui: "Sağ tık", t: "Fiyata emir", d: "Grafikte boş bir yere sağ tıklayınca (telefonda basılı tutunca) alarmın altında o fiyata **Buy limit / Sell stop** (fiyatın altında) ya da **Buy stop / Sell limit** (üstünde) çıkar; bilet o fiyatla açılır." },
         ],
       },
       { h: "Hesap paneli" },

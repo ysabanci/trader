@@ -87,12 +87,36 @@ func NewManager(hub *Hub, src PriceSource) *Manager {
 	}
 }
 
+// PollOnly polls every symbol from the price source, Binance's included, every
+// interval, and streams nothing from Binance. It is for a source that is not
+// Binance (the synthetic markets), whose prices a Binance stream would
+// contradict; standing in for a stream, it is polled about as often as a
+// stream ticks. Call it before Run.
+func (m *Manager) PollOnly(every time.Duration) {
+	m.binance, m.futures = nil, nil
+	m.poller.every = every
+}
+
+// streamers are the Binance collectors in use, by provider.
+func (m *Manager) streamers() map[string]*Binance {
+	out := map[string]*Binance{}
+	if m.binance != nil {
+		out["binance"] = m.binance
+	}
+	if m.futures != nil {
+		out["binancef"] = m.futures
+	}
+	return out
+}
+
 // Run starts the collectors and blocks until ctx is cancelled.
 func (m *Manager) Run(ctx context.Context) {
 	var wg sync.WaitGroup
-	wg.Add(5)
-	go func() { defer wg.Done(); m.binance.Run(ctx) }()
-	go func() { defer wg.Done(); m.futures.Run(ctx) }()
+	for _, b := range m.streamers() {
+		wg.Add(1)
+		go func() { defer wg.Done(); b.Run(ctx) }()
+	}
+	wg.Add(3)
 	go func() { defer wg.Done(); m.poller.Run(ctx) }()
 	go func() {
 		defer wg.Done()
@@ -247,7 +271,7 @@ func (m *Manager) apply() {
 	// Each Binance market streams its own symbols: tickers, each symbol's daily
 	// candle (for the day's open, quiet unless a daily chart is open on it),
 	// and the open charts' candles. Everything else is polled.
-	collectors := map[string]*Binance{"binance": m.binance, "binancef": m.futures}
+	collectors := m.streamers()
 	streams := map[string][]string{}
 	day := map[string]map[string]bool{"binance": {}, "binancef": {}}
 	var polled []string
@@ -298,7 +322,7 @@ func (m *Manager) apply() {
 		default:
 		}
 	}
-	m.poller.SetCharts(polledCharts(charts))
+	m.poller.SetCharts(polledCharts(charts, collectors))
 	// Not dedupeSorted: that lowercases, which is right for Binance stream names
 	// but would corrupt a canonical symbol like yahoo:EURUSD=X and stop the
 	// watchlist from ever matching its own quote.
@@ -330,7 +354,7 @@ func (m *Manager) brokerDays(ctx context.Context) {
 		}
 	}
 	m.mu.Unlock()
-	collectors := map[string]*Binance{"binance": m.binance, "binancef": m.futures}
+	collectors := m.streamers()
 	now := m.now().UTC()
 	done := map[string]bool{}
 	for _, c := range built {
@@ -384,12 +408,12 @@ func binanceInterval(iv string) string {
 }
 
 // polledCharts picks the open charts that have no candle stream: everything
-// not on Binance, whose kline stream already moves the chart. One-second bars
-// exist only there.
-func polledCharts(charts []chartSub) []chartRef {
+// not on a streamed Binance market, whose kline stream already moves the
+// chart. One-second bars exist only there.
+func polledCharts(charts []chartSub, streamed map[string]*Binance) []chartRef {
 	var out []chartRef
 	for _, c := range charts {
-		if strings.HasPrefix(c.symbol, "binance:") || strings.HasPrefix(c.symbol, "binancef:") {
+		if provider, _, _ := strings.Cut(c.symbol, ":"); streamed[provider] != nil {
 			continue
 		}
 		iv := market.Interval(c.interval)
@@ -417,8 +441,9 @@ const pollEvery = 15 * time.Second
 // Poller keeps quotes fresh for providers that have no push feed, and fills in
 // the daily open and previous close a watchlist row needs.
 type Poller struct {
-	hub *Hub
-	src PriceSource
+	hub   *Hub
+	src   PriceSource
+	every time.Duration // 0: pollEvery
 
 	mu      sync.Mutex
 	symbols []string
@@ -480,7 +505,11 @@ func (p *Poller) current() []string {
 
 // Run polls until ctx is cancelled.
 func (p *Poller) Run(ctx context.Context) {
-	t := time.NewTicker(pollEvery)
+	every := p.every
+	if every <= 0 {
+		every = pollEvery
+	}
+	t := time.NewTicker(every)
 	defer t.Stop()
 	p.round(ctx)
 	for {
