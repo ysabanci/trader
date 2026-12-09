@@ -32,6 +32,8 @@ Bayraklar:
 | `-db`           | `~/.trader/trader.db` | SQLite veritabanı yolu                |
 | `-backup-every` | `24h`                 | Otomatik yedek aralığı; `0` kapatır   |
 | `-backup-keep`  | `7`                   | Tutulacak yedek sayısı                |
+| `-markets`      | `live`                | `synthetic`: uydurma fiyatlar, tarayıcı testleri için |
+| `-calendar-url` | ForexFactory haftası  | Ekonomik takvimin XML adresi          |
 
 ## Yedekler
 
@@ -251,16 +253,19 @@ deno run --allow-read web/tests/zonefill_test.js
 
 Bütün web testleri: `for f in web/tests/*_test.js; do deno run --allow-read "$f"; done`.
 GitHub Actions (`.github/workflows/ci.yml`) her PR'da ve master'a her push'ta
-`gofmt`, `go vet`, `go test` ve web testlerini çalıştırır.
+`gofmt`, `go vet`, `go test`, web testlerini ve tarayıcı testlerini çalıştırır.
 
 **Tarayıcı testleri** (`e2e/`): gerçek Chrome'da paneli uçtan uca dener —
 demo hesap, Journal, katmanlar ve ⌘K, sekmeler ve Pano, TradingView görünümü,
 gezinme, odak modu, alarmlar, kılavuz, çoklu grafik. `./e2e/run.sh` programı
 derler, boş bir veritabanıyla geçici bir sunucu ve test hesabı açar, setleri
 sırayla çalıştırır ve temizler; `./e2e/run.sh demo journal` yalnız istenenleri.
-Node, Chrome ve piyasa verisine ağ erişimi ister (Binance ABD'den gelen
-istekleri reddettiği için CI'da değil, yerelde çalışır). `E2E_KEEP=1`
-ekran görüntülerini ve logları bırakır.
+Node ve Chrome ister, internet istemez: sunucu `-markets synthetic` ile
+zamanın sabit bir fonksiyonu olan fiyatlarla, takvimi `e2e/fixtures.mjs`'ten
+alarak ve her bağlantıyı reddeden bir proxy arkasında açılır; sonuç o günün
+piyasasına ya da sağlayıcıların cevap vermesine bağlı değildir.
+`E2E_MARKETS=live` gerçek sağlayıcılarla çalıştırır. `E2E_KEEP=1` ekran
+görüntülerini ve logları bırakır.
 
 Testler `web/tests/` altında durur, `web/` kökünde değil: `web/embed.go` kökteki
 `*.js` dosyalarını binary'ye gömer, oraya konan bir test dosyası panele servis

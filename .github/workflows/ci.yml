@@ -1,8 +1,10 @@
 name: ci
 
 # Every pull request and every push to master: formatting, vet, the Go tests
-# and the page's unit tests. The browser suites (e2e/run.sh) need the market
-# data providers, which refuse GitHub's US runners, so they run locally.
+# and the page's unit tests, and the browser suites (e2e/run.sh). Those run
+# on synthetic prices and a local calendar with the internet shut out: the
+# market data providers refuse GitHub's US runners, and a run must not depend
+# on what the market did.
 on:
   pull_request:
   push:
@@ -37,3 +39,32 @@ jobs:
             echo "== $f"
             deno run --allow-read "$f"
           done
+
+  e2e:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: browser suites
+        env:
+          E2E_TMP: ${{ runner.temp }}/e2e
+          E2E_KEEP: "1"
+        run: |
+          mkdir -p "$E2E_TMP"
+          # Ubuntu 24.04 restricts the user namespaces Chrome's sandbox needs.
+          printf '#!/bin/sh\nexec google-chrome --no-sandbox "$@"\n' > "$RUNNER_TEMP/chrome"
+          chmod +x "$RUNNER_TEMP/chrome"
+          E2E_CHROME="$RUNNER_TEMP/chrome" ./e2e/run.sh
+      - name: keep the logs and screenshots
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: e2e
+          path: ${{ runner.temp }}/e2e
+          retention-days: 7
