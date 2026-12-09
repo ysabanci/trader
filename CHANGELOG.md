@@ -24,6 +24,12 @@ running build is identified by its commit (`/api/health` → `build`).
   page no longer shows a second notification of its own. Checked end to end
   against Google's push service: a test message from the server came back
   to Chrome and was shown.
+- A phone held sideways gives the chart most of the screen. The bottom bar
+  becomes a rail down the left, the top bar slims to 40 px and the chart's
+  head is one row (it wrapped to two), so on an iPhone's 390 px the chart
+  goes from 182 px to 308 px. Panes — Pozisyon, Alarm — open from the right
+  with the chart beside them, and the notch is kept clear on either side.
+  Held upright, nothing changes.
 - On an iPhone, a finger held still on the chart for half a second opens
   the menu a right click opens: Alarm kur · fiyat and the demo orders on the
   empty plot, the drawing's menu on a drawing. Safari sends no contextmenu
