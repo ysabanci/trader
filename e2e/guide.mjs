@@ -17,7 +17,7 @@ const chrome = spawn(CHROME, ["--headless=new", "--disable-gpu", "--no-first-run
   `--user-data-dir=${TMP}/chrome-guide-${Date.now()}`, "--window-size=1440,900", "about:blank"], { stdio: "ignore" });
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 let target;
-for (let i = 0; i < 50 && !target; i++) {
+for (let i = 0; i < 150 && !target; i++) {
   try { target = (await (await fetch(`http://127.0.0.1:${port}/json/list`)).json()).find((t) => t.type === "page"); } catch {}
   await sleep(200);
 }

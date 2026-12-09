@@ -211,7 +211,18 @@ async function turnOnHere() {
   sub = sub || await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: key });
   await post("/api/push/subscribe", sub.toJSON());
   device.on = true;
-  await post("/api/push/test", { endpoint: sub.endpoint });
+  try {
+    await post("/api/push/test", { endpoint: sub.endpoint });
+  } catch (err) {
+    // The push service no longer knows this subscription, and the server has
+    // forgotten it. Kept here, the next tap would offer the same one and be
+    // refused the same way every time; dropped, it makes a new one.
+    if (err?.status === 410) {
+      device.on = false;
+      await sub.unsubscribe().catch(() => {});
+    }
+    throw err;
+  }
   toast("Bildirimler bu cihazda açık — deneme gönderildi");
 }
 
