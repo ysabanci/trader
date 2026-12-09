@@ -40,8 +40,11 @@ disown "$FPID" # stopped by cleanup; no "Terminated" line for it
 if [ "${E2E_MARKETS:-synthetic}" = live ]; then
   "$E2E_TMP/trader" -addr "127.0.0.1:$PORT" -db "$E2E_TMP/db/trader.db" -backup-every 0 > "$E2E_TMP/server.log" 2>&1 &
 else
-  # Loopback is never proxied: the fixtures stay reachable, nothing else is.
-  HTTP_PROXY=http://127.0.0.1:1 HTTPS_PROXY=http://127.0.0.1:1 NO_PROXY= \
+  # Loopback is never proxied: the fixtures stay reachable. So are the push
+  # services, whose round trip to the browser the push suite checks; nothing
+  # else is.
+  HTTP_PROXY=http://127.0.0.1:1 HTTPS_PROXY=http://127.0.0.1:1 \
+  NO_PROXY=fcm.googleapis.com,push.services.mozilla.com,push.apple.com,notify.windows.com \
     "$E2E_TMP/trader" -addr "127.0.0.1:$PORT" -db "$E2E_TMP/db/trader.db" -backup-every 0 \
     -markets synthetic -calendar-url "http://127.0.0.1:$FIXTURES/calendar.xml" > "$E2E_TMP/server.log" 2>&1 &
 fi
