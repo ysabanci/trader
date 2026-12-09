@@ -8,6 +8,12 @@ running build is identified by its commit (`/api/health` → `build`).
 
 ## Unreleased
 
+- On an iPhone, a finger held still on the chart for half a second opens
+  the menu a right click opens: Alarm kur · fiyat and the demo orders on the
+  empty plot, the drawing's menu on a drawing. Safari sends no contextmenu
+  for a long press, so an alert at a price on the chart could not be set
+  there at all. Android, which sends its own, still opens the menu once.
+
 ### Fixes
 
 - Every schema master has ever written (23 since 2026-08-17, in
