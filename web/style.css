@@ -2668,6 +2668,54 @@ input[type="number"]::-webkit-inner-spin-button, input[type="number"]::-webkit-o
   :is(.home-card, .bk-card, .dj-card, .bk-kpi, .bt-verdict, .cal-head + .bk-kpis .bk-kpi) { border-radius: var(--r-m, 14px); }
   #view-home { padding-bottom: 12px; }
 }
+
+/* A phone on its side: height is what is short, width is plenty. The bottom
+   bar becomes a rail down the left, the top bar slims and the chart's head is
+   one row, so the chart gets most of the screen back (182 → about 300 px of
+   an iPhone's 390). Panes open from the right with the chart beside them.
+   The notch, on one side or the other now, is kept clear. */
+@media (pointer: coarse) and (max-height: 500px) and (orientation: landscape) {
+  :root { --mnav-h: 0px; --mrail-w: calc(68px + env(safe-area-inset-left)); --topbar-h: 40px; }
+  body { box-sizing: border-box; padding: 0 env(safe-area-inset-right) 0 var(--mrail-w); }
+
+  .topbar { padding: 0 12px; }
+  .m-title { font-size: 17px; }
+  .guard-pill, .cal-pill { height: 28px; }
+  #account-btn { width: 30px; height: 30px; }
+
+  .mobile-nav {
+    top: 0; right: auto; bottom: 0; width: var(--mrail-w); height: auto; box-sizing: border-box;
+    grid-template-columns: 1fr; grid-template-rows: repeat(5, 1fr);
+    padding: env(safe-area-inset-top) 0 env(safe-area-inset-bottom) env(safe-area-inset-left);
+    border-top: 0; border-right: 1px solid color-mix(in srgb, var(--border) 70%, transparent);
+  }
+  .mn-btn { font-size: 10px; }
+  .mn-btn svg { padding: 4px 12px; }
+
+  /* The chart's head in one row: the instrument, the timeframes (which
+     scroll), the tools, then the rest. */
+  .chart-toolbar { flex-wrap: nowrap; padding: 4px 8px; }
+  .sym-block { flex: 0 1 auto; }
+  .tf-group, .chart-toolbar .tb-type, #btn-indicators, #btn-layers { margin-top: 0; }
+  #btn-more { order: 4; }
+  .chart-toolbar .tb, .tb-type { width: 34px; height: 34px; }
+
+  .side-panel {
+    top: var(--topbar-h); right: 0; bottom: 0; left: auto; width: min(400px, 52vw); height: auto;
+    box-sizing: border-box; padding-right: env(safe-area-inset-right);
+    border-radius: 18px 0 0 0; box-shadow: -10px 0 40px rgba(0, 0, 0, .4); animation: sheet-side 240ms cubic-bezier(.2, .9, .3, 1);
+  }
+  :is(.alert-pop, .demo-ticket):not([hidden]) {
+    left: var(--mrail-w) !important; right: env(safe-area-inset-right) !important;
+    max-height: calc(100dvh - 12px); overflow: auto;
+  }
+  .toast { left: calc(var(--mrail-w) + 12px); right: calc(12px + env(safe-area-inset-right)); }
+  #bk-new { right: calc(16px + env(safe-area-inset-right)); }
+  #view-book.bk-sheet-open .bk-panel {
+    padding-left: calc(12px + env(safe-area-inset-left)); padding-right: calc(12px + env(safe-area-inset-right));
+  }
+}
+@keyframes sheet-side { from { transform: translateX(100%); } }
 @keyframes page-in { from { transform: translateX(24px); opacity: 0; } to { transform: none; opacity: 1; } }
 @keyframes toast-up { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
 
