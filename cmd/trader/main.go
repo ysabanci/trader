@@ -6,11 +6,11 @@ package main
 
 import (
 	"context"
-	"errors"
 	"flag"
 	"fmt"
 	"io/fs"
 	"log"
+	"net"
 	"net/http"
 	"os"
 	"os/signal"
@@ -44,51 +44,94 @@ func main() {
 	if len(os.Args) > 1 && os.Args[1] == "user" {
 		os.Exit(runUser(os.Args[2:]))
 	}
-	addr := flag.String("addr", "127.0.0.1:8711", "listen address")
-	dbPath := flag.String("db", defaultDB(), "SQLite database path")
+	var cfg config
+	flag.StringVar(&cfg.addr, "addr", "127.0.0.1:8711", "listen address")
+	flag.StringVar(&cfg.db, "db", defaultDB(), "SQLite database path")
 	// Backups run inside the process because it is the process that owns the
 	// database. Under DynamicUser systemd hands the service a uid of its own,
 	// and an outside job copying the file as root would leave root-owned -wal
 	// and -shm sidecars behind that the service can no longer write.
-	backupDir := flag.String("backup-dir", "", "directory for automatic backups (default: backups/ next to the database)")
-	backupEvery := flag.Duration("backup-every", 24*time.Hour, "how often to back up; 0 turns backups off")
-	warnDBMB := flag.Int64("warn-db-mb", 500, "warn on Telegram once the database passes this many MB; 0 turns it off")
-	warnDiskPct := flag.Float64("warn-disk-pct", 80, "warn on Telegram once the disk is this full, in percent; 0 turns it off")
-	backupKeep := flag.Int("backup-keep", 7, "how many backups to keep; 0 keeps every one")
+	flag.StringVar(&cfg.backupDir, "backup-dir", "", "directory for automatic backups (default: backups/ next to the database)")
+	flag.DurationVar(&cfg.backupEvery, "backup-every", 24*time.Hour, "how often to back up; 0 turns backups off")
+	flag.Int64Var(&cfg.warnDBMB, "warn-db-mb", 500, "warn on Telegram once the database passes this many MB; 0 turns it off")
+	flag.Float64Var(&cfg.warnDiskPct, "warn-disk-pct", 80, "warn on Telegram once the disk is this full, in percent; 0 turns it off")
+	flag.IntVar(&cfg.backupKeep, "backup-keep", 7, "how many backups to keep; 0 keeps every one")
+	// The browser suites (e2e/run.sh) run on made-up prices and a calendar of
+	// their own, so what they check does not depend on the day's market or on
+	// the providers answering.
+	markets := flag.String("markets", "live", "where prices come from: live, or synthetic (made up, for the browser tests)")
+	flag.StringVar(&cfg.calendarURL, "calendar-url", "", "economic calendar feed (default: ForexFactory's week)")
 	flag.Parse()
-
-	if err := os.MkdirAll(filepath.Dir(*dbPath), 0o755); err != nil {
-		log.Fatalf("veri dizini oluşturulamadı: %v", err)
+	switch *markets {
+	case "live":
+	case "synthetic":
+		cfg.markets, cfg.pollOnly = market.NewSyntheticRegistry(), true
+	default:
+		log.Fatalf("-markets: %q bilinmiyor (live ya da synthetic)", *markets)
 	}
-	st, err := store.Open(*dbPath)
+
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
+	if err := run(ctx, cfg); err != nil {
+		log.Fatal(err)
+	}
+}
+
+// config is what the flags set, and what the start-up test sets instead.
+type config struct {
+	addr, db, backupDir string
+	backupEvery         time.Duration
+	backupKeep          int
+	warnDBMB            int64
+	warnDiskPct         float64
+
+	// Left zero in production. -markets synthetic and the tests fill them so
+	// that nothing started reaches the internet.
+	markets     *market.Registry  // nil: the real providers
+	pollOnly    bool              // poll every price from markets, Binance's too
+	calendarURL string            // "": calendar.FeedURL
+	ready       func(addr string) // told the listening address once serving
+}
+
+// run opens the database, wires every part of the service, serves until
+// parent ends and then shuts down. A failure to start is returned; one while
+// shutting down is only logged, as it always was.
+func run(parent context.Context, cfg config) error {
+	if err := os.MkdirAll(filepath.Dir(cfg.db), 0o755); err != nil {
+		return fmt.Errorf("veri dizini oluşturulamadı: %w", err)
+	}
+	st, err := store.Open(cfg.db)
 	if err != nil {
-		log.Fatalf("veritabanı açılamadı: %v", err)
+		return fmt.Errorf("veritabanı açılamadı: %w", err)
 	}
 	defer st.Close()
 
 	assets, err := fs.Sub(web.Assets, ".")
 	if err != nil {
-		log.Fatalf("panel varlıkları yüklenemedi: %v", err)
+		return fmt.Errorf("panel varlıkları yüklenemedi: %w", err)
 	}
 
-	reg := market.NewRegistry()
-	warmCtx, cancelWarm := context.WithTimeout(context.Background(), 20*time.Second)
+	reg := cfg.markets
+	if reg == nil {
+		reg = market.NewRegistry()
+	}
+	warmCtx, cancelWarm := context.WithTimeout(parent, 20*time.Second)
 	reg.Warm(warmCtx)
 	cancelWarm()
 
 	// Rows written before accounts existed have no owner; hand them to the
 	// configured account rather than leaving them unreachable.
 	if err := st.ClaimUnowned(server.LegacyOwner); err != nil {
-		log.Fatalf("mevcut kayıtlar devredilemedi: %v", err)
+		return fmt.Errorf("mevcut kayıtlar devredilemedi: %w", err)
 	}
 
 	fd := feed.New(reg, st)
-	srv := server.New(fd, st, assets, *addr)
+	srv := server.New(fd, st, assets, cfg.addr)
 
 	// Sign-in is always on; there is no mode that serves the panel without it.
 	// The service listens on loopback behind nginx, so "only reachable
 	// locally" is not a protection here: everything arrives from 127.0.0.1.
-	ctx, stopCollectors := context.WithCancel(context.Background())
+	ctx, stopCollectors := context.WithCancel(parent)
 	defer stopCollectors()
 	// The outbox in the database: a message that meets a dropped connection,
 	// a rate limit or a restart goes out later instead of being lost.
@@ -97,7 +140,7 @@ func main() {
 	srv.EnableSessions(tg.For(notify.KindSecurity)) // a nil tg's Sender sends nothing
 	// Links in mails point at TRADER_PUBLIC_URL; the fallback only suits a
 	// local run, where the panel is reached on the listen address itself.
-	mc := mail.FromEnv(ctx, "http://"+*addr)
+	mc := mail.FromEnv(ctx, "http://"+cfg.addr)
 	if mc.Queue != nil { // a nil *Queue in the interface would not compare equal to nil
 		srv.SetMail(mc.Queue, mc.PublicURL)
 	}
@@ -106,6 +149,13 @@ func main() {
 
 	hub := live.NewHub()
 	manager := live.NewManager(hub, fd)
+	if cfg.pollOnly {
+		// In place of Binance's stream, which ticks every second: prices and
+		// the forming bars are read every two seconds from markets, which costs
+		// nothing when they are synthetic.
+		manager.PollOnly(2 * time.Second)
+		fd.TailFresh = 2 * time.Second
+	}
 	newsCollector := news.New(st)
 	newsCollector.OnNew = func(added int) {
 		hub.Publish(live.Event{Type: "news", Data: map[string]any{"added": added}})
@@ -128,6 +178,9 @@ func main() {
 	// The economic calendar is the same for everyone; what each account
 	// watches, and the warning ahead of it, is per account.
 	cal := calendar.New(st)
+	if cfg.calendarURL != "" {
+		cal.URL = cfg.calendarURL
+	}
 	cal.OnUpdate = func() {
 		hub.Publish(live.Event{Type: "calendar", Data: map[string]any{"updated": time.Now().UTC()}})
 	}
@@ -160,24 +213,23 @@ func main() {
 	if tg != nil {
 		system = tg.For(notify.KindSystem).Notify
 	}
-	go watchSize(ctx, *dbPath, sizeLimits{dbBytes: *warnDBMB << 20, diskPct: *warnDiskPct}, system)
+	go watchSize(ctx, cfg.db, sizeLimits{dbBytes: cfg.warnDBMB << 20, diskPct: cfg.warnDiskPct}, system)
 	go func() {
-		sock := filepath.Join(filepath.Dir(*dbPath), "admin.sock")
+		sock := filepath.Join(filepath.Dir(cfg.db), "admin.sock")
 		if err := srv.ServeAdmin(ctx, sock); err != nil {
 			log.Printf("hesap yönetimi soketi açılamadı: %v", err)
 		}
 	}()
 
-	if *backupEvery > 0 {
-		dir := *backupDir
+	if cfg.backupEvery > 0 {
+		dir := cfg.backupDir
 		if dir == "" {
-			dir = filepath.Join(filepath.Dir(*dbPath), "backups")
+			dir = filepath.Join(filepath.Dir(cfg.db), "backups")
 		}
-		go runBackups(ctx, st, dir, *backupEvery, *backupKeep)
+		go runBackups(ctx, st, dir, cfg.backupEvery, cfg.backupKeep)
 	}
 
 	hs := &http.Server{
-		Addr:              *addr,
 		Handler:           srv.Handler(),
 		ReadHeaderTimeout: 10 * time.Second,
 		// No WriteTimeout: it would cut the live event stream mid-session. Each
@@ -186,16 +238,24 @@ func main() {
 		IdleTimeout: 120 * time.Second,
 	}
 
+	ln, err := net.Listen("tcp", cfg.addr)
+	if err != nil {
+		return fmt.Errorf("sunucu hatası: %w", err)
+	}
+	served := make(chan error, 1)
 	go func() {
-		log.Printf("trader hazır: http://%s  (db: %s)", *addr, *dbPath)
-		if err := hs.ListenAndServe(); err != nil && !errors.Is(err, http.ErrServerClosed) {
-			log.Fatalf("sunucu hatası: %v", err)
-		}
+		log.Printf("trader hazır: http://%s  (db: %s)", ln.Addr(), cfg.db)
+		served <- hs.Serve(ln)
 	}()
+	if cfg.ready != nil {
+		cfg.ready(ln.Addr().String())
+	}
 
-	stop := make(chan os.Signal, 1)
-	signal.Notify(stop, os.Interrupt, syscall.SIGTERM)
-	<-stop
+	select {
+	case err := <-served:
+		return fmt.Errorf("sunucu hatası: %w", err)
+	case <-parent.Done():
+	}
 	log.Println("kapatılıyor…")
 	// Stop the collectors and end the open event streams first. An SSE request
 	// never completes on its own, so Shutdown would otherwise wait for it until
@@ -208,6 +268,7 @@ func main() {
 	if err := hs.Shutdown(shutCtx); err != nil {
 		log.Printf("kapatma hatası: %v", err)
 	}
+	return nil
 }
 
 // runBackups takes a backup now and then every interval until ctx ends.

@@ -19,6 +19,11 @@ running build is identified by its commit (`/api/health` → `build`).
 
 ### Fixes
 
+- Every schema master has ever written (23 since 2026-08-17, in
+  `internal/store/testdata/upgrade`) is upgraded in the tests and has to come
+  out exactly like a new database, rows and all. The first run found the
+  drawings index depending on a file's age: a file from August held a second
+  copy of the owner index, a newer one an index no query used. Both go, once.
 - The chart opens sooner, most of all on a phone's line. A live bar that
   arrived before the chart's first page went into the empty chart, the
   history pager took that lone bar for the left edge and fetched a second,

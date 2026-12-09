@@ -75,7 +75,6 @@ CREATE TABLE IF NOT EXISTS drawings (
   updated  INTEGER NOT NULL,
   PRIMARY KEY (owner, id)
 );
-CREATE INDEX IF NOT EXISTS drawings_symbol ON drawings (symbol, interval);
 
 -- A snapshot is the saved chart: the picture plus everything needed to reopen
 -- the same view live, so a review is never limited to looking at a flat image.

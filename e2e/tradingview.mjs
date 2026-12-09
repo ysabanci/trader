@@ -156,11 +156,18 @@ check("T15 EURUSD 1m/5m/15m barlar boşluksuz (önceki kapanıştan açılıyor)
 
 // A pair slow to come, clicked again and again, is loaded once: the clicks
 // wait for the load under way instead of cancelling it and starting over.
+// The bars are held back a second so all three clicks land inside the load;
+// one that came back sooner would let the third reload a pair already shown,
+// which a click on it is meant to do.
 const again = await js(`(async () => {
   const m = await ${MOD("chart.js")};
   const asked = [];
   const real = window.fetch;
-  window.fetch = (u, o) => { if (String(u).includes('/api/candles')) asked.push(String(u)); return real(u, o); };
+  window.fetch = (u, o) => {
+    if (!String(u).includes('/api/candles')) return real(u, o);
+    asked.push(String(u));
+    return new Promise((r) => setTimeout(r, 1000)).then(() => real(u, o));
+  };
   try {
     const loads = [m.loadSymbol('binance:SOLUSDT', '30m')];
     await new Promise((r) => setTimeout(r, 150));
