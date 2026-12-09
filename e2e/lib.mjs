@@ -17,10 +17,13 @@ export async function open({ port = 19291, width = 1440, height = 810, scale = 2
   const chrome = spawn(process.env.E2E_CHROME || "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome", ["--headless=new", "--disable-gpu", "--no-first-run",
     `--remote-debugging-port=${port}`, `--user-data-dir=${TMP}/chrome-kl-${Date.now()}`, `--window-size=${width},${height}`, "about:blank"], { stdio: "ignore" });
   let target;
-  for (let i = 0; i < 60 && !target; i++) {
+  // Up to 30 s: on a fresh CI runner the first Chrome or two took over the
+  // 10 s this once allowed, and their suites stopped before a single check.
+  for (let i = 0; i < 150 && !target; i++) {
     try { target = (await (await fetch(`http://127.0.0.1:${port}/json/list`)).json()).find((t) => t.type === "page"); } catch {}
     await sleep(200);
   }
+  if (!target) throw new Error("Chrome 30 sn içinde açılmadı");
   const ws = new WebSocket(target.webSocketDebuggerUrl);
   await new Promise((r) => ws.addEventListener("open", r, { once: true }));
   let id = 0; const pending = new Map(); const issues = []; const listeners = [];
