@@ -46,14 +46,27 @@ check("Alarmlar'da 'Bu cihaza bildirim aç'", s.row === "Bu cihaza bildirim aç"
 
 // A real tap: the permission prompt wants a gesture. Headless Chrome takes
 // about half a minute to register with FCM the first time.
-await tap(".alert-device button");
-for (let i = 0; i < 120; i++) {
-  await sleep(500);
-  s = await status();
-  if (s.row.startsWith("Bu cihaza bildirim açık") || /hata|verilmedi|Registration|push service/i.test(s.toast)) break;
+const turnOn = async () => {
+  await tap(".alert-device button");
+  for (let i = 0; i < 120; i++) {
+    await sleep(500);
+    s = await status();
+    if (s.row.startsWith("Bu cihaza bildirim açık") || /hata|verilmedi|geçersiz|Registration|push service/i.test(s.toast)) break;
+  }
+};
+await turnOn();
+// Now and then FCM answers the first message to a subscription Chrome has
+// just made with "gone" (410). The page then drops it, so that turning on
+// again makes a new one — the same one would be refused again.
+let gone = null;
+if (/geçersiz/.test(s.toast)) {
+  gone = { dropped: s.endpoint === "" && s.devices === 0 };
+  await js(`document.getElementById('toast').textContent = ''`);
+  await turnOn();
 }
-const turnedOn = s.row.startsWith("Bu cihaza bildirim açık") && s.endpoint.startsWith("https://") && s.devices === 1;
-check("açınca tarayıcı abone oldu ve sunucu kaydetti", turnedOn, JSON.stringify(s));
+const turnedOn = s.row.startsWith("Bu cihaza bildirim açık") && s.endpoint.startsWith("https://") && s.devices === 1 && (!gone || gone.dropped);
+check("açınca tarayıcı abone oldu ve sunucu kaydetti", turnedOn,
+  JSON.stringify(s) + (gone ? ` · ilk abonelik FCM'de geçersizdi, ${gone.dropped ? "bırakıldı, yenisi alındı" : "tarayıcıda KALDI"}` : ""));
 await b.shot("push-on");
 
 const notes = () => js(`navigator.serviceWorker.getRegistration('/').then((r) => r ? r.getNotifications() : []).then((l) => l.map((n) => ({ title: n.title, body: n.body, tag: n.tag })))`);

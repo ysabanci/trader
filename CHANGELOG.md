@@ -20,7 +20,8 @@ running build is identified by its commit (`/api/health` → `build`).
   (Google, Mozilla, Apple, Microsoft). A device stays on when its session
   merely runs out, and is dropped when it is signed out of, when the account
   signs out elsewhere or changes its password, or when its push service says
-  it is gone; an account keeps ten. With notifications on here, the open
+  it is gone — the browser then lets go of it too, so turning on again makes
+  a new one; an account keeps ten. With notifications on here, the open
   page no longer shows a second notification of its own. Checked end to end
   against Google's push service: a test message from the server came back
   to Chrome and was shown.
