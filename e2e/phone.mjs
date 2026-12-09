@@ -138,6 +138,32 @@ try {
     await js(`fetch('/api/alerts?id=${id}', { method: 'DELETE' })`);
   }
 
+  // The live stream comes gzipped (a seventh of the bytes) and still event
+  // by event: the snapshot at once, then quotes as the market trades.
+  const stream = await js(`(async () => {
+    const ctl = new AbortController();
+    const r = await fetch('/api/live', { signal: ctl.signal });
+    const reader = r.body.pipeThrough(new TextDecoderStream()).getReader();
+    const t0 = performance.now(); let text = '', first = null;
+    // One read at a time, kept across the timeouts: a read raced against a
+    // timeout and dropped still takes the next chunk, which was then lost —
+    // on quotes that come every two seconds, all of them.
+    let next = null;
+    while (performance.now() - t0 < 5000) {
+      next = next || reader.read();
+      const got = await Promise.race([next, new Promise((res) => setTimeout(() => res(null), 500))]);
+      if (!got) continue;
+      next = null;
+      if (got.done) break;
+      text += got.value || '';
+      if (first === null && text.includes('"snapshot"')) first = Math.round(performance.now() - t0);
+    }
+    ctl.abort();
+    return { enc: r.headers.get('content-encoding'), first, quotes: (text.match(/"type":"quote"/g) || []).length };
+  })()`);
+  check("PZ1 canlı akış gzip'li ve olay olay geliyor: anlık durum hemen, fiyatlar akıyor",
+    stream.enc === "gzip" && stream.first !== null && stream.first < 1500 && stream.quotes > 0, JSON.stringify(stream));
+
   // A phone held sideways keeps the phone's shell, with the height given to
   // the chart: the bottom bar is a rail down the left, the top bar slimmer,
   // the chart's head one row (before: 182 px of chart out of 390).

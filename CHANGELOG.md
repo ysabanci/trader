@@ -38,6 +38,13 @@ running build is identified by its commit (`/api/health` → `build`).
 
 ### Fixes
 
+- The live stream costs a seventh of the data. With a watchlist of fifteen
+  and a chart open it carried about 6 MB an hour, most of it quotes
+  repeating the same keys; it now goes gzipped over the whole stream,
+  flushed after each event, so every event still arrives at once: 0.9 MB an
+  hour, measured on a two-minute recording. A stream's compressor holds
+  about 800 KB, so at most 64 streams are compressed at once and the rest go
+  as before; `TRADER_LIVE_GZIP=0` turns it off.
 - Every schema master has ever written (23 since 2026-08-17, in
   `internal/store/testdata/upgrade`) is upgraded in the tests and has to come
   out exactly like a new database, rows and all. The first run found the
