@@ -243,6 +243,9 @@ func run(parent context.Context, cfg config) error {
 		system = tg.For(notify.KindSystem).Notify
 	}
 	go watchSize(ctx, cfg.db, sizeLimits{dbBytes: cfg.warnDBMB << 20, diskPct: cfg.warnDiskPct}, system, board)
+	// A line of the Sistem page that keeps failing, and its recovery, go to
+	// the same chat as the size warnings; with no Telegram, nowhere.
+	go srv.RunHealthAlerts(ctx, system)
 	go func() {
 		sock := filepath.Join(filepath.Dir(cfg.db), "admin.sock")
 		if err := srv.ServeAdmin(ctx, sock); err != nil {
