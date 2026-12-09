@@ -64,6 +64,10 @@ try {
   // bars keeps the lines, and the points the steps below use, on the plot.
   await js(`(${MOD("chart.js")}).then((m) => m.chartState().chart.priceScale('right').applyOptions({ scaleMargins: { top: 0.3, bottom: 0.3 } }))`);
   await sleep(500);
+  // Then held still: a quote two seconds later that stretched the scale moved
+  // the stop line off the point measured for it, and the drag that followed
+  // panned the chart instead (D9, then D9b on the panned scale).
+  await js(`(${MOD("chart.js")}).then((m) => m.chartState().chart.priceScale('right').applyOptions({ autoScale: false }))`);
 
   // Drag the stop 40 px down on the chart.
   const geo = await js(`(${MOD("chart.js")}).then((m) => { const s = m.chartState(); const r = document.getElementById('chart-stage').getBoundingClientRect();
