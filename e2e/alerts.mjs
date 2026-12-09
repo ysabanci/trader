@@ -113,28 +113,46 @@ const dlgPrice = await js(`document.querySelector('#alert-pop .alert-price')?.va
 check("⌥A imleçteki fiyatla alarm penceresi açtı", !!dlgPrice && Number(dlgPrice) > 0, dlgPrice);
 await key("Escape", "Escape");
 
-// 4. Live trigger: price alerts a hair above and below BTC's live price.
-// Alerts fire on a cross, and one level on one side waited for a move that
-// way — on a falling market it never came. One of the two is crossed by the
-// first tick either way; the other is deleted after.
-const live = Number(await js(`import('@/chart.js').then(m => { const c = m.chartState().candles; return c[c.length - 1].close; })`));
-for (const lvl of [live + 0.01, live - 0.01]) {
-  await js(`fetch('/api/alerts', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ symbol: 'binance:BTCUSDT', kind: 'price', price: ${lvl}, cond: 'cross' }) })`);
+// 4. Live trigger: price alerts a hair above and below BTC's price. An alert
+// fires on a cross from the last price the server saw, so the pair is set the
+// moment a quote reaches the page — the price the server has just seen too —
+// and the next quote, moved off it either way, crosses one of them. Set around
+// the chart's last close, the pair could be a poll behind the server: at a
+// turn the price had already left it and, on synthetic prices, did not come
+// back within the 90 s. A pair still untouched after 15 s is set again.
+const loose = (list) => list.filter((a) => a.kind === "price" && !a.drawingId);
+await js(`window.__alertToasts = []; new MutationObserver(() => { const t = document.getElementById('toast'); if (t && !t.hidden) window.__alertToasts.push(t.textContent); }).observe(document.getElementById('toast'), { attributes: true, childList: true, characterData: true, subtree: true })`);
+let spent = null;
+let live = 0;
+for (let round = 0; round < 6 && !spent; round++) {
+  for (const a of loose(await alerts())) await js(`fetch("/api/alerts?id=${a.id}", { method: "DELETE" })`);
+  live = await js(`import('@/core.js').then(async (c) => {
+    const was = c.quotes.get('binance:BTCUSDT')?.price;
+    const post = (p) => fetch('/api/alerts', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ symbol: 'binance:BTCUSDT', kind: 'price', price: p, cond: 'cross' }) });
+    for (let i = 0; i < 100; i++) {
+      await new Promise((r) => setTimeout(r, 50));
+      const q = c.quotes.get('binance:BTCUSDT');
+      if (q && q.price > 0 && q.price !== was) {
+        await Promise.all([post(q.price + 0.01), post(q.price - 0.01)]);
+        return q.price;
+      }
+    }
+    return 0;
+  })`);
+  for (let i = 0; i < 15 && !spent; i++) {
+    await sleep(1000);
+    spent = loose(await alerts()).find((a) => a.fired === 1) || null;
+  }
 }
 await sleep(500);
-await js(`window.__alertToasts = []; new MutationObserver(() => { const t = document.getElementById('toast'); if (t && !t.hidden) window.__alertToasts.push(t.textContent); }).observe(document.getElementById('toast'), { attributes: true, childList: true, characterData: true, subtree: true })`);
-let fired = null;
-for (let i = 0; i < 90 && !fired; i++) {
-  await sleep(1000);
-  const toasts = await js(`window.__alertToasts.join('\\n')`);
-  if (/🔔 BTC /.test(toasts || "")) fired = toasts.split("\n").find((t) => /🔔 BTC /.test(t));
-}
-list = await alerts();
-const spent = list.find((a) => a.kind === "price" && !a.drawingId && a.fired === 1);
-check("canlı fiyat alarmı tetiklendi, sayfaya düştü ve kapandı", !!fired && spent && !spent.active && spent.fired === 1,
-  fired ? `"${fired}" · ${spent?.fired} tetik` : `90 sn içinde tetiklenmedi (fiyat ${live})`);
+// The drawn line's alert (note "kırılım bekle") may fire meanwhile too.
+const fired = ((await js(`window.__alertToasts.join('\\n')`)) || "").split("\n")
+  .find((t) => /🔔 BTC /.test(t) && !/kırılım bekle/.test(t));
+check("canlı fiyat alarmı tetiklendi, sayfaya düştü ve kapandı", !!fired && !!spent && !spent.active,
+  spent ? `"${fired}" · ${spent.price}` : `90 sn içinde tetiklenmedi (son fiyat ${live})`);
 // The level on the other side, crossed or not since: out of the way.
-for (const a of list.filter((a) => a.kind === "price" && !a.drawingId && a.id !== spent?.id)) {
+for (const a of loose(await alerts()).filter((a) => a.id !== spent?.id)) {
   await js(`fetch("/api/alerts?id=${a.id}", { method: "DELETE" })`);
 }
 await sleep(500);
@@ -144,7 +162,10 @@ await shot("02-tetiklendi");
 await js(`document.getElementById('btn-alerts').click()`); await sleep(700);
 const rows = await js(`document.querySelectorAll('#sp-alerts .alert-row').length`);
 const badge = await js(`document.getElementById('btn-alerts').dataset.count`);
-check("zil listesi açıldı, rozet aktif alarm sayısını gösteriyor", rows === 2 && badge === "1", `${rows} satır, rozet ${badge}`);
+// The spent alert and the line's, which the moving price may have set off.
+const armed = (await alerts()).filter((a) => a.active).length;
+check("zil listesi açıldı, rozet aktif alarm sayısını gösteriyor", rows === 2 && (badge || "0") === String(armed),
+  `${rows} satır, rozet ${badge}, etkin ${armed}`);
 await js(`document.querySelector('#sp-alerts .alert-sweep input').click()`); await sleep(800);
 list = await alerts();
 check("süpürme alarmı anahtarı alarm kurdu", list.some((a) => a.kind === "sweep" && a.active));
