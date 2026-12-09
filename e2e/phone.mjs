@@ -164,13 +164,24 @@ try {
   check("PZ1 canlı akış gzip'li ve olay olay geliyor: anlık durum hemen, fiyatlar akıyor",
     stream.enc === "gzip" && stream.first !== null && stream.first < 1500 && stream.quotes > 0, JSON.stringify(stream));
 
-  // A phone held sideways keeps the phone's shell.
+  // A phone held sideways keeps the phone's shell, with the height given to
+  // the chart: the bottom bar is a rail down the left, the top bar slimmer,
+  // the chart's head one row (before: 182 px of chart out of 390).
   await send("Emulation.setDeviceMetricsOverride", { width: 844, height: 390, deviceScaleFactor: 2, mobile: true });
   await js(`location.assign('/grafik/BTCUSDT/15m')`); await sleep(4000);
-  const land = { nav: await box("#mobile-nav"), rail: await box("#draw-rail"), status: await box(".chart-status"), area: await box(".chart-area") };
-  check("P15 yan tutulan telefon: alt çubuk var, çizim şeridi ve durum çubuğu yok, grafik tam genişlik",
-    land.nav && land.nav.b === 390 && !land.rail && !land.status && land.area && land.area.w === 844, JSON.stringify(land));
+  const land = { nav: await box("#mobile-nav"), rail: await box("#draw-rail"), status: await box(".chart-status"), area: await box(".chart-area"),
+    top: await box(".topbar"), head: await box(".chart-toolbar"), stage: await box(".chart-stage") };
+  check("P15 yan tutulan telefon: alt çubuk sol şerit, çizim şeridi ve durum çubuğu yok, grafik şeridin yanında",
+    land.nav && land.nav.l === 0 && land.nav.t === 0 && land.nav.b === 390 && land.nav.w <= 80 && !land.rail && !land.status &&
+    land.area && land.area.l === land.nav.r && land.area.r === 844, JSON.stringify(land));
+  check("P15b yatayda grafik ekranın çoğunu alıyor: üst çubuk 40 px, başlık tek satır, grafik ≥ 290 px",
+    land.top?.h === 40 && land.head && land.head.h <= 48 && land.stage && land.stage.h >= 290, JSON.stringify({ top: land.top, head: land.head, stage: land.stage }));
   await shot("phone_landscape");
+  await nav('[data-pane="alerts"]'); await sleep(900);
+  const sidePane = await box("#side-panel");
+  check("P15c yatayda Alarm sağdan açılıyor, grafik solda görünür kalıyor",
+    sidePane && sidePane.l >= 422 && sidePane.r === 844 && sidePane.t === 40 && sidePane.b === 390, JSON.stringify(sidePane));
+  await nav('[data-pane="alerts"]'); await sleep(500);
 
   // Opening on a phone's line (150 ms each way): what the page asks for while
   // it opens, read off the new document's own resource timings. The first
@@ -178,6 +189,10 @@ try {
   // after them; nothing is asked twice while the first answer is on its way;
   // no page of older bars is fetched before anyone scrolled.
   await send("Emulation.setDeviceMetricsOverride", { width: 390, height: 844, deviceScaleFactor: 2, mobile: true });
+  await sleep(600);
+  const upright = { nav: await box("#mobile-nav"), top: await box(".topbar") };
+  check("P15d dik tutunca alt çubuk ve üst çubuk eski yerinde",
+    upright.nav && upright.nav.b === 844 && upright.nav.w === 390 && upright.top?.h === 52, JSON.stringify(upright));
   await send("Network.enable");
   await send("Network.emulateNetworkConditions", { offline: false, latency: 150, downloadThroughput: -1, uploadThroughput: -1 });
   const opening = async (path, ready) => {
