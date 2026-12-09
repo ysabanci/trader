@@ -145,10 +145,17 @@ try {
     const r = await fetch('/api/live', { signal: ctl.signal });
     const reader = r.body.pipeThrough(new TextDecoderStream()).getReader();
     const t0 = performance.now(); let text = '', first = null;
+    // One read at a time, kept across the timeouts: a read raced against a
+    // timeout and dropped still takes the next chunk, which was then lost —
+    // on quotes that come every two seconds, all of them.
+    let next = null;
     while (performance.now() - t0 < 5000) {
-      const { value, done } = await Promise.race([reader.read(), new Promise((res) => setTimeout(() => res({ value: '' }), 500))]);
-      if (done) break;
-      text += value || '';
+      next = next || reader.read();
+      const got = await Promise.race([next, new Promise((res) => setTimeout(() => res(null), 500))]);
+      if (!got) continue;
+      next = null;
+      if (got.done) break;
+      text += got.value || '';
       if (first === null && text.includes('"snapshot"')) first = Math.round(performance.now() - t0);
     }
     ctl.abort();
