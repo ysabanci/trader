@@ -496,6 +496,10 @@ export function initChart() {
   // put away, a laptop asleep): it is told again, or its live candles and
   // its price stay off after the return.
   onLive("resync", announceCharts);
+  // A closed demo trade lands in the journal: its exit arrow follows.
+  onLive("demo", reloadTradeMarks);
+  onLive("resync", reloadTradeMarks);
+  document.addEventListener("journal-changed", reloadTradeMarks);
   setInterval(sweepFreshness, 5000);
 
   applyLayout(state.layout);
@@ -884,6 +888,7 @@ async function loadSymbolNow(symbol, interval) {
 
   $("#chart-symbol").textContent = ticker(state.symbol);
   renderWatchlist();
+  loadTradeMarks(state.symbol);
   updateHeaderQuote();
 
   // Tell the collectors which chart is open so its candle stream is live.
@@ -1156,6 +1161,88 @@ function applySeriesData() {
   applyVolume(bars);
   if (state.layer) state.layer.setData(bars, TF_SECONDS[state.interval] || 60);
   updateFlatWarning();
+  paintTradeMarks();
+}
+
+/* ── trade marks ───────────────────────────────────────────────────── */
+
+// The account's trades on this symbol — the journal's, the demo account's
+// closed ones among them — as arrows on the chart: a buy ↑ under the price it
+// filled at, a sell ↓ over it, and the exit the other way. Each sits on the
+// bar its time falls in; one outside the loaded bars, or after the replay
+// cursor, is not drawn.
+const TRADES_KEY = "trade-marks";
+const tradesOn = () => localStorage.getItem(TRADES_KEY) !== "0";
+let trades = { symbol: "", list: [] };
+let tradeMarks = null; // { series, api }: the markers belong to one series
+
+const shownTrades = () => (trades.symbol === state.symbol ? trades.list : []);
+
+function setTradeMarks(on) {
+  try { localStorage.setItem(TRADES_KEY, on ? "1" : "0"); } catch { /* a preference */ }
+  paintTradeMarks();
+}
+
+async function loadTradeMarks(symbol) {
+  if (!symbol) return;
+  let list = [];
+  try {
+    list = await api(`/api/journal/markers?symbol=${encodeURIComponent(symbol)}`);
+  } catch { /* no arrows beats a broken chart */ }
+  if (symbol !== state.symbol) return;
+  trades = { symbol, list };
+  paintTradeMarks();
+}
+
+let tradeReload = null;
+const reloadTradeMarks = () => {
+  clearTimeout(tradeReload);
+  tradeReload = setTimeout(() => loadTradeMarks(state.symbol), 1500);
+};
+
+// barAt is the time of the bar t falls in: the last one that opened at or
+// before it, if t is not past that bar's end.
+function barAt(bars, t, tf) {
+  let lo = 0, hi = bars.length - 1, at = -1;
+  while (lo <= hi) {
+    const mid = (lo + hi) >> 1;
+    if (bars[mid].time <= t) { at = mid; lo = mid + 1; } else hi = mid - 1;
+  }
+  if (at < 0) return null;
+  const end = at + 1 < bars.length ? bars[at + 1].time : bars[at].time + tf;
+  return t < end ? bars[at].time : null;
+}
+
+export function tradeMarksShown() {
+  return tradeMarks?.api.markers?.() || [];
+}
+
+function paintTradeMarks() {
+  if (!state.main || !LWC.createSeriesMarkers) return;
+  if (!tradeMarks || tradeMarks.series !== state.main) {
+    try { tradeMarks?.api.detach(); } catch { /* its series is already gone */ }
+    tradeMarks = { series: state.main, api: LWC.createSeriesMarkers(state.main, []) };
+  }
+  const bars = visibleCandles();
+  const tf = TF_SECONDS[state.interval] || 60;
+  const c = seriesColors();
+  const out = [];
+  const mark = (iso, px, buy, id) => {
+    const at = barAt(bars, Math.floor(new Date(iso).getTime() / 1000), tf);
+    if (at === null || !(px > 0)) return;
+    out.push({ time: at, id, position: buy ? "atPriceBottom" : "atPriceTop", price: px,
+      shape: buy ? "arrowUp" : "arrowDown", color: buy ? c.up : c.down, size: 1 });
+  };
+  if (tradesOn()) {
+    for (const tr of shownTrades()) {
+      const long = tr.side !== "short";
+      mark(tr.entryTime, tr.entryPrice, long, `in-${tr.id}`);
+      if (tr.exitTime) mark(tr.exitTime, tr.exitPrice, !long, `out-${tr.id}`);
+    }
+  }
+  out.sort((a, b) => a.time - b.time);
+  tradeMarks.api.setMarkers(out);
+  syncLayersButton();
 }
 
 // volumeShown: there is volume to show, it is switched on, and the indicators
@@ -1938,6 +2025,8 @@ export const LAYERS = [
     on: () => calendarFlags(), set: (v) => setCalendarFlags(v) },
   { key: "indicators", label: "Göstergeler", hint: "Eklediğin bütün göstergeler (⌥H)",
     on: () => !state.ind?.allHidden, set: (v) => state.ind?.setAllHidden(!v) },
+  { key: "trades", label: "İşlem okları", hint: "Journal'daki ve demo hesaptaki işlemlerinin giriş ve çıkışları",
+    on: () => tradesOn(), set: (v) => setTradeMarks(v) },
 ];
 
 function setKillzones(on) {
@@ -1955,9 +2044,10 @@ export function toggleLayer(key) {
 }
 
 function syncLayersButton() {
-  // Indicators count only when there are some: an empty set is not a layer
-  // showing anything.
-  const n = LAYERS.filter((l) => l.on() && (l.key !== "indicators" || state.ind?.list.length)).length;
+  // Indicators and trade arrows count only when there are some: an empty
+  // set is not a layer showing anything.
+  const n = LAYERS.filter((l) => l.on() && (l.key !== "indicators" || state.ind?.list.length)
+    && (l.key !== "trades" || tradeMarksShown().length)).length;
   const btn = $("#btn-layers");
   if (!btn) return;
   btn.classList.toggle("on", n > 0);

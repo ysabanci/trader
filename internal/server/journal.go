@@ -23,6 +23,7 @@ func (s *Server) routeJournal(mux *http.ServeMux) {
 	mux.HandleFunc("DELETE /api/journal/{id}", s.journalDelete)
 	mux.HandleFunc("GET /api/journal/summary", s.journalSummary)
 	mux.HandleFunc("GET /api/journal/setups", s.journalSetups)
+	mux.HandleFunc("GET /api/journal/markers", s.journalMarkers)
 	mux.HandleFunc("POST /api/journal/resolve", s.journalResolve)
 }
 
@@ -257,4 +258,68 @@ func (s *Server) journalSummary(w http.ResponseWriter, r *http.Request) {
 	}
 
 	writeJSON(w, http.StatusOK, resp)
+}
+
+// tradeMarker is one trade as the chart marks it: an arrow at its entry and,
+// once closed, a mark at its exit.
+type tradeMarker struct {
+	ID         int64     `json:"id"`
+	Side       string    `json:"side"`
+	EntryTime  time.Time `json:"entryTime"`
+	EntryPrice float64   `json:"entryPrice"`
+	ExitTime   time.Time `json:"exitTime,omitzero"`
+	ExitPrice  float64   `json:"exitPrice,omitempty"`
+	Lots       float64   `json:"lots,omitempty"`
+	Outcome    string    `json:"outcome,omitempty"`
+	Source     string    `json:"source,omitempty"`
+}
+
+// markerLimit bounds how many trades one chart is sent: years of a busy
+// symbol would bury the bars under arrows anyway.
+const markerLimit = 2000
+
+// journalMarkers lists the account's trades on one chart symbol, for the
+// arrows the chart draws at their entries and exits. The journal keeps a
+// symbol as typed ("XAUUSD"); each is matched by the name the chart opens it
+// under, the way the prices on the page are. The demo account's closed trades
+// are in the journal too.
+func (s *Server) journalMarkers(w http.ResponseWriter, r *http.Request) {
+	sym := strings.TrimSpace(r.URL.Query().Get("symbol"))
+	if sym == "" {
+		writeErr(w, http.StatusBadRequest, errors.New("sembol gerekli"))
+		return
+	}
+	if canon, err := s.feed.Canonical(sym); err == nil {
+		sym = canon
+	}
+	trades, err := s.store.JournalTrades(owner(r), store.JournalQuery{Limit: markerLimit})
+	if err != nil {
+		writeErr(w, http.StatusInternalServerError, err)
+		return
+	}
+	canonical := map[string]string{}
+	out := []tradeMarker{}
+	for _, t := range trades {
+		if t.EntryTime.IsZero() || !(t.EntryPrice > 0) {
+			continue // a backtest row without prices has nowhere to go
+		}
+		c, ok := canonical[t.Symbol]
+		if !ok {
+			c = t.Symbol
+			if v, err := s.feed.Canonical(t.Symbol); err == nil {
+				c = v
+			}
+			canonical[t.Symbol] = c
+		}
+		if c != sym {
+			continue
+		}
+		m := tradeMarker{ID: t.ID, Side: t.Side, EntryTime: t.EntryTime, EntryPrice: t.EntryPrice,
+			Lots: t.Lots, Outcome: t.Outcome, Source: t.Source}
+		if !t.ExitTime.IsZero() && t.ExitPrice > 0 {
+			m.ExitTime, m.ExitPrice = t.ExitTime, t.ExitPrice
+		}
+		out = append(out, m)
+	}
+	writeJSON(w, http.StatusOK, out)
 }

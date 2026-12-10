@@ -24,12 +24,34 @@ try {
 
   await js(`document.getElementById('btn-layers').click()`); await sleep(400);
   const rows = await js(`[...document.querySelectorAll('.layers-menu .layer-row span')].map((s) => s.textContent)`);
-  check("U3 katmanlar menüsü 5 satır", rows.length === 5 && rows[0] === "Anahtar seviyeler", JSON.stringify(rows));
+  check("U3 katmanlar menüsü 6 satır", rows.length === 6 && rows[0] === "Anahtar seviyeler" && rows[5] === "İşlem okları", JSON.stringify(rows));
   await js(`document.querySelector('.layers-menu .layer-row input').click()`); await sleep(1500);
-  const after = await js(`${MOD("chart.js")}.then((m) => ({ levels: m.LAYERS[0].on(), news: m.LAYERS[3].on(), inds: m.chartState().ind.list.length, badge: document.getElementById('btn-layers').dataset.count }))`);
-  const want = String(1 + (after.news ? 1 : 0) + (after.inds ? 1 : 0));
+  const after = await js(`${MOD("chart.js")}.then((m) => ({ levels: m.LAYERS[0].on(), news: m.LAYERS[3].on(), inds: m.chartState().ind.list.length,
+    trades: m.LAYERS[5].on() && m.tradeMarksShown().length > 0, badge: document.getElementById('btn-layers').dataset.count }))`);
+  const want = String(1 + (after.news ? 1 : 0) + (after.inds ? 1 : 0) + (after.trades ? 1 : 0));
   check("U4 anahtar seviyeler açıldı, rozet açık katman sayısı", after.levels === true && after.badge === want, JSON.stringify(after));
   await js(`document.body.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }))`); await sleep(200);
+
+  // Trade arrows: a closed long in the journal is a buy ↑ at its entry and a
+  // sell ↓ at its exit, on the bars its times fall in; the layer hides them.
+  const trade = await js(`(async () => { const px = (await (await fetch('/api/quote?symbol=binance:BTCUSDT')).json()).price;
+    const t = (h) => new Date(Date.now() - h * 3600e3).toISOString();
+    const r = await fetch('/api/journal', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ symbol: 'binance:BTCUSDT', side: 'long', entryTime: t(3), entryPrice: px, exitTime: t(1), exitPrice: px * 1.001, lots: 0.01 }) });
+    return { status: r.status, id: (await r.json()).id, px }; })()`);
+  await js(`document.dispatchEvent(new Event('journal-changed'))`); await sleep(2500);
+  const marks = () => js(`${MOD("chart.js")}.then((m) => m.tradeMarksShown().filter((x) => x.id.endsWith('-${trade.id}')).map((x) => x.id.split('-')[0] + ':' + x.shape + ':' + x.position))`);
+  const m1 = await marks();
+  await js(`${MOD("chart.js")}.then((m) => m.toggleLayer('trades'))`); await sleep(300);
+  const m2 = await marks();
+  await js(`${MOD("chart.js")}.then((m) => m.toggleLayer('trades'))`); await sleep(300);
+  const m3 = await marks();
+  await shot("trade_marks");
+  check("U4b işlem okları: giriş ↑ fiyatın altında, çıkış ↓ üstünde; katman gizliyor",
+    trade.status === 200 && m1.join() === "in:arrowUp:atPriceBottom,out:arrowDown:atPriceTop" && m2.length === 0 && m3.length === 2,
+    JSON.stringify({ trade, m1, m2, m3 }));
+  await js(`fetch('/api/journal/${trade.id}', { method: 'DELETE' })`);
+  await js(`document.dispatchEvent(new Event('journal-changed'))`); await sleep(2000);
 
   const tfs = await js(`[...document.querySelectorAll('#tf-group .tf')].filter((b) => b.getBoundingClientRect().width > 0).map((b) => b.textContent || '▾')`);
   check("U5 görünen periyotlar favoriler + ▾", tfs.join(",") === "1m,5m,15m,1h,4h,1d,▾", tfs.join(","));

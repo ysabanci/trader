@@ -316,6 +316,7 @@ function renderTable() {
           onclick: guard(async () => {
             if (!(await ask({ title: "Bu işlem silinsin mi?", ok: "Sil", danger: true }))) return;
             await del(`/api/journal/${t.id}`);
+            document.dispatchEvent(new Event("journal-changed")); // the chart's trade arrows
             toast("İşlem silindi");
             await loadJournal();
           }),
@@ -556,6 +557,7 @@ $("#jr-form").addEventListener("submit", async (ev) => {
   }
   try {
     await post("/api/journal", body);
+    document.dispatchEvent(new Event("journal-changed")); // the chart's trade arrows
     $("#jr-dialog").close();
     toast(editingID ? "İşlem güncellendi" : "İşlem kaydedildi");
     await loadJournal();
