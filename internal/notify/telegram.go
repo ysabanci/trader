@@ -31,7 +31,7 @@ const (
 	KindNews     = "news"     // economic calendar warnings
 	KindDemo     = "demo"     // demo account fills, stops and targets
 	KindSecurity = "security" // sign-ins, password changes, sign-up requests
-	KindSystem   = "system"   // the server's own health: the database's size, the disk
+	KindSystem   = "system"   // the server's own health: the database's size, the disk, the Sistem page's failures
 )
 
 // Kinds lists every kind, in the order the settings show them.

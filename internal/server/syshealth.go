@@ -111,6 +111,17 @@ func (s *Server) adminHealth(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	now := time.Now().UTC()
+	writeJSON(w, http.StatusOK, map[string]any{"time": now, "groups": s.healthGroups(now)})
+}
+
+// healthGroup is one group of the Sistem page.
+type healthGroup struct {
+	Name   string         `json:"name"`
+	Checks []health.Check `json:"checks"`
+}
+
+// healthGroups is every line of the Sistem page, grouped, in its order.
+func (s *Server) healthGroups(now time.Time) []healthGroup {
 	groups := map[string][]health.Check{}
 	add := func(c health.Check) { groups[c.Group] = append(groups[c.Group], c) }
 
@@ -170,17 +181,13 @@ func (s *Server) adminHealth(w http.ResponseWriter, r *http.Request) {
 	}
 	add(armed)
 
-	type group struct {
-		Name   string         `json:"name"`
-		Checks []health.Check `json:"checks"`
-	}
-	out := []group{}
+	out := []healthGroup{}
 	for _, g := range health.Groups {
 		if len(groups[g]) > 0 {
-			out = append(out, group{g, groups[g]})
+			out = append(out, healthGroup{g, groups[g]})
 		}
 	}
-	writeJSON(w, http.StatusOK, map[string]any{"time": now, "groups": out})
+	return out
 }
 
 // calendarStale: the calendar is read hourly and retried every ten minutes;

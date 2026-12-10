@@ -69,6 +69,9 @@ kapalı), son başarı ve son hata. Parçalar çalışırken durumlarını bildi
 bir süre başarı bildirmeyen parça (ör. 36 saattir yedek alınmamışsa) hata
 görünür. Kaynak: `GET /api/admin/health` (yalnız yönetici).
 
+On dakika hatada kalan satır Telegram'a (sunucu mesajları) bir kez yazılır,
+düzelince bir kez daha; uyarılar yalnız ekranda kalır.
+
 ## Giriş ve hesaplar
 
 - **Giriş:** e-posta + şifre. Şifre argon2id ile saklanır; en az 12 karakter,
