@@ -778,6 +778,21 @@ input::placeholder, textarea::placeholder { color: var(--text-muted); }
 .sym-fav:hover { color: var(--text); }
 .sym-fav.on { color: var(--warn); }
 .sym-fav[hidden] { display: none; }
+.sym-recent {
+  align-self: center; border: 0; background: transparent; padding: 0 3px; margin-left: -6px;
+  font-size: 11px; line-height: 1; color: var(--text-muted); cursor: pointer;
+}
+.sym-recent:hover { color: var(--text); }
+.recent-menu { min-width: 260px; }
+.recent-menu .recent-row {
+  display: grid; grid-template-columns: 1fr auto auto auto; gap: 10px; align-items: baseline; width: 100%;
+  font-variant-numeric: tabular-nums;
+}
+.recent-menu .rc-name { font-weight: 600; text-align: left; }
+.recent-menu .rc-venue { font-size: 10px; color: var(--text-muted); }
+.recent-menu .rc-px { text-align: right; }
+.recent-menu .rc-ch { min-width: 52px; text-align: right; font-size: 11px; }
+.recent-menu .rc-empty { padding: 6px 10px; color: var(--text-muted); font-size: 12px; }
 .sym-price { font-size: 13px; }
 .sym-chg { font-size: 12px; }
 .tb-sep { width: 1px; height: 20px; background: var(--border); margin: 0 4px; flex: none; }

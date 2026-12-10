@@ -293,6 +293,11 @@ function seriesColors() {
 
 export function initChart() {
   $("#chart-fav")?.addEventListener("click", toggleFav);
+  $("#chart-recent")?.addEventListener("click", (ev) => {
+    const btn = ev.currentTarget;
+    if (openMenu?.classList.contains("recent-menu")) { closeMenu(); return; }
+    openRecentMenu(btn);
+  });
   const host = $("#chart-host");
   state.chart = LWC.createChart(host, chartOptions());
   // A canvas does not wait for a web font: what is drawn before Inter has
@@ -896,6 +901,7 @@ async function loadSymbolNow(symbol, interval) {
   followMainSymbol();
   localStorage.setItem("last-symbol", state.symbol);
   localStorage.setItem("last-interval", state.interval);
+  rememberSymbol(state.symbol);
   // Anything reading alongside the chart — the ChartGo strip, for one — needs
   // to know the instrument moved, without this module having to know who is
   // listening for it.
@@ -1717,6 +1723,56 @@ const toggleFav = guard(async () => {
   await loadWatchlist();
   toast(w?.favorite ? `${ticker(sym)} favorilerden çıkarıldı` : `${ticker(sym)} favorilere eklendi`);
 });
+
+/* ── recent symbols ─────────────────────────────────────────────────── */
+
+// The symbols opened lately on this device, newest first, behind the ▾
+// beside the symbol: back to what was just looked at without a search.
+const RECENT_KEY = "recent-symbols";
+const RECENT_MAX = 8;
+
+function recentSymbols() {
+  try {
+    const list = JSON.parse(localStorage.getItem(RECENT_KEY) || "[]");
+    return Array.isArray(list) ? list.filter((s) => typeof s === "string") : [];
+  } catch { return []; }
+}
+
+function rememberSymbol(sym) {
+  if (!sym) return;
+  const list = [sym, ...recentSymbols().filter((s) => s !== sym)].slice(0, RECENT_MAX + 1);
+  try { localStorage.setItem(RECENT_KEY, JSON.stringify(list)); } catch { /* private window */ }
+}
+
+function openRecentMenu(anchor) {
+  closeMenu();
+  const list = recentSymbols().filter((s) => s !== state.symbol).slice(0, RECENT_MAX);
+  // A symbol off the watchlist has no live price on this page; its row
+  // then shows only the name.
+  const row = (sym) => {
+    const q = quotes.get(sym);
+    return el("button", {
+      type: "button", class: "recent-row", "data-symbol": sym,
+      onclick: () => { closeMenu(); loadSymbol(sym, state.interval); },
+    }, [
+      el("span", { class: "rc-name", text: ticker(sym) }),
+      el("span", { class: "rc-venue", text: venueTag(sym) }),
+      el("span", { class: "rc-px", text: q?.price > 0 ? price(q.price, sym) : "" }),
+      el("span", { class: "rc-ch " + (q ? signClass(q.changePct) : ""), text: q && Number.isFinite(q.changePct) ? pct(q.changePct) : "" }),
+    ]);
+  };
+  const menu = el("div", { class: "rail-menu draw-ctx recent-menu", role: "menu" }, [
+    el("div", { class: "grp", text: "Son bakılanlar" }),
+    ...(list.length ? list.map(row) : [el("div", { class: "rc-empty", text: "Henüz başka sembol açılmadı" })]),
+  ]);
+  document.body.append(menu);
+  // Under the button, not beside it as the rail's menus open.
+  const a = anchor.getBoundingClientRect();
+  menu.style.left = `${Math.max(8, Math.min(a.left, innerWidth - menu.offsetWidth - 8))}px`;
+  menu.style.top = `${a.bottom + 4}px`;
+  openMenu = menu;
+  setTimeout(() => document.addEventListener("pointerdown", closeOnOutside, true), 0);
+}
 
 /* ── watchlist editing ──────────────────────────────────────────────── */
 
@@ -3144,6 +3200,22 @@ document.addEventListener("fullscreenchange", () => {
   if (chartFocused()) setFocus(false);
 });
 
+const SCALE_KEY = "scale-mode";
+
+export function setScaleMode(mode) {
+  if (!["normal", "log", "pct"].includes(mode)) mode = "normal";
+  state.scaleMode = mode;
+  state.log = mode === "log";
+  state.chart.priceScale("right").applyOptions({
+    mode: mode === "log" ? LWC.PriceScaleMode.Logarithmic
+      : mode === "pct" ? LWC.PriceScaleMode.Percentage : LWC.PriceScaleMode.Normal,
+  });
+  $("#btn-log")?.classList.toggle("on", mode === "log");
+  $("#btn-pct")?.classList.toggle("on", mode === "pct");
+  try { localStorage.setItem(SCALE_KEY, mode); } catch { /* a preference */ }
+  state.layer?.redraw();
+}
+
 function bindToolbar() {
 
   $("#chart-type").addEventListener("change", (ev) => {
@@ -3205,13 +3277,11 @@ function bindToolbar() {
     state.layer.redraw();
   });
 
-  $("#btn-log").addEventListener("click", (ev) => {
-    state.log = !state.log;
-    state.chart.priceScale("right").applyOptions({
-      mode: state.log ? LWC.PriceScaleMode.Logarithmic : LWC.PriceScaleMode.Normal,
-    });
-    ev.currentTarget.classList.toggle("on", state.log);
-  });
+  // The price scale: plain, logarithmic, or percent from the first bar on
+  // screen. One at a time, remembered on this device.
+  $("#btn-log").addEventListener("click", () => setScaleMode(state.scaleMode === "log" ? "normal" : "log"));
+  $("#btn-pct").addEventListener("click", () => setScaleMode(state.scaleMode === "pct" ? "normal" : "pct"));
+  setScaleMode(localStorage.getItem(SCALE_KEY) || "normal");
 
   $("#btn-replay").addEventListener("click", (ev) => toggleReplay(ev.currentTarget));
   $("#btn-screenshot").addEventListener("click", guard(takeSnapshot));

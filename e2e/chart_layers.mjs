@@ -53,7 +53,32 @@ try {
   await js(`fetch('/api/journal/${trade.id}', { method: 'DELETE' })`);
   await js(`document.dispatchEvent(new Event('journal-changed'))`); await sleep(2000);
 
-  const tfs = await js(`[...document.querySelectorAll('#tf-group .tf')].filter((b) => b.getBoundingClientRect().width > 0).map((b) => b.textContent || '▾')`);
+  // Recent symbols: ETH then back to BTC puts ETH first under ▾; a row opens it.
+  await js(`${MOD("chart.js")}.then((m) => m.loadSymbol('binance:ETHUSDT', '15m'))`); await sleep(2500);
+  await js(`${MOD("chart.js")}.then((m) => m.loadSymbol('binance:BTCUSDT', '15m'))`); await sleep(2500);
+  await js(`document.getElementById('chart-recent').click()`); await sleep(300);
+  const rec = await js(`[...document.querySelectorAll('.recent-menu .recent-row')].map((r) => r.dataset.symbol)`);
+  await shot("recent_menu");
+  await js(`document.querySelector('.recent-menu .recent-row').click()`); await sleep(2500);
+  const recSym = await js(`${MOD("chart.js")}.then((m) => m.chartState().symbol)`);
+  check("U4c son bakılanlar: ETH en üstte, BTC (açık olan) yok, tıklayınca açılıyor",
+    rec[0] === "binance:ETHUSDT" && !rec.includes("binance:BTCUSDT") && recSym === "binance:ETHUSDT", JSON.stringify({ rec, recSym }));
+  await js(`${MOD("chart.js")}.then((m) => m.loadSymbol('binance:BTCUSDT', '15m'))`); await sleep(2500);
+
+  // Percent scale: one mode at a time, remembered.
+  const scale = () => js(`${MOD("chart.js")}.then((m) => ({ mode: m.chartState().chart.priceScale('right').options().mode,
+    pct: document.getElementById('btn-pct').classList.contains('on'), log: document.getElementById('btn-log').classList.contains('on'), saved: localStorage.getItem('scale-mode') }))`);
+  await js(`document.getElementById('btn-pct').click()`); await sleep(300);
+  const s1 = await scale();
+  await js(`document.getElementById('btn-log').click()`); await sleep(300);
+  const s2 = await scale();
+  await js(`document.getElementById('btn-log').click()`); await sleep(300);
+  const s3 = await scale();
+  check("U4d % ölçeği: % → log geçişi tek kip, kapatınca normal, kayıtlı",
+    s1.mode === 2 && s1.pct && !s1.log && s1.saved === "pct" && s2.mode === 1 && s2.log && !s2.pct && s3.mode === 0 && !s3.log && !s3.pct && s3.saved === "normal",
+    JSON.stringify({ s1, s2, s3 }));
+
+  const tfs =await js(`[...document.querySelectorAll('#tf-group .tf')].filter((b) => b.getBoundingClientRect().width > 0).map((b) => b.textContent || '▾')`);
   check("U5 görünen periyotlar favoriler + ▾", tfs.join(",") === "1m,5m,15m,1h,4h,1d,▾", tfs.join(","));
   await js(`document.querySelector('#tf-group .tf-more').click()`); await sleep(300);
   await js(`[...document.querySelectorAll('.draw-ctx button')].find((b) => b.textContent.includes('30m')).click()`); await sleep(3000);
