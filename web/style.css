@@ -2028,6 +2028,14 @@ td { font-family: var(--mono); font-variant-numeric: tabular-nums; }
   font: 12px var(--mono); padding: 2px 0;
 }
 .dq-mid i { font-style: normal; font-size: 10px; min-height: 12px; }
+.dq-btn:disabled { opacity: .6; cursor: progress; }
+.dq-one {
+  border: 0; background: var(--surface-1); color: var(--text-muted); cursor: pointer;
+  padding: 0 7px; font-size: 13px; border-left: 1px solid var(--border);
+}
+.dq-one:hover { color: var(--text); }
+.dq-one.on { color: var(--warn); }
+.demo-quick.armed { box-shadow: 0 0 0 1px var(--warn); }
 
 /* The ticket. */
 .demo-ticket { width: 270px; }

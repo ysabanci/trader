@@ -12,6 +12,11 @@ import { onPane, setPane, sidePane, setRailCount } from "./sidebar.js";
 
 const KEY = "demo.on";
 const TAB_KEY = "demo.tab";
+// One-click trading: SAT and AL on the chart deal at once, at market, with
+// the lots beside them, instead of opening the ticket. Off until turned on,
+// and the first time on a device it asks.
+const ONE_KEY = "demo.oneclick";
+const ONE_ASKED = "demo.oneclick.asked";
 
 const state = {
   ctx: null,        // what the chart hands over (attachDemo)
@@ -41,8 +46,10 @@ export function attachDemo(ctx) {
   $("#dd-close")?.addEventListener("click", () => setOn(false));
   $("#dd-reset")?.addEventListener("click", guard(reset));
   for (const b of $$(".dd-tab")) b.addEventListener("click", () => { state.tab = b.dataset.tab; saveTab(); renderDock(); });
-  $("#dq-sell")?.addEventListener("click", (ev) => openTicket("short", ev.currentTarget));
-  $("#dq-buy")?.addEventListener("click", (ev) => openTicket("long", ev.currentTarget));
+  $("#dq-sell")?.addEventListener("click", (ev) => quick("short", ev.currentTarget));
+  $("#dq-buy")?.addEventListener("click", (ev) => quick("long", ev.currentTarget));
+  $("#dq-oneclick")?.addEventListener("click", guard(toggleOneClick));
+  paintOneClick();
   onLive("demo", onEvent);
   onLive("resync", () => refresh());
   onLive("quote", onQuote);
@@ -159,6 +166,65 @@ async function specOf(symbol) {
   state.specs.set(symbol, v);
   return v;
 }
+
+/* ── one-click trading ───────────────────────────────────────────────── */
+
+const oneClick = () => localStorage.getItem(ONE_KEY) === "1";
+
+function paintOneClick() {
+  const on = oneClick();
+  const b = $("#dq-oneclick");
+  if (!b) return;
+  b.classList.toggle("on", on);
+  b.setAttribute("aria-pressed", on ? "true" : "false");
+  b.title = on ? "Tek tıkla işlem: açık — SAT/AL anında piyasadan işler" : "Tek tıkla işlem: kapalı — SAT/AL emir fişini açar";
+  $("#demo-quick")?.classList.toggle("armed", on);
+  $("#dq-sell").title = on ? "Demo: tek tıkla sat (piyasa)" : "Demo: sat";
+  $("#dq-buy").title = on ? "Demo: tek tıkla al (piyasa)" : "Demo: al";
+}
+
+async function toggleOneClick() {
+  const on = !oneClick();
+  if (on && localStorage.getItem(ONE_ASKED) !== "1") {
+    const yes = await ask({
+      title: "Tek tıkla işlem açılsın mı?",
+      text: "Açıkken grafikteki SAT ve AL, emir fişini açmadan, yanındaki lot kadar piyasadan anında işlem açar; SL ve TP olmadan. "
+        + "Yalnız demo hesapta çalışır. ⚡ ile istediğin an kapatırsın.",
+      ok: "Aç",
+    });
+    if (!yes) return;
+    try { localStorage.setItem(ONE_ASKED, "1"); } catch { /* private window */ }
+  }
+  try { localStorage.setItem(ONE_KEY, on ? "1" : "0"); } catch { /* private window */ }
+  paintOneClick();
+  toast(on ? "Tek tıkla işlem açık" : "Tek tıkla işlem kapalı");
+}
+
+function quick(side, anchor) {
+  if (oneClick()) quickOrder(side);
+  else openTicket(side, anchor);
+}
+
+// quickOrder deals at market with the bar's lots, no stop or target: those
+// go on afterwards by dragging the position's line.
+const quickOrder = guard(async (side) => {
+  const symbol = state.ctx?.symbol();
+  if (!symbol) return;
+  const lots = Number($("#dq-lots").value);
+  if (!(lots > 0)) throw new Error("lot gir");
+  const btns = [$("#dq-sell"), $("#dq-buy")];
+  if (btns.some((b) => b.disabled)) return; // the last one is still on its way
+  for (const b of btns) b.disabled = true;
+  let got;
+  try {
+    got = await post("/api/demo/orders", { symbol, side, type: "market", lots, price: 0, stop: 0, target: 0 });
+  } finally {
+    for (const b of btns) b.disabled = false;
+  }
+  const name = state.ctx.title?.(symbol) || symbol;
+  toast(`Demo ${side === "short" ? "SAT" : "AL"} ${lotsText(lots)} ${name}${got?.entry > 0 ? ` @ ${fmt(got.entry)}` : ""}`);
+  await refresh();
+});
 
 /* ── the ticket ─────────────────────────────────────────────────────── */
 
