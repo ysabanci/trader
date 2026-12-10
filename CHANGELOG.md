@@ -10,6 +10,20 @@ running build is identified by its commit (`/api/health` → `build`).
 
 ### Features
 
+- A **price strip** along the bottom of every page: the favourites (the
+  whole watchlist while none are starred) with live price and the day's
+  change, a click opening the symbol on the chart. On by default on a
+  desktop, off on a phone; the account menu and ⌘K toggle it.
+- Beside the chart's symbol, **☆** makes it a favourite (adding it to the
+  watchlist first) and **▾** lists the last eight symbols opened on the
+  device.
+- **Trade arrows** on the chart: each journal trade on the symbol, the demo
+  account's closed ones among them, as an arrow at its entry and its exit
+  on the bar the time falls in. A layer of its own, on by default.
+- **%** beside log: the price scale as change from the first bar on screen.
+- **One-click trading** for the demo account: ⚡ beside SAT/AL makes them
+  deal at market with the lots between them, no ticket. Off by default and
+  asked about the first time.
 - **Sistem**, for the administrator, in the account menu: every part of the
   server on one table — the build and uptime, the last day's 5xx answers,
   the local and off-site backups, disk and database size, the Binance
