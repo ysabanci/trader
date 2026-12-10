@@ -282,7 +282,7 @@ const markerLimit = 2000
 // arrows the chart draws at their entries and exits. The journal keeps a
 // symbol as typed ("XAUUSD"); each is matched by the name the chart opens it
 // under, the way the prices on the page are. The demo account's closed trades
-// are in the journal too.
+// are in the journal too; the backtest book's replayed trades are not shown.
 func (s *Server) journalMarkers(w http.ResponseWriter, r *http.Request) {
 	sym := strings.TrimSpace(r.URL.Query().Get("symbol"))
 	if sym == "" {
@@ -300,8 +300,8 @@ func (s *Server) journalMarkers(w http.ResponseWriter, r *http.Request) {
 	canonical := map[string]string{}
 	out := []tradeMarker{}
 	for _, t := range trades {
-		if t.EntryTime.IsZero() || !(t.EntryPrice > 0) {
-			continue // a backtest row without prices has nowhere to go
+		if t.Book == journal.BookBacktest || t.EntryTime.IsZero() || !(t.EntryPrice > 0) {
+			continue // a replayed trade was never taken; one without prices has nowhere to go
 		}
 		c, ok := canonical[t.Symbol]
 		if !ok {

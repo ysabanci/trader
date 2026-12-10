@@ -13,6 +13,7 @@ func TestJournalMarkersByChartSymbol(t *testing.T) {
 		`{"symbol":"binance:BTCUSDT","side":"short","entryTime":"2026-12-02T10:00:00Z","entryPrice":92000}`,
 		`{"symbol":"binance:ETHUSDT","side":"long","entryTime":"2026-12-01T10:00:00Z","entryPrice":3000}`,
 		`{"book":"backtest","symbol":"binance:BTCUSDT","side":"short","entryTime":"2026-09-16T09:00:00Z","manualR":-1}`,
+		`{"book":"backtest","symbol":"binance:BTCUSDT","side":"long","entryTime":"2026-09-17T09:00:00Z","entryPrice":60000,"stopPrice":59000,"exitTime":"2026-09-17T12:00:00Z","exitPrice":61000}`,
 	} {
 		w, _ := do(t, h, "POST", "/api/journal", body)
 		wantStatus(t, w, http.StatusOK)
