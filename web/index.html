@@ -57,6 +57,7 @@
         <button type="button" role="menuitem" id="guide-menu-btn">Kılavuz <span class="kbd">?</span></button>
         <button type="button" role="menuitem" id="theme-menu-btn">Tema değiştir</button>
         <button type="button" role="menuitem" id="privacy-menu-btn">Tutarları gizle <span class="kbd">⌥P</span></button>
+        <button type="button" role="menuitem" id="ticker-menu-btn">Fiyat şeridini gizle</button>
         <button type="button" role="menuitem" id="registrations-btn" hidden>Kayıt istekleri<span class="badge" id="registrations-count" hidden></span></button>
         <button type="button" role="menuitem" id="system-btn" hidden>Sistem</button>
         <button type="button" role="menuitem" id="logout-btn">Çıkış yap</button>
@@ -110,6 +111,7 @@
       <div class="chart-toolbar">
         <div class="sym-block">
           <span class="sym" id="chart-symbol">—</span>
+          <button type="button" class="sym-fav" id="chart-fav" aria-pressed="false" title="Favorilere ekle" hidden>☆</button>
           <span class="sym-price" id="chart-price">—</span>
           <span class="sym-chg" id="chart-change">—</span>
           <span class="stale-flag" id="chart-stale" hidden></span>
@@ -513,6 +515,14 @@
 </section>
 
 </main>
+
+<!-- The price strip (ticker.js): the favourites' live prices, every page. -->
+<footer id="ticker" class="ticker" hidden>
+  <button type="button" class="tk-favs" id="ticker-favs" title="İzleme listesini aç"><span aria-hidden="true">★</span> <span id="ticker-favs-label">Favoriler</span></button>
+  <button type="button" class="tk-arrow" id="ticker-left" aria-label="Sola kaydır" hidden>←</button>
+  <div class="tk-list" id="ticker-list"></div>
+  <button type="button" class="tk-arrow" id="ticker-right" aria-label="Sağa kaydır" hidden>→</button>
+</footer>
 
 <!-- journal trade dialog -->
 <dialog id="reg-dialog" class="dlg">

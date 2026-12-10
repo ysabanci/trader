@@ -179,7 +179,7 @@
    the light theme — the chart canvas reads its colours from the root — and
    the frame around it takes dark tokens back: TradingView's black, with its
    #2b2b2b for what is picked or pressed. */
-:root[data-theme="mixed"] :is(.topbar, .chart-toolbar, .draw-rail, .chart-status, .watch, .side-panel, .side-rail) {
+:root[data-theme="mixed"] :is(.topbar, .chart-toolbar, .draw-rail, .chart-status, .watch, .side-panel, .side-rail, .ticker) {
   color-scheme: dark;
   --surface-1:   #000000;
   --surface-2:   #2b2b2b;
@@ -256,6 +256,53 @@ button, input, select, textarea { font: inherit; color: inherit; }
 /* Focus (chart.js setFocus): the chart takes the window. The toolbar and the
    drawing rail stay — they are the chart's own controls. */
 body.chart-focus { --topbar-h: 0px; }
+
+/* The price strip (ticker.js), under the page in the normal flow, so the
+   phone's bottom bar and the landscape rail need nothing of their own. Focus
+   mode hides it with the top bar. */
+body.ticker-on { --ticker-h: 30px; }
+body.chart-focus { --ticker-h: 0px; }
+body.chart-focus .ticker { display: none; }
+.ticker {
+  height: var(--ticker-h); box-sizing: border-box; display: flex; align-items: center; gap: 4px;
+  padding: 0 6px; border-top: 1px solid var(--border); background: var(--surface-1); font-size: 12px;
+}
+.ticker[hidden] { display: none; }
+.ticker button { font: inherit; }
+.tk-favs {
+  flex: none; height: 22px; padding: 0 8px; border: 1px solid var(--border); border-radius: 4px;
+  background: var(--surface-2); color: var(--text); cursor: pointer; white-space: nowrap;
+}
+.tk-favs span[aria-hidden] { color: var(--warn); }
+.tk-list {
+  flex: 1; min-width: 0; height: 100%; display: flex; align-items: center; gap: 16px;
+  overflow-x: auto; scrollbar-width: none; white-space: nowrap; padding: 0 6px;
+}
+.tk-list::-webkit-scrollbar { display: none; }
+.tk-item {
+  flex: none; height: 100%; display: inline-flex; align-items: center; gap: 5px; padding: 0 2px;
+  border: 0; background: transparent; color: var(--text-muted); cursor: pointer; font-variant-numeric: tabular-nums;
+}
+.tk-item:hover .tk-name { text-decoration: underline; }
+.tk-badge {
+  width: 15px; height: 15px; border-radius: 50%; display: inline-grid; place-items: center;
+  font-size: 9px; font-weight: 700; color: #fff; background: hsl(var(--tk-hue, 210) 50% 42%);
+}
+.tk-name { color: var(--text); font-weight: 600; }
+.tk-item[data-dir="up"] .tk-px, .tk-item[data-dir="up"] .tk-ch { color: var(--up); }
+.tk-item[data-dir="down"] .tk-px, .tk-item[data-dir="down"] .tk-ch { color: var(--down); }
+.tk-px { border-radius: 3px; padding: 0 2px; }
+.tk-px.flash-up { animation: tk-flash-up .7s ease-out; }
+.tk-px.flash-down { animation: tk-flash-down .7s ease-out; }
+@keyframes tk-flash-up { from { background: color-mix(in srgb, var(--up) 35%, transparent); } to { background: transparent; } }
+@keyframes tk-flash-down { from { background: color-mix(in srgb, var(--down) 35%, transparent); } to { background: transparent; } }
+.tk-arrow {
+  flex: none; width: 24px; height: 22px; border: 1px solid var(--border); border-radius: 4px;
+  background: var(--surface-2); color: var(--text); cursor: pointer; padding: 0;
+}
+.tk-arrow[hidden] { display: none; }
+.tk-empty { color: var(--text-muted); }
+@media (prefers-reduced-motion: reduce) { .tk-px.flash-up, .tk-px.flash-down { animation: none; } }
 body.chart-focus .topbar, body.chart-focus .chart-status { display: none; }
 #btn-focus.on { color: var(--accent); }
 .tab:hover { color: var(--text); background: var(--surface-2); }
@@ -414,7 +461,7 @@ button:disabled { opacity: .5; cursor: not-allowed; }
 
 /* ── layout shell ──────────────────────────────────────────────────────── */
 
-main { height: calc(100% - var(--topbar-h)); }
+main { height: calc(100% - var(--topbar-h) - var(--ticker-h, 0px)); }
 .view { height: 100%; overflow: auto; }
 #view-chart { overflow: hidden; }
 
@@ -724,6 +771,13 @@ input::placeholder, textarea::placeholder { color: var(--text-muted); }
 .chart-toolbar::-webkit-scrollbar { display: none; }
 .sym-block { display: flex; align-items: baseline; gap: 8px; padding: 0 6px; white-space: nowrap; }
 .sym { font-weight: 600; font-size: 14px; color: var(--text); }
+.sym-fav {
+  align-self: center; border: 0; background: transparent; padding: 0 2px; margin-left: -4px;
+  font-size: 15px; line-height: 1; color: var(--text-muted); cursor: pointer;
+}
+.sym-fav:hover { color: var(--text); }
+.sym-fav.on { color: var(--warn); }
+.sym-fav[hidden] { display: none; }
 .sym-price { font-size: 13px; }
 .sym-chg { font-size: 12px; }
 .tb-sep { width: 1px; height: 20px; background: var(--border); margin: 0 4px; flex: none; }
@@ -1575,7 +1629,7 @@ td { font-family: var(--mono); font-variant-numeric: tabular-nums; }
   :root { --mnav-h: 58px; --topbar-h: calc(52px + env(safe-area-inset-top)); --r-m: 14px; }
   html, body { overscroll-behavior: none; }
   body { -webkit-tap-highlight-color: transparent; }
-  main { height: calc(100% - var(--topbar-h) - var(--mnav-h) - env(safe-area-inset-bottom)); }
+  main { height: calc(100% - var(--topbar-h) - var(--ticker-h, 0px) - var(--mnav-h) - env(safe-area-inset-bottom)); }
 
   /* The top bar: the page's name large on the left, the pills and the
      account on the right. */

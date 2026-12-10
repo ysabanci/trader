@@ -18,6 +18,7 @@ import { logicalToX } from "./coords.js";
 import { attachAlerts, paintAlerts, openAlertDialog, canAlert, alertsSymbolChanged } from "./alerts.js";
 import { attachDemo, paintDemo, demoSymbolChanged, demoMenuItems, demoTipAt } from "./demo.js";
 import { setPane, sidePane, PHONE } from "./sidebar.js";
+import { setTickerSymbols } from "./ticker.js";
 import { IndicatorSet, closePanel as closeIndicatorPanel, openPanel as openIndicatorPanel } from "./indicators.js";
 import { sma } from "./indmath.js";
 import { MiniChart, LINKS } from "./minichart.js";
@@ -291,6 +292,7 @@ function seriesColors() {
 /* ── chart construction ─────────────────────────────────────────────── */
 
 export function initChart() {
+  $("#chart-fav")?.addEventListener("click", toggleFav);
   const host = $("#chart-host");
   state.chart = LWC.createChart(host, chartOptions());
   // A canvas does not wait for a web font: what is drawn before Inter has
@@ -1551,6 +1553,8 @@ function renderWatchlist() {
   if (cols) cols.hidden = editingWatch;
   host.replaceChildren();
   watchGroupOf.clear();
+  setTickerSymbols(state.watch, price);
+  paintFav();
   if (editingWatch) return renderWatchEditor(host);
 
   // Favourites first, as their own group; the rest under their kind.
@@ -1601,6 +1605,31 @@ function renderWatchlist() {
     ? `${state.watch.length} enstrüman · ${hidden} katlı grupta`
     : `${state.watch.length} enstrüman`;
 }
+
+// The star beside the symbol. A favourite is on the price strip and at the
+// top of the watchlist; starring a symbol not on the watchlist adds it there
+// first, and unstarring keeps it listed.
+function paintFav() {
+  const b = $("#chart-fav");
+  if (!b) return;
+  const w = state.watch.find((x) => x.symbol === state.symbol);
+  const on = !!w?.favorite;
+  b.hidden = !state.symbol;
+  b.textContent = on ? "★" : "☆";
+  b.classList.toggle("on", on);
+  b.setAttribute("aria-pressed", String(on));
+  b.title = on ? "Favorilerden çıkar" : w ? "Favorilere ekle" : "İzleme listesine ve favorilere ekle";
+}
+
+const toggleFav = guard(async () => {
+  const sym = state.symbol;
+  if (!sym) return;
+  const w = state.watch.find((x) => x.symbol === sym);
+  if (!w) await post("/api/watchlist", { symbol: sym });
+  await post("/api/watchlist/favorite", { symbol: sym, favorite: !w?.favorite });
+  await loadWatchlist();
+  toast(w?.favorite ? `${ticker(sym)} favorilerden çıkarıldı` : `${ticker(sym)} favorilere eklendi`);
+});
 
 /* ── watchlist editing ──────────────────────────────────────────────── */
 
