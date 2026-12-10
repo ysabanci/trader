@@ -259,6 +259,18 @@ func (s *Store) ActiveAlerts() ([]Alert, error) {
 	return collectAlerts(rows)
 }
 
+// AlertStats is how many alerts of every account are armed and when any
+// alert last fired (zero: none ever has; an alert that never fired keeps 0
+// there, not NULL), for the Sistem page.
+func (s *Store) AlertStats() (armed int, lastFired time.Time, err error) {
+	var last sql.NullInt64
+	err = s.db.QueryRow(`SELECT COALESCE(SUM(active), 0), MAX(NULLIF(triggered, 0)) FROM alerts`).Scan(&armed, &last)
+	if last.Valid {
+		lastFired = time.UnixMilli(last.Int64).UTC()
+	}
+	return armed, lastFired, err
+}
+
 func collectAlerts(rows *sql.Rows) ([]Alert, error) {
 	defer rows.Close()
 	out := []Alert{}

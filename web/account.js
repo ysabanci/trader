@@ -1,5 +1,6 @@
 // Account menu in the top bar: who is signed in, sign out, sign out
-// everywhere — and, for an admin, the sign-up requests waiting for review.
+// everywhere — and, for an admin, the sign-up requests waiting for review
+// and the Sistem page: how each part of the service last fared.
 
 import { $, el, api, post, guard, toast, ask } from "./core.js";
 
@@ -24,7 +25,10 @@ export function initAccount() {
   };
   api("/api/auth/me").then((me) => {
     showWho(me);
-    if (me.role === "admin") initRegistrations(me.pendingRegistrations || 0, close);
+    if (me.role === "admin") {
+      initRegistrations(me.pendingRegistrations || 0, close);
+      initSystem(close);
+    }
   }).catch(() => { /* api() already sends a missing session to /login */ });
   // The profile page saves a new name; the menu shows it without a reload.
   document.addEventListener("profile-changed", (ev) => showWho(ev.detail));
@@ -116,4 +120,60 @@ async function render() {
       }),
     ]),
   ])));
+}
+
+/* ── admin: Sistem ──────────────────────────────────────────────────── */
+
+const STATE = { ok: "iyi", warn: "uyarı", fail: "hata", off: "kapalı", unknown: "henüz bilgi yok" };
+
+function initSystem(closeMenu) {
+  const item = $("#system-btn");
+  const dlg = $("#sys-dialog");
+  item.hidden = false;
+  item.addEventListener("click", guard(async () => {
+    closeMenu();
+    await renderSystem();
+    dlg.showModal();
+  }));
+  $("#sys-refresh").addEventListener("click", guard(renderSystem));
+  $("#sys-close").addEventListener("click", () => dlg.close());
+}
+
+// ago says how long ago an instant was, the way the page does.
+function ago(iso) {
+  const s = Math.max(0, (Date.now() - new Date(iso).getTime()) / 1000);
+  if (s < 60) return `${Math.floor(s)} sn önce`;
+  if (s < 3600) return `${Math.floor(s / 60)} dk önce`;
+  if (s < 48 * 3600) return `${Math.floor(s / 3600)} sa önce`;
+  return `${Math.floor(s / 86400)} gün önce`;
+}
+
+// renderSystem lists every check, one table, grouped. Messages come from
+// outside services (an error body, a feed's answer), so they go in as text.
+async function renderSystem() {
+  const res = await api("/api/admin/health");
+  const count = { ok: 0, warn: 0, fail: 0 };
+  const rows = [];
+  for (const g of res.groups) {
+    rows.push(el("tr", { class: "sys-group" }, [el("th", { colspan: "3", text: g.name })]));
+    for (const c of g.checks) {
+      if (c.state in count) count[c.state]++;
+      const when = [
+        c.lastOk ? `son başarı ${ago(c.lastOk)}` : "",
+        c.lastErr ? `son hata ${ago(c.lastErr)}` : "",
+      ].filter(Boolean).join(" · ");
+      const said = c.state === "warn" || c.state === "fail" ? c.err || c.detail : c.detail;
+      rows.push(el("tr", { "data-key": c.key, "data-state": c.state }, [
+        el("td", {}, [el("span", { class: `sys-dot ${c.state}`, title: STATE[c.state] || c.state })]),
+        el("td", { class: "name", text: c.name }),
+        el("td", {}, [
+          el("div", { class: `said ${c.state}`, text: said || STATE[c.state] || "" }),
+          when ? el("div", { class: "when", text: when }) : null,
+        ]),
+      ]));
+    }
+  }
+  $("#sys-list").replaceChildren(el("table", { class: "sys-table" }, [el("tbody", {}, rows)]));
+  const t = new Date(res.time).toLocaleTimeString("tr-TR", { hour: "2-digit", minute: "2-digit", second: "2-digit" });
+  $("#sys-summary").textContent = `${count.ok} iyi · ${count.warn} uyarı · ${count.fail} hata · ${t}`;
 }

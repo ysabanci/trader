@@ -28,6 +28,7 @@ import (
 	_ "time/tzdata"
 
 	"trader/internal/feed"
+	"trader/internal/health"
 	"trader/internal/ictalert"
 	"trader/internal/liqmap"
 	"trader/internal/live"
@@ -127,6 +128,23 @@ func run(parent context.Context, cfg config) error {
 
 	fd := feed.New(reg, st)
 	srv := server.New(fd, st, assets, cfg.addr)
+	// The administrator's Sistem page: each part reports how it last fared
+	// to the board. Its lines are named here, in the page's order; a part
+	// not set up on this server says so instead of staying unknown.
+	board := health.New()
+	board.Define(healthBackup, health.GroupServer, "Yerel yedek", cfg.backupEvery*3/2)
+	board.Define(healthDisk, health.GroupServer, "Disk ve veritabanı", 3*sizeEvery)
+	board.Define(live.PollerHealthKey, health.GroupData, "Fiyat okuyucu (Yahoo · Hyperliquid)", 10*time.Minute)
+	board.Define(notify.HealthKey, health.GroupNotify, "Telegram", 0)
+	board.Define(mail.HealthKey, health.GroupNotify, "E-posta", 0)
+	board.Define(server.PushHealthKey, health.GroupNotify, "Tarayıcı bildirimi (push)", 0)
+	if cfg.backupEvery <= 0 {
+		board.Off(healthBackup, "kapalı (--backup-every 0)")
+	}
+	srv.SetHealth(board)
+	// The off-site backup runs as root, apart from the service, and leaves
+	// its result next to the database.
+	srv.SetOffsite(filepath.Dir(cfg.db))
 
 	// Sign-in is always on; there is no mode that serves the panel without it.
 	// The service listens on loopback behind nginx, so "only reachable
@@ -136,24 +154,33 @@ func run(parent context.Context, cfg config) error {
 	// The outbox in the database: a message that meets a dropped connection,
 	// a rate limit or a restart goes out later instead of being lost.
 	tg := notify.FromEnv(ctx, st.Outbox())
+	if tg == nil {
+		board.Off(notify.HealthKey, "TRADER_TELEGRAM_TOKEN yok")
+	}
+	tg.SetHealth(board) // a nil tg keeps nothing
 	srv.SetTelegram(tg)
 	srv.EnableSessions(tg.For(notify.KindSecurity)) // a nil tg's Sender sends nothing
 	// Notifications to the browsers people turn them on in. Without them
 	// the panel still runs: Telegram and the open page are untouched.
 	if err := srv.EnablePush(); err != nil {
 		log.Printf("push: bildirim anahtarı yüklenemedi, tarayıcı bildirimleri kapalı: %v", err)
+		board.Off(server.PushHealthKey, "bildirim anahtarı yüklenemedi")
 	}
 	// Links in mails point at TRADER_PUBLIC_URL; the fallback only suits a
 	// local run, where the panel is reached on the listen address itself.
 	mc := mail.FromEnv(ctx, "http://"+cfg.addr)
 	if mc.Queue != nil { // a nil *Queue in the interface would not compare equal to nil
+		mc.Queue.SetHealth(board)
 		srv.SetMail(mc.Queue, mc.PublicURL)
+	} else {
+		board.Off(mail.HealthKey, "TRADER_RESEND_KEY yok")
 	}
 
 	// Collectors run for the life of the process and stop with it.
 
 	hub := live.NewHub()
 	manager := live.NewManager(hub, fd)
+	manager.SetHealth(board)
 	if cfg.pollOnly {
 		// In place of Binance's stream, which ticks every second: prices and
 		// the forming bars are read every two seconds from markets, which costs
@@ -162,6 +189,7 @@ func run(parent context.Context, cfg config) error {
 		fd.TailFresh = 2 * time.Second
 	}
 	newsCollector := news.New(st)
+	newsCollector.Health = board
 	newsCollector.OnNew = func(added int) {
 		hub.Publish(live.Event{Type: "news", Data: map[string]any{"added": added}})
 	}
@@ -214,7 +242,7 @@ func run(parent context.Context, cfg config) error {
 	if tg != nil {
 		system = tg.For(notify.KindSystem).Notify
 	}
-	go watchSize(ctx, cfg.db, sizeLimits{dbBytes: cfg.warnDBMB << 20, diskPct: cfg.warnDiskPct}, system)
+	go watchSize(ctx, cfg.db, sizeLimits{dbBytes: cfg.warnDBMB << 20, diskPct: cfg.warnDiskPct}, system, board)
 	go func() {
 		sock := filepath.Join(filepath.Dir(cfg.db), "admin.sock")
 		if err := srv.ServeAdmin(ctx, sock); err != nil {
@@ -227,7 +255,7 @@ func run(parent context.Context, cfg config) error {
 		if dir == "" {
 			dir = filepath.Join(filepath.Dir(cfg.db), "backups")
 		}
-		go runBackups(ctx, st, dir, cfg.backupEvery, cfg.backupKeep)
+		go runBackups(ctx, st, dir, cfg.backupEvery, cfg.backupKeep, board)
 	}
 
 	hs := &http.Server{
@@ -272,6 +300,12 @@ func run(parent context.Context, cfg config) error {
 	return nil
 }
 
+// Keys of the lines this file reports on the Sistem page.
+const (
+	healthBackup = "backup"
+	healthDisk   = "disk"
+)
+
 // runBackups takes a backup now and then every interval until ctx ends.
 //
 // The first one runs at start-up rather than after a full interval: a service
@@ -280,11 +314,12 @@ func run(parent context.Context, cfg config) error {
 // at all, because it is believed. Failures are logged and the loop continues —
 // a disk that is full today may not be tomorrow, and the panel itself keeps
 // working either way.
-func runBackups(ctx context.Context, st *store.Store, dir string, every time.Duration, keep int) {
+func runBackups(ctx context.Context, st *store.Store, dir string, every time.Duration, keep int, board *health.Board) {
 	run := func() {
 		path, err := st.Backup(dir)
 		if err != nil {
 			log.Printf("yedek alınamadı: %v", err)
+			board.Fail(healthBackup, err)
 			return
 		}
 		size := ""
@@ -292,8 +327,10 @@ func runBackups(ctx context.Context, st *store.Store, dir string, every time.Dur
 			size = fmt.Sprintf(" (%.1f MB)", float64(fi.Size())/(1<<20))
 		}
 		log.Printf("yedek alındı: %s%s", path, size)
+		board.OK(healthBackup, filepath.Base(path)+size)
 		if err := st.PruneBackups(dir, keep); err != nil {
 			log.Printf("eski yedekler temizlenemedi: %v", err)
+			board.Warn(healthBackup, "eski yedekler temizlenemedi: "+err.Error())
 		}
 	}
 

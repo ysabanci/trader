@@ -44,7 +44,9 @@ Servis veritabanının tutarlı bir kopyasını her gün kendi klasörüne alır
 - `trader-offsite-backup.timer` her gün 04:30 UTC'de en yeni kopyayı
   `zstd` ile sıkıştırır, sahibinin **age** açık anahtarına şifreler ve Oracle
   Object Storage'daki gizli `trader-backups` deposuna yükler; 30 günden
-  eskileri siler. Hata olursa Telegram'a yazar.
+  eskileri siler. Hata olursa Telegram'a yazar. Sonucu servisin klasörüne
+  de bırakır (`offsite-ok` / `offsite-err`); yöneticinin **Sistem** ekranı
+  dış yedeği oradan okur.
 - Sunucu yalnız açık anahtarı (`/etc/trader/backup.age.pub`) bilir; gizli
   anahtar sahibinin Mac'inde (`~/.config/trader-backup/age.key`). Depoyu ya da
   sunucuyu ele geçiren yedeği okuyamaz. **Gizli anahtar kaybolursa yedekler de
@@ -55,6 +57,17 @@ Servis veritabanının tutarlı bir kopyasını her gün kendi klasörüne alır
 - Kurulum: `AGE_PUB=… AGE_LINUX=… ./deploy/offsite/kur.sh`.
 - Geri yükleme provası: `./deploy/offsite/geri-yukle.sh` en yeni yedeği
   indirir, çözer, bütünlük denetimini yapar ve tablolarını sayar.
+
+## Sistem ekranı
+
+Yönetici hesap menüsündeki **Sistem**'den sunucunun her parçasını tek
+tabloda görür: sürüm ve açık kalma süresi, son 24 saatin 5xx sayısı, yerel ve
+dış yedek, disk ve veritabanı boyutu, Binance akışları, fiyat okuyucu,
+ekonomik takvim, Telegram, e-posta, tarayıcı bildirimi, her haber kaynağı,
+bekleyen kayıt istekleri ve alarmlar. Her satırda durum (iyi / uyarı / hata /
+kapalı), son başarı ve son hata. Parçalar çalışırken durumlarını bildirir;
+bir süre başarı bildirmeyen parça (ör. 36 saattir yedek alınmamışsa) hata
+görünür. Kaynak: `GET /api/admin/health` (yalnız yönetici).
 
 ## Giriş ve hesaplar
 

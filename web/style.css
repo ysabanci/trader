@@ -1768,6 +1768,26 @@ td { font-family: var(--mono); font-variant-numeric: tabular-nums; }
 .reg-row .meta { font-size: 12px; color: var(--text-muted); overflow-wrap: anywhere; }
 .reg-row .warn { font-size: 12px; color: var(--warn); }
 .reg-row .acts { display: flex; gap: 6px; }
+
+/* Sistem (admin): one table of checks, a dot per line. */
+#sys-dialog { width: 720px; }
+.sys-list { max-height: 72vh; overflow: auto; padding: 0 12px 12px; }
+.sys-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+.sys-table .sys-group th { text-align: left; font-size: 11px; font-weight: 600; color: var(--text-muted); text-transform: uppercase; letter-spacing: .04em; padding: 12px 6px 4px; }
+.sys-table td { padding: 6px; border-top: 1px solid var(--border); vertical-align: top; }
+.sys-table td:first-child { width: 14px; padding-top: 10px; }
+.sys-table .name { white-space: nowrap; font-weight: 500; }
+.sys-table .said { overflow-wrap: anywhere; }
+.sys-table .said.warn { color: var(--warn); }
+.sys-table .said.fail { color: var(--down); }
+.sys-table .said.off, .sys-table .said.unknown { color: var(--text-muted); }
+.sys-table .when { font-size: 11px; color: var(--text-muted); margin-top: 2px; }
+.sys-dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--text-muted); }
+.sys-dot.ok { background: var(--up); }
+.sys-dot.warn { background: var(--warn); }
+.sys-dot.fail { background: var(--down); }
+.sys-dot.off { background: transparent; box-shadow: inset 0 0 0 1px var(--text-muted); }
+@media (max-width: 520px) { .sys-table .name { white-space: normal; } }
 @media (max-width: 520px) { .login-row { grid-template-columns: 1fr; } .reg-row { grid-template-columns: 1fr; } }
 
 /* Grid children must be allowed to shrink below their intrinsic width, or

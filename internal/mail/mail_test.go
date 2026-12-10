@@ -10,6 +10,8 @@ import (
 	"sync"
 	"testing"
 	"time"
+
+	"trader/internal/health"
 )
 
 func TestResendRequest(t *testing.T) {
@@ -51,6 +53,60 @@ func (c *collect) Send(_ context.Context, m Message) error {
 	c.got = append(c.got, m)
 	c.mu.Unlock()
 	return nil
+}
+
+// refuseFirst fails the first message, then takes them.
+type refuseFirst struct {
+	mu    sync.Mutex
+	tries int
+}
+
+func (r *refuseFirst) Send(context.Context, Message) error {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	r.tries++
+	if r.tries == 1 {
+		return errors.New("resend: 422")
+	}
+	return nil
+}
+
+// TestQueueReportsToTheBoard: a failed send, a good one and the day's limit
+// each show on the Sistem page.
+func TestQueueReportsToTheBoard(t *testing.T) {
+	q := NewQueue(&refuseFirst{}, 2)
+	board := health.New()
+	q.SetHealth(board)
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	go q.Run(ctx)
+	state := func() health.Check {
+		if s := board.Snapshot(); len(s) == 1 {
+			return s[0]
+		}
+		return health.Check{}
+	}
+	wait := func(want health.State) health.Check {
+		t.Helper()
+		for deadline := time.Now().Add(2 * time.Second); time.Now().Before(deadline); time.Sleep(5 * time.Millisecond) {
+			if c := state(); c.State == want {
+				return c
+			}
+		}
+		t.Fatalf("beklenen %s, olan %+v", want, state())
+		return health.Check{}
+	}
+
+	q.Enqueue(Message{To: "a"})
+	if c := wait(health.Fail); c.Err != "resend: 422" {
+		t.Fatalf("başarısız gönderim: %+v", c)
+	}
+	q.Enqueue(Message{To: "a"})
+	wait(health.OK)
+	q.Enqueue(Message{To: "a"})
+	if c := wait(health.Warn); !strings.Contains(c.Err, "günlük sınır (2)") {
+		t.Fatalf("günlük sınır: %+v", c)
+	}
 }
 
 func TestQueueDailyCapAndNeverBlocks(t *testing.T) {

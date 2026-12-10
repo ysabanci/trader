@@ -325,7 +325,7 @@ func TestBacktestWithNoLosingTradeStillEncodes(t *testing.T) {
 // every ordinary request still looked fine.
 func TestLoggingWrapperKeepsTheResponseFlushable(t *testing.T) {
 	var flushable bool
-	h := logging(compress(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+	h := (&Server{}).logging(compress(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		_, flushable = w.(http.Flusher)
 		w.Header().Set("Content-Type", "text/event-stream")
 		w.WriteHeader(http.StatusOK)

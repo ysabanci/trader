@@ -16,7 +16,10 @@ import (
 	"os"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
+
+	"trader/internal/health"
 )
 
 // Message is one e-mail.
@@ -100,7 +103,20 @@ type Queue struct {
 	mu   sync.Mutex
 	day  string
 	sent int
+
+	// health is told how each message went (SetHealth); the day's limit
+	// reached is a warning. Atomic: the queue is already running when it is
+	// given.
+	health atomic.Pointer[health.Board]
 }
+
+// SetHealth gives the queue a board to report each message to.
+func (q *Queue) SetHealth(b *health.Board) {
+	q.health.Store(b)
+}
+
+// HealthKey is mail's line on the Sistem page.
+const HealthKey = "mail"
 
 // NewQueue returns a queue over sender with the given daily ceiling.
 func NewQueue(sender Sender, dailyCap int) *Queue {
@@ -121,6 +137,7 @@ func (q *Queue) Enqueue(m Message) error {
 	if q.sent >= q.cap {
 		q.mu.Unlock()
 		log.Printf("mail: günlük sınır (%d) doldu, %q atlandı", q.cap, m.Subject)
+		q.health.Load().Warn(HealthKey, fmt.Sprintf("günlük sınır (%d) doldu", q.cap))
 		return ErrCapReached
 	}
 	q.sent++
@@ -144,6 +161,9 @@ func (q *Queue) Run(ctx context.Context) {
 			sctx, cancel := context.WithTimeout(ctx, 30*time.Second)
 			if err := q.sender.Send(sctx, m); err != nil {
 				log.Printf("mail: %s adresine gönderilemedi: %v", m.To, err)
+				q.health.Load().Fail(HealthKey, err)
+			} else {
+				q.health.Load().OK(HealthKey, "")
 			}
 			cancel()
 		}

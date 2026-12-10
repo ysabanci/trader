@@ -67,6 +67,23 @@ try {
     errs.gone?.name === "ApiError" && errs.gone.code === "not_found" && errs.gone.status === 404 && !/^HTTP/.test(errs.gone.msg) && errs.net?.code === "network" && /Bağlantı kurulamadı/.test(errs.net.msg),
     JSON.stringify(errs));
 
+  // The administrator's Sistem page: one table, a dot on every line. The
+  // news lines depend on the network, so only the fixed groups are asked for.
+  await js(`document.getElementById('account-btn').click()`); await sleep(300);
+  await js(`document.getElementById('system-btn').click()`); await sleep(1500);
+  const sys = await js(`(() => { const d = document.getElementById('sys-dialog'); const rows = [...d.querySelectorAll('tr[data-key]')];
+    const state = (k) => d.querySelector('tr[data-key="' + k + '"]')?.dataset.state;
+    return { open: d.open, groups: [...d.querySelectorAll('.sys-group th')].map((t) => t.textContent), rows: rows.length,
+      dots: rows.filter((r) => r.querySelector('.sys-dot')).length, build: state('build'), poller: state('poller'), tg: state('telegram'),
+      alerts: d.querySelector('tr[data-key="alerts"]')?.textContent, summary: document.getElementById('sys-summary').textContent }; })()`);
+  const g = sys.groups.join();
+  check("T12c Sistem: tek tablo, her satırda nokta; sürüm iyi, Telegram kapalı",
+    sys.open && g.startsWith("Sunucu,Veri,Bildirim") && g.endsWith("Hesaplar") && sys.rows >= 10 && sys.dots === sys.rows &&
+      sys.build === "ok" && sys.poller === "ok" && sys.tg === "off" && /kurulu/.test(sys.alerts || "") && /^\d+ iyi · \d+ uyarı · \d+ hata/.test(sys.summary),
+    JSON.stringify(sys));
+  await shot("system");
+  await js(`document.getElementById('sys-close').click()`); await sleep(200);
+
   // Privacy mode: ⌥P blurs the amounts (not the percentages), the top bar's
   // eye says it is on and turns it off, and a reload keeps it.
   await js(`document.querySelector('.tab[data-group="home"]').click()`); await sleep(1500);

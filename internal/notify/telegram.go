@@ -16,7 +16,10 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
+
+	"trader/internal/health"
 )
 
 // Kinds of message. Each goes to the chats its Route names.
@@ -114,11 +117,26 @@ type Telegram struct {
 
 	pausedUntil time.Time // a rate limit stops every send until then
 
+	// health is told how each send went (SetHealth): a message waiting for
+	// another try is a warning, one given up on a failure. Atomic: the
+	// sender is already running when it is given.
+	health atomic.Pointer[health.Board]
+
 	mu      sync.Mutex
 	private string
 	group   string        // empty: no group
 	routes  func() Routes // nil: DefaultRoutes
 	me      string        // the bot's username, once asked (Me)
+}
+
+// HealthKey is Telegram's line on the Sistem page.
+const HealthKey = "telegram"
+
+// SetHealth gives the sender a board to report each send to.
+func (t *Telegram) SetHealth(b *health.Board) {
+	if t != nil {
+		t.health.Store(b)
+	}
 }
 
 // MaxAge is how long a message may wait before it is not worth sending, and
@@ -324,6 +342,7 @@ func (t *Telegram) deliver(ctx context.Context) {
 		err := t.send(ctx, message{p.To, text})
 		if err == nil {
 			t.box.Done(p.ID)
+			t.health.Load().OK(HealthKey, "")
 			continue
 		}
 		// The token is part of the URL; never let it into the log.
@@ -331,9 +350,11 @@ func (t *Telegram) deliver(ctx context.Context) {
 		var he errHTTP
 		if errors.As(err, &he) && he.permanent() {
 			log.Printf("notify: gönderilemedi, bırakıldı (%s): %s", p.To, msg)
+			t.health.Load().Fail(HealthKey, errors.New(msg))
 			t.box.Done(p.ID)
 			continue
 		}
+		t.health.Load().Warn(HealthKey, fmt.Sprintf("yeniden denenecek (%d. deneme): %s", p.Attempts+1, msg))
 		wait := t.delay(p.Attempts + 1)
 		if he.retryAfter > 0 {
 			wait = he.retryAfter

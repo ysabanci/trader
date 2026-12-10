@@ -58,6 +58,7 @@
         <button type="button" role="menuitem" id="theme-menu-btn">Tema değiştir</button>
         <button type="button" role="menuitem" id="privacy-menu-btn">Tutarları gizle <span class="kbd">⌥P</span></button>
         <button type="button" role="menuitem" id="registrations-btn" hidden>Kayıt istekleri<span class="badge" id="registrations-count" hidden></span></button>
+        <button type="button" role="menuitem" id="system-btn" hidden>Sistem</button>
         <button type="button" role="menuitem" id="logout-btn">Çıkış yap</button>
         <button type="button" role="menuitem" id="logout-all-btn">Tüm cihazlardan çık</button>
         <div class="menu-version muted" id="app-version"></div>
@@ -519,6 +520,16 @@
     <div class="panel-tools"><button type="button" class="ghost small" id="reg-close">Kapat</button></div>
   </div>
   <div class="reg-list" id="reg-list"></div>
+</dialog>
+
+<dialog id="sys-dialog" class="dlg">
+  <div class="panel-head"><h2>Sistem</h2><span class="muted" id="sys-summary"></span>
+    <div class="panel-tools">
+      <button type="button" class="ghost small" id="sys-refresh">Yenile</button>
+      <button type="button" class="ghost small" id="sys-close">Kapat</button>
+    </div>
+  </div>
+  <div class="sys-list" id="sys-list"></div>
 </dialog>
 
 <dialog id="jr-dialog" class="dlg">

@@ -2,12 +2,14 @@ package live
 
 import (
 	"context"
+	"fmt"
 	"log"
 	"sort"
 	"strings"
 	"sync"
 	"time"
 
+	"trader/internal/health"
 	"trader/internal/keylevels"
 	"trader/internal/market"
 )
@@ -95,6 +97,16 @@ func NewManager(hub *Hub, src PriceSource) *Manager {
 func (m *Manager) PollOnly(every time.Duration) {
 	m.binance, m.futures = nil, nil
 	m.poller.every = every
+}
+
+// PollerHealthKey is the poller's line on the Sistem page.
+const PollerHealthKey = "poller"
+
+// SetHealth gives the poller a board to report each round to: every symbol
+// read, some not (a warning, naming the last), or none (a failure). A round
+// that stopped coming shows by its age. Call it before Run.
+func (m *Manager) SetHealth(b *health.Board) {
+	m.poller.health = b
 }
 
 // streamers are the Binance collectors in use, by provider.
@@ -453,6 +465,8 @@ type Poller struct {
 	// daily caches the session context per symbol so every poll does not refetch
 	// a day of candles just to learn yesterday's close.
 	daily map[string]dailyContext
+
+	health *health.Board // SetHealth; nil reports nowhere
 }
 
 // chartRef is one open chart the poller keeps moving.
@@ -526,9 +540,12 @@ func (p *Poller) round(ctx context.Context) {
 	p.bars(ctx)
 	symbols := p.current()
 	if len(symbols) == 0 {
+		p.health.OK(PollerHealthKey, "izlenen sembol yok")
 		return
 	}
 	connected := false
+	failed := 0
+	var lastErr error
 	// Sequential on purpose, like the bar polls before it: a handful of symbols
 	// against a rate-limited public endpoint does not want a burst of parallel
 	// requests.
@@ -539,10 +556,20 @@ func (p *Poller) round(ctx context.Context) {
 		q, err := p.quote(ctx, ref)
 		if err != nil {
 			log.Printf("live/poller: %s: %v", ref, err)
+			failed++
+			lastErr = fmt.Errorf("%s: %w", ref, err)
 			continue
 		}
 		connected = true
 		p.hub.PublishQuote(q)
+	}
+	switch {
+	case failed == 0:
+		p.health.OK(PollerHealthKey, pluralSymbols(len(symbols)))
+	case connected:
+		p.health.Warn(PollerHealthKey, fmt.Sprintf("%d/%d sembol okunamadı — %v", failed, len(symbols), lastErr))
+	default:
+		p.health.Fail(PollerHealthKey, lastErr)
 	}
 	p.hub.PublishStatus(Status{
 		Source: "poller", Connected: connected,
