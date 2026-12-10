@@ -777,6 +777,8 @@ input::placeholder, textarea::placeholder { color: var(--text-muted); }
 }
 .sym-fav:hover { color: var(--text); }
 .sym-fav.on { color: var(--warn); }
+.sym-fav svg { width: 15px; height: 15px; display: block; }
+.sym-fav.on svg { fill: currentColor; }
 .sym-fav[hidden] { display: none; }
 .sym-recent {
   align-self: center; border: 0; background: transparent; padding: 0 3px; margin-left: -6px;
@@ -2035,6 +2037,8 @@ td { font-family: var(--mono); font-variant-numeric: tabular-nums; }
 }
 .dq-one:hover { color: var(--text); }
 .dq-one.on { color: var(--warn); }
+.dq-one svg { width: 14px; height: 14px; display: block; }
+.dq-one.on svg { fill: currentColor; }
 .demo-quick.armed { box-shadow: 0 0 0 1px var(--warn); }
 
 /* The ticket. */

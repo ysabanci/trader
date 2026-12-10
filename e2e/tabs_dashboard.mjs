@@ -92,7 +92,7 @@ try {
     return { on: document.body.classList.contains('ticker-on') && !t.hidden && t.getBoundingClientRect().height > 20,
       label: document.getElementById('ticker-favs-label').textContent, syms: items.map((i) => i.dataset.symbol),
       priced: items.filter((i) => /\\d/.test(i.querySelector('.tk-px').textContent)).length,
-      fav: document.getElementById('chart-fav').textContent }; })()`);
+      fav: document.getElementById('chart-fav').getAttribute('aria-pressed') === 'true' ? '★' : '☆' }; })()`);
   await sleep(2500);
   const s1 = await strip();
   const wl = await js(`fetch('/api/watchlist').then((r) => r.json())`);

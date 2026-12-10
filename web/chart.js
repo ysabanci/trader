@@ -1708,10 +1708,10 @@ function paintFav() {
   const w = state.watch.find((x) => x.symbol === state.symbol);
   const on = !!w?.favorite;
   b.hidden = !state.symbol;
-  b.textContent = on ? "★" : "☆";
-  b.classList.toggle("on", on);
+  b.classList.toggle("on", on); // the outline fills in: see .sym-fav.on
   b.setAttribute("aria-pressed", String(on));
   b.title = on ? "Favorilerden çıkar" : w ? "Favorilere ekle" : "İzleme listesine ve favorilere ekle";
+  b.setAttribute("aria-label", b.title);
 }
 
 const toggleFav = guard(async () => {
