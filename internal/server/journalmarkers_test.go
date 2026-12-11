@@ -9,8 +9,8 @@ import (
 func TestJournalMarkersByChartSymbol(t *testing.T) {
 	h := newServer(t)
 	for _, body := range []string{
-		`{"symbol":"binance:BTCUSDT","side":"long","entryTime":"2026-12-01T10:00:00Z","entryPrice":90000,"exitTime":"2026-12-01T14:00:00Z","exitPrice":91000,"outcome":"target","lots":0.1}`,
-		`{"symbol":"binance:BTCUSDT","side":"short","entryTime":"2026-12-02T10:00:00Z","entryPrice":92000}`,
+		`{"symbol":"binance:BTCUSDT","side":"long","entryTime":"2026-12-01T10:00:00Z","entryPrice":90000,"stopPrice":89500,"exitTime":"2026-12-01T14:00:00Z","exitPrice":91000,"outcome":"target","lots":0.1,"pnl":100,"account":"Funded"}`,
+		`{"symbol":"binance:BTCUSDT","side":"short","entryTime":"2026-12-02T10:00:00Z","entryPrice":92000,"exitTime":"2026-12-02T11:00:00Z","exitPrice":91500}`,
 		`{"symbol":"binance:ETHUSDT","side":"long","entryTime":"2026-12-01T10:00:00Z","entryPrice":3000}`,
 		`{"book":"backtest","symbol":"binance:BTCUSDT","side":"short","entryTime":"2026-09-16T09:00:00Z","manualR":-1}`,
 		`{"book":"backtest","symbol":"binance:BTCUSDT","side":"long","entryTime":"2026-09-17T09:00:00Z","entryPrice":60000,"stopPrice":59000,"exitTime":"2026-09-17T12:00:00Z","exitPrice":61000}`,
@@ -38,6 +38,10 @@ func TestJournalMarkersByChartSymbol(t *testing.T) {
 	if closed == nil || open == nil || closed.ExitPrice != 91000 || closed.ExitTime.IsZero() || closed.Outcome != "target" ||
 		open.EntryPrice != 92000 || !open.ExitTime.IsZero() {
 		t.Fatalf("işaretler: %+v", got)
+	}
+	// 1000 up on a 500 stop is 2R; an open trade has no result yet.
+	if closed.R == nil || *closed.R != 2 || closed.PnL == nil || *closed.PnL != 100 || closed.Account != "Funded" || open.R != nil {
+		t.Fatalf("sonuç: R %v K/Z %v hesap %q, açık R %v", closed.R, closed.PnL, closed.Account, open.R)
 	}
 
 	w, _ = do(t, h, "GET", "/api/journal/markers", "")

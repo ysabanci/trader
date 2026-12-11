@@ -19,7 +19,10 @@ running build is identified by its commit (`/api/health` → `build`).
   device.
 - **Trade arrows** on the chart: each journal trade on the symbol, the demo
   account's closed ones among them, as an arrow at its entry and its exit
-  on the bar the time falls in. A layer of its own, on by default.
+  on the bar the time falls in, joined by a dashed line green for a win and
+  red for a loss. The pointer on either names the trade: side, lots,
+  account, prices, P&L, R and outcome. A layer of its own, on by default;
+  the backtest book's replayed trades are left off.
 - **%** beside log: the price scale as change from the first bar on screen.
 - **One-click trading** for the demo account: ⚡ beside SAT/AL makes them
   deal at market with the lots between them, no ticket. Off by default and

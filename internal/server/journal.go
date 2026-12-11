@@ -272,6 +272,11 @@ type tradeMarker struct {
 	Lots       float64   `json:"lots,omitempty"`
 	Outcome    string    `json:"outcome,omitempty"`
 	Source     string    `json:"source,omitempty"`
+	Account    string    `json:"account,omitempty"`
+	PnL        *float64  `json:"pnl,omitempty"`
+	// R is the result in risk units, given only for a closed trade with a
+	// stop: without one there is no unit to count it in.
+	R *float64 `json:"r,omitempty"`
 }
 
 // markerLimit bounds how many trades one chart is sent: years of a busy
@@ -315,9 +320,15 @@ func (s *Server) journalMarkers(w http.ResponseWriter, r *http.Request) {
 			continue
 		}
 		m := tradeMarker{ID: t.ID, Side: t.Side, EntryTime: t.EntryTime, EntryPrice: t.EntryPrice,
-			Lots: t.Lots, Outcome: t.Outcome, Source: t.Source}
-		if !t.ExitTime.IsZero() && t.ExitPrice > 0 {
+			Lots: t.Lots, Outcome: t.Outcome, Source: t.Source, Account: t.Account, PnL: t.PnL}
+		// Closed as the journal counts it: an exit typed in without an outcome
+		// leaves the trade open there, and so here.
+		if t.Closed() && !t.ExitTime.IsZero() {
 			m.ExitTime, m.ExitPrice = t.ExitTime, t.ExitPrice
+			if t.Scored {
+				r := t.R
+				m.R = &r
+			}
 		}
 		out = append(out, m)
 	}

@@ -37,7 +37,7 @@ try {
   const trade = await js(`(async () => { const px = (await (await fetch('/api/quote?symbol=binance:BTCUSDT')).json()).price;
     const t = (h) => new Date(Date.now() - h * 3600e3).toISOString();
     const r = await fetch('/api/journal', { method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ symbol: 'binance:BTCUSDT', side: 'long', entryTime: t(3), entryPrice: px, exitTime: t(1), exitPrice: px * 1.001, lots: 0.01 }) });
+      body: JSON.stringify({ symbol: 'binance:BTCUSDT', side: 'long', entryTime: t(3), entryPrice: px, stopPrice: px * 0.999, exitTime: t(1), exitPrice: px * 1.001, outcome: 'manual', lots: 0.01, pnl: 5 }) });
     return { status: r.status, id: (await r.json()).id, px }; })()`);
   await js(`document.dispatchEvent(new Event('journal-changed'))`); await sleep(2500);
   const marks = () => js(`${MOD("chart.js")}.then((m) => m.tradeMarksShown().filter((x) => x.id.endsWith('-${trade.id}')).map((x) => x.id.split('-')[0] + ':' + x.shape + ':' + x.position))`);
@@ -50,6 +50,24 @@ try {
   check("U4b işlem okları: giriş ↑ fiyatın altında, çıkış ↓ üstünde; katman gizliyor",
     trade.status === 200 && m1.join() === "in:arrowUp:atPriceBottom,out:arrowDown:atPriceTop" && m2.length === 0 && m3.length === 2,
     JSON.stringify({ trade, m1, m2, m3 }));
+
+  // The pointer on the entry arrow, then on the dashed line, names the trade.
+  const spots = await js(`${MOD("chart.js")}.then((m) => { const st = m.chartState(), r = document.getElementById('chart-stage').getBoundingClientRect();
+    const mk = m.tradeMarksShown().filter((x) => x.id.endsWith('-${trade.id}'));
+    const pt = (x) => ({ x: r.left + st.chart.timeScale().timeToCoordinate(x.time), y: r.top + st.main.priceToCoordinate(x.price) });
+    const a = pt(mk.find((x) => x.id.startsWith('in-'))), b = pt(mk.find((x) => x.id.startsWith('out-')));
+    return { arrow: { x: a.x, y: a.y + 9 }, mid: { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 } }; })`);
+  const tipText = async (p) => {
+    await mouse("mouseMoved", p.x, p.y, { button: "none" }); await sleep(500);
+    return js(`(() => { const t = document.querySelector('.tip'); return t && !t.hidden ? t.textContent : ''; })()`);
+  };
+  const tipArrow = await tipText(spots.arrow);
+  const tipLine = await tipText(spots.mid);
+  await shot("trade_tip");
+  await mouse("mouseMoved", 5, 5, { button: "none" });
+  check("U4e oka ve kesikli çizgiye gelince işlem: yön, lot, giriş → çıkış, K/Z, R",
+    /^Long · 0\.01 lot/.test(tipArrow) && tipArrow.includes("→") && /\+5\.00 \$/.test(tipArrow) && /\+1\.00R/.test(tipArrow) && tipLine === tipArrow,
+    JSON.stringify({ spots, tipArrow, tipLine }));
   await js(`fetch('/api/journal/${trade.id}', { method: 'DELETE' })`);
   await js(`document.dispatchEvent(new Event('journal-changed'))`); await sleep(2000);
 

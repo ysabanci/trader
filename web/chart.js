@@ -22,6 +22,7 @@ import { setTickerSymbols } from "./ticker.js";
 import { recentMenu, rememberSymbol } from "./recent.js";
 import {
   attachTradeMarks, tradesOn, setTradeMarks, loadTradeMarks, reloadTradeMarks, paintTradeMarks, tradeMarksShown,
+  paintTradeLines, tradeTipAt,
 } from "./trademarks.js";
 import { IndicatorSet, closePanel as closeIndicatorPanel, openPanel as openIndicatorPanel } from "./indicators.js";
 import { sma } from "./indmath.js";
@@ -410,10 +411,13 @@ export function initChart() {
   attachTradeMarks({
     symbol: () => state.symbol,
     series: () => state.main,
+    timeScale: () => state.chart.timeScale(),
     bars: visibleCandles,
     barSeconds: () => TF_SECONDS[state.interval] || 60,
     colors: seriesColors,
+    price: (v) => price(v),
     changed: () => syncLayersButton(),
+    redraw: () => state.layer?.redraw(),
   });
   initICT({
     host: $("#ict-legend"),
@@ -453,6 +457,7 @@ export function initChart() {
       barSeconds: TF_SECONDS[state.interval],
     });
     if (state.settings.extremes) paintExtremes(ctx, env);
+    paintTradeLines(ctx);
     paintAlerts(ctx, env);
     paintDemo(ctx, env);
     if (state.settings.countdown) paintCountdown(ctx);
@@ -2070,7 +2075,7 @@ function bindCanvasTips(stage) {
     if (ev.buttons || state.layer?.tool || state.layer?.drag) { tipAt("", 0, 0); return; }
     const r = stage.getBoundingClientRect();
     const x = ev.clientX - r.left, y = ev.clientY - r.top;
-    let text = demoTipAt(x, y);
+    let text = demoTipAt(x, y) || tradeTipAt(x, y);
     if (!text && y <= (state.layer?.h ?? r.height)) {
       const item = state.layer?.hitItem(x, y);
       if (item) text = `${TOOLS[item.tool]?.name || "Çizim"} · sürükle: taşı · sağ tık: seçenekler`;
