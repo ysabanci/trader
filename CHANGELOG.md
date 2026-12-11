@@ -26,7 +26,8 @@ running build is identified by its commit (`/api/health` → `build`).
 - **%** beside log: the price scale as change from the first bar on screen.
 - **One-click trading** for the demo account: ⚡ beside SAT/AL makes them
   deal at market with the lots between them, no ticket. Off by default and
-  asked about the first time.
+  asked about the first time; while on, the lots' worth in dollars shows
+  under the box, in the warning colour past the balance.
 - **Sistem**, for the administrator, in the account menu: every part of the
   server on one table — the build and uptime, the last day's 5xx answers,
   the local and off-site backups, disk and database size, the Binance

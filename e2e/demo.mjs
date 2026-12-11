@@ -198,7 +198,16 @@ try {
   await js(`document.getElementById('dq-oneclick').click()`); await sleep(300);
   await js(`document.querySelector('.ask-dlg button[value="ok"]').click()`); await sleep(300);
   const armed = await js(`({ on: document.getElementById('dq-oneclick').classList.contains('on'), armed: document.getElementById('demo-quick').classList.contains('armed') })`);
-  await js(`document.getElementById('dq-lots').value = '0.2'`);
+  // Armed, the lots' worth shows under the box, in the warning colour past the balance.
+  const setLots = (v) => js(`(() => { const i = document.getElementById('dq-lots'); i.value = '${v}'; i.dispatchEvent(new Event('input', { bubbles: true })); })()`);
+  const worth = () => js(`(() => { const v = document.getElementById('dq-value'); return { shown: !v.hidden, text: v.textContent, over: v.classList.contains('over'), title: v.title }; })()`);
+  await setLots(100); await sleep(1200);
+  const big = await worth();
+  await setLots(0.2); await sleep(300);
+  const small = await worth();
+  check("D20a tek tık açıkken lotun $ değeri: 100 lot bakiyeyi aşıp sarı, 0.2 lot normal",
+    big.shown && /^≈[\d.,]+[KM]? \$$/.test(big.text) && big.over && small.shown && /^≈[\d.,]+[KM]? \$$/.test(small.text) && !small.over && /bakiyeye oranı %\d+/.test(small.title),
+    JSON.stringify({ big, small }));
   await js(`document.getElementById('dq-sell').click()`); await sleep(1500);
   v = (await api("/api/demo")).body;
   const qp = v.positions[0];
@@ -214,7 +223,8 @@ try {
   await js(`document.getElementById('dq-oneclick').click()`); await sleep(300);
   await js(`document.getElementById('dq-sell').click()`); await sleep(500);
   const ticketBack = await js(`!!document.getElementById('demo-ticket')`);
-  check("D21 ikinci açılışta sormuyor; kapatınca SAT yine fiş açıyor", noAsk && ticketBack, JSON.stringify({ noAsk, ticketBack }));
+  const worthOff = await worth();
+  check("D21 ikinci açılışta sormuyor; kapatınca SAT yine fiş açıyor, $ değeri gizli", noAsk && ticketBack && !worthOff.shown, JSON.stringify({ noAsk, ticketBack, worthOff }));
   await js(`document.querySelector('#demo-ticket [data-act="close"]')?.click()`);
   for (const p of v?.positions || []) await api(`/api/demo/positions/${p.id}/close`, { method: "POST", body: "{}" });
   await sleep(1200);

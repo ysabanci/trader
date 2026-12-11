@@ -6,7 +6,7 @@
 // the chart — entry, stop and target as lines, the stop and target dragged to
 // move them, a pending order dragged to its new price.
 
-import { $, $$, el, api, post, del, toast, guard, onLive, quotes, placeMenu, money, stamp, ask, markChange } from "./core.js";
+import { $, $$, el, api, post, del, toast, guard, onLive, quotes, placeMenu, money, compact, stamp, ask, markChange } from "./core.js";
 import { chime } from "./alerts.js";
 import { onPane, setPane, sidePane, setRailCount } from "./sidebar.js";
 
@@ -49,6 +49,7 @@ export function attachDemo(ctx) {
   $("#dq-sell")?.addEventListener("click", (ev) => quick("short", ev.currentTarget));
   $("#dq-buy")?.addEventListener("click", (ev) => quick("long", ev.currentTarget));
   $("#dq-oneclick")?.addEventListener("click", guard(toggleOneClick));
+  $("#dq-lots")?.addEventListener("input", () => paintQuick());
   paintOneClick();
   onLive("demo", onEvent);
   onLive("resync", () => refresh());
@@ -82,7 +83,7 @@ function apply() {
 
 export const refresh = guard(async () => {
   state.view = await api("/api/demo");
-  for (const p of state.view.positions) state.specs.set(p.symbol, { contract: p.contract, rate: p.rate });
+  for (const p of state.view.positions) state.specs.set(p.symbol, { ...state.specs.get(p.symbol), contract: p.contract, rate: p.rate });
   renderDock();
   state.ctx?.redraw();
 });
@@ -157,6 +158,34 @@ function paintQuick() {
   $("#dq-ask").textContent = ba ? fmt(ba.ask) : "—";
   const spread = ba ? ba.ask - ba.bid : 0;
   $("#dq-spread").textContent = ba && spread > 0 ? fmt(spread).replace(/^0[.,]/, ".") : "";
+  paintValue(sym, ba);
+}
+
+// paintValue writes, while one-click is on, what the lots in the box are
+// worth: a click there deals them at once, and 1 lot is a whole bitcoin. It
+// turns to the warning colour past the balance.
+let specAsked = "";
+function paintValue(sym, ba) {
+  const v = $("#dq-value");
+  if (!v) return;
+  v.hidden = !oneClick();
+  if (v.hidden) return;
+  const lots = Number($("#dq-lots").value);
+  const s = sym ? state.specs.get(sym) : null;
+  if (sym && !(s?.contract > 0) && specAsked !== sym) {
+    specAsked = sym;
+    specOf(sym).then(() => paintQuick()).catch(() => {});
+  }
+  if (!ba || !(lots > 0) || !(s?.contract > 0) || !(s.rate > 0)) {
+    v.textContent = "";
+    v.title = "";
+    return;
+  }
+  const value = ((ba.bid + ba.ask) / 2) * lots * s.contract * s.rate;
+  const bal = state.view?.account?.balance || 0;
+  v.textContent = `≈${compact(value)} $`;
+  v.classList.toggle("over", bal > 0 && value > bal);
+  v.title = `${lotsText(lots)} lot ≈ ${money(value)} $ değerinde` + (bal > 0 ? ` · bakiyeye oranı %${Math.round((value / bal) * 100)}` : "");
 }
 
 async function specOf(symbol) {
@@ -181,6 +210,7 @@ function paintOneClick() {
   $("#demo-quick")?.classList.toggle("armed", on);
   $("#dq-sell").title = on ? "Demo: tek tıkla sat (piyasa)" : "Demo: sat";
   $("#dq-buy").title = on ? "Demo: tek tıkla al (piyasa)" : "Demo: al";
+  paintQuick();
 }
 
 async function toggleOneClick() {

@@ -420,7 +420,7 @@ export const SECTIONS = [
           { ui: "Demo hesap", t: "Alt çubuktaki düğme", d: "Grafiğin altındaki çubukta. Grafiğin sol üstüne **SAT / AL** düğmelerini koyar ve yan panelde hesabı açar; bölmedeki ✕ ya da aynı düğme ikisini birden kapatır. Kapalıyken de açık pozisyonların SL/TP'si çalışır." },
           { t: "Yan paneldeki Demo bölmesi", d: "Sağdaki şeritte kart ikonu. Üstte Bakiye, Equity, Açık K/Z ve Toplam; altında **Pozisyonlar**, **Emirler** ve **Geçmiş** kart kart. Pozisyon kartında SL ve TP yazılarak değiştirilir, **Kapat** piyasa fiyatından kapatır. Başka bir bölmeye geçmek işlemi kapatmaz: SAT / AL grafikte kalır." },
           { ui: "SAT 75,798.85 · 0.1 · AL 75,798.86", t: "Al / sat", d: "SAT anlık **bid**, AL anlık **ask** fiyatını gösterir; aradaki kutu lot, altındaki küçük sayı spread'dir. Düğmeye basınca emir bileti açılır." },
-          { ui: "⚡", t: "Tek tıkla işlem", d: "AL'ın yanındaki şimşek. Açıkken **SAT** ve **AL** bilet açmadan, aradaki kutudaki lot kadar **piyasadan** anında işlem açar; SL ve TP olmadan (sonra pozisyon çizgisini sürükleyerek koyarsın). Çubuk açıkken sarı çerçevelidir. Başlangıçta kapalıdır; bir cihazda ilk açılışta onay sorar. Yalnız demo hesapta vardır." },
+          { ui: "⚡", t: "Tek tıkla işlem", d: "AL'ın yanındaki şimşek. Açıkken **SAT** ve **AL** bilet açmadan, aradaki kutudaki lot kadar **piyasadan** anında işlem açar; SL ve TP olmadan (sonra pozisyon çizgisini sürükleyerek koyarsın). Çubuk açıkken sarı çerçevelidir ve lot kutusunun altında o lotun dolar değeri yazar (örneğin **≈88.4K $**); değer bakiyeyi aşarsa sarıya döner. Başlangıçta kapalıdır; bir cihazda ilk açılışta onay sorar. Yalnız demo hesapta vardır." },
         ],
       },
       { h: "Emir bileti" },

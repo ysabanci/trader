@@ -2031,6 +2031,12 @@ td { font-family: var(--mono); font-variant-numeric: tabular-nums; }
 }
 .dq-mid i { font-style: normal; font-size: 10px; min-height: 12px; }
 .dq-btn:disabled { opacity: .6; cursor: progress; }
+.dq-mid #dq-value { color: var(--text); font-variant-numeric: tabular-nums; }
+.dq-mid #dq-value.over { color: var(--warn); font-weight: 600; }
+.dq-mid #dq-value[hidden] { display: none; }
+/* Armed, the worth takes the spread's line: the bar has room for one. */
+.demo-quick.armed #dq-spread { display: none; }
+.dq-mid #dq-value { font-size: 10px; min-height: 12px; }
 .dq-one {
   border: 0; background: var(--surface-1); color: var(--text-muted); cursor: pointer;
   padding: 0 7px; font-size: 13px; border-left: 1px solid var(--border);
