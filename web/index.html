@@ -57,6 +57,7 @@
         <button type="button" role="menuitem" id="guide-menu-btn">Kılavuz <span class="kbd">?</span></button>
         <button type="button" role="menuitem" id="theme-menu-btn">Tema değiştir</button>
         <button type="button" role="menuitem" id="privacy-menu-btn">Tutarları gizle <span class="kbd">⌥P</span></button>
+        <button type="button" role="menuitem" id="ticker-menu-btn">Fiyat şeridini gizle</button>
         <button type="button" role="menuitem" id="registrations-btn" hidden>Kayıt istekleri<span class="badge" id="registrations-count" hidden></span></button>
         <button type="button" role="menuitem" id="system-btn" hidden>Sistem</button>
         <button type="button" role="menuitem" id="logout-btn">Çıkış yap</button>
@@ -110,6 +111,8 @@
       <div class="chart-toolbar">
         <div class="sym-block">
           <span class="sym" id="chart-symbol">—</span>
+          <button type="button" class="sym-fav" id="chart-fav" aria-pressed="false" title="Favorilere ekle" aria-label="Favorilere ekle" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" aria-hidden="true"><path d="M12 3.5l2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 16.9l-5.2 2.7 1-5.8-4.3-4.1 5.9-.9z"/></svg></button>
+          <button type="button" class="sym-recent" id="chart-recent" aria-haspopup="menu" title="Son bakılanlar">▾</button>
           <span class="sym-price" id="chart-price">—</span>
           <span class="sym-chg" id="chart-change">—</span>
           <span class="stale-flag" id="chart-stale" hidden></span>
@@ -162,8 +165,9 @@
                  panel puts them under the title: web/demo.js. -->
             <div id="demo-quick" class="demo-quick" hidden>
               <button type="button" class="dq-btn sell" id="dq-sell" title="Demo: sat"><span>SAT</span><b id="dq-bid">—</b></button>
-              <span class="dq-mid"><input id="dq-lots" type="number" step="any" min="0" value="1" title="Lot" aria-label="Lot"><i id="dq-spread"></i></span>
+              <span class="dq-mid"><input id="dq-lots" type="number" step="any" min="0" value="1" title="Lot" aria-label="Lot"><i id="dq-spread"></i><i id="dq-value" hidden></i></span>
               <button type="button" class="dq-btn buy" id="dq-buy" title="Demo: al"><span>AL</span><b id="dq-ask">—</b></button>
+              <button type="button" class="dq-one" id="dq-oneclick" aria-pressed="false" title="Tek tıkla işlem: kapalı" aria-label="Tek tıkla işlem"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" aria-hidden="true"><path d="M13 2.5L4.5 13.5H11l-1 8 8.5-11H12z"/></svg></button>
             </div>
             <!-- ChartGo's ICT reading, as an indicator's row: web/ict.js. -->
             <div id="ict-legend" class="ind-legend"></div>
@@ -195,6 +199,7 @@
         <span class="chart-clock" id="chart-clock" title="Grafiğin saat dilimindeki saat"></span>
         <select id="tz-select" class="status-select" title="Saat dilimi" aria-label="Saat dilimi"></select>
         <span class="tb-sep"></span>
+        <button class="status-btn" id="btn-pct" title="Yüzde ölçeği: ekrandaki ilk bara göre % değişim">%</button>
         <button class="status-btn" id="btn-log" title="Logaritmik ölçek">log</button>
         <button class="status-btn" id="btn-auto" title="Otomatik ölçek: fiyatı ekrana sığdırır. Grafiği yukarı-aşağı sürükleyince kapanır.">auto</button>
       </div>
@@ -513,6 +518,14 @@
 </section>
 
 </main>
+
+<!-- The price strip (ticker.js): the favourites' live prices, every page. -->
+<footer id="ticker" class="ticker" hidden>
+  <button type="button" class="tk-favs" id="ticker-favs" title="İzleme listesini aç"><span aria-hidden="true">★</span> <span id="ticker-favs-label">Favoriler</span></button>
+  <button type="button" class="tk-arrow" id="ticker-left" aria-label="Sola kaydır" hidden>←</button>
+  <div class="tk-list" id="ticker-list"></div>
+  <button type="button" class="tk-arrow" id="ticker-right" aria-label="Sağa kaydır" hidden>→</button>
+</footer>
 
 <!-- journal trade dialog -->
 <dialog id="reg-dialog" class="dlg">

@@ -188,6 +188,47 @@ try {
   for (const p of v?.positions || []) await api(`/api/demo/positions/${p.id}/close`, { method: "POST", body: "{}" });
   await sleep(1200);
 
+  // One-click: ⚡ asks first; "Vazgeç" leaves it off and SAT still opens the
+  // ticket. Once on, SAT deals at market with the bar's lots, no ticket.
+  await js(`localStorage.removeItem('demo.oneclick'); localStorage.removeItem('demo.oneclick.asked')`);
+  await js(`document.getElementById('dq-oneclick').click()`); await sleep(300);
+  const asked = await js(`document.querySelector('.ask-dlg')?.open ? document.querySelector('.ask-dlg h3').textContent : ''`);
+  await js(`document.querySelector('.ask-dlg button[value="cancel"]').click()`); await sleep(300);
+  const stillOff = await js(`!document.getElementById('dq-oneclick').classList.contains('on')`);
+  await js(`document.getElementById('dq-oneclick').click()`); await sleep(300);
+  await js(`document.querySelector('.ask-dlg button[value="ok"]').click()`); await sleep(300);
+  const armed = await js(`({ on: document.getElementById('dq-oneclick').classList.contains('on'), armed: document.getElementById('demo-quick').classList.contains('armed') })`);
+  // Armed, the lots' worth shows under the box, in the warning colour past the balance.
+  const setLots = (v) => js(`(() => { const i = document.getElementById('dq-lots'); i.value = '${v}'; i.dispatchEvent(new Event('input', { bubbles: true })); })()`);
+  const worth = () => js(`(() => { const v = document.getElementById('dq-value'); return { shown: !v.hidden, text: v.textContent, over: v.classList.contains('over'), title: v.title }; })()`);
+  await setLots(100); await sleep(1200);
+  const big = await worth();
+  await setLots(0.2); await sleep(300);
+  const small = await worth();
+  check("D20a tek tık açıkken lotun $ değeri: 100 lot bakiyeyi aşıp sarı, 0.2 lot normal",
+    big.shown && /^≈[\d.,]+[KM]? \$$/.test(big.text) && big.over && small.shown && /^≈[\d.,]+[KM]? \$$/.test(small.text) && !small.over && /bakiyeye oranı %\d+/.test(small.title),
+    JSON.stringify({ big, small }));
+  await js(`document.getElementById('dq-sell').click()`); await sleep(1500);
+  v = (await api("/api/demo")).body;
+  const qp = v.positions[0];
+  const ticketOpen = await js(`!!document.getElementById('demo-ticket')`);
+  await shot("demo_oneclick");
+  check("D20 tek tık: ilk açılışta soruyor, vazgeçince kapalı; açıkken SAT fişsiz 0.2 lot piyasadan sattı",
+    /Tek tıkla işlem/.test(asked) && stillOff && armed.on && armed.armed && v.positions.length === 1 && qp?.side === "short" && Math.abs(qp.lots - 0.2) < 1e-9 && !qp.stop && !ticketOpen,
+    JSON.stringify({ asked, stillOff, armed, n: v.positions.length, side: qp?.side, lots: qp?.lots, ticketOpen }));
+  // Off again: no question the second time, and SAT opens the ticket.
+  await js(`document.getElementById('dq-oneclick').click()`); await sleep(300);
+  await js(`document.getElementById('dq-oneclick').click()`); await sleep(300);
+  const noAsk = await js(`!document.querySelector('.ask-dlg')?.open && document.getElementById('dq-oneclick').classList.contains('on')`);
+  await js(`document.getElementById('dq-oneclick').click()`); await sleep(300);
+  await js(`document.getElementById('dq-sell').click()`); await sleep(500);
+  const ticketBack = await js(`!!document.getElementById('demo-ticket')`);
+  const worthOff = await worth();
+  check("D21 ikinci açılışta sormuyor; kapatınca SAT yine fiş açıyor, $ değeri gizli", noAsk && ticketBack && !worthOff.shown, JSON.stringify({ noAsk, ticketBack, worthOff }));
+  await js(`document.querySelector('#demo-ticket [data-act="close"]')?.click()`);
+  for (const p of v?.positions || []) await api(`/api/demo/positions/${p.id}/close`, { method: "POST", body: "{}" });
+  await sleep(1200);
+
   // Off again: the panel goes, the chart has its room back.
   await js(`document.getElementById('dd-close').click()`); await sleep(500);
   const off = await js(`({ dock: document.getElementById('demo-dock').hidden, quick: document.getElementById('demo-quick').hidden })`);

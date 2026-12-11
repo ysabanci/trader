@@ -24,14 +24,79 @@ try {
 
   await js(`document.getElementById('btn-layers').click()`); await sleep(400);
   const rows = await js(`[...document.querySelectorAll('.layers-menu .layer-row span')].map((s) => s.textContent)`);
-  check("U3 katmanlar menüsü 5 satır", rows.length === 5 && rows[0] === "Anahtar seviyeler", JSON.stringify(rows));
+  check("U3 katmanlar menüsü 6 satır", rows.length === 6 && rows[0] === "Anahtar seviyeler" && rows[5] === "İşlem okları", JSON.stringify(rows));
   await js(`document.querySelector('.layers-menu .layer-row input').click()`); await sleep(1500);
-  const after = await js(`${MOD("chart.js")}.then((m) => ({ levels: m.LAYERS[0].on(), news: m.LAYERS[3].on(), inds: m.chartState().ind.list.length, badge: document.getElementById('btn-layers').dataset.count }))`);
-  const want = String(1 + (after.news ? 1 : 0) + (after.inds ? 1 : 0));
+  const after = await js(`${MOD("chart.js")}.then((m) => ({ levels: m.LAYERS[0].on(), news: m.LAYERS[3].on(), inds: m.chartState().ind.list.length,
+    trades: m.LAYERS[5].on() && m.tradeMarksShown().length > 0, badge: document.getElementById('btn-layers').dataset.count }))`);
+  const want = String(1 + (after.news ? 1 : 0) + (after.inds ? 1 : 0) + (after.trades ? 1 : 0));
   check("U4 anahtar seviyeler açıldı, rozet açık katman sayısı", after.levels === true && after.badge === want, JSON.stringify(after));
   await js(`document.body.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }))`); await sleep(200);
 
-  const tfs = await js(`[...document.querySelectorAll('#tf-group .tf')].filter((b) => b.getBoundingClientRect().width > 0).map((b) => b.textContent || '▾')`);
+  // Trade arrows: a closed long in the journal is a buy ↑ at its entry and a
+  // sell ↓ at its exit, on the bars its times fall in; the layer hides them.
+  const trade = await js(`(async () => { const px = (await (await fetch('/api/quote?symbol=binance:BTCUSDT')).json()).price;
+    const t = (h) => new Date(Date.now() - h * 3600e3).toISOString();
+    const r = await fetch('/api/journal', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ symbol: 'binance:BTCUSDT', side: 'long', entryTime: t(3), entryPrice: px, stopPrice: px * 0.999, exitTime: t(1), exitPrice: px * 1.001, outcome: 'manual', lots: 0.01, pnl: 5 }) });
+    return { status: r.status, id: (await r.json()).id, px }; })()`);
+  await js(`document.dispatchEvent(new Event('journal-changed'))`); await sleep(2500);
+  const marks = () => js(`${MOD("chart.js")}.then((m) => m.tradeMarksShown().filter((x) => x.id.endsWith('-${trade.id}')).map((x) => x.id.split('-')[0] + ':' + x.shape + ':' + x.position))`);
+  const m1 = await marks();
+  await js(`${MOD("chart.js")}.then((m) => m.toggleLayer('trades'))`); await sleep(300);
+  const m2 = await marks();
+  await js(`${MOD("chart.js")}.then((m) => m.toggleLayer('trades'))`); await sleep(300);
+  const m3 = await marks();
+  await shot("trade_marks");
+  check("U4b işlem okları: giriş ↑ fiyatın altında, çıkış ↓ üstünde; katman gizliyor",
+    trade.status === 200 && m1.join() === "in:arrowUp:atPriceBottom,out:arrowDown:atPriceTop" && m2.length === 0 && m3.length === 2,
+    JSON.stringify({ trade, m1, m2, m3 }));
+
+  // The pointer on the entry arrow, then on the dashed line, names the trade.
+  const spots = await js(`${MOD("chart.js")}.then((m) => { const st = m.chartState(), r = document.getElementById('chart-stage').getBoundingClientRect();
+    const mk = m.tradeMarksShown().filter((x) => x.id.endsWith('-${trade.id}'));
+    const pt = (x) => ({ x: r.left + st.chart.timeScale().timeToCoordinate(x.time), y: r.top + st.main.priceToCoordinate(x.price) });
+    const a = pt(mk.find((x) => x.id.startsWith('in-'))), b = pt(mk.find((x) => x.id.startsWith('out-')));
+    return { arrow: { x: a.x, y: a.y + 9 }, mid: { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 } }; })`);
+  const tipText = async (p) => {
+    await mouse("mouseMoved", p.x, p.y, { button: "none" }); await sleep(500);
+    return js(`(() => { const t = document.querySelector('.tip'); return t && !t.hidden ? t.textContent : ''; })()`);
+  };
+  const tipArrow = await tipText(spots.arrow);
+  const tipLine = await tipText(spots.mid);
+  await shot("trade_tip");
+  await mouse("mouseMoved", 5, 5, { button: "none" });
+  check("U4e oka ve kesikli çizgiye gelince işlem: yön, lot, giriş → çıkış, K/Z, R",
+    /^Long · 0\.01 lot/.test(tipArrow) && tipArrow.includes("→") && /\+5\.00 \$/.test(tipArrow) && /\+1\.00R/.test(tipArrow) && tipLine === tipArrow,
+    JSON.stringify({ spots, tipArrow, tipLine }));
+  await js(`fetch('/api/journal/${trade.id}', { method: 'DELETE' })`);
+  await js(`document.dispatchEvent(new Event('journal-changed'))`); await sleep(2000);
+
+  // Recent symbols: ETH then back to BTC puts ETH first under ▾; a row opens it.
+  await js(`${MOD("chart.js")}.then((m) => m.loadSymbol('binance:ETHUSDT', '15m'))`); await sleep(2500);
+  await js(`${MOD("chart.js")}.then((m) => m.loadSymbol('binance:BTCUSDT', '15m'))`); await sleep(2500);
+  await js(`document.getElementById('chart-recent').click()`); await sleep(300);
+  const rec = await js(`[...document.querySelectorAll('.recent-menu .recent-row')].map((r) => r.dataset.symbol)`);
+  await shot("recent_menu");
+  await js(`document.querySelector('.recent-menu .recent-row').click()`); await sleep(2500);
+  const recSym = await js(`${MOD("chart.js")}.then((m) => m.chartState().symbol)`);
+  check("U4c son bakılanlar: ETH en üstte, BTC (açık olan) yok, tıklayınca açılıyor",
+    rec[0] === "binance:ETHUSDT" && !rec.includes("binance:BTCUSDT") && recSym === "binance:ETHUSDT", JSON.stringify({ rec, recSym }));
+  await js(`${MOD("chart.js")}.then((m) => m.loadSymbol('binance:BTCUSDT', '15m'))`); await sleep(2500);
+
+  // Percent scale: one mode at a time, remembered.
+  const scale = () => js(`${MOD("chart.js")}.then((m) => ({ mode: m.chartState().chart.priceScale('right').options().mode,
+    pct: document.getElementById('btn-pct').classList.contains('on'), log: document.getElementById('btn-log').classList.contains('on'), saved: localStorage.getItem('scale-mode') }))`);
+  await js(`document.getElementById('btn-pct').click()`); await sleep(300);
+  const s1 = await scale();
+  await js(`document.getElementById('btn-log').click()`); await sleep(300);
+  const s2 = await scale();
+  await js(`document.getElementById('btn-log').click()`); await sleep(300);
+  const s3 = await scale();
+  check("U4d % ölçeği: % → log geçişi tek kip, kapatınca normal, kayıtlı",
+    s1.mode === 2 && s1.pct && !s1.log && s1.saved === "pct" && s2.mode === 1 && s2.log && !s2.pct && s3.mode === 0 && !s3.log && !s3.pct && s3.saved === "normal",
+    JSON.stringify({ s1, s2, s3 }));
+
+  const tfs =await js(`[...document.querySelectorAll('#tf-group .tf')].filter((b) => b.getBoundingClientRect().width > 0).map((b) => b.textContent || '▾')`);
   check("U5 görünen periyotlar favoriler + ▾", tfs.join(",") === "1m,5m,15m,1h,4h,1d,▾", tfs.join(","));
   await js(`document.querySelector('#tf-group .tf-more').click()`); await sleep(300);
   await js(`[...document.querySelectorAll('.draw-ctx button')].find((b) => b.textContent.includes('30m')).click()`); await sleep(3000);
@@ -66,6 +131,17 @@ try {
   const sym = await js(`${MOD("chart.js")}.then((m) => m.chartState().symbol)`);
   const chartOpen = await js(`!document.getElementById('view-chart').hidden`);
   check("U11 'ETHUSDT' → sembol grafiği açtı", /Sembol:ETH/.test(symItem || "") && sym === "binance:ETHUSDT" && chartOpen, `${symItem} → ${sym}`);
+
+  // Opened empty, the palette offers the last symbol first: ⌘K ↵ goes back.
+  await send("Input.dispatchKeyEvent", { type: "keyDown", key: "k", code: "KeyK", modifiers: 4, windowsVirtualKeyCode: 75 });
+  await sleep(400);
+  const recentTop = await js(`[...document.querySelectorAll('.pal-item')].slice(0, 2).map((x) => x.querySelector('.pal-kind').textContent + ':' + x.querySelector('.pal-label').textContent + ':' + x.querySelector('.pal-hint').textContent)`);
+  await js(`document.querySelector('.pal-input').dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }))`); await sleep(3000);
+  const back = await js(`${MOD("chart.js")}.then((m) => m.chartState().symbol)`);
+  check("U11b boş ⌘K'da son bakılan en üstte, ↵ ona dönüyor (açık olan listede yok)",
+    /^Sembol:BTCUSDT:Son bakılan/.test(recentTop[0] || "") && !recentTop.some((x) => x.includes(":ETHUSDT:")) && back === "binance:BTCUSDT",
+    JSON.stringify({ recentTop, back }));
+  await js(`${MOD("chart.js")}.then((m) => m.loadSymbol('binance:ETHUSDT', '15m'))`); await sleep(2500);
 
   // Tips: rest on the layers button, then on a timeframe.
   const lc = await center("#btn-layers");

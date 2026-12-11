@@ -21,6 +21,7 @@ import { loadProfile } from "./profile.js";
 import { initCalendar } from "./calendar.js";
 import { initPropGuard, useProfiles } from "./propguard.js";
 import { initSidebar, togglePane, setPane, sidePane, onPaneChange, isPhone } from "./sidebar.js";
+import { initTicker, toggleTicker } from "./ticker.js";
 
 /* ── routing ────────────────────────────────────────────────────────── */
 
@@ -965,11 +966,16 @@ api("/api/health").then((h) => {
 // onChart runs something that needs the chart page, going there first.
 const onChart = (fn) => () => { if (current !== "chart") show("chart"); return fn(); };
 const click = (sel) => () => $(sel)?.click();
-initPalette({ openSymbol: (sym) => onChart(() => loadSymbol(sym, chartState()?.interval))() });
+initPalette({ openSymbol: (sym) => onChart(() => loadSymbol(sym, chartState()?.interval))(), current: () => chartState()?.symbol || "" });
 initHome({ go: show, openSymbol: (sym) => onChart(() => loadSymbol(sym, chartState()?.interval))() });
+initTicker({
+  open: (sym) => onChart(() => loadSymbol(sym, chartState()?.interval))(),
+  openList: onChart(() => setPane("watch")),
+});
 registerCommands([
   { label: "Canlı Chart", hint: "Grafik", words: "grafik chart", run: () => show("chart") },
   { label: "Pano", hint: "Sekme", words: "dashboard özet ana sayfa", run: () => show("home") },
+  { label: "Fiyat şeridi", hint: "Göster / gizle", words: "ticker şerit favoriler alt çubuk", run: toggleTicker },
   { label: "Journal", hint: "Sekme", words: "işlem günlüğü istatistik", run: () => show("book") },
   { label: "Haberler", hint: "Sekme", words: "news haber", run: () => show("news") },
   { label: "ChartGo", hint: "Sekme", words: "ict", run: () => show("chartgo") },

@@ -221,6 +221,15 @@ await waitFor(`S.cells.length === 3`, 15000);
 const wide = await cells();
 check("M16 genişleyince düzen geri geldi", wide.cells.length === 3 && /layout-4/.test(wide.grid), wide.grid);
 
+// The price scale's mode is one choice for every chart on screen.
+const modes = () => S(`return [S.chart, ...S.cells.map((c) => c.chart)].map((ch) => ch.priceScale('right').options().mode);`);
+await S(`M.setScaleMode('pct');`); await sleep(300);
+const pctModes = await modes();
+await S(`M.setScaleMode('normal');`); await sleep(300);
+const normalModes = await modes();
+check("M16b % ölçeği yan grafiklere de geçiyor, normale dönünce hepsi dönüyor",
+  pctModes.length === 4 && pctModes.every((m) => m === 2) && normalModes.every((m) => m === 0), JSON.stringify({ pctModes, normalModes }));
+
 // 11. Back to one.
 await clickSel("#btn-more"); await sleep(300); await js(`[...document.querySelectorAll('.draw-ctx button')].find((b) => b.textContent.startsWith('Çoklu')).click()`); await sleep(300);
 await js(`[...document.querySelectorAll('.lay-menu button')].find((b) => b.textContent.includes('Tek grafik')).click()`); await sleep(800);

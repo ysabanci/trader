@@ -84,6 +84,59 @@ try {
   await shot("system");
   await js(`document.getElementById('sys-close').click()`); await sleep(200);
 
+  // The price strip: on by default on a desktop, the favourites (or the
+  // whole watchlist) with live prices; the star beside the symbol puts a
+  // symbol on it; a click opens one; the account menu hides it.
+  await js(`document.querySelector('.tab[data-group="chart"]').click()`); await sleep(1500);
+  const strip = () => js(`(() => { const t = document.getElementById('ticker'); const items = [...t.querySelectorAll('.tk-item')];
+    return { on: document.body.classList.contains('ticker-on') && !t.hidden && t.getBoundingClientRect().height > 20,
+      label: document.getElementById('ticker-favs-label').textContent, syms: items.map((i) => i.dataset.symbol),
+      priced: items.filter((i) => /\\d/.test(i.querySelector('.tk-px').textContent)).length,
+      fav: document.getElementById('chart-fav').getAttribute('aria-pressed') === 'true' ? '★' : '☆' }; })()`);
+  await sleep(2500);
+  const s1 = await strip();
+  const wl = await js(`fetch('/api/watchlist').then((r) => r.json())`);
+  const favs0 = wl.filter((w) => w.favorite).map((w) => w.symbol);
+  const want0 = (favs0.length ? favs0 : wl.map((w) => w.symbol)).join();
+  check("T21 fiyat şeridi açık; favoriler ya da izleme listesi, fiyatlı",
+    s1.on && s1.syms.join() === want0 && s1.priced === s1.syms.length && s1.label === (favs0.length ? "Favoriler" : "İzleme listesi"),
+    JSON.stringify({ ...s1, want0 }));
+
+  // Star the symbol on the chart: it joins the favourites on the strip.
+  const chartSym = await js(`${b.MOD("chart.js")}.then((c) => c.chartState().symbol)`);
+  const wasFav = favs0.includes(chartSym);
+  if (wasFav) { await js(`document.getElementById('chart-fav').click()`); await sleep(1200); }
+  await js(`document.getElementById('chart-fav').click()`); await sleep(1500);
+  const s2 = await strip();
+  check("T22 ★ sembolü favorilere ve şeride ekliyor", s2.fav === "★" && s2.label === "Favoriler" && s2.syms.includes(chartSym),
+    JSON.stringify({ chartSym, ...s2 }));
+  if (!wasFav) { await js(`document.getElementById('chart-fav').click()`); await sleep(1500); }
+  const s3 = await strip();
+  check("T22b ★ geri alınca eski hal", s3.syms.join() === want0 && s3.fav === (wasFav ? "★" : "☆"), JSON.stringify({ want0, ...s3 }));
+
+  // A click on the strip opens that symbol, from another page too.
+  const other = s3.syms.find((x) => x !== chartSym);
+  if (other) {
+    await js(`document.querySelector('.tab[data-group="home"]').click()`); await sleep(1200);
+    await js(`document.querySelector('#ticker .tk-item[data-symbol="${other}"]').click()`); await sleep(2500);
+    const opened = await js(`${b.MOD("chart.js")}.then((c) => ({ sym: c.chartState().symbol, view: [...document.querySelectorAll('.view')].filter((v) => !v.hidden).map((v) => v.id).join() }))`);
+    check("T23 şeritten tıklanan sembol grafikte açılıyor", opened.sym === other && opened.view === "view-chart", JSON.stringify({ other, ...opened }));
+    await js(`${b.MOD("chart.js")}.then((c) => c.loadSymbol(${JSON.stringify(chartSym)}))`); await sleep(1500);
+  }
+  await shot("ticker");
+
+  // Hidden from the account menu: the page takes the room back.
+  const mainH = () => js(`Math.round(document.querySelector('main').getBoundingClientRect().height)`);
+  const h1 = await mainH();
+  await js(`document.getElementById('account-btn').click()`); await sleep(200);
+  await js(`document.getElementById('ticker-menu-btn').click()`); await sleep(500);
+  const tOff = await js(`({ hidden: document.getElementById('ticker').hidden, label: document.getElementById('ticker-menu-btn').textContent })`);
+  const h2 = await mainH();
+  await js(`document.getElementById('ticker-menu-btn').click()`); await sleep(300);
+  await js(`document.body.click()`); await sleep(200);
+  check("T24 menüden gizlenince sayfa yer kazanıyor, geri açılıyor", tOff.hidden && h2 > h1 && /göster/.test(tOff.label) && (await strip()).on,
+    JSON.stringify({ ...tOff, h1, h2 }));
+
   // Privacy mode: ⌥P blurs the amounts (not the percentages), the top bar's
   // eye says it is on and turns it off, and a reload keeps it.
   await js(`document.querySelector('.tab[data-group="home"]').click()`); await sleep(1500);

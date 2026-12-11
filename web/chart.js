@@ -18,6 +18,12 @@ import { logicalToX } from "./coords.js";
 import { attachAlerts, paintAlerts, openAlertDialog, canAlert, alertsSymbolChanged } from "./alerts.js";
 import { attachDemo, paintDemo, demoSymbolChanged, demoMenuItems, demoTipAt } from "./demo.js";
 import { setPane, sidePane, PHONE } from "./sidebar.js";
+import { setTickerSymbols } from "./ticker.js";
+import { recentMenu, rememberSymbol } from "./recent.js";
+import {
+  attachTradeMarks, tradesOn, setTradeMarks, loadTradeMarks, reloadTradeMarks, paintTradeMarks, tradeMarksShown,
+  paintTradeLines, tradeTipAt,
+} from "./trademarks.js";
 import { IndicatorSet, closePanel as closeIndicatorPanel, openPanel as openIndicatorPanel } from "./indicators.js";
 import { sma } from "./indmath.js";
 import { MiniChart, LINKS } from "./minichart.js";
@@ -291,6 +297,12 @@ function seriesColors() {
 /* ── chart construction ─────────────────────────────────────────────── */
 
 export function initChart() {
+  $("#chart-fav")?.addEventListener("click", toggleFav);
+  $("#chart-recent")?.addEventListener("click", (ev) => {
+    const btn = ev.currentTarget;
+    if (openMenu?.classList.contains("recent-menu")) { closeMenu(); return; }
+    openRecentMenu(btn);
+  });
   const host = $("#chart-host");
   state.chart = LWC.createChart(host, chartOptions());
   // A canvas does not wait for a web font: what is drawn before Inter has
@@ -396,6 +408,17 @@ export function initChart() {
     redraw: () => state.layer?.redraw(),
   });
   cleanStart();
+  attachTradeMarks({
+    symbol: () => state.symbol,
+    series: () => state.main,
+    timeScale: () => state.chart.timeScale(),
+    bars: visibleCandles,
+    barSeconds: () => TF_SECONDS[state.interval] || 60,
+    colors: seriesColors,
+    price: (v) => price(v),
+    changed: () => syncLayersButton(),
+    redraw: () => state.layer?.redraw(),
+  });
   initICT({
     host: $("#ict-legend"),
     symbol: () => state.symbol,
@@ -434,6 +457,7 @@ export function initChart() {
       barSeconds: TF_SECONDS[state.interval],
     });
     if (state.settings.extremes) paintExtremes(ctx, env);
+    paintTradeLines(ctx);
     paintAlerts(ctx, env);
     paintDemo(ctx, env);
     if (state.settings.countdown) paintCountdown(ctx);
@@ -494,6 +518,10 @@ export function initChart() {
   // put away, a laptop asleep): it is told again, or its live candles and
   // its price stay off after the return.
   onLive("resync", announceCharts);
+  // A closed demo trade lands in the journal: its exit arrow follows.
+  onLive("demo", reloadTradeMarks);
+  onLive("resync", reloadTradeMarks);
+  document.addEventListener("journal-changed", reloadTradeMarks);
   setInterval(sweepFreshness, 5000);
 
   applyLayout(state.layout);
@@ -882,6 +910,7 @@ async function loadSymbolNow(symbol, interval) {
 
   $("#chart-symbol").textContent = ticker(state.symbol);
   renderWatchlist();
+  loadTradeMarks(state.symbol);
   updateHeaderQuote();
 
   // Tell the collectors which chart is open so its candle stream is live.
@@ -889,6 +918,7 @@ async function loadSymbolNow(symbol, interval) {
   followMainSymbol();
   localStorage.setItem("last-symbol", state.symbol);
   localStorage.setItem("last-interval", state.interval);
+  rememberSymbol(state.symbol);
   // Anything reading alongside the chart — the ChartGo strip, for one — needs
   // to know the instrument moved, without this module having to know who is
   // listening for it.
@@ -1154,6 +1184,7 @@ function applySeriesData() {
   applyVolume(bars);
   if (state.layer) state.layer.setData(bars, TF_SECONDS[state.interval] || 60);
   updateFlatWarning();
+  paintTradeMarks();
 }
 
 // volumeShown: there is volume to show, it is switched on, and the indicators
@@ -1551,6 +1582,8 @@ function renderWatchlist() {
   if (cols) cols.hidden = editingWatch;
   host.replaceChildren();
   watchGroupOf.clear();
+  setTickerSymbols(state.watch, price);
+  paintFav();
   if (editingWatch) return renderWatchEditor(host);
 
   // Favourites first, as their own group; the rest under their kind.
@@ -1600,6 +1633,48 @@ function renderWatchlist() {
   $("#watch-foot").textContent = hidden
     ? `${state.watch.length} enstrüman · ${hidden} katlı grupta`
     : `${state.watch.length} enstrüman`;
+}
+
+// The star beside the symbol. A favourite is on the price strip and at the
+// top of the watchlist; starring a symbol not on the watchlist adds it there
+// first, and unstarring keeps it listed.
+function paintFav() {
+  const b = $("#chart-fav");
+  if (!b) return;
+  const w = state.watch.find((x) => x.symbol === state.symbol);
+  const on = !!w?.favorite;
+  b.hidden = !state.symbol;
+  b.classList.toggle("on", on); // the outline fills in: see .sym-fav.on
+  b.setAttribute("aria-pressed", String(on));
+  b.title = on ? "Favorilerden çıkar" : w ? "Favorilere ekle" : "İzleme listesine ve favorilere ekle";
+  b.setAttribute("aria-label", b.title);
+}
+
+const toggleFav = guard(async () => {
+  const sym = state.symbol;
+  if (!sym) return;
+  const w = state.watch.find((x) => x.symbol === sym);
+  if (!w) await post("/api/watchlist", { symbol: sym });
+  await post("/api/watchlist/favorite", { symbol: sym, favorite: !w?.favorite });
+  await loadWatchlist();
+  toast(w?.favorite ? `${ticker(sym)} favorilerden çıkarıldı` : `${ticker(sym)} favorilere eklendi`);
+});
+
+/* ── recent symbols ─────────────────────────────────────────────────── */
+
+function openRecentMenu(anchor) {
+  closeMenu();
+  const menu = recentMenu({
+    current: state.symbol, price, pct,
+    open: (sym) => { closeMenu(); loadSymbol(sym, state.interval); },
+  });
+  document.body.append(menu);
+  // Under the button, not beside it as the rail's menus open.
+  const a = anchor.getBoundingClientRect();
+  menu.style.left = `${Math.max(8, Math.min(a.left, innerWidth - menu.offsetWidth - 8))}px`;
+  menu.style.top = `${a.bottom + 4}px`;
+  openMenu = menu;
+  setTimeout(() => document.addEventListener("pointerdown", closeOnOutside, true), 0);
 }
 
 /* ── watchlist editing ──────────────────────────────────────────────── */
@@ -1898,6 +1973,8 @@ function openTimeframeMenu(anchor) {
 
 // LAYERS are everything drawn over the candles that is not the trader's own
 // drawing: one menu turns each on or off, so the toolbar keeps one button.
+export { tradeMarksShown };
+
 export const LAYERS = [
   { key: "levels", label: "Anahtar seviyeler", hint: "Önceki gün/hafta yüksek-düşük, açılışlar",
     on: () => keyLevelsLayer("levels"), set: (v) => setKeyLevelsLayer("levels", v) },
@@ -1909,6 +1986,8 @@ export const LAYERS = [
     on: () => calendarFlags(), set: (v) => setCalendarFlags(v) },
   { key: "indicators", label: "Göstergeler", hint: "Eklediğin bütün göstergeler (⌥H)",
     on: () => !state.ind?.allHidden, set: (v) => state.ind?.setAllHidden(!v) },
+  { key: "trades", label: "İşlem okları", hint: "Journal'daki ve demo hesaptaki işlemlerinin giriş ve çıkışları",
+    on: () => tradesOn(), set: (v) => setTradeMarks(v) },
 ];
 
 function setKillzones(on) {
@@ -1926,9 +2005,10 @@ export function toggleLayer(key) {
 }
 
 function syncLayersButton() {
-  // Indicators count only when there are some: an empty set is not a layer
-  // showing anything.
-  const n = LAYERS.filter((l) => l.on() && (l.key !== "indicators" || state.ind?.list.length)).length;
+  // Indicators and trade arrows count only when there are some: an empty
+  // set is not a layer showing anything.
+  const n = LAYERS.filter((l) => l.on() && (l.key !== "indicators" || state.ind?.list.length)
+    && (l.key !== "trades" || tradeMarksShown().length)).length;
   const btn = $("#btn-layers");
   if (!btn) return;
   btn.classList.toggle("on", n > 0);
@@ -1995,7 +2075,7 @@ function bindCanvasTips(stage) {
     if (ev.buttons || state.layer?.tool || state.layer?.drag) { tipAt("", 0, 0); return; }
     const r = stage.getBoundingClientRect();
     const x = ev.clientX - r.left, y = ev.clientY - r.top;
-    let text = demoTipAt(x, y);
+    let text = demoTipAt(x, y) || tradeTipAt(x, y);
     if (!text && y <= (state.layer?.h ?? r.height)) {
       const item = state.layer?.hitItem(x, y);
       if (item) text = `${TOOLS[item.tool]?.name || "Çizim"} · sürükle: taşı · sağ tık: seçenekler`;
@@ -3025,6 +3105,23 @@ document.addEventListener("fullscreenchange", () => {
   if (chartFocused()) setFocus(false);
 });
 
+const SCALE_KEY = "scale-mode";
+
+export function setScaleMode(mode) {
+  if (!["normal", "log", "pct"].includes(mode)) mode = "normal";
+  state.scaleMode = mode;
+  state.log = mode === "log";
+  state.chart.priceScale("right").applyOptions({
+    mode: mode === "log" ? LWC.PriceScaleMode.Logarithmic
+      : mode === "pct" ? LWC.PriceScaleMode.Percentage : LWC.PriceScaleMode.Normal,
+  });
+  for (const c of state.cells || []) c.setScaleMode(mode); // one choice for every chart on screen
+  $("#btn-log")?.classList.toggle("on", mode === "log");
+  $("#btn-pct")?.classList.toggle("on", mode === "pct");
+  try { localStorage.setItem(SCALE_KEY, mode); } catch { /* a preference */ }
+  state.layer?.redraw();
+}
+
 function bindToolbar() {
 
   $("#chart-type").addEventListener("change", (ev) => {
@@ -3086,13 +3183,11 @@ function bindToolbar() {
     state.layer.redraw();
   });
 
-  $("#btn-log").addEventListener("click", (ev) => {
-    state.log = !state.log;
-    state.chart.priceScale("right").applyOptions({
-      mode: state.log ? LWC.PriceScaleMode.Logarithmic : LWC.PriceScaleMode.Normal,
-    });
-    ev.currentTarget.classList.toggle("on", state.log);
-  });
+  // The price scale: plain, logarithmic, or percent from the first bar on
+  // screen. One at a time, remembered on this device.
+  $("#btn-log").addEventListener("click", () => setScaleMode(state.scaleMode === "log" ? "normal" : "log"));
+  $("#btn-pct").addEventListener("click", () => setScaleMode(state.scaleMode === "pct" ? "normal" : "pct"));
+  setScaleMode(localStorage.getItem(SCALE_KEY) || "normal");
 
   $("#btn-replay").addEventListener("click", (ev) => toggleReplay(ev.currentTarget));
   $("#btn-screenshot").addEventListener("click", guard(takeSnapshot));
@@ -3472,6 +3567,7 @@ const cellEnv = {
   toBar,
   intervals: (symbol) => intervalsFor(symbol),
   mainLayer: () => state.layer,
+  scaleMode: () => state.scaleMode || "normal",
 };
 
 const cellHooks = {

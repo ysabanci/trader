@@ -525,6 +525,7 @@ async function edit(x, c, raw, draft) {
     if (draft.symbol && draft.side && (draft.entryPrice > 0 || (draft.book === "backtest" && typeof draft.manualR === "number"))) {
       const { date, time, ...t } = draft;
       const saved = await post("/api/journal", t);
+      document.dispatchEvent(new Event("journal-changed")); // the chart's trade arrows
       // The trade being typed stays a form once it is saved.
       editingCards.add(String(saved.id));
       state.drafts = state.drafts.filter((d) => d !== draft);
@@ -542,6 +543,7 @@ async function edit(x, c, raw, draft) {
   apply(t, c, raw);
   try {
     const saved = await post("/api/journal", t);
+    document.dispatchEvent(new Event("journal-changed")); // the chart's trade arrows
     state.trades = state.trades.map((y) => (y.id === saved.id ? saved : y));
   } catch (err) {
     render(); // put the cell back as it was
