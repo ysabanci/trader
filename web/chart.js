@@ -19,6 +19,10 @@ import { attachAlerts, paintAlerts, openAlertDialog, canAlert, alertsSymbolChang
 import { attachDemo, paintDemo, demoSymbolChanged, demoMenuItems, demoTipAt } from "./demo.js";
 import { setPane, sidePane, PHONE } from "./sidebar.js";
 import { setTickerSymbols } from "./ticker.js";
+import { recentMenu, rememberSymbol } from "./recent.js";
+import {
+  attachTradeMarks, tradesOn, setTradeMarks, loadTradeMarks, reloadTradeMarks, paintTradeMarks, tradeMarksShown,
+} from "./trademarks.js";
 import { IndicatorSet, closePanel as closeIndicatorPanel, openPanel as openIndicatorPanel } from "./indicators.js";
 import { sma } from "./indmath.js";
 import { MiniChart, LINKS } from "./minichart.js";
@@ -403,6 +407,14 @@ export function initChart() {
     redraw: () => state.layer?.redraw(),
   });
   cleanStart();
+  attachTradeMarks({
+    symbol: () => state.symbol,
+    series: () => state.main,
+    bars: visibleCandles,
+    barSeconds: () => TF_SECONDS[state.interval] || 60,
+    colors: seriesColors,
+    changed: () => syncLayersButton(),
+  });
   initICT({
     host: $("#ict-legend"),
     symbol: () => state.symbol,
@@ -1170,87 +1182,6 @@ function applySeriesData() {
   paintTradeMarks();
 }
 
-/* ── trade marks ───────────────────────────────────────────────────── */
-
-// The account's trades on this symbol — the journal's, the demo account's
-// closed ones among them — as arrows on the chart: a buy ↑ under the price it
-// filled at, a sell ↓ over it, and the exit the other way. Each sits on the
-// bar its time falls in; one outside the loaded bars, or after the replay
-// cursor, is not drawn.
-const TRADES_KEY = "trade-marks";
-const tradesOn = () => localStorage.getItem(TRADES_KEY) !== "0";
-let trades = { symbol: "", list: [] };
-let tradeMarks = null; // { series, api }: the markers belong to one series
-
-const shownTrades = () => (trades.symbol === state.symbol ? trades.list : []);
-
-function setTradeMarks(on) {
-  try { localStorage.setItem(TRADES_KEY, on ? "1" : "0"); } catch { /* a preference */ }
-  paintTradeMarks();
-}
-
-async function loadTradeMarks(symbol) {
-  if (!symbol) return;
-  let list = [];
-  try {
-    list = await api(`/api/journal/markers?symbol=${encodeURIComponent(symbol)}`);
-  } catch { /* no arrows beats a broken chart */ }
-  if (symbol !== state.symbol) return;
-  trades = { symbol, list };
-  paintTradeMarks();
-}
-
-let tradeReload = null;
-const reloadTradeMarks = () => {
-  clearTimeout(tradeReload);
-  tradeReload = setTimeout(() => loadTradeMarks(state.symbol), 1500);
-};
-
-// barAt is the time of the bar t falls in: the last one that opened at or
-// before it, if t is not past that bar's end.
-function barAt(bars, t, tf) {
-  let lo = 0, hi = bars.length - 1, at = -1;
-  while (lo <= hi) {
-    const mid = (lo + hi) >> 1;
-    if (bars[mid].time <= t) { at = mid; lo = mid + 1; } else hi = mid - 1;
-  }
-  if (at < 0) return null;
-  const end = at + 1 < bars.length ? bars[at + 1].time : bars[at].time + tf;
-  return t < end ? bars[at].time : null;
-}
-
-export function tradeMarksShown() {
-  return tradeMarks?.api.markers?.() || [];
-}
-
-function paintTradeMarks() {
-  if (!state.main || !LWC.createSeriesMarkers) return;
-  if (!tradeMarks || tradeMarks.series !== state.main) {
-    try { tradeMarks?.api.detach(); } catch { /* its series is already gone */ }
-    tradeMarks = { series: state.main, api: LWC.createSeriesMarkers(state.main, []) };
-  }
-  const bars = visibleCandles();
-  const tf = TF_SECONDS[state.interval] || 60;
-  const c = seriesColors();
-  const out = [];
-  const mark = (iso, px, buy, id) => {
-    const at = barAt(bars, Math.floor(new Date(iso).getTime() / 1000), tf);
-    if (at === null || !(px > 0)) return;
-    out.push({ time: at, id, position: buy ? "atPriceBottom" : "atPriceTop", price: px,
-      shape: buy ? "arrowUp" : "arrowDown", color: buy ? c.up : c.down, size: 1 });
-  };
-  if (tradesOn()) {
-    for (const tr of shownTrades()) {
-      const long = tr.side !== "short";
-      mark(tr.entryTime, tr.entryPrice, long, `in-${tr.id}`);
-      if (tr.exitTime) mark(tr.exitTime, tr.exitPrice, !long, `out-${tr.id}`);
-    }
-  }
-  out.sort((a, b) => a.time - b.time);
-  tradeMarks.api.setMarkers(out);
-  syncLayersButton();
-}
-
 // volumeShown: there is volume to show, it is switched on, and the indicators
 // have not all been put away.
 const volumeShown = () => state.hasVolume && state.volumeOn && !state.ind?.allHidden;
@@ -1726,45 +1657,12 @@ const toggleFav = guard(async () => {
 
 /* ── recent symbols ─────────────────────────────────────────────────── */
 
-// The symbols opened lately on this device, newest first, behind the ▾
-// beside the symbol: back to what was just looked at without a search.
-const RECENT_KEY = "recent-symbols";
-const RECENT_MAX = 8;
-
-function recentSymbols() {
-  try {
-    const list = JSON.parse(localStorage.getItem(RECENT_KEY) || "[]");
-    return Array.isArray(list) ? list.filter((s) => typeof s === "string") : [];
-  } catch { return []; }
-}
-
-function rememberSymbol(sym) {
-  if (!sym) return;
-  const list = [sym, ...recentSymbols().filter((s) => s !== sym)].slice(0, RECENT_MAX + 1);
-  try { localStorage.setItem(RECENT_KEY, JSON.stringify(list)); } catch { /* private window */ }
-}
-
 function openRecentMenu(anchor) {
   closeMenu();
-  const list = recentSymbols().filter((s) => s !== state.symbol).slice(0, RECENT_MAX);
-  // A symbol off the watchlist has no live price on this page; its row
-  // then shows only the name.
-  const row = (sym) => {
-    const q = quotes.get(sym);
-    return el("button", {
-      type: "button", class: "recent-row", "data-symbol": sym,
-      onclick: () => { closeMenu(); loadSymbol(sym, state.interval); },
-    }, [
-      el("span", { class: "rc-name", text: ticker(sym) }),
-      el("span", { class: "rc-venue", text: venueTag(sym) }),
-      el("span", { class: "rc-px", text: q?.price > 0 ? price(q.price, sym) : "" }),
-      el("span", { class: "rc-ch " + (q ? signClass(q.changePct) : ""), text: q && Number.isFinite(q.changePct) ? pct(q.changePct) : "" }),
-    ]);
-  };
-  const menu = el("div", { class: "rail-menu draw-ctx recent-menu", role: "menu" }, [
-    el("div", { class: "grp", text: "Son bakılanlar" }),
-    ...(list.length ? list.map(row) : [el("div", { class: "rc-empty", text: "Henüz başka sembol açılmadı" })]),
-  ]);
+  const menu = recentMenu({
+    current: state.symbol, price, pct,
+    open: (sym) => { closeMenu(); loadSymbol(sym, state.interval); },
+  });
   document.body.append(menu);
   // Under the button, not beside it as the rail's menus open.
   const a = anchor.getBoundingClientRect();
@@ -2070,6 +1968,8 @@ function openTimeframeMenu(anchor) {
 
 // LAYERS are everything drawn over the candles that is not the trader's own
 // drawing: one menu turns each on or off, so the toolbar keeps one button.
+export { tradeMarksShown };
+
 export const LAYERS = [
   { key: "levels", label: "Anahtar seviyeler", hint: "Önceki gün/hafta yüksek-düşük, açılışlar",
     on: () => keyLevelsLayer("levels"), set: (v) => setKeyLevelsLayer("levels", v) },
