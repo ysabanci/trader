@@ -132,6 +132,17 @@ try {
   const chartOpen = await js(`!document.getElementById('view-chart').hidden`);
   check("U11 'ETHUSDT' → sembol grafiği açtı", /Sembol:ETH/.test(symItem || "") && sym === "binance:ETHUSDT" && chartOpen, `${symItem} → ${sym}`);
 
+  // Opened empty, the palette offers the last symbol first: ⌘K ↵ goes back.
+  await send("Input.dispatchKeyEvent", { type: "keyDown", key: "k", code: "KeyK", modifiers: 4, windowsVirtualKeyCode: 75 });
+  await sleep(400);
+  const recentTop = await js(`[...document.querySelectorAll('.pal-item')].slice(0, 2).map((x) => x.querySelector('.pal-kind').textContent + ':' + x.querySelector('.pal-label').textContent + ':' + x.querySelector('.pal-hint').textContent)`);
+  await js(`document.querySelector('.pal-input').dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }))`); await sleep(3000);
+  const back = await js(`${MOD("chart.js")}.then((m) => m.chartState().symbol)`);
+  check("U11b boş ⌘K'da son bakılan en üstte, ↵ ona dönüyor (açık olan listede yok)",
+    /^Sembol:BTCUSDT:Son bakılan/.test(recentTop[0] || "") && !recentTop.some((x) => x.includes(":ETHUSDT:")) && back === "binance:BTCUSDT",
+    JSON.stringify({ recentTop, back }));
+  await js(`${MOD("chart.js")}.then((m) => m.loadSymbol('binance:ETHUSDT', '15m'))`); await sleep(2500);
+
   // Tips: rest on the layers button, then on a timeframe.
   const lc = await center("#btn-layers");
   await mouse("mouseMoved", lc.x, lc.y, { button: "none" }); await sleep(600);

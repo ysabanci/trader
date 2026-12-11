@@ -44,7 +44,7 @@ export class MiniChart {
   // slot      1-based position after the main chart; keys its preferences
   // host      the grid cell to build in
   // env       {chartOptions, colors, tfSeconds, tfDays, tfHours, toBar,
-  //            intervals(symbol), mainSymbol(), mainLayer()}
+  //            intervals(symbol), mainSymbol(), mainLayer(), scaleMode()}
   // link      its colour (LINKS): "main" follows the main chart, "" none
   // on        {activate(cell), announce(), crosshair(cell, time, price),
   //            relink(cell), pickLink(cell, anchor), picked(cell)}
@@ -113,6 +113,7 @@ export class MiniChart {
 
     this.chart = LWC.createChart(this.hostEl, { ...this.env.chartOptions(), autoSize: true });
     this.main = this.chart.addSeries(LWC.CandlestickSeries, { ...candleColors(this.env.colors()), priceLineVisible: true, priceLineStyle: 1 });
+    this.setScaleMode(this.env.scaleMode?.() || "normal");
     this.layer = new DrawingLayer({ canvas: this.canvas, stage: this.stage, chart: this.chart, series: this.main, interactive: false });
     this.ind = new IndicatorSet({
       chart: this.chart, stage: this.stage, legend: this.indLegend,
@@ -377,6 +378,15 @@ export class MiniChart {
       el("span", { text: `D ${f(bar.low)}` }),
       el("span", { text: `K ${f(bar.close)}` }),
     ]));
+  }
+
+  // setScaleMode follows the main chart's price scale: plain, log or percent.
+  setScaleMode(mode) {
+    const m = LWC.PriceScaleMode;
+    this.chart.priceScale("right").applyOptions({
+      mode: mode === "log" ? m.Logarithmic : mode === "pct" ? m.Percentage : m.Normal,
+    });
+    this.layer?.redraw();
   }
 
   refreshTheme() {

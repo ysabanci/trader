@@ -16,7 +16,7 @@ running build is identified by its commit (`/api/health` → `build`).
   desktop, off on a phone; the account menu and ⌘K toggle it.
 - Beside the chart's symbol, **☆** makes it a favourite (adding it to the
   watchlist first) and **▾** lists the last eight symbols opened on the
-  device.
+  device; ⌘K opened empty offers them first, so ⌘K ↵ goes back.
 - **Trade arrows** on the chart: each journal trade on the symbol, the demo
   account's closed ones among them, as an arrow at its entry and its exit
   on the bar the time falls in, joined by a dashed line green for a win and
@@ -24,6 +24,7 @@ running build is identified by its commit (`/api/health` → `build`).
   account, prices, P&L, R and outcome. A layer of its own, on by default;
   the backtest book's replayed trades are left off.
 - **%** beside log: the price scale as change from the first bar on screen.
+  Plain, log and percent now apply to every chart of a multi-chart layout.
 - **One-click trading** for the demo account: ⚡ beside SAT/AL makes them
   deal at market with the lots between them, no ticket. Off by default and
   asked about the first time; while on, the lots' worth in dollars shows

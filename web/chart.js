@@ -3115,6 +3115,7 @@ export function setScaleMode(mode) {
     mode: mode === "log" ? LWC.PriceScaleMode.Logarithmic
       : mode === "pct" ? LWC.PriceScaleMode.Percentage : LWC.PriceScaleMode.Normal,
   });
+  for (const c of state.cells || []) c.setScaleMode(mode); // one choice for every chart on screen
   $("#btn-log")?.classList.toggle("on", mode === "log");
   $("#btn-pct")?.classList.toggle("on", mode === "pct");
   try { localStorage.setItem(SCALE_KEY, mode); } catch { /* a preference */ }
@@ -3566,6 +3567,7 @@ const cellEnv = {
   toBar,
   intervals: (symbol) => intervalsFor(symbol),
   mainLayer: () => state.layer,
+  scaleMode: () => state.scaleMode || "normal",
 };
 
 const cellHooks = {

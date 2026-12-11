@@ -966,7 +966,7 @@ api("/api/health").then((h) => {
 // onChart runs something that needs the chart page, going there first.
 const onChart = (fn) => () => { if (current !== "chart") show("chart"); return fn(); };
 const click = (sel) => () => $(sel)?.click();
-initPalette({ openSymbol: (sym) => onChart(() => loadSymbol(sym, chartState()?.interval))() });
+initPalette({ openSymbol: (sym) => onChart(() => loadSymbol(sym, chartState()?.interval))(), current: () => chartState()?.symbol || "" });
 initHome({ go: show, openSymbol: (sym) => onChart(() => loadSymbol(sym, chartState()?.interval))() });
 initTicker({
   open: (sym) => onChart(() => loadSymbol(sym, chartState()?.interval))(),

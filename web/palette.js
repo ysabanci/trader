@@ -1,13 +1,16 @@
 // The command palette: one box that reaches everything, opened with ⌘K (or
 // Ctrl+K). Typing finds instruments and commands together — "btc" opens the
 // chart, "journal" the journal, "seans" the session boxes — so the screen can
-// keep fewer buttons without anything becoming unreachable.
+// keep fewer buttons without anything becoming unreachable. Opened empty, it
+// offers the symbols looked at last, so ⌘K ↵ goes back to the previous one.
 
 import { el, api, guard, ticker, venue } from "./core.js";
+import { recentSymbols } from "./recent.js";
 
 const state = {
   commands: [],     // [{ label, hint, keys, run, words }]
   openSymbol: null, // (symbol) => opens it on the chart
+  current: () => "", // the chart's symbol, left out of the recent ones
   node: null,
   items: [],
   cursor: 0,
@@ -22,8 +25,9 @@ export function registerCommands(list) {
   for (const c of list) state.commands.push({ ...c, words: fold(`${c.label} ${c.words || ""}`) });
 }
 
-export function initPalette({ openSymbol }) {
+export function initPalette({ openSymbol, current }) {
   state.openSymbol = openSymbol;
+  if (current) state.current = current;
   document.addEventListener("keydown", (ev) => {
     if ((ev.metaKey || ev.ctrlKey) && !ev.altKey && ev.code === "KeyK") {
       ev.preventDefault();
@@ -79,7 +83,11 @@ const search = guard(async (q) => {
     .sort((a, b) => a.at - b.at)
     .slice(0, f ? 8 : 12)
     .map(({ c }) => ({ kind: "cmd", label: c.label, hint: c.hint || "", keys: c.keys || "", run: c.run }));
-  state.items = cmds;
+  const recent = f ? [] : recentSymbols().filter((s) => s !== state.current()).slice(0, 5).map((s) => ({
+    kind: "sym", label: ticker(s), hint: ["Son bakılan", venue(s)].filter(Boolean).join(" · "),
+    run: () => state.openSymbol?.(s),
+  }));
+  state.items = [...recent, ...cmds];
   state.cursor = 0;
   render();
   if (!f || f.length < 2) return;
