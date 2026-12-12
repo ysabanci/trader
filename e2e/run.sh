@@ -21,6 +21,15 @@ cd "$(dirname "$0")/.."
 # The order matters: journal reads the demo trade demo leaves behind.
 ALL="demo journal backtest excel_import journal_calendar prop chart_layers tabs_dashboard tradingview navigation focus alerts guide layouts sidebar phone push"
 SUITES="${*:-$ALL}"
+# E2E_SHARD=k runs line k of e2e/shards.txt instead: CI's parallel jobs.
+if [ -n "${E2E_SHARD:-}" ]; then
+  lines=$(grep -v '^#' e2e/shards.txt)
+  for s in $ALL; do
+    echo "$lines" | grep -qw -- "$s" || { echo "e2e/shards.txt: $s hiçbir satırda yok"; exit 1; }
+  done
+  SUITES=$(echo "$lines" | sed -n "${E2E_SHARD}p")
+  [ -n "$SUITES" ] || { echo "e2e/shards.txt: $E2E_SHARD. satır yok"; exit 1; }
+fi
 
 PORT="${E2E_PORT:-18750}"
 export E2E_TMP="${E2E_TMP:-$(mktemp -d "${TMPDIR:-/tmp}/trader-e2e.XXXXXX")}"
