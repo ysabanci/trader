@@ -37,6 +37,7 @@ check() {
   for f in $(files feature) $(files fix); do
     first=$(grep -v '^[[:space:]]*$' "$DIR/$f" | head -1)
     case "$first" in
+      "-" | "- " | "-  "*) die "$DIR/$f boş bir maddeyle başlıyor: yazılmadan kalmış" ;;
       "- "*) ;;
       *) die "$DIR/$f bir madde ('- ') ile başlamalı" ;;
     esac
