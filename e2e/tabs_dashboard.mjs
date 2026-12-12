@@ -199,7 +199,9 @@ try {
   // Signing in goes where the link pointed, never to another site: signed
   // out through the form, and signed in straight on.
   const home = await js(`location.origin`);
-  await js(`fetch('/api/auth/logout', { method: 'POST' })`); await sleep(500);
+  // Signing out ends the live stream, and the page then leaves for the
+  // sign-in page on its own; that may cut the request's answer short.
+  await js(`fetch('/api/auth/logout', { method: 'POST' }).then(() => 'out', () => 'left')`); await sleep(500);
   await go("/journal/istatistik", 2000);
   const toLogin = await js(`location.pathname + location.search`);
   // The sign-in page: its boxes one height, the password's eye shows and
