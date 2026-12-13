@@ -210,6 +210,80 @@ func TestZoneAlertFiresOnEntryFromEitherSide(t *testing.T) {
 	}
 }
 
+// TestZoneExitAlertFiresOnLeaving: TradingView's "exiting channel". Moving
+// about inside or coming in is quiet; leaving by either edge fires.
+func TestZoneExitAlertFiresOnLeaving(t *testing.T) {
+	r := newRig(t)
+	r.add(store.Alert{Symbol: "S", Kind: store.AlertZone, Cond: store.CondExit, Mode: store.ModeEvery,
+		Points: []store.AlertPoint{{Time: 1, Price: 105}, {Time: 2, Price: 100}}})
+	r.prices("S", 110, 104, 101) // comes in, moves inside
+	if r.ph.count() != 0 {
+		t.Fatalf("girişte ya da içeride tetiklendi: %v", r.ph.sent)
+	}
+	r.prices("S", 99) // out below
+	if r.ph.count() != 1 || !strings.Contains(r.ph.sent[0], "100.000–105.000 bölgesinden çıktı") {
+		t.Fatalf("aşağıdan çıkış: %v", r.ph.sent)
+	}
+	r.clock = r.clock.Add(2 * time.Minute)
+	r.prices("S", 102, 106) // back in, out above
+	if r.ph.count() != 2 {
+		t.Fatalf("yukarıdan çıkışta bildirim yok: %v", r.ph.sent)
+	}
+}
+
+// TestZoneConditionIsKept: a zone takes enter or exit; anything else is read
+// as enter, as before exit could be chosen.
+func TestZoneConditionIsKept(t *testing.T) {
+	r := newRig(t)
+	pts := []store.AlertPoint{{Time: 1, Price: 105}, {Time: 2, Price: 100}}
+	exit := r.add(store.Alert{Symbol: "S", Kind: store.AlertZone, Cond: store.CondExit, Points: pts})
+	other := r.add(store.Alert{Symbol: "S", Kind: store.AlertZone, Cond: store.CondCross, Points: pts})
+	for id, want := range map[int64]string{exit: store.CondExit, other: store.CondEnter} {
+		a, err := r.st.Alert(admin, id)
+		if err != nil || a.Cond != want {
+			t.Fatalf("alarm %d koşulu %q, %q bekleniyordu (%v)", id, a.Cond, want, err)
+		}
+	}
+	cond := store.CondExit
+	if _, err := r.st.UpdateAlert(admin, other, store.AlertPatch{Cond: &cond}); err != nil {
+		t.Fatal(err)
+	}
+	if a, _ := r.st.Alert(admin, other); a.Cond != store.CondExit {
+		t.Fatalf("düzenlenince koşul %q", a.Cond)
+	}
+}
+
+// TestPriceAlertMovesWhenItsLineIsDragged: the level a price alert waits for
+// is changed in place, and the engine watches the new one; an alert on a
+// drawing refuses, as the drawing carries its level.
+func TestPriceAlertMovesWhenItsLineIsDragged(t *testing.T) {
+	r := newRig(t)
+	id := r.add(store.Alert{Symbol: "S", Kind: store.AlertPrice, Price: 100, Cond: store.CondCross})
+	to := 120.0
+	a, err := r.st.UpdateAlert(admin, id, store.AlertPatch{Price: &to})
+	if err != nil || a.Price != 120 {
+		t.Fatalf("fiyat değişmedi: %v %v", a.Price, err)
+	}
+	r.e.load()
+	r.prices("S", 99, 101) // through the old level
+	if r.ph.count() != 0 {
+		t.Fatalf("eski seviyede tetiklendi: %v", r.ph.sent)
+	}
+	r.prices("S", 121)
+	if r.ph.count() != 1 || r.active(id) {
+		t.Fatalf("yeni seviyede tetiklenmedi: %v", r.ph.sent)
+	}
+
+	zero := 0.0
+	if _, err := r.st.UpdateAlert(admin, id, store.AlertPatch{Price: &zero}); err == nil {
+		t.Fatal("sıfır fiyat kabul edildi")
+	}
+	drawn := r.add(store.Alert{Symbol: "S", Kind: store.AlertPrice, Price: 100, Cond: store.CondCross, DrawingID: "d1", Tool: "horizontal"})
+	if _, err := r.st.UpdateAlert(admin, drawn, store.AlertPatch{Price: &to}); err == nil {
+		t.Fatal("çizime bağlı alarmın fiyatı elle değişti")
+	}
+}
+
 // TestExpiredAlertIsDisarmedAndNeverFires.
 func TestExpiredAlertIsDisarmedAndNeverFires(t *testing.T) {
 	r := newRig(t)

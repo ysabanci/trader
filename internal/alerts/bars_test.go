@@ -143,6 +143,39 @@ func TestACloseAlertWaitsForTheClose(t *testing.T) {
 	}
 }
 
+// TestZoneExitByWickAndByClose: an exit alert fires on a minute candle that
+// opened inside and reached past an edge, and its close version on a candle
+// that closed outside after one that closed inside.
+func TestZoneExitByWickAndByClose(t *testing.T) {
+	r, fb, base := barRig(t)
+	const sym = "hl:SP500"
+	pts := []store.AlertPoint{{Price: 100}, {Price: 105}}
+	wick := r.add(store.Alert{Symbol: sym, Kind: store.AlertZone, Cond: store.CondExit, Points: pts})
+	outside := r.add(store.Alert{Symbol: sym, Kind: store.AlertZone, Cond: store.CondExit, Points: pts, Close: "15m"})
+
+	fb.by[market.Min1] = []market.Candle{
+		bar(base, 106, 107, 104, 104.5),                    // opened outside: coming in is no exit
+		bar(base.Add(time.Minute), 104.5, 105.4, 103, 104), // opened inside, a wick above 105
+	}
+	r.clock = base.Add(2*time.Minute + 5*time.Second)
+	r.e.wickDone[sym] = base.Add(-time.Minute)
+	r.e.CheckBars(context.Background())
+	if r.ph.count() != 1 || r.active(wick) || !strings.Contains(r.ph.sent[0], "bölgesinden çıktı") {
+		t.Fatalf("fitille çıkış: %v", r.ph.sent)
+	}
+
+	q := base.Truncate(15 * time.Minute)
+	fb.by[market.Min15] = []market.Candle{
+		bar(q.Add(-15*time.Minute), 101, 104, 100.5, 103), // closed inside
+		bar(q, 103, 104, 98, 99),                          // closed below
+	}
+	r.clock = q.Add(15*time.Minute + 3*time.Second)
+	r.e.CheckBars(context.Background())
+	if r.ph.count() != 2 || r.active(outside) || !strings.Contains(r.ph.sent[1], "bölgesinden çıktı · 15 dk kapanış") {
+		t.Fatalf("kapanışla çıkış: %v", r.ph.sent)
+	}
+}
+
 // TestACloseAlertOnALine compares each close with the line where it stood
 // at that close.
 func TestACloseAlertOnALine(t *testing.T) {

@@ -178,6 +178,19 @@ func (e *Engine) checkWicks(ctx context.Context, now time.Time, sym string, list
 func touchedIn(a *store.Alert, b market.Candle) (bool, string, float64) {
 	if a.Kind == store.AlertZone {
 		lo, hi := minF(a.Points[0].Price, a.Points[1].Price), maxF(a.Points[0].Price, a.Points[1].Price)
+		if a.Cond == store.CondExit {
+			// Opened inside the band and reached past one of its edges.
+			if b.Open < lo || b.Open > hi {
+				return false, "", 0
+			}
+			switch {
+			case b.High > hi:
+				return true, store.CondExit, hi
+			case b.Low < lo:
+				return true, store.CondExit, lo
+			}
+			return false, "", 0
+		}
 		switch {
 		case b.Open < lo && b.High >= lo:
 			return true, store.CondEnter, lo
@@ -203,7 +216,8 @@ func touchedIn(a *store.Alert, b market.Candle) (bool, string, float64) {
 
 // checkCloses fires close alerts of one symbol and timeframe: the last
 // closed candle closed beyond the level the one before it closed short of,
-// or, for a zone, inside it from outside. A candle that closed before the
+// or, for a zone, inside it from outside (outside from inside, for an exit
+// alert). A candle that closed before the
 // alert was set does not count; one that was forming then does.
 func (e *Engine) checkCloses(ctx context.Context, now time.Time, key string, list []*store.Alert) {
 	sym, frame, _ := strings.Cut(key, "|")
@@ -259,7 +273,7 @@ func (e *Engine) checkCloses(ctx context.Context, now time.Time, key string, lis
 			// Each close against the line where it stood then.
 			ok, dir = crossed(a.Cond, p.Close-lineAt(a.Points, pAt.Unix()), b.Close-lineAt(a.Points, bAt.Unix()), 0)
 		case store.AlertZone:
-			ok, dir = entered(p.Close, b.Close, a.Points[0].Price, a.Points[1].Price), store.CondEnter
+			ok, dir = zoneMet(a.Cond, p.Close, b.Close, a.Points[0].Price, a.Points[1].Price), a.Cond
 		}
 		if !ok {
 			continue

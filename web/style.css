@@ -1181,8 +1181,11 @@ input::placeholder, textarea::placeholder { color: var(--text-muted); }
 }
 .alert-pop { width: 340px; }
 .alert-pop .pop-head { gap: 8px; }
-.alert-form input[type="text"], .alert-form .alert-price, .alert-form .alert-close { width: 100%; min-width: 0; }
+.alert-form input[type="text"], .alert-form .alert-price, .alert-form .alert-close, .alert-form .alert-cond { width: 100%; min-width: 0; }
 .alert-subject { color: var(--text); font-family: var(--mono); font-size: 12px; }
+.alert-foot-acts { display: flex; gap: 6px; flex: none; }
+.alert-text.editable { cursor: pointer; }
+.alert-text.editable:hover .alert-main { color: var(--text); }
 .alert-foot {
   display: flex; align-items: center; justify-content: space-between; gap: 8px;
   padding: 8px 10px; border-top: 1px solid var(--border);

@@ -162,7 +162,7 @@ for (const opt of await js(`[...document.querySelectorAll('#chart-type option')]
 for (const t of await js(`[...document.querySelectorAll('.rail-btn')].map((b) => (b.title || b.getAttribute('aria-label') || '').replace(/\\s*\\(.*\\)\\s*$/, '').trim()).filter(Boolean)`)) if (!has(t)) missing.push(`ray: ${t}`);
 for (const l of ["Tek grafik", "2 · yan yana", "2 · alt alta", "3 · bir büyük, iki küçük", "4 · 2 × 2", "İmleç eşitle", "Zaman eşitle"]) if (!has(l)) missing.push(`düzen: ${l}`);
 for (const l of ["Alarm kur…", "Ayarlar…", "Metni düzenle", "Kopyala", "Çoğalt", "Öne getir", "Arkaya gönder", "Kilitle", "Gizle", "Sil"]) if (!has(l)) missing.push(`sağ tık: ${l}`);
-for (const l of ["Yukarı keser", "Aşağı keser", "İkisi de", "Bir kez", "Her seferinde", "Süresiz", "Deneme bildirimi"]) if (!has(l)) missing.push(`alarm: ${l}`);
+for (const l of ["Kesişme", "Yukarı kesişme", "Aşağı kesişme", "Bölgeye giriş", "Bölgeden çıkış", "Bir kez", "Her seferinde", "Süresiz", "Deneme bildirimi"]) if (!has(l)) missing.push(`alarm: ${l}`);
 check("G11 sitedeki her tıklanabilir öğe kılavuzda anlatılıyor", missing.length === 0, missing.join(" | "));
 
 // 5. Leaves cleanly: back to the chart, chart still works.
