@@ -1,32 +1,33 @@
-// The live chart page: watchlist, chart engine, indicators, drawing rail,
-// session shading, replay and snapshots.
+// The live chart page: chart engine, indicators, session shading, replay and
+// snapshots. The watchlist (watchlist.js), the drawing tools' controls
+// (drawui.js) and several charts at once (layout.js) live in their own files
+// and read this one's state; none of them touches it while loading, as each
+// imports the other.
 
 import {
-  $, $$, el, svg, api, post, del, css, toast, guard, onLive, quotes,
-  digitsFor, compact, ticker, onBinance, venueTag, venueName, signClass, hhmm, placeMenu, ICON, ask
+  $, $$, el, svg, api, post, css, toast, guard, onLive, quotes,
+  digitsFor, compact, ticker, onBinance, venueTag, venueName, signClass, placeMenu, ICON, ask
 } from "./core.js";
 
 // The chart page writes prices the way the chart's axis does (80,712.04), so
 // the watchlist, the header and the axis never show one number two ways.
-const price = (v, symbol = state.symbol) => (Number.isFinite(v) ? chartPrice(v, digitsOf(symbol, v)) : "—");
-const pct = (v) => (Number.isFinite(v) ? `${v >= 0 ? "+" : ""}${v.toFixed(2)}%` : "—");
-import { TOOLS, TOOL_GROUPS, PALETTE, DEFAULT_STYLE } from "./tools.js";
+export const price = (v, symbol = state.symbol) => (Number.isFinite(v) ? chartPrice(v, digitsOf(symbol, v)) : "—");
+export const pct = (v) => (Number.isFinite(v) ? `${v >= 0 ? "+" : ""}${v.toFixed(2)}%` : "—");
+import { TOOLS, DEFAULT_STYLE } from "./tools.js";
 import { DrawingLayer } from "./drawings.js";
 import { Extremes } from "./extremes.js";
 import { killzoneAt } from "./sessions.js";
 import { logicalToX } from "./coords.js";
-import { attachAlerts, paintAlerts, openAlertDialog, canAlert, alertsSymbolChanged, alertAt, alertTipAt, alertMenuItems } from "./alerts.js";
-import { attachDemo, paintDemo, demoSymbolChanged, demoMenuItems, demoTipAt } from "./demo.js";
+import { attachAlerts, paintAlerts, openAlertDialog, alertsSymbolChanged, alertTipAt } from "./alerts.js";
+import { attachDemo, paintDemo, demoSymbolChanged, demoTipAt } from "./demo.js";
 import { setPane, sidePane, PHONE } from "./sidebar.js";
-import { setTickerSymbols } from "./ticker.js";
-import { recentMenu, rememberSymbol } from "./recent.js";
+import { rememberSymbol } from "./recent.js";
 import {
   attachTradeMarks, tradesOn, setTradeMarks, loadTradeMarks, reloadTradeMarks, paintTradeMarks, tradeMarksShown,
   paintTradeLines, tradeTipAt,
 } from "./trademarks.js";
 import { IndicatorSet, closePanel as closeIndicatorPanel, openPanel as openIndicatorPanel } from "./indicators.js";
 import { sma } from "./indmath.js";
-import { MiniChart, LINKS } from "./minichart.js";
 import { paintCalendar, calendarAt, calendarFlags, setCalendarFlags } from "./calendar.js";
 import {
   initKeyLevels, keyLevelsExtras, keyLevelsChanged, paintKeyLevels,
@@ -36,23 +37,28 @@ import {
 import { tipAt } from "./tips.js";
 import { initICT, paintICT, paintICTLabels, ictBarClosed, ictReplay } from "./ict.js";
 import { clearLabels } from "./labels.js";
+import { RAIL_ICON, activeTool, bindDrawingMenu, buildRail, copyDrawing, deleteSelectedDrawing, drawClipboard, lastPointer, pointAnchor, renderDrawList, setActiveTool, toggleDrawList } from "./drawui.js";
+import { announceCharts, applyLayout, followMainSymbol, followSoon, mirrorCells, openLayoutMenu } from "./layout.js";
+import { toggleWatchEditing, loadWatchlist, openRecentMenu, renderWatchlist, toggleFav, updateWatchRow } from "./watchlist.js";
+export { loadWatchlist, startOn, openFirst } from "./watchlist.js";
+import { holdMenu, closeMenu, menuOpen } from "./popmenu.js";
 
 const LWC = window.LightweightCharts;
 
-const TF_SECONDS = { "1s": 1, "1m": 60, "5m": 300, "15m": 900, "30m": 1800, "1h": 3600, "4h": 14400, "1d": 86400, "1w": 604800 };
+export const TF_SECONDS = { "1s": 1, "1m": 60, "5m": 300, "15m": 900, "30m": 1800, "1h": 3600, "4h": 14400, "1d": 86400, "1w": 604800 };
 // How much history to pull per timeframe: enough to scroll back through without
 // asking for years of minute bars. "1s" is Binance-only (see refreshIntervals)
 // and the backend's `days` query param is a positive integer, so 1 day is the
 // smallest window — already ~86k bars, plenty to scroll.
-const TF_DAYS = { "1s": 1, "1m": 7, "5m": 30, "15m": 60, "30m": 90, "1h": 240, "4h": 500, "1d": 1500, "1w": 3000 };
+export const TF_DAYS = { "1s": 1, "1m": 7, "5m": 30, "15m": 60, "30m": 90, "1h": 240, "4h": 500, "1d": 1500, "1w": 3000 };
 
 // TF_HOURS overrides the day count where a whole day is too much to be useful.
 // A day of one-second bars is 86 400 of them and a nine-megabyte download, and
 // nobody reads a day at that resolution — they zoom into minutes. Six hours is
 // already more than the eye can use and costs a quarter of the payload.
-const TF_HOURS = { "1s": 6 };
+export const TF_HOURS = { "1s": 6 };
 
-const state = {
+export const state = {
   symbol: null,
   interval: "15m",
   type: "candles",
@@ -162,7 +168,7 @@ function chartRange(v, digits = state.digits) {
   return f.format(v);
 }
 
-function chartOptions() {
+export function chartOptions() {
   return {
     layout: {
       background: { type: "solid", color: css("--chart-bg") },
@@ -277,7 +283,7 @@ function tzSuffix() {
   return t ? t.label.split(" ")[0] : "UTC";
 }
 
-function seriesColors() {
+export function seriesColors() {
   const last = css("--last-price");
   return {
     up: css("--up"),
@@ -300,7 +306,7 @@ export function initChart() {
   $("#chart-fav")?.addEventListener("click", toggleFav);
   $("#chart-recent")?.addEventListener("click", (ev) => {
     const btn = ev.currentTarget;
-    if (openMenu?.classList.contains("recent-menu")) { closeMenu(); return; }
+    if (menuOpen()?.classList.contains("recent-menu")) { closeMenu(); return; }
     openRecentMenu(btn);
   });
   const host = $("#chart-host");
@@ -1001,7 +1007,7 @@ function placeAnchor(anchor, force = false) {
 
 // indexAtOrBefore finds the last bar opening at or before a time, or the
 // first bar when the time is earlier than all of them.
-function indexAtOrBefore(time) {
+export function indexAtOrBefore(time) {
   const c = state.candles;
   let lo = 0, hi = c.length - 1;
   if (!c.length || time <= c[0].time) return 0;
@@ -1153,7 +1159,7 @@ async function ensureHistoryTo(time) {
   return reached();
 }
 
-function toBar(c) {
+export function toBar(c) {
   return {
     time: Math.floor(new Date(c.time).getTime() / 1000),
     open: c.open, high: c.high, low: c.low, close: c.close, volume: c.volume,
@@ -1474,433 +1480,6 @@ function updateFlatWarning() {
 }
 const FLAT_TITLE = "Görünen barların çoğu sağlayıcıdan gövdesiz/fitilsiz (O=H=L=C) geldi — bu periyotta gerçek fiyat hareketi kaybolmuş olabilir";
 
-/* ── watchlist ──────────────────────────────────────────────────────── */
-
-// startOn names the instrument the chart opens on when the page was reached
-// by its address (/grafik/BTCUSDT/15m), in or out of the watchlist.
-let startAt = null;
-export function startOn(symbol, interval) { startAt = { symbol, interval }; }
-
-// openFirst opens the chart's first instrument at start alongside the
-// watchlist, not after it: waiting for the list put a round trip before the
-// candles were even asked for, a fifth of a second on a phone. The address's
-// instrument needs nothing from the list. The last session's is opened on
-// trust, and the list, once in, still has the last word: one no longer on it
-// gives way to the list's first, as it always did. A first start, with
-// neither, waits for the list.
-let trusted = null; // the last session's instrument, opened before the list confirmed it
-export function openFirst() {
-  if (state.symbol) return;
-  if (startAt) {
-    if (startAt.interval) state.interval = startAt.interval;
-    const at = startAt;
-    startAt = null;
-    loadSymbol(at.symbol);
-    return;
-  }
-  const saved = localStorage.getItem("last-symbol");
-  if (!saved) return;
-  const iv = localStorage.getItem("last-interval");
-  if (iv) state.interval = iv;
-  trusted = saved;
-  loadSymbol(saved);
-}
-
-export const loadWatchlist = guard(async () => {
-  state.watch = await api("/api/watchlist");
-  renderWatchlist();
-  if (trusted) {
-    const was = trusted;
-    trusted = null;
-    // Only while the chart is still on it: something opened since is the
-    // user's own choice.
-    if (state.symbol === was && state.watch.length && !state.watch.some((w) => w.symbol === was)) {
-      await loadSymbol(state.watch[0].symbol);
-    }
-    return;
-  }
-  if (!state.symbol && startAt) {
-    if (startAt.interval) state.interval = startAt.interval;
-    const at = startAt;
-    startAt = null;
-    await loadSymbol(at.symbol);
-    return;
-  }
-  if (!state.symbol) {
-    const saved = localStorage.getItem("last-symbol");
-    const iv = localStorage.getItem("last-interval");
-    if (iv) state.interval = iv;
-    const first = state.watch.find((w) => w.symbol === saved) || state.watch[0];
-    if (first) await loadSymbol(first.symbol);
-  }
-});
-
-// The kinds the watchlist groups its symbols under, in the order the groups
-// appear, read off the symbol itself. A flat list is fine at eight symbols and
-// unreadable at fifty. PAXG is gold on Binance (shown as XAUUSD), so it sits
-// with the commodities; a Yahoo symbol none of the patterns claims is a share.
-const KINDS = [
-  { key: "crypto", label: "Kripto", test: (s) => s.startsWith("binance:") && s !== "binance:PAXGUSDT" },
-  { key: "fx", label: "FX", test: (s) => s.includes("=X") },
-  { key: "commodity", label: "Emtia", test: (s) => s.includes("=F") || s === "binance:PAXGUSDT" || s.startsWith("binancef:") },
-  { key: "index", label: "Endeks", test: (s) => s.includes(":^") || s.includes("-Y.") || s.startsWith("hl:") },
-  { key: "stock", label: "Hisse", test: (s) => s.startsWith("yahoo:") },
-];
-const OTHER_KIND = { key: "other", label: "Diğer" };
-const kindOf = (symbol) => KINDS.find((k) => k.test(symbol)) || OTHER_KIND;
-
-// Which groups are folded, kept across visits: folding is how a group the
-// trader is not following gets out of the way.
-const FOLD_KEY = "watch-folded";
-const folded = new Set((() => { try { return JSON.parse(localStorage.getItem(FOLD_KEY) || "[]"); } catch { return []; } })());
-const saveFolded = () => { try { localStorage.setItem(FOLD_KEY, JSON.stringify([...folded])); } catch { /* private window */ } };
-
-// Which group each listed symbol is drawn under, so a tick can repaint that
-// group's average without redrawing the list.
-const watchGroupOf = new Map();
-
-// Which rows have their detail panel open. Kept for the session only: it is a
-// glance, not a setting worth restoring.
-const expanded = new Set();
-let editingWatch = false;
-
-// groupAverage is the mean change of the group's symbols that have a price.
-function groupAverage(symbols) {
-  const xs = symbols.map((s) => quotes.get(s)?.changePct).filter((v) => Number.isFinite(v));
-  return xs.length ? xs.reduce((a, v) => a + v, 0) / xs.length : null;
-}
-
-function paintGroupAverage(node, symbols) {
-  const avg = groupAverage(symbols);
-  node.textContent = avg === null ? "" : pct(avg);
-  node.className = "wg-avg dir " + (avg === null ? "" : signClass(avg));
-  node.title = avg === null ? "" : `Gruptaki ${symbols.length} sembolün ortalama değişimi`;
-}
-
-function renderWatchlist() {
-  const host = $("#watch-list");
-  if (!host) return;
-  // Editing lists every symbol and shows no prices, so the price header would
-  // be naming columns that are not on screen.
-  const cols = $("#watch-cols");
-  if (cols) cols.hidden = editingWatch;
-  host.replaceChildren();
-  watchGroupOf.clear();
-  setTickerSymbols(state.watch, price);
-  paintFav();
-  if (editingWatch) return renderWatchEditor(host);
-
-  // Favourites first, as their own group; the rest under their kind.
-  const groups = [];
-  const favs = state.watch.filter((w) => w.favorite);
-  if (favs.length) groups.push({ key: "fav", label: "Favoriler", rows: favs });
-  for (const k of [...KINDS, OTHER_KIND]) {
-    const rows = state.watch.filter((w) => !w.favorite && kindOf(w.symbol) === k);
-    if (rows.length) groups.push({ key: k.key, label: k.label, rows });
-  }
-
-  for (const g of groups) {
-    const shut = folded.has(g.key);
-    const symbols = g.rows.map((w) => w.symbol);
-    const avg = el("span", { class: "wg-avg" });
-    paintGroupAverage(avg, symbols);
-    host.append(el("button", {
-      class: "watch-group" + (shut ? " folded" : ""),
-      type: "button",
-      "data-group": g.key,
-      "aria-expanded": String(!shut),
-      title: shut ? `${g.label} grubunu aç` : `${g.label} grubunu katla`,
-      onclick: () => {
-        if (folded.has(g.key)) folded.delete(g.key);
-        else folded.add(g.key);
-        saveFolded();
-        renderWatchlist();
-      },
-    }, [
-      el("span", { class: "wg-car", "aria-hidden": "true", text: shut ? "▸" : "▾" }),
-      el("span", { class: "wg-name", text: g.label }),
-      el("span", { class: "wg-n", text: String(g.rows.length) }),
-      avg,
-    ]));
-    for (const s of symbols) watchGroupOf.set(s, { node: avg, symbols });
-    if (shut) continue;
-    for (const w of g.rows) {
-      host.append(watchRow(w));
-      if (expanded.has(w.symbol)) host.append(watchDetail(w));
-    }
-  }
-
-  if (!state.watch.length) {
-    host.append(el("p", { class: "empty", text: "İzleme listesi boş. + ile sembol ekle." }));
-  }
-  const hidden = groups.filter((g) => folded.has(g.key)).reduce((n, g) => n + g.rows.length, 0);
-  $("#watch-foot").textContent = hidden
-    ? `${state.watch.length} enstrüman · ${hidden} katlı grupta`
-    : `${state.watch.length} enstrüman`;
-}
-
-// The star beside the symbol. A favourite is on the price strip and at the
-// top of the watchlist; starring a symbol not on the watchlist adds it there
-// first, and unstarring keeps it listed.
-function paintFav() {
-  const b = $("#chart-fav");
-  if (!b) return;
-  const w = state.watch.find((x) => x.symbol === state.symbol);
-  const on = !!w?.favorite;
-  b.hidden = !state.symbol;
-  b.classList.toggle("on", on); // the outline fills in: see .sym-fav.on
-  b.setAttribute("aria-pressed", String(on));
-  b.title = on ? "Favorilerden çıkar" : w ? "Favorilere ekle" : "İzleme listesine ve favorilere ekle";
-  b.setAttribute("aria-label", b.title);
-}
-
-const toggleFav = guard(async () => {
-  const sym = state.symbol;
-  if (!sym) return;
-  const w = state.watch.find((x) => x.symbol === sym);
-  if (!w) await post("/api/watchlist", { symbol: sym });
-  await post("/api/watchlist/favorite", { symbol: sym, favorite: !w?.favorite });
-  await loadWatchlist();
-  toast(w?.favorite ? `${ticker(sym)} favorilerden çıkarıldı` : `${ticker(sym)} favorilere eklendi`);
-});
-
-/* ── recent symbols ─────────────────────────────────────────────────── */
-
-function openRecentMenu(anchor) {
-  closeMenu();
-  const menu = recentMenu({
-    current: state.symbol, price, pct,
-    open: (sym) => { closeMenu(); loadSymbol(sym, state.interval); },
-  });
-  document.body.append(menu);
-  // Under the button, not beside it as the rail's menus open.
-  const a = anchor.getBoundingClientRect();
-  menu.style.left = `${Math.max(8, Math.min(a.left, innerWidth - menu.offsetWidth - 8))}px`;
-  menu.style.top = `${a.bottom + 4}px`;
-  openMenu = menu;
-  setTimeout(() => document.addEventListener("pointerdown", closeOnOutside, true), 0);
-}
-
-/* ── watchlist editing ──────────────────────────────────────────────── */
-
-// renderWatchEditor lists every symbol flat, in stored order, ignoring the
-// class tabs and the favourites grouping. Dragging has to mean one
-// unambiguous thing, and it cannot while a filter hides rows and favourites
-// float above the order actually being saved.
-function renderWatchEditor(host) {
-  if (!state.watch.length) {
-    host.append(el("p", { class: "empty", text: "İzleme listesi boş. + ile sembol ekle." }));
-    $("#watch-foot").textContent = "0 enstrüman";
-    return;
-  }
-  host.append(el("p", { class: "watch-hint", text: "Sürükleyerek sırala, − ile çıkar. Tüm liste gösteriliyor." }));
-  state.watch.forEach((w, i) => host.append(watchEditRow(w, i)));
-  $("#watch-foot").textContent = `${state.watch.length} enstrüman · düzenleniyor`;
-}
-
-let dragFrom = null;
-
-const clearDropMarks = () => {
-  for (const n of $$(".watch-edit-row")) n.classList.remove("drop-above", "drop-below");
-};
-
-function watchEditRow(w, index) {
-  const row = el("div", {
-    class: "watch-edit-row",
-    draggable: "true",
-    "data-index": String(index),
-    ondragstart: (ev) => {
-      dragFrom = index;
-      ev.dataTransfer.effectAllowed = "move";
-      // Firefox refuses to begin a drag unless the transfer carries something.
-      ev.dataTransfer.setData("text/plain", w.symbol);
-      row.classList.add("dragging");
-    },
-    ondragend: () => {
-      dragFrom = null;
-      row.classList.remove("dragging");
-      clearDropMarks();
-    },
-    ondragover: (ev) => {
-      if (dragFrom === null || dragFrom === index) return;
-      ev.preventDefault(); // without this the drop event never fires
-      ev.dataTransfer.dropEffect = "move";
-      clearDropMarks();
-      row.classList.add(index < dragFrom ? "drop-above" : "drop-below");
-    },
-    ondrop: guard(async (ev) => {
-      ev.preventDefault();
-      clearDropMarks();
-      const from = dragFrom;
-      dragFrom = null;
-      if (from === null || from === index) return;
-      const next = state.watch.slice();
-      const [moved] = next.splice(from, 1);
-      next.splice(index, 0, moved);
-      // Moved on screen first so the drag feels immediate, then saved. If the
-      // save fails the list is pulled back from the server, because a sidebar
-      // showing an order that was never stored is worse than no reorder at all.
-      state.watch = next;
-      renderWatchlist();
-      try {
-        await post("/api/watchlist/order", { symbols: next.map((x) => x.symbol) });
-      } catch (err) {
-        await loadWatchlist();
-        throw err;
-      }
-    }),
-  }, [
-    el("span", { class: "grip", "aria-hidden": "true", text: "⠿" }),
-    el("span", { class: "tick", text: ticker(w.symbol), title: w.symbol }),
-    el("span", { class: "venue", text: venueTag(w.symbol) }),
-    el("button", {
-      class: "rm",
-      title: `${ticker(w.symbol)} sembolünü listeden çıkar`,
-      text: "−",
-      onclick: guard(async () => {
-        await del(`/api/watchlist?symbol=${encodeURIComponent(w.symbol)}`);
-        state.watch = state.watch.filter((x) => x.symbol !== w.symbol);
-        expanded.delete(w.symbol);
-        renderWatchlist();
-      }),
-    }),
-  ]);
-  return row;
-}
-
-function watchRow(w) {
-  const q = quotes.get(w.symbol);
-  const row = el("div", {
-    class: "watch-row" + (w.symbol === state.symbol ? " active" : ""),
-    "data-symbol": w.symbol,
-    onclick: (ev) => {
-      if (ev.target.closest("button")) return;
-      // The list stays open: it sits beside the chart, not over it.
-      loadSymbol(w.symbol);
-    },
-  }, [
-    el("button", {
-      class: "fav" + (w.favorite ? " on" : ""),
-      title: w.favorite ? "Favoriden çıkar" : "Favorile",
-      text: w.favorite ? "★" : "☆",
-      onclick: guard(async (ev) => {
-        ev.stopPropagation();
-        await post("/api/watchlist/favorite", { symbol: w.symbol, favorite: !w.favorite });
-        w.favorite = !w.favorite;
-        renderWatchlist();
-      }),
-    }),
-    // No venue tag: the group heading above says what kind of symbol it is.
-    el("div", { class: "name" }, [
-      el("span", { class: "tick", text: ticker(w.symbol), title: w.symbol }),
-    ]),
-    el("span", { class: "last", text: q ? price(q.price, w.symbol) : "—" }),
-    el("span", { class: "chg dir " + (q ? signClass(q.changePct) : ""), text: q ? pct(q.changePct) : "—" }),
-    el("button", {
-      class: "exp" + (expanded.has(w.symbol) ? " on" : ""),
-      title: expanded.has(w.symbol) ? "Ayrıntıyı kapat" : "Ayrıntıyı aç",
-      "aria-expanded": String(expanded.has(w.symbol)),
-      text: expanded.has(w.symbol) ? "▾" : "▸",
-      onclick: (ev) => {
-        ev.stopPropagation();
-        if (expanded.has(w.symbol)) expanded.delete(w.symbol);
-        else expanded.add(w.symbol);
-        renderWatchlist();
-      },
-    }),
-  ]);
-  row.title = w.symbol;
-  return row;
-}
-
-// watchDetail is the panel the chevron opens. Everything in it comes from the
-// quote already held for the row, so opening one costs no request; the figures
-// were previously buried in a hover tooltip, which is unreadable on a touch
-// screen and impossible to compare between two symbols at once.
-function watchDetail(w) {
-  const box = el("div", { class: "watch-detail", "data-detail": w.symbol });
-  fillWatchDetail(box, w.symbol);
-  return box;
-}
-
-function fillWatchDetail(box, symbol) {
-  const q = quotes.get(symbol);
-  if (!q) {
-    box.replaceChildren(el("div", { class: "wd-empty", text: "Fiyat bekleniyor…" }));
-    return;
-  }
-  const rows = [];
-  const pair = (label, value, cls) => rows.push(
-    el("div", { class: "wd-cell" }, [
-      el("span", { class: "wd-k", text: label }),
-      el("span", { class: "wd-v" + (cls ? " " + cls : ""), text: value }),
-    ]));
-
-  // The day's range as a bar: where the last price sits between the low and
-  // the high says more at a glance than the two numbers on their own.
-  if (q.high > q.low) {
-    const posPct = Math.max(0, Math.min(100, ((q.price - q.low) / (q.high - q.low)) * 100));
-    box.replaceChildren();
-    box.append(
-      el("div", { class: "wd-range" }, [
-        el("span", { class: "wd-lo", text: price(q.low, symbol) }),
-        el("span", { class: "wd-track" }, [
-          el("span", { class: "wd-dot", style: `left:${posPct}%` }),
-        ]),
-        el("span", { class: "wd-hi", text: price(q.high, symbol) }),
-      ]),
-      el("div", { class: "wd-range-label", text: `Gün aralığı — dipten %${posPct.toFixed(0)} yukarıda` }),
-    );
-  } else {
-    box.replaceChildren();
-  }
-
-  if (q.open) pair("Açılış", price(q.open, symbol));
-  if (q.prevClose) pair("Önc. kapanış", price(q.prevClose, symbol));
-  if (q.change) pair("Değişim", price(q.change, symbol), signClass(q.changePct));
-  if (q.bid) pair("Alış", price(q.bid, symbol));
-  if (q.ask) pair("Satış", price(q.ask, symbol));
-  if (q.spread) pair("Makas", price(q.spread, symbol));
-  if (q.volume) pair("Hacim", compact(q.volume));
-  if (q.quoteVolume) pair("Hacim (kotasyon)", compact(q.quoteVolume));
-
-  if (rows.length) box.append(el("div", { class: "wd-grid" }, rows));
-  box.append(el("div", { class: "wd-foot", text: `${symbol} · ${hhmm(q.time)}` }));
-}
-
-// updateWatchRow repaints one row in place and flashes it, so a moving price is
-// noticed without redrawing the whole list on every tick.
-function updateWatchRow(q) {
-  // An open detail panel is showing the same quote, so it moves with the row.
-  const box = $(`.watch-detail[data-detail="${CSS.escape(q.symbol)}"]`);
-  if (box) fillWatchDetail(box, q.symbol);
-  // The group's average moves with it, folded or not.
-  const g = watchGroupOf.get(q.symbol);
-  if (g) paintGroupAverage(g.node, g.symbols);
-
-  const row = $(`.watch-row[data-symbol="${CSS.escape(q.symbol)}"]`);
-  if (!row) return;
-  row.classList.remove("stale"); // an arriving quote is by definition fresh
-  const last = row.querySelector(".last");
-  const prev = parseFloat(last.dataset.v || "0");
-  last.textContent = price(q.price, q.symbol);
-  last.dataset.v = String(q.price);
-  const chg = row.querySelector(".chg");
-  chg.textContent = pct(q.changePct);
-  chg.className = "chg dir " + signClass(q.changePct);
-  if (prev && q.price !== prev && !calmMotion.matches) {
-    row.animate([{ backgroundColor: q.price > prev ? FLASH_UP : FLASH_DOWN }, { backgroundColor: "transparent" }],
-      { duration: 450, easing: "ease-out" });
-  }
-}
-
-// A row's flash is started from script. Restarting a CSS animation meant
-// taking its class off, reading offsetWidth and putting it back: a forced
-// layout of the whole page for every quote, some twenty a second with a full
-// watchlist, which a phone drawing the chart beside it felt.
-const FLASH_UP = "#0899813d", FLASH_DOWN = "#f236453d";
-const calmMotion = matchMedia("(prefers-reduced-motion: reduce)");
-
 /* ── timeframes ─────────────────────────────────────────────────────── */
 
 // A symbol's timeframe list does not change, so it is asked for once and then
@@ -1910,7 +1489,7 @@ const intervalCache = new Map();
 
 // intervalsFor answers a symbol's timeframes for a companion chart, from the
 // same cache, without touching the main chart's buttons.
-async function intervalsFor(symbol) {
+export async function intervalsFor(symbol) {
   let ivs = intervalCache.get(symbol);
   if (!ivs) {
     try {
@@ -1969,8 +1548,7 @@ function openTimeframeMenu(anchor) {
   ]);
   document.body.append(menu);
   placeMenu(menu, anchor, 2);
-  openMenu = menu;
-  setTimeout(() => document.addEventListener("pointerdown", closeOnOutside, true), 0);
+  holdMenu(menu);
 }
 
 /* ── layers ─────────────────────────────────────────────────────────── */
@@ -2031,8 +1609,7 @@ function openLayersMenu(anchor) {
   ]);
   document.body.append(menu);
   placeMenu(menu, anchor, 2);
-  openMenu = menu;
-  setTimeout(() => document.addEventListener("pointerdown", closeOnOutside, true), 0);
+  holdMenu(menu);
 }
 
 // cleanStart turns the layers off once, for the simpler chart: a returning
@@ -2065,8 +1642,7 @@ function openMoreMenu(anchor) {
   ]);
   document.body.append(menu);
   placeMenu(menu, anchor, 2);
-  openMenu = menu;
-  setTimeout(() => document.addEventListener("pointerdown", closeOnOutside, true), 0);
+  holdMenu(menu);
 }
 
 /* ── hover names on the canvas ──────────────────────────────────────── */
@@ -2569,523 +2145,6 @@ function readLegendBox() {
 const legendBottom = () => legendBox.bottom;
 const legendRight = () => legendBox.right;
 
-/* ── drawing rail ───────────────────────────────────────────────────── */
-
-let activeTool = null;
-let openMenu = null;
-
-function buildRail() {
-  const rail = $("#draw-rail");
-  rail.replaceChildren();
-
-  rail.append(railButton({
-    key: null, name: "İmleç (Esc)", icon: "M5 3l14 8-6 1.5L10 19z",
-    onclick: () => setActiveTool(null),
-  }));
-  rail.append(el("div", { class: "rail-sep" }));
-
-  for (const group of TOOL_GROUPS) {
-    const first = group.items[0];
-    const btn = railButton({
-      name: group.name, icon: first.icon, menu: group,
-    });
-    btn.classList.add("has-menu");
-    btn.dataset.group = group.name;
-    rail.append(btn);
-  }
-
-  rail.append(el("div", { class: "rail-sep" }));
-  rail.append(railButton({
-    name: "Seçili çizimin ayarı", icon: "M12 15a3 3 0 100-6 3 3 0 000 6zM4 12h2m12 0h2M12 4v2m0 12v2",
-    onclick: (ev) => openStylePanel(ev.currentTarget),
-  }));
-  rail.append(railButton({
-    name: "Geri al (⌘Z)", icon: "M9 14L4 9l5-5M4 9h9a7 7 0 010 14H8",
-    onclick: () => state.layer.undo(),
-  }));
-  rail.append(railButton({
-    name: "İleri al (⇧⌘Z)", icon: "M15 14l5-5-5-5M20 9h-9a7 7 0 000 14h5",
-    onclick: () => state.layer.redo(),
-  }));
-  const list = railButton({
-    name: "Çizim listesi", icon: "M9 6h11M9 12h11M9 18h11M4.5 6h.01M4.5 12h.01M4.5 18h.01",
-    onclick: () => toggleDrawList(),
-  });
-  list.id = "rail-draw-list";
-  rail.append(list);
-  rail.append(railButton({
-    name: "Seçiliyi sil (⌫)", icon: "M4 7h16M9 7V4h6v3M6 7l1 14h10l1-14",
-    onclick: () => deleteSelectedDrawing(),
-  }));
-
-  // The drawing modes sit at the foot of the rail, as on TradingView: they
-  // change how every tool above behaves, so they belong with the tools.
-  rail.append(el("div", { class: "rail-sep" }));
-  for (const [id, name, icon] of [
-    ["btn-magnet", "Mıknatıs (çizimi OHLC'ye yapıştırır)", RAIL_ICON.magnet],
-    ["btn-lock-draw", "Çizimleri kilitle (kazara taşımayı engeller)", RAIL_ICON.unlock],
-    ["btn-hide-draw", "Çizimleri gizle (tekrar basınca geri gelir)", RAIL_ICON.eye],
-  ]) {
-    const b = railButton({ name, icon });
-    b.id = id;
-    rail.append(b);
-  }
-}
-
-// RAIL_ICON is line art at the rail's 24-unit scale.
-const RAIL_ICON = {
-  magnet: "M6 4v8a6 6 0 0012 0V4h-4v8a2 2 0 01-4 0V4zM6 8h4M14 8h4",
-  lock: "M6 11h12v9H6zM8.5 11V8a3.5 3.5 0 017 0v3",
-  unlock: "M6 11h12v9H6zM8.5 11V8a3.5 3.5 0 016.8-1.2",
-  eye: "M2.5 12s3.5-6.5 9.5-6.5 9.5 6.5 9.5 6.5-3.5 6.5-9.5 6.5S2.5 12 2.5 12zM12 14.8a2.8 2.8 0 100-5.6 2.8 2.8 0 000 5.6z",
-  eyeOff: "M3 3l18 18M10.6 10.6a2 2 0 002.8 2.8M9.9 5.6A9 9 0 0112 5.5c6 0 9.5 6.5 9.5 6.5a16 16 0 01-3 3.8M6.7 6.7C4.2 8.3 2.5 12 2.5 12s3.5 6.5 9.5 6.5a8.8 8.8 0 004.6-1.3",
-};
-
-// deleteSelectedDrawing says what went and how to get it back: a stray key on
-// the delete key is the common way an object disappears, and the undo that
-// brings it back is only useful if one knows it is there.
-async function deleteSelectedDrawing() {
-  const item = await state.layer.deleteSelected();
-  if (item) toast(`${TOOLS[item.tool]?.name || "Çizim"} silindi · geri al ⌘Z`);
-}
-
-/* ── drawing context menu ───────────────────────────────────────────── */
-
-// The clipboard for drawings lives in the page: a copy taken on one symbol is
-// pasted on another without the system clipboard ever holding chart data.
-let drawClipboard = null;
-
-function copyDrawing() {
-  const clip = state.layer.copySelected();
-  if (!clip) return false;
-  drawClipboard = clip;
-  toast(`${TOOLS[clip.tool]?.name || "Çizim"} kopyalandı · yapıştır ⌘V`);
-  return true;
-}
-
-// pointAnchor lets placeMenu put a menu at the pointer: it only ever asks its
-// anchor for a rectangle.
-function pointAnchor(x, y) {
-  return { getBoundingClientRect: () => ({ left: x, right: x, top: y, bottom: y, width: 0, height: 0 }) };
-}
-
-function bindDrawingMenu(stage) {
-  stage.addEventListener("pointermove", (ev) => { lastPointer = { x: ev.clientX, y: ev.clientY }; }, true);
-  stage.addEventListener("pointerleave", () => { lastPointer = null; });
-  stage.addEventListener("contextmenu", (ev) => {
-    // The platform's own long press (Android's): it opens the menu, not ours.
-    if (press.timer) { clearTimeout(press.timer); press.timer = 0; }
-    // Ours opened it already; the browser's menu must not follow.
-    if (press.opened && Date.now() - press.opened < 1000) {
-      ev.preventDefault();
-      ev.stopPropagation();
-      return;
-    }
-    if (menuAt(stage, ev.clientX, ev.clientY)) {
-      ev.preventDefault();
-      ev.stopPropagation();
-    }
-  }, true);
-  bindLongPress(stage);
-}
-
-// menuAt opens the chart's menu for a point on the page — a drawing's, or
-// the price's on the empty plot — and reports whether there was one. Where
-// there is none the browser keeps its own.
-function menuAt(stage, cx, cy) {
-  if (state.layer.tool) return false;
-  const r = stage.getBoundingClientRect();
-  const x = cx - r.left, y = cy - r.top;
-  if (y > state.layer.h) return false; // an oscillator pane
-  // An alert's label or line, over whatever lies under it.
-  const alert = alertAt(x, y);
-  if (alert) {
-    openAlertMenu(alert, cx, cy);
-    return true;
-  }
-  const item = state.layer.hitItem(x, y);
-  if (!item) {
-    // On the plot, off any object, the one thing worth offering is an alert
-    // at that price. Over the axes the browser keeps its own menu.
-    const axis = state.chart.priceScale("right").width();
-    const timeAxis = state.chart.timeScale().height();
-    if (x > r.width - axis || y > r.height - timeAxis) return false;
-    const at = state.main.coordinateToPrice(y);
-    if (at === null || !(at > 0)) return false;
-    openPriceMenu(at, cx, cy);
-    return true;
-  }
-  state.layer.selected = item.id;
-  state.layer.redraw();
-  renderDrawList();
-  openDrawingMenu(item, cx, cy);
-  return true;
-}
-
-// A still finger held on the chart opens the same menu as a right click.
-// iPhone's Safari never sends contextmenu for a long press, so there a price
-// could not be picked for an alert at all; Android sends one, which then
-// wins (above). A finger that moves is panning, two are zooming.
-const LONG_PRESS = 500; // ms, as long as the platforms' own
-const PRESS_SLOP = 10;  // px a finger may wander and still be still
-const press = { timer: 0, x: 0, y: 0, opened: 0 };
-function bindLongPress(stage) {
-  const cancel = () => { clearTimeout(press.timer); press.timer = 0; };
-  stage.addEventListener("touchstart", (ev) => {
-    cancel();
-    press.opened = 0;
-    if (ev.touches.length !== 1) return;
-    press.x = ev.touches[0].clientX;
-    press.y = ev.touches[0].clientY;
-    press.timer = setTimeout(() => {
-      press.timer = 0;
-      if (menuAt(stage, press.x, press.y)) press.opened = Date.now();
-    }, LONG_PRESS);
-  }, { capture: true, passive: true });
-  stage.addEventListener("touchmove", (ev) => {
-    const t = ev.touches[0];
-    if (ev.touches.length !== 1 || Math.hypot(t.clientX - press.x, t.clientY - press.y) > PRESS_SLOP) cancel();
-  }, { capture: true, passive: true });
-  // Lifting the finger that opened the menu is not a tap on what lies under
-  // it now: the menu's first row.
-  stage.addEventListener("touchend", (ev) => {
-    cancel();
-    if (press.opened && ev.cancelable) ev.preventDefault();
-  }, { capture: true, passive: false });
-  stage.addEventListener("touchcancel", cancel, { capture: true, passive: true });
-}
-
-function openDrawingMenu(item, x, y) {
-  closeMenu();
-  const L = state.layer;
-  const def = TOOLS[item.tool] || {};
-  const row = (text, kbd, action, cls = "") => el("button", {
-    type: "button", class: cls,
-    onclick: guard(async () => { closeMenu(); await action(); }),
-  }, [el("span", { text }), kbd ? el("span", { class: "kbd", text: kbd }) : null]);
-  const anchor = pointAnchor(x, y);
-  // A saved chart's objects are a record: they can be copied onto the live
-  // chart, and nothing else.
-  const menu = L.snapshot ? el("div", { class: "rail-menu draw-ctx" }, [
-    el("div", { class: "grp", text: def.name || item.tool }),
-    row("Kopyala", "⌘C", () => copyDrawing()),
-    el("div", { class: "menu-sep" }),
-    row("Canlı çizimlere dön", "", () => leaveSnapshot()),
-  ]) : el("div", { class: "rail-menu draw-ctx" }, [
-    el("div", { class: "grp", text: def.name || item.tool }),
-    canAlert(item.tool)
-      ? row("Alarm kur…", "", () => openAlertDialog({ symbol: state.symbol, drawing: item, space: L.space, anchor }))
-      : null,
-    row("Ayarlar…", "", () => openStylePanel(anchor)),
-    def.prompt ? row("Metni düzenle", "çift tık", () => L.editText(item.id)) : null,
-    row("Kopyala", "⌘C", () => copyDrawing()),
-    row("Çoğalt", "⌘D", () => L.cloneSelected()),
-    el("div", { class: "menu-sep" }),
-    row("Öne getir", "", () => L.bringToFront(item.id)),
-    row("Arkaya gönder", "", () => L.sendToBack(item.id)),
-    row(item.locked ? "Kilidi aç" : "Kilitle", "", () => L.update(item.id, { locked: !item.locked })),
-    row("Gizle", "", () => L.update(item.id, { hidden: true })),
-    el("div", { class: "menu-sep" }),
-    row("Sil", "⌫", () => deleteSelectedDrawing(), "danger"),
-  ]);
-  document.body.append(menu);
-  placeMenu(menu, anchor, 2);
-  openMenu = menu;
-  setTimeout(() => document.addEventListener("pointerdown", closeOnOutside, true), 0);
-}
-
-// openAlertMenu is an alert's own menu, as TradingView's right click on an
-// alert line: edit, stop, remove.
-function openAlertMenu(a, x, y) {
-  closeMenu();
-  const anchor = pointAnchor(x, y);
-  const menu = el("div", { class: "rail-menu draw-ctx" }, [
-    el("div", { class: "grp", text: "Alarm" }),
-    ...alertMenuItems(a, anchor).map((o) => el("button", {
-      type: "button", class: o.danger ? "danger" : "",
-      onclick: () => { closeMenu(); o.run(); },
-    }, [el("span", { text: o.label })])),
-  ]);
-  document.body.append(menu);
-  placeMenu(menu, anchor, 2);
-  openMenu = menu;
-  setTimeout(() => document.addEventListener("pointerdown", closeOnOutside, true), 0);
-}
-
-function openPriceMenu(at, x, y) {
-  closeMenu();
-  const anchor = pointAnchor(x, y);
-  // With the demo account open, the orders a price on the chart can take.
-  const orders = demoMenuItems(Number(at.toFixed(state.digits)), anchor).map((o) => el("button", {
-    type: "button", onclick: () => { closeMenu(); o.run(); },
-  }, [el("span", { text: o.label })]));
-  const menu = el("div", { class: "rail-menu draw-ctx" }, [
-    el("button", {
-      type: "button",
-      onclick: () => { closeMenu(); openAlertDialog({ symbol: state.symbol, at, anchor }); },
-    }, [el("span", { text: `Alarm kur · ${price(at)}` }), el("span", { class: "kbd", text: "⌥A" })]),
-    ...(orders.length ? [el("div", { class: "menu-sep" }), ...orders] : []),
-  ]);
-  document.body.append(menu);
-  placeMenu(menu, anchor, 2);
-  openMenu = menu;
-  setTimeout(() => document.addEventListener("pointerdown", closeOnOutside, true), 0);
-}
-
-// lastPointer is where the pointer was over the chart, for ⌥A.
-let lastPointer = null;
-
-/* ── drawing list ───────────────────────────────────────────────────── */
-
-// The list is the way back to an object that cannot be clicked: hidden, on
-// another timeframe, or scrolled out of view. It floats over the chart's right
-// edge rather than taking a column from it, and stays shut until asked for —
-// the chart is what the screen is for.
-function drawListOpen() {
-  return !!$("#draw-list") && !$("#draw-list").hidden;
-}
-
-function toggleDrawList(open = !drawListOpen()) {
-  let panel = $("#draw-list");
-  if (!panel) {
-    panel = el("div", { id: "draw-list", class: "draw-list", hidden: "" });
-    $("#chart-stage").append(panel);
-  }
-  panel.hidden = !open;
-  $("#rail-draw-list")?.classList.toggle("on", open);
-  try { localStorage.setItem("draw-list", open ? "1" : "0"); } catch { /* storage unavailable */ }
-  renderDrawList();
-}
-
-function itemLabel(item) {
-  const def = TOOLS[item.tool];
-  const text = item.style?.text;
-  if (text) return `${def?.name || item.tool} · ${text}`;
-  const p = item.points[0];
-  return p ? `${def?.name || item.tool} · ${price(p.price)}` : (def?.name || item.tool);
-}
-
-function renderDrawList() {
-  const panel = $("#draw-list");
-  if (!panel || panel.hidden || !state.layer) return;
-  const L = state.layer;
-  const items = [...L.items].reverse(); // topmost first, as painted
-  const iconBtn = (title, path, on, action) => el("button", {
-    type: "button", class: "dl-btn" + (on ? " on" : ""), title,
-    onclick: guard(async (ev) => { ev.stopPropagation(); await action(); }),
-  }, svg(path));
-
-  panel.replaceChildren(
-    el("div", { class: "dl-head" }, [
-      el("span", { text: items.length ? `Çizimler · ${items.length}` : "Çizim yok" }),
-      el("button", { type: "button", class: "dl-btn", title: "Kapat", onclick: () => toggleDrawList(false) }, svg("M6 6l12 12M18 6L6 18")),
-    ]),
-    el("div", { class: "dl-body" }, items.map((item) => {
-      const elsewhere = item.visible && !item.visible.includes(L.interval);
-      return el("div", {
-        class: "dl-row" + (item.id === L.selected ? " sel" : "") + (item.hidden || elsewhere ? " dim" : ""),
-        title: elsewhere ? `Yalnız ${item.visible.join(", ")} periyotlarında` : "",
-        onclick: () => focusDrawing(item),
-      }, [
-        el("span", { class: "dl-sw", style: `background:${item.style?.color || "#4c8dff"}` }),
-        el("span", { class: "dl-name", text: itemLabel(item) }),
-        elsewhere ? el("span", { class: "dl-tf", text: item.visible.join(" ") }) : null,
-        iconBtn(item.hidden ? "Göster" : "Gizle",
-          item.hidden ? "M3 3l18 18M10.6 10.6a2 2 0 002.8 2.8M9.9 5.1A9.8 9.8 0 0112 5c5 0 9 4.5 10 7a13 13 0 01-3 4.2M6.6 6.6C4.5 8 3 10 2 12c1 2.5 5 7 10 7a9.7 9.7 0 004.4-1"
-            : "M2 12c1-2.5 5-7 10-7s9 4.5 10 7c-1 2.5-5 7-10 7S3 14.5 2 12zM12 15a3 3 0 100-6 3 3 0 000 6z",
-          item.hidden, () => L.update(item.id, { hidden: !item.hidden })),
-        iconBtn(item.locked ? "Kilidi aç" : "Kilitle",
-          "M7 11V8a5 5 0 0110 0v3M5 11h14v10H5z",
-          item.locked, () => L.update(item.id, { locked: !item.locked })),
-        iconBtn("Sil", "M6 6l12 12M18 6L6 18", false, async () => {
-          L.selected = item.id;
-          await deleteSelectedDrawing();
-        }),
-      ]);
-    })),
-  );
-}
-
-// focusDrawing selects an object and brings it into view. One that is not on
-// this timeframe is only selected — moving the chart to where it would be
-// would show nothing there.
-function focusDrawing(item) {
-  const L = state.layer;
-  L.selected = item.id;
-  if (L.shown(item) && item.points.length) {
-    const ts = state.chart.timeScale();
-    const range = ts.getVisibleLogicalRange();
-    const times = item.points.map((p) => p.time);
-    const mid = L.logicalFromTime((Math.min(...times) + Math.max(...times)) / 2);
-    if (range && isFinite(mid)) {
-      const half = (range.to - range.from) / 2;
-      ts.setVisibleLogicalRange({ from: mid - half, to: mid + half });
-    }
-  }
-  L.redraw();
-  renderDrawList();
-}
-
-function railButton({ name, icon, onclick, menu }) {
-  const btn = el("button", { class: "rail-btn", title: name, type: "button" }, svg(icon));
-  btn.addEventListener("click", (ev) => {
-    if (menu) openRailMenu(btn, menu);
-    else onclick?.(ev);
-  });
-  return btn;
-}
-
-function openRailMenu(anchor, group) {
-  closeMenu();
-  const menu = el("div", { class: "rail-menu" }, [
-    el("div", { class: "grp", text: group.name }),
-    ...group.items.map((item) =>
-      el("button", {
-        class: activeTool === item.key ? "on" : "",
-        type: "button",
-        onclick: () => { setActiveTool(item.key); closeMenu(); },
-      }, [
-        svg(item.icon),
-        el("span", { text: item.name }),
-        item.shortcut ? el("span", { class: "kbd", text: item.shortcut }) : null,
-      ])),
-  ]);
-  document.body.append(menu);
-  placeMenu(menu, anchor);
-  openMenu = menu;
-  setTimeout(() => document.addEventListener("pointerdown", closeOnOutside, true), 0);
-}
-
-function closeOnOutside(ev) {
-  if (openMenu && !openMenu.contains(ev.target)) closeMenu();
-}
-
-function closeMenu() {
-  openMenu?.remove();
-  openMenu = null;
-  document.removeEventListener("pointerdown", closeOnOutside, true);
-}
-
-function setActiveTool(key) {
-  if (key && state.layer.readOnly()) key = null;
-  activeTool = key;
-  state.layer.setTool(key);
-  $$(".rail-btn").forEach((b) => b.classList.remove("on"));
-  const hint = $("#draw-hint");
-  if (!key) { hint.hidden = true; return; }
-  const def = TOOLS[key];
-  const btn = $$(".rail-btn").find((b) => b.dataset.group === def.group);
-  btn?.classList.add("on");
-  if (btn) btn.replaceChildren(svg(def.icon));
-  const n = def.points;
-  hint.hidden = false;
-  hint.textContent = def.freehand
-    ? `${def.name}: basılı tutup çiz`
-    : n === -1
-      ? `${def.name}: noktaları tıkla, bitirmek için çift tıkla`
-      : `${def.name}: ${n} nokta seç`;
-}
-
-/* ── style panel ────────────────────────────────────────────────────── */
-
-function openStylePanel(anchor) {
-  const item = state.layer.selectedItem();
-  const pop = $("#style-pop");
-  const body = $("#style-body");
-  if (!item) { toast("Önce bir çizim seç"); return; }
-
-  const apply = guard(async (patch) => {
-    await state.layer.restyleSelected(patch);
-    openStylePanel(anchor);
-  });
-
-  // Timeframes the object shows on. All of them is stored as "no list", so an
-  // object nobody restricted keeps showing on a timeframe added later.
-  const tfs = state.intervals.filter((iv) => TF_SECONDS[iv]);
-  const showsOn = (iv) => !item.visible || item.visible.includes(iv);
-  const setVisible = guard(async (list) => {
-    const visible = !list.length || list.length === tfs.length ? null : list;
-    await state.layer.update(item.id, { visible });
-    if (visible && !visible.includes(state.interval)) {
-      // It just left this timeframe: say where it went rather than let it
-      // vanish without a word.
-      toast(`Bu çizim artık yalnız ${visible.join(", ")} periyotlarında görünüyor`);
-      pop.hidden = true;
-      return;
-    }
-    openStylePanel(anchor);
-  });
-  const textTool = !!TOOLS[item.tool]?.prompt;
-
-  body.replaceChildren(
-    el("div", { class: "style-grid" }, [
-      el("span", { text: "Renk" }),
-      el("div", { class: "swatches" }, PALETTE.map((c) =>
-        el("button", {
-          type: "button",
-          class: item.style.color === c ? "on" : "",
-          style: `background:${c}`,
-          title: c,
-          onclick: () => apply({ color: c }),
-        }))),
-      el("span", { text: "Kalınlık" }),
-      el("input", {
-        // Whole pixels, TradingView's 1–4: a half pixel only blurs the line.
-        type: "range", min: "1", max: "4", step: "1", value: String(Math.max(1, Math.round(item.style.width || 2))),
-        oninput: (ev) => state.layer.restyleSelected({ width: Number(ev.target.value) }),
-      }),
-      el("span", { text: "Çizgi" }),
-      el("div", { class: "swatches" }, [["düz", []], ["kesik", [6, 4]], ["nokta", [2, 3]]].map(([nm, d]) =>
-        el("button", {
-          type: "button", style: "width:auto;padding:0 6px",
-          class: JSON.stringify(item.style.dash || []) === JSON.stringify(d) ? "on" : "",
-          text: nm,
-          onclick: () => apply({ dash: d }),
-        }))),
-      el("span", { text: "Dolgu" }),
-      el("input", {
-        type: "range", min: "0", max: "0.5", step: "0.02", value: String(item.style.fill ?? 0.12),
-        oninput: (ev) => state.layer.restyleSelected({ fill: Number(ev.target.value) }),
-      }),
-      textTool ? el("span", { text: "Yazı" }) : null,
-      textTool ? el("input", {
-        type: "range", min: "9", max: "22", step: "1", value: String(item.style.fontSize || 11),
-        oninput: (ev) => state.layer.restyleSelected({ fontSize: Number(ev.target.value) }),
-      }) : null,
-      el("span", { text: "Periyot" }),
-      el("div", { class: "tf-chips" }, [
-        el("button", {
-          type: "button", class: "tf-chip" + (!item.visible ? " on" : ""), text: "Tümü",
-          title: "Her periyotta göster",
-          onclick: () => setVisible([]),
-        }),
-        ...tfs.map((iv) => el("button", {
-          type: "button",
-          class: "tf-chip" + (item.visible && showsOn(iv) ? " on" : "") + (iv === state.interval ? " cur" : ""),
-          text: iv,
-          title: iv === state.interval ? "Şu an bakılan periyot" : "",
-          onclick: () => {
-            const base = item.visible ? [...item.visible] : [];
-            const next = base.includes(iv) ? base.filter((x) => x !== iv) : [...base, iv];
-            setVisible(tfs.filter((x) => next.includes(x)));
-          },
-        })),
-      ]),
-    ]),
-    el("div", { class: "dlg-actions" }, [
-      el("button", {
-        class: "ghost small", type: "button", text: item.locked ? "Kilidi aç" : "Kilitle",
-        onclick: guard(async () => { await state.layer.update(item.id, { locked: !item.locked }); openStylePanel(anchor); }),
-      }),
-      el("button", { class: "ghost small", type: "button", text: "Çoğalt", onclick: () => state.layer.cloneSelected() }),
-      el("button", { class: "ghost small", type: "button", text: "Sil", onclick: () => { deleteSelectedDrawing(); pop.hidden = true; } }),
-    ]),
-  );
-  placeMenu(pop, anchor);
-}
-
-$("#style-close")?.addEventListener("click", () => { $("#style-pop").hidden = true; });
-
 /* ── toolbar wiring ─────────────────────────────────────────────────── */
 
 /* ── the watchlist column ───────────────────────────────────────────── */
@@ -3292,10 +2351,9 @@ function bindSymbolSearch() {
 
   const editBtn = $("#watch-edit-btn");
   editBtn?.addEventListener("click", () => {
-    editingWatch = !editingWatch;
-    editBtn.classList.toggle("on", editingWatch);
-    editBtn.textContent = editingWatch ? "Bitti" : "Düzenle";
-    renderWatchlist();
+    const editing = toggleWatchEditing();
+    editBtn.classList.toggle("on", editing);
+    editBtn.textContent = editing ? "Bitti" : "Düzenle";
   });
 
   input.addEventListener("input", () => {
@@ -3566,246 +2624,6 @@ function bindKeys() {
   });
 }
 
-/* ── multi-chart layout ─────────────────────────────────────────────── */
-
-// The main chart is always the first cell: it carries the toolbar, the drawing
-// rail and everything else. Companions (minichart.js) sit beside it, by
-// default the same instrument on higher timeframes — the usual ICT read of
-// one pair top-down.
-const LAYOUTS = {
-  "1": { cells: 0, name: "Tek grafik" },
-  "2v": { cells: 1, name: "2 · yan yana" },
-  "2h": { cells: 1, name: "2 · alt alta" },
-  "3": { cells: 2, name: "3 · bir büyük, iki küçük" },
-  "4": { cells: 3, name: "4 · 2 × 2" },
-};
-
-// The timeframes a companion opens on, for the main chart's timeframe.
-const HIGHER = {
-  "1s": ["1m", "5m", "15m"], "1m": ["15m", "1h", "4h"], "5m": ["1h", "4h", "1d"],
-  "15m": ["1h", "4h", "1d"], "30m": ["4h", "1d", "1w"], "1h": ["4h", "1d", "1w"],
-  "4h": ["1d", "1w", "1h"], "1d": ["1w", "4h", "1h"], "1w": ["1d", "4h", "1h"],
-};
-
-const cellEnv = {
-  chartOptions: () => chartOptions(),
-  colors: () => seriesColors(),
-  tfSeconds: TF_SECONDS,
-  tfDays: TF_DAYS,
-  tfHours: TF_HOURS,
-  toBar,
-  intervals: (symbol) => intervalsFor(symbol),
-  mainLayer: () => state.layer,
-  scaleMode: () => state.scaleMode || "normal",
-};
-
-const cellHooks = {
-  activate: (cell) => guard(swapWithMain)(cell),
-  announce: () => { announceCharts(); followCell(); },
-  crosshair: (cell, time, price) => syncCrosshairFrom(cell, time, price),
-  // A chart that takes a colour takes its group's instrument: the main
-  // chart's for blue, another orange's for orange.
-  relink: (cell) => {
-    const to = cell.linked ? state.symbol : groupSymbol(cell);
-    if (to && cell.symbol !== to) guard(() => cell.load(to, cell.interval))();
-    announceCharts();
-  },
-  pickLink: (cell, anchor) => openLinkMenu(cell, anchor),
-  // A symbol typed into a coloured chart moves the rest of its colour.
-  picked: (cell) => {
-    if (!cell.link || cell.linked) return;
-    for (const c of state.cells) {
-      if (c !== cell && c.link === cell.link && c.symbol !== cell.symbol) guard(() => c.load(cell.symbol, c.interval))();
-    }
-    announceCharts();
-  },
-};
-
-// groupSymbol is the instrument the other charts of a cell's colour show.
-function groupSymbol(cell) {
-  if (!cell.link) return "";
-  return state.cells.find((c) => c !== cell && c.link === cell.link && c.symbol)?.symbol || "";
-}
-
-function openLinkMenu(cell, anchor) {
-  closeMenu();
-  const menu = el("div", { class: "rail-menu draw-ctx link-menu", role: "menu" }, [
-    el("div", { class: "grp", text: "Bağlantı rengi" }),
-    ...LINKS.map((l) => el("button", {
-      type: "button", role: "menuitemradio", "aria-checked": String(cell.link === l.id), "data-link": l.id || "none",
-      class: cell.link === l.id ? "on" : "",
-      onclick: () => { closeMenu(); cell.setLink(l.id); },
-    }, [el("i", { class: `link-dot link-${l.id || "none"}` }), el("span", { text: l.name })])),
-    el("div", { class: "lay-note muted", text: "Aynı renkteki grafikler aynı sembolü gösterir: birinde sembolü değiştirince ötekiler de değişir." }),
-  ]);
-  document.body.append(menu);
-  placeMenu(menu, anchor, 4);
-  openMenu = menu;
-  setTimeout(() => document.addEventListener("pointerdown", closeOnOutside, true), 0);
-}
-
-function readCells() {
-  try { const v = JSON.parse(localStorage.getItem("layout-cells") || "[]"); return Array.isArray(v) ? v : []; } catch { return []; }
-}
-
-// saveCells remembers each companion's timeframe and colour, and its
-// instrument when it is not following the main chart. Slots beyond the current layout keep what
-// they had, so going from four charts to two and back loses nothing.
-function saveCells() {
-  const saved = readCells();
-  state.cells.forEach((c, i) => { if (c.interval) saved[i] = { interval: c.interval, symbol: c.linked ? null : c.symbol, link: c.link }; });
-  try { localStorage.setItem("layout-cells", JSON.stringify(saved.slice(0, 3))); } catch { /* a preference */ }
-}
-
-function applyLayout(name) {
-  if (!LAYOUTS[name]) name = "1";
-  // A phone gets one chart: four on a 390-pixel screen are four unreadable ones.
-  // Held sideways it is still a phone (the shell says so), not a desktop.
-  const narrow = window.matchMedia?.(PHONE).matches ?? false;
-  const want = narrow ? 0 : LAYOUTS[name].cells;
-  state.layout = name;
-  try { localStorage.setItem("layout", name); } catch { /* a preference */ }
-  $("#chart-grid").className = `chart-grid layout-${want ? name : "1"}`;
-  const saved = readCells();
-  while (state.cells.length > want) state.cells.pop().destroy();
-  while (state.cells.length < want) {
-    const slot = state.cells.length + 1;
-    const conf = saved[slot - 1] || {};
-    // Saved before colours: a chart with its own symbol was unlinked.
-    const link = typeof conf.link === "string" ? conf.link : conf.symbol ? "" : "main";
-    const cell = new MiniChart({ slot, host: $("#chart-grid"), env: cellEnv, link, on: cellHooks });
-    state.cells.push(cell);
-    const symbol = conf.symbol || state.symbol;
-    if (symbol) guard(() => cell.load(symbol, conf.interval || defaultCellInterval(slot)))();
-  }
-  $("#btn-layout")?.classList.toggle("on", want > 0);
-  announceCharts();
-}
-
-function defaultCellInterval(slot) {
-  const ladder = HIGHER[state.interval] || HIGHER["15m"];
-  const ok = state.intervals?.length ? ladder.filter((iv) => state.intervals.includes(iv)) : ladder;
-  return ok[slot - 1] || ok[ok.length - 1] || "1h";
-}
-
-// followMainSymbol brings the linked companions to the main chart's
-// instrument after it changed.
-function followMainSymbol() {
-  state.cells.forEach((c, i) => {
-    if (!c.linked) { c.mirrorFrom(state.layer); return; }
-    if (c.symbol !== state.symbol || !c.candles.length) {
-      guard(() => c.load(state.symbol, c.interval || defaultCellInterval(i + 1)))();
-    } else {
-      c.mirrorFrom(state.layer);
-    }
-  });
-}
-
-function mirrorCells() {
-  for (const c of state.cells) c.mirrorFrom(state.layer);
-}
-
-// announceCharts tells the server every chart on screen, so each gets its
-// live candles. Companions load at their own pace, so the calls are gathered.
-let announceTimer = 0;
-function announceCharts() {
-  clearTimeout(announceTimer);
-  announceTimer = setTimeout(() => {
-    if (!state.symbol) return;
-    const charts = [{ symbol: state.symbol, interval: state.interval },
-      ...state.cells.filter((c) => c.symbol).map((c) => ({ symbol: c.symbol, interval: c.interval }))];
-    post("/api/chart/active", { charts }).catch(() => {});
-    saveCells();
-  }, 120);
-}
-
-// swapWithMain makes a companion the main chart: the two exchange instrument
-// and timeframe, so the tools act on what was the companion's view.
-async function swapWithMain(cell) {
-  if (!cell.symbol) return;
-  const was = { symbol: state.symbol, interval: state.interval };
-  const to = { symbol: cell.symbol, interval: cell.interval };
-  cell.symbol = was.symbol; // so following the main chart does not reload it twice
-  await loadSymbol(to.symbol, to.interval);
-  await cell.load(was.symbol, was.interval);
-  cellHooks.picked(cell); // its colour's other charts come along
-  toast(`${ticker(to.symbol)} ${to.interval} ana grafikte`);
-}
-
-// syncCrosshairFrom shows a companion's crosshair moment on the main chart
-// and the other companions.
-function syncCrosshairFrom(source, time, price) {
-  if (!state.syncCross) return;
-  if (time === null) state.chart.clearCrosshairPosition();
-  else if (state.candles.length) {
-    const bar = state.candles[indexAtOrBefore(time)];
-    const same = source.symbol === state.symbol && Number.isFinite(price);
-    state.chart.setCrosshairPosition(same ? price : bar.close, bar.time, state.main);
-  }
-  for (const c of state.cells) if (c !== source) c.showCrosshair(time, c.symbol === source.symbol ? price : null);
-}
-
-// Time sync: the companions keep their right edge where the main chart's is —
-// at the present while it is there, at the same moment when it is scrolled
-// back. One frame at most, however fast the scroll.
-let followFrame = 0;
-function followSoon() {
-  if (followFrame || !state.syncTime || !state.cells.length || state.placing) return;
-  followFrame = requestAnimationFrame(() => { followFrame = 0; followCells(); });
-}
-
-function mainRightEdge() {
-  const r = state.chart.timeScale().getVisibleLogicalRange();
-  const n = state.candles.length;
-  if (!r || !n) return null;
-  const live = r.to >= n - 3;
-  const i = Math.max(0, Math.min(n - 1, Math.floor(r.to)));
-  return { time: state.candles[i].time, live };
-}
-
-function followCells() {
-  const edge = mainRightEdge();
-  if (!edge) return;
-  for (const c of state.cells) if (c.symbol === state.symbol || !c.linked) guard(() => c.follow(edge.time, edge.live))();
-}
-
-// followCell lines a freshly loaded companion up with the main chart.
-function followCell() {
-  if (state.syncTime) followSoon();
-}
-
-function openLayoutMenu(anchor) {
-  closeMenu();
-  const icon = (name) => el("span", { class: `lay-ico lay-${name}` }, Array.from({ length: LAYOUTS[name].cells + 1 }, () => el("i")));
-  const toggle = (label, key, prop) => el("label", { class: "lay-opt" }, [
-    el("input", {
-      type: "checkbox", checked: state[prop] ? "checked" : null,
-      onchange: (ev) => {
-        state[prop] = ev.target.checked;
-        try { localStorage.setItem(key, ev.target.checked ? "1" : "0"); } catch { /* a preference */ }
-        if (prop === "syncTime" && state[prop]) followCells();
-        if (prop === "syncCross" && !state[prop]) for (const c of state.cells) c.showCrosshair(null);
-      },
-    }),
-    el("span", { text: label }),
-  ]);
-  const menu = el("div", { class: "rail-menu draw-ctx lay-menu" }, [
-    el("div", { class: "grp", text: "Grafik düzeni" }),
-    ...Object.entries(LAYOUTS).map(([name, l]) => el("button", {
-      type: "button", class: state.layout === name ? "on" : "",
-      onclick: () => { closeMenu(); applyLayout(name); },
-    }, [icon(name), el("span", { text: l.name })])),
-    el("div", { class: "menu-sep" }),
-    toggle("İmleç eşitle", "sync-cross", "syncCross"),
-    toggle("Zaman eşitle (sağ kenar)", "sync-time", "syncTime"),
-    el("div", { class: "lay-note muted", text: "Yan grafiğin başlığındaki renk noktası: mavi ana grafiği izler, aynı renktekiler aynı sembolü gösterir. ⤢ ya da başlığa çift tık: o grafiği ana grafik yapar." }),
-  ]);
-  document.body.append(menu);
-  placeMenu(menu, anchor, 4);
-  openMenu = menu;
-  setTimeout(() => document.addEventListener("pointerdown", closeOnOutside, true), 0);
-}
-
 /* ── theme refresh ──────────────────────────────────────────────────── */
 
 export function refreshChartTheme() {
@@ -3877,7 +2695,7 @@ function snapshotItems(raw) {
   }
 }
 
-const leaveSnapshot = guard(async () => {
+export const leaveSnapshot = guard(async () => {
   await state.layer.load();
   toast("Canlı çizimler geri geldi");
 });
