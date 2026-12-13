@@ -283,7 +283,17 @@ piyasasına ya da sağlayıcıların cevap vermesine bağlı değildir. Proxy'ni
 dışında yalnız push servisleri kalır: bildirim testi deneme mesajının FCM
 üzerinden tarayıcıya dönüşünü dener.
 `E2E_MARKETS=live` gerçek sağlayıcılarla çalıştırır. `E2E_KEEP=1` ekran
-görüntülerini ve logları bırakır.
+görüntülerini ve logları bırakır. `E2E_SHARD=k` yalnız `e2e/shards.txt`'in
+k. satırındaki setleri çalıştırır: CI setleri üç paralel işe böyle böler, her
+biri kendi sunucusuyla (sırayla 12 dakikaydı). Yeni bir set `run.sh`'in
+`ALL` listesine ve `shards.txt`'in bir satırına eklenir.
+
+**Değişiklik notları:** bir PR, kullanıcının gördüğü bir şeyi değiştiriyorsa
+CHANGELOG.md'yi değil `changelog.d/` altında kendi dosyasını yazar
+(`./changelog.sh new <ad> feature|fix`); böylece paralel PR'lar aynı satırlarda
+çakışmaz. `./changelog.sh show` bir sonraki sürümün notlarını gösterir,
+`./changelog.sh release 1.17.0 "Başlık"` onları CHANGELOG.md'ye yazar, sürüm
+sabitini günceller ve dosyaları siler.
 
 Testler `web/tests/` altında durur, `web/` kökünde değil: `web/embed.go` kökteki
 `*.js` dosyalarını binary'ye gömer, oraya konan bir test dosyası panele servis

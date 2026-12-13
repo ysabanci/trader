@@ -22,6 +22,8 @@ jobs:
       - uses: actions/setup-go@v5
         with:
           go-version-file: go.mod
+      - name: changelog.d
+        run: ./changelog.sh check
       - name: gofmt
         run: |
           out=$(gofmt -l .)
@@ -40,9 +42,16 @@ jobs:
             deno run --allow-read "$f"
           done
 
+  # The browser suites in three parallel jobs, each with its own server: one
+  # after another they took twelve minutes (e2e/shards.txt).
   e2e:
+    name: e2e (${{ matrix.shard }}/3)
     runs-on: ubuntu-24.04
-    timeout-minutes: 30
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-go@v5
@@ -55,6 +64,7 @@ jobs:
         env:
           E2E_TMP: ${{ runner.temp }}/e2e
           E2E_KEEP: "1"
+          E2E_SHARD: ${{ matrix.shard }}
         run: |
           mkdir -p "$E2E_TMP"
           # Ubuntu 24.04 restricts the user namespaces Chrome's sandbox needs.
@@ -65,7 +75,7 @@ jobs:
         if: failure()
         uses: actions/upload-artifact@v4
         with:
-          name: e2e
+          name: e2e-${{ matrix.shard }}
           # The logs, screenshots and database; not the browser profiles and
           # the binary, which made it 800 MB.
           path: |

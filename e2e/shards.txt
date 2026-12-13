@@ -1,0 +1,12 @@
+# CI runs the browser suites as three parallel jobs, one line each, each job
+# with a server of its own (E2E_SHARD=1..3 in .github/workflows/ci.yml). The
+# lines are balanced by the suites' run times on CI (2026-12-12: 225 s,
+# 220 s, 214 s) and keep two orders:
+#   - demo before journal: journal reads the demo trade demo leaves behind;
+#   - phone first on its line: after demo, journal and chart_layers its P18
+#     (an off-list last symbol gives way to the list's first) failed two runs
+#     in three, a timing it does not meet on a fresh server.
+# A suite added to run.sh's ALL has to go on one of them, or run.sh refuses.
+tabs_dashboard layouts push navigation
+demo journal chart_layers tradingview prop
+phone sidebar alerts backtest guide journal_calendar excel_import focus
