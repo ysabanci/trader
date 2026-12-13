@@ -20,6 +20,7 @@ const telegramPref = "telegram"
 func (s *Server) SetTelegram(tg *notify.Telegram) {
 	s.tg = tg
 	tg.SetRoutes(s.telegramRoutes)
+	s.bot = s.newBot()
 }
 
 // telegramRoutes is the saved setting, or the defaults while none is saved.

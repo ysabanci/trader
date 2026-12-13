@@ -10,7 +10,6 @@ import (
 	"time"
 
 	"trader/internal/live"
-	"trader/internal/notify"
 )
 
 // Every account's own messages — its alerts, demo fills, calendar warnings —
@@ -193,57 +192,10 @@ func (s *Server) telegramUnlink(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNoContent)
 }
 
-// BotCommand answers what is sent to the bot: /start with a code from
-// "Telegram'ı bağla" links the chat to that account, /stop unlinks it.
-func (s *Server) BotCommand(c notify.Command) string {
-	now := time.Now()
-	switch {
-	case c.Verb == "start" && c.Arg == "":
-		return "Merhaba! Bu bot panelin bildirimlerini gönderir. Bağlamak için panelde Alarmlar → Telegram'ı bağla."
-	case c.Verb == "start":
-		owner, ok, err := s.store.TakeTelegramCode(c.Arg, now)
-		if err != nil {
-			log.Printf("telegram: bağlama kodu okunamadı: %v", err)
-			return "Şu an bağlanamadı, biraz sonra yeniden deneyin."
-		}
-		if !ok {
-			return "Bu bağlantının süresi dolmuş ya da kullanılmış. Panelde Alarmlar → Telegram'ı bağla'ya yeniden basın."
-		}
-		if err := s.store.LinkTelegram(owner, c.Chat, c.Name, now); err != nil {
-			log.Printf("telegram: %s bağlanamadı: %v", owner, err)
-			return "Şu an bağlanamadı, biraz sonra yeniden deneyin."
-		}
-		log.Printf("telegram: %s bir sohbet bağladı", owner)
-		s.publishTelegram(owner, true, c.Name)
-		return "✅ Bağlandı. Alarmların, demo işlemlerin ve takvim uyarıların artık buraya gelecek. Ayırmak için /stop yazman yeterli."
-	case c.Verb == "stop":
-		owners, err := s.store.UnlinkTelegramChat(c.Chat)
-		if err != nil {
-			log.Printf("telegram: bağlantı kaldırılamadı: %v", err)
-			return "Şu an kaldırılamadı, biraz sonra yeniden deneyin."
-		}
-		for _, o := range owners {
-			s.publishTelegram(o, false, "")
-		}
-		if len(owners) == 0 {
-			return "Bu sohbet bir hesaba bağlı değil."
-		}
-		return "Bağlantı kaldırıldı; bu sohbete artık bildirim gelmeyecek."
-	}
-	return ""
-}
-
 // publishTelegram tells the account's open pages that its chat changed.
 func (s *Server) publishTelegram(owner string, linked bool, name string) {
 	if s.hub == nil {
 		return
 	}
 	s.hub.Publish(live.Event{Type: "telegram", Owner: owner, Data: map[string]any{"linked": linked, "name": name}})
-}
-
-// ListenTelegram reads the bot's commands until ctx ends.
-func (s *Server) ListenTelegram(ctx context.Context) {
-	if s.tg != nil {
-		s.tg.Listen(ctx, s.BotCommand)
-	}
 }

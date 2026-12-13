@@ -164,7 +164,11 @@ func TestZoneExitByWickAndByClose(t *testing.T) {
 		t.Fatalf("fitille çıkış: %v", r.ph.sent)
 	}
 
-	q := base.Truncate(15 * time.Minute)
+	// The quarter is taken from where the clock stands, not from base: a base
+	// in a quarter's last minutes would set the clock back. And a minute on,
+	// as the engine waits that long after the first look found no quarter
+	// bars before it reads them again.
+	q := r.clock.Add(time.Minute).Truncate(15 * time.Minute)
 	fb.by[market.Min15] = []market.Candle{
 		bar(q.Add(-15*time.Minute), 101, 104, 100.5, 103), // closed inside
 		bar(q, 103, 104, 98, 99),                          // closed below

@@ -16,6 +16,7 @@ import (
 	"sync"
 	"time"
 	"trader/internal/alerts"
+	"trader/internal/bot"
 	"trader/internal/demo"
 
 	"trader/internal/backtest"
@@ -75,6 +76,9 @@ type Server struct {
 	// tg sends to Telegram (telegram.go): the owner's chat and, when set up,
 	// a group. Nil when Telegram is not set up; its methods are nil-safe.
 	tg *notify.Telegram
+	// bot answers what is written to the Telegram bot (telegrambot.go); built
+	// with tg by SetTelegram.
+	bot *bot.Bot
 
 	// push sends to the browsers people turned notifications on in
 	// (push.go). Nil until EnablePush; its paths are then no-ops.

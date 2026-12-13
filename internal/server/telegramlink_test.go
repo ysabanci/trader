@@ -77,13 +77,13 @@ func TestAnAccountLinksItsOwnTelegram(t *testing.T) {
 		t.Fatalf("bağlantı: %d %s", w.Code, w.Body)
 	}
 
-	if r := e.srv.BotCommand(notify.Command{Chat: "777", Name: "@kisi", Verb: "start", Arg: "yanlis"}); !strings.Contains(r, "süresi dolmuş") {
+	if r := e.srv.BotMessage(ctx, notify.Message{Chat: "777", Name: "@kisi", Text: "/start yanlis"}).Text; !strings.Contains(r, "süresi dolmuş") {
 		t.Fatalf("yanlış kod: %q", r)
 	}
-	if r := e.srv.BotCommand(notify.Command{Chat: "777", Name: "@kisi", Verb: "start", Arg: code}); !strings.Contains(r, "Bağlandı") {
+	if r := e.srv.BotMessage(ctx, notify.Message{Chat: "777", Name: "@kisi", Text: "/start " + code}).Text; !strings.Contains(r, "Bağlandı") {
 		t.Fatalf("doğru kod: %q", r)
 	}
-	if r := e.srv.BotCommand(notify.Command{Chat: "888", Name: "@baska", Verb: "start", Arg: code}); !strings.Contains(r, "süresi dolmuş") {
+	if r := e.srv.BotMessage(ctx, notify.Message{Chat: "888", Name: "@baska", Text: "/start " + code}).Text; !strings.Contains(r, "süresi dolmuş") {
 		t.Fatalf("kod ikinci kez kullanıldı: %q", r)
 	}
 	if g := get(); g["linked"] != true || g["name"] != "@kisi" {
@@ -105,7 +105,7 @@ func TestAnAccountLinksItsOwnTelegram(t *testing.T) {
 		t.Fatalf("yöneticinin sohbetine gitti: %v", got)
 	}
 
-	if r := e.srv.BotCommand(notify.Command{Chat: "777", Verb: "stop"}); !strings.Contains(r, "kaldırıldı") {
+	if r := e.srv.BotMessage(ctx, notify.Message{Chat: "777", Text: "/stop"}).Text; !strings.Contains(r, "kaldırıldı") {
 		t.Fatalf("/stop: %q", r)
 	}
 	if g := get(); g["linked"] != false {
