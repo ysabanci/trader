@@ -6,12 +6,14 @@
 # compresses it, encrypts it to the owner's age public key and uploads it to
 # the Oracle Object Storage bucket, then deletes uploads older than the
 # retention. The private key never comes near the server: a stolen bucket or
-# server yields nothing readable. A failure is reported to Telegram.
+# server yields nothing readable.
 #
-# The result is also left in the service's state directory, for the
+# The result is left in the service's state directory, for the
 # administrator's Sistem page: offsite-ok after an upload (the object and its
 # size), offsite-err after a failure (the message). Each file's time is the
-# run's; the service reads the newer of the two.
+# run's; the service reads the newer of the two. A failure reaches Telegram
+# through the service, which tells a Sistem line that stays failed; this
+# script sends its own message only when the service cannot.
 #
 # Runs as root from trader-offsite-backup.timer. Settings, all optional:
 #   TRADER_BACKUP_DIR      /var/lib/private/trader/backups
@@ -31,15 +33,21 @@ AGE="${AGE_BIN:-/usr/local/bin/age}"
 export OCI_CLI_AUTH=instance_principal SUPPRESS_LABEL_WARNING=True
 
 # status writes the run's result for the service to read: whole or not at
-# all, and readable by the service's own user.
+# all, and readable by the service's own user. It fails when it could not.
 status() {
-  [ -d "$STATUS" ] || return 0
+  [ -d "$STATUS" ] || return 1
   printf '%s\n' "$2" >"$STATUS/.$1.new" && chmod 0644 "$STATUS/.$1.new" &&
-    mv -f "$STATUS/.$1.new" "$STATUS/$1" || true
+    mv -f "$STATUS/.$1.new" "$STATUS/$1"
 }
 fail() {
   echo "HATA: $*" >&2
-  status offsite-err "$*"
+  # The running service reads the result and tells Telegram once the line
+  # has failed for ten minutes; sending here as well put every failure in
+  # the chat twice. The script speaks itself only when the service cannot
+  # hear it: the result could not be left, or the service is not running.
+  if status offsite-err "$*" && systemctl is-active --quiet trader.service; then
+    exit 1
+  fi
   # Telegram, when the service has it: the same chat as the alerts.
   if [ -r /etc/trader/telegram.env ]; then
     # shellcheck disable=SC1091
@@ -74,7 +82,7 @@ zstd -q -19 -T0 "$NEWEST" -o "$TMP/db.zst" || fail "sıkıştırılamadı"
   --no-overwrite >/dev/null 2>"$TMP/err" || grep -q "ObjectAlreadyExists\|already exists" "$TMP/err" || fail "yüklenemedi: $(tail -1 "$TMP/err")"
 SIZE=$(du -h "$TMP/$NAME" | cut -f1)
 echo "yüklendi: $NAME ($SIZE)"
-status offsite-ok "$NAME ($SIZE)"
+status offsite-ok "$NAME ($SIZE)" || echo "durum dosyası yazılamadı ($STATUS)" >&2
 
 # Retention: uploads older than KEEP_DAYS go. The newest always stays.
 CUTOFF=$(date -u -d "-$KEEP_DAYS days" +%Y-%m-%dT%H:%M:%S)

@@ -17,6 +17,7 @@ say() { printf '\n\033[1m%s\033[0m\n' "$*"; }
 
 say "1/3  dosyalar sunucuya"
 scp -q deploy/systemd/trader.service deploy/nginx/trader.conf deploy/nginx/cloudflare-realip.conf "$HOST:/tmp/"
+scp -q deploy/nginx/install.sh "$HOST:/tmp/trader-nginx-install.sh"
 
 say "2/3  servis + nginx"
 ssh "$HOST" '
@@ -30,42 +31,18 @@ ssh "$HOST" '
   sudo systemctl enable trader.service >/dev/null 2>&1
   echo "  servis kuruldu (binary deploy.sh ile gelecek)"
 
-  conf=/tmp/trader.conf
-  # Panel 80/443i belirli bir IPye bağlamışsa (HestiaCP: 10.0.0.50) o adrese
-  # gelen bağlantılar yalnız o IPyi dinleyen sitelere gider; joker "listen 443"
-  # hiç seçilmez ve trader yerine panelin varsayılan sitesi yanıt verir. Aynı
-  # adresi bu siteye de eklemek gerekiyor.
-  bound() {
-    sudo grep -rhoE "listen[[:space:]]+[0-9.]+:$1[^0-9]" /etc/nginx/conf.d /etc/nginx/sites-enabled 2>/dev/null \
-      | grep -v trader | awk "{print \$2}" | cut -d: -f1 | sort -u
-  }
-  for ip in $(bound 443); do
-    sed -i "s|^\(\s*\)listen 443 ssl http2;|&\n\1listen $ip:443 ssl http2;|" "$conf"
-    echo "  $ip:443 de dinlenecek"
-  done
-  for ip in $(bound 80); do
-    sed -i "s|^\(\s*\)listen 80;|&\n\1listen $ip:80;|" "$conf"
-    echo "  $ip:80 de dinlenecek"
-  done
-  sudo install -m 0644 -o root -g root "$conf" /etc/nginx/conf.d/trader.conf
-
   if sudo grep -rqs "real_ip_header" /etc/nginx --exclude=trader.conf --exclude=cloudflare-realip.conf; then
     echo "  gerçek IP ayarı sunucuda zaten var, eklenmedi"
   else
     sudo install -m 0644 -o root -g root /tmp/cloudflare-realip.conf /etc/nginx/conf.d/cloudflare-realip.conf
     echo "  gerçek IP ayarı eklendi"
   fi
-  rm -f /tmp/trader.service /tmp/trader.conf /tmp/cloudflare-realip.conf
+  rm -f /tmp/trader.service /tmp/cloudflare-realip.conf
 
-  if sudo nginx -t 2>/tmp/nginx-t.log; then
-    # reload değil restart: panel 443ü yalnız 10.0.0.50ye bağlamışken eski
-    # soket açık kalır ve yeni 0.0.0.0:443 "Address already in use" ile açılamaz;
-    # reload bunu yalnız hata loguna yazıp eski ayarla sürer, site hiç gelmez.
-    sudo systemctl restart nginx && echo "  nginx yeniden başlatıldı"
-  else
-    cat /tmp/nginx-t.log; sudo rm -f /etc/nginx/conf.d/trader.conf
-    echo "  nginx testi geçmedi, trader sitesi geri alındı"; exit 1
-  fi
+  # The same step every deploy.sh runs: the addresses of the panel added,
+  # nginx -t before it stays, restart when the listens change.
+  sudo bash /tmp/trader-nginx-install.sh /tmp/trader.conf "kurulum-$(date +%Y%m%d-%H%M%S)"
+  rm -f /tmp/trader-nginx-install.sh
 '
 
 say "3/3  hazır — şimdi: ./deploy.sh"
