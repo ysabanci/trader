@@ -402,6 +402,17 @@ export const SECTIONS = [
           { ui: "Deneme bildirimi", t: "Deneme", d: "Bildirim yollarını sınar: sayfaya, Telegram bağlıysa kendi sohbetine ve bildirim açtığın her cihaza deneme mesajı gönderir. Yönetici hesabında hem sana hem gruba gider; hangi türün nereye gittiğinden bağımsızdır." },
         ],
       },
+      { h: "Telegram botuna yazmak" },
+      { p: "Bot yalnız bildirim göndermez, ona yazdığın kısa komutları da yanıtlar. Eğik çizgi şart değil, büyük/küçük harf ve Türkçe harf fark etmez; sembol ile periyodun sırası da önemli değil (**fc btc 5m** ile **fc 5m btc** aynı). Sembolü panelde yazdığın gibi yaz: **btc**, **ethusdt**, **xauusd** ya da **altın**, **eurusd**, **us500**, **nasdaq**. Periyot: **1m 5m 15m 30m 1h 4h 1d 1w**; **4s** ya da **240** de 4 saat, **d** ya da **1g** de gündür. Komut menüsü Telegram'da yazı kutusunun yanındaki **Menü** düğmesindedir; **/yardim** hepsini listeler." },
+      {
+        items: [
+          { t: "fc btc 5m", d: "**/grafik**: grafiğin resmi, panelin görünümüyle — mumlar, hacim, son fiyat. Periyot yazmazsan 15m." },
+          { t: "f eth", d: "**/fiyat**: son fiyat, önceki günün kapanışına göre değişim, günün açılış/yüksek/düşüğü. Periyot da yazarsan (**f eth 4h**) o periyodun son mumu eklenir." },
+          { t: "alarmlar · poz · islemler", d: "Hesabının kurulu alarmları, demo hesabının bakiyesi ve açık pozisyonları (anlık kâr/zararıyla), günlüğündeki son işlemler (R ve kazanma oranıyla). Yalnız **Telegram'ı bağla** ile hesabına bağlı sohbette çalışır ve yalnız o hesabı okur." },
+          { t: "durum · stop", d: "Sohbetin hangi hesaba bağlı olduğu; **stop** bağlantıyı kaldırır." },
+        ],
+      },
+      { tip: "Bot herkese açıktır ama sohbet başına hız sınırı vardır: art arda çok mesaj gelince bir kez \"Biraz yavaş\" der, sonra birkaç saniye susar. Grafik iki mesaj sayılır." },
       { h: "Mesajlar" },
       { p: "Her mesaj tek satırdır ve yalnız olanı söyler; yorum, saat ya da seans yazmaz. On binin üstündeki fiyatlar bin cinsinden tek ondalıkla yazılır: **78.3K**. Örnekler: **🔔 BTC 78.3K aşağı kırıldı**, **💧 BTC PDH 81.2K süpürüldü**. Alarma not yazdıysan ikinci satırda durur." },
       { h: "ICT alarmları" },

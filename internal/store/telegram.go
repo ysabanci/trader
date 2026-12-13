@@ -108,6 +108,21 @@ func (s *Store) UnlinkTelegram(owner string) error {
 
 // UnlinkTelegramChat removes chat from every account that linked it, for a
 // /stop sent from it; it returns those accounts.
+// TelegramOwnerOfChat is the account a chat is linked to. A chat can be
+// linked to more than one (the same person with two accounts); the bot acts
+// for the one linked last.
+func (s *Store) TelegramOwnerOfChat(chat string) (string, bool, error) {
+	var owner string
+	err := s.db.QueryRow(`SELECT owner FROM telegram_links WHERE chat=? ORDER BY linked DESC LIMIT 1`, chat).Scan(&owner)
+	if errors.Is(err, sql.ErrNoRows) {
+		return "", false, nil
+	}
+	if err != nil {
+		return "", false, err
+	}
+	return owner, true, nil
+}
+
 func (s *Store) UnlinkTelegramChat(chat string) ([]string, error) {
 	rows, err := s.db.Query(`DELETE FROM telegram_links WHERE chat=? RETURNING owner`, chat)
 	if err != nil {
