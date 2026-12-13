@@ -3030,7 +3030,8 @@ function openStylePanel(anchor) {
         }))),
       el("span", { text: "Kalınlık" }),
       el("input", {
-        type: "range", min: "1", max: "5", step: "0.5", value: String(item.style.width || 1.5),
+        // Whole pixels, TradingView's 1–4: a half pixel only blurs the line.
+        type: "range", min: "1", max: "4", step: "1", value: String(Math.max(1, Math.round(item.style.width || 2))),
         oninput: (ev) => state.layer.restyleSelected({ width: Number(ev.target.value) }),
       }),
       el("span", { text: "Çizgi" }),

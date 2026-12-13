@@ -11,9 +11,33 @@
 
 const EXT = 1e5; // far enough past any viewport to read as "infinite"
 
+// lineWidth is a whole number of pixels, as TradingView's 1–4: a line 1.5 px
+// wide smears over two or three device pixels and reads as soft. Older
+// drawings stored with half widths round to the next whole one.
+const lineWidth = (style) => Math.max(1, Math.round(style.width || 2));
+
+// crisp puts a horizontal or vertical line on whole device pixels: an odd
+// width centred on a pixel, an even one between two. Off the grid, a 1 px
+// line is painted as two pixels at half strength.
+function crisp(v, width, dpr = 1) {
+  const d = Math.max(1, Math.round(width * dpr));
+  return (Math.round(v * dpr - (d % 2 ? 0.5 : 0)) + (d % 2 ? 0.5 : 0)) / dpr;
+}
+
+// fontOf is the chart's own face — the axis's — at a size.
+const fontOf = (env, size, weight = "") => `${weight}${size}px ${env.font || "sans-serif"}`;
+
+// inkOn picks white or near-black text for a badge of this colour.
+function inkOn(hex) {
+  const c = hex.replace("#", "");
+  const n = c.length === 3 ? c.split("").map((x) => x + x).join("") : c;
+  const [r, g, b] = [0, 2, 4].map((i) => parseInt(n.slice(i, i + 2), 16) / 255);
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b > 0.6 ? "#131722" : "#ffffff";
+}
+
 function stroke(ctx, style, dash) {
   ctx.strokeStyle = style.color;
-  ctx.lineWidth = style.width || 1.5;
+  ctx.lineWidth = lineWidth(style);
   ctx.setLineDash(dash || style.dash || []);
 }
 
@@ -34,31 +58,34 @@ function segment(ctx, a, b, style, { left = false, right = false, dash } = {}) {
 
 function hline(ctx, y, style, env, dash) {
   stroke(ctx, style, dash);
+  const yy = crisp(y, ctx.lineWidth, env.dpr);
   ctx.beginPath();
-  ctx.moveTo(0, y);
-  ctx.lineTo(env.w, y);
+  ctx.moveTo(0, yy);
+  ctx.lineTo(env.w, yy);
   ctx.stroke();
   ctx.setLineDash([]);
 }
 
 function vline(ctx, x, style, env, dash) {
   stroke(ctx, style, dash);
+  const xx = crisp(x, ctx.lineWidth, env.dpr);
   ctx.beginPath();
-  ctx.moveTo(x, 0);
-  ctx.lineTo(x, env.h);
+  ctx.moveTo(xx, 0);
+  ctx.lineTo(xx, env.h);
   ctx.stroke();
   ctx.setLineDash([]);
 }
 
-function box(ctx, a, b, style, { fill = true, dash } = {}) {
-  const x = Math.min(a.x, b.x), y = Math.min(a.y, b.y);
-  const w = Math.abs(b.x - a.x), h = Math.abs(b.y - a.y);
+function box(ctx, a, b, style, { fill = true, dash, env } = {}) {
+  stroke(ctx, style, dash);
+  const lw = ctx.lineWidth, dpr = env?.dpr || globalThis.devicePixelRatio || 1;
+  const x0 = crisp(Math.min(a.x, b.x), lw, dpr), x1 = crisp(Math.max(a.x, b.x), lw, dpr);
+  const y0 = crisp(Math.min(a.y, b.y), lw, dpr), y1 = crisp(Math.max(a.y, b.y), lw, dpr);
   if (fill) {
     ctx.fillStyle = withAlpha(style.color, style.fill ?? 0.12);
-    ctx.fillRect(x, y, w, h);
+    ctx.fillRect(x0, y0, x1 - x0, y1 - y0);
   }
-  stroke(ctx, style, dash);
-  ctx.strokeRect(x, y, w, h);
+  ctx.strokeRect(x0, y0, x1 - x0, y1 - y0);
   ctx.setLineDash([]);
 }
 
@@ -76,31 +103,123 @@ function poly(ctx, pts, style, { close = false, fill = 0 } = {}) {
   ctx.stroke();
 }
 
-// label carries a number the drawing measures, so it has to stay readable over
-// candles. The chip is translucent and edged in the drawing's own colour rather
-// than filled flat: it still reads, but the price action goes on showing
-// through it and the chip belongs to its drawing instead of floating above the
-// chart.
+// label carries a number the drawing measures, written as TradingView writes
+// one: a solid rounded badge in the drawing's colour, the text in white (or
+// black on a light colour). It reads over any candle without a frame.
 function label(ctx, x, y, text, style, env, align = "left") {
   if (!text) return;
-  const size = style.fontSize || 11;
-  ctx.font = `${size}px -apple-system, BlinkMacSystemFont, "Trebuchet MS", Roboto, sans-serif`;
+  const size = Math.max(11, style.fontSize || 12);
+  ctx.font = fontOf(env, size);
   ctx.textBaseline = "middle";
-  const pad = 4;
-  const w = ctx.measureText(text).width + pad * 2;
-  const h = size + 6;
+  const padX = 6;
+  const w = Math.ceil(ctx.measureText(text).width) + padX * 2;
+  const h = size + 8;
   let bx = align === "right" ? x - w : align === "center" ? x - w / 2 : x;
-  bx = Math.max(1, Math.min(bx, env.w - w - 1));
-  const by = Math.max(1, Math.min(y - h / 2, env.h - h - 1));
-  ctx.fillStyle = withAlpha(env.chipBg, 0.86);
-  ctx.fillRect(bx, by, w, h);
-  ctx.strokeStyle = withAlpha(style.color, 0.35);
-  ctx.lineWidth = 1;
+  bx = Math.round(Math.max(1, Math.min(bx, env.w - w - 1)));
+  const by = Math.round(Math.max(1, Math.min(y - h / 2, env.h - h - 1)));
   ctx.setLineDash([]);
-  ctx.strokeRect(bx + 0.5, by + 0.5, w - 1, h - 1);
   ctx.fillStyle = style.color;
+  roundRect(ctx, bx, by, w, h, 3);
+  ctx.fill();
+  ctx.fillStyle = inkOn(style.color);
   ctx.textAlign = "left";
-  ctx.fillText(text, bx + pad, by + h / 2);
+  ctx.fillText(text, bx + padX, by + h / 2 + 0.5);
+}
+
+// badge is TradingView's measuring readout: a solid rounded box in the
+// drawing's colour, one line per quantity, centred on x and set just past y —
+// below it when `below`, above it otherwise.
+function badge(ctx, x, y, lines, color, env, below) {
+  const size = 12, lh = size + 4, padX = 8, padY = 5;
+  ctx.font = fontOf(env, size);
+  ctx.textBaseline = "middle";
+  ctx.textAlign = "center";
+  const w = Math.ceil(Math.max(...lines.map((l) => ctx.measureText(l).width))) + padX * 2;
+  const h = lines.length * lh - 4 + padY * 2;
+  const bx = Math.round(Math.max(1, Math.min(x - w / 2, env.w - w - 1)));
+  const by = Math.round(Math.max(1, Math.min(below ? y + 6 : y - 6 - h, env.h - h - 1)));
+  ctx.setLineDash([]);
+  ctx.fillStyle = color;
+  roundRect(ctx, bx, by, w, h, 4);
+  ctx.fill();
+  ctx.fillStyle = inkOn(color);
+  lines.forEach((l, i) => ctx.fillText(l, bx + w / 2, by + padY + lh * i + (lh - 4) / 2 + 0.5));
+  ctx.textAlign = "left";
+}
+
+// durText writes a span of time short: 45dk, 3sa 15dk, 2g 4sa.
+export function durText(sec) {
+  const s = Math.abs(sec);
+  const d = Math.floor(s / 86400), h = Math.floor((s % 86400) / 3600), m = Math.floor((s % 3600) / 60);
+  if (d) return h ? `${d}g ${h}sa` : `${d}g`;
+  if (h) return m ? `${h}sa ${m}dk` : `${h}sa`;
+  return `${m}dk`;
+}
+
+// changeText is a move in price as TradingView's ranges write it: the change
+// and its share of where it started.
+function changeText(env, from, to) {
+  const d = to - from;
+  const pc = from ? (d / from) * 100 : 0;
+  return `${env.fmt(d)} (${pc.toFixed(2)}%)`;
+}
+
+// spanText is a stretch of time: the bars it covers and how long that is.
+const spanText = (env, a, b) =>
+  `${Math.abs(env.barsBetween(a.x, b.x))} bar, ${durText(env.timeAt(b.x) - env.timeAt(a.x))}`;
+
+// rangeTool is TradingView's price range, date range and the two together:
+// the box between the anchors washed in the drawing's colour, an arrow from
+// the first anchor to the second along what is measured, the measured edges
+// drawn as lines, and a badge on the side the move went. A fall is red.
+function rangeTool(ctx, p, style, env, { price = true, time = true } = {}) {
+  const [a, b] = p;
+  const from = env.priceAt(a.y), to = env.priceAt(b.y);
+  const color = price && to < from && style.color === DEFAULT_STYLE.color ? (env.down || "#f23645") : style.color;
+  const s = { ...style, color, width: 1 };
+  const lw = 1, dpr = env.dpr;
+  const x0 = crisp(Math.min(a.x, b.x), lw, dpr), x1 = crisp(Math.max(a.x, b.x), lw, dpr);
+  const y0 = crisp(Math.min(a.y, b.y), lw, dpr), y1 = crisp(Math.max(a.y, b.y), lw, dpr);
+
+  ctx.fillStyle = withAlpha(color, 0.16);
+  ctx.fillRect(x0, y0, x1 - x0, y1 - y0);
+  stroke(ctx, s, []);
+  ctx.beginPath();
+  if (price && !time) { ctx.moveTo(x0, y0); ctx.lineTo(x1, y0); ctx.moveTo(x0, y1); ctx.lineTo(x1, y1); }
+  if (time && !price) { ctx.moveTo(x0, y0); ctx.lineTo(x0, y1); ctx.moveTo(x1, y0); ctx.lineTo(x1, y1); }
+  ctx.stroke();
+
+  const mx = crisp((x0 + x1) / 2, lw, dpr), my = crisp((y0 + y1) / 2, lw, dpr);
+  const arrow = (f, t) => {
+    if (Math.hypot(t.x - f.x, t.y - f.y) < 4) return;
+    stroke(ctx, s, []);
+    ctx.beginPath(); ctx.moveTo(f.x, f.y); ctx.lineTo(t.x, t.y); ctx.stroke();
+    if (Math.hypot(t.x - f.x, t.y - f.y) > 14) arrowHead(ctx, f, t, s, 8);
+  };
+  if (price) arrow({ x: mx, y: a.y }, { x: mx, y: b.y });
+  if (time) arrow({ x: a.x, y: my }, { x: b.x, y: my });
+
+  const lines = [];
+  if (price) lines.push(changeText(env, from, to));
+  if (time) lines.push(spanText(env, a, b));
+  const below = price ? b.y >= a.y : true;
+  badge(ctx, (x0 + x1) / 2, below ? y1 : y0, lines, color, env, below);
+}
+
+// levelText names a level on its line, as TradingView's Fibonacci labels: the
+// level's colour, no box, edged in the chart's background so a wick behind it
+// does not cut the letters.
+function levelText(ctx, x, y, text, color, env, size = 11) {
+  ctx.font = fontOf(env, size);
+  ctx.textBaseline = "bottom";
+  ctx.textAlign = "left";
+  ctx.setLineDash([]);
+  ctx.lineJoin = "round";
+  ctx.lineWidth = 3;
+  ctx.strokeStyle = withAlpha(env.bg || env.chipBg, 0.85);
+  ctx.strokeText(text, x, y - 2);
+  ctx.fillStyle = color;
+  ctx.fillText(text, x, y - 2);
 }
 
 // tag marks what a drawing *is*, as opposed to what it measures. Kept small and
@@ -108,8 +227,8 @@ function label(ctx, x, y, text, style, env, align = "left") {
 // less than the candles a full-size chip would hide behind it.
 function tag(ctx, x, y, text, style, env, align = "left") {
   if (!text) return;
-  const size = 9;
-  ctx.font = `${size}px -apple-system, BlinkMacSystemFont, "Trebuchet MS", Roboto, sans-serif`;
+  const size = 10;
+  ctx.font = fontOf(env, size, "500 ");
   ctx.textBaseline = "middle";
   const spaced = "letterSpacing" in ctx;
   if (spaced) ctx.letterSpacing = "0.06em";
@@ -192,8 +311,8 @@ const zoneTagY = (y0, y1) => (y1 - y0 >= 20 ? y0 + 8 : y0 - 7);
 // that is not doing its job; the price axis is where an eye already goes to
 // read a level, so that is where it is written.
 function levelChip(ctx, y, text, style, env, faded) {
-  const size = 9;
-  ctx.font = `${size}px -apple-system, BlinkMacSystemFont, "Trebuchet MS", Roboto, sans-serif`;
+  const size = 10;
+  ctx.font = fontOf(env, size, "500 ");
   ctx.textBaseline = "middle";
   const w = ctx.measureText(text).width;
   const padX = 5, h = size + 7;
@@ -229,7 +348,7 @@ function withAlpha(hex, a) {
   return `rgba(${r},${g},${b},${a})`;
 }
 
-function arrowHead(ctx, from, to, style, size = 9) {
+function arrowHead(ctx, from, to, style, size = 6 + 2.5 * lineWidth(style)) {
   const ang = Math.atan2(to.y - from.y, to.x - from.x);
   ctx.fillStyle = style.color;
   ctx.beginPath();
@@ -254,27 +373,48 @@ const GANN_RATIOS = [1 / 8, 2 / 8, 3 / 8, 4 / 8, 5 / 8, 6 / 8, 7 / 8, 1];
 // edge and pile up there, over the legend, naming lines nobody can see.
 function rungLabel(ctx, x, y, text, style, env) {
   if (!(y >= 0 && y <= env.h)) return;
-  label(ctx, x, y, text, style, env);
+  levelText(ctx, x, y, text, style.color, env, style.fontSize || 11);
 }
 
-// priceLadder paints horizontal rungs between two anchors, labelled with the
-// ratio and the price it lands on.
+// TradingView's Fibonacci colours, level by level. A drawing left at the
+// default colour takes them; one given a colour of its own is drawn in it.
+const FIB_COLORS = {
+  0: "#787b86", 0.236: "#f23645", 0.382: "#ff9800", 0.5: "#4caf50", 0.618: "#089981",
+  0.705: "#00bcd4", 0.786: "#00bcd4", 0.79: "#00bcd4", 1: "#787b86",
+  1.272: "#2962ff", 1.618: "#2962ff", 2.618: "#f23645", 3.618: "#9c27b0", 4.236: "#e91e63",
+};
+const levelColor = (style, r) => (style.color === DEFAULT_STYLE.color && FIB_COLORS[r]) || style.color;
+
+// ratioText writes a level as TradingView does: 0.618, 1, 1.272.
+const ratioText = (r) => String(+r.toFixed(3));
+
+// priceLadder paints horizontal rungs between two anchors, each labelled
+// with its ratio and the price it lands on, the band between two rungs
+// washed in the upper one's colour.
 function priceLadder(ctx, a, b, style, env, ratios, { extendRight = true } = {}) {
   const x0 = Math.min(a.x, b.x), x1 = Math.max(a.x, b.x);
   const right = extendRight ? env.w : x1;
+  const yAt = (r) => a.y + (b.y - a.y) * r;
+  const wash = style.color === DEFAULT_STYLE.color ? 0.1 : (style.fill ?? 0.06);
+  for (let i = 1; i < ratios.length; i++) {
+    const ya = yAt(ratios[i - 1]), yb = yAt(ratios[i]);
+    ctx.fillStyle = withAlpha(levelColor(style, ratios[i]), wash);
+    ctx.fillRect(x0, Math.min(ya, yb), right - x0, Math.abs(yb - ya));
+  }
   for (const r of ratios) {
-    const y = a.y + (b.y - a.y) * r;
-    stroke(ctx, style, r === 0 || r === 1 ? [] : style.dash);
+    const s = { ...style, color: levelColor(style, r) };
+    stroke(ctx, s, r === 0 || r === 1 ? [] : style.dash);
+    const y = crisp(yAt(r), ctx.lineWidth, env.dpr);
     ctx.beginPath();
     ctx.moveTo(x0, y);
     ctx.lineTo(right, y);
     ctx.stroke();
-    rungLabel(ctx, x0 + 2, y, `${(r * 100).toFixed(1)}  ${env.fmt(env.priceAt(y))}`, style, env);
   }
   ctx.setLineDash([]);
-  // A faint wash across the retracement body reads as one zone, not eight lines.
-  ctx.fillStyle = withAlpha(style.color, (style.fill ?? 0.06));
-  ctx.fillRect(x0, Math.min(a.y, b.y), right - x0, Math.abs(b.y - a.y));
+  for (const r of ratios) {
+    const y = yAt(r);
+    rungLabel(ctx, x0 + 4, y, `${ratioText(r)} (${env.fmt(env.priceAt(y))})`, { ...style, color: levelColor(style, r) }, env);
+  }
 }
 
 /* ── tool definitions ───────────────────────────────────────────────── */
@@ -344,10 +484,11 @@ export const TOOLS = {
   arrow: t("Ok", "Çizgiler", 2, I.arrow, (c, p, s) => { segment(c, p[0], p[1], s); arrowHead(c, p[0], p[1], s); }),
   infoLine: t("Bilgi çizgisi", "Çizgiler", 2, I.info, (c, p, s, e) => {
     segment(c, p[0], p[1], s);
-    const d = e.priceAt(p[1].y) - e.priceAt(p[0].y);
-    const pc = e.priceAt(p[0].y) ? (d / e.priceAt(p[0].y)) * 100 : 0;
-    const bars = Math.abs(e.barsBetween(p[0].x, p[1].x));
-    label(c, (p[0].x + p[1].x) / 2, (p[0].y + p[1].y) / 2 - 11, `${e.fmt(d)} (${pc.toFixed(2)}%) · ${bars} bar`, s, e, "center");
+    // TradingView's readout: the move, the time it took, the slope's angle —
+    // under the line's far end, out of the way of the line itself.
+    const deg = Math.round(Math.atan2(p[0].y - p[1].y, p[1].x - p[0].x) * 180 / Math.PI);
+    const lines = [changeText(e, e.priceAt(p[0].y), e.priceAt(p[1].y)), spanText(e, p[0], p[1]), `${deg}°`];
+    badge(c, p[1].x, p[1].y + 4, lines, s.color, e, true);
   }),
 
   /* ── channels ── */
@@ -386,29 +527,31 @@ export const TOOLS = {
 
   /* ── fibonacci ── */
   fibRetracement: t("Fib düzeltme", "Fibonacci", 2, I.fib, (c, p, s, e) =>
-    priceLadder(c, p[0], p[1], s, e, FIB_RETRACE), { shortcut: "F" }),
+    priceLadder(c, p[0], p[1], s, e, FIB_RETRACE), { shortcut: "F", style: { width: 1 } }),
   fibExtension: t("Fib uzantı", "Fibonacci", 3, I.fib, (c, p, s, e) => {
     const span = p[1].y - p[0].y;
     for (const r of FIB_EXTEND) {
       const y = p[2].y + span * r;
-      stroke(c, s, r === 0 ? [] : s.dash);
+      const sr = { ...s, color: levelColor(s, r) };
+      stroke(c, sr, r === 0 ? [] : s.dash);
       c.beginPath(); c.moveTo(Math.min(p[0].x, p[2].x), y); c.lineTo(e.w, y); c.stroke();
-      rungLabel(c, p[2].x + 2, y, `${(r * 100).toFixed(1)}  ${e.fmt(e.priceAt(y))}`, s, e);
+      rungLabel(c, p[2].x + 4, y, `${ratioText(r)} (${e.fmt(e.priceAt(y))})`, sr, e);
     }
     c.setLineDash([]);
     segment(c, p[0], p[1], { ...s, width: 1 }, { dash: [2, 3] });
     segment(c, p[1], p[2], { ...s, width: 1 }, { dash: [2, 3] });
-  }),
+  }, { style: { width: 1 } }),
   fibProjection: t("Fib izdüşüm", "Fibonacci", 3, I.fib, (c, p, s, e) => {
     const span = p[1].y - p[0].y;
     for (const r of [0.618, 1, 1.618, 2.618]) {
       const y = p[2].y + span * r;
-      stroke(c, s, s.dash);
+      const sr = { ...s, color: levelColor(s, r) };
+      stroke(c, sr, s.dash);
       c.beginPath(); c.moveTo(p[2].x, y); c.lineTo(e.w, y); c.stroke();
-      rungLabel(c, p[2].x + 2, y, `${(r * 100).toFixed(1)}`, s, e);
+      rungLabel(c, p[2].x + 4, y, `${ratioText(r)} (${e.fmt(e.priceAt(y))})`, sr, e);
     }
     c.setLineDash([]);
-  }),
+  }, { style: { width: 1 } }),
   fibFan: t("Fib yelpaze", "Fibonacci", 2, I.fibfan, (c, p, s, e) => {
     for (const r of [0.236, 0.382, 0.5, 0.618, 0.786]) {
       const y = p[0].y + (p[1].y - p[0].y) * r;
@@ -517,31 +660,10 @@ export const TOOLS = {
   shortPosition: t("Short pozisyon", "Pozisyon", 3, I.short, (c, p, s, e) => position(c, p, s, e, -1)),
 
   /* ── measurement ── */
-  measure: t("Ölçüm", "Ölçüm", 2, I.ruler, (c, p, s, e) => {
-    box(c, p[0], p[1], { ...s, fill: 0.08 });
-    const from = e.priceAt(p[0].y), to = e.priceAt(p[1].y);
-    const d = to - from;
-    const bars = Math.abs(e.barsBetween(p[0].x, p[1].x));
-    const txt = `${e.fmt(d)}  ${from ? ((d / from) * 100).toFixed(2) : "0"}%  ·  ${bars} bar`;
-    label(c, (p[0].x + p[1].x) / 2, Math.min(p[0].y, p[1].y) - 10, txt, s, e, "center");
-  }, { shortcut: "M" }),
-  priceRange: t("Fiyat aralığı", "Ölçüm", 2, I.range, (c, p, s, e) => {
-    const a = { x: Math.min(p[0].x, p[1].x), y: p[0].y }, b = { x: Math.max(p[0].x, p[1].x), y: p[1].y };
-    box(c, a, b, { ...s, fill: 0.08 });
-    const d = e.priceAt(p[1].y) - e.priceAt(p[0].y);
-    label(c, (a.x + b.x) / 2, Math.min(a.y, b.y) - 10, `${e.fmt(d)}  ${(d / (e.priceAt(p[0].y) || 1) * 100).toFixed(2)}%`, s, e, "center");
-  }),
-  dateRange: t("Tarih aralığı", "Ölçüm", 2, I.range, (c, p, s, e) => {
-    const a = { x: p[0].x, y: 8 }, b = { x: p[1].x, y: e.h - 8 };
-    box(c, a, b, { ...s, fill: 0.06 });
-    label(c, (p[0].x + p[1].x) / 2, 16, `${Math.abs(e.barsBetween(p[0].x, p[1].x))} bar`, s, e, "center");
-  }),
-  dataRange: t("Tarih + fiyat", "Ölçüm", 2, I.range, (c, p, s, e) => {
-    box(c, p[0], p[1], { ...s, fill: 0.08 });
-    const d = e.priceAt(p[1].y) - e.priceAt(p[0].y);
-    label(c, (p[0].x + p[1].x) / 2, Math.min(p[0].y, p[1].y) - 10,
-      `${e.fmt(d)} · ${Math.abs(e.barsBetween(p[0].x, p[1].x))} bar`, s, e, "center");
-  }),
+  measure: t("Ölçüm", "Ölçüm", 2, I.ruler, (c, p, s, e) => rangeTool(c, p, s, e), { shortcut: "M" }),
+  priceRange: t("Fiyat aralığı", "Ölçüm", 2, I.range, (c, p, s, e) => rangeTool(c, p, s, e, { time: false })),
+  dateRange: t("Tarih aralığı", "Ölçüm", 2, I.range, (c, p, s, e) => rangeTool(c, p, s, e, { price: false })),
+  dataRange: t("Tarih + fiyat", "Ölçüm", 2, I.range, (c, p, s, e) => rangeTool(c, p, s, e)),
 
   /* ── elliott & cycles ── */
   elliottImpulse: t("Elliott itki (1-5)", "Dalga", 6, I.elliott, (c, p, s, e) =>
@@ -766,7 +888,7 @@ export const TOOL_GROUPS = (() => {
   return [...groups.entries()].map(([name, items]) => ({ name, items }));
 })();
 
-export const DEFAULT_STYLE = { color: "#4c8dff", width: 1.5, dash: [], fill: 0.12, fontSize: 11 };
+export const DEFAULT_STYLE = { color: "#4c8dff", width: 2, dash: [], fill: 0.12, fontSize: 12 };
 
 export const PALETTE = [
   "#4c8dff", "#26a69a", "#ef5350", "#e0a93b", "#c77dff",
