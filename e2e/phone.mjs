@@ -222,6 +222,31 @@ try {
     pPage && pList && pPage.path.includes(encodeURIComponent(watched.at(-1))) && pPage.s < pList.e && twice(fromPano).length === 0 && older(fromPano) === 0,
     JSON.stringify({ page: pPage?.path, twice: twice(fromPano), older: older(fromPano) }));
 
+  // A stream that fails while the page opens asks whether the session still
+  // holds. That question joins the account menu's own rather than going out
+  // a second time: a stream dropping at the wrong moment failed P17 now and
+  // then. Here it happens every time: the stream is refused, and the
+  // menu's question is held for 800 ms so the stream's error lands while it
+  // is out. The requests are counted as they leave the browser (the page's
+  // resource timings did not list the second one).
+  let holding = true;
+  const sent = [];
+  b.on((m) => {
+    if (!holding || m.method !== "Fetch.requestPaused") return;
+    const { requestId, request } = m.params;
+    sent.push({ live: request.url.includes("/api/live"), at: Date.now() });
+    if (sent.at(-1).live) send("Fetch.failRequest", { requestId, errorReason: "ConnectionRefused" });
+    else setTimeout(() => send("Fetch.continueRequest", { requestId }), 800);
+  });
+  await send("Fetch.enable", { patterns: [{ urlPattern: "*/api/live*" }, { urlPattern: "*/api/auth/me*" }] });
+  await opening("/pano", barsOf(watched.at(-1)));
+  holding = false;
+  await send("Fetch.disable");
+  const refused = sent.find((s) => s.live);
+  const repeated = refused ? sent.filter((s) => !s.live && s.at >= refused.at && s.at - refused.at < 500).length : -1;
+  check("P17b akış açılışta koparsa oturum sorusu ikinci kez gitmiyor", refused && repeated === 0,
+    JSON.stringify({ refused: !!refused, againWithin500ms: repeated }));
+
   const offList = ["binance:DOGEUSDT", "binance:LTCUSDT", "binance:ADAUSDT", "binance:LINKUSDT", "binance:DOTUSDT"].find((s) => !watched.includes(s));
   await js(`localStorage.setItem('last-symbol', ${JSON.stringify(offList)}); localStorage.setItem('view', 'chart')`);
   await opening("/", barsOf(watched[0]));

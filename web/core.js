@@ -77,11 +77,13 @@ function toLogin() {
   location.replace(here === "/" ? "/login" : `/login?next=${encodeURIComponent(here)}`);
 }
 
-async function checkSession() {
-  try {
-    const res = await fetch("/api/auth/me", { cache: "no-store" });
-    if (res.status === 401) toLogin();
-  } catch { /* offline: the stream's own retry handles it */ }
+// checkSession asks whether the session still holds; api() sends a 401 to
+// the sign-in page. It goes through api() so it joins the account menu's
+// own question when the stream drops while the page opens: a bare fetch
+// asked the server the same thing twice at once on a slow line. The answer
+// is no-store on the server, so a joined one is as fresh as a new one.
+function checkSession() {
+  api("/api/auth/me").catch(() => { /* offline: the stream's own retry handles it */ });
 }
 
 // Privacy mode: amounts of money blur (balances, P/L in dollars, the
