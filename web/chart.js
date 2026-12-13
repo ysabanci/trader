@@ -15,7 +15,7 @@ import { DrawingLayer } from "./drawings.js";
 import { Extremes } from "./extremes.js";
 import { killzoneAt } from "./sessions.js";
 import { logicalToX } from "./coords.js";
-import { attachAlerts, paintAlerts, openAlertDialog, canAlert, alertsSymbolChanged } from "./alerts.js";
+import { attachAlerts, paintAlerts, openAlertDialog, canAlert, alertsSymbolChanged, alertAt, alertTipAt, alertMenuItems } from "./alerts.js";
 import { attachDemo, paintDemo, demoSymbolChanged, demoMenuItems, demoTipAt } from "./demo.js";
 import { setPane, sidePane, PHONE } from "./sidebar.js";
 import { setTickerSymbols } from "./ticker.js";
@@ -383,6 +383,10 @@ export function initChart() {
     redraw: () => state.layer?.redraw(),
     lastPrice: () => quotes.get(state.symbol)?.price ?? state.candles[state.candles.length - 1]?.close,
     axisWidth: () => state.chart.priceScale("right").width(),
+    stage: () => $("#chart-stage"),
+    round: (v) => Number(v.toFixed(state.digits)),
+    price: (v) => chartPrice(v),
+    font: CHART_FONT,
   });
   attachDemo({
     symbol: () => state.symbol,
@@ -2075,7 +2079,7 @@ function bindCanvasTips(stage) {
     if (ev.buttons || state.layer?.tool || state.layer?.drag) { tipAt("", 0, 0); return; }
     const r = stage.getBoundingClientRect();
     const x = ev.clientX - r.left, y = ev.clientY - r.top;
-    let text = demoTipAt(x, y) || tradeTipAt(x, y);
+    let text = alertTipAt(x, y) || demoTipAt(x, y) || tradeTipAt(x, y);
     if (!text && y <= (state.layer?.h ?? r.height)) {
       const item = state.layer?.hitItem(x, y);
       if (item) text = `${TOOLS[item.tool]?.name || "Çizim"} · sürükle: taşı · sağ tık: seçenekler`;
@@ -2693,6 +2697,12 @@ function menuAt(stage, cx, cy) {
   const r = stage.getBoundingClientRect();
   const x = cx - r.left, y = cy - r.top;
   if (y > state.layer.h) return false; // an oscillator pane
+  // An alert's label or line, over whatever lies under it.
+  const alert = alertAt(x, y);
+  if (alert) {
+    openAlertMenu(alert, cx, cy);
+    return true;
+  }
   const item = state.layer.hitItem(x, y);
   if (!item) {
     // On the plot, off any object, the one thing worth offering is an alert
@@ -2777,6 +2787,24 @@ function openDrawingMenu(item, x, y) {
     row("Gizle", "", () => L.update(item.id, { hidden: true })),
     el("div", { class: "menu-sep" }),
     row("Sil", "⌫", () => deleteSelectedDrawing(), "danger"),
+  ]);
+  document.body.append(menu);
+  placeMenu(menu, anchor, 2);
+  openMenu = menu;
+  setTimeout(() => document.addEventListener("pointerdown", closeOnOutside, true), 0);
+}
+
+// openAlertMenu is an alert's own menu, as TradingView's right click on an
+// alert line: edit, stop, remove.
+function openAlertMenu(a, x, y) {
+  closeMenu();
+  const anchor = pointAnchor(x, y);
+  const menu = el("div", { class: "rail-menu draw-ctx" }, [
+    el("div", { class: "grp", text: "Alarm" }),
+    ...alertMenuItems(a, anchor).map((o) => el("button", {
+      type: "button", class: o.danger ? "danger" : "",
+      onclick: () => { closeMenu(); o.run(); },
+    }, [el("span", { text: o.label })])),
   ]);
   document.body.append(menu);
   placeMenu(menu, anchor, 2);

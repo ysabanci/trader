@@ -357,18 +357,28 @@ export const SECTIONS = [
       { h: "Alarm kurmanın dört yolu" },
       {
         items: [
-          { ui: "+ Fiyat alarmı", t: "Fiyata alarm", d: "Alarmlar panelinin başında. Güncel fiyatla dolu bir form açar: fiyatı değiştir, **Yukarı keser / Aşağı keser / İkisi de**, tekrar ve süre seç, **Kur**. Telefonda alarm kurmanın yolu budur; form alttan açılır." },
+          { ui: "+ Fiyat alarmı", t: "Fiyata alarm", d: "Alarmlar panelinin başında. Güncel fiyatla dolu bir form açar: fiyatı değiştir, koşulu, tekrarı ve süreyi seç, **Kur**. Telefonda alarm kurmanın yolu budur; form alttan açılır." },
           { ui: "Sağ tık", t: "Çizime alarm", d: "Çizime sağ tıkla → **Alarm kur…**. Yatay çizgi, yatay ışın, likidite, fiyat etiketi, trend, ışın, sonsuz çizgi, bilgi çizgisi, ok, dikdörtgen, FVG, order block ve breaker'da çalışır. Alarm çizime bağlanır: çizimi taşırsan alarm da taşınır, silersen alarm da silinir." },
           { ui: "Sağ tık", t: "Fiyata alarm", d: "Grafikte boş bir yere sağ tıkla (telefonda parmağını yarım saniye basılı tut) → **Alarm kur · fiyat**: tıkladığın fiyata alarm." },
           { ui: "⌥A", t: "İmleçteki fiyat", d: "İmlecin altındaki fiyata alarm penceresi açar." },
+        ],
+      },
+      { h: "Grafikte alarm" },
+      { p: "Kurulu her alarm grafikte TradingView'deki gibi görünür: seviyesinde sarı kesikli bir çizgi, fiyat ekseninde fiyatı ve eksenin yanında zilli bir etiket. Etikette koşul yazar (ör. **Kesişme · 15 dk**). Çizime kurulan alarmda yalnız etiket vardır; çizgisi çizimin kendisidir. Durdurulan ya da tetiklenip kapanan alarm grafikte görünmez, listede durur." },
+      {
+        items: [
+          { ui: "Sürükle", t: "Taşı", d: "Fiyat alarmının çizgisini ya da etiketini yukarı aşağı sürükle: alarm bıraktığın fiyata taşınır. Çizime kurulan alarm çizimle birlikte taşınır." },
+          { ui: "Tıkla", t: "Düzenle", d: "Etikete ya da çizgiye tıklamak alarm penceresini o alarmla açar: fiyatı, koşulu, tetiği, tekrarı, süreyi ve notu değiştir, **Kaydet**. Durdurulmuş bir alarmda düğme **Kaydet ve kur** olur; kaydedince alarm yeniden kurulur. Pencerenin altında **Durdur** ve **Sil** de var." },
+          { ui: "✕", t: "Sil", d: "Etiketin sağındaki ✕ alarmı siler; birkaç saniye içinde çıkan **Geri al** ile geri getirilir." },
+          { ui: "Sağ tık", t: "Alarm menüsü", d: "Alarmın çizgisine ya da etiketine sağ tıkla (telefonda basılı tut): **Alarmı düzenle…**, **Durdur**, **Sil**." },
         ],
       },
       { h: "Alarm penceresi" },
       {
         items: [
           { t: "Konu", d: "Alarmın neye kurulduğu: bir fiyat ya da bir çizim." },
-          { t: "Koşul", d: "**Yukarı keser**, **Aşağı keser** ya da **İkisi de**. Eğimli çizgilerde kesişim, çizginin o anki fiyatına göre hesaplanır. Bölgelerde koşul fiyatın **bölgeye girmesidir**." },
-          { t: "Tetik", d: "**Dokununca**: fiyat seviyeye gelince. Sunucu canlı fiyatın yanında kapanan her 1 dakikalık mumun yükseğine ve düşüğüne de bakar; iki fiyat örneği arasında seviyeye değip dönen bir fitil de alarmı çalar, mesajda o mumun saati yazar (en fazla bir dakika kadar geç gelir). **… mum kapanışı** (1 dk'dan günlüğe): o periyodun mumu seviyenin ötesinde kapanınca, bir önceki mum berisinde kapandıysa çalar; dokunmalar sayılmaz. Bölgede mum bölgenin içinde kapanınca çalar." },
+          { t: "Koşul", d: "TradingView'deki seçenekler. **Kesişme** (varsayılan): fiyat seviyeyi hangi yönden geçerse geçsin. **Yukarı kesişme**: yalnız aşağıdan yukarı geçince; **Aşağı kesişme**: yalnız yukarıdan aşağı geçince. Bir kez çalacak bir alarmda Kesişme yeter, çünkü fiyatın şu an hangi tarafta olduğu yönü zaten belirler; yön seçmek **Her seferinde** tekrarlanan alarmda işe yarar (ör. yalnız kırılımlarda haber ver, geri dönüşlerde verme). Eğimli çizgilerde kesişim, çizginin o anki fiyatına göre hesaplanır. Bölgelerde: **Bölgeye giriş** fiyat dışarıdan bölgeye girince, **Bölgeden çıkış** içeriden dışarı çıkınca." },
+          { t: "Tetik", d: "**Dokununca**: fiyat seviyeye gelince. Sunucu canlı fiyatın yanında kapanan her 1 dakikalık mumun yükseğine ve düşüğüne de bakar; iki fiyat örneği arasında seviyeye değip dönen bir fitil de alarmı çalar, mesajda o mumun saati yazar (en fazla bir dakika kadar geç gelir). **… mum kapanışı** (1 dk'dan günlüğe): o periyodun mumu seviyenin ötesinde kapanınca, bir önceki mum berisinde kapandıysa çalar; dokunmalar sayılmaz. Bölgede mum bölgenin içinde kapanınca (çıkışta dışında kapanınca) çalar." },
           { t: "Tekrar", d: "**Bir kez**: tetiklenince kapanır. **Her seferinde**: her kesişimde yeniden haber verir, en fazla dakikada bir." },
           { t: "Süre", d: "**Süresiz**, **1 gün**, **1 hafta** ya da **1 ay**; süre dolunca alarm kapanır." },
           { t: "Not", d: "Bildirimin ikinci satırında görünecek hatırlatma; örneğin “Londra'da short ara”." },
@@ -380,8 +390,9 @@ export const SECTIONS = [
         items: [
           { ui: "BTCUSDT · Hepsi", t: "Kapsam", d: "Yalnız bu sembolün ya da bütün sembollerin alarmları." },
           { ui: "●", t: "Durum noktası", d: "Alarmın etkin, tetiklenmiş ya da durdurulmuş olduğunu gösterir." },
+          { t: "Satıra tıkla", d: "Fiyat, çizim ve bölge alarmlarında alarm penceresini o alarmla açar: değiştir ve **Kaydet**." },
           { ui: "❚❚ / ▶", t: "Durdur / yeniden kur", d: "Alarmı silmeden durdurur ya da yeniden etkinleştirir." },
-          { ui: "✕", t: "Sil", d: "Alarmı siler." },
+          { ui: "✕", t: "Sil", d: "Alarmı siler; birkaç saniye içinde **Geri al** ile geri getirilir." },
           { ui: "☐", t: "Süpürme alarmı", d: "“…PDH/PDL, Asya ve hafta seviyeleri süpürülünce haber ver” kutusu: bu sembolün önceki gün ve hafta yüksek/düşüklerinden ya da son Asya seansının yüksek/düşüğünden biri süpürüldüğünde haber verir." },
           { ui: "PDH · PDL · … · Gece yarısı açılışı", t: "Seviye alarmları", d: "Tek tıkla bu sembolün bir seviyesine alarm kurar: önceki gün ve hafta yüksek/düşüğü (PDH, PDL, PWH, PWL), Asya ve Londra seansının yüksek/düşüğü, New York gece yarısı açılışı. Önce koşulu seç: **Dokununca** fiyat seviyeye gelince, **Süpürüp dönünce** fiyat seviyenin ötesine geçip 15 dakikalık mumla geri kapanınca çalar (açılış süpürülmez). Alarm seviyeyi izler: gün ya da hafta dönünce yeni seviyeye geçer ve her seviye için en fazla bir kez haber verir; her sabah yeniden kurman gerekmez. Yanan düğmeye yeniden basmak alarmı kaldırır. Düğmenin üstünde durunca seviyenin şu anki fiyatı görünür." },
           { ui: "Telegram · Bana · Grup", t: "Telegram hedefleri", d: "Yalnız yöneticide görünür. Fiyat ve çizim alarmları, süpürme alarmları, ICT olayları, BTC likidasyon bölgeleri, haber uyarıları, demo hesap ve giriş/güvenlik bildirimleri için ayrı ayrı: **Bana** özel sohbetine, **Grup** Telegram grubuna gönderir. Değişiklik bir sonraki mesajdan geçerlidir. Grup sunucuda tanımlı değilse Grup sütunu soluktur. Giriş bildirimleri e-posta ve IP içerir; gruba açarsan gruptaki herkes görür." },

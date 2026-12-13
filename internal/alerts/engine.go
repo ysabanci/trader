@@ -168,8 +168,8 @@ func (e *Engine) OnPrice(symbol string, price float64) {
 		case store.AlertLine:
 			ok, dir = crossed(a.Cond, prev, price, lineAt(a.Points, now.Unix()))
 		case store.AlertZone:
-			ok = entered(prev, price, a.Points[0].Price, a.Points[1].Price)
-			dir = store.CondEnter
+			ok = zoneMet(a.Cond, prev, price, a.Points[0].Price, a.Points[1].Price)
+			dir = a.Cond
 		case store.AlertLevel:
 			if l, live := e.levelLocked(a, now); live {
 				ok, dir = crossed(store.CondCross, prev, price, l.Price)
@@ -362,7 +362,11 @@ func (e *Engine) message(a *store.Alert, price float64, dir, detail, extra strin
 		line = fmt.Sprintf("💧 %s %s", sym, detail)
 	case a.Kind == store.AlertZone:
 		lo, hi := minF(a.Points[0].Price, a.Points[1].Price), maxF(a.Points[0].Price, a.Points[1].Price)
-		line = fmt.Sprintf("🔔 %s %s–%s bölgesine girdi", sym, notify.Price(lo), notify.Price(hi))
+		went := "bölgesine girdi"
+		if a.Cond == store.CondExit {
+			went = "bölgesinden çıktı"
+		}
+		line = fmt.Sprintf("🔔 %s %s–%s %s", sym, notify.Price(lo), notify.Price(hi), went)
 		if n := toolNames[a.Tool]; n != "" {
 			line += " (" + n + ")"
 		}

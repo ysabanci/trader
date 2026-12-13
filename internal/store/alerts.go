@@ -40,7 +40,7 @@ CREATE INDEX IF NOT EXISTS alerts_active ON alerts (active);
 const (
 	AlertPrice = "price" // a level: cond up, down or cross
 	AlertLine  = "line"  // a sloped line through two points, extended right: up, down, cross
-	AlertZone  = "zone"  // a price band: cond enter
+	AlertZone  = "zone"  // a price band: cond enter or exit
 	AlertSweep = "sweep" // ChartGo reports a level swept on the symbol
 	// AlertLevel follows one of the detector's levels (Level) as it rolls to
 	// the new day's or week's: cond cross, or sweep for traded through and
@@ -51,6 +51,7 @@ const (
 	CondDown  = "down"
 	CondCross = "cross"
 	CondEnter = "enter"
+	CondExit  = "exit"
 	CondSweep = "sweep"
 
 	ModeOnce  = "once"
@@ -126,7 +127,11 @@ func (a *Alert) Validate() error {
 		if len(a.Points) != 2 || a.Points[0].Price == a.Points[1].Price {
 			return errors.New("bölge alarmı iki farklı fiyat ister")
 		}
-		a.Cond = CondEnter
+		// Entering is what a zone alert meant before leaving could be
+		// chosen; any other condition still reads as that.
+		if a.Cond != CondExit {
+			a.Cond = CondEnter
+		}
 	case AlertSweep:
 		a.Cond, a.Price, a.Points, a.Close = "", 0, nil, ""
 	case AlertLevel:
@@ -306,7 +311,10 @@ func (s *Store) AlertSymbols() ([]string, error) {
 // AlertPatch is what an owner may change on an existing alert. Nil leaves a
 // field alone.
 type AlertPatch struct {
-	Active  *bool      `json:"active"`
+	Active *bool `json:"active"`
+	// Price moves a price alert's level: its line dragged on the chart. An
+	// alert on a drawing moves with the drawing instead.
+	Price   *float64   `json:"price"`
 	Cond    *string    `json:"cond"`
 	Mode    *string    `json:"mode"`
 	Close   *string    `json:"close"`
@@ -327,6 +335,12 @@ func (s *Store) UpdateAlert(owner string, id int64, p AlertPatch) (Alert, error)
 	if p.Active != nil {
 		rearm = *p.Active && !a.Active
 		a.Active = *p.Active
+	}
+	if p.Price != nil {
+		if a.Kind != AlertPrice || a.DrawingID != "" {
+			return a, errors.New("bu alarmın fiyatı çizimiyle birlikte değişir")
+		}
+		a.Price = *p.Price
 	}
 	if p.Cond != nil {
 		a.Cond = *p.Cond
@@ -353,10 +367,10 @@ func (s *Store) UpdateAlert(owner string, id int64, p AlertPatch) (Alert, error)
 	if a.Active {
 		active = 1
 	}
-	q := `UPDATE alerts SET cond=?, mode=?, close_tf=?, note=?, expires=?, active=? WHERE owner=? AND id=?`
-	args := []any{a.Cond, a.Mode, a.Close, a.Note, msOrZero(a.Expires), active, owner, id}
+	q := `UPDATE alerts SET price=?, cond=?, mode=?, close_tf=?, note=?, expires=?, active=? WHERE owner=? AND id=?`
+	args := []any{a.Price, a.Cond, a.Mode, a.Close, a.Note, msOrZero(a.Expires), active, owner, id}
 	if rearm {
-		q = `UPDATE alerts SET cond=?, mode=?, close_tf=?, note=?, expires=?, active=?, fired=0, triggered=0 WHERE owner=? AND id=?`
+		q = `UPDATE alerts SET price=?, cond=?, mode=?, close_tf=?, note=?, expires=?, active=?, fired=0, triggered=0 WHERE owner=? AND id=?`
 		a.Fired, a.Triggered = 0, nil
 	}
 	if _, err := s.db.Exec(q, args...); err != nil {

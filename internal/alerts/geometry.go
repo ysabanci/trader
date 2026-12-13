@@ -95,3 +95,12 @@ func entered(prev, cur, a, b float64) bool {
 	in := func(p float64) bool { return p >= lo && p <= hi }
 	return !in(prev) && in(cur)
 }
+
+// zoneMet reports whether a move met a zone alert's condition: into the
+// band, or out of it.
+func zoneMet(cond string, prev, cur, a, b float64) bool {
+	if cond == store.CondExit {
+		return entered(cur, prev, a, b)
+	}
+	return entered(prev, cur, a, b)
+}

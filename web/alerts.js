@@ -6,7 +6,7 @@
 // on the browsers it was turned on in (sw.js). What happens here is the part
 // that needs a screen.
 
-import { $, el, svg, api, post, put, patch, del, toast, guard, onLive, placeMenu, price, ticker } from "./core.js";
+import { $, el, svg, api, post, put, patch, del, toast, guard, onLive, placeMenu, price, ticker, undoable } from "./core.js";
 import { TOOLS } from "./tools.js";
 import { onPane, togglePane, sidePane, setRailCount } from "./sidebar.js";
 
@@ -34,6 +34,12 @@ const state = {
   ict: { data: null, watch: [], at: 0, loading: false, open: false }, // the account's ICT choice (/api/alerts/ict)
   ctx: null,       // what the chart hands over: symbol, layer, series, redraw
   scope: "symbol",  // the list shows this symbol's alerts, or all of them
+  gone: new Set(),  // deleted here, the server told a few seconds later (undoable)
+  hits: [],         // the alert labels' parts painted this frame
+  lines: [],        // the price alerts' lines painted this frame, to grab
+  drag: null,       // {id, price, y0, moved, onLabel}: a line being moved
+  hover: null,      // the alert under the pointer, drawn brighter
+  cursor: false,    // this module set the stage's cursor
 };
 
 /* ── wiring ─────────────────────────────────────────────────────────── */
@@ -53,6 +59,7 @@ export function attachAlerts(ctx) {
   });
   $("#btn-alerts")?.addEventListener("click", () => openAlertList());
   onPane("alerts", (open) => { if (open) { renderList(); refresh(); } });
+  bindPointer();
   refresh();
 }
 
@@ -77,8 +84,36 @@ export async function refresh() {
   renderList();
 }
 
+// mine is the account's alerts as the page shows them: without those just
+// deleted here, which the server still has for a few seconds.
+const mine = () => state.all.filter((a) => !state.gone.has(a.id));
+
 function forSymbol(sym) {
-  return state.all.filter((a) => a.symbol === sym);
+  return mine().filter((a) => a.symbol === sym);
+}
+
+// shown repaints whatever shows the alerts, after a change made here.
+function shown() {
+  updateBadge();
+  state.ctx?.redraw();
+  renderList();
+}
+
+// stopAlert switches an alert off; it stays in the list to be set again.
+async function stopAlert(a) {
+  await patch(`/api/alerts?id=${a.id}`, { active: false });
+  toast("Alarm durduruldu — Alarmlar listesinden yeniden kurulur");
+  await refresh();
+}
+
+// removeAlert deletes an alert at once, with a few seconds to take it back.
+function removeAlert(a) {
+  undoable({
+    text: `Alarm silindi · ${subject(a)}`,
+    apply: () => { state.gone.add(a.id); shown(); },
+    revert: () => { state.gone.delete(a.id); shown(); },
+    url: `/api/alerts?id=${a.id}`,
+  });
 }
 
 // alertsSymbolChanged follows the chart to another instrument.
@@ -289,7 +324,14 @@ function reachText() {
 
 /* ── describing an alert ────────────────────────────────────────────── */
 
-const COND = { up: "yukarı keserse", down: "aşağı keserse", cross: "keserse", enter: "bölgeye girerse" };
+const COND = { up: "yukarı keserse", down: "aşağı keserse", cross: "keserse", enter: "bölgeye girerse", exit: "bölgeden çıkarsa" };
+// The conditions to choose from, TradingView's: Crossing first, which fires
+// whichever way the price comes; Crossing Up and Down only from below or
+// from above. A zone takes Entering or Exiting.
+const COND_CHOICES = {
+  level: [["cross", "Kesişme"], ["up", "Yukarı kesişme"], ["down", "Aşağı kesişme"]],
+  zone: [["enter", "Bölgeye giriş"], ["exit", "Bölgeden çıkış"]],
+};
 const MODE = { once: "bir kez", every: "her seferinde" };
 // The timeframes an alert can wait for a candle close on (store.CloseFrames).
 const CLOSE = [["1m", "1 dk"], ["5m", "5 dk"], ["15m", "15 dk"], ["30m", "30 dk"], ["1h", "1 saatlik"], ["4h", "4 saatlik"], ["1d", "Günlük"]];
@@ -334,23 +376,31 @@ function when(iso) {
 /* ── setting an alert ───────────────────────────────────────────────── */
 
 // openAlertDialog sets an alert on a drawing, or on a price when there is no
-// drawing. anchor is anything placeMenu can measure.
-export function openAlertDialog({ symbol, drawing = null, space = "", at = null, anchor }) {
+// drawing; given an alert, it edits that one. anchor is anything placeMenu
+// can measure.
+export function openAlertDialog({ symbol, drawing = null, space = "", at = null, anchor, alert = null }) {
   const pop = popover();
   pop.dataset.mode = "dialog";
   const layer = state.ctx.layer();
-  const tool = drawing?.tool;
-  const isZone = tool && ZONE_TOOLS.includes(tool);
+  const editing = !!alert;
+  if (editing) symbol = alert.symbol;
+  const tool = editing ? alert.tool : drawing?.tool;
+  const kind = editing ? alert.kind
+    : !drawing ? "price" : ZONE_TOOLS.includes(tool) ? "zone" : LINE_TOOLS.includes(tool) ? "line" : "price";
+  const isZone = kind === "zone";
+  // Only a free price alert has a price to type: one on a drawing goes where
+  // the drawing goes.
+  const typed = editing ? movable(alert) : !drawing;
   const current = Number(state.ctx.lastPrice?.()) || null;
-  let level = at ?? drawing?.points?.[0]?.price ?? current ?? 0;
+  let level = editing ? alert.price : at ?? drawing?.points?.[0]?.price ?? current ?? 0;
 
+  // Crossing, as on TradingView: for an alert that fires once, the side the
+  // price is on already says which way it will cross.
   const form = {
-    cond: isZone ? "enter" : (tool && LINE_TOOLS.includes(tool)) ? "cross"
-      : current && level ? (level > current ? "up" : "down") : "cross",
-    mode: "once",
-    close: "",
-    days: 0,
-    note: "",
+    cond: alert?.cond || (isZone ? "enter" : "cross"),
+    mode: alert?.mode || "once",
+    close: alert?.close || "",
+    days: alert?.expires ? "keep" : 0,
   };
 
   const chips = (key, options) => el("div", { class: "tf-chips" }, options.map(([v, label]) => el("button", {
@@ -362,13 +412,26 @@ export function openAlertDialog({ symbol, drawing = null, space = "", at = null,
     },
   })));
 
-  const priceInput = drawing ? null : el("input", {
+  const priceInput = typed ? el("input", {
     type: "number", step: "any", inputmode: "decimal", value: level ? String(+level.toPrecision(8)) : "",
     class: "alert-price", oninput: (ev) => { level = Number(ev.target.value); },
-  });
-  const note = el("input", { type: "text", maxlength: "200", placeholder: "Not (isteğe bağlı) — ör. Londra'da short ara" });
+  }) : null;
+  const note = el("input", { type: "text", class: "alert-note", maxlength: "200", value: alert?.note || "", placeholder: "Not (isteğe bağlı) — ör. Londra'da short ara" });
 
   const submit = guard(async () => {
+    if (editing) {
+      if (typed && !(level > 0)) throw new Error("Geçerli bir fiyat gir");
+      // Saving sets a stopped or spent alert going again, as on TradingView.
+      const body = { cond: form.cond, mode: form.mode, close: form.close, note: note.value.trim(), active: true };
+      if (typed) body.price = level;
+      if (form.days === 0 && alert.expires) body.noExpiry = true;
+      if (form.days > 0) body.expires = new Date(Date.now() + form.days * 864e5).toISOString();
+      await patch(`/api/alerts?id=${alert.id}`, body);
+      pop.hidden = true;
+      toast(alert.active ? "Alarm güncellendi" : "Alarm güncellendi ve yeniden kuruldu");
+      await refresh();
+      return;
+    }
     const body = { symbol, mode: form.mode, note: note.value.trim() };
     if (form.close) body.close = form.close;
     if (form.days) body.expires = new Date(Date.now() + form.days * 864e5).toISOString();
@@ -385,17 +448,35 @@ export function openAlertDialog({ symbol, drawing = null, space = "", at = null,
     await refresh();
   });
 
+  const conds = isZone ? COND_CHOICES.zone : COND_CHOICES.level;
+  const days = [[0, "Süresiz"], [1, "1 gün"], [7, "1 hafta"], [30, "1 ay"]];
+  if (form.days === "keep") days.unshift(["keep", `bitiş ${when(alert.expires)}`]);
+  const close = () => { pop.hidden = true; };
+  const actions = editing ? [
+    el("button", { class: "ghost small danger", type: "button", text: "Sil", onclick: () => { close(); removeAlert(alert); } }),
+    alert.active ? el("button", { class: "ghost small", type: "button", text: "Durdur", onclick: guard(async () => { close(); await stopAlert(alert); }) }) : null,
+    el("button", { class: "primary small", type: "button", text: alert.active ? "Kaydet" : "Kaydet ve kur", onclick: submit }),
+  ] : [el("button", { class: "primary small", type: "button", text: "Kur", onclick: submit })];
+
   pop.replaceChildren(
     el("div", { class: "pop-head" }, [
-      el("span", { text: `Alarm · ${ticker(symbol)}` }),
-      el("button", { class: "ghost small", type: "button", text: "✕", onclick: () => { pop.hidden = true; } }),
+      el("span", { text: `${editing ? "Alarmı düzenle" : "Alarm"} · ${ticker(symbol)}` }),
+      el("button", { class: "ghost small", type: "button", text: "✕", onclick: close }),
     ]),
     el("div", { class: "style-grid alert-form" }, [
       el("span", { text: "Konu" }),
-      drawing ? el("span", { class: "alert-subject", text: subject({ kind: isZone ? "zone" : LINE_TOOLS.includes(tool) ? "line" : "price", tool, price: level, points: drawing.points }) })
-        : priceInput,
-      isZone ? null : el("span", { text: "Koşul" }),
-      isZone ? null : chips("cond", [["up", "Yukarı keser"], ["down", "Aşağı keser"], ["cross", "İkisi de"]]),
+      typed ? priceInput : el("span", {
+        class: "alert-subject",
+        text: subject(editing ? alert : { kind, tool, price: level, points: drawing.points }),
+      }),
+      el("span", { text: "Koşul" }),
+      el("select", {
+        class: "alert-cond", "aria-label": "Koşul",
+        title: isZone
+          ? "Bölgeye giriş: fiyat dışarıdan bölgeye girince. Bölgeden çıkış: içeriden dışarı çıkınca."
+          : "Kesişme: fiyat seviyeyi hangi yönden geçerse geçsin. Yukarı kesişme yalnız aşağıdan yukarı, aşağı kesişme yalnız yukarıdan aşağı geçince çalar.",
+        onchange: (ev) => { form.cond = ev.target.value; },
+      }, conds.map(([v, label]) => el("option", { value: v, text: label, selected: form.cond === v ? "" : null }))),
       el("span", { text: "Tetik" }),
       el("select", {
         class: "alert-close", "aria-label": "Tetik",
@@ -403,18 +484,18 @@ export function openAlertDialog({ symbol, drawing = null, space = "", at = null,
         onchange: (ev) => { form.close = ev.target.value; },
       }, [
         el("option", { value: "", text: "Dokununca" }),
-        ...CLOSE.map(([v, label]) => el("option", { value: v, text: `${label} mum kapanışı` })),
+        ...CLOSE.map(([v, label]) => el("option", { value: v, text: `${label} mum kapanışı`, selected: form.close === v ? "" : null })),
       ]),
       el("span", { text: "Tekrar" }),
       chips("mode", [["once", "Bir kez"], ["every", "Her seferinde"]]),
       el("span", { text: "Süre" }),
-      chips("days", [[0, "Süresiz"], [1, "1 gün"], [7, "1 hafta"], [30, "1 ay"]]),
+      chips("days", days),
       el("span", { text: "Not" }),
       note,
     ]),
     el("div", { class: "alert-foot" }, [
       el("span", { class: "muted", text: reachText() }),
-      el("button", { class: "primary small", type: "button", text: "Kur", onclick: submit }),
+      el("span", { class: "alert-foot-acts" }, actions),
     ]),
   );
   placeMenu(pop, anchor, 2);
@@ -448,12 +529,15 @@ function renderList() {
   const pop = $("#sp-alerts");
   if (!pop || sidePane() !== "alerts") return;
   const sym = state.ctx.symbol();
-  const items = state.scope === "symbol" ? forSymbol(sym) : state.all;
+  const items = state.scope === "symbol" ? forSymbol(sym) : mine();
   const sweep = forSymbol(sym).find((a) => a.kind === "sweep");
 
   const row = (a) => el("div", { class: "alert-row" + (a.active ? "" : " off") }, [
     el("span", { class: "alert-dot" + (a.active ? " on" : a.triggered ? " fired" : "") }),
-    el("div", { class: "alert-text" }, [
+    el("div", {
+      class: "alert-text" + (editable(a) ? " editable" : ""), title: editable(a) ? "Düzenle" : null,
+      onclick: editable(a) ? (ev) => openAlertDialog({ alert: a, anchor: ev.currentTarget }) : null,
+    }, [
       el("div", { class: "alert-main", text: `${state.scope === "all" ? ticker(a.symbol) + " · " : ""}${subject(a)} ${describe(a)}` }),
       el("div", { class: "alert-meta", text: [
         a.kind === "level" && a.mode === "every" ? "her yeni seviyede" : MODE[a.mode],
@@ -468,7 +552,7 @@ function renderList() {
     }, svg(a.active ? "M8 5v14M16 5v14" : "M7 4l13 8-13 8z")),
     el("button", {
       type: "button", class: "dl-btn", title: "Sil",
-      onclick: guard(async () => { await del(`/api/alerts?id=${a.id}`); await refresh(); }),
+      onclick: () => removeAlert(a),
     }, svg("M6 6l12 12M18 6L6 18")),
   ]);
 
@@ -737,47 +821,281 @@ function telegramRoutes() {
 
 /* ── on the chart ───────────────────────────────────────────────────── */
 
-// paintAlerts marks this symbol's armed alerts at their level: a free price
-// alert as a faint dashed line with its price, an alert on a drawing as a
-// small dot where the drawing is — the drawing itself already shows where.
+// An armed alert is drawn as TradingView draws one: a line at its level, a
+// label by the price axis and the level on the axis. The label's first part
+// says what the alert waits for; dragging it, or the line, moves a price
+// alert, and a click opens it to edit. Its ✕ deletes. An alert on a drawing
+// has the label alone: the drawing is its line, and moves it.
+
+const NEAR = 4;            // px either side of a line that grabs it
+const INK = "#131722";     // text on amber
+const GREY = "#787b86";
+
+// editable: the alerts with a level of their own, which the dialog edits.
+const editable = (a) => a.kind === "price" || a.kind === "line" || a.kind === "zone";
+// movable: the ones whose level is theirs to change, a drawing's being the
+// drawing's.
+const movable = (a) => a.kind === "price" && !a.drawingId;
+const byId = (id) => mine().find((a) => a.id === id) || null;
+
+// levelOf is where an alert's level stands now: a sloped line's moves on
+// with time; a zone is marked at its top.
+function levelOf(a, nowSec = Date.now() / 1000) {
+  if (a.kind === "price") return a.price;
+  if (a.kind === "line" && a.points?.length === 2) {
+    const [p, q] = a.points;
+    return p.price + (q.price - p.price) * (nowSec - p.time) / ((q.time - p.time) || 1);
+  }
+  if (a.kind === "zone" && a.points?.length === 2) return Math.max(a.points[0].price, a.points[1].price);
+  return 0;
+}
+
+// labelText is the alert's condition in the words of the dialog's list.
+function labelText(a) {
+  const cond = [...COND_CHOICES.level, ...COND_CHOICES.zone].find(([v]) => v === a.cond)?.[1] || "";
+  const close = a.close ? CLOSE.find(([k]) => k === a.close)?.[1] : null;
+  return [cond, close].filter(Boolean).join(" · ");
+}
+
+// paintAlerts draws this symbol's armed alerts and records where their
+// labels and lines are, for the pointer.
 export function paintAlerts(ctx, env) {
+  state.hits = [];
+  state.lines = [];
   const c = state.ctx;
   if (!c) return;
   const series = c.series();
   const axis = c.axisWidth?.() || 0;
   const right = env.w - axis;
-  const nowSec = Date.now() / 1000;
+  const fmt = c.price || price;
+  ctx.save();
+  ctx.font = `11px ${c.font || "sans-serif"}`;
+  ctx.textBaseline = "middle";
   for (const a of forSymbol(c.symbol())) {
-    if (!a.active || a.kind === "sweep" || a.kind === "level") continue;
-    let level;
-    if (a.kind === "price") level = a.price;
-    else if (a.kind === "line" && a.points?.length === 2) {
-      const [p, q] = a.points;
-      level = p.price + (q.price - p.price) * (nowSec - p.time) / ((q.time - p.time) || 1);
-    } else if (a.kind === "zone" && a.points?.length === 2) {
-      level = Math.max(a.points[0].price, a.points[1].price);
-    }
+    if (!a.active || !editable(a)) continue;
+    const drag = state.drag?.id === a.id && state.drag.moved ? state.drag : null;
+    const level = drag ? drag.price : levelOf(a);
     const y = series.priceToCoordinate(level);
     if (y === null || !isFinite(y) || y < 0 || y > env.h) continue;
-    ctx.save();
-    ctx.strokeStyle = AMBER;
-    ctx.fillStyle = AMBER;
+    const hot = !!drag || state.hover === a.id;
     if (!a.drawingId) {
-      ctx.globalAlpha = 0.55;
-      ctx.setLineDash([3, 4]);
+      const yr = Math.round(y) + 0.5;
+      ctx.strokeStyle = AMBER;
+      ctx.globalAlpha = hot ? 1 : 0.9;
       ctx.lineWidth = 1;
+      ctx.setLineDash(hot ? [] : [4, 4]);
       ctx.beginPath();
-      ctx.moveTo(0, Math.round(y) + 0.5);
-      ctx.lineTo(right, Math.round(y) + 0.5);
+      ctx.moveTo(0, yr);
+      ctx.lineTo(right, yr);
       ctx.stroke();
       ctx.setLineDash([]);
       ctx.globalAlpha = 1;
+      state.lines.push({ y, id: a.id });
+      axisTag(ctx, right, env.w, y, fmt(level));
     }
-    // A small bell at the right edge, by the price axis.
-    ctx.translate(right - 16, y - 6);
-    ctx.scale(0.5, 0.5);
-    ctx.lineWidth = 2.4;
-    ctx.stroke(new Path2D(BELL));
-    ctx.restore();
+    label(ctx, right - 8, y, [
+      { icon: true, text: labelText(a), fill: AMBER, color: INK, act: "edit", id: a.id },
+      { text: "✕", fill: "#fff", color: GREY, border: hot ? AMBER : GREY, act: "remove", id: a.id },
+    ]);
   }
+  ctx.restore();
 }
+
+// label draws a segmented tag ending at x, as the demo account's are, and
+// records each part for the pointer.
+function label(ctx, endX, y, parts) {
+  const h = 18, pad = 6, icon = 12;
+  const widths = parts.map((p) => pad * 2 + (p.icon ? icon + (p.text ? 4 : 0) : 0)
+    + (p.text ? Math.ceil(ctx.measureText(p.text).width) : 0));
+  let x = Math.round(endX - widths.reduce((s, w) => s + w, 0));
+  const top = Math.round(y - h / 2);
+  parts.forEach((p, i) => {
+    const w = widths[i];
+    ctx.fillStyle = p.fill;
+    ctx.fillRect(x, top, w, h);
+    if (p.border) {
+      ctx.strokeStyle = p.border;
+      ctx.lineWidth = 1;
+      ctx.strokeRect(x + 0.5, top + 0.5, w - 1, h - 1);
+    }
+    let tx = x + pad;
+    if (p.icon) {
+      ctx.save();
+      ctx.translate(tx, top + 3);
+      ctx.scale(0.5, 0.5);
+      ctx.strokeStyle = p.color;
+      ctx.lineWidth = 2.6;
+      ctx.stroke(new Path2D(BELL));
+      ctx.restore();
+      tx += icon + 4;
+    }
+    if (p.text) {
+      ctx.fillStyle = p.color;
+      ctx.fillText(p.text, tx, top + h / 2 + 0.5);
+    }
+    state.hits.push({ x, y: top, w, h, act: p.act, id: p.id });
+    x += w;
+  });
+}
+
+// axisTag puts the alert's price on the price axis.
+function axisTag(ctx, right, w, y, text) {
+  const h = 18, top = Math.round(y - h / 2);
+  ctx.fillStyle = AMBER;
+  ctx.fillRect(right, top, w - right, h);
+  ctx.fillStyle = INK;
+  ctx.fillText(text, right + 5, top + h / 2 + 0.5);
+}
+
+/* ── the pointer on the chart ───────────────────────────────────────── */
+
+function local(ev) {
+  const r = state.ctx.stage().getBoundingClientRect();
+  return { x: ev.clientX - r.left, y: ev.clientY - r.top };
+}
+
+function hitAt(x, y) {
+  return state.hits.find((h) => x >= h.x && x <= h.x + h.w && y >= h.y && y <= h.y + h.h) || null;
+}
+
+function lineAt(x, y) {
+  const right = state.ctx.stage().clientWidth - (state.ctx.axisWidth?.() || 0);
+  if (x > right) return null;
+  return state.lines.find((l) => Math.abs(l.y - y) <= NEAR) || null;
+}
+
+// alertAt names the alert painted at a point of the chart, by its label or
+// its line, for the chart's menu.
+export function alertAt(x, y) {
+  if (!state.ctx) return null;
+  const h = hitAt(x, y) || lineAt(x, y);
+  return h ? byId(h.id) : null;
+}
+
+// alertTipAt is the hover tip for what an alert painted at a point.
+export function alertTipAt(x, y) {
+  if (!state.ctx) return "";
+  const h = hitAt(x, y);
+  const a = alertAt(x, y);
+  if (!a) return "";
+  if (h?.act === "remove") return "Alarmı sil";
+  const what = `Alarm · ${subject(a)} ${describe(a)}`;
+  return movable(a) ? `${what} · sürükle: taşı · tıkla: düzenle · sağ tık: seçenekler` : `${what} · tıkla: düzenle · sağ tık: seçenekler`;
+}
+
+// alertMenuItems are the chart menu's rows for an alert: TradingView's edit,
+// stop and remove.
+export function alertMenuItems(a, anchor) {
+  return [
+    { label: "Alarmı düzenle…", run: () => openAlertDialog({ alert: a, anchor }) },
+    { label: "Durdur", run: guard(() => stopAlert(a)) },
+    { label: "Sil", danger: true, run: () => removeAlert(a) },
+  ];
+}
+
+// labelAnchor is the alert's label where it is on the page, for the dialog.
+function labelAnchor(id) {
+  const h = state.hits.find((p) => p.id === id && p.act === "edit");
+  const r = state.ctx.stage().getBoundingClientRect();
+  const box = h ? { left: r.left + h.x, top: r.top + h.y, width: h.w, height: h.h }
+    : { left: r.right - 40, top: r.top + r.height / 2, width: 0, height: 0 };
+  return { getBoundingClientRect: () => ({ ...box, right: box.left + box.width, bottom: box.top + box.height }) };
+}
+
+// bindPointer listens on the grid that holds the chart in the capture
+// phase, as the demo account does, so a press on an alert's label or line
+// is seen before the drawing layer and the chart's own panning take it.
+function bindPointer() {
+  const grid = $("#chart-grid");
+  const stage = () => state.ctx.stage?.();
+  if (!grid || !stage()) return;
+  grid.addEventListener("pointerdown", (ev) => {
+    if (ev.button !== 0 || !stage().contains(ev.target) || state.ctx.layer()?.tool) return;
+    const { x, y } = local(ev);
+    const hit = hitAt(x, y);
+    const a = byId(hit?.id ?? lineAt(x, y)?.id);
+    if (!a) return;
+    ev.preventDefault();
+    ev.stopImmediatePropagation();
+    if (hit?.act === "remove") {
+      removeAlert(a);
+      return;
+    }
+    state.drag = { id: a.id, price: levelOf(a), y0: y, moved: false };
+    window.addEventListener("pointermove", move, true);
+    window.addEventListener("pointerup", up, true);
+    window.addEventListener("pointercancel", cancel, true);
+  }, true);
+  grid.addEventListener("pointermove", (ev) => {
+    if (state.drag || ev.buttons) return;
+    const over = stage().contains(ev.target);
+    const { x, y } = local(ev);
+    const hit = over ? hitAt(x, y) : null;
+    const id = hit?.id ?? (over ? lineAt(x, y)?.id : null) ?? null;
+    if (id !== state.hover) {
+      state.hover = id;
+      state.ctx.redraw();
+    }
+    if (id !== null) {
+      const a = byId(id);
+      stage().style.cursor = hit?.act === "remove" || !movable(a) ? "pointer" : "ns-resize";
+      state.cursor = true;
+    } else if (state.cursor) {
+      stage().style.cursor = "";
+      state.cursor = false;
+    }
+  }, true);
+}
+
+function release(ev) {
+  window.removeEventListener("pointermove", move, true);
+  window.removeEventListener("pointerup", up, true);
+  window.removeEventListener("pointercancel", cancel, true);
+  const d = state.drag;
+  state.drag = null;
+  ev?.preventDefault();
+  ev?.stopImmediatePropagation();
+  return d;
+}
+
+function move(ev) {
+  const d = state.drag;
+  if (!d) return;
+  ev.preventDefault();
+  ev.stopImmediatePropagation();
+  const { y } = local(ev);
+  if (Math.abs(y - d.y0) > 3) d.moved = true;
+  const a = byId(d.id);
+  if (!d.moved || !a || !movable(a)) return;
+  const p = state.ctx.series().coordinateToPrice(y);
+  if (p !== null && isFinite(p) && p > 0) d.price = state.ctx.round ? state.ctx.round(p) : p;
+  state.ctx.redraw();
+}
+
+function cancel(ev) {
+  release(ev);
+  state.ctx.redraw();
+}
+
+// up ends a press: a press that did not move opens the alert to edit; a
+// price alert dragged goes to its new level.
+const up = guard(async (ev) => {
+  const d = release(ev);
+  const a = d && byId(d.id);
+  if (!a) return;
+  if (!d.moved || !movable(a)) {
+    state.ctx.redraw();
+    openAlertDialog({ alert: a, anchor: labelAnchor(a.id) });
+    return;
+  }
+  if (d.price === a.price) return;
+  const was = a.price;
+  a.price = d.price; // stays where it was dropped while the server hears of it
+  state.ctx.redraw();
+  try {
+    await patch(`/api/alerts?id=${a.id}`, { price: d.price });
+    toast(`Alarm taşındı · ${price(was)} → ${price(d.price)}`);
+  } finally {
+    await refresh();
+  }
+});

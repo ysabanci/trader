@@ -84,8 +84,9 @@ const ctxItems = await js(`JSON.stringify([...document.querySelectorAll('.draw-c
 check("yatay çizgiye sağ tık menüsünde 'Alarm kur…' var", /Alarm kur/.test(ctxItems || ""), ctxItems);
 await js(`[...document.querySelectorAll('.draw-ctx button')].find(b => /Alarm kur/.test(b.textContent)).click()`); await sleep(500);
 await shot("01-alarm-penceresi");
-await js(`[...document.querySelectorAll('#alert-pop .tf-chip')].find(b => b.textContent === 'İkisi de').click()`);
-await js(`document.querySelector('#alert-pop input[type=text]').value = 'kırılım bekle'`);
+const condOpts = await js(`[...document.querySelectorAll('#alert-pop .alert-cond option')].map(o => o.value + (o.selected ? '*' : '')).join(',')`);
+check("koşul TradingView'deki gibi: Kesişme varsayılan, yukarı/aşağı listede", condOpts === "cross*,up,down", condOpts);
+await js(`document.querySelector('#alert-pop .alert-note').value = 'kırılım bekle'`);
 await js(`[...document.querySelectorAll('#alert-pop button')].find(b => b.textContent === 'Kur').click()`); await sleep(800);
 let list = await alerts();
 const linePrice = await layer(`return L.items[0].points[0].price`);
@@ -112,6 +113,80 @@ await key("å", "KeyA", { alt: true });
 const dlgPrice = await js(`document.querySelector('#alert-pop .alert-price')?.value`);
 check("⌥A imleçteki fiyatla alarm penceresi açtı", !!dlgPrice && Number(dlgPrice) > 0, dlgPrice);
 await key("Escape", "Escape");
+
+// 3b. An alert on the chart, as on TradingView: its label dragged to a new
+// price, clicked open to edit, its own menu on a right click, its ✕ with an
+// undo. The price scale follows the live price, so every position is read
+// again just before it is used.
+const yOf = (p) => js(`import('@/chart.js').then((m) => m.chartState().main.priceToCoordinate(${p}))`);
+const priceAt = (yl) => js(`import('@/chart.js').then((m) => m.chartState().main.coordinateToPrice(${yl}))`);
+const alertHere = (xl, yl) => js(`import('@/alerts.js').then((m) => m.alertAt(${xl}, ${yl})?.id ?? null)`);
+// labelAt finds the label on the line at y: its ✕ is the part whose tip
+// says so, right by the axis; the part left of it opens the alert.
+const labelAt = (yl) => js(`import('@/alerts.js').then((m) => {
+  const w = document.getElementById('chart-stage').clientWidth;
+  let rm = null;
+  for (let x = w - 1; x > w / 2; x -= 2) {
+    const t = m.alertTipAt(x, ${yl});
+    if (t === 'Alarmı sil') rm = x;
+    else if (rm !== null) return { rm, edit: x - 8, tip: m.alertTipAt(x - 8, ${yl}) };
+  }
+  return { rm };
+})`);
+const pA = await priceAt(Math.round(box.height * 0.55));
+const made = await js(`fetch('/api/alerts', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+  body: JSON.stringify({ symbol: 'binance:BTCUSDT', kind: 'price', price: ${pA}, cond: 'cross' }) }).then((r) => r.json())`);
+await js(`import('@/alerts.js').then((m) => m.refresh())`); await sleep(500);
+let yA = await yOf(made.price);
+let lab = await labelAt(yA);
+check("fiyat alarmı grafikte: çizgi, etiket ve ✕, ipucunda koşul", !!lab.rm && / keserse /.test(lab.tip || "") && /sürükle: taşı/.test(lab.tip || "") &&
+  (await alertHere(Math.round(box.width * 0.3), yA)) === made.id, JSON.stringify(lab));
+await shot("01b-grafikte-alarm");
+
+yA = await yOf(made.price);
+await drag(box.left + lab.edit, box.top + yA, box.left + lab.edit, box.top + yA + 50);
+const want = await priceAt(yA + 50), px = Math.abs((await priceAt(yA + 51)) - want);
+let mv = (await alerts()).find((a) => a.id === made.id);
+check("etiket sürüklenince alarm yeni fiyata taşındı", !!mv && Math.abs(mv.price - want) <= px * 4 && Math.abs(mv.price - made.price) > px * 20,
+  mv ? `${made.price.toFixed(2)} → ${mv.price.toFixed(2)} (beklenen ~${want.toFixed(2)})` : "yok");
+
+yA = await yOf(mv.price);
+lab = await labelAt(yA);
+await click(box.left + lab.edit, box.top + yA); await sleep(400);
+const dlg = await js(`(() => { const p = document.getElementById('alert-pop');
+  return p && !p.hidden ? { head: p.querySelector('.pop-head span')?.textContent, price: p.querySelector('.alert-price')?.value,
+    btns: [...p.querySelectorAll('.alert-foot button')].map((b) => b.textContent).join('|') } : null; })()`);
+check("etikete tık: düzenleme penceresi o alarmla açıldı", !!dlg && /Alarmı düzenle/.test(dlg.head) && Math.abs(Number(dlg.price) - mv.price) < mv.price * 1e-7 && dlg.btns === "Sil|Durdur|Kaydet",
+  JSON.stringify(dlg));
+await js(`(() => { const s = document.querySelector('#alert-pop .alert-cond'); s.value = 'up'; s.dispatchEvent(new Event('change'));
+  document.querySelector('#alert-pop .alert-note').value = 'düzenlendi';
+  [...document.querySelectorAll('#alert-pop button')].find((b) => b.textContent === 'Kaydet').click(); })()`); await sleep(900);
+mv = (await alerts()).find((a) => a.id === made.id);
+check("Kaydet: koşul ve not değişti, alarm kurulu", !!mv && mv.cond === "up" && mv.note === "düzenlendi" && mv.active, mv ? `${mv.cond} ${mv.note}` : "yok");
+
+yA = await yOf(mv.price);
+await click(X(0.4), box.top + yA, "right");
+const amenu = await js(`[...document.querySelectorAll('.draw-ctx button')].map((b) => b.textContent).join('|')`);
+check("alarm çizgisine sağ tık: Alarmı düzenle / Durdur / Sil", amenu === "Alarmı düzenle…|Durdur|Sil", amenu);
+await js(`[...document.querySelectorAll('.draw-ctx button')].find((b) => b.textContent === 'Durdur')?.click()`); await sleep(900);
+mv = (await alerts()).find((a) => a.id === made.id);
+yA = await yOf(mv.price);
+check("Durdur: alarm durdu ve grafikten kalktı", !mv.active && (await alertHere(Math.round(box.width * 0.4), yA)) === null, `active=${mv.active}`);
+
+await js(`fetch('/api/alerts?id=${made.id}', { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ active: true }) })
+  .then(() => import('@/alerts.js')).then((m) => m.refresh())`); await sleep(500);
+yA = await yOf(mv.price);
+lab = await labelAt(yA);
+await click(box.left + lab.rm, box.top + yA); await sleep(300);
+const goneNow = (await alertHere(Math.round(box.width * 0.4), yA)) === null;
+const undo = await js(`(() => { const b = document.querySelector('#toast.toast-undo button'); b?.click(); return !!b; })()`); await sleep(400);
+yA = await yOf(mv.price);
+const back = (await alertHere(Math.round(box.width * 0.4), yA)) === made.id;
+check("✕: alarm hemen kalktı, Geri al geri getirdi", goneNow && undo && back, JSON.stringify({ goneNow, undo, back }));
+lab = await labelAt(yA);
+await click(box.left + lab.rm, box.top + yA);
+await sleep(5800);
+check("✕ ve 5 sn: alarm sunucudan da silindi", !(await alerts()).some((a) => a.id === made.id));
 
 // 4. Live trigger: price alerts a hair above and below BTC's price. An alert
 // fires on a cross from the last price the server saw, so the pair is set the
