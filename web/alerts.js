@@ -202,6 +202,22 @@ async function turnOnHere() {
   const reg = await registering;
   await navigator.serviceWorker.ready;
   const key = keyBytes(state.push.key);
+  try {
+    await subscribeHere(reg, key);
+  } catch (err) {
+    if (err?.status !== 410) throw err;
+    // Chrome's push service has refused a subscription it had just handed
+    // out, twice in a row, and taken another made seconds later: one more,
+    // after a pause, before the tap is reported as failed.
+    await new Promise((r) => setTimeout(r, 2000));
+    await subscribeHere(reg, key);
+  }
+  toast("Bildirimler bu cihazda açık — deneme gönderildi");
+}
+
+// subscribeHere registers this browser's subscription with the server and
+// has a test sent to it.
+async function subscribeHere(reg, key) {
   let sub = await reg.pushManager.getSubscription();
   // One made with another key (the server's was replaced) cannot be reused.
   if (sub && !sameBytes(sub.options?.applicationServerKey, key)) {
@@ -215,7 +231,7 @@ async function turnOnHere() {
     await post("/api/push/test", { endpoint: sub.endpoint });
   } catch (err) {
     // The push service no longer knows this subscription, and the server has
-    // forgotten it. Kept here, the next tap would offer the same one and be
+    // forgotten it. Kept here, the next try would offer the same one and be
     // refused the same way every time; dropped, it makes a new one.
     if (err?.status === 410) {
       device.on = false;
@@ -223,7 +239,6 @@ async function turnOnHere() {
     }
     throw err;
   }
-  toast("Bildirimler bu cihazda açık — deneme gönderildi");
 }
 
 async function turnOffHere() {
