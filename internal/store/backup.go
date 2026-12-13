@@ -35,28 +35,45 @@ func (s *Store) Backup(dir string) (string, error) {
 		return "", fmt.Errorf("yedek dizini oluşturulamadı: %w", err)
 	}
 
-	// VACUUM INTO refuses to overwrite, so a second backup inside the same
-	// second would fail. That is a real case on a fast machine at startup, so
-	// the name gets a counter rather than the whole run failing.
-	base := s.backupPrefix()
-	stamp := time.Now().UTC().Format(backupStamp)
-	path := filepath.Join(dir, fmt.Sprintf("%s-%s.db", base, stamp))
-	for i := 2; ; i++ {
-		if _, err := os.Stat(path); os.IsNotExist(err) {
-			break
-		}
-		if i > 100 {
-			return "", fmt.Errorf("yedek adı bulunamadı: %s", path)
-		}
-		path = filepath.Join(dir, fmt.Sprintf("%s-%s-%d.db", base, stamp, i))
+	path, err := newBackupFile(dir, s.backupPrefix(), time.Now().UTC().Format(backupStamp))
+	if err != nil {
+		return "", err
 	}
-
 	// The filename in an INTO clause is an expression, so it binds like any
 	// other value and the path never has to be pasted into the statement.
 	if _, err := s.db.Exec("VACUUM INTO ?", path); err != nil {
+		os.Remove(path)
 		return "", fmt.Errorf("yedek alınamadı: %w", err)
 	}
 	return path, nil
+}
+
+// newBackupFile makes the empty file a backup is written into and returns
+// its path. VACUUM INTO writes into an empty file as well as a missing one,
+// and making it first is what keeps it private: the copy holds every
+// account's password hash and sessions, and a file SQLite creates itself
+// takes the process's umask (0644 on the server). Made 0600 here, it is
+// never readable by anyone else, not even for a moment.
+//
+// O_EXCL also settles the name. A second backup inside the same second is a
+// real case on a fast machine at startup, so the name gets a counter rather
+// than the whole run failing.
+func newBackupFile(dir, base, stamp string) (string, error) {
+	for i := 1; i <= 100; i++ {
+		name := fmt.Sprintf("%s-%s.db", base, stamp)
+		if i > 1 {
+			name = fmt.Sprintf("%s-%s-%d.db", base, stamp, i)
+		}
+		path := filepath.Join(dir, name)
+		f, err := os.OpenFile(path, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0o600)
+		if err == nil {
+			return path, f.Close()
+		}
+		if !os.IsExist(err) {
+			return "", fmt.Errorf("yedek dosyası açılamadı: %w", err)
+		}
+	}
+	return "", fmt.Errorf("yedek adı bulunamadı: %s-%s", base, stamp)
 }
 
 // PruneBackups keeps the newest keep backups in dir and deletes the older ones.
