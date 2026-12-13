@@ -13,7 +13,18 @@ import { TOOLS, DEFAULT_STYLE } from "./tools.js";
 import { logicalToX } from "./coords.js";
 
 const HIT = 7;      // px tolerance for hitting a line
-const HANDLE = 4.5; // px half-size of a control handle
+const HANDLE = 5;   // px radius of a control handle
+
+// grouped is the axis's number style, by decimal places.
+const formats = new Map();
+function grouped(digits) {
+  let f = formats.get(digits);
+  if (!f) {
+    f = new Intl.NumberFormat("en-US", { minimumFractionDigits: digits, maximumFractionDigits: digits });
+    formats.set(digits, f);
+  }
+  return f;
+}
 
 export class DrawingLayer {
   // interactive false makes a view-only layer: it paints the objects but takes
@@ -21,6 +32,8 @@ export class DrawingLayer {
   // happens on the main chart.
   constructor({ canvas, stage, chart, series, space, onCountChange, onToolDone, onChange, interactive = true }) {
     this.interactive = interactive;
+    this.hover = null;      // the object under the pointer, its anchors shown faintly
+    this.ownCursor = false; // the stage's cursor is one this layer set
     this.canvas = canvas;
     // Which chart these objects belong to. Empty is the one drawn on by hand;
     // the detector owns a named one, and the two never see each other.
@@ -268,10 +281,14 @@ export class DrawingLayer {
   }
 
   env() {
-    const fmtDigits = this.priceDigits ?? 2;
+    const f = grouped(this.priceDigits ?? 2);
     return {
       w: this.w, h: this.h,
-      fmt: (v) => (isFinite(v) ? v.toFixed(fmtDigits) : "—"),
+      // Prices as the axis writes them: 89,920.11, not 89920.11.
+      fmt: (v) => (isFinite(v) ? f.format(v) : "—"),
+      font: css("--sans"),
+      bg: css("--chart-bg"),
+      dpr: window.devicePixelRatio || 1,
       priceAt: (y) => this.series.coordinateToPrice(y) ?? 0,
       timeAt: (x) => this.timeFromLogical(this.chart.timeScale().coordinateToLogical(x) ?? 0),
       barsBetween: (x0, x1) => {
@@ -462,24 +479,33 @@ export class DrawingLayer {
       console.warn("çizim hatası", item.tool, err);
     }
     ctx.restore();
-    if (selected) {
-      // A locked object shows it is selected with round, muted handles: it can
-      // be reached through the menu, but nothing suggests it can be dragged.
-      ctx.fillStyle = css("--surface-1");
+    // TradingView's anchors: hollow rings in the accent colour on the chart's
+    // background, shown on the selected object and, fainter, on the one the
+    // pointer rests on — what can be grabbed is seen before it is pressed. A
+    // locked object's are grey and smaller: it can be reached through the
+    // menu, but nothing suggests it can be dragged.
+    const hovered = !selected && item.id === this.hover && this.interactive && !this.tool;
+    if (selected || hovered) {
+      ctx.save();
+      ctx.fillStyle = css("--chart-bg");
       ctx.strokeStyle = item.locked ? css("--text-muted") : css("--accent");
-      ctx.lineWidth = 1.5;
+      ctx.globalAlpha = selected ? 1 : 0.7;
+      ctx.lineWidth = selected ? 2 : 1.5;
+      const r = item.locked ? HANDLE - 1 : HANDLE;
       for (const p of pts) {
         ctx.beginPath();
-        if (item.locked) ctx.arc(p.x, p.y, HANDLE - 1, 0, Math.PI * 2);
-        else ctx.rect(p.x - HANDLE, p.y - HANDLE, HANDLE * 2, HANDLE * 2);
+        ctx.arc(p.x, p.y, r, 0, Math.PI * 2);
         ctx.fill();
         ctx.stroke();
       }
+      ctx.restore();
     }
   }
 
   style() {
-    return { ...DEFAULT_STYLE, ...(this.activeStyle || {}) };
+    // A tool's own defaults sit between the common ones and what it was last
+    // given: a Fibonacci starts with thin lines, a trend line with 2 px.
+    return { ...DEFAULT_STYLE, ...(TOOLS[this.tool]?.style || {}), ...(this.activeStyle || {}) };
   }
 
   /* ── tool lifecycle ──────────────────────────────────────────────── */
@@ -795,17 +821,31 @@ export class DrawingLayer {
       // Hovering a drawing hints that it is grabbable, and on a box which way
       // that side will go — so the constraint is visible before the drag.
       const over = this.hitItem(x, y);
+      if ((over?.id ?? null) !== this.hover) {
+        this.hover = over?.id ?? null;
+        this.scheduleRedraw();
+      }
       if (!over) {
-        this.stage.style.cursor = "";
+        // Only the cursor this layer set is taken back: the demo account's
+        // and the alerts' lines set their own over the same stage.
+        if (this.ownCursor) this.stage.style.cursor = "";
+        this.ownCursor = false;
       } else if (this.hitHandle(over, x, y) >= 0) {
         this.stage.style.cursor = "move";
+        this.ownCursor = true;
       } else {
         const edge = this.edgeOf(over, x, y);
         this.stage.style.cursor = edge
           ? (edge.axis === "price" ? "ns-resize" : "ew-resize")
           : "move";
+        this.ownCursor = true;
       }
     }, true);
+    this.stage.addEventListener("pointerleave", () => {
+      if (this.hover === null) return;
+      this.hover = null;
+      this.scheduleRedraw();
+    });
 
     const finish = (ev) => {
       if (this.freehand) {

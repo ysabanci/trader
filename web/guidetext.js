@@ -195,8 +195,8 @@ export const SECTIONS = [
       { p: "Raydaki dişli düğmesi ya da sağ tık → **Ayarlar…** seçili çizimin ayar panelini açar:" },
       {
         items: [
-          { t: "Renk", d: "Dokuz renkten biri. Her aracın son görünümü hatırlanır; bir sonraki çizim aynı renkle başlar." },
-          { t: "Kalınlık", d: "Çizgi kalınlığı." },
+          { t: "Renk", d: "Dokuz renkten biri. Her aracın son görünümü hatırlanır; bir sonraki çizim aynı renkle başlar. Fibonacci araçları varsayılan renkte bırakılırsa her seviye TradingView'deki kendi rengini alır; başka bir renk seçince bütün seviyeler o renge geçer." },
+          { t: "Kalınlık", d: "Çizgi kalınlığı, TradingView'deki gibi 1–4 piksel. Yeni çizimler 2 pikselle, Fibonacci araçları 1 pikselle başlar." },
           { t: "Çizgi", d: "Düz, kesik ya da noktalı." },
           { t: "Dolgu", d: "Kutu, bölge ve kanalların iç renginin yoğunluğu." },
           { t: "Yazı", d: "Yazı içeren araçlarda harf boyutu." },
