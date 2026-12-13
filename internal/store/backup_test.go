@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"runtime"
 	"testing"
 )
 
@@ -108,6 +109,46 @@ func TestBackupsInTheSameSecondDoNotCollide(t *testing.T) {
 			t.Fatalf("aynı dosya adı iki kez üretildi: %s", p)
 		}
 		seen[p] = true
+	}
+}
+
+// TestBackupIsPrivate: a backup holds every account's password hash and
+// sessions. Written by SQLite itself it took the umask, 0644 on the server
+// as under the usual 022 here (GUVENLIK.md item 8); it must be readable by
+// its owner alone. A failed backup leaves no empty file behind.
+func TestBackupIsPrivate(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("no Unix permissions")
+	}
+	dir := t.TempDir()
+	s, err := Open(filepath.Join(dir, "trader.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer s.Close()
+
+	p, err := s.Backup(filepath.Join(dir, "backups"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	fi, err := os.Stat(p)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if perm := fi.Mode().Perm(); perm != 0o600 {
+		t.Fatalf("yedek izni %o, 600 olmalı", perm)
+	}
+	if fi.Size() == 0 {
+		t.Fatal("yedek boş: VACUUM INTO önceden açılan dosyaya yazmadı")
+	}
+
+	s.Close()
+	if _, err := s.Backup(filepath.Join(dir, "backups")); err == nil {
+		t.Fatal("kapalı veritabanından yedek alındı")
+	}
+	left, _ := filepath.Glob(filepath.Join(dir, "backups", "*.db"))
+	if len(left) != 1 {
+		t.Fatalf("başarısız yedek dosya bıraktı: %v", left)
 	}
 }
 
