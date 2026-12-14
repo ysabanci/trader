@@ -9,6 +9,10 @@
   down to 1, CPU 79% of a core down to 43%, memory 273 MB down to 188 MB.
 - After a restart, pages reconnect over a spread of time instead of all at
   the same instant.
+- A page left for another closes its live stream. Chrome kept the page
+  whole for the back button, stream and all, so every page visited held a
+  stream on the server; on a plain HTTP/1.1 line six of them used up the
+  browser's connections and the next request (a sign-out, a page) waited.
 - `TRADER_LIVE_GZIP_MAX` sets how many streams are compressed at once (64
   unless set); each costs about 0.8 MB.
 - The service unit tells Go's garbage collector the memory ceiling
