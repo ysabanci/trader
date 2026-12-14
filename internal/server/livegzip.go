@@ -64,9 +64,13 @@ func (s *Server) liveOutput(w http.ResponseWriter, r *http.Request, flusher http
 	return out
 }
 
-// write sends a piece of the stream and pushes it out at once.
-func (o *liveOut) write(s string) error {
-	if _, err := io.WriteString(o.w, s); err != nil {
+// livePing keeps a quiet stream open: a comment, which the page ignores.
+var livePing = []byte(": ping\n\n")
+
+// write sends a piece of the stream and pushes it out at once. b may be
+// shared with other streams (live.Event.Frame): it is only read.
+func (o *liveOut) write(b []byte) error {
+	if _, err := o.w.Write(b); err != nil {
 		return err
 	}
 	if o.gz != nil {

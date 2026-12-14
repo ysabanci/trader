@@ -139,11 +139,11 @@ func (s *Server) live(w http.ResponseWriter, r *http.Request) {
 	events := sub.C
 
 	send := func(ev live.Event) bool {
-		payload, err := json.Marshal(ev)
+		frame, err := ev.Frame() // shared with every stream the hub sent it to
 		if err != nil {
 			return true
 		}
-		return out.write("data: "+string(payload)+"\n\n") == nil
+		return out.write(frame) == nil
 	}
 
 	// Only what this page shows: see interestOf. Each wait is taken before
@@ -254,7 +254,7 @@ func (s *Server) live(w http.ResponseWriter, r *http.Request) {
 				return
 			}
 		case <-ping.C:
-			if out.write(": ping\n\n") != nil {
+			if out.write(livePing) != nil {
 				return
 			}
 		}

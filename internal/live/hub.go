@@ -6,6 +6,7 @@
 package live
 
 import (
+	"encoding/json"
 	"sync"
 	"time"
 )
@@ -17,6 +18,41 @@ type Event struct {
 	// Owner, when set, restricts the event to that account's streams: an
 	// alert someone set is theirs, unlike a price, which everyone shares.
 	Owner string `json:"-"`
+
+	// frame is the event as it goes on the wire, encoded by the first
+	// stream to send it and shared by the rest: a quote on every watchlist
+	// went through json.Marshal once per open page. A pointer, so the
+	// copies the hub hands each subscriber share it; Publish sets it.
+	frame *frame
+}
+
+type frame struct {
+	once sync.Once
+	b    []byte
+	err  error
+}
+
+// Frame returns the event as one server-sent event: "data: ", its JSON,
+// and a blank line. An event that went through Publish is encoded once
+// however many streams send it, so the bytes are shared: do not change them.
+func (ev Event) Frame() ([]byte, error) {
+	f := ev.frame
+	if f == nil {
+		return encodeFrame(ev)
+	}
+	f.once.Do(func() { f.b, f.err = encodeFrame(ev) })
+	return f.b, f.err
+}
+
+func encodeFrame(ev Event) ([]byte, error) {
+	payload, err := json.Marshal(ev)
+	if err != nil {
+		return nil, err
+	}
+	b := make([]byte, 0, len("data: ")+len(payload)+len("\n\n"))
+	b = append(b, "data: "...)
+	b = append(b, payload...)
+	return append(b, "\n\n"...), nil
 }
 
 // Quote is the state of an instrument, carrying the columns a watchlist row is
@@ -266,6 +302,9 @@ func removeFrom(m map[string]map[int]*sub, key string, id int) {
 // is full. The sets it walks never share a subscriber, so none gets an
 // event twice.
 func (h *Hub) Publish(ev Event) {
+	if ev.frame == nil {
+		ev.frame = &frame{}
+	}
 	h.mu.RLock()
 	defer h.mu.RUnlock()
 	if h.closed {
