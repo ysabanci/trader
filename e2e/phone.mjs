@@ -52,6 +52,22 @@ try {
   check("P3 Pozisyon → demo paneli alttan sayfa olarak, çubuğun üstünde", sheet && pane.demo && pane.pos === "fixed" && sheet.b <= mnav.t + 1 && sheet.w === 390 && (await onBtn()) === "Pozisyon",
     JSON.stringify({ sheet, pane, on: await onBtn() }));
   await shot("phone_sheet");
+  // The handle moves the sheet between its stops: pulled up, the screen
+  // between the bars; pulled down, half again.
+  const half = sheet.h;
+  const g1 = await box("#sp-close");
+  await drag([[g1.l + g1.w / 2, g1.t + g1.h / 2]], [[g1.l + g1.w / 2, g1.t - 300]]); await sleep(400);
+  const full = await box("#side-panel");
+  const bar = await box(".topbar");
+  const legendZ = () => js(`getComputedStyle(document.querySelector(".chart-legend")).zIndex`);
+  const zFull = await legendZ();
+  const g2 = await box("#sp-close");
+  await drag([[g2.l + g2.w / 2, g2.t + g2.h / 2]], [[g2.l + g2.w / 2, g2.t + 250]]); await sleep(400);
+  const halfAgain = await box("#side-panel");
+  const zHalf = await legendZ();
+  check("P3b tutamaç yukarı: tam boy (iki çubuk arası, lejant altta), aşağı: yarım boy (lejant üstte)",
+    full && full.h > half + 150 && full.t >= bar.b && full.t - bar.b <= 12 && full.b <= mnav.t + 1 && halfAgain && Math.abs(halfAgain.h - half) <= 2 && zFull !== "36" && zHalf === "36",
+    JSON.stringify({ half, full, bar: bar.b, halfAgain, zFull, zHalf }));
   await nav('[data-pane="alerts"]'); await sleep(500);
   const alerts = await js(`!document.getElementById('sp-alerts').hidden && document.getElementById('demo-dock').hidden`);
   await js(`document.getElementById('sp-close').click()`); await sleep(400);
@@ -141,15 +157,16 @@ try {
   // starts at the price now), and the sentence above Kur says the alert.
   const form = await box("#sp-alerts .alert-inline");
   const popShown = !!(await box("#alert-pop"));
+  const sheetFull = await js(`document.getElementById('side-panel').classList.contains('full')`);
   await js(`(() => { const i = document.querySelector('#sp-alerts .alert-inline .alert-price'); const p = import('@/chart.js'); return p.then((m) => { const c = m.chartState(); i.value = String(Math.round(c.candles[c.candles.length - 1].close * 1.01)); i.dispatchEvent(new Event('input')); }); })()`);
   const sum = await js(`document.querySelector('#sp-alerts .alert-sum')?.textContent || ''`);
   const kur = await js(`(() => { const b = [...document.querySelectorAll('#sp-alerts .alert-inline button')].find((x) => x.textContent === 'Kur'); b?.scrollIntoView({ block: 'center' }); const r = b?.getBoundingClientRect(); return r ? { l: r.left, t: r.top, w: r.width, h: r.height } : null; })()`);
   if (kur) await tap(...mid(kur));
   await sleep(1200);
   const after = await js(`document.querySelectorAll('#sp-alerts .alert-row').length`);
-  check("P14 + Fiyat alarmı: form listenin üstünde, özet cümlesi, Kur ile alarm kuruldu",
-    form && form.w >= 350 && !popShown && /seviyesini yukarı keserse · bir kez · süresiz/.test(sum) && kur && kur.h >= 40 && after === before + 1,
-    JSON.stringify({ form, popShown, sum, kur, before, after }));
+  check("P14 + Fiyat alarmı: form listenin üstünde, sayfa tam boy, özet cümlesi, Kur ile alarm kuruldu",
+    form && form.w >= 350 && sheetFull && !popShown && /seviyesini yukarı keserse · bir kez · süresiz/.test(sum) && kur && kur.h >= 40 && after === before + 1,
+    JSON.stringify({ form, sheetFull, popShown, sum, kur, before, after }));
   for (const id of await js(`fetch('/api/alerts').then((r) => r.json()).then((l) => (l?.alerts || []).filter((a) => a.kind === 'price').map((a) => a.id))`)) {
     await js(`fetch('/api/alerts?id=${id}', { method: 'DELETE' })`);
   }

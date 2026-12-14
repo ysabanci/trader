@@ -37,6 +37,8 @@ export function setPane(name) {
   current = next;
   const panel = $("#side-panel");
   if (panel) panel.hidden = !next;
+  // A sheet opens at half again once it has been closed.
+  if (!next) sheetFull(false);
   for (const p of $$(".sp-pane")) p.hidden = p.dataset.pane !== next;
   for (const b of $$(".sr-btn")) {
     const on = b.dataset.pane === next;
@@ -72,7 +74,9 @@ export function initSidebar() {
   for (const b of $$(".sr-btn")) b.addEventListener("click", () => togglePane(b.dataset.pane));
   $("#sp-close")?.addEventListener("click", () => setPane(""));
   $("#sheet-scrim")?.addEventListener("click", () => setPane(""));
-  dragToClose();
+  dragSheet();
+  // A turned phone has another height to fill.
+  addEventListener("resize", () => { if ($("#side-panel")?.classList.contains("full")) sheetFull(true); });
   let saved = "";
   try {
     saved = localStorage.getItem(KEY);
@@ -83,32 +87,73 @@ export function initSidebar() {
   setPane(isPhone() ? "" : saved || "");
 }
 
-// dragToClose lets a phone's sheet be pulled down by its handle: past a
-// quarter of its height (or flicked) it closes, otherwise it springs back.
-function dragToClose() {
+// Upright, a phone's pane is a sheet from the bottom with two heights: half
+// the screen (style.css, min(54dvh, 480px)) and all of it between the top bar
+// and the bottom bar. Held sideways it is a drawer at the right.
+const bottomSheet = () => matchMedia("(max-width: 720px)").matches;
+const halfHeight = () => Math.min(innerHeight * 0.54, 480);
+function fullHeight() {
+  const top = $(".topbar")?.getBoundingClientRect().bottom || 0;
+  const bottom = $("#mobile-nav")?.getBoundingClientRect().top || innerHeight;
+  return Math.max(halfHeight(), bottom - top - 8);
+}
+
+// sheetFull puts a phone's sheet at its full height, or back at half.
+export function sheetFull(on) {
+  const panel = $("#side-panel");
+  if (!panel) return;
+  const full = !!on && bottomSheet();
+  if (full) panel.style.setProperty("--sheet-full", `${Math.round(fullHeight())}px`);
+  panel.classList.toggle("full", full);
+}
+
+// dragSheet moves a phone's sheet by its handle between its stops: closed,
+// half and full. Let go, it takes the stop nearest its height; a flick takes
+// the next stop its way. A tap on the handle still closes it.
+function dragSheet() {
   const grip = $("#sp-close"), panel = $("#side-panel");
   if (!grip || !panel) return;
-  let y0 = 0, t0 = 0, dy = 0, id = null;
+  let y0 = 0, t0 = 0, dy = 0, h0 = 0, id = null;
   grip.addEventListener("pointerdown", (ev) => {
     if (!isPhone()) return;
     id = ev.pointerId; y0 = ev.clientY; t0 = performance.now(); dy = 0;
+    h0 = panel.getBoundingClientRect().height;
     grip.setPointerCapture(id);
     panel.style.transition = "none";
   });
   grip.addEventListener("pointermove", (ev) => {
     if (ev.pointerId !== id) return;
-    dy = Math.max(0, ev.clientY - y0);
-    panel.style.transform = `translateY(${dy}px)`;
+    dy = ev.clientY - y0;
+    if (bottomSheet()) panel.style.height = `${Math.max(0, Math.min(fullHeight(), h0 - dy))}px`;
+    else panel.style.transform = `translateY(${Math.max(0, dy)}px)`;
   });
   const end = (ev) => {
     if (ev.pointerId !== id) return;
     id = null;
-    const fast = dy > 30 && dy / Math.max(1, performance.now() - t0) > 0.6;
+    const h = h0 - dy, speed = dy / Math.max(1, performance.now() - t0); // px/ms, down is +
     panel.style.transition = "";
+    panel.style.height = "";
     panel.style.transform = "";
     // A tap on the handle is a click, which closes it anyway.
-    if (dy > 8 && (fast || dy > panel.getBoundingClientRect().height / 4)) setPane("");
-    if (dy > 8) grip.addEventListener("click", (e) => e.stopImmediatePropagation(), { capture: true, once: true });
+    if (Math.abs(dy) <= 8) return;
+    // The click a drag may end in is not a tap. A drag that ends in none
+    // must not eat the next real tap, so the guard lasts only a moment.
+    const swallow = (e) => e.stopImmediatePropagation();
+    grip.addEventListener("click", swallow, { capture: true, once: true });
+    setTimeout(() => grip.removeEventListener("click", swallow, { capture: true }), 400);
+    if (!bottomSheet()) {
+      // The drawer: pulled down past a quarter, or flicked, it closes.
+      if (dy > h0 / 4 || (dy > 30 && speed > 0.6)) setPane("");
+      return;
+    }
+    const stops = [0, halfHeight(), fullHeight()];
+    let at = stops.reduce((best, s, k) => (Math.abs(s - h) < Math.abs(stops[best] - h) ? k : best), 0);
+    if (Math.abs(dy) > 30 && Math.abs(speed) > 0.6) {
+      const from = panel.classList.contains("full") ? 2 : 1;
+      at = Math.max(0, Math.min(2, from + (speed > 0 ? -1 : 1)));
+    }
+    if (at === 0) setPane("");
+    else sheetFull(at === 2);
   };
   grip.addEventListener("pointerup", end);
   grip.addEventListener("pointercancel", end);
