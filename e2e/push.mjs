@@ -41,6 +41,11 @@ const tap = async (selector) => {
 };
 
 await js(`document.getElementById('btn-alerts').click()`); await sleep(1200);
+// With no Telegram and no device yet, the strip on top says an alert would
+// reach only this page, and offers to turn notifications on.
+const warn = await js(`document.querySelector('#sp-alerts .alert-warn')?.textContent || ''`);
+check("izin şeridi en üstte: yalnız bu sayfa, İzin ver", /yalnız bu sayfa açıkken/.test(warn) && /İzin ver/.test(warn), warn);
+await js(`document.querySelector('#sp-alerts [data-alert-tab="notify"]').click()`); await sleep(400);
 let s = await status();
 check("Alarmlar'da 'Bu cihaza bildirim aç'", s.row === "Bu cihaza bildirim aç" && s.devices === 0, JSON.stringify(s));
 
@@ -68,6 +73,7 @@ const turnedOn = s.row.startsWith("Bu cihaza bildirim açık") && s.endpoint.sta
 check("açınca tarayıcı abone oldu ve sunucu kaydetti", turnedOn,
   JSON.stringify(s) + (gone ? ` · ilk abonelik FCM'de geçersizdi, ${gone.dropped ? "bırakıldı, yenisi alındı" : "tarayıcıda KALDI"}` : ""));
 await b.shot("push-on");
+if (turnedOn) check("bildirim açılınca izin şeridi kalkıyor", await js(`!document.querySelector('#sp-alerts .alert-warn')`));
 
 const notes = () => js(`navigator.serviceWorker.getRegistration('/').then((r) => r ? r.getNotifications() : []).then((l) => l.map((n) => ({ title: n.title, body: n.body, tag: n.tag })))`);
 if (turnedOn) {
