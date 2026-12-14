@@ -45,9 +45,11 @@ type Server struct {
 	manager *live.Manager
 	news    *news.Collector
 
-	// interest fires when what some page may be shown live has changed, so
-	// each event stream re-reads its own (liveinterest.go).
-	interest signal
+	// Event streams wait on these to re-read what their page may be shown
+	// live (liveinterest.go): accountWake by owner, for the account's
+	// symbols in the store; chartWake by viewerKey, for the session's charts,
+	// which need no store read.
+	accountWake, chartWake wakeups
 
 	// Identity (identity.go). sessions is set by EnableSessions and is the
 	// only mode main installs; soleOwner exists for handler tests. With

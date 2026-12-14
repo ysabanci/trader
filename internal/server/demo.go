@@ -29,7 +29,7 @@ func (s *Server) SetDemo(e *demo.Engine) {
 	}, func(ownerKey string, data map[string]any) {
 		// A fill or a close opens or ends a symbol's need to stream, and
 		// changes the journal.
-		s.resubscribe()
+		s.liveSymbolsChanged(ownerKey)
 		if s.hub != nil {
 			s.hub.Publish(live.Event{Type: "demo", Owner: ownerKey, Data: data})
 		}
