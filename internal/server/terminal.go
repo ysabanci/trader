@@ -6,8 +6,10 @@ import (
 	"errors"
 	"fmt"
 	"log"
+	"maps"
 	"mime"
 	"net/http"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -131,8 +133,10 @@ func (s *Server) live(w http.ResponseWriter, r *http.Request) {
 	defer out.close()
 	w.WriteHeader(http.StatusOK)
 
-	events, cancel := s.hub.Subscribe()
-	defer cancel()
+	own, viewer := owner(r), viewerKey(r)
+	sub := s.hub.SubscribeFor(own)
+	defer sub.Close()
+	events := sub.C
 
 	send := func(ev live.Event) bool {
 		payload, err := json.Marshal(ev)
@@ -146,7 +150,6 @@ func (s *Server) live(w http.ResponseWriter, r *http.Request) {
 	// the read it guards, so a change made while reading still wakes the
 	// loop below. An account's change wakes only its own streams, and a
 	// session's charts only that session's (wakeups).
-	own, viewer := owner(r), viewerKey(r)
 	accountWait, leaveAccount := s.accountWake.join(own)
 	defer leaveAccount()
 	chartWait, leaveCharts := s.chartWake.join(viewer)
@@ -155,14 +158,31 @@ func (s *Server) live(w http.ResponseWriter, r *http.Request) {
 	syms, symsOK := s.accountSymbols(own)
 	want := s.interestOf(syms, symsOK, viewer)
 
+	// The hub then sends only what the page shows. The subscription took
+	// everything until now, and the check below still drops what is not
+	// wanted, so nothing published in between is missed or let through.
+	// Narrowing comes before reading the latest quotes: a quote published
+	// after the read reaches the page through the subscription.
+	narrow := func(in *liveInterest) {
+		if in == nil {
+			sub.Widen()
+			return
+		}
+		sub.Narrow(in.quotes, in.bars)
+	}
+	narrow(want)
+
 	// Open with everything already known so the page paints immediately instead
 	// of waiting for the next tick of every instrument.
-	quotes := s.hub.Quotes()
-	snapshot := make([]live.Quote, 0, len(quotes))
-	for _, q := range quotes {
-		if want.wants(live.Event{Type: "quote", Data: q}) {
+	var snapshot []live.Quote
+	if want == nil {
+		quotes := s.hub.Quotes()
+		snapshot = make([]live.Quote, 0, len(quotes))
+		for _, q := range quotes {
 			snapshot = append(snapshot, q)
 		}
+	} else {
+		snapshot = s.hub.QuotesOf(slices.Collect(maps.Keys(want.quotes)))
 	}
 	if !send(live.Event{Type: "snapshot", Data: map[string]any{
 		"quotes": snapshot, "status": s.hub.Statuses(),
@@ -183,9 +203,9 @@ func (s *Server) live(w http.ResponseWriter, r *http.Request) {
 	// rewant takes the page's new interest and sends the latest price of
 	// each symbol it gained.
 	rewant := func(next *liveInterest) bool {
-		latest := s.hub.Quotes()
-		for _, sym := range next.added(want) {
-			if q, ok := latest[sym]; ok && !send(live.Event{Type: "quote", Data: q}) {
+		narrow(next)
+		for _, q := range s.hub.QuotesOf(next.added(want)) {
+			if !send(live.Event{Type: "quote", Data: q}) {
 				return false
 			}
 		}
@@ -220,8 +240,10 @@ func (s *Server) live(w http.ResponseWriter, r *http.Request) {
 			if !ok {
 				return
 			}
-			// The hub fans out to every stream; one addressed to an account
-			// goes no further than that account's.
+			// The hub already sends only this account's addressed events and
+			// this page's symbols. Both are checked again here: the
+			// subscription took everything until it was first narrowed, and
+			// a symbol the page dropped may still be queued.
 			if ev.Owner != "" && ev.Owner != own {
 				continue
 			}
