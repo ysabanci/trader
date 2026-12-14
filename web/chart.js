@@ -363,6 +363,10 @@ export function initChart() {
   // After the drawing layer: its capture listener decides first whether a
   // press is an object's.
   bindNavigation($("#chart-stage"));
+  // Safari reads a two-finger pinch as its own gesture as well: the chart
+  // zooms itself, so the page must not (touch-action: none in style.css is
+  // the same for engines that honour it).
+  $("#chart-stage").addEventListener("gesturestart", (ev) => ev.preventDefault());
   state.ind = new IndicatorSet({
     chart: state.chart,
     stage: $("#chart-stage"),

@@ -115,6 +115,11 @@ try {
   const s2 = await span();
   check("P12 grafik parmakla kayıyor ve iki parmakla yakınlaşıyor, sayfa kaymıyor",
     s0 && s1 && s2 && s1.from < s0.from && (s2.to - s2.from) < (s1.to - s1.from) && (await js(`document.scrollingElement.scrollTop`)) === 0, JSON.stringify({ s0, s1, s2 }));
+  // This browser's touch emulation never zooms the page, so P12 passes
+  // either way; iOS Safari zooms the page with a pinch the chart lets it
+  // have. The chart must keep every gesture for itself.
+  const gesture = await js(`getComputedStyle(document.getElementById('chart-stage')).touchAction`);
+  check("P12b grafik iki parmağı sayfaya bırakmıyor (touch-action: none)", gesture === "none", JSON.stringify({ gesture }));
 
   await tap(...mid(await box('#mobile-nav [data-pane="demo"]'))); await sleep(500);
   const buy = await box("#dq-buy"), sheet3 = await box("#side-panel");
