@@ -247,10 +247,17 @@ try {
   await opening("/pano", barsOf(watched.at(-1)));
   holding = false;
   await send("Fetch.disable");
+  // Counted up to the stream's second try, which asks again (rightly) for
+  // its own failure. A fixed 500 ms after the refusal was the window
+  // before; since the retry waits a random 500–1000 ms (core.js), the
+  // second try's question fell inside it now and then (CI, 2026-12-14).
+  // And whichever asks first, the menu or the stream, one question goes.
   const refused = sent.find((s) => s.live);
-  const repeated = refused ? sent.filter((s) => !s.live && s.at >= refused.at && s.at - refused.at < 500).length : -1;
-  check("P17b akış açılışta koparsa oturum sorusu ikinci kez gitmiyor", refused && repeated === 0,
-    JSON.stringify({ refused: !!refused, againWithin500ms: repeated }));
+  const next = refused && sent.find((s) => s.live && s.at > refused.at);
+  const asked = sent.filter((s) => !s.live && (!next || s.at < next.at)).length;
+  const timeline = refused ? sent.map((s) => (s.live ? "live " : "me ") + (s.at - refused.at)).join(", ") : "";
+  check("P17b akış açılışta koparsa oturum sorusu ikinci kez gitmiyor", refused && asked === 1,
+    JSON.stringify({ refused: !!refused, askedBeforeSecondTry: asked, timeline }));
 
   const offList = ["binance:DOGEUSDT", "binance:LTCUSDT", "binance:ADAUSDT", "binance:LINKUSDT", "binance:DOTUSDT"].find((s) => !watched.includes(s));
   await js(`localStorage.setItem('last-symbol', ${JSON.stringify(offList)}); localStorage.setItem('view', 'chart')`);
