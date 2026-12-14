@@ -634,9 +634,12 @@ export function connectLive() {
       // session is gone, go to the sign-in page instead of retrying forever.
       checkSession();
       // EventSource retries on its own, but only for transport errors; an
-      // explicit backoff also covers the server being restarted.
+      // explicit backoff also covers the server being restarted. A restart
+      // ends every page's stream at the same instant, and a fixed backoff
+      // brought them all back at the same instant too, each with a resync's
+      // reads: half of each wait is random, so they come back spread out.
       clearTimeout(retryTimer);
-      retryTimer = setTimeout(open, retry);
+      retryTimer = setTimeout(open, retry / 2 + Math.random() * retry / 2);
       retry = Math.min(retry * 2, 20000);
     };
   };
