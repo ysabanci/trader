@@ -7,6 +7,7 @@ import { $, el, api, guard, onLive, quotes, money, ticker, ago, extLink, NUM_LOC
 import { nextReleases } from "./calendar.js";
 import { rows, account, equityDays, latestAccount } from "./bookmath.js";
 import { balanceChart } from "./bookcharts.js";
+import { price } from "./chart.js";
 import { setPane } from "./sidebar.js";
 
 const state = { go: null, timer: 0, watch: [], wired: false };
@@ -183,7 +184,7 @@ function alertsBody(res) {
   const box = el("div", { class: "home-list" }, [el("p", { class: "home-sub", text: `${active} alarm kurulu` })]);
   if (!fired.length) box.append(el("p", { class: "home-empty", text: "Henüz tetiklenen alarm yok." }));
   for (const a of fired) {
-    const what = a.kind === "price" ? `${a.cond === "up" ? "↑" : a.cond === "down" ? "↓" : "↕"} ${+Number(a.price).toPrecision(10)}` : a.kind;
+    const what = a.kind === "price" ? `${a.cond === "up" ? "↑" : a.cond === "down" ? "↓" : "↕"} ${price(Number(a.price), a.symbol)}` : a.kind;
     box.append(el("div", { class: "home-row" }, [
       el("button", { type: "button", class: "home-link", text: ticker(a.symbol), onclick: () => state.openSymbol(a.symbol) }),
       el("span", { class: "home-main", text: a.note || what }),
@@ -237,7 +238,7 @@ function paintWatch() {
       return el("div", { class: "home-row" }, [
         el("button", { type: "button", class: "home-link", text: ticker(sym), onclick: () => state.openSymbol(sym) }),
         el("span", { class: "home-main" }),
-        el("b", { class: "home-num", text: q?.price ? String(+q.price.toPrecision(8)) : "—" }),
+        el("b", { class: "home-num", text: q?.price ? price(q.price, sym) : "—" }),
         el("span", { class: `home-num dir ${cls(q?.changePct)}`, text: pct(q?.changePct) }),
       ]);
     }));

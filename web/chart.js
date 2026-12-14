@@ -158,7 +158,25 @@ function placesOf(v) {
   return dot < 0 || s.includes("e") ? 0 : s.length - dot - 1;
 }
 
-const digitsOf = (symbol, v) => symbolDigits.get(symbol) ?? guessDigits(symbol, v);
+// A Binance instrument the chart has not opened yet takes its places from its
+// quote: the exchange sends the price, the day's open, high and low and the
+// book on the tick, so the longest of them is the tick's — the watchlist
+// wrote XAGUSDT 57.30000 by its size until its chart was opened. The places
+// only grow, so a price that happens to end in a zero keeps its column.
+const quoteDigits = new Map(); // symbol -> digits, from its quotes
+
+function digitsFromQuote(symbol) {
+  if (!onBinance(symbol)) return null;
+  let d = quoteDigits.get(symbol) ?? 0;
+  const q = quotes.get(symbol);
+  if (q) for (const v of [q.price, q.open, q.high, q.low, q.bid, q.ask]) if (v > 0) d = Math.max(d, placesOf(v));
+  d = Math.min(8, d);
+  if (!d) return null;
+  quoteDigits.set(symbol, d);
+  return d;
+}
+
+const digitsOf = (symbol, v) => symbolDigits.get(symbol) ?? digitsFromQuote(symbol) ?? guessDigits(symbol, v);
 
 // chartRange writes a distance in price the way TradingView's tables do:
 // grouped, to the instrument's precision, without trailing zeros — 4,385 and
