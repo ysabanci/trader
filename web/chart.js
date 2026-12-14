@@ -6,7 +6,8 @@
 
 import {
   $, $$, el, svg, api, post, css, toast, guard, onLive, quotes,
-  digitsFor, compact, ticker, onBinance, venueTag, venueName, signClass, placeMenu, ICON, ask
+  digitsFor, compact, ticker, onBinance, venueTag, venueName, signClass, placeMenu, ICON, ask,
+  claimTouch, guardTouch
 } from "./core.js";
 
 // The chart page writes prices the way the chart's axis does (80,712.04), so
@@ -371,6 +372,9 @@ export function initChart() {
   // After the drawing layer: its capture listener decides first whether a
   // press is an object's.
   bindNavigation($("#chart-stage"));
+  // A finger one of the above took (a line, a drawing, the time axis) is
+  // kept from the library, which would pan the chart under it as well.
+  guardTouch(host);
   // Safari reads a two-finger pinch as its own gesture as well: the chart
   // zooms itself, so the page must not (touch-action: none in style.css is
   // the same for engines that honour it).
@@ -628,6 +632,7 @@ function bindTimeAxisDrag(stage) {
     if (ev.button !== 0 || !onAxis(ev)) return;
     ev.preventDefault();
     ev.stopPropagation();
+    claimTouch(ev);
     drag = { x: ev.clientX, spacing: state.chart.timeScale().options().barSpacing };
     stage.setPointerCapture?.(ev.pointerId);
     stage.style.cursor = "ew-resize";

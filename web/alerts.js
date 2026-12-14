@@ -6,7 +6,7 @@
 // on the browsers it was turned on in (sw.js). What happens here is the part
 // that needs a screen.
 
-import { $, el, svg, api, post, put, patch, del, toast, guard, onLive, placeMenu, price, ticker, undoable } from "./core.js";
+import { $, el, svg, api, post, put, patch, del, toast, guard, onLive, placeMenu, price, ticker, undoable, claimTouch, FINGER } from "./core.js";
 import { TOOLS } from "./tools.js";
 import { onPane, togglePane, sidePane, setRailCount } from "./sidebar.js";
 
@@ -958,17 +958,24 @@ function hitAt(x, y) {
   return state.hits.find((h) => x >= h.x && x <= h.x + h.w && y >= h.y && y <= h.y + h.h) || null;
 }
 
-function lineAt(x, y) {
+// lineAt is the line nearest the point within `near` px of it: a finger's
+// band is wide enough to take in two lines that sit close.
+function lineAt(x, y, near = NEAR) {
   const right = state.ctx.stage().clientWidth - (state.ctx.axisWidth?.() || 0);
   if (x > right) return null;
-  return state.lines.find((l) => Math.abs(l.y - y) <= NEAR) || null;
+  let best = null;
+  for (const l of state.lines) {
+    const d = Math.abs(l.y - y);
+    if (d <= near && (!best || d < Math.abs(best.y - y))) best = l;
+  }
+  return best;
 }
 
 // alertAt names the alert painted at a point of the chart, by its label or
-// its line, for the chart's menu.
-export function alertAt(x, y) {
+// its line, for the chart's menu; `near` is FINGER for a finger's press.
+export function alertAt(x, y, near = NEAR) {
   if (!state.ctx) return null;
-  const h = hitAt(x, y) || lineAt(x, y);
+  const h = hitAt(x, y) || lineAt(x, y, near);
   return h ? byId(h.id) : null;
 }
 
@@ -1013,10 +1020,11 @@ function bindPointer() {
     if (ev.button !== 0 || !stage().contains(ev.target) || state.ctx.layer()?.tool) return;
     const { x, y } = local(ev);
     const hit = hitAt(x, y);
-    const a = byId(hit?.id ?? lineAt(x, y)?.id);
+    const a = byId(hit?.id ?? lineAt(x, y, ev.pointerType === "touch" ? FINGER : NEAR)?.id);
     if (!a) return;
     ev.preventDefault();
     ev.stopImmediatePropagation();
+    claimTouch(ev);
     if (hit?.act === "remove") {
       removeAlert(a);
       return;

@@ -6,7 +6,7 @@
 // it, otherwise it falls through untouched and the chart pans and zooms as
 // normal. That keeps chart navigation intact without a mode switch.
 
-import { api, put, del, uid, toast, guard, css } from "./core.js";
+import { api, put, del, uid, toast, guard, css, claimTouch } from "./core.js";
 import { TOOLS, DEFAULT_STYLE } from "./tools.js";
 // logicalFromTime is fractional between bars and past the last one; the
 // library's own conversion answers 0 there (coords.js).
@@ -721,6 +721,7 @@ export class DrawingLayer {
       if (this.tool) {
         ev.preventDefault();
         ev.stopPropagation();
+        claimTouch(ev);
         const def = TOOLS[this.tool];
         if (def.freehand) {
           this.freehand = [this.toPoint(x, y)];
@@ -749,6 +750,9 @@ export class DrawingLayer {
       }
       ev.preventDefault();
       ev.stopPropagation();
+      // A touchscreen whose main pointer is a mouse (a laptop's) keeps the
+      // layer bound: a finger on an object there moves the object alone.
+      claimTouch(ev);
       this.selected = item.id;
       this.onChange();
       const handle = this.hitHandle(item, x, y);

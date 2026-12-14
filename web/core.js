@@ -382,6 +382,38 @@ export function css(name) {
 // anything re-reads one, so the theme switch calls it ahead of its listeners.
 function clearCssCache() { cssCache.clear(); }
 
+/* ── a finger on the chart ───────────────────────────────────────────── */
+
+// FINGER is how far from a line a fingertip may land and still take it:
+// either side of the line, a 24 px target, the least WCAG asks for a touch.
+// A mouse keeps its own few pixels.
+export const FINGER = 12;
+
+// The chart library follows a finger by its touch events. A press one of
+// ours takes — an alert's line, a demo position's or order's, a drawing, the
+// time axis — calls preventDefault on its pointerdown, and that holds back
+// only the mouse events a press makes, not the touch events: the library
+// had the finger as well and panned the chart under the line being moved.
+// claimTouch marks the press as ours; guardTouch keeps its touch events
+// from the library. A touch's pointerdown comes before its touchstart.
+let touchClaimed = false;
+
+export function claimTouch(ev) {
+  if (ev.pointerType === "touch") touchClaimed = true;
+}
+
+export function guardTouch(host) {
+  // A new finger on the screen starts unclaimed (window's capture phase is
+  // first, ahead of whatever claims it).
+  addEventListener("pointerdown", (ev) => { if (ev.pointerType === "touch" && ev.isPrimary) touchClaimed = false; }, true);
+  const hold = (ev) => { if (touchClaimed) ev.stopPropagation(); };
+  const done = (ev) => { hold(ev); if (!ev.touches.length) touchClaimed = false; };
+  host.addEventListener("touchstart", hold, { capture: true, passive: true });
+  host.addEventListener("touchmove", hold, { capture: true, passive: true });
+  host.addEventListener("touchend", done, { capture: true, passive: true });
+  host.addEventListener("touchcancel", done, { capture: true, passive: true });
+}
+
 /* ── theme ───────────────────────────────────────────────────────────── */
 
 const themeListeners = new Set();
