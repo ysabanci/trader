@@ -131,11 +131,11 @@ func TestLiveStreamPlainWhenNotCompressing(t *testing.T) {
 	}
 	plain("gzip istemeyen istemci", false)
 
-	for i := 0; i < liveGzipMax; i++ {
+	for i := 0; i < cap(srv.liveGzip.slots); i++ {
 		srv.liveGzip.slots <- struct{}{}
 	}
 	plain("yer kalmadığında", true)
-	for i := 0; i < liveGzipMax; i++ {
+	for i := 0; i < cap(srv.liveGzip.slots); i++ {
 		<-srv.liveGzip.slots
 	}
 
@@ -157,5 +157,28 @@ func TestLiveStreamGivesBackItsSlot(t *testing.T) {
 	}
 	if n := len(srv.liveGzip.slots); n != 0 {
 		t.Fatalf("kapanan akış yerini bırakmadı: %d", n)
+	}
+}
+
+// TestLiveGzipMax: TRADER_LIVE_GZIP_MAX sets how many streams are compressed
+// at once; 0 compresses none, and a value that is not a count keeps 64.
+func TestLiveGzipMax(t *testing.T) {
+	for v, want := range map[string]int{
+		"": 64, "200": 200, " 8 ": 8, "0": 0,
+		"-1": 64, "çok": 64, "1.5": 64,
+	} {
+		if got := liveGzipMax(v); got != want {
+			t.Errorf("TRADER_LIVE_GZIP_MAX=%q: %d, %d beklenirdi", v, got, want)
+		}
+	}
+
+	t.Setenv("TRADER_LIVE_GZIP_MAX", "0")
+	srv, _, h := liveServer(t)
+	if n := cap(srv.liveGzip.slots); n != 0 {
+		t.Fatalf("sunucu %d yer açtı", n)
+	}
+	resp := rawStream(t, h, true)
+	if enc := resp.Header.Get("Content-Encoding"); enc != "" {
+		t.Fatalf("TRADER_LIVE_GZIP_MAX=0 iken akış %s geldi", enc)
 	}
 }

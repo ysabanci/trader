@@ -72,6 +72,24 @@ görünür. Kaynak: `GET /api/admin/health` (yalnız yönetici).
 On dakika hatada kalan satır Telegram'a (sunucu mesajları) bir kez yazılır,
 düzelince bir kez daha; uyarılar yalnız ekranda kalır.
 
+## Canlı akış
+
+Sayfalar fiyatları, alarmları ve demo dolumlarını `/api/live` olay
+akışından alır. Akış gzip'le gider; bir akışın sıkıştırıcısı akış açık
+kaldıkça ~0,8 MB tutar, bu yüzden aynı anda en çok `TRADER_LIVE_GZIP_MAX`
+(varsayılan 64) akış sıkıştırılır, gerisi sıkıştırmasız gider.
+`TRADER_LIVE_GZIP=0` ya da `TRADER_LIVE_GZIP_MAX=0` sıkıştırmayı kapatır.
+Sunucuda `sudo systemctl edit trader` → `[Service]` altına
+`Environment=TRADER_LIVE_GZIP_MAX=…`.
+
+- 64 sıkıştırıcı ~51 MB eder, servisin bellek tavanı 300 MB (`MemoryMax`):
+  sayıyı artırmadan önce o payı hesaba kat (128 akış ~102 MB).
+- Daha hafif bir seviye yer açmıyor. İki dakikalık, panelinkine benzeyen bir
+  akışta (her olaydan sonra flush) yazıcı başına bellek ve oran: varsayılan
+  seviye 795 KB / 6,2×, seviye 2 794 KB / 5,0×, BestSpeed 1.177 KB / 2,4×,
+  HuffmanOnly 719 KB / 1,3×. İşlemci maliyeti olay başına ~7 µs; sınırı
+  bellek koyuyor.
+
 ## Giriş ve hesaplar
 
 - **Giriş:** e-posta + şifre. Şifre argon2id ile saklanır; en az 12 karakter,

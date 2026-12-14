@@ -3,8 +3,10 @@ package server
 import (
 	"compress/gzip"
 	"io"
+	"log"
 	"net/http"
 	"os"
+	"strconv"
 	"strings"
 )
 
@@ -16,11 +18,12 @@ import (
 // once: a sync flush ends it on a byte boundary the browser can inflate.
 //
 // A writer holds about 800 KB for as long as its stream is open, so at most
-// liveGzipMax streams are compressed at once and the rest go as before.
-// TRADER_LIVE_GZIP=0 turns it off, should a proxy on the way start holding
-// the compressed stream back.
+// TRADER_LIVE_GZIP_MAX streams (64 unless set) are compressed at once and
+// the rest go as before: the service's memory ceiling, not the CPU, is what
+// the number guards. TRADER_LIVE_GZIP=0 turns it off, should a proxy on the
+// way start holding the compressed stream back.
 
-const liveGzipMax = 64
+const liveGzipDefault = 64
 
 // liveGzip is the server's share of compressed streams.
 type liveGzip struct {
@@ -29,7 +32,22 @@ type liveGzip struct {
 }
 
 func newLiveGzip() liveGzip {
-	return liveGzip{on: os.Getenv("TRADER_LIVE_GZIP") != "0", slots: make(chan struct{}, liveGzipMax)}
+	return liveGzip{on: os.Getenv("TRADER_LIVE_GZIP") != "0", slots: make(chan struct{}, liveGzipMax(os.Getenv("TRADER_LIVE_GZIP_MAX")))}
+}
+
+// liveGzipMax reads TRADER_LIVE_GZIP_MAX. 0 compresses nothing, like
+// TRADER_LIVE_GZIP=0; anything that is not a whole number from 0 up keeps
+// the default, and says so rather than guessing what was meant.
+func liveGzipMax(v string) int {
+	if v == "" {
+		return liveGzipDefault
+	}
+	n, err := strconv.Atoi(strings.TrimSpace(v))
+	if err != nil || n < 0 {
+		log.Printf("live: TRADER_LIVE_GZIP_MAX=%q is not a count; compressing up to %d streams", v, liveGzipDefault)
+		return liveGzipDefault
+	}
+	return n
 }
 
 // liveOut is where one stream's events go: straight to the response, or
