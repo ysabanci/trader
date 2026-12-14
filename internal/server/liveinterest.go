@@ -3,6 +3,7 @@ package server
 import (
 	"net/http"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"trader/internal/live"
@@ -44,6 +45,7 @@ func (in *liveInterest) wants(ev live.Event) bool {
 // through, when the store cannot say: a page with every price beats a page
 // with none.
 func (s *Server) liveInterest(r *http.Request) *liveInterest {
+	interestReads.Add(1)
 	syms, err := s.store.LiveSymbols(owner(r), time.Now().Add(-livePositionAge))
 	if err != nil {
 		return nil
@@ -65,6 +67,14 @@ func (s *Server) liveInterest(r *http.Request) *liveInterest {
 	}
 	return in
 }
+
+var interestReads atomic.Int64
+
+// InterestReads is how many times an event stream has read its page's
+// symbols from the store since the process started: one query each, so it
+// is what a wake-up of the streams costs the database. cmd/livebench
+// reports it.
+func InterestReads() int64 { return interestReads.Load() }
 
 // added lists the quote symbols next has that prev did not: their latest
 // price goes out at once, or a symbol just added to the watchlist on a quiet
