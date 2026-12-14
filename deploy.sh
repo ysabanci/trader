@@ -248,13 +248,16 @@ fi
 # Her kurulum ~12MB binary + veritabanı bırakıyor. Geri alma pratikte son bir
 # iki sürüme yapılır, o yüzden beşten eskisi atılıyor; aksi hâlde yedek klasörü
 # sessizce diski yer. Başarısız bir kurulum hiçbirini silmez.
-ssh "$HOST" "
-  cd $BACKUP
-  for k in trader.bin trader.db trader.conf; do
-    ls -1t \$k-* 2>/dev/null | tail -n +6 | xargs -r sudo rm -f
-  done
-  echo \"  yedek klasörü: \$(sudo du -sh $BACKUP | cut -f1)\"
-" </dev/null
+# Bütünüyle root olarak koşar: klasör 0700, içine başka kullanıcı giremez.
+# Eskiden yalnız rm sudo'luydu; klasör kilitlenince cd düştü, döngü ev
+# klasöründe koştu ve hiçbir yedek silinmedi.
+ssh "$HOST" sudo bash -s -- "$BACKUP" <<'EOF'
+cd "$1" || { echo "  yedek klasörüne girilemedi, eskiler silinmedi"; exit 0; }
+for k in trader.bin trader.db trader.conf; do
+  ls -1t "$k"-* 2>/dev/null | tail -n +6 | xargs -r rm -f
+done
+echo "  yedek klasörü: $(du -sh . | cut -f1)"
+EOF
 cleanup
 
 say "bitti — https://trader.yigitsabanci.com"
