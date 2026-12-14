@@ -656,6 +656,9 @@ export function connectLive() {
     if (!box) return;
     box.className = "conn " + cls;
     $("#conn-text").textContent = text;
+    // The word is hidden on narrow screens: the tip and a reader still say it.
+    box.title = `Canlı bağlantı: ${text}`;
+    box.setAttribute("aria-label", box.title);
   };
 
   const open = () => {
