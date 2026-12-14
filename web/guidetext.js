@@ -357,14 +357,14 @@ export const SECTIONS = [
       { h: "Alarm kurmanın dört yolu" },
       {
         items: [
-          { ui: "+ Fiyat alarmı", t: "Fiyata alarm", d: "Alarmlar panelinin başında. Güncel fiyatla dolu bir form açar: fiyatı değiştir, koşulu, tekrarı ve süreyi seç, **Kur**. Telefonda alarm kurmanın yolu budur; form alttan açılır." },
+          { ui: "+ Fiyat alarmı", t: "Fiyata alarm", d: "Alarmlar panelinin başında. Formu listenin üstünde açar. Fiyat, grafikte son tıkladığın seviyeyle gelir; tıklamadıysan boş gelir (şu anki fiyatla açılan bir alarm hemen çalardı): fiyatı yaz, tekrarı ve süreyi seç, **Kur**. Telefonda alarm kurmanın yolu budur." },
           { ui: "Sağ tık", t: "Çizime alarm", d: "Çizime sağ tıkla → **Alarm kur…**. Yatay çizgi, yatay ışın, likidite, fiyat etiketi, trend, ışın, sonsuz çizgi, bilgi çizgisi, ok, dikdörtgen, FVG, order block ve breaker'da çalışır. Alarm çizime bağlanır: çizimi taşırsan alarm da taşınır, silersen alarm da silinir." },
           { ui: "Sağ tık", t: "Fiyata alarm", d: "Grafikte boş bir yere sağ tıkla (telefonda parmağını yarım saniye basılı tut) → **Alarm kur · fiyat**: tıkladığın fiyata alarm." },
           { ui: "⌥A", t: "İmleçteki fiyat", d: "İmlecin altındaki fiyata alarm penceresi açar." },
         ],
       },
       { h: "Grafikte alarm" },
-      { p: "Kurulu her alarm grafikte TradingView'deki gibi görünür: seviyesinde sarı kesikli bir çizgi, fiyat ekseninde fiyatı ve eksenin yanında zilli bir etiket. Etikette koşul yazar (ör. **Kesişme · 15 dk**). Çizime kurulan alarmda yalnız etiket vardır; çizgisi çizimin kendisidir. Durdurulan ya da tetiklenip kapanan alarm grafikte görünmez, listede durur." },
+      { p: "Kurulu her alarm grafikte TradingView'deki gibi görünür: seviyesinde sarı kesikli bir çizgi, eksenin yanında zilli bir etiket. Etikette alarmın fiyatı yazar; yalnız bir yönde çalıyorsa önünde ▲ ya da ▼, mum kapanışı bekliyorsa periyodu (ör. **▲ 48,175.70 · 15 dk**), bölge alarmında **giriş** ya da **çıkış**. Fiyat ekseni eksenin kendi fiyatlarına kalır. Çizime kurulan alarmda yalnız etiket vardır; çizgisi çizimin kendisidir. Durdurulan ya da tetiklenip kapanan alarm grafikte görünmez, listede durur." },
       {
         items: [
           { ui: "Sürükle", t: "Taşı", d: "Fiyat alarmının çizgisini ya da etiketini yukarı aşağı sürükle: alarm bıraktığın fiyata taşınır. Çizime kurulan alarm çizimle birlikte taşınır." },
@@ -376,12 +376,13 @@ export const SECTIONS = [
       { h: "Alarm penceresi" },
       {
         items: [
-          { t: "Konu", d: "Alarmın neye kurulduğu: bir fiyat ya da bir çizim." },
-          { t: "Koşul", d: "TradingView'deki seçenekler. **Kesişme** (varsayılan): fiyat seviyeyi hangi yönden geçerse geçsin. **Yukarı kesişme**: yalnız aşağıdan yukarı geçince; **Aşağı kesişme**: yalnız yukarıdan aşağı geçince. Bir kez çalacak bir alarmda Kesişme yeter, çünkü fiyatın şu an hangi tarafta olduğu yönü zaten belirler; yön seçmek **Her seferinde** tekrarlanan alarmda işe yarar (ör. yalnız kırılımlarda haber ver, geri dönüşlerde verme). Eğimli çizgilerde kesişim, çizginin o anki fiyatına göre hesaplanır. Bölgelerde: **Bölgeye giriş** fiyat dışarıdan bölgeye girince, **Bölgeden çıkış** içeriden dışarı çıkınca." },
-          { t: "Tetik", d: "**Dokununca**: fiyat seviyeye gelince. Sunucu canlı fiyatın yanında kapanan her 1 dakikalık mumun yükseğine ve düşüğüne de bakar; iki fiyat örneği arasında seviyeye değip dönen bir fitil de alarmı çalar, mesajda o mumun saati yazar (en fazla bir dakika kadar geç gelir). **… mum kapanışı** (1 dk'dan günlüğe): o periyodun mumu seviyenin ötesinde kapanınca, bir önceki mum berisinde kapandıysa çalar; dokunmalar sayılmaz. Bölgede mum bölgenin içinde kapanınca (çıkışta dışında kapanınca) çalar." },
+          { t: "Fiyat", d: "Alarmın seviyesi; altında şu anki fiyattan uzaklığı yazar (**şu andan ▲ 1.2%**). Çizime kurulan alarmda bunun yerine **Çizim** ya da **Bölge** satırı durur: alarm çizimle gider." },
+          { t: "Koşul", d: "**Gelişmiş** altında; açmazsan Kesişme kalır ve yönü fiyat belirler. TradingView'deki seçenekler. **Kesişme** (varsayılan): fiyat seviyeyi hangi yönden geçerse geçsin. **Yukarı kesişme**: yalnız aşağıdan yukarı geçince; **Aşağı kesişme**: yalnız yukarıdan aşağı geçince. Bir kez çalacak bir alarmda Kesişme yeter, çünkü fiyatın şu an hangi tarafta olduğu yönü zaten belirler; yön seçmek **Her seferinde** tekrarlanan alarmda işe yarar (ör. yalnız kırılımlarda haber ver, geri dönüşlerde verme). Eğimli çizgilerde kesişim, çizginin o anki fiyatına göre hesaplanır. Bölgelerde: **Bölgeye giriş** fiyat dışarıdan bölgeye girince, **Bölgeden çıkış** içeriden dışarı çıkınca." },
+          { t: "Tetik", d: "**Gelişmiş** altında. **Dokununca**: fiyat seviyeye gelince. Sunucu canlı fiyatın yanında kapanan her 1 dakikalık mumun yükseğine ve düşüğüne de bakar; iki fiyat örneği arasında seviyeye değip dönen bir fitil de alarmı çalar, mesajda o mumun saati yazar (en fazla bir dakika kadar geç gelir). **… mum kapanışı** (1 dk'dan günlüğe): o periyodun mumu seviyenin ötesinde kapanınca, bir önceki mum berisinde kapandıysa çalar; dokunmalar sayılmaz. Bölgede mum bölgenin içinde kapanınca (çıkışta dışında kapanınca) çalar." },
           { t: "Tekrar", d: "**Bir kez**: tetiklenince kapanır. **Her seferinde**: her kesişimde yeniden haber verir, en fazla dakikada bir." },
           { t: "Süre", d: "**Süresiz**, **1 gün**, **1 hafta** ya da **1 ay**; süre dolunca alarm kapanır." },
           { t: "Not", d: "Bildirimin ikinci satırında görünecek hatırlatma; örneğin “Londra'da short ara”." },
+          { t: "Özet", d: "**Kur**'un üstündeki tek cümle alarmı kurulacağı gibi söyler: **BTCUSDT 48,000.00 seviyesini yukarı keserse · bir kez · süresiz · Telegram + bu sayfa**. Fiyat, seçimler ve canlı fiyat değiştikçe güncellenir." },
         ],
       },
       { h: "Alarm listesi" },
@@ -393,7 +394,7 @@ export const SECTIONS = [
           { ui: "aktif · çaldı · durdu", t: "Durum", d: "Noktanın yanında yazıyla: **aktif** (sarı, dolu nokta), **çaldı** ve saati (gri, dolu), **durdu** (halka). Her seferinde çalan bir alarm aktif kalır; son çaldığı saat yanında yazar." },
           { ui: "▲ 2.7%", t: "Fiyata uzaklık", d: "Seviyenin şu anki fiyattan uzaklığı: ▲ fiyat yükselip gelecek, ▼ düşüp gelecek. Canlı fiyatla güncellenir." },
           { t: "Satıra tıkla", d: "Notu olan alarmda notun tamamını açar; ikinci tık kısaltır." },
-          { ui: "✎", t: "Düzenle", d: "Fiyat, çizim ve bölge alarmlarında alarm penceresini o alarmla açar: değiştir ve **Kaydet**." },
+          { ui: "✎", t: "Düzenle", d: "Fiyat, çizim ve bölge alarmlarında formu o alarmla listenin üstünde açar: değiştir ve **Kaydet**." },
           { ui: "❚❚ / ▶", t: "Durdur / yeniden kur", d: "Alarmı silmeden durdurur ya da yeniden etkinleştirir." },
           { ui: "✕", t: "Sil", d: "Alarmı siler; birkaç saniye içinde **Geri al** ile geri getirilir." },
           { ui: "☐", t: "Süpürme alarmı", d: "**Otomatik** sekmesinde “…PDH/PDL, Asya ve hafta seviyeleri süpürülünce haber ver” kutusu: bu sembolün önceki gün ve hafta yüksek/düşüklerinden ya da son Asya seansının yüksek/düşüğünden biri süpürüldüğünde haber verir." },

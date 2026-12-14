@@ -39,6 +39,7 @@ const state = {
   pastOpen: false,  // the list's Geçmiş group is unfolded
   opened: new Set(), // rows whose note is shown whole
   help: new Set(),  // the automatic tab's sections whose "?" is open
+  form: null,       // the alert form open: {box, update, inline, editing}
   gone: new Set(),  // deleted here, the server told a few seconds later (undoable)
   hits: [],         // the alert labels' parts painted this frame
   lines: [],        // the price alerts' lines painted this frame, to grab
@@ -64,7 +65,7 @@ export function attachAlerts(ctx) {
   });
   $("#btn-alerts")?.addEventListener("click", () => openAlertList());
   onPane("alerts", (open) => { if (open) { renderList(); refresh(); } });
-  onLive("quote", () => paintDistances());
+  onLive("quote", () => { paintDistances(); state.form?.update(); });
   bindPointer();
   refresh();
 }
@@ -124,6 +125,8 @@ function removeAlert(a) {
 
 // alertsSymbolChanged follows the chart to another instrument.
 export function alertsSymbolChanged() {
+  // A new alert being written in the list was for the symbol left behind.
+  if (state.form?.inline && !state.form.editing) state.form = null;
   updateBadge();
   renderList();
 }
@@ -385,10 +388,9 @@ function when(iso) {
 
 // openAlertDialog sets an alert on a drawing, or on a price when there is no
 // drawing; given an alert, it edits that one. anchor is anything placeMenu
-// can measure.
-export function openAlertDialog({ symbol, drawing = null, space = "", at = null, anchor, alert = null }) {
-  const pop = popover();
-  pop.dataset.mode = "dialog";
+// can measure. inline puts the form at the top of the pane's list, where it
+// was asked for, instead of a popover over it.
+export function openAlertDialog({ symbol, drawing = null, space = "", at = null, anchor, alert = null, inline = false }) {
   const layer = state.ctx.layer();
   const editing = !!alert;
   if (editing) symbol = alert.symbol;
@@ -399,16 +401,50 @@ export function openAlertDialog({ symbol, drawing = null, space = "", at = null,
   // Only a free price alert has a price to type: one on a drawing goes where
   // the drawing goes.
   const typed = editing ? movable(alert) : !drawing;
-  const current = Number(state.ctx.lastPrice?.()) || null;
-  let level = editing ? alert.price : at ?? drawing?.points?.[0]?.price ?? current ?? 0;
+  const fmt = state.ctx.price || price;
+  // A new price alert opens at the level under the pointer (⌥A, a right
+  // click) or the one last clicked on the chart, never at the price now,
+  // where it would go off at once; with neither, the field is empty and its
+  // placeholder says the price now.
+  const clicked = !editing && !drawing && at == null && symbol === state.ctx.symbol() ? state.ctx.clickedPrice?.() : null;
+  let level = editing ? alert.price : at ?? drawing?.points?.[0]?.price ?? clicked ?? null;
+  const shape = editing ? alert : { kind, tool, price: level, points: drawing?.points };
 
-  // Crossing, as on TradingView: for an alert that fires once, the side the
-  // price is on already says which way it will cross.
   const form = {
     cond: alert?.cond || (isZone ? "enter" : "cross"),
     mode: alert?.mode || "once",
     close: alert?.close || "",
     days: alert?.expires ? "keep" : 0,
+  };
+  const days = [[0, "Süresiz"], [1, "1 gün"], [7, "1 hafta"], [30, "1 ay"]];
+  if (form.days === "keep") days.unshift(["keep", `bitiş ${when(alert.expires)}`]);
+
+  const hint = typed ? el("div", { class: "alert-hint muted" }) : null;
+  const sum = el("p", { class: "alert-sum" });
+  // sentence is the alert in one line, as it will be set: what, which way,
+  // how often, how long and where it goes.
+  const sentence = () => {
+    const now = nowPrice(symbol);
+    const lv = typed ? level : kind === "line" ? levelOf(shape) : kind === "price" ? level : null;
+    let cond = COND[form.cond] || "";
+    // Crossing fires whichever way the price comes; one that fires once
+    // crosses the way the price has to go to reach it.
+    if (form.cond === "cross" && form.mode === "once" && lv > 0 && now) cond = lv >= now ? "yukarı keserse" : "aşağı keserse";
+    const what = typed ? `${ticker(symbol)} ${lv > 0 ? fmt(lv) : "…"} seviyesini ${cond}` : `${ticker(symbol)} ${subject(shape)}: ${cond}`;
+    return [
+      what,
+      form.close ? `${closeName(form.close)} mum kapanışıyla` : null,
+      MODE[form.mode],
+      form.days === "keep" ? `bitiş ${when(alert.expires)}` : form.days ? `${days.find(([v]) => v === form.days)?.[1]} boyunca` : "süresiz",
+      reachShort(),
+    ].filter(Boolean).join(" · ");
+  };
+  const update = () => {
+    if (hint) {
+      const now = nowPrice(symbol);
+      hint.textContent = level > 0 && now ? `şu andan ${distanceText(level, now)}` : "Grafikte bir seviyeye tıkla ya da fiyatı yaz";
+    }
+    sum.textContent = sentence();
   };
 
   const chips = (key, options) => el("div", { class: "tf-chips" }, options.map(([v, label]) => el("button", {
@@ -417,15 +453,23 @@ export function openAlertDialog({ symbol, drawing = null, space = "", at = null,
       form[key] = v;
       ev.currentTarget.parentElement.querySelectorAll(".tf-chip").forEach((b) => b.classList.remove("on"));
       ev.currentTarget.classList.add("on");
+      update();
     },
   })));
 
+  const current = nowPrice(symbol);
   const priceInput = typed ? el("input", {
-    type: "number", step: "any", inputmode: "decimal", value: level ? String(+level.toPrecision(8)) : "",
-    class: "alert-price", oninput: (ev) => { level = Number(ev.target.value); },
+    type: "number", step: "any", inputmode: "decimal", value: level > 0 ? String(+level.toPrecision(8)) : "",
+    placeholder: current ? `şu an ${fmt(current)}` : "Fiyat", "aria-label": "Fiyat",
+    class: "alert-price", oninput: (ev) => { level = Number(ev.target.value); update(); },
   }) : null;
   const note = el("input", { type: "text", class: "alert-note", maxlength: "200", value: alert?.note || "", placeholder: "Not (isteğe bağlı) — ör. Londra'da short ara" });
 
+  const close = () => {
+    state.form = null;
+    if (inline) renderList();
+    else popover().hidden = true;
+  };
   const submit = guard(async () => {
     if (editing) {
       if (typed && !(level > 0)) throw new Error("Geçerli bir fiyat gir");
@@ -435,7 +479,7 @@ export function openAlertDialog({ symbol, drawing = null, space = "", at = null,
       if (form.days === 0 && alert.expires) body.noExpiry = true;
       if (form.days > 0) body.expires = new Date(Date.now() + form.days * 864e5).toISOString();
       await patch(`/api/alerts?id=${alert.id}`, body);
-      pop.hidden = true;
+      close();
       toast(alert.active ? "Alarm güncellendi" : "Alarm güncellendi ve yeniden kuruldu");
       await refresh();
       return;
@@ -451,49 +495,30 @@ export function openAlertDialog({ symbol, drawing = null, space = "", at = null,
     }
     askPermission();
     await post("/api/alerts", body);
-    pop.hidden = true;
+    close();
     toast(`Alarm kuruldu${state.telegram ? " · Telegram'a da gelecek" : state.push?.devices ? " · bildirim olarak da gelecek" : ""}`);
     await refresh();
   });
 
   const conds = isZone ? COND_CHOICES.zone : COND_CHOICES.level;
-  const days = [[0, "Süresiz"], [1, "1 gün"], [7, "1 hafta"], [30, "1 ay"]];
-  if (form.days === "keep") days.unshift(["keep", `bitiş ${when(alert.expires)}`]);
-  const close = () => { pop.hidden = true; };
   const actions = editing ? [
     el("button", { class: "ghost small danger", type: "button", text: "Sil", onclick: () => { close(); removeAlert(alert); } }),
     alert.active ? el("button", { class: "ghost small", type: "button", text: "Durdur", onclick: guard(async () => { close(); await stopAlert(alert); }) }) : null,
     el("button", { class: "primary small", type: "button", text: alert.active ? "Kaydet" : "Kaydet ve kur", onclick: submit }),
   ] : [el("button", { class: "primary small", type: "button", text: "Kur", onclick: submit })];
 
-  pop.replaceChildren(
+  // The condition and the trigger are the advanced part: the direction comes
+  // from the price, and the sentence above Kur says it. Open when an edited
+  // alert has either set.
+  const advanced = editing && (form.cond !== (isZone ? "enter" : "cross") || !!form.close);
+  const content = [
     el("div", { class: "pop-head" }, [
       el("span", { text: `${editing ? "Alarmı düzenle" : "Alarm"} · ${ticker(symbol)}` }),
-      el("button", { class: "ghost small", type: "button", text: "✕", onclick: close }),
+      el("button", { class: "ghost small", type: "button", text: "✕", "aria-label": "Kapat", onclick: close }),
     ]),
     el("div", { class: "style-grid alert-form" }, [
-      el("span", { text: "Konu" }),
-      typed ? priceInput : el("span", {
-        class: "alert-subject",
-        text: subject(editing ? alert : { kind, tool, price: level, points: drawing.points }),
-      }),
-      el("span", { text: "Koşul" }),
-      el("select", {
-        class: "alert-cond", "aria-label": "Koşul",
-        title: isZone
-          ? "Bölgeye giriş: fiyat dışarıdan bölgeye girince. Bölgeden çıkış: içeriden dışarı çıkınca."
-          : "Kesişme: fiyat seviyeyi hangi yönden geçerse geçsin. Yukarı kesişme yalnız aşağıdan yukarı, aşağı kesişme yalnız yukarıdan aşağı geçince çalar.",
-        onchange: (ev) => { form.cond = ev.target.value; },
-      }, conds.map(([v, label]) => el("option", { value: v, text: label, selected: form.cond === v ? "" : null }))),
-      el("span", { text: "Tetik" }),
-      el("select", {
-        class: "alert-close", "aria-label": "Tetik",
-        title: "Dokununca: fiyat seviyeye gelince. Kapanış: o periyodun mumu seviyenin ötesinde kapanınca.",
-        onchange: (ev) => { form.close = ev.target.value; },
-      }, [
-        el("option", { value: "", text: "Dokununca" }),
-        ...CLOSE.map(([v, label]) => el("option", { value: v, text: `${label} mum kapanışı`, selected: form.close === v ? "" : null })),
-      ]),
+      el("span", { text: typed ? "Fiyat" : isZone ? "Bölge" : "Çizim" }),
+      typed ? el("div", { class: "alert-price-box" }, [priceInput, hint]) : el("span", { class: "alert-subject", text: subject(shape) }),
       el("span", { text: "Tekrar" }),
       chips("mode", [["once", "Bir kez"], ["every", "Her seferinde"]]),
       el("span", { text: "Süre" }),
@@ -501,16 +526,58 @@ export function openAlertDialog({ symbol, drawing = null, space = "", at = null,
       el("span", { text: "Not" }),
       note,
     ]),
-    el("div", { class: "alert-foot" }, [
-      el("span", { class: "muted", text: reachText() }),
-      el("span", { class: "alert-foot-acts" }, actions),
+    el("details", { class: "alert-adv", open: advanced ? "" : null }, [
+      el("summary", { text: "Gelişmiş: koşul ve tetik" }),
+      el("div", { class: "style-grid alert-form" }, [
+        el("span", { text: "Koşul" }),
+        el("select", {
+          class: "alert-cond", "aria-label": "Koşul",
+          title: isZone
+            ? "Bölgeye giriş: fiyat dışarıdan bölgeye girince. Bölgeden çıkış: içeriden dışarı çıkınca."
+            : "Kesişme: fiyat seviyeyi hangi yönden geçerse geçsin. Yukarı kesişme yalnız aşağıdan yukarı, aşağı kesişme yalnız yukarıdan aşağı geçince çalar.",
+          onchange: (ev) => { form.cond = ev.target.value; update(); },
+        }, conds.map(([v, label]) => el("option", { value: v, text: label, selected: form.cond === v ? "" : null }))),
+        el("span", { text: "Tetik" }),
+        el("select", {
+          class: "alert-close", "aria-label": "Tetik",
+          title: "Dokununca: fiyat seviyeye gelince. Kapanış: o periyodun mumu seviyenin ötesinde kapanınca.",
+          onchange: (ev) => { form.close = ev.target.value; update(); },
+        }, [
+          el("option", { value: "", text: "Dokununca" }),
+          ...CLOSE.map(([v, label]) => el("option", { value: v, text: `${label} mum kapanışı`, selected: form.close === v ? "" : null })),
+        ]),
+      ]),
     ]),
-  );
-  placeMenu(pop, anchor, 2);
+    sum,
+    el("div", { class: "alert-foot" }, [el("span", { class: "alert-foot-acts" }, actions)]),
+  ];
+
+  let box;
+  if (inline) {
+    const pop = $("#alert-pop");
+    if (pop) pop.hidden = true;
+    box = el("div", { class: "alert-inline" }, content);
+    state.form = { box, update, inline: true, editing };
+    pickTab("list");
+    box.scrollIntoView?.({ block: "nearest" });
+  } else {
+    box = popover();
+    box.dataset.mode = "dialog";
+    box.replaceChildren(...content);
+    placeMenu(box, anchor, 2);
+    state.form = { box, update, inline: false, editing };
+  }
+  update();
   (priceInput || note).focus();
-  const onKey = (e) => { if (e.key === "Enter") submit(); if (e.key === "Escape") pop.hidden = true; e.stopPropagation(); };
-  pop.querySelectorAll("input").forEach((i) => i.addEventListener("keydown", onKey));
+  const onKey = (e) => { if (e.key === "Enter") submit(); if (e.key === "Escape") close(); e.stopPropagation(); };
+  box.querySelectorAll("input").forEach((i) => i.addEventListener("keydown", onKey));
   layer?.redraw();
+}
+
+// reachShort is where an alert goes, for the form's sentence.
+function reachShort() {
+  const to = [state.telegram && "Telegram", state.push?.devices > 0 && "bildirim"].filter(Boolean);
+  return to.length ? `${to.join(" + ")} + bu sayfa` : "yalnız bu sayfa";
 }
 
 /* ── the list ───────────────────────────────────────────────────────── */
@@ -570,7 +637,9 @@ function levelNow(a) {
 // the price has to rise to it.
 function distance(a) {
   const lv = levelNow(a), p = nowPrice(a.symbol);
-  if (!(lv > 0) || !p) return "";
+  return lv > 0 && p ? distanceText(lv, p) : "";
+}
+function distanceText(lv, p) {
   const d = ((lv - p) / p) * 100;
   const abs = Math.abs(d);
   return `${d >= 0 ? "▲" : "▼"} ${abs.toFixed(abs < 1 ? 2 : 1)}%`;
@@ -598,7 +667,7 @@ function renderList() {
   if (!TABS.some(([v]) => v === state.tab)) state.tab = "list";
   const sym = state.ctx.symbol();
   const add = el("button", { type: "button", class: "primary small alert-add", text: "+ Fiyat alarmı",
-    onclick: () => openAlertDialog({ symbol: sym, anchor: add }) });
+    onclick: () => openAlertDialog({ symbol: sym, anchor: add, inline: true }) });
   const body = state.tab === "auto" ? autoTab(sym) : state.tab === "notify" ? notifyTab() : listTab(sym);
   pop.replaceChildren(
     el("div", { class: "pop-head" }, [el("span", { text: "Alarmlar" }), add]),
@@ -643,7 +712,7 @@ function listTab(sym) {
     onclick: () => { state.scope = v; renderList(); },
   })));
   if (!items.length) {
-    return [scope, el("div", { class: "muted alert-empty", text: "Alarm yok. + Fiyat alarmı ile kur; grafikte çizime sağ tıkla → Alarm kur, ya da imleç bir fiyattayken ⌥A." })];
+    return [state.form?.inline ? state.form.box : null, scope, el("div", { class: "muted alert-empty", text: "Alarm yok. + Fiyat alarmı ile kur; grafikte çizime sağ tıkla → Alarm kur, ya da imleç bir fiyattayken ⌥A." })];
   }
 
   const row = (a) => {
@@ -671,7 +740,7 @@ function listTab(sym) {
       ]),
       editable(a) ? el("button", {
         type: "button", class: "dl-btn alert-edit", title: "Düzenle", "aria-label": "Düzenle",
-        onclick: (ev) => openAlertDialog({ alert: a, anchor: ev.currentTarget.closest(".alert-row") }),
+        onclick: (ev) => openAlertDialog({ alert: a, anchor: ev.currentTarget.closest(".alert-row"), inline: true }),
       }, svg("M4 20h4L19 9l-4-4L4 16v4zM14 6l4 4")) : null,
       el("button", {
         type: "button", class: "dl-btn" + (a.active ? " on" : ""), title: a.active ? "Durdur" : "Yeniden kur",
@@ -685,6 +754,7 @@ function listTab(sym) {
   };
 
   return [
+    state.form?.inline ? state.form.box : null,
     scope,
     el("div", { class: "alert-group-head", text: `Aktif (${armed.length})` }),
     ...(armed.length ? armed.map(row) : [el("div", { class: "muted alert-empty", text: "Kurulu alarm yok." })]),
@@ -1017,11 +1087,15 @@ function levelOf(a, nowSec = Date.now() / 1000) {
   return 0;
 }
 
-// labelText is the alert's condition in the words of the dialog's list.
-function labelText(a) {
-  const cond = [...COND_CHOICES.level, ...COND_CHOICES.zone].find(([v]) => v === a.cond)?.[1] || "";
+// labelText is what an alert's tag on the chart says: the level it waits at
+// (the price axis is left to the axis's own prices), ▲ or ▼ when it waits for
+// one way only, a zone's entry or exit, and a candle close when it waits
+// for one.
+function labelText(a, level, fmt) {
   const close = a.close ? CLOSE.find(([k]) => k === a.close)?.[1] : null;
-  return [cond, close].filter(Boolean).join(" · ");
+  if (a.kind === "zone") return [a.cond === "exit" ? "çıkış" : "giriş", close].filter(Boolean).join(" · ");
+  const way = a.cond === "up" ? "▲ " : a.cond === "down" ? "▼ " : "";
+  return [way + fmt(level), close].filter(Boolean).join(" · ");
 }
 
 // paintAlerts draws this symbol's armed alerts and records where their
@@ -1058,10 +1132,9 @@ export function paintAlerts(ctx, env) {
       ctx.setLineDash([]);
       ctx.globalAlpha = 1;
       state.lines.push({ y, id: a.id });
-      axisTag(ctx, right, env.w, y, fmt(level));
     }
     label(ctx, right - 8, y, [
-      { icon: true, text: labelText(a), fill: AMBER, color: INK, act: "edit", id: a.id },
+      { icon: true, text: labelText(a, level, fmt), fill: AMBER, color: INK, act: "edit", id: a.id },
       { text: "✕", fill: "#fff", color: GREY, border: hot ? AMBER : GREY, act: "remove", id: a.id },
     ]);
   }
@@ -1103,15 +1176,6 @@ function label(ctx, endX, y, parts) {
     state.hits.push({ x, y: top, w, h, act: p.act, id: p.id });
     x += w;
   });
-}
-
-// axisTag puts the alert's price on the price axis.
-function axisTag(ctx, right, w, y, text) {
-  const h = 18, top = Math.round(y - h / 2);
-  ctx.fillStyle = AMBER;
-  ctx.fillRect(right, top, w - right, h);
-  ctx.fillStyle = INK;
-  ctx.fillText(text, right + 5, top + h / 2 + 0.5);
 }
 
 /* ── the pointer on the chart ───────────────────────────────────────── */

@@ -422,6 +422,7 @@ export function initChart() {
     series: () => state.main,
     redraw: () => state.layer?.redraw(),
     lastPrice: () => quotes.get(state.symbol)?.price ?? state.candles[state.candles.length - 1]?.close,
+    clickedPrice: () => (state.clicked?.symbol === state.symbol ? state.clicked.price : null),
     axisWidth: () => state.chart.priceScale("right").width(),
     stage: () => $("#chart-stage"),
     round: (v) => Number(v.toFixed(state.digits)),
@@ -543,6 +544,7 @@ export function initChart() {
   state.layer.resize();
 
   state.chart.subscribeCrosshairMove(onCrosshair);
+  state.chart.subscribeClick(onChartClick);
 
   buildRail();
   // The list comes back the way it was left; closed unless opened before.
@@ -1956,6 +1958,15 @@ function paintSessions(ctx, env) {
     }
     i = j + 1;
   }
+}
+
+// onChartClick keeps the price last clicked on the price pane: a new price
+// alert opens there (alerts.js), not at the price now, where it would fire
+// at once.
+function onChartClick(param) {
+  if (!param.point || !state.main || param.point.y > (state.layer?.h ?? Infinity)) return;
+  const p = state.main.coordinateToPrice(param.point.y);
+  if (p > 0) state.clicked = { symbol: state.symbol, price: p };
 }
 
 /* ── crosshair readout ──────────────────────────────────────────────── */
