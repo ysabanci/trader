@@ -7,6 +7,7 @@
 // that needs a screen.
 
 import { $, el, svg, api, post, put, patch, del, toast, guard, onLive, placeMenu, price, ticker, undoable, claimTouch, FINGER } from "./core.js";
+import { menuOpen } from "./popmenu.js";
 import { TOOLS } from "./tools.js";
 import { onPane, togglePane, sidePane, setRailCount } from "./sidebar.js";
 
@@ -1093,6 +1094,10 @@ const up = guard(async (ev) => {
   if (!a) return;
   if (!d.moved || !movable(a)) {
     state.ctx.redraw();
+    // A finger held still opened the alert's menu (drawui.js) while it was
+    // down: lifting it leaves the menu be. A press closes any menu open
+    // before it, so one open now is that press's.
+    if (menuOpen()) return;
     openAlertDialog({ alert: a, anchor: labelAnchor(a.id) });
     return;
   }
