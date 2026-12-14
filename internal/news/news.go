@@ -148,6 +148,10 @@ func (c *Collector) leftAlone(url string, now time.Time) bool {
 	return ok && now.Sub(at) < refuseFor
 }
 
+// Refused reports whether url turned the collector away recently and is
+// being left alone.
+func (c *Collector) Refused(url string) bool { return c.leftAlone(url, time.Now()) }
+
 // New returns a collector that polls whatever the accounts have configured.
 func New(st *store.Store) *Collector {
 	// Feed addresses are user-supplied; see guard.go for why this client refuses

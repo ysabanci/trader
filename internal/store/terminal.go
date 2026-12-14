@@ -364,7 +364,13 @@ type NewsQuery struct {
 	Search        string
 	OnlyFavorites bool
 	Since, Until  time.Time
-	Limit         int
+	// Before and BeforeID continue a list past its last headline: only older
+	// ones, by published and then id, so a page that ends inside a run
+	// published in the same millisecond resumes inside it instead of skipping
+	// the rest of the run.
+	Before   time.Time
+	BeforeID string
+	Limit    int
 }
 
 // News returns headlines newest first.
@@ -401,6 +407,11 @@ func (s *Store) News(q NewsQuery) ([]NewsItem, error) {
 		where = append(where, "published < ?")
 		args = append(args, q.Until.UTC().UnixMilli())
 	}
+	if !q.Before.IsZero() {
+		ms := q.Before.UTC().UnixMilli()
+		where = append(where, "(published < ? OR (published = ? AND id < ?))")
+		args = append(args, ms, ms, q.BeforeID)
+	}
 	// One account may follow a feed under two names; the name shown is then the
 	// first of them, so a headline still appears once.
 	query := `SELECT id,
@@ -412,7 +423,7 @@ func (s *Store) News(q NewsQuery) ([]NewsItem, error) {
 	if limit <= 0 || limit > 1000 {
 		limit = 200
 	}
-	query += " ORDER BY published DESC LIMIT ?"
+	query += " ORDER BY published DESC, id DESC LIMIT ?"
 	args = append(args, limit)
 
 	rows, err := s.db.Query(query, args...)
