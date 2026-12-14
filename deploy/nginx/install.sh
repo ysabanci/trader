@@ -52,8 +52,11 @@ if [ -e "$dest" ]; then cp -a "$dest" "$backup/trader.conf-$stamp"; had=1; fi
 install -m 0644 -o root -g root "$conf" "$dest"
 rm -f "$conf"
 
-if ! nginx -t 2>/tmp/nginx-t.log; then
-  cat /tmp/nginx-t.log
+# nginx -t's answer is kept in a variable, not a file in /tmp: with
+# fs.protected_regular even root cannot write a /tmp file another user left
+# there, the redirect failed, and a good site was taken as rejected.
+if ! out=$(nginx -t 2>&1); then
+  printf '%s\n' "$out"
   # The backup moves back rather than being copied: a site that never
   # changed leaves nothing for deploy.sh's rollback to put back.
   if [ "$had" = 1 ]; then mv -f "$backup/trader.conf-$stamp" "$dest"; else rm -f "$dest"; fi
