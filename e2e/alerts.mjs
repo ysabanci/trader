@@ -241,11 +241,30 @@ const badge = await js(`document.getElementById('btn-alerts').dataset.count`);
 const armed = (await alerts()).filter((a) => a.active).length;
 check("zil listesi açıldı, rozet aktif alarm sayısını gösteriyor", rows === 2 && (badge || "0") === String(armed),
   `${rows} satır, rozet ${badge}, etkin ${armed}`);
+// The armed ones first, the rest folded under Geçmiş; each says its state in
+// words and how far its level is from the price.
+const view = await js(`(() => { const p = document.querySelector('#sp-alerts .alert-past'); return {
+  heads: [...document.querySelectorAll('#sp-alerts .alert-group-head')].map((h) => h.textContent),
+  pastOpen: p ? p.open : null,
+  metas: [...document.querySelectorAll('#sp-alerts .alert-meta')].map((m) => m.textContent),
+  dists: [...document.querySelectorAll('#sp-alerts .alert-dist')].map((d) => d.textContent) }; })()`);
+check("liste: Aktif üstte, Geçmiş kapalı, durum yazıyla, fiyata uzaklık ▲/▼ %",
+  /^Aktif \(\d+\)$/.test(view.heads[0] || "") && view.pastOpen !== true && view.metas.length === 2 &&
+  view.metas.every((m) => /^(aktif|çaldı · |durdu)/.test(m)) && view.dists.some((d) => /^[▲▼] \d+\.\d+%$/.test(d)), JSON.stringify(view));
+const tab = (t) => js(`document.querySelector('#sp-alerts [data-alert-tab="${t}"]').click()`).then(() => sleep(400));
+await tab("auto");
+check("sekme hatırlanıyor (Otomatik)", await js(`localStorage.getItem('alerts.tab') === 'auto' && document.querySelector('#sp-alerts .alert-tab.on')?.textContent === 'Otomatik'`));
 await js(`document.querySelector('#sp-alerts .alert-sweep input').click()`); await sleep(800);
 list = await alerts();
 check("süpürme alarmı anahtarı alarm kurdu", list.some((a) => a.kind === "sweep" && a.active));
 await shot("03-alarm-listesi");
+// A tap on a section's "?" says what its short names mean; a level's
+// switch says it under the name.
+await js(`[...document.querySelectorAll('#sp-alerts .alert-q')][1].click()`); await sleep(300);
+const help = await js(`({ help: document.querySelector('#sp-alerts .alert-help')?.textContent || '', sub: document.querySelector('#sp-alerts [data-level="pdh"] small')?.textContent || '' })`);
+check("Otomatik: ? açıklamayı açıyor, PDH düğmesinin altında 'dünün yükseği'", /PDH \/ PDL: dünün yükseği/.test(help.help) && /^dünün yükseği/.test(help.sub), JSON.stringify(help));
 // The e2e server has no bot: the foot says so instead of offering a link.
+await tab("notify");
 const tgFoot = await js(`document.querySelector('#sp-alerts .alert-foot')?.textContent || ''`);
 check("Telegram kurulu değilken alt satır bunu söylüyor, bağla düğmesi yok",
   /Telegram bu sunucuda kurulu değil/.test(tgFoot) && !/Telegram'ı bağla/.test(tgFoot), tgFoot);
@@ -255,6 +274,7 @@ await js(`window.__alertToasts = []`);
 await js(`[...document.querySelectorAll('#sp-alerts button')].find(b => b.textContent === 'Deneme bildirimi').click()`); await sleep(1500);
 const testToast = await js(`window.__alertToasts.join(' | ')`);
 check("deneme bildirimi sayfaya geldi", /Deneme bildirimi geldi/.test(testToast || ""), testToast);
+await tab("list");
 
 // 6. Marker painted, then deleting the drawing deletes its alert.
 const painted = await js(`import('@/chart.js').then(m => { const s = m.chartState(); return true; })`);
@@ -288,6 +308,7 @@ if (ca) await js(`fetch('/api/alerts?id=${ca.id}', { method: 'DELETE' })`);
 const lv = await apiGet("/api/alerts/levels?symbol=binance:BTCUSDT");
 const kinds = (lv?.levels || []).map((l) => l.kind);
 check("seviyeler okundu (PDH, PDL, gece yarısı açılışı)", ["pdh", "pdl", "dopen"].every((k) => kinds.includes(k)), kinds.join(","));
+await tab("auto");
 await sleep(500);
 await js(`document.querySelector('#sp-alerts [data-level="pdh"]')?.click()`); await sleep(900);
 list = await alerts();
@@ -312,6 +333,7 @@ const sum1 = await js(`document.querySelector('#sp-alerts .alert-ict-sum')?.text
 check("ICT: 15m tıklanınca kaydedildi ve özet güncellendi", ict1?.chosen === true && ict1.prefs.frames.join() === "15m,1h,4h" && /15m 1h 4h/.test(sum1),
   `${JSON.stringify(ict1?.prefs)} · ${sum1}`);
 await js(`fetch('/api/alerts/ict', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ symbols: ['binance:BTCUSDT'], frames: ['1h', '4h'] }) })`);
+await tab("list");
 
 console.log(results.join("\n"));
 console.log(issues.length ? "KONSOL:\n  " + [...new Set(issues)].join("\n  ") : "konsol temiz");

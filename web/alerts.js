@@ -6,7 +6,7 @@
 // on the browsers it was turned on in (sw.js). What happens here is the part
 // that needs a screen.
 
-import { $, el, svg, api, post, put, patch, del, toast, guard, onLive, placeMenu, price, ticker, undoable, claimTouch, FINGER } from "./core.js";
+import { $, el, svg, api, post, put, patch, del, toast, guard, onLive, placeMenu, price, ticker, undoable, claimTouch, FINGER, quotes } from "./core.js";
 import { menuOpen } from "./popmenu.js";
 import { TOOLS } from "./tools.js";
 import { onPane, togglePane, sidePane, setRailCount } from "./sidebar.js";
@@ -35,6 +35,10 @@ const state = {
   ict: { data: null, watch: [], at: 0, loading: false, open: false }, // the account's ICT choice (/api/alerts/ict)
   ctx: null,       // what the chart hands over: symbol, layer, series, redraw
   scope: "symbol",  // the list shows this symbol's alerts, or all of them
+  tab: readTab(),   // the pane's tab: the alerts, the automatic ones, where messages go
+  pastOpen: false,  // the list's Geçmiş group is unfolded
+  opened: new Set(), // rows whose note is shown whole
+  help: new Set(),  // the automatic tab's sections whose "?" is open
   gone: new Set(),  // deleted here, the server told a few seconds later (undoable)
   hits: [],         // the alert labels' parts painted this frame
   lines: [],        // the price alerts' lines painted this frame, to grab
@@ -60,6 +64,7 @@ export function attachAlerts(ctx) {
   });
   $("#btn-alerts")?.addEventListener("click", () => openAlertList());
   onPane("alerts", (open) => { if (open) { renderList(); refresh(); } });
+  onLive("quote", () => paintDistances());
   bindPointer();
   refresh();
 }
@@ -344,6 +349,8 @@ const LEVELS = [
   ["dopen", "Gece yarısı açılışı"],
 ];
 const levelLabel = (k) => LEVELS.find(([v]) => v === k)?.[1] || k;
+// What a short name stands for, under it on its switch.
+const LEVEL_HINT = { pdh: "dünün yükseği", pdl: "dünün düşüğü", pwh: "geçen haftanın yükseği", pwl: "geçen haftanın düşüğü" };
 
 function subject(a) {
   const name = TOOLS[a.tool]?.name;
@@ -526,53 +533,198 @@ export function openAlertList() {
   togglePane("alerts");
 }
 
+// The pane's three jobs, a tab each: the alerts themselves; the ones set by a
+// switch (levels, sweeps, ICT events); and where the messages go. The tab
+// last used is the one that opens.
+const TABS = [["list", "Alarmlar"], ["auto", "Otomatik"], ["notify", "Bildirimler"]];
+const TAB_KEY = "alerts.tab";
+function readTab() {
+  try { return localStorage.getItem(TAB_KEY) || "list"; } catch { return "list"; }
+}
+function pickTab(tab) {
+  state.tab = tab;
+  try { localStorage.setItem(TAB_KEY, tab); } catch { /* the tab is still picked for this page */ }
+  renderList();
+}
+
+// The price an alert's symbol trades at now: the chart's own for its symbol,
+// the live quotes' for any other.
+function nowPrice(sym) {
+  if (sym === state.ctx?.symbol()) {
+    const p = Number(state.ctx.lastPrice?.());
+    if (p > 0) return p;
+  }
+  const q = Number(quotes.get(sym)?.price);
+  return q > 0 ? q : null;
+}
+
+// levelNow is the level an alert waits at, where it has one now.
+function levelNow(a) {
+  if (a.kind === "level") {
+    return state.levels.sym === a.symbol ? state.levels.list.find((l) => l.kind === a.level)?.price || null : null;
+  }
+  return editable(a) ? levelOf(a) || null : null;
+}
+
+// distance says how far the level is from the price, and which way: ▲ when
+// the price has to rise to it.
+function distance(a) {
+  const lv = levelNow(a), p = nowPrice(a.symbol);
+  if (!(lv > 0) || !p) return "";
+  const d = ((lv - p) / p) * 100;
+  const abs = Math.abs(d);
+  return `${d >= 0 ? "▲" : "▼"} ${abs.toFixed(abs < 1 ? 2 : 1)}%`;
+}
+
+// paintDistances follows the live prices in the open list without drawing
+// it again.
+function paintDistances() {
+  if (sidePane() !== "alerts" || state.tab !== "list") return;
+  for (const s of document.querySelectorAll("#sp-alerts [data-dist]")) {
+    const a = byId(s.dataset.dist);
+    if (a) s.textContent = distance(a);
+  }
+}
+
+// status is the alert's state in words, beside the dot that colours it.
+function status(a) {
+  if (a.active) return "aktif";
+  return a.triggered ? `çaldı · ${when(a.triggered)}` : "durdu";
+}
+
 function renderList() {
   const pop = $("#sp-alerts");
   if (!pop || sidePane() !== "alerts") return;
+  if (!TABS.some(([v]) => v === state.tab)) state.tab = "list";
   const sym = state.ctx.symbol();
-  const items = state.scope === "symbol" ? forSymbol(sym) : mine();
-  const sweep = forSymbol(sym).find((a) => a.kind === "sweep");
-
-  const row = (a) => el("div", { class: "alert-row" + (a.active ? "" : " off") }, [
-    el("span", { class: "alert-dot" + (a.active ? " on" : a.triggered ? " fired" : "") }),
-    el("div", {
-      class: "alert-text" + (editable(a) ? " editable" : ""), title: editable(a) ? "Düzenle" : null,
-      onclick: editable(a) ? (ev) => openAlertDialog({ alert: a, anchor: ev.currentTarget }) : null,
-    }, [
-      el("div", { class: "alert-main", text: `${state.scope === "all" ? ticker(a.symbol) + " · " : ""}${subject(a)} ${describe(a)}` }),
-      el("div", { class: "alert-meta", text: [
-        a.kind === "level" && a.mode === "every" ? "her yeni seviyede" : MODE[a.mode],
-        a.triggered ? `son ${when(a.triggered)}` : null,
-        a.expires && a.active ? `bitiş ${when(a.expires)}` : null,
-        a.note || null,
-      ].filter(Boolean).join(" · ") }),
-    ]),
-    el("button", {
-      type: "button", class: "dl-btn" + (a.active ? " on" : ""), title: a.active ? "Durdur" : "Yeniden kur",
-      onclick: guard(async () => { await patch(`/api/alerts?id=${a.id}`, { active: !a.active }); await refresh(); }),
-    }, svg(a.active ? "M8 5v14M16 5v14" : "M7 4l13 8-13 8z")),
-    el("button", {
-      type: "button", class: "dl-btn", title: "Sil",
-      onclick: () => removeAlert(a),
-    }, svg("M6 6l12 12M18 6L6 18")),
-  ]);
-
-  // A price alert at the price now, to edit: the way to set one without a
-  // drawing or a keyboard — the only way on a phone.
   const add = el("button", { type: "button", class: "primary small alert-add", text: "+ Fiyat alarmı",
     onclick: () => openAlertDialog({ symbol: sym, anchor: add }) });
+  const body = state.tab === "auto" ? autoTab(sym) : state.tab === "notify" ? notifyTab() : listTab(sym);
   pop.replaceChildren(
-    el("div", { class: "pop-head" }, [
-      el("span", { text: "Alarmlar" }),
-      add,
-      el("div", { class: "tf-chips" }, [["symbol", ticker(sym)], ["all", "Hepsi"]].map(([v, label]) => el("button", {
-        type: "button", class: "tf-chip" + (state.scope === v ? " on" : ""), text: label,
-        onclick: () => { state.scope = v; renderList(); },
-      }))),
+    el("div", { class: "pop-head" }, [el("span", { text: "Alarmlar" }), add]),
+    warnStrip(),
+    el("div", { class: "alert-tabs", role: "tablist" }, TABS.map(([v, label]) => el("button", {
+      type: "button", role: "tab", class: "alert-tab" + (state.tab === v ? " on" : ""), text: label,
+      "aria-selected": String(state.tab === v), "data-alert-tab": v,
+      onclick: () => pickTab(v),
+    }))),
+    el("div", { class: "alert-body", role: "tabpanel" }, body),
+  );
+}
+
+// warnStrip heads the pane when an alert would reach no one: no Telegram, no
+// device with notifications, so only a page left open hears it. Where the
+// browser can still be asked, the strip asks.
+function warnStrip() {
+  if (state.telegram || state.push?.devices > 0 || device.on) return null;
+  const strip = (text, action = null) => el("div", { class: "alert-warn", role: "status" }, [el("span", { text }), action]);
+  const lead = "Alarmlar şu an yalnız bu sayfa açıkken gelir.";
+  if (state.push?.available && pushable()) {
+    if (Notification.permission === "denied") {
+      return strip(`${lead} Tarayıcı bildirimleri engelliyor: adres çubuğundaki site ayarlarından Bildirimler → İzin ver.`);
+    }
+    return strip(lead, el("button", {
+      type: "button", class: "small", text: "İzin ver",
+      title: "Bu cihaza bildirim açar; alarmlar sayfa kapalıyken de gelir",
+      onclick: guard(async () => { await turnOnHere(); await refresh(); }),
+    }));
+  }
+  if (state.push?.available && inIPhoneBrowser()) return strip(`${lead} iPhone'da bildirim için: Paylaş → Ana Ekrana Ekle, sonra oradan aç.`);
+  return strip(lead, el("button", { type: "button", class: "small", text: "Bildirimler", onclick: () => pickTab("notify") }));
+}
+
+// listTab is the alerts, the armed ones first and the rest folded under
+// Geçmiş.
+function listTab(sym) {
+  const items = (state.scope === "symbol" ? forSymbol(sym) : mine()).filter((a) => a.kind !== "sweep" || state.scope === "all");
+  const armed = items.filter((a) => a.active), past = items.filter((a) => !a.active);
+  const scope = el("div", { class: "alert-scope tf-chips" }, [["symbol", ticker(sym)], ["all", "Hepsi"]].map(([v, label]) => el("button", {
+    type: "button", class: "tf-chip" + (state.scope === v ? " on" : ""), text: label,
+    onclick: () => { state.scope = v; renderList(); },
+  })));
+  if (!items.length) {
+    return [scope, el("div", { class: "muted alert-empty", text: "Alarm yok. + Fiyat alarmı ile kur; grafikte çizime sağ tıkla → Alarm kur, ya da imleç bir fiyattayken ⌥A." })];
+  }
+
+  const row = (a) => {
+    const open = state.opened.has(a.id);
+    const fold = a.note ? () => { open ? state.opened.delete(a.id) : state.opened.add(a.id); renderList(); } : null;
+    return el("div", { class: "alert-row" + (a.active ? "" : " off") + (open ? " open" : "") }, [
+      el("span", { class: "alert-dot" + (a.active ? " on" : a.triggered ? " fired" : ""), "aria-hidden": "true" }),
+      el("div", {
+        class: "alert-text" + (fold ? " foldable" : ""),
+        role: fold ? "button" : null, tabindex: fold ? "0" : null, "aria-expanded": fold ? String(open) : null,
+        title: fold ? (open ? "Notu kısalt" : "Notun tamamı") : null,
+        onclick: fold, onkeydown: fold ? (ev) => { if (ev.key === "Enter" || ev.key === " ") { ev.preventDefault(); fold(); } } : null,
+      }, [
+        el("div", { class: "alert-main" }, [
+          el("span", { class: "alert-what", text: `${state.scope === "all" ? ticker(a.symbol) + " · " : ""}${subject(a)} ${describe(a)}` }),
+          el("span", { class: "alert-dist", "data-dist": a.id, title: "Şu anki fiyattan uzaklık: ▲ fiyat yükselip gelecek, ▼ düşüp gelecek", text: distance(a) }),
+        ]),
+        el("div", { class: "alert-meta", text: [
+          status(a),
+          a.kind === "level" && a.mode === "every" ? "her yeni seviyede" : MODE[a.mode],
+          a.active && a.triggered ? `son ${when(a.triggered)}` : null,
+          a.expires && a.active ? `bitiş ${when(a.expires)}` : null,
+        ].filter(Boolean).join(" · ") }),
+        a.note ? el("div", { class: "alert-note-text", text: a.note }) : null,
+      ]),
+      editable(a) ? el("button", {
+        type: "button", class: "dl-btn alert-edit", title: "Düzenle", "aria-label": "Düzenle",
+        onclick: (ev) => openAlertDialog({ alert: a, anchor: ev.currentTarget.closest(".alert-row") }),
+      }, svg("M4 20h4L19 9l-4-4L4 16v4zM14 6l4 4")) : null,
+      el("button", {
+        type: "button", class: "dl-btn" + (a.active ? " on" : ""), title: a.active ? "Durdur" : "Yeniden kur",
+        onclick: guard(async () => { await patch(`/api/alerts?id=${a.id}`, { active: !a.active }); await refresh(); }),
+      }, svg(a.active ? "M8 5v14M16 5v14" : "M7 4l13 8-13 8z")),
+      el("button", {
+        type: "button", class: "dl-btn", title: "Sil",
+        onclick: () => removeAlert(a),
+      }, svg("M6 6l12 12M18 6L6 18")),
+    ]);
+  };
+
+  return [
+    scope,
+    el("div", { class: "alert-group-head", text: `Aktif (${armed.length})` }),
+    ...(armed.length ? armed.map(row) : [el("div", { class: "muted alert-empty", text: "Kurulu alarm yok." })]),
+    past.length ? el("details", {
+      class: "alert-past", open: state.pastOpen ? "" : null,
+      ontoggle: (ev) => { state.pastOpen = ev.currentTarget.open; },
+    }, [el("summary", { class: "alert-group-head", text: `Geçmiş (${past.length})` }), ...past.map(row)]) : null,
+  ];
+}
+
+// The automatic tab's sections each carry a "?": a tap opens what its terms
+// mean, where a touch screen shows no tooltip.
+const HELP = {
+  sweep: "Süpürme: fiyatın bir seviyeyi kısa süreliğine aşıp geri dönmesi; oradaki stoplar alınmıştır. Kutu işaretliyse bu sembolün dünkü ve geçen haftaki yüksek/düşüğünden ya da son Asya seansının yüksek/düşüğünden biri süpürülünce haber gelir.",
+  levels: "PDH / PDL: dünün yükseği ve düşüğü. PWH / PWL: geçen haftanınki. Asya ve Londra: o seansın yükseği (H) ve düşüğü (L). Gece yarısı açılışı: New York 00:00 fiyatı. Dokununca: fiyat seviyeye gelince çalar. Süpürüp dönünce: seviyenin ötesine geçip 15 dakikalık mumla geri kapanınca. Alarm her gün yeni seviyeye kendisi geçer.",
+  ict: "MSS: likidite alındıktan sonra kısa vadeli swing'in güçlü bir mumla kırılması (piyasa yapısı kırılımı). CISD: fiyatı son tepeye (dibe) taşıyan mum dizisinin açılışının ötesinde kapanış; yön değişiminin ilk işareti. SMT: BTC ile ETH'den biri yeni tepe (dip) yapar, öteki yapmaz. CRT: bir mum öncekinin tepesini (dibini) süpürüp içeride kapanır. Killzone: işlemlerin yoğunlaştığı seans saatleri; seçersen olaylar yalnız o saatlerde gelir. Bu alarmlar Telegram'a ve bildirime gelir.",
+};
+
+function section(id, title, ...rest) {
+  const open = state.help.has(id);
+  return el("div", { class: "alert-sec" }, [
+    el("div", { class: "alert-sec-head" }, [
+      el("span", { class: "alert-sec-title", text: title }),
+      el("button", {
+        type: "button", class: "alert-q" + (open ? " on" : ""), text: "?", title: "Ne demek?", "aria-label": `${title}: ne demek?`,
+        "aria-expanded": String(open),
+        onclick: () => { open ? state.help.delete(id) : state.help.add(id); renderList(); },
+      }),
     ]),
-    el("div", { class: "alert-body" }, items.length ? items.filter((a) => a.kind !== "sweep" || state.scope === "all").map(row)
-      : [el("div", { class: "muted alert-empty", text: "Alarm yok. + Fiyat alarmı ile kur; grafikte çizime sağ tıkla → Alarm kur, ya da imleç bir fiyattayken ⌥A." })]),
-    el("label", { class: "alert-sweep" }, [
+    open ? el("p", { class: "alert-help", text: HELP[id] }) : null,
+    ...rest,
+  ]);
+}
+
+// autoTab is what a switch sets: a sweep alert, the level alerts and the
+// account's ICT events.
+function autoTab(sym) {
+  const sweep = forSymbol(sym).find((a) => a.kind === "sweep");
+  return [
+    section("sweep", "Süpürme", el("label", { class: "alert-sweep" }, [
       el("input", {
         type: "checkbox", checked: sweep?.active ? "" : null,
         onchange: guard(async (ev) => {
@@ -587,11 +739,21 @@ function renderList() {
         }),
       }),
       el("span", { text: `${ticker(sym)}: PDH/PDL, Asya ve hafta seviyeleri süpürülünce haber ver` }),
-    ]),
-    levelSwitches(sym),
-    ictSection(),
-    ...(state.tg ? [telegramRoutes()] : []),
-    ...[deviceStatus()].filter(Boolean).map((s) => el("div", { class: "alert-device" }, [s])),
+    ])),
+    section("levels", "Seviye alarmları", levelSwitches(sym)),
+    section("ict", "ICT alarmları", ictSection()),
+  ];
+}
+
+// notifyTab is where the messages go: this device, Telegram, the test, and
+// the admin's table of which go where.
+function notifyTab() {
+  const here = deviceStatus();
+  return [
+    // Where an alert goes, unless the strip above already says it goes
+    // nowhere.
+    warnStrip() ? null : el("p", { class: "alert-reach muted", text: reachText() }),
+    here ? el("div", { class: "alert-device" }, [here]) : null,
     el("div", { class: "alert-foot" }, [
       telegramStatus(),
       el("button", {
@@ -604,7 +766,8 @@ function renderList() {
         }),
       }),
     ]),
-  );
+    state.tg ? telegramRoutes() : null,
+  ];
 }
 
 // levelSwitches sets an alert on one of the symbol's levels in one click. The
@@ -617,19 +780,22 @@ function levelSwitches(sym) {
   const now = new Map(lv.sym === sym ? lv.list.map((l) => [l.kind, l]) : []);
   return el("div", { class: "alert-levels" }, [
     el("div", { class: "alert-levels-head" }, [
-      el("span", { text: "Seviye alarmları" }),
+      el("span", { class: "muted", text: "Çalsın:" }),
       el("div", { class: "tf-chips" }, [["cross", "Dokununca"], ["sweep", "Süpürüp dönünce"]].map(([v, label]) => el("button", {
         type: "button", class: "tf-chip" + (state.levelCond === v ? " on" : ""), text: label,
         title: v === "sweep" ? "Seviyenin ötesine geçip geri kapanınca (15 dk mumla)" : "Fiyat seviyeye gelince",
         onclick: () => { state.levelCond = v; renderList(); },
       }))),
     ]),
-    el("div", { class: "tf-chips" }, LEVELS.map(([key, label]) => {
+    el("div", { class: "tf-chips lv-chips" }, LEVELS.map(([key, label]) => {
       const on = mine.find((a) => a.level === key);
       const l = now.get(key);
       const cannot = !on && key === "dopen" && state.levelCond === "sweep";
+      // Two lines, for a touch screen that shows no tip: the name, then what
+      // it is and where it stands.
+      const sub = [LEVEL_HINT[key], l ? price(l.price) : "henüz yok"].filter(Boolean).join(" · ");
       return el("button", {
-        type: "button", class: "tf-chip" + (on ? " on" : ""), text: label, "data-level": key,
+        type: "button", class: "tf-chip lv-chip" + (on ? " on" : ""), "data-level": key,
         disabled: cannot ? "" : null,
         title: [
           l ? `Şu an ${price(l.price)}` : "Bugün henüz oluşmadı",
@@ -646,7 +812,7 @@ function levelSwitches(sym) {
           }
           await refresh();
         }),
-      });
+      }, [el("b", { text: label }), el("small", { text: sub })]);
     })),
   ]);
 }
@@ -660,7 +826,7 @@ function ictSection() {
   const st = state.ict;
   if (!st.data) {
     if (!st.loading && Date.now() - st.at > 5e3) loadICT();
-    return el("div", { class: "alert-ict" }, [el("span", { class: "muted", text: "ICT alarmları…" })]);
+    return el("div", { class: "alert-ict" }, [el("span", { class: "muted", text: "Yükleniyor…" })]);
   }
   const d = st.data;
   const p = d.prefs;
@@ -679,7 +845,7 @@ function ictSection() {
       p.zones.length ? p.zones.join(", ") : null].filter(Boolean).join(" · ")
     : "kapalı";
   return el("details", { class: "alert-ict", open: st.open ? "" : null, ontoggle: (ev) => { st.open = ev.currentTarget.open; } }, [
-    el("summary", {}, [el("span", { text: "ICT alarmları" }), el("span", { class: "muted alert-ict-sum", text: summary })]),
+    el("summary", {}, [el("span", { text: "Seçim" }), el("span", { class: "muted alert-ict-sum", text: summary })]),
     el("div", { class: "alert-ict-body" }, [
       d.phone ? null : el("div", { class: "muted", text: "Telegram ya da bildirim açık değil — ICT alarmları yalnız oralara gelir." }),
       el("span", { class: "muted", text: `Semboller · izleme listen, en fazla ${d.max}` }),

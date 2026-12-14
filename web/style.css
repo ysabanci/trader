@@ -1204,12 +1204,77 @@ input::placeholder, textarea::placeholder { color: var(--text-muted); }
 .alert-row.off .alert-text { opacity: .55; }
 .alert-row .dl-btn { opacity: 0; }
 .alert-row:hover .dl-btn, .alert-row .dl-btn.on { opacity: 1; }
-.alert-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--text-muted); flex: none; }
-.alert-dot.on { background: #e0a93b; box-shadow: 0 0 0 3px #e0a93b26; }
-.alert-dot.fired { background: var(--up); }
+/* No hover on a touch screen, nor in the phone layout: the row's buttons are
+   always there. */
+@media (hover: none), (pointer: coarse), (max-width: 720px) {
+  .alert-row .dl-btn { opacity: 1; width: 32px; height: 32px; }
+  .alert-row .dl-btn svg { width: 16px; height: 16px; }
+}
+/* The dot's colour and shape, with the word beside it in the meta line:
+   amber and filled is armed, grey and filled has fired (green is the
+   app's rise), a ring has stopped. */
+.alert-dot { width: 8px; height: 8px; box-sizing: border-box; border-radius: 50%; border: 2px solid var(--text-muted); flex: none; }
+.alert-dot.on { background: #e0a93b; border-color: #e0a93b; box-shadow: 0 0 0 3px #e0a93b26; }
+.alert-dot.fired { background: var(--text-2); border-color: var(--text-2); }
 .alert-text { flex: 1; min-width: 0; }
-.alert-main { color: var(--text-2); font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.alert-meta { color: var(--text-muted); font-size: 11px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.alert-text.foldable { cursor: pointer; }
+.alert-main { display: flex; align-items: baseline; gap: 8px; color: var(--text-2); font-size: var(--fs-12); }
+.alert-what { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.alert-dist { flex: none; font-family: var(--mono); font-size: var(--fs-11); font-variant-numeric: tabular-nums; color: var(--text-2); }
+.alert-dist:empty { display: none; }
+.alert-meta { color: var(--text-muted); font-size: var(--fs-11); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* A note is one line until its row is opened, then whole. */
+.alert-note-text { margin-top: 2px; color: var(--text-2); font-size: var(--fs-11); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.alert-row.open .alert-note-text { white-space: normal; overflow-wrap: anywhere; line-height: 1.45; }
+
+/* The pane's tabs (alerts.js TABS) and the strip above them when an alert
+   would reach no one but an open page. */
+.alert-tabs { display: flex; gap: 2px; padding: 0 6px; border-bottom: 1px solid var(--border); flex: none; }
+.alert-tab {
+  all: unset; cursor: pointer; padding: 8px 8px 6px; font-size: var(--fs-12); color: var(--text-muted);
+  border-bottom: 2px solid transparent;
+}
+.alert-tab:hover { color: var(--text); }
+.alert-tab.on { color: var(--text); border-bottom-color: var(--accent); }
+.alert-tab:focus-visible { outline: 1px solid var(--accent); outline-offset: -2px; }
+.alert-warn {
+  display: flex; align-items: center; gap: 8px; padding: 8px 10px; flex: none;
+  font-size: var(--fs-12); line-height: 1.4; color: var(--text);
+  background: color-mix(in srgb, #e0a93b 16%, var(--surface-1)); border-bottom: 1px solid color-mix(in srgb, #e0a93b 45%, transparent);
+}
+.alert-warn > span { flex: 1; min-width: 0; }
+.alert-warn > button { flex: none; background: #e0a93b; border-color: transparent; color: #131722; font-weight: 600; }
+.alert-warn > button:hover { background: #ebb956; color: #131722; }
+.alert-scope { padding: 4px 4px 0; }
+.alert-group-head {
+  padding: 10px 8px 4px; font-size: var(--fs-11); font-weight: 600; letter-spacing: .06em;
+  text-transform: uppercase; color: var(--text-muted);
+}
+.alert-past > summary { cursor: pointer; list-style: none; }
+.alert-past > summary::-webkit-details-marker { display: none; }
+.alert-past > summary::before { content: "▸ "; }
+.alert-past[open] > summary::before { content: "▾ "; }
+.alert-reach { margin: 0; padding: 10px; font-size: var(--fs-12); }
+
+/* The automatic tab: a section a head with its "?", the help it opens, and
+   its switches. */
+.alert-sec { display: grid; gap: 8px; padding: 10px; border-top: 1px solid var(--border); font-size: var(--fs-12); color: var(--text-2); }
+.alert-sec:first-child { border-top: 0; }
+.alert-sec-head { display: flex; align-items: center; gap: 6px; }
+.alert-sec-title { font-weight: 600; color: var(--text); }
+.alert-q {
+  all: unset; cursor: pointer; width: 20px; height: 20px; box-sizing: border-box; border-radius: 50%;
+  display: grid; place-items: center; font-size: var(--fs-12); font-weight: 600;
+  color: var(--text-muted); border: 1px solid var(--border-2);
+}
+.alert-q:hover, .alert-q.on { color: var(--accent); border-color: var(--accent); }
+.alert-q:focus-visible { outline: 1px solid var(--accent); outline-offset: 1px; }
+.alert-help { margin: 0; padding: 8px 10px; border-radius: 4px; background: var(--surface-2); line-height: 1.5; }
+.alert-sec :is(.alert-sweep, .alert-levels, .alert-ict) { padding: 0; border-top: 0; }
+.lv-chip { display: inline-grid; gap: 1px; padding: 4px 8px; text-align: left; font-family: var(--sans); }
+.lv-chip b { font-family: var(--mono); font-weight: 600; font-size: var(--fs-12); }
+.lv-chip small { font-size: var(--fs-11); color: var(--text-muted); }
+.lv-chip.on small { color: inherit; }
 .alert-sweep {
   display: flex; align-items: flex-start; gap: 8px; padding: 8px 10px; border-top: 1px solid var(--border);
   font-size: 12px; color: var(--text-2); cursor: pointer;
