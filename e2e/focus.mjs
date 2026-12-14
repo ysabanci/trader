@@ -53,7 +53,9 @@ const rt = await box("#btn-realtime");
 check("F10 sağda grafiğin üçte birinden çok boşluk: » belirir", rt.shown, JSON.stringify(rt));
 await b.js(`document.getElementById('btn-realtime').click()`); await sleep(600);
 const pos = await C(`return S.chart.timeScale().scrollPosition();`);
-check("F11 » boşluğu normal sağ boşluğa indirir ve gizlenir", Math.abs(pos - 30) < 1 && !(await box("#btn-realtime")).shown, `pos ${pos}`);
+// The gap a fresh view leaves in a pane this wide: 30 bars from 855 px up.
+const gap = await C(`return C.freshView().right;`);
+check("F11 » boşluğu normal sağ boşluğa indirir ve gizlenir", Math.abs(pos - gap) < 1 && gap >= 20 && !(await box("#btn-realtime")).shown, `pos ${pos} gap ${gap}`);
 await C(`S.chart.timeScale().scrollToPosition(8, false); return 1;`); await sleep(300);
 check("F12 küçük sağ boşlukta » görünmez", !(await box("#btn-realtime")).shown);
 

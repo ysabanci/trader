@@ -431,6 +431,22 @@ export function guardTouch(host) {
 const themeListeners = new Set();
 export const onTheme = (fn) => themeListeners.add(fn);
 
+// THEMES are the three looks, in the toggle's order: dark, light, and
+// TradingView's dark frame around a white chart.
+export const THEMES = [["dark", "Koyu"], ["light", "Açık"], ["mixed", "Koyu çerçeve, beyaz grafik"]];
+export const currentTheme = () => document.documentElement.dataset.theme || "dark";
+let themeLabel = () => {};
+
+// setTheme puts a look on, for the account menu's toggle and the chart
+// settings' list alike.
+export function setTheme(next) {
+  document.documentElement.dataset.theme = next;
+  localStorage.setItem("terminal-theme", next);
+  clearCssCache();
+  themeListeners.forEach((fn) => fn(next));
+  themeLabel();
+}
+
 export function initTheme() {
   // A first visit opens dark: one look across the frame, the chart and the
   // pages. A theme already chosen is kept; the button still goes round all
@@ -441,26 +457,16 @@ export function initTheme() {
   }
   const saved = localStorage.getItem("terminal-theme");
   if (saved) document.documentElement.dataset.theme = saved;
-  // Three looks, in turn: dark, light, and TradingView's dark frame around a
-  // white chart.
-  const ORDER = ["dark", "light", "mixed"];
+  const ORDER = THEMES.map(([v]) => v);
   const LABEL = { dark: "Koyu tema", light: "Açık tema", mixed: "Koyu çerçeve, beyaz grafik" };
   const button = $("#theme-toggle");
-  const label = () => {
-    const cur = document.documentElement.dataset.theme || "dark";
-    const next = ORDER[(ORDER.indexOf(cur) + 1) % ORDER.length];
-    if (button) button.title = `${LABEL[cur] || cur} · tıkla: ${LABEL[next].toLocaleLowerCase("tr")}`;
+  const nextOf = (cur) => ORDER[(ORDER.indexOf(cur) + 1) % ORDER.length];
+  themeLabel = () => {
+    const cur = currentTheme();
+    if (button) button.title = `${LABEL[cur] || cur} · tıkla: ${LABEL[nextOf(cur)].toLocaleLowerCase("tr")}`;
   };
-  label();
-  $("#theme-toggle")?.addEventListener("click", () => {
-    const cur = document.documentElement.dataset.theme || "dark";
-    const next = ORDER[(ORDER.indexOf(cur) + 1) % ORDER.length];
-    document.documentElement.dataset.theme = next;
-    localStorage.setItem("terminal-theme", next);
-    clearCssCache();
-    themeListeners.forEach((fn) => fn(next));
-    label();
-  });
+  themeLabel();
+  $("#theme-toggle")?.addEventListener("click", () => setTheme(nextOf(currentTheme())));
   // With no explicit choice stored the palette follows the OS, so a change
   // there has to invalidate the cache too or the chart keeps painting the
   // previous theme's colours until something else forces a reload.

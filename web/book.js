@@ -650,6 +650,13 @@ const pad2 = (n) => String(n).padStart(2, "0");
 const todayTR = () => trParts(new Date().toISOString()).date;
 const usdText = (v) => (v === null || v === undefined ? "—" : `${v > 0 ? "+" : v < 0 ? "−" : ""}${fmtN(Math.abs(v))} $`);
 const rText = (v) => `${v > 0 ? "+" : v < 0 ? "−" : ""}${Math.abs(v).toFixed(2)}R`;
+// The same, short enough for a phone's calendar cell: +846, −1.9K, −0.4R.
+const signOf = (v) => (v > 0 ? "+" : v < 0 ? "−" : "");
+const shortUsd = (v) => {
+  const a = Math.abs(v);
+  return signOf(v) + (a >= 1000 ? `${(a / 1000).toFixed(a >= 10000 ? 0 : 1)}K` : a >= 10 ? String(Math.round(a)) : a.toFixed(1));
+};
+const shortR = (v) => `${signOf(v)}${Math.abs(v).toFixed(1)}R`;
 const utcDay = (date) => Date.UTC(...date.split("-").map((n, i) => Number(n) - (i === 1 ? 1 : 0)));
 const monthTitle = (month) => new Intl.DateTimeFormat("tr-TR", { month: "long", year: "numeric", timeZone: "UTC" }).format(utcDay(`${month}-01`));
 const dayTitle = (date) => new Intl.DateTimeFormat("tr-TR", { weekday: "long", day: "numeric", month: "long", year: "numeric", timeZone: "UTC" }).format(utcDay(date));
@@ -744,7 +751,7 @@ function renderCalendar(body) {
         onclick: () => openDay(c.date),
       }, [
         el("span", { class: "cd-top" }, [el("span", { class: "cd-n", text: String(c.dom) }), el("span", { class: "cd-flags" }, flags)]),
-        d ? el("b", { class: "cd-pnl", text: d.pnl !== null ? usdText(d.pnl) : rText(d.r) }) : null,
+        d ? el("b", { class: "cd-pnl", text: d.pnl !== null ? usdText(d.pnl) : rText(d.r), "data-short": d.pnl !== null ? shortUsd(d.pnl) : shortR(d.r) }) : null,
         d ? el("span", { class: "cd-sub", text: `${d.pnl !== null && d.scored ? rText(d.r) + " · " : ""}${d.n} işlem` }) : null,
       ]));
     }

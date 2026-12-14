@@ -202,6 +202,45 @@ check("T17 mum renkleri ayarlardan değişiyor, yenilemede kalıyor, temaya dön
     && kept.up === "#2962ff" && kept.down === "#ff9800" && reset.up === themeUp && reset.theme === themeUp,
   JSON.stringify({ themeUp, picked, kept, reset }));
 
+// The instrument's name opens the chart's own search, as TradingView's: a
+// pick opens the symbol and leaves the watchlist alone. A letter typed on
+// the chart opens it with that letter; a tool's letter keeps its tool.
+const watchN = () => js(`fetch('/api/watchlist').then((r) => r.json()).then((w) => (w.items || w).length)`);
+const symbolNow = () => js(`${MOD("chart.js")}.then((m) => m.chartState().symbol)`);
+const listed = await watchN();
+await js(`document.getElementById('chart-symbol').click()`); await sleep(500);
+const opened = await js(`({ pop: !!document.querySelector('.sym-search'), focus: document.activeElement?.classList.contains('ind-q') })`);
+await js(`(() => { const i = document.querySelector('.sym-search .ind-q'); i.value = 'ADA'; i.dispatchEvent(new Event('input')); })()`); await sleep(900);
+const hits = await js(`[...document.querySelectorAll('.sym-search .ind-item b')].map((b) => b.textContent)`);
+await js(`document.querySelector('.sym-search .ind-q').dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }))`); await sleep(2500);
+const picked2 = { symbol: await symbolNow(), listed: await watchN(), gone: await js(`!document.querySelector('.sym-search')`) };
+check("T18 sembol adı aramayı açar; seçim grafiği açar, listeye eklemez",
+  opened.pop && opened.focus && hits[0] === "ADAUSDT" && picked2.symbol === "binance:ADAUSDT" && picked2.listed === listed && picked2.gone,
+  JSON.stringify({ opened, hits: hits.slice(0, 3), picked2, listed }));
+await js(`document.querySelector('.chart-stage, #chart-stage')?.focus?.(); document.activeElement?.blur?.()`);
+await js(`document.dispatchEvent(new KeyboardEvent('keydown', { key: 'd', bubbles: true }))`); await sleep(400);
+const seeded = await js(`document.querySelector('.sym-search .ind-q')?.value ?? null`);
+await js(`document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))`); await sleep(200);
+await js(`document.dispatchEvent(new KeyboardEvent('keydown', { key: 't', bubbles: true }))`); await sleep(300);
+const tool = await js(`({ search: !!document.querySelector('.sym-search'), tool: !!document.querySelector('[data-tool="trend"].on, [data-tool="trend"][aria-pressed="true"], .rail .on[data-tool="trend"]') })`);
+await js(`document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))`); await sleep(200);
+check("T18b bir harf aramayı o harfle açar; T yine trend aracı", seeded === "D" && !tool.search, JSON.stringify({ seeded, tool }));
+await js(`${MOD("chart.js")}.then((m) => m.loadSymbol('binance:BTCUSDT'))`); await sleep(2000);
+
+// Grafik ayarları carries the theme and the time zone too, the same
+// switches as the account menu's and the status bar's.
+await js(`document.getElementById('btn-chart-settings').click()`); await sleep(300);
+const tzBefore = await js(`document.getElementById('tz-select').value`);
+const themeBefore = await js(`document.documentElement.dataset.theme || 'dark'`);
+const tzPick = await js(`(() => { const s = document.querySelector('.chart-settings select[aria-label="Saat dilimi"]'); const o = [...s.options].find((x) => x.value !== s.value); s.value = o.value; s.dispatchEvent(new Event('change')); return o.value; })()`);
+await js(`(() => { const s = document.querySelector('.chart-settings select[aria-label="Tema"]'); s.value = 'light'; s.dispatchEvent(new Event('change')); })()`); await sleep(400);
+const view2 = await js(`({ tz: document.getElementById('tz-select').value, stored: localStorage.getItem('tz'), theme: document.documentElement.dataset.theme })`);
+await js(`(() => { const s = document.querySelector('.chart-settings select[aria-label="Tema"]'); s.value = ${JSON.stringify(themeBefore)}; s.dispatchEvent(new Event('change')); })()`);
+await js(`(() => { const s = document.querySelector('.chart-settings select[aria-label="Saat dilimi"]'); s.value = ${JSON.stringify(tzBefore)}; s.dispatchEvent(new Event('change')); })()`); await sleep(300);
+await js(`document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))`);
+check("T19 grafik ayarlarında tema ve saat dilimi, alt çubukla aynı ayar",
+  view2.tz === tzPick && view2.stored === tzPick && view2.theme === "light", JSON.stringify({ tzBefore, tzPick, view2 }));
+
 check("T14 konsol temiz", issues.length === 0, issues.join(" | "));
 console.log(results.join("\n"));
 ws.close(); chrome.kill();

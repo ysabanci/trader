@@ -771,6 +771,8 @@ input::placeholder, textarea::placeholder { color: var(--text-muted); }
 .chart-toolbar::-webkit-scrollbar { display: none; }
 .sym-block { display: flex; align-items: baseline; gap: 8px; padding: 0 6px; white-space: nowrap; }
 .sym { font-weight: 600; font-size: 14px; color: var(--text); }
+#chart-symbol { cursor: pointer; border-radius: 4px; }
+#chart-symbol:hover, #chart-symbol:focus-visible { background: var(--surface-2); }
 .sym-fav {
   align-self: center; border: 0; background: transparent; padding: 0 2px; margin-left: -4px;
   font-size: 15px; line-height: 1; color: var(--text-muted); cursor: pointer;
@@ -2010,7 +2012,9 @@ td { font-family: var(--mono); font-variant-numeric: tabular-nums; }
 .chart-settings { width: 270px; }
 .cs-list { display: flex; flex-direction: column; gap: 2px; padding: 6px 12px 10px; }
 .cs-row { display: flex; align-items: center; gap: 8px; padding: 4px 0; cursor: pointer; }
-.cs-candles { border-top: 1px solid var(--border); padding-top: 8px; }
+.cs-candles, .cs-view { border-top: 1px solid var(--border); padding-top: 8px; }
+.cs-pick { justify-content: space-between; cursor: default; }
+.cs-pick select { max-width: 60%; }
 .cs-sub { font-size: 11px; color: var(--text-2); padding-bottom: 2px; }
 .cs-colour input[type="color"] {
   width: 30px; height: 22px; padding: 0; border: 1px solid var(--border); border-radius: 4px;
@@ -2094,11 +2098,13 @@ td { font-family: var(--mono); font-variant-numeric: tabular-nums; }
 .demo-dock { font-size: 12px; }
 .demo-dock[hidden] { display: none; }
 .dd-head {
-  display: grid; grid-template-columns: minmax(0, 1fr) auto auto; grid-template-areas: "tabs reset close" "figs figs figs";
+  display: grid; grid-template-columns: minmax(0, 1fr) auto auto; grid-template-areas: "title title title" "tabs reset close" "figs figs figs";
   align-items: center; gap: 4px 4px; padding: 2px 6px 8px; flex: none; border-bottom: 1px solid var(--border);
 }
 .dd-head .spacer { display: none; }
 .dd-tabs { grid-area: tabs; display: flex; gap: 2px; }
+.dd-title { grid-area: title; padding: 6px 2px 0; font-weight: 600; color: var(--text); }
+.dd-title small { font-weight: 400; color: var(--text-muted); margin-left: 4px; }
 #dd-reset { grid-area: reset; }
 #dd-close { grid-area: close; }
 .dd-tab {
@@ -2344,11 +2350,12 @@ h2.cal-title { margin: 0 var(--space-2); font: 600 var(--fs-16) var(--sans); }
   .dj-fields { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 }
 @media (max-width: 720px) {
-  .cal-grid { grid-template-columns: repeat(7, minmax(0, 1fr)); min-height: 0; grid-template-rows: auto repeat(var(--weeks, 5), minmax(48px, auto)); }
+  /* Its own height, never squeezed: the page scrolls, and a squeezed grid
+     ran its last week under the legend. */
+  .cal-grid { grid-template-columns: repeat(7, minmax(0, 1fr)); min-height: 0; flex: none; grid-template-rows: auto repeat(var(--weeks, 5), minmax(48px, auto)); }
   .cal-w, .cal-dow:nth-child(8) { display: none; }
   .cal-d { padding: var(--space-2); }
   .cd-sub, .cd-flags { display: none; }
-  .cd-pnl { font-size: 10px; }
   .dj-fields { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .dj-notes { grid-template-columns: 1fr; }
 }
@@ -2541,7 +2548,9 @@ text.bc-ref-t { font: 10px var(--sans); stroke: none; }
 
 /* ── the dashboard ────────────────────────────────────────────────────── */
 #view-home { overflow: auto; }
-.home-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(340px, 1fr)); gap: var(--space-4); padding: var(--space-4); }
+/* At most three columns: six cards fill two rows of three (or three of two)
+   rather than four and two with two holes. */
+.home-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(max(340px, calc((100% - 2 * var(--space-4)) / 3 - 1px)), 1fr)); gap: var(--space-4); padding: var(--space-4); }
 /* The balance chart opens the dashboard across its width; an empty card
    offers the one step that fills it. */
 .home-grid .home-wide { grid-column: 1 / -1; }
@@ -2739,9 +2748,17 @@ input[type="number"]::-webkit-inner-spin-button, input[type="number"]::-webkit-o
   .bk-tabs::-webkit-scrollbar { display: none; }
   .bk-head .panel-tools { flex-wrap: wrap; width: 100%; margin-left: 0; row-gap: var(--space-2); }
   #bk-count { display: none; }
-  .bk-kpis { grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: minmax(132px, 40%); overflow-x: auto; scrollbar-width: none; gap: var(--space-2); }
-  .bk-kpis::-webkit-scrollbar { display: none; }
+  /* Two columns, every figure on screen: a sideways strip hid two of the
+     five behind a card cut at the edge, which read as an overflow. */
+  .bk-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-2); }
+  .bk-kpi:last-child:nth-child(odd) { grid-column: 1 / -1; }
   .bk-kpi { padding: var(--space-2) var(--space-3); }
+  /* A day's K/Z in a cell a seventh of the screen wide, short (−1.9K);
+     the full figure stays in the cell's text and its tip. The sign gives
+     the direction, so the arrow goes. */
+  .cd-pnl[data-short] { font-size: 0; }
+  .cd-pnl[data-short]::after { content: attr(data-short); font-size: var(--fs-11); }
+  .cal-d .cd-pnl[data-short]::before { content: none; }
   .bk-body { padding: var(--space-3); }
 
   /* The list as cards: the pair and its side, the money on the right; the

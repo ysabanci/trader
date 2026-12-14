@@ -174,7 +174,7 @@ function countdown(ms) {
   if (ms < 3600e3) return clock(ms);
   const m = Math.floor(ms / 60000);
   const d = Math.floor(m / 1440), h = Math.floor((m % 1440) / 60), mm = m % 60;
-  return d ? `${d}g ${h}s` : `${h}s ${mm}dk`;
+  return d ? `${d}g ${h}sa` : `${h}sa ${mm}dk`;
 }
 
 // warn tells the page once when a release enters its warning time and once
@@ -380,7 +380,7 @@ function row(e, now, st) {
   const isNext = !!st.group && st.group.ms === e.ms && matches(e);
   const cls = ["cal-row", `imp-${e.impact}`, past ? "past" : "future", isNext ? "next" : "", matches(e) ? "counts" : ""].filter(Boolean).join(" ");
   const when = e.allDay ? "gün boyu" : e.tentative ? "belirsiz" : hm(e.ms);
-  const nums = [e.forecast && `T ${e.forecast}`, e.previous && `Ö ${e.previous}`].filter(Boolean).join("  ");
+  const nums = [e.forecast && `Beklenti ${e.forecast}`, e.previous && `Önceki ${e.previous}`].filter(Boolean).join(" · ");
   return el("div", { class: cls, "data-ms": String(e.ms) }, [
     el("span", { class: "cal-time", text: when }),
     el("span", { class: "cal-imp", title: IMPACT_LABEL[e.impact] || e.impact }),

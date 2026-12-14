@@ -8,7 +8,7 @@ import {
   price, pct, money, num0, num1, signClass, ago, stamp, ticker, ok, undoable,
   privacyOn, setPrivacy,
 } from "./core.js";
-import { initChart, loadWatchlist, refreshChartTheme, restoreIndicators, openSaved, chartState, liveQuote, chartFocused, setFocus, loadSymbol, LAYERS, toggleLayer, startOn, openFirst } from "./chart.js";
+import { initChart, loadWatchlist, refreshChartTheme, restoreIndicators, openSaved, chartState, liveQuote, chartFocused, setFocus, loadSymbol, LAYERS, toggleLayer, startOn, openFirst, openSymbolSearch } from "./chart.js";
 import { initTips } from "./tips.js";
 import { initPalette, registerCommands } from "./palette.js";
 import { enterChartGo, leaveChartGo } from "./chartgo.js";
@@ -277,8 +277,10 @@ $$(".mn-btn").forEach((b) => b.addEventListener("click", () => {
   if (g === "chart" && SECTION[current] === "chart" && sidePane()) { setPane(""); return; }
   openGroupMenu(b, g);
 }));
-// On a phone the instrument's name opens the watchlist, as a sheet.
-$("#chart-symbol").addEventListener("click", () => { if (isPhone()) togglePane("watch"); });
+// The instrument's name opens the symbol search; on a phone, the watchlist
+// as a sheet, whose + searches.
+$("#chart-symbol").addEventListener("click", (ev) => { if (isPhone()) togglePane("watch"); else openSymbolSearch(ev.currentTarget); });
+$("#chart-symbol").addEventListener("keydown", (ev) => { if (ev.key === "Enter" || ev.key === " ") { ev.preventDefault(); ev.currentTarget.click(); } });
 
 $("#help-btn").addEventListener("click", () => show("guide"));
 $("#guide-menu-btn").addEventListener("click", () => { $("#account-menu").hidden = true; show("guide"); });

@@ -40,6 +40,7 @@ export function initAccount() {
 
   $("#logout-btn").addEventListener("click", guard(async () => {
     await post("/api/auth/logout", {});
+    forgetPages();
     location.replace("/login");
   }));
 
@@ -47,8 +48,18 @@ export function initAccount() {
     if (!(await ask({ title: "Bütün oturumlar kapatılsın mı?", text: "Bu cihaz dahil her yerden çıkış yapılır; yeniden giriş gerekir.", ok: "Hepsini kapat", danger: true }))) return;
     const res = await post("/api/auth/logout-all", {});
     toast(`${res.ended} oturum kapatıldı`);
+    forgetPages();
     location.replace("/login");
   }));
+}
+
+// forgetPages drops the figures Pano keeps on this device to open on
+// (home.js, "home.cache:" and the account): signed out, they are no one's
+// to see.
+function forgetPages() {
+  try {
+    for (const k of Object.keys(localStorage)) if (k.startsWith("home.cache:")) localStorage.removeItem(k);
+  } catch { /* storage off: nothing was kept */ }
 }
 
 /* ── admin: sign-up requests ────────────────────────────────────────── */

@@ -7,7 +7,7 @@
 import {
   $, $$, el, svg, api, post, css, toast, guard, onLive, quotes,
   digitsFor, compact, ticker, onBinance, venueTag, venueName, signClass, placeMenu, ICON, ask,
-  claimTouch, guardTouch
+  claimTouch, guardTouch, THEMES, currentTheme, setTheme
 } from "./core.js";
 
 // The chart page writes prices the way the chart's axis does (80,712.04), so
@@ -775,7 +775,7 @@ function bindNavigation(stage) {
   ts().subscribeVisibleLogicalRangeChange((r) => {
     const n = state.candles.length;
     const gap = r ? r.to - (n - 1) : 0;
-    const wide = r && gap > Math.max(DEFAULT_RIGHT_OFFSET * 2, (r.to - r.from) / 3);
+    const wide = r && gap > Math.max(freshView().right * 2, (r.to - r.from) / 3);
     live.hidden = !r || !n || state.replay !== null || (r.to >= n - 1 && !wide);
     if (live.hidden) return;
     // Just inside the corner the axes make, where TradingView puts it.
@@ -800,7 +800,7 @@ function syncAutoButton() {
 // its animation stops a bar short of the edge on this version.
 function scrollToNow() {
   const ts = state.chart.timeScale();
-  const from = ts.scrollPosition(), to = DEFAULT_RIGHT_OFFSET;
+  const from = ts.scrollPosition(), to = freshView().right;
   const t0 = performance.now(), ms = 260;
   const step = (now) => {
     const k = Math.min(1, (now - t0) / ms);
@@ -989,6 +989,25 @@ async function loadSymbolNow(symbol, interval) {
 // land you nowhere near the current price.
 const VISIBLE_BARS = 160;
 
+// freshView is how many bars of history and of empty space a fresh view
+// holds in a pane this wide: 160 and 30 where they get 4.5 px or more each,
+// fewer in a narrower pane with the same sixth left empty. A phone's 320 px
+// drew those 190 bars 1.7 px apart, a line rather than candles; it now
+// opens on some 60.
+const MIN_BAR_PX = 4.5;
+export function freshView() {
+  // The pane is measured before the new prices have widened the price axis
+  // (a phone's read 330 px, then 308), or before it has any width at all:
+  // the stage's width less a priced axis, some 80 px, bounds it.
+  const guess = ($("#chart-stage")?.clientWidth || innerWidth) - 80;
+  const pane = state.chart?.timeScale().width() || 0;
+  const width = pane ? Math.min(pane, guess) : guess;
+  const full = VISIBLE_BARS + DEFAULT_RIGHT_OFFSET;
+  const total = Math.max(40, Math.min(full, Math.floor(width / MIN_BAR_PX)));
+  const right = Math.round((total * DEFAULT_RIGHT_OFFSET) / full);
+  return { history: total - right, right };
+}
+
 // resetView re-frames the chart for a newly loaded instrument.
 //
 // The price scale is the part that matters: lightweight-charts stops
@@ -1002,7 +1021,8 @@ function resetView() {
   syncAutoButton();
   const ts = state.chart.timeScale();
   const n = state.candles.length;
-  if (n > VISIBLE_BARS) ts.setVisibleLogicalRange({ from: n - VISIBLE_BARS, to: n - 1 + DEFAULT_RIGHT_OFFSET });
+  const view = freshView();
+  if (n > view.history) ts.setVisibleLogicalRange({ from: n - view.history, to: n - 1 + view.right });
   else ts.fitContent();
 }
 
@@ -2172,8 +2192,27 @@ function openChartSettings(anchor) {
       row("countdown", "Bar kapanış sayacı", "Son fiyatın altında, barın kapanmasına kalan süre"),
     ]),
     candleColorRows(),
+    viewRows(),
   ]);
   openIndicatorPanel(panel, anchor);
+}
+
+// viewRows: the theme and the time zone, where a chart's settings are looked
+// for. Each is the same switch as the account menu's theme and the status
+// bar's time zone, so the two places never disagree.
+function viewRows() {
+  const theme = el("select", { "aria-label": "Tema", onchange: (ev) => setTheme(ev.target.value) },
+    THEMES.map(([v, label]) => el("option", { value: v, text: label, selected: currentTheme() === v ? "" : null })));
+  const bar = $("#tz-select");
+  const tz = el("select", {
+    "aria-label": "Saat dilimi",
+    onchange: (ev) => { bar.value = ev.target.value; bar.dispatchEvent(new Event("change")); },
+  }, [...bar.options].map((o) => el("option", { value: o.value, text: o.text, selected: o.value === bar.value ? "" : null })));
+  return el("div", { class: "cs-list cs-view" }, [
+    el("div", { class: "cs-sub", text: "Görünüm" }),
+    el("label", { class: "cs-row cs-pick" }, [el("span", { text: "Tema" }), theme]),
+    el("label", { class: "cs-row cs-pick" }, [el("span", { text: "Saat dilimi" }), tz]),
+  ]);
 }
 
 // candleColorRows: the candles' two colours, each a swatch that opens the
@@ -2388,6 +2427,59 @@ function bindToolbar() {
 }
 
 /* ── symbol search ──────────────────────────────────────────────────── */
+
+// openSymbolSearch is the chart's own search, as TradingView's: from the
+// instrument's name or from a letter typed on the chart, and a pick opens
+// it on the chart without adding it to the watchlist, which the list's +
+// does. The name toggles it; a typed letter starts it afresh.
+export function openSymbolSearch(anchor, seed = "") {
+  const was = closeIndicatorPanel();
+  if (was?.kind === "symbol-search" && !seed) return;
+  const input = el("input", { type: "search", class: "ind-q", placeholder: "Sembol ara — BTC, EURUSD, altın…", autocomplete: "off", spellcheck: "false", "aria-label": "Sembol ara" });
+  input.value = seed;
+  const results = el("div", { class: "ind-results" });
+  let hits = [], active = 0, timer = null, asked = 0;
+  const pick = guard(async (m) => { closeIndicatorPanel(); await loadSymbol(m.symbol); });
+  const draw = () => {
+    results.replaceChildren(...(hits.length
+      ? hits.map((m, i) => el("button", { type: "button", class: "ind-item" + (i === active ? " active" : ""), onclick: () => pick(m) }, [
+        el("b", { text: ticker(m.symbol) }),
+        el("span", { class: "muted", text: m.label }),
+        el("span", { class: "ind-badge", text: venueTag(m.symbol) }),
+      ]))
+      : [el("div", { class: "muted ind-empty", text: "Eşleşen sembol yok" })]));
+  };
+  // Answers can cross: only the latest question's is drawn.
+  const search = async () => {
+    const n = ++asked;
+    const found = await api(`/api/symbols?q=${encodeURIComponent(input.value.trim())}&limit=25`).catch(() => []);
+    if (n !== asked) return;
+    hits = found || [];
+    active = 0;
+    draw();
+  };
+  input.addEventListener("input", () => { clearTimeout(timer); timer = setTimeout(search, 120); });
+  input.addEventListener("keydown", (ev) => {
+    if (ev.key === "ArrowDown" || ev.key === "ArrowUp") {
+      ev.preventDefault();
+      if (!hits.length) return;
+      active = (active + (ev.key === "ArrowDown" ? 1 : hits.length - 1)) % hits.length;
+      draw();
+      results.children[active]?.scrollIntoView({ block: "nearest" });
+    } else if (ev.key === "Enter") {
+      ev.preventDefault();
+      if (hits[active]) pick(hits[active]);
+    }
+  });
+  const panel = el("div", { class: "popover ind-search sym-search", "data-kind": "symbol-search" }, [
+    el("div", { class: "pop-head" }, [input]),
+    results,
+    el("div", { class: "ind-hint muted", text: "↵ aç · ↑↓ seç · Esc kapat · listeye eklemek için izleme listesinin +'sı" }),
+  ]);
+  openIndicatorPanel(panel, anchor);
+  input.focus();
+  search();
+}
 
 // The watchlist search: type any part of a name and pick from the results.
 // Binance's own pair list backs the crypto side, so a symbol never has to be
@@ -2716,6 +2808,13 @@ function bindKeys() {
     if (hit) {
       ev.preventDefault();
       setActiveTool(hit[0]);
+      return;
+    }
+    // Any other letter or digit starts a symbol search with it, as on
+    // TradingView; W, J and the tools' letters above keep their keys.
+    if (/^[a-z0-9]$/i.test(ev.key) && key !== "J" && !document.querySelector("dialog[open]")) {
+      ev.preventDefault();
+      openSymbolSearch($("#chart-symbol"), ev.key.toUpperCase());
     }
   });
 }
