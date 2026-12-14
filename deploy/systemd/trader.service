@@ -38,6 +38,12 @@ AmbientCapabilities=
 # Sunucu 1 GB RAM'i panelle paylaşıyor. Kişisel kullanımda ~100 MB yetiyor
 # (şifre özeti anlık +40 MB); tavan, bir sızıntının paneli boğmasını önler.
 MemoryMax=300M
+# Go'nun çöp toplayıcısı bu tavanı bilmez: yığını canlı verinin iki katına
+# kadar büyütür ve çekirdek servisi 300 MB'ta öldürür. GOMEMLIMIT ona tavanın
+# altında sıkı toplamasını söyler; aradaki ~60 MB SQLite'ın Go dışı belleği
+# (modernc libc) ve soket tamponları için. cmd/livebench ile 2000 canlı akış
+# 241 MB'ta kaldı. deploy.sh birimi kurmaz: sunucuda README'deki adım.
+Environment=GOMEMLIMIT=240MiB
 
 [Install]
 WantedBy=multi-user.target

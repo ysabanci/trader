@@ -72,6 +72,62 @@ görünür. Kaynak: `GET /api/admin/health` (yalnız yönetici).
 On dakika hatada kalan satır Telegram'a (sunucu mesajları) bir kez yazılır,
 düzelince bir kez daha; uyarılar yalnız ekranda kalır.
 
+## Canlı akış
+
+Sayfalar fiyatları, alarmları ve demo dolumlarını `/api/live` olay
+akışından alır. Akış gzip'le gider; bir akışın sıkıştırıcısı akış açık
+kaldıkça ~0,8 MB tutar, bu yüzden aynı anda en çok `TRADER_LIVE_GZIP_MAX`
+(varsayılan 64) akış sıkıştırılır, gerisi sıkıştırmasız gider.
+`TRADER_LIVE_GZIP=0` ya da `TRADER_LIVE_GZIP_MAX=0` sıkıştırmayı kapatır.
+Sunucuda `sudo systemctl edit trader` → `[Service]` altına
+`Environment=TRADER_LIVE_GZIP_MAX=…`.
+
+- 64 sıkıştırıcı ~51 MB eder, servisin bellek tavanı 300 MB (`MemoryMax`):
+  sayıyı artırmadan önce o payı hesaba kat (128 akış ~102 MB).
+- Daha hafif bir seviye yer açmıyor. İki dakikalık, panelinkine benzeyen bir
+  akışta (her olaydan sonra flush) yazıcı başına bellek ve oran: varsayılan
+  seviye 795 KB / 6,2×, seviye 2 794 KB / 5,0×, BestSpeed 1.177 KB / 2,4×,
+  HuffmanOnly 719 KB / 1,3×. İşlemci maliyeti olay başına ~7 µs; sınırı
+  bellek koyuyor.
+
+### Kaç sayfa kaldırır
+
+`cmd/livebench` servisi ayrı bir süreçte (GOMAXPROCS=2, GOMEMLIMIT ayarlı)
+açar, N akış bağlar, fiyat yayımlar; işlemciyi, belleği, gecikmeyi ve
+veritabanı okumalarını ölçer: herkes aynı anda bağlanırken, herkes
+dururken ve on hesap grafik ve liste değiştirirken.
+
+```bash
+go build -o /tmp/livebench ./cmd/livebench
+caffeinate -i /tmp/livebench -n 100,500,1000   # -rate 12: gerçek akış hızı
+```
+
+Yalnız Go sürecini görür: nginx, TLS ve Cloudflare sayılarda yok. Gerçek
+akış hızında (akış başına ~5 olay/s) Mac'te 1000 akış çekirdeğin
+%11–14'ünü, 2000 akış %18–22'sini tuttu. hestia (Oracle E2.1.Micro: 2 vCPU,
+tabanı 1/8 OCPU, boştayken bile %12–35 steal) aynı JSON işini ~10 kat yavaş
+yapıyor; bu çarpanla 1000 akış hestia'da ~1–1,5 vCPU eder. Tahmin: sınırı
+önce işlemci koyar, rahat ~500 akış, makine boştayken ~1000; bellek 2000
+akışa yetiyor.
+
+- **Bellek:** Go'nun çöp toplayıcısı `MemoryMax=300M`'ı bilmez;
+  `GOMEMLIMIT=240MiB` ona tavanın altında sıkı toplamasını söyler. Bu
+  sınırla 2000 akış 241 MB'ta kaldı, 3000'de çöp toplayıcı boğuldu (istek
+  p99 ~200 ms). `deploy/systemd/trader.service`'te var ama deploy birimi
+  kurmaz; sunucuda bir kez: `sudo systemctl edit trader` → `[Service]`
+  altına `Environment=GOMEMLIMIT=240MiB`, sonra
+  `sudo systemctl restart trader`.
+- **nginx:** her akış nginx'te iki bağlantı tutar (Cloudflare'den gelen ve
+  servise giden). hestia'da 2 işçi × `worker_connections 1024`: işçiler
+  eşit bölüşse ~1000 akışta, biri payından fazlasını alırsa daha önce yeni
+  bağlantılar reddedilir (`worker_connections are not enough`). Öneri:
+  HestiaCP'nin `/etc/nginx/nginx.conf`'unda (depoda değil)
+  `events { worker_connections 4096; }`, sonra
+  `sudo nginx -t && sudo systemctl reload nginx`. Boş yuvalar işçi başına
+  ~2 MB (hesap); `worker_rlimit_nofile 65535` zaten yeterli, servisin kendi
+  dosya sınırını (yumuşak 1024) Go açılışta sert sınıra (524288) çıkarır.
+  Bağlantı başına TLS belleği ölçülmedi.
+
 ## Giriş ve hesaplar
 
 - **Giriş:** e-posta + şifre. Şifre argon2id ile saklanır; en az 12 karakter,

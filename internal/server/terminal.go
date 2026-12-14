@@ -6,8 +6,10 @@ import (
 	"errors"
 	"fmt"
 	"log"
+	"maps"
 	"mime"
 	"net/http"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -62,7 +64,7 @@ func (s *Server) seedWatchlist(owner string) {
 		// The collectors only learn of a list when told: without this a new
 		// account opened onto a list whose prices never moved until the
 		// service happened to restart.
-		s.resubscribe()
+		s.liveSymbolsChanged(owner)
 	}
 	// News sources come from the same starting point. Seeding is recorded in
 	// the store rather than inferred from row count, so an account that cleared
@@ -131,30 +133,56 @@ func (s *Server) live(w http.ResponseWriter, r *http.Request) {
 	defer out.close()
 	w.WriteHeader(http.StatusOK)
 
-	events, cancel := s.hub.Subscribe()
-	defer cancel()
+	own, viewer := owner(r), viewerKey(r)
+	sub := s.hub.SubscribeFor(own)
+	defer sub.Close()
+	events := sub.C
 
 	send := func(ev live.Event) bool {
-		payload, err := json.Marshal(ev)
+		frame, err := ev.Frame() // shared with every stream the hub sent it to
 		if err != nil {
 			return true
 		}
-		return out.write("data: "+string(payload)+"\n\n") == nil
+		return out.write(frame) == nil
 	}
 
-	// Only what this page shows: see liveInterest. The wait is taken before
-	// the read, so a change made while reading still wakes the loop below.
-	changed := s.interest.wait()
-	want := s.liveInterest(r)
+	// Only what this page shows: see interestOf. Each wait is taken before
+	// the read it guards, so a change made while reading still wakes the
+	// loop below. An account's change wakes only its own streams, and a
+	// session's charts only that session's (wakeups).
+	accountWait, leaveAccount := s.accountWake.join(own)
+	defer leaveAccount()
+	chartWait, leaveCharts := s.chartWake.join(viewer)
+	defer leaveCharts()
+	accountChanged, chartsChanged := accountWait(), chartWait()
+	syms, symsOK := s.accountSymbols(own)
+	want := s.interestOf(syms, symsOK, viewer)
+
+	// The hub then sends only what the page shows. The subscription took
+	// everything until now, and the check below still drops what is not
+	// wanted, so nothing published in between is missed or let through.
+	// Narrowing comes before reading the latest quotes: a quote published
+	// after the read reaches the page through the subscription.
+	narrow := func(in *liveInterest) {
+		if in == nil {
+			sub.Widen()
+			return
+		}
+		sub.Narrow(in.quotes, in.bars)
+	}
+	narrow(want)
 
 	// Open with everything already known so the page paints immediately instead
 	// of waiting for the next tick of every instrument.
-	quotes := s.hub.Quotes()
-	snapshot := make([]live.Quote, 0, len(quotes))
-	for _, q := range quotes {
-		if want.wants(live.Event{Type: "quote", Data: q}) {
+	var snapshot []live.Quote
+	if want == nil {
+		quotes := s.hub.Quotes()
+		snapshot = make([]live.Quote, 0, len(quotes))
+		for _, q := range quotes {
 			snapshot = append(snapshot, q)
 		}
+	} else {
+		snapshot = s.hub.QuotesOf(slices.Collect(maps.Keys(want.quotes)))
 	}
 	if !send(live.Event{Type: "snapshot", Data: map[string]any{
 		"quotes": snapshot, "status": s.hub.Statuses(),
@@ -172,6 +200,19 @@ func (s *Server) live(w http.ResponseWriter, r *http.Request) {
 	recheck := time.NewTicker(streamRecheck)
 	defer recheck.Stop()
 
+	// rewant takes the page's new interest and sends the latest price of
+	// each symbol it gained.
+	rewant := func(next *liveInterest) bool {
+		narrow(next)
+		for _, q := range s.hub.QuotesOf(next.added(want)) {
+			if !send(live.Event{Type: "quote", Data: q}) {
+				return false
+			}
+		}
+		want = next
+		return true
+	}
+
 	for {
 		select {
 		case <-r.Context().Done():
@@ -183,23 +224,27 @@ func (s *Server) live(w http.ResponseWriter, r *http.Request) {
 			if s.manager != nil {
 				s.manager.KeepChart(viewerKey(r))
 			}
-		case <-changed:
-			changed = s.interest.wait()
-			next := s.liveInterest(r)
-			latest := s.hub.Quotes()
-			for _, sym := range next.added(want) {
-				if q, ok := latest[sym]; ok && !send(live.Event{Type: "quote", Data: q}) {
-					return
-				}
+		case <-accountChanged:
+			accountChanged = accountWait()
+			syms, symsOK = s.accountSymbols(own)
+			if !rewant(s.interestOf(syms, symsOK, viewer)) {
+				return
 			}
-			want = next
+		case <-chartsChanged:
+			// The account's symbols are as last read: only the charts moved.
+			chartsChanged = chartWait()
+			if !rewant(s.interestOf(syms, symsOK, viewer)) {
+				return
+			}
 		case ev, ok := <-events:
 			if !ok {
 				return
 			}
-			// The hub fans out to every stream; one addressed to an account
-			// goes no further than that account's.
-			if ev.Owner != "" && ev.Owner != owner(r) {
+			// The hub already sends only this account's addressed events and
+			// this page's symbols. Both are checked again here: the
+			// subscription took everything until it was first narrowed, and
+			// a symbol the page dropped may still be queued.
+			if ev.Owner != "" && ev.Owner != own {
 				continue
 			}
 			if !want.wants(ev) {
@@ -209,7 +254,7 @@ func (s *Server) live(w http.ResponseWriter, r *http.Request) {
 				return
 			}
 		case <-ping.C:
-			if out.write(": ping\n\n") != nil {
+			if out.write(livePing) != nil {
 				return
 			}
 		}
@@ -256,7 +301,7 @@ func (s *Server) chartActive(w http.ResponseWriter, r *http.Request) {
 	}
 	if s.manager != nil {
 		s.manager.SetCharts(viewerKey(r), refs)
-		s.interest.fire() // the page's stream now carries these charts
+		s.chartWake.fire(viewerKey(r)) // the session's streams now carry these charts
 	}
 	resp := map[string]any{"charts": out}
 	if len(out) > 0 {
@@ -328,7 +373,7 @@ func (s *Server) watchAdd(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, code, err)
 		return
 	}
-	s.resubscribe()
+	s.liveSymbolsChanged(owner(r))
 	writeJSON(w, http.StatusCreated, map[string]string{"symbol": canon})
 }
 
@@ -342,7 +387,7 @@ func (s *Server) watchRemove(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, http.StatusNotFound, err)
 		return
 	}
-	s.resubscribe()
+	s.liveSymbolsChanged(owner(r))
 	w.WriteHeader(http.StatusNoContent)
 }
 
@@ -377,10 +422,19 @@ func (s *Server) watchReorder(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNoContent)
 }
 
-// resubscribe pushes the current watchlist to the collectors.
+// liveSymbolsChanged is told that the symbols owner's pages price live
+// changed (LiveSymbols: the watchlist, demo orders and positions, open
+// trades): the collectors stream them, and the account's own streams re-read
+// them. No other account's stream wakes.
+func (s *Server) liveSymbolsChanged(owner string) {
+	s.resubscribe()
+	s.accountWake.fire(owner)
+}
+
+// resubscribe pushes every account's symbols to the collectors. Pages are
+// not woken here: an alert, say, streams its symbol without any page
+// showing it (liveSymbolsChanged wakes the pages that do).
 func (s *Server) resubscribe() {
-	// Every caller changed what some page may be shown live.
-	s.interest.fire()
 	if s.manager == nil {
 		return
 	}

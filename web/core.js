@@ -609,6 +609,7 @@ export function connectLive() {
   };
 
   const open = () => {
+    source?.close(); // one stream a page, whichever path opens it again
     source = new EventSource("/api/live");
 
     source.onopen = () => { retry = 1000; setState("live", "canlı"); };
@@ -634,9 +635,12 @@ export function connectLive() {
       // session is gone, go to the sign-in page instead of retrying forever.
       checkSession();
       // EventSource retries on its own, but only for transport errors; an
-      // explicit backoff also covers the server being restarted.
+      // explicit backoff also covers the server being restarted. A restart
+      // ends every page's stream at the same instant, and a fixed backoff
+      // brought them all back at the same instant too, each with a resync's
+      // reads: half of each wait is random, so they come back spread out.
       clearTimeout(retryTimer);
-      retryTimer = setTimeout(open, retry);
+      retryTimer = setTimeout(open, retry / 2 + Math.random() * retry / 2);
       retry = Math.min(retry * 2, 20000);
     };
   };
@@ -671,6 +675,28 @@ export function connectLive() {
     tick = Date.now();
     if (parked) { parked = false; openLive(); return; }
     if (hiddenAt && Date.now() - hiddenAt > HIDDEN_LONG) reconnect();
+  });
+
+  // A page left for another may be kept whole by the browser (back/forward
+  // cache) with its stream still open: each page visited held a stream on
+  // the server until the browser let it go, and on a plain HTTP/1.1 line
+  // six of them took every connection to the server, so a request queued
+  // behind them never left. The stream closes as the page goes and opens
+  // again if the page comes back; that snapshot is a resync, as after a
+  // sleep.
+  addEventListener("pagehide", () => {
+    clearTimeout(retryTimer);
+    clearTimeout(parkTimer);
+    source?.close();
+  });
+  addEventListener("pageshow", (ev) => {
+    if (!ev.persisted) return;
+    // Its own reopening: the wake and hidden-tab checks would read the time
+    // away as a sleep and open it a second time.
+    tick = Date.now();
+    hiddenAt = 0;
+    parked = false;
+    openLive();
   });
 }
 

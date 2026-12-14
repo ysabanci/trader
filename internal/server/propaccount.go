@@ -46,7 +46,7 @@ func (s *Server) routePropAccount(mux *http.ServeMux) {
 // journalChanged tells the page a trade changed, so the prop panel re-reads
 // its balance, and streams any symbol a new open position needs.
 func (s *Server) journalChanged(ownerKey string) {
-	s.resubscribe()
+	s.liveSymbolsChanged(ownerKey)
 	if s.hub != nil {
 		s.hub.Publish(live.Event{Type: "prop", Owner: ownerKey, Data: map[string]any{"changed": "journal"}})
 	}

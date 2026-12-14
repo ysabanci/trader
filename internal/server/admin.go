@@ -189,7 +189,10 @@ func (s *Server) admin(ctx context.Context, req AdminRequest) (AdminResponse, er
 				return AdminResponse{}, fmt.Errorf("hesap açıldı ama eski veriler taşınamadı: %w", err)
 			}
 			msg += "\n" + describeMoved(moved)
-			s.resubscribe()
+			// The rows left the old owner for the new account: the pages of
+			// both may now price other symbols.
+			s.liveSymbolsChanged(LegacyOwner)
+			s.accountWake.fire(u.Owner())
 		}
 		tell("👤 Trader: hesap açıldı\n%s", u.Email)
 		return AdminResponse{Message: msg}, nil

@@ -195,6 +195,15 @@ try {
   await until(`location.pathname === '/journal/istatistik' && !!document.querySelector('.bk-tab.on')`, 40000);
   const legacy = await at();
   check("T19 eski #journal/istatistik yola çevrildi", legacy.path === "/journal/istatistik" && legacy.hash === "" && legacy.page === "stats", JSON.stringify({ ...legacy, dbg: await js(`({ body: (document.getElementById("bk-body")?.textContent || "").slice(0, 80), toast: document.getElementById("toast")?.textContent, tabs: [...document.querySelectorAll(".bk-tab")].map((t) => t.className).join("|") })`) }));
+  // Seven pages opened in this tab, and the browser still has connections
+  // to spare: on plain HTTP/1.1 it opens six to the server, one is this
+  // page's stream, five requests at once must all get through. Kept by the
+  // back/forward cache, the pages left behind held their streams open and
+  // took every connection: the sign-out below then never left the browser.
+  const spare = await js(`(async () => { const t0 = performance.now();
+    const r = await Promise.race([Promise.all(Array.from({ length: 5 }, () => fetch('/api/auth/me', { cache: 'no-store' }).then((x) => x.status))), new Promise((res) => setTimeout(() => res('bekledi'), 4000))]);
+    return { r, ms: Math.round(performance.now() - t0) }; })()`);
+  check("T19b bırakılan sayfaların canlı akışı kapanıyor, bağlantılar boşta", Array.isArray(spare.r) && spare.r.every((s) => s === 200), JSON.stringify(spare));
 
   // Signing in goes where the link pointed, never to another site: signed
   // out through the form, and signed in straight on.

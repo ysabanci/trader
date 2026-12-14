@@ -6,6 +6,7 @@
 package live
 
 import (
+	"encoding/json"
 	"sync"
 	"time"
 )
@@ -17,6 +18,41 @@ type Event struct {
 	// Owner, when set, restricts the event to that account's streams: an
 	// alert someone set is theirs, unlike a price, which everyone shares.
 	Owner string `json:"-"`
+
+	// frame is the event as it goes on the wire, encoded by the first
+	// stream to send it and shared by the rest: a quote on every watchlist
+	// went through json.Marshal once per open page. A pointer, so the
+	// copies the hub hands each subscriber share it; Publish sets it.
+	frame *frame
+}
+
+type frame struct {
+	once sync.Once
+	b    []byte
+	err  error
+}
+
+// Frame returns the event as one server-sent event: "data: ", its JSON,
+// and a blank line. An event that went through Publish is encoded once
+// however many streams send it, so the bytes are shared: do not change them.
+func (ev Event) Frame() ([]byte, error) {
+	f := ev.frame
+	if f == nil {
+		return encodeFrame(ev)
+	}
+	f.once.Do(func() { f.b, f.err = encodeFrame(ev) })
+	return f.b, f.err
+}
+
+func encodeFrame(ev Event) ([]byte, error) {
+	payload, err := json.Marshal(ev)
+	if err != nil {
+		return nil, err
+	}
+	b := make([]byte, 0, len("data: ")+len(payload)+len("\n\n"))
+	b = append(b, "data: "...)
+	b = append(b, payload...)
+	return append(b, "\n\n"...), nil
 }
 
 // Quote is the state of an instrument, carrying the columns a watchlist row is
@@ -71,19 +107,48 @@ type Status struct {
 
 // Hub fans events out to subscribers and remembers the latest quote per symbol
 // so a page that opens mid-session is not blank until the next tick.
+//
+// A page's stream says what it shows (Narrow), and the hub sends it only
+// that: the quotes and bars of its symbols, and of the events addressed to
+// an account only its own. Sending every event to every stream and leaving
+// each to throw most away cost a channel send and a goroutine wake per
+// stream per tick, growing with symbols and pages together. The alert and
+// demo engines (Subscribe) still get everything: they price every account.
 type Hub struct {
 	mu     sync.RWMutex
-	subs   map[int]chan Event
+	subs   map[int]*sub
 	nextID int
 	closed bool
+
+	// Who gets what. Every subscriber is in subs; a quote or bar goes to
+	// wide and to those its symbol's set names, an addressed event to
+	// anyone (the engines, owner "") and to its owner's.
+	wide    map[int]*sub
+	quoteBy map[string]map[int]*sub
+	barBy   map[string]map[int]*sub
+	anyone  map[int]*sub
+	ownerBy map[string]map[int]*sub
 
 	quotes map[string]Quote
 	status map[string]Status
 }
 
+type sub struct {
+	id     int
+	ch     chan Event
+	owner  string
+	narrow bool // false: every quote and bar
+	quotes map[string]bool
+	bars   map[string]bool
+}
+
 // NewHub returns an empty hub.
 func NewHub() *Hub {
-	return &Hub{subs: map[int]chan Event{}, quotes: map[string]Quote{}, status: map[string]Status{}}
+	return &Hub{
+		subs: map[int]*sub{}, wide: map[int]*sub{}, anyone: map[int]*sub{},
+		quoteBy: map[string]map[int]*sub{}, barBy: map[string]map[int]*sub{}, ownerBy: map[string]map[int]*sub{},
+		quotes: map[string]Quote{}, status: map[string]Status{},
+	}
 }
 
 // Close ends every subscription.
@@ -98,14 +163,32 @@ func (h *Hub) Close() {
 		return
 	}
 	h.closed = true
-	for id, ch := range h.subs {
+	for id, s := range h.subs {
 		delete(h.subs, id)
-		close(ch)
+		h.drop(s)
+		close(s.ch)
 	}
 }
 
-// Subscribe returns a channel of events and the function that closes it.
+// Subscribe returns a channel of every event and the function that closes
+// it: the engines' subscription, which prices every account.
 func (h *Hub) Subscribe() (<-chan Event, func()) {
+	s := h.subscribe("")
+	return s.C, s.Close
+}
+
+// Subscription is a page's stream: the events addressed to its account and
+// those meant for everyone, and every quote and bar until Narrow says which.
+type Subscription struct {
+	C  <-chan Event
+	h  *Hub
+	id int
+}
+
+// SubscribeFor opens owner's subscription. Close it when the stream ends.
+func (h *Hub) SubscribeFor(owner string) *Subscription { return h.subscribe(owner) }
+
+func (h *Hub) subscribe(owner string) *Subscription {
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	if h.closed {
@@ -114,34 +197,143 @@ func (h *Hub) Subscribe() (<-chan Event, func()) {
 		// carry anything.
 		ch := make(chan Event)
 		close(ch)
-		return ch, func() {}
+		return &Subscription{C: ch, id: -1}
 	}
 	id := h.nextID
 	h.nextID++
 	// Buffered: a subscriber that stalls drops messages instead of blocking the
 	// collector that produced them.
-	ch := make(chan Event, 256)
-	h.subs[id] = ch
-	return ch, func() {
-		h.mu.Lock()
-		defer h.mu.Unlock()
-		if c, ok := h.subs[id]; ok {
-			delete(h.subs, id)
-			close(c)
+	s := &sub{id: id, ch: make(chan Event, 256), owner: owner}
+	h.subs[id] = s
+	h.index(s)
+	return &Subscription{C: s.ch, h: h, id: id}
+}
+
+// Narrow limits the quotes and bars the subscription gets to those of the
+// symbols named. The sets are the caller's and must not change afterwards;
+// a change is a new Narrow. Events already queued are not taken back.
+func (s *Subscription) Narrow(quotes, bars map[string]bool) { s.set(true, quotes, bars) }
+
+// Widen lets every quote and bar through again.
+func (s *Subscription) Widen() { s.set(false, nil, nil) }
+
+func (s *Subscription) set(narrow bool, quotes, bars map[string]bool) {
+	if s.h == nil {
+		return
+	}
+	h := s.h
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	if x, ok := h.subs[s.id]; ok {
+		h.drop(x)
+		x.narrow, x.quotes, x.bars = narrow, quotes, bars
+		h.index(x)
+	}
+}
+
+// Close ends the subscription and closes its channel.
+func (s *Subscription) Close() {
+	if s.h == nil {
+		return
+	}
+	h := s.h
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	if x, ok := h.subs[s.id]; ok {
+		delete(h.subs, s.id)
+		h.drop(x)
+		close(x.ch)
+	}
+}
+
+// index files s under what it gets; drop takes it out again. Both run with
+// h.mu held.
+func (h *Hub) index(s *sub) {
+	if s.owner == "" {
+		h.anyone[s.id] = s
+	} else {
+		addTo(h.ownerBy, s.owner, s)
+	}
+	if !s.narrow {
+		h.wide[s.id] = s
+		return
+	}
+	for sym := range s.quotes {
+		addTo(h.quoteBy, sym, s)
+	}
+	for sym := range s.bars {
+		addTo(h.barBy, sym, s)
+	}
+}
+
+func (h *Hub) drop(s *sub) {
+	delete(h.anyone, s.id)
+	removeFrom(h.ownerBy, s.owner, s.id)
+	delete(h.wide, s.id)
+	for sym := range s.quotes {
+		removeFrom(h.quoteBy, sym, s.id)
+	}
+	for sym := range s.bars {
+		removeFrom(h.barBy, sym, s.id)
+	}
+}
+
+func addTo(m map[string]map[int]*sub, key string, s *sub) {
+	set := m[key]
+	if set == nil {
+		set = map[int]*sub{}
+		m[key] = set
+	}
+	set[s.id] = s
+}
+
+// removeFrom takes id out of key's set; an empty set goes, so symbols and
+// accounts nobody streams any more leave nothing behind.
+func removeFrom(m map[string]map[int]*sub, key string, id int) {
+	if set := m[key]; set != nil {
+		delete(set, id)
+		if len(set) == 0 {
+			delete(m, key)
 		}
 	}
 }
 
-// Publish delivers an event to every subscriber, skipping any that is full.
+// Publish delivers an event to whoever gets it, skipping any subscriber that
+// is full. The sets it walks never share a subscriber, so none gets an
+// event twice.
 func (h *Hub) Publish(ev Event) {
+	if ev.frame == nil {
+		ev.frame = &frame{}
+	}
 	h.mu.RLock()
 	defer h.mu.RUnlock()
 	if h.closed {
 		return // channels are gone; sending would panic
 	}
-	for _, ch := range h.subs {
+	switch d := ev.Data.(type) {
+	case Quote:
+		h.sendTo(h.wide, ev)
+		h.sendTo(h.quoteBy[d.Symbol], ev)
+	case Bar:
+		h.sendTo(h.wide, ev)
+		h.sendTo(h.barBy[d.Symbol], ev)
+	default:
+		if ev.Owner != "" {
+			h.sendTo(h.anyone, ev)
+			h.sendTo(h.ownerBy[ev.Owner], ev)
+			return
+		}
+		h.sendTo(h.subs, ev)
+	}
+}
+
+func (h *Hub) sendTo(set map[int]*sub, ev Event) {
+	for _, s := range set {
+		if ev.Owner != "" && s.owner != "" && s.owner != ev.Owner {
+			continue // a quote or bar addressed to one account
+		}
 		select {
-		case ch <- ev:
+		case s.ch <- ev:
 		default: // slow consumer: drop rather than stall the market feed
 		}
 	}
@@ -200,6 +392,20 @@ func (h *Hub) Quotes() map[string]Quote {
 	out := make(map[string]Quote, len(h.quotes))
 	for k, v := range h.quotes {
 		out[k] = v
+	}
+	return out
+}
+
+// QuotesOf returns the latest known quote of each symbol named that has one.
+// A page asks for its own few, not for a copy of every symbol's.
+func (h *Hub) QuotesOf(symbols []string) []Quote {
+	h.mu.RLock()
+	defer h.mu.RUnlock()
+	out := make([]Quote, 0, len(symbols))
+	for _, sym := range symbols {
+		if q, ok := h.quotes[sym]; ok {
+			out = append(out, q)
+		}
 	}
 	return out
 }
