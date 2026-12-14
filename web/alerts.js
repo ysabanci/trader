@@ -9,7 +9,7 @@
 import { $, el, svg, api, post, put, patch, del, toast, guard, onLive, placeMenu, price, ticker, undoable, claimTouch, FINGER, quotes } from "./core.js";
 import { menuOpen } from "./popmenu.js";
 import { TOOLS } from "./tools.js";
-import { onPane, togglePane, sidePane, setRailCount } from "./sidebar.js";
+import { onPane, togglePane, sidePane, setRailCount, sheetFull } from "./sidebar.js";
 
 // Tools an alert can sit on, by the shape of the condition they make.
 const LEVEL_TOOLS = ["horizontal", "horizontalRay", "liquidity", "levelLine", "priceLabel"];
@@ -559,6 +559,8 @@ export function openAlertDialog({ symbol, drawing = null, space = "", at = null,
     box = el("div", { class: "alert-inline" }, content);
     state.form = { box, update, inline: true, editing };
     pickTab("list");
+    // On a phone the form needs the sheet's whole height.
+    sheetFull(true);
     box.scrollIntoView?.({ block: "nearest" });
   } else {
     box = popover();
