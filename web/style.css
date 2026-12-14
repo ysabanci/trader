@@ -1190,6 +1190,25 @@ input::placeholder, textarea::placeholder { color: var(--text-muted); }
 .alert-pop .pop-head { gap: 8px; }
 .alert-form input[type="text"], .alert-form .alert-price, .alert-form .alert-close, .alert-form .alert-cond { width: 100%; min-width: 0; }
 .alert-subject { color: var(--text); font-family: var(--mono); font-size: 12px; }
+/* The form (alerts.js openAlertDialog): the price with how far it is from
+   the price now, the advanced condition and trigger folded, and the alert
+   in one sentence above Kur. Opened from the list, it sits atop the list. */
+.alert-price-box { display: grid; gap: 3px; min-width: 0; }
+.alert-hint { font-size: var(--fs-11); font-family: var(--mono); font-variant-numeric: tabular-nums; }
+.alert-adv { padding: 0 10px 4px; font-size: var(--fs-12); color: var(--text-2); }
+.alert-adv > summary { cursor: pointer; list-style: none; padding: 4px 0; color: var(--text-muted); }
+.alert-adv > summary::-webkit-details-marker { display: none; }
+.alert-adv > summary::before { content: "▸ "; }
+.alert-adv[open] > summary::before { content: "▾ "; }
+.alert-adv > .style-grid { padding: 4px 0 0; }
+.alert-sum {
+  margin: 0 10px; padding: 8px 10px; border-radius: 4px; background: var(--surface-2);
+  font-size: var(--fs-12); line-height: 1.45; color: var(--text);
+}
+.alert-inline { margin: 4px 4px 8px; border: 1px solid var(--accent); border-radius: 6px; background: var(--surface-1); }
+.alert-inline .pop-head { padding: 8px 10px; }
+.alert-pop .alert-foot { justify-content: flex-end; }
+.alert-inline .alert-foot { border-top: 0; justify-content: flex-end; }
 .alert-foot-acts { display: flex; gap: 6px; flex: none; }
 .alert-text.editable { cursor: pointer; }
 .alert-text.editable:hover .alert-main { color: var(--text); }
@@ -1821,11 +1840,11 @@ td { font-family: var(--mono); font-variant-numeric: tabular-nums; }
     bottom: calc(var(--mnav-h) + env(safe-area-inset-bottom)); width: auto; z-index: 61;
     border-radius: 18px 18px 0 0; box-shadow: 0 -10px 40px rgba(0, 0, 0, .45); animation: sheet-up 240ms cubic-bezier(.2, .9, .3, 1);
   }
-  .alert-pop .alert-price { font-size: 18px !important; }
-  .alert-pop .tf-chip { padding: 8px 12px; font-size: 14px; border-radius: 8px; }
-  .alert-pop .tf-chips { gap: 6px; flex-wrap: wrap; }
-  .alert-pop .alert-foot .primary, .demo-ticket .primary { min-height: 44px; padding: 0 20px; font-size: 15px; }
-  .alert-pop .style-grid { row-gap: 12px; }
+  :is(.alert-pop, .alert-inline) .alert-price { font-size: 18px !important; }
+  :is(.alert-pop, .alert-inline) .tf-chip { padding: 8px 12px; font-size: 14px; border-radius: 8px; }
+  :is(.alert-pop, .alert-inline) .tf-chips { gap: 6px; flex-wrap: wrap; }
+  :is(.alert-pop, .alert-inline) .alert-foot .primary, .demo-ticket .primary { min-height: 44px; padding: 0 20px; font-size: 15px; }
+  :is(.alert-pop, .alert-inline) .style-grid { row-gap: 12px; }
   .sp-pane { overflow: auto; zoom: 1.12; }
   .side-panel .side-head, .side-panel .pop-head { padding: 4px 16px 10px; font-size: 16px; font-weight: 600; }
 

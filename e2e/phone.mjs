@@ -137,12 +137,19 @@ try {
   await tap(...mid(await box('#mobile-nav [data-pane="alerts"]'))); await sleep(500);
   const before = await js(`document.querySelectorAll('#sp-alerts .alert-row').length`);
   await tap(...mid(await box(".alert-add"))); await sleep(500);
-  const form = await box("#alert-pop");
-  const kur = await js(`(() => { const b = [...document.querySelectorAll('#alert-pop button')].find((x) => x.textContent === 'Kur'); const r = b?.getBoundingClientRect(); return r ? { l: r.left, t: r.top, w: r.width, h: r.height } : null; })()`);
+  // The form opens in the list, not over it; the price is typed (it never
+  // starts at the price now), and the sentence above Kur says the alert.
+  const form = await box("#sp-alerts .alert-inline");
+  const popShown = !!(await box("#alert-pop"));
+  await js(`(() => { const i = document.querySelector('#sp-alerts .alert-inline .alert-price'); const p = import('@/chart.js'); return p.then((m) => { const c = m.chartState(); i.value = String(Math.round(c.candles[c.candles.length - 1].close * 1.01)); i.dispatchEvent(new Event('input')); }); })()`);
+  const sum = await js(`document.querySelector('#sp-alerts .alert-sum')?.textContent || ''`);
+  const kur = await js(`(() => { const b = [...document.querySelectorAll('#sp-alerts .alert-inline button')].find((x) => x.textContent === 'Kur'); b?.scrollIntoView({ block: 'center' }); const r = b?.getBoundingClientRect(); return r ? { l: r.left, t: r.top, w: r.width, h: r.height } : null; })()`);
   if (kur) await tap(...mid(kur));
   await sleep(1200);
   const after = await js(`document.querySelectorAll('#sp-alerts .alert-row').length`);
-  check("P14 + Fiyat alarmı: form alttan, Kur ile alarm kuruldu", form && form.w === 390 && kur && kur.h >= 40 && after === before + 1, JSON.stringify({ form, kur, before, after }));
+  check("P14 + Fiyat alarmı: form listenin üstünde, özet cümlesi, Kur ile alarm kuruldu",
+    form && form.w >= 350 && !popShown && /seviyesini yukarı keserse · bir kez · süresiz/.test(sum) && kur && kur.h >= 40 && after === before + 1,
+    JSON.stringify({ form, popShown, sum, kur, before, after }));
   for (const id of await js(`fetch('/api/alerts').then((r) => r.json()).then((l) => (l?.alerts || []).filter((a) => a.kind === 'price').map((a) => a.id))`)) {
     await js(`fetch('/api/alerts?id=${id}', { method: 'DELETE' })`);
   }

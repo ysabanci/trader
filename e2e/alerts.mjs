@@ -112,6 +112,11 @@ await mouse("mouseMoved", X(0.6), Y(0.5), "none"); await sleep(200);
 await key("å", "KeyA", { alt: true });
 const dlgPrice = await js(`document.querySelector('#alert-pop .alert-price')?.value`);
 check("⌥A imleçteki fiyatla alarm penceresi açtı", !!dlgPrice && Number(dlgPrice) > 0, dlgPrice);
+const form0 = await js(`({ label: document.querySelector('#alert-pop .alert-form > span')?.textContent, adv: document.querySelector('#alert-pop .alert-adv')?.open,
+  sum: document.querySelector('#alert-pop .alert-sum')?.textContent || '', hint: document.querySelector('#alert-pop .alert-hint')?.textContent || '' })`);
+check("form: 'Fiyat', şu andan uzaklık, koşul Gelişmiş'te kapalı, Kur'un üstünde tek cümle",
+  form0.label === "Fiyat" && form0.adv === false && /^şu andan [▲▼] \d/.test(form0.hint) &&
+  /^BTCUSDT \S+ seviyesini (yukarı|aşağı) keserse · bir kez · süresiz · yalnız bu sayfa$/.test(form0.sum), JSON.stringify(form0));
 await key("Escape", "Escape");
 
 // 3b. An alert on the chart, as on TradingView: its label dragged to a new
@@ -251,6 +256,12 @@ const view = await js(`(() => { const p = document.querySelector('#sp-alerts .al
 check("liste: Aktif üstte, Geçmiş kapalı, durum yazıyla, fiyata uzaklık ▲/▼ %",
   /^Aktif \(\d+\)$/.test(view.heads[0] || "") && view.pastOpen !== true && view.metas.length === 2 &&
   view.metas.every((m) => /^(aktif|çaldı · |durdu)/.test(m)) && view.dists.some((d) => /^[▲▼] \d+\.\d+%$/.test(d)), JSON.stringify(view));
+// From the list, + Fiyat alarmı opens the form atop the list, not over it.
+await js(`document.querySelector('#sp-alerts .alert-add').click()`); await sleep(300);
+const inl = await js(`({ inline: !!document.querySelector('#sp-alerts .alert-inline .alert-price'), pop: !!document.getElementById('alert-pop') && !document.getElementById('alert-pop').hidden,
+  first: document.querySelector('#sp-alerts .alert-body')?.firstElementChild?.className })`);
+check("+ Fiyat alarmı formu listenin üstünde açıyor, açılır pencere değil", inl.inline && !inl.pop && inl.first === "alert-inline", JSON.stringify(inl));
+await js(`document.querySelector('#sp-alerts .alert-inline .pop-head button').click()`); await sleep(300);
 const tab = (t) => js(`document.querySelector('#sp-alerts [data-alert-tab="${t}"]').click()`).then(() => sleep(400));
 await tab("auto");
 check("sekme hatırlanıyor (Otomatik)", await js(`localStorage.getItem('alerts.tab') === 'auto' && document.querySelector('#sp-alerts .alert-tab.on')?.textContent === 'Otomatik'`));
