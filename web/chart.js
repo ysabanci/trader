@@ -101,7 +101,12 @@ export const state = {
 function readChartSettings() {
   let s = {};
   try { s = JSON.parse(localStorage.getItem("chart.settings") || "{}") || {}; } catch { /* a preference */ }
-  return { grid: s.grid === true, extremes: s.extremes === true, countdown: s.countdown !== false };
+  // Candle colours are the trader's own or null, the theme's.
+  const colour = (v) => (typeof v === "string" && /^#[0-9a-f]{6}$/i.test(v) ? v.toLowerCase() : null);
+  return {
+    grid: s.grid === true, extremes: s.extremes === true, countdown: s.countdown !== false,
+    candleUp: colour(s.candleUp), candleDown: colour(s.candleDown),
+  };
 }
 
 /* ── theme-aware chart options ──────────────────────────────────────── */
@@ -285,16 +290,19 @@ function tzSuffix() {
 
 export function seriesColors() {
   const last = css("--last-price");
+  // Colours the trader picked (Grafik ayarları) dress body, outline and
+  // wick alike, on either theme.
+  const up = state.settings?.candleUp, down = state.settings?.candleDown;
   return {
     up: css("--up"),
     down: css("--down"),
     accent: css("--accent"),
     // The candles' own (style.css): on a white chart softer bodies with black
     // outlines and wicks, as on the trader's TradingView.
-    candleUp: css("--candle-up"),
-    candleDown: css("--candle-down"),
-    edgeUp: css("--candle-edge-up"),
-    edgeDown: css("--candle-edge-down"),
+    candleUp: up || css("--candle-up"),
+    candleDown: down || css("--candle-down"),
+    edgeUp: up || css("--candle-edge-up"),
+    edgeDown: down || css("--candle-edge-down"),
     // The last price's line, label and countdown; null is the bar's colour.
     last: last && last !== "none" ? last : null,
   };
@@ -566,23 +574,37 @@ function buildMainSeries() {
       });
       break;
     case "bars":
-      state.main = state.chart.addSeries(LWC.BarSeries, { ...common, upColor: c.candleUp, downColor: c.candleDown, thinBars: false });
+      state.main = state.chart.addSeries(LWC.BarSeries, { ...common, ...candleOptions(c), thinBars: false });
       break;
     case "hollow":
-      // A hollow candle is its outline, so the outline keeps the body's colour.
-      state.main = state.chart.addSeries(LWC.CandlestickSeries, {
-        ...common, upColor: "transparent", downColor: c.candleDown,
-        borderUpColor: c.candleUp, borderDownColor: c.candleDown, wickUpColor: c.candleUp, wickDownColor: c.candleDown,
-      });
+      state.main = state.chart.addSeries(LWC.CandlestickSeries, { ...common, ...candleOptions(c) });
       break;
     default:
-      state.main = state.chart.addSeries(LWC.CandlestickSeries, {
-        ...common, upColor: c.candleUp, downColor: c.candleDown,
-        borderVisible: true, borderUpColor: c.edgeUp, borderDownColor: c.edgeDown,
-        wickUpColor: c.edgeUp, wickDownColor: c.edgeDown,
-      });
+      state.main = state.chart.addSeries(LWC.CandlestickSeries, { ...common, ...candleOptions(c), borderVisible: true });
   }
   if (state.layer) state.layer.series = state.main;
+}
+
+// candleOptions is the main series' colours for its type, or null for a
+// line, which wears the accent.
+function candleOptions(c) {
+  switch (state.type) {
+    case "line": case "area": case "baseline":
+      return null;
+    case "bars":
+      return { upColor: c.candleUp, downColor: c.candleDown };
+    case "hollow":
+      // A hollow candle is its outline, so the outline keeps the body's colour.
+      return {
+        upColor: "transparent", downColor: c.candleDown,
+        borderUpColor: c.candleUp, borderDownColor: c.candleDown, wickUpColor: c.candleUp, wickDownColor: c.candleDown,
+      };
+    default:
+      return {
+        upColor: c.candleUp, downColor: c.candleDown,
+        borderUpColor: c.edgeUp, borderDownColor: c.edgeDown, wickUpColor: c.edgeUp, wickDownColor: c.edgeDown,
+      };
+  }
 }
 
 /* ── time axis zoom ─────────────────────────────────────────────────── */
@@ -2126,8 +2148,55 @@ function openChartSettings(anchor) {
       row("extremes", "En yüksek ve en düşük fiyat", "Ekrandaki en yüksek ve en düşük fiyatın etiketi"),
       row("countdown", "Bar kapanış sayacı", "Son fiyatın altında, barın kapanmasına kalan süre"),
     ]),
+    candleColorRows(),
   ]);
   openIndicatorPanel(panel, anchor);
+}
+
+// candleColorRows: the candles' two colours, each a swatch that opens the
+// system's colour picker, and a way back to the theme's. A picked colour
+// dresses body, outline and wick; it stays on this device, like the rows
+// above.
+function candleColorRows() {
+  const swatch = (key, label) => {
+    const input = el("input", {
+      type: "color", value: hexColour(key === "candleUp" ? seriesColors().candleUp : seriesColors().candleDown),
+      "aria-label": `${label} mum rengi`,
+      oninput: (ev) => setCandleColor(key, ev.target.value),
+    });
+    return { input, row: el("label", { class: "cs-row cs-colour" }, [input, el("span", { text: label })]) };
+  };
+  const up = swatch("candleUp", "Yükselen"), down = swatch("candleDown", "Düşen");
+  const reset = el("button", {
+    type: "button", class: "ghost small cs-reset", text: "Temanın renkleri",
+    onclick: () => {
+      setCandleColor("candleUp", null);
+      setCandleColor("candleDown", null);
+      const c = seriesColors();
+      up.input.value = hexColour(c.candleUp);
+      down.input.value = hexColour(c.candleDown);
+    },
+  });
+  return el("div", { class: "cs-list cs-candles" }, [el("div", { class: "cs-sub", text: "Mum renkleri" }), up.row, down.row, reset]);
+}
+
+function setCandleColor(key, value) {
+  state.settings[key] = value;
+  try { localStorage.setItem("chart.settings", JSON.stringify(state.settings)); } catch { /* a preference */ }
+  // In place: rebuilding the series would drop what hangs on it.
+  const o = candleOptions(seriesColors());
+  if (o) state.main?.applyOptions(o);
+  for (const c of state.cells) c.refreshTheme();
+  state.layer?.redraw();
+}
+
+// hexColour is a colour as a colour input takes it, #rrggbb.
+function hexColour(v) {
+  const s = String(v || "").trim().toLowerCase();
+  if (/^#[0-9a-f]{6}$/.test(s)) return s;
+  if (/^#[0-9a-f]{3}$/.test(s)) return "#" + [...s.slice(1)].map((ch) => ch + ch).join("");
+  const m = s.match(/^rgba?\((\d+)[,\s]+(\d+)[,\s]+(\d+)/);
+  return m ? "#" + m.slice(1, 4).map((n) => Number(n).toString(16).padStart(2, "0")).join("") : "#808080";
 }
 
 function setChartSetting(key, on) {

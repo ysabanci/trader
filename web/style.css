@@ -2010,6 +2010,15 @@ td { font-family: var(--mono); font-variant-numeric: tabular-nums; }
 .chart-settings { width: 270px; }
 .cs-list { display: flex; flex-direction: column; gap: 2px; padding: 6px 12px 10px; }
 .cs-row { display: flex; align-items: center; gap: 8px; padding: 4px 0; cursor: pointer; }
+.cs-candles { border-top: 1px solid var(--border); padding-top: 8px; }
+.cs-sub { font-size: 11px; color: var(--text-2); padding-bottom: 2px; }
+.cs-colour input[type="color"] {
+  width: 30px; height: 22px; padding: 0; border: 1px solid var(--border); border-radius: 4px;
+  background: none; cursor: pointer;
+}
+.cs-colour input[type="color"]::-webkit-color-swatch-wrapper { padding: 2px; }
+.cs-colour input[type="color"]::-webkit-color-swatch { border: 0; border-radius: 2px; }
+.cs-reset { align-self: flex-start; margin-top: 2px; }
 
 /* ── demo account: TradingView's trading panel over play money ─────────── */
 
