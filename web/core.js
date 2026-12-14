@@ -83,7 +83,19 @@ function toLogin() {
 // asked the server the same thing twice at once on a slow line. The answer
 // is no-store on the server, so a joined one is as fresh as a new one.
 function checkSession() {
-  api("/api/auth/me").catch(() => { /* offline: the stream's own retry handles it */ });
+  whoAmI().catch(() => { /* offline: the stream's own retry handles it */ });
+}
+
+// whoAmI is the session question, asked once at a time: the account menu's
+// and the stream's join whichever is out. api() shares no read across a
+// write, and a page opening writes (the chart announces itself): a stream
+// refused then asked a second time all the same (CI, 2026-12-14). A write
+// does not change whether the session holds, and the one that ends it
+// (signing out) leaves the page.
+let meAsk = null;
+export function whoAmI() {
+  meAsk ??= api("/api/auth/me").finally(() => { meAsk = null; });
+  return meAsk;
 }
 
 // Privacy mode: amounts of money blur (balances, P/L in dollars, the
@@ -381,6 +393,38 @@ export function css(name) {
 // Not exported: nothing outside this file changes a token. It must run before
 // anything re-reads one, so the theme switch calls it ahead of its listeners.
 function clearCssCache() { cssCache.clear(); }
+
+/* ── a finger on the chart ───────────────────────────────────────────── */
+
+// FINGER is how far from a line a fingertip may land and still take it:
+// either side of the line, a 24 px target, the least WCAG asks for a touch.
+// A mouse keeps its own few pixels.
+export const FINGER = 12;
+
+// The chart library follows a finger by its touch events. A press one of
+// ours takes — an alert's line, a demo position's or order's, a drawing, the
+// time axis — calls preventDefault on its pointerdown, and that holds back
+// only the mouse events a press makes, not the touch events: the library
+// had the finger as well and panned the chart under the line being moved.
+// claimTouch marks the press as ours; guardTouch keeps its touch events
+// from the library. A touch's pointerdown comes before its touchstart.
+let touchClaimed = false;
+
+export function claimTouch(ev) {
+  if (ev.pointerType === "touch") touchClaimed = true;
+}
+
+export function guardTouch(host) {
+  // A new finger on the screen starts unclaimed (window's capture phase is
+  // first, ahead of whatever claims it).
+  addEventListener("pointerdown", (ev) => { if (ev.pointerType === "touch" && ev.isPrimary) touchClaimed = false; }, true);
+  const hold = (ev) => { if (touchClaimed) ev.stopPropagation(); };
+  const done = (ev) => { hold(ev); if (!ev.touches.length) touchClaimed = false; };
+  host.addEventListener("touchstart", hold, { capture: true, passive: true });
+  host.addEventListener("touchmove", hold, { capture: true, passive: true });
+  host.addEventListener("touchend", done, { capture: true, passive: true });
+  host.addEventListener("touchcancel", done, { capture: true, passive: true });
+}
 
 /* ── theme ───────────────────────────────────────────────────────────── */
 

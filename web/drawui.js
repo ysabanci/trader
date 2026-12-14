@@ -3,7 +3,7 @@
 // panel. Split out of chart.js, which it shares the chart's state with.
 
 import { alertAt, alertMenuItems, canAlert, openAlertDialog } from "./alerts.js";
-import { $, $$, el, guard, placeMenu, svg, toast } from "./core.js";
+import { $, $$, el, guard, placeMenu, svg, toast, FINGER } from "./core.js";
 import { demoMenuItems } from "./demo.js";
 import { PALETTE, TOOLS, TOOL_GROUPS } from "./tools.js";
 import { TF_SECONDS, leaveSnapshot, price, state } from "./chart.js";
@@ -120,7 +120,8 @@ export function bindDrawingMenu(stage) {
       ev.stopPropagation();
       return;
     }
-    if (menuAt(stage, ev.clientX, ev.clientY)) {
+    // Android's long press arrives as a touch's contextmenu.
+    if (menuAt(stage, ev.clientX, ev.clientY, ev.pointerType === "touch")) {
       ev.preventDefault();
       ev.stopPropagation();
     }
@@ -130,14 +131,15 @@ export function bindDrawingMenu(stage) {
 
 // menuAt opens the chart's menu for a point on the page — a drawing's, or
 // the price's on the empty plot — and reports whether there was one. Where
-// there is none the browser keeps its own.
-function menuAt(stage, cx, cy) {
+// there is none the browser keeps its own. A finger's press takes an
+// alert's line from as far as it can be dragged from.
+function menuAt(stage, cx, cy, finger = false) {
   if (state.layer.tool) return false;
   const r = stage.getBoundingClientRect();
   const x = cx - r.left, y = cy - r.top;
   if (y > state.layer.h) return false; // an oscillator pane
   // An alert's label or line, over whatever lies under it.
-  const alert = alertAt(x, y);
+  const alert = finger ? alertAt(x, y, FINGER) : alertAt(x, y);
   if (alert) {
     openAlertMenu(alert, cx, cy);
     return true;
@@ -178,7 +180,7 @@ function bindLongPress(stage) {
     press.y = ev.touches[0].clientY;
     press.timer = setTimeout(() => {
       press.timer = 0;
-      if (menuAt(stage, press.x, press.y)) press.opened = Date.now();
+      if (menuAt(stage, press.x, press.y, true)) press.opened = Date.now();
     }, LONG_PRESS);
   }, { capture: true, passive: true });
   stage.addEventListener("touchmove", (ev) => {

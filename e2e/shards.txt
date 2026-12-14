@@ -9,4 +9,4 @@
 # A suite added to run.sh's ALL has to go on one of them, or run.sh refuses.
 tabs_dashboard layouts push navigation
 demo journal chart_layers tradingview prop
-phone sidebar alerts backtest guide journal_calendar excel_import focus
+phone sidebar alerts backtest guide journal_calendar excel_import focus phone_touch

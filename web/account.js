@@ -2,7 +2,7 @@
 // everywhere — and, for an admin, the sign-up requests waiting for review
 // and the Sistem page: how each part of the service last fared.
 
-import { $, el, api, post, guard, toast, ask } from "./core.js";
+import { $, el, api, post, guard, toast, ask, whoAmI } from "./core.js";
 
 export function initAccount() {
   const btn = $("#account-btn");
@@ -23,7 +23,7 @@ export function initAccount() {
     $("#account-email").textContent = name ? `${name} · ${me.username ? "@" + me.username : me.email}` : me.email;
     btn.title = `Hesap: ${me.email}`;
   };
-  api("/api/auth/me").then((me) => {
+  whoAmI().then((me) => {
     showWho(me);
     if (me.role === "admin") {
       initRegistrations(me.pendingRegistrations || 0, close);

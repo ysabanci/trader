@@ -6,7 +6,7 @@
 // the chart — entry, stop and target as lines, the stop and target dragged to
 // move them, a pending order dragged to its new price.
 
-import { $, $$, el, api, post, del, toast, guard, onLive, quotes, placeMenu, money, compact, stamp, ask, markChange } from "./core.js";
+import { $, $$, el, api, post, del, toast, guard, onLive, quotes, placeMenu, money, compact, stamp, ask, markChange, claimTouch, FINGER } from "./core.js";
 import { chime } from "./alerts.js";
 import { onPane, setPane, sidePane, setRailCount } from "./sidebar.js";
 
@@ -745,10 +745,17 @@ export function demoTipAt(x, y) {
   return ln.kind === "stop" ? "Stop loss: sürükleyerek taşı" : "Take profit: sürükleyerek taşı";
 }
 
-function lineAt(x, y) {
+// lineAt is the line nearest the point within `near` px of it: a finger's
+// band is wide enough to take in a stop that sits close to the entry.
+function lineAt(x, y, near = NEAR) {
   const right = state.ctx.stage().clientWidth - (state.ctx.axisWidth?.() || 0);
   if (x > right) return null;
-  return state.lines.find((l) => Math.abs(l.y - y) <= NEAR) || null;
+  let best = null;
+  for (const l of state.lines) {
+    const d = Math.abs(l.y - y);
+    if (d <= near && (!best || d < Math.abs(best.y - y))) best = l;
+  }
+  return best;
 }
 
 // bindPointer listens on the grid that holds the chart, in the capture phase,
@@ -761,10 +768,11 @@ function bindPointer() {
     if (!state.on || ev.button !== 0 || !stage().contains(ev.target)) return;
     const { x, y } = local(ev);
     const hit = hitAt(x, y);
-    const ln = hit ? null : lineAt(x, y);
+    const ln = hit ? null : lineAt(x, y, ev.pointerType === "touch" ? FINGER : NEAR);
     if (!hit && !ln) return;
     ev.preventDefault();
     ev.stopPropagation();
+    claimTouch(ev);
     if (hit && hit.act !== "drag") {
       act(hit);
       return;
@@ -781,6 +789,7 @@ function bindPointer() {
     stage().style.cursor = "ns-resize";
     window.addEventListener("pointermove", move, true);
     window.addEventListener("pointerup", up, true);
+    window.addEventListener("pointercancel", cancel, true);
   }, true);
   grid.addEventListener("pointermove", (ev) => {
     if (!state.on || state.drag || ev.buttons) return;
@@ -816,9 +825,24 @@ function move(ev) {
   state.ctx.redraw();
 }
 
-const up = guard(async (ev) => {
+function unlisten() {
   window.removeEventListener("pointermove", move, true);
   window.removeEventListener("pointerup", up, true);
+  window.removeEventListener("pointercancel", cancel, true);
+}
+
+// cancel: the system took the finger (iOS's own gestures do). The line goes
+// back where it was; without this the drag stayed armed, and the next
+// press's release anywhere sent the stop to wherever the finger last was.
+function cancel() {
+  unlisten();
+  state.drag = null;
+  state.ctx.stage().style.cursor = "";
+  state.ctx.redraw();
+}
+
+const up = guard(async (ev) => {
+  unlisten();
   const d = state.drag;
   state.ctx.stage().style.cursor = "";
   ev.preventDefault();

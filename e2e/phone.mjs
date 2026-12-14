@@ -115,6 +115,11 @@ try {
   const s2 = await span();
   check("P12 grafik parmakla kayıyor ve iki parmakla yakınlaşıyor, sayfa kaymıyor",
     s0 && s1 && s2 && s1.from < s0.from && (s2.to - s2.from) < (s1.to - s1.from) && (await js(`document.scrollingElement.scrollTop`)) === 0, JSON.stringify({ s0, s1, s2 }));
+  // This browser's touch emulation never zooms the page, so P12 passes
+  // either way; iOS Safari zooms the page with a pinch the chart lets it
+  // have. The chart must keep every gesture for itself.
+  const gesture = await js(`getComputedStyle(document.getElementById('chart-stage')).touchAction`);
+  check("P12b grafik iki parmağı sayfaya bırakmıyor (touch-action: none)", gesture === "none", JSON.stringify({ gesture }));
 
   await tap(...mid(await box('#mobile-nav [data-pane="demo"]'))); await sleep(500);
   const buy = await box("#dq-buy"), sheet3 = await box("#side-panel");
@@ -242,10 +247,18 @@ try {
   await opening("/pano", barsOf(watched.at(-1)));
   holding = false;
   await send("Fetch.disable");
+  // Counted from the refusal to the stream's second try, which asks again
+  // (rightly) for its own failure. The window was a fixed 500 ms; since the
+  // retry waits a random 500–1000 ms (core.js), the second try's question
+  // fell inside it now and then. The menu asks first (app.js starts the
+  // account before the stream); a question before the refusal may also be
+  // the page left behind, whose events CDP no longer reports.
   const refused = sent.find((s) => s.live);
-  const repeated = refused ? sent.filter((s) => !s.live && s.at >= refused.at && s.at - refused.at < 500).length : -1;
+  const next = refused && sent.find((s) => s.live && s.at > refused.at);
+  const repeated = refused ? sent.filter((s) => !s.live && s.at >= refused.at && (!next || s.at < next.at)).length : -1;
+  const timeline = refused ? sent.map((s) => (s.live ? "live " : "me ") + (s.at - refused.at)).join(", ") : "";
   check("P17b akış açılışta koparsa oturum sorusu ikinci kez gitmiyor", refused && repeated === 0,
-    JSON.stringify({ refused: !!refused, againWithin500ms: repeated }));
+    JSON.stringify({ refused: !!refused, againBeforeSecondTry: repeated, timeline }));
 
   const offList = ["binance:DOGEUSDT", "binance:LTCUSDT", "binance:ADAUSDT", "binance:LINKUSDT", "binance:DOTUSDT"].find((s) => !watched.includes(s));
   await js(`localStorage.setItem('last-symbol', ${JSON.stringify(offList)}); localStorage.setItem('view', 'chart')`);

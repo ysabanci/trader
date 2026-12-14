@@ -182,6 +182,26 @@ const again = await js(`(async () => {
 check("T16 yüklenen sembole üç tık: tek istek, grafik o sembolde",
   again.asked === 1 && again.symbol === "binance:SOLUSDT" && again.iv === "30m" && again.n > 100, JSON.stringify(again));
 
+// The candles wear the trader's colours from Grafik ayarları — body,
+// outline and wick — keep them after a reload, and give them back to the
+// theme on asking.
+const candleOpts = () => js(`${MOD("chart.js")}.then((m) => { const o = m.chartState().main.options(); return { up: o.upColor, down: o.downColor, edge: o.borderUpColor, wick: o.wickDownColor, theme: m.seriesColors().candleUp }; })`);
+const themeUp = (await candleOpts()).up;
+await js(`document.getElementById('btn-chart-settings').click()`); await sleep(300);
+await js(`(() => { const [u, d] = document.querySelectorAll('.chart-settings input[type=color]');
+  u.value = '#2962ff'; u.dispatchEvent(new Event('input', { bubbles: true }));
+  d.value = '#ff9800'; d.dispatchEvent(new Event('input', { bubbles: true })); })()`);
+const picked = await candleOpts();
+await js(`location.reload()`); await sleep(6000);
+const kept = await candleOpts();
+await js(`document.getElementById('btn-chart-settings').click()`); await sleep(300);
+await js(`document.querySelector('.chart-settings .cs-reset').click()`); await sleep(200);
+const reset = await candleOpts();
+check("T17 mum renkleri ayarlardan değişiyor, yenilemede kalıyor, temaya dönüyor",
+  picked.up === "#2962ff" && picked.edge === "#2962ff" && picked.down === "#ff9800" && picked.wick === "#ff9800"
+    && kept.up === "#2962ff" && kept.down === "#ff9800" && reset.up === themeUp && reset.theme === themeUp,
+  JSON.stringify({ themeUp, picked, kept, reset }));
+
 check("T14 konsol temiz", issues.length === 0, issues.join(" | "));
 console.log(results.join("\n"));
 ws.close(); chrome.kill();

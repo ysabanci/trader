@@ -1719,8 +1719,12 @@ td { font-family: var(--mono); font-variant-numeric: tabular-nums; }
   /* The chart itself, uncluttered: the session table and the layer rows
      stay on the desktop (Katmanlar still switches them). */
   .kl-table, .kl-wait, #ind-legend, #ict-legend, .chart-legend .lg-title { display: none; }
-  /* A long press opens the chart's menu: not iOS's callout or a selection. */
-  .chart-stage { touch-action: pan-x pan-y pinch-zoom; -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
+  /* The chart takes every gesture: a drag scrolls the bars, a pinch zooms
+     them. touch-action says what the browser may do itself, and
+     "pinch-zoom" here gave it the pinch: iOS zoomed the whole page like a
+     picture instead of the chart. A long press opens the chart's menu: not
+     iOS's callout or a selection. */
+  .chart-stage { touch-action: none; -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
 
   /* A pane is a sheet over the chart, above the bottom bar, the chart dimmed
      behind it. */
@@ -2006,6 +2010,15 @@ td { font-family: var(--mono); font-variant-numeric: tabular-nums; }
 .chart-settings { width: 270px; }
 .cs-list { display: flex; flex-direction: column; gap: 2px; padding: 6px 12px 10px; }
 .cs-row { display: flex; align-items: center; gap: 8px; padding: 4px 0; cursor: pointer; }
+.cs-candles { border-top: 1px solid var(--border); padding-top: 8px; }
+.cs-sub { font-size: 11px; color: var(--text-2); padding-bottom: 2px; }
+.cs-colour input[type="color"] {
+  width: 30px; height: 22px; padding: 0; border: 1px solid var(--border); border-radius: 4px;
+  background: none; cursor: pointer;
+}
+.cs-colour input[type="color"]::-webkit-color-swatch-wrapper { padding: 2px; }
+.cs-colour input[type="color"]::-webkit-color-swatch { border: 0; border-radius: 2px; }
+.cs-reset { align-self: flex-start; margin-top: 2px; }
 
 /* ── demo account: TradingView's trading panel over play money ─────────── */
 
