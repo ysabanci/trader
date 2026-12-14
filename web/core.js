@@ -83,7 +83,19 @@ function toLogin() {
 // asked the server the same thing twice at once on a slow line. The answer
 // is no-store on the server, so a joined one is as fresh as a new one.
 function checkSession() {
-  api("/api/auth/me").catch(() => { /* offline: the stream's own retry handles it */ });
+  whoAmI().catch(() => { /* offline: the stream's own retry handles it */ });
+}
+
+// whoAmI is the session question, asked once at a time: the account menu's
+// and the stream's join whichever is out. api() shares no read across a
+// write, and a page opening writes (the chart announces itself): a stream
+// refused then asked a second time all the same (CI, 2026-12-14). A write
+// does not change whether the session holds, and the one that ends it
+// (signing out) leaves the page.
+let meAsk = null;
+export function whoAmI() {
+  meAsk ??= api("/api/auth/me").finally(() => { meAsk = null; });
+  return meAsk;
 }
 
 // Privacy mode: amounts of money blur (balances, P/L in dollars, the
