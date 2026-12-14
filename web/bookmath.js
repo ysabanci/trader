@@ -60,6 +60,13 @@ export function moveR(t, price) {
   return (x - e) / (e - s);
 }
 
+// isOpen is a trade that has not ended: filed open, or imported with neither
+// an exit nor a K/Z. A closed trade without a stop or a Risk ($) has no R and
+// so no result, but it is not open.
+export function isOpen(t) {
+  return t.outcome === "open" || (!t.outcome && num(t.pnl) === null);
+}
+
 export function resultOf(r, be) {
   if (r === null) return "";
   if (r > be) return "Win";
@@ -156,14 +163,15 @@ export function equityDays(rs) {
 
 // dayTotals folds computed rows into their Türkiye days: what each day made
 // in dollars (only trades with a K/Z count; null when none had one) and in
-// R, its trades, wins, losses and breakevens, whether a rule was broken or a
-// lesson written, and the balance it closed on.
+// R, its trades, wins, losses and breakevens, the open ones and the closed
+// ones without an R, whether a rule was broken or a lesson written, and the
+// balance it closed on.
 export function dayTotals(rs) {
   const days = new Map();
   for (const x of rs) {
     let d = days.get(x.date);
     if (!d) {
-      d = { date: x.date, pnl: null, r: 0, scored: 0, n: 0, wins: 0, losses: 0, be: 0, open: 0, broke: false, noted: false, balance: null };
+      d = { date: x.date, pnl: null, r: 0, scored: 0, n: 0, wins: 0, losses: 0, be: 0, open: 0, noR: 0, broke: false, noted: false, balance: null };
       days.set(x.date, d);
     }
     d.n++;
@@ -173,7 +181,8 @@ export function dayTotals(rs) {
     if (x.result === "Win") d.wins++;
     else if (x.result === "Loss") d.losses++;
     else if (x.result === "BE") d.be++;
-    else d.open++;
+    else if (isOpen(x.t)) d.open++;
+    else d.noR++;
     if (x.t.rulesOk === "Hayır") d.broke = true;
     if (x.t.lesson || x.t.note) d.noted = true;
     d.balance = x.balance;
@@ -216,11 +225,12 @@ export function monthGrid(month, days) {
 
 // monthTotals sums a month's days for the strip above the calendar.
 export function monthTotals(month, days) {
-  const t = { pnl: null, r: 0, n: 0, wins: 0, losses: 0, be: 0, best: null, worst: null, tradingDays: 0 };
+  const t = { pnl: null, r: 0, n: 0, wins: 0, losses: 0, be: 0, open: 0, noR: 0, best: null, worst: null, tradingDays: 0 };
   for (const d of days.values()) {
     if (!d.date.startsWith(month)) continue;
     t.tradingDays++;
     t.n += d.n; t.wins += d.wins; t.losses += d.losses; t.be += d.be; t.r += d.r;
+    t.open += d.open; t.noR += d.noR;
     if (d.pnl !== null) {
       t.pnl = (t.pnl || 0) + d.pnl;
       if (!t.best || d.pnl > t.best.pnl) t.best = d;
@@ -236,7 +246,9 @@ export function monthTotals(month, days) {
 const sum = (xs) => xs.reduce((a, b) => a + b, 0);
 const mean = (xs) => (xs.length ? sum(xs) / xs.length : null);
 
-// perf is the İstatistik sheet's performance column for some rows.
+// perf is the İstatistik sheet's performance column for some rows. Every
+// figure in it is in R, so it counts only the trades with one; noR is the
+// closed trades it leaves out, whose K/Z still adds to the account's.
 export function perf(rs) {
   const scored = rs.filter((x) => x.r !== null);
   const R = scored.map((x) => x.r);
@@ -249,6 +261,7 @@ export function perf(rs) {
   const ruled = scored.filter((x) => x.t.rulesOk === "Evet"), broke = scored.filter((x) => x.t.rulesOk === "Hayır");
   return {
     n: scored.length,
+    noR: rs.filter((x) => x.r === null && !isOpen(x.t)).length,
     win: wins.length, loss: losses.length, be: scored.filter((x) => x.result === "BE").length,
     winRate: rate(scored),
     avgWin: mean(wins.map((x) => x.r)), avgLoss: mean(losses.map((x) => x.r)),
@@ -284,6 +297,10 @@ export function account(rs, settings, start = settings.startBalance) {
   else if (total >= target && status === "Devam") status = "Kâr hedefi tamam";
   return {
     start, total, balance, ret: total / start,
+    // A balance below zero is no drawdown but a start too small for these
+    // trades: a 10,000 $ start under a 100,000 $ account's trades drew
+    // −113.9%.
+    belowZero: rs.some((x) => x.balance < 0),
     target, toTarget: Math.max(0, target - total),
     maxDD, toDDLimit: settings.maxDrawdown + lastDD,
     worstDay, dailyLimit,

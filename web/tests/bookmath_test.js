@@ -113,5 +113,30 @@ check("gün bazında", by.length === 3 && by.find((g) => g.name === "Sal")?.n ==
   check("ay toplamı: K/Z, işlem, en iyi/kötü gün, win rate", m.pnl === 40 && m.n === 3 && m.best.date === "2026-11-04" && m.worst.date === "2026-11-03" && near(m.winRate, 2 / 3) && m.tradingDays === 2, JSON.stringify({ ...m, best: m.best?.date, worst: m.worst?.date }));
 }
 
+// A demo journal: positions closed without a stop have a K/Z but no R, and
+// are neither open nor left out of the money (ux-rapor 1.1: +20,039 $ beside
+// a 0% win rate, and the calendar's ● open on closed trades).
+{
+  const t = (id, time, extra) => ({ id, symbol: "BTCUSDT", side: "long", entryTime: fromTR("2026-12-10", time), entryPrice: 100, account: "Demo", ...extra });
+  const trades = [
+    t(1, "10:00", { outcome: "manual", exitPrice: 160, pnl: 6000, riskUsd: null, stopPrice: 0 }),
+    t(2, "11:00", { outcome: "stop", exitPrice: 99, pnl: -100, riskUsd: 100, stopPrice: 99 }),
+    t(3, "12:00", { outcome: "open", pnl: null, riskUsd: 100, stopPrice: 99 }),
+    t(4, "13:00", { outcome: "", pnl: -16500, riskUsd: null, stopPrice: 0 }), // imported: a K/Z, no exit
+  ];
+  const rs = rows(trades, settings);
+  const d = dayTotals(rs).get("2026-12-10");
+  check("açık ve R'siz ayrı sayılır", d.open === 1 && d.noR === 2 && d.losses === 1 && d.n === 4, JSON.stringify(d));
+  const m = monthTotals("2026-12", dayTotals(rs));
+  check("ay toplamı açık ve R'sizi taşır", m.open === 1 && m.noR === 2, JSON.stringify({ open: m.open, noR: m.noR }));
+  const p = perf(rs);
+  check("perf: R'li 1, R'siz 2 (açık sayılmaz)", p.n === 1 && p.noR === 2, JSON.stringify({ n: p.n, noR: p.noR }));
+  // 10,000 + 6,000 − 100 − 16,500 = −600: the start is too small for these trades.
+  const small = account(rs, settings);
+  check("bakiye sıfırın altında: başlangıç küçük", small.belowZero && small.maxDD < -1, JSON.stringify({ belowZero: small.belowZero, dd: small.maxDD }));
+  const big = account(rows(trades, settings, 100000), settings, 100000);
+  check("demo'nun kendi başlangıcıyla gerçek drawdown", !big.belowZero && big.maxDD > -0.2 && big.maxDD < 0, JSON.stringify({ belowZero: big.belowZero, dd: big.maxDD }));
+}
+
 console.log(failed ? `${failed} hata` : "hepsi geçti");
 if (failed) Deno.exit(1);

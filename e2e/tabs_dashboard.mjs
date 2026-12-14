@@ -24,6 +24,20 @@ try {
   const demo = await js(`document.querySelectorAll('#home-root .home-card')[1].textContent`);
   const watch = await js(`document.querySelectorAll('#home-watch .home-row').length`);
   check("T3 demo kartı ve izleme listesi dolu", /Bakiye/.test(demo) && watch > 0, `${demo.slice(0, 60)} · ${watch} satır`);
+  // One price, one way of writing it: Pano's list wrote XAGUSDT 57.3 where
+  // the chart's wrote 57.30000 (ux-rapor 1.2). Prices move, so the places
+  // are compared, not the text.
+  const places = await js(`(() => {
+    const dec = (s) => /\\d\\.\\d/.test(s) ? s.split('.').pop().replace(/\\D/g, '').length : 0;
+    const chart = {};
+    for (const t of document.querySelectorAll('.tick')) { const last = t.parentElement.parentElement.querySelector('.last'); if (last && /\\d/.test(last.textContent)) chart[t.textContent] = dec(last.textContent); }
+    const out = [];
+    for (const r of document.querySelectorAll('#home-watch .home-row')) {
+      const sym = r.querySelector('.home-link')?.textContent, px = r.querySelector('b.home-num')?.textContent || '';
+      if (sym in chart && /\\d/.test(px)) out.push([sym, dec(px), chart[sym]]);
+    }
+    return out; })()`);
+  check("T3b Pano ve izleme listesi fiyatı aynı haneyle yazar", places.length > 0 && places.every(([, a, b]) => a === b), JSON.stringify(places));
   await shot("v111_pano");
 
   await js(`[...document.querySelectorAll('.home-card header button')].find((b) => b.textContent.startsWith('Tüm haberler')).click()`); await sleep(1500);
