@@ -39,6 +39,10 @@ try {
   const gone = await js(`({ rail: !document.getElementById('side-rail').getClientRects().length, draw: !document.getElementById('draw-rail').getClientRects().length, tabs: !document.querySelector('.topbar .tabs').getClientRects().length })`);
   check("P2 grafik iki çubuğun arasını dolduruyor; şerit, çizim araçları ve üst sekmeler gizli", area && area.t <= top.b + 2 && area.b >= mnav.t - 2 && area.h > 600 && gone.rail && gone.draw && gone.tabs && (await onBtn()) === "Grafik",
     JSON.stringify({ area, top, mnav, gone, on: await onBtn() }));
+  // A fresh chart on a phone opens on candles, not a line: some 60 bars at
+  // 4.5 px or more each, where the desktop's 190 drew them 1.7 px apart.
+  const fresh = await js(`import('@/chart.js').then((m) => { const ts = m.chartState().chart.timeScale(); const r = ts.getVisibleLogicalRange(); return { bars: Math.round(r.to - r.from), px: +(ts.width() / (r.to - r.from)).toFixed(2) }; })`);
+  check("P2b telefonda grafik ~60 mumla açılır, mum başına ≥4.5 px", fresh.bars >= 50 && fresh.bars <= 90 && fresh.px >= 4.4, JSON.stringify(fresh));
   await shot("phone_chart");
 
   // Pozisyon: the demo pane as a sheet over the chart, above the bar.

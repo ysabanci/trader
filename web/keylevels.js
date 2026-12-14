@@ -694,13 +694,13 @@ export function keyLevelsExtras({ openPanel, closePanel }) {
   return [
     {
       key: "keylevels", name: "Anahtar seviyeler", group: "Seviyeler",
-      title: "Günlük/haftalık/aylık açılış, önceki gün ve hafta yüksek/düşük/orta — SpacemanBTC Key Levels gibi",
+      title: "Günlük/haftalık/aylık açılış, önceki gün ve hafta yüksek/düşük/orta",
       on: () => S.prefs.levelsOn, set: set("levelsOn"),
       settings: (anchor) => openLevelSettings(anchor, openPanel, closePanel),
     },
     {
       key: "sessiontable", name: "Seans tablosu", group: "Seviyeler",
-      title: "Killzone ve gün/hafta/ay aralıkları, yüksek/düşük alınma oranları — TFO KZP tablosu gibi",
+      title: "Killzone ve gün/hafta/ay aralıkları, yüksek/düşük alınma oranları",
       on: () => S.prefs.tableOn, set: set("tableOn"),
       settings: (anchor) => openTableSettings(anchor, openPanel, closePanel),
     },

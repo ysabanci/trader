@@ -58,7 +58,7 @@ export const SECTIONS = [
           { ui: "Journal ▾", t: "Journal sekmesi", d: "**Journal**: takvim, işlem tablosu, backtest, istatistikler ve ayarlar." },
           { ui: "Pano ▾", t: "Pano sekmesi", d: "**Pano**: sıradaki haber, demo hesap, prop hesabı, izleme listesi, son alarmlar ve son haberler tek sayfada. **Haberler**: piyasa haberleri, kurumların duyuruları ve gündemdeki semboller." },
           { ui: "svg:shield", t: "Prop bekçisi", d: "Canlı prop hesabının en yakın zarar tabanına (günlük ya da toplam) kalan tutarı. Yeşil: limitin yarısından fazlası duruyor; sarı: yarıdan az; kırmızı: beşte birden az ya da **İHLAL**. Tıklayınca hesap paneli açılır; ayrıntılar **Prop bekçisi** bölümünde." },
-          { ui: "● USD CPI 2s 14dk", t: "Haber geri sayımı", d: "Seçtiğin para birimlerinin bir sonraki önemli haberine kalan süre. Uyarı süresine girince sarıya, haberin öncesi ve sonrasındaki **yasak penceresinde** kırmızıya döner ve işlem açabileceğin ana kadar geri sayar. Tıklayınca haftanın takvimi açılır: grafik ekranında yan panelin Takvim bölmesinde, diğer sayfalarda açılır pencerede; ayrıntılar **Ekonomik takvim** bölümünde." },
+          { ui: "● USD CPI 2sa 14dk", t: "Haber geri sayımı", d: "Seçtiğin para birimlerinin bir sonraki önemli haberine kalan süre. Uyarı süresine girince sarıya, haberin öncesi ve sonrasındaki **yasak penceresinde** kırmızıya döner ve işlem açabileceğin ana kadar geri sayar. Tıklayınca haftanın takvimi açılır: grafik ekranında yan panelin Takvim bölmesinde, diğer sayfalarda açılır pencerede; ayrıntılar **Ekonomik takvim** bölümünde." },
           { ui: "● canlı", t: "Bağlantı durumu", d: "**canlı** yazıyorsa fiyatlar akıyor demektir. **bağlanıyor…** ya da **yeniden bağlanıyor…** yazıyorsa bağlantı kuruluyordur; site kendiliğinden yeniden dener, sayfayı yenilemen gerekmez." },
           { ui: "12:00:00 UTC", t: "Saat", d: "Şu anki UTC saati. Grafikteki saatler araç çubuğundaki saat dilimine göre yazılır; bu saat ise hep UTC'dir." },
           { ui: "svg:user → Tema değiştir", t: "Tema", d: "Hesap menüsünde. Sırayla **koyu**, **açık** ve **siyah çerçeve + beyaz grafik**. İlk açılışta koyu tema açıktır. Üçüncüsü TradingView renkleridir: siyah çerçeve, beyaz grafik, yumuşak yeşil (#55A183) ve kırmızı (#FB5459) gövdeli mumlar, siyah kenar ve fitil, siyah noktalı son fiyat çizgisi ve etiketi. Koyu temada mumlar tek renk, son fiyat barın renginde kalır. Seçimin bu tarayıcıda hatırlanır." },
@@ -157,7 +157,7 @@ export const SECTIONS = [
           { ui: "Fiyat ekseni", t: "Sağdaki fiyat şeridi", d: "Fiyatlar TradingView'deki hassasiyetle yazılır: Binance sembolleri borsanın fiyat adımıyla (NEAR 4.637, BTC 81,823.45), forex 5 haneyle (JPY çiftleri 3), endeks ve vadeli 2 haneyle; izleme listesi, alt fiyat şeridi, araç çubuğu ve Pano da aynı haneyi kullanır. Grafiğini henüz açmadığın bir Binance sembolünün hanesi canlı fiyatlarından okunur (XAGUSDT 57.30). Yukarı-aşağı sürüklemek dikey ölçeği değiştirir. Sembol değiştirince ölçek yeniden otomatiğe döner." },
           { t: "Bilgi satırı", d: "Sol üstte tek satır: sembol · periyot · kaynak, sonra imlecin üzerindeki barın **A**çılış, **Y**üksek, **D**üşük ve **K**apanış değerleri ile barın değişimi. İmleç grafikte değilse en son barı gösterir. Altında ChartGo'da **ICT** satırı, sonra göstergelerin satırları durur." },
           { ui: "05:40", t: "Bar sayacı", d: "Fiyat ekseninde, son fiyat etiketinin hemen altında; açık barın kapanmasına kalan süre." },
-          { ui: "svg:gear", t: "Grafik ayarları", d: "Fiyat ekseniyle zaman ekseninin birleştiği sağ alt köşedeki dişli, TradingView'deki gibi. **Izgara çizgileri** ve **En yüksek ve en düşük fiyat** (ekranda görünen aralığın en yükseği ve en düşüğü ilgili barın üstüne ve altına yazılır) başlangıçta kapalı, **Bar kapanış sayacı** açıktır; seçim hatırlanır." },
+          { ui: "svg:gear", t: "Grafik ayarları", d: "Fiyat ekseniyle zaman ekseninin birleştiği sağ alt köşedeki dişli, TradingView'deki gibi. **Izgara çizgileri** ve **En yüksek ve en düşük fiyat** (ekranda görünen aralığın en yükseği ve en düşüğü ilgili barın üstüne ve altına yazılır) başlangıçta kapalı, **Bar kapanış sayacı** açıktır; seçim hatırlanır. **Mum renkleri**: yükselen ve düşen mumun rengi, **Temanın renkleri** ile geri döner. **Görünüm**: tema ve saat dilimi; hesap menüsündeki tema düğmesiyle ve alt çubuktaki saat dilimiyle aynı ayardır." },
           { t: "Durum çubuğu", d: "Grafiğin altında tarih aralıkları, imlecin üzerindeki barın tarihi ve hacmi, bu semboldeki çizim sayısı, saat ve ölçek." },
           { ui: "Çizimleri temizle", t: "Hepsini silmek", d: "Bu sembolün **bütün periyotlardaki** çizimlerini onay aldıktan sonra siler. Tek bir **⌘Z** hepsini geri getirir." },
         ],
@@ -230,7 +230,7 @@ export const SECTIONS = [
     blocks: [
       {
         items: [
-          { t: "Killzone", d: "Kurumsal işlemlerin yoğunlaştığı seans pencereleri (New York saatiyle, TradingView'deki TFO killzone göstergesinin saatleri): **Asya** 20:00–00:00, **Londra** 02:00–05:00, **NY AM** 09:30–11:00, **NY öğle** 12:00–13:00, **NY PM** 13:30–16:00. Grafikte kutu olarak çizilir; günlükteki **Seans** etiketi de bunlardır." },
+          { t: "Killzone", d: "Kurumsal işlemlerin yoğunlaştığı seans pencereleri (New York saatiyle): **Asya** 20:00–00:00, **Londra** 02:00–05:00, **NY AM** 09:30–11:00, **NY öğle** 12:00–13:00, **NY PM** 13:30–16:00. Grafikte kutu olarak çizilir; günlükteki **Seans** etiketi de bunlardır." },
           { t: "FVG (adil değer boşluğu)", d: "Üç mumluk bir dizide birinci mumun fitiliyle üçüncü mumun fitili arasında kalan, fiyatın hızla geçip boş bıraktığı alan. Fiyat çoğu zaman bu boşluğa geri döner. **FVG** aracıyla kutula; fiyat sonradan içine girerse etiket **FVG · dolu** olur ve kutu o mumda biter." },
           { t: "Order block (OB)", d: "Güçlü bir hareketten önceki son karşı yönlü mum. Fiyat geri geldiğinde tepki beklenen bölge. **Order block** aracı; dolunca **OB · dolu** olur." },
           { t: "Breaker block", d: "Kırılıp görevi tersine dönmüş order block: eski destek dirence, eski direnç desteğe dönüşür. **Breaker block** aracı kesik kenarla çizer." },
@@ -251,7 +251,7 @@ export const SECTIONS = [
   {
     id: "seviyeler",
     title: "Anahtar seviyeler ve seans tablosu",
-    lead: "Her periyotta grafiğin üstünde duran iki gösterge: günün, haftanın, ayın açılışı ile önceki dönemin yükseği, düşüğü ve ortası (TradingView'deki SpacemanBTC Key Levels gibi), sağ üstte de killzone'ların ve gün/hafta/ayın istatistik tablosu (TFO KZP tablosu gibi). İkisi de başlangıçta açıktır ve **⌥H** ile öteki göstergelerle birlikte gizlenir.",
+    lead: "Her periyotta grafiğin üstünde duran iki gösterge: günün, haftanın, ayın açılışı ile önceki dönemin yükseği, düşüğü ve ortası, sağ üstte de killzone'ların ve gün/hafta/ayın istatistik tablosu. İkisi de başlangıçta açıktır ve **⌥H** ile öteki göstergelerle birlikte gizlenir.",
     blocks: [
       { h: "Çizgiler" },
       {
@@ -262,13 +262,13 @@ export const SECTIONS = [
           { ui: "Quarterly Open", t: "Çeyrek ve yıl açılışı", d: "Çeyrek açılışı başlangıçta açık, yıl açılışı kapalıdır." },
         ],
       },
-      { p: "Renk döneme göredir, TradingView'deki SpacemanBTC Key Levels gibi: **gün** açık mavi, **hafta** sarı (beyaz grafikte okunabilsin diye biraz koyu), **ay** yeşil, **çeyrek** kırmızı, **yıl** gri. Aynı fiyata düşen seviyeler tek çizgi ve “Monthly Open / Quarterly Open” gibi tek etiketle yazılır. Birbirine çok yakın etiketler üst üste binmesin diye aralanır; tablonun arkasında kalacak bir etiket tablonun soluna geçer. Haftalık grafikte günlük çizgiler çizilmez." },
+      { p: "Renk döneme göredir: **gün** açık mavi, **hafta** sarı (beyaz grafikte okunabilsin diye biraz koyu), **ay** yeşil, **çeyrek** kırmızı, **yıl** gri. Aynı fiyata düşen seviyeler tek çizgi ve “Monthly Open / Quarterly Open” gibi tek etiketle yazılır. Birbirine çok yakın etiketler üst üste binmesin diye aralanır; tablonun arkasında kalacak bir etiket tablonun soluna geçer. Haftalık grafikte günlük çizgiler çizilmez." },
       { h: "Gün ne zaman başlar?" },
       { p: "Kriptoda gün **00:00 UTC**'de başlar; bu Binance'in günlük mumudur. Forex, altın (XAUUSD dahil), vadeli ve endekslerde gün **New York 17:00**'de başlar; bu da aracı kurumların ve TradingView'deki OANDA grafiğinin günlük mumudur. Cuma 17:00 ile Pazar 17:00 arası hiçbir güne sayılmaz: Pazartesinin açılışı Pazar akşamının ilk fiyatıdır. Piyasa kapalıyken, tıpkı TradingView'deki gibi Cuma hâlâ “bugün”dür. Forex, metal ve enerjide grafiğin günlük ve haftalık mumları da bu güne göre kurulur: PDH/PDL önceki günlük mumun tepesine ve dibine tam oturur." },
       { h: "Seans tablosu" },
       {
         items: [
-          { ui: "LNDN", t: "Satırlar", d: "TradingView'deki TFO tablosunun adları ve renkleriyle: killzone'lar **ASIA** (Asya), **LNDN** (Londra), **NYAM**, **NYPM** (**NYL**, NY öğle, ayarlardan açılır; seans satırını kapatmak grafikteki kutusunu da kaldırır) ve **PD**, **PW**, **PM**: gün (mavi), hafta (turkuaz), ay (kırmızı). Süren seansın adının yanında yanıp sönen bir nokta durur." },
+          { ui: "LNDN", t: "Satırlar", d: "Killzone'lar **ASIA** (Asya), **LNDN** (Londra), **NYAM**, **NYPM** (**NYL**, NY öğle, ayarlardan açılır; seans satırını kapatmak grafikteki kutusunu da kaldırır) ve **PD**, **PW**, **PM**: gün (mavi), hafta (turkuaz), ay (kırmızı). Süren seansın adının yanında yanıp sönen bir nokta durur." },
           { ui: "Range", t: "Range (aralık)", d: "Killzone satırlarında son seansın yükseği ile düşüğü arasındaki fark. PD, PW ve PM satırlarında bugünün, bu haftanın, bu ayın şu ana kadarki aralığı." },
           { ui: "High", t: "High ve Low", d: "Son 20 örnekte o seviyenin sonradan alınma oranı. Killzone satırında: seans bittikten sonra, aynı seans bir sonraki sefer başlamadan yükseğinin (düşüğünün) aşılma sıklığı. PD satırında: bir günün önceki günün yükseğini (PDH) ya da düşüğünü (PDL) aşma sıklığı; PW ve PM hafta ve ay için aynısıdır." },
           { ui: "75%", t: "Renkli hücre", d: "Bu sefer de oldu: son seansın yükseği ya da düşüğü alındı, bugün PDH ya da PDL aşıldı, ya da aralık ortalamayı geçti. Bir hücrenin üzerine gelince örnek sayısı, ortalama ve medyan aralık ve seviyenin fiyatı yazar." },
@@ -483,7 +483,7 @@ export const SECTIONS = [
   {
     id: "pano",
     title: "Pano",
-    lead: "Grafiği açmadan önce bakılanlar tek sayfada. Her kartın sağ üstündeki bağlantı, kartın konusunun asıl yerine götürür. Altı noktalı bir değerin üzerine gelince nasıl hesaplandığı yazar.",
+    lead: "Grafiği açmadan önce bakılanlar tek sayfada. Her kartın sağ üstündeki bağlantı, kartın konusunun asıl yerine götürür. Altı noktalı bir değerin üzerine gelince nasıl hesaplandığı yazar. Sayfa bu cihazda en son gördüğün rakamlarla hemen açılır ve yenileri gelince yerinde güncellenir; çıkış yapınca bu kopya silinir.",
     blocks: [
       {
         items: [
@@ -491,7 +491,7 @@ export const SECTIONS = [
           { t: "Demo hesap", d: "Bakiye, equity, açık ve toplam kâr/zarar, açık pozisyonlar. Sembole tıklamak grafiği açar." },
           { t: "Prop hesabı", d: "Bakiye, bugünkü kâr/zarar ve günlük ile toplam zarar limitine kalan tutar. Prop hesabı tanımlı değilse üst çubuktaki **Prop** düğmesinden girilir." },
           { t: "İzleme listesi", d: "Listedeki ilk on sembolün canlı fiyatı ve günlük değişimi." },
-          { t: "Son alarmlar", d: "Kurulu alarm sayısı ve son tetiklenen beş alarm." },
+          { t: "Son çalan alarmlar", d: "Son çalan beş alarm; üstte kaç alarmın kurulu olduğu." },
           { t: "Son haberler", d: "Kaynaklarından gelen son başlıklar; **Tüm haberler →** Haberler sayfasını açar." },
         ],
       },
@@ -672,7 +672,7 @@ export const SECTIONS = [
       { h: "Geri sayım" },
       {
         items: [
-          { ui: "● USD CPI 2s 14dk", t: "Sıradaki haber", d: "Gri nokta: yaklaşan önemli haber yok. Kırmızı nokta: sıradaki kırmızı haber; turuncu nokta: turuncu haber (yalnız **kırmızı + turuncu** seçiliyse). Aynı dakikadaki birden çok haber tek satırda **+2** gibi sayılır." },
+          { ui: "● USD CPI 2sa 14dk", t: "Sıradaki haber", d: "Gri nokta: yaklaşan önemli haber yok. Kırmızı nokta: sıradaki kırmızı haber; turuncu nokta: turuncu haber (yalnız **kırmızı + turuncu** seçiliyse). Aynı dakikadaki birden çok haber tek satırda **+2** gibi sayılır." },
           { ui: "sarı", t: "Uyarı süresi", d: "Haberden **Uyarı** ayarı kadar önce hap sarıya döner; sayfada bir bildirim ve ses, **Telefona** açıksa Telegram'a ya da bildirim açtığın cihazlara bir mesaj gelir." },
           { ui: "⛔ −0:42", t: "Yasak penceresi", d: "Haberden önceki ve sonraki birkaç dakika (varsayılan ±2 dk). Hap kırmızı yanıp söner; önce habere, yayımlandıktan sonra pencerenin bitişine kalan süreyi sayar. Bu sürede yeni işlem açma." },
         ],
@@ -809,6 +809,7 @@ export const SECTIONS = [
         keys: [
           { k: "?", d: "Kılavuzu aç" },
           { k: "W", d: "İzleme listesini aç / kapat" },
+          { k: "A–Z 0–9", d: "Sembol ara: başka bir kısayolu olmayan harf ya da rakam aramayı o harfle açar (sembol adına tıklamak da açar)" },
           { k: "Esc", d: "Aracı bırak, menüyü ya da paneli kapat, geri oynatmadan çık" },
           { k: "T", d: "Trend çizgisi" },
           { k: "H", d: "Yatay çizgi" },

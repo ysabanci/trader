@@ -15,7 +15,7 @@ try {
 
   await js(`document.querySelector('.tab[data-group="home"]').click()`); await sleep(2500);
   const cards = await js(`[...document.querySelectorAll('#home-root .home-card h3')].map((h) => h.textContent)`);
-  check("T2 Pano 6 kart", (await view()) === "view-home" && cards.join("|") === "Sıradaki haber|Demo hesap|Prop hesabı|İzleme listesi|Son alarmlar|Son haberler", `${await view()} ${cards.join("|")}`);
+  check("T2 Pano 6 kart", (await view()) === "view-home" && cards.join("|") === "Sıradaki haber|Demo hesap|Prop hesabı|İzleme listesi|Son çalan alarmlar|Son haberler", `${await view()} ${cards.join("|")}`);
   const top = await js(`(() => { const r = document.getElementById('home-root'); const first = r.firstElementChild;
     return { chart: !!first?.classList.contains('bc-card'), wide: first ? Math.round(first.getBoundingClientRect().width) : 0, all: Math.round(r.getBoundingClientRect().width),
       ctas: [...r.querySelectorAll('.home-cta')].map((b) => b.textContent) }; })()`);

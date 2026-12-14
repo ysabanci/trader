@@ -54,8 +54,8 @@ check("pencere yokken hiç block olmaz", mode(0.5) === "next" || mode(0.5) === "
 check("uyarı kapalıyken soon olmaz", mode(-5) === "next", mode(-5));
 
 check("süre biçimi: dakika:saniye", clock(42000) === "0:42" && clock(605000) === "10:05", clock(42000));
-check("süre biçimi: saat", countdown(2 * 3600e3 + 14 * 60e3) === "2s 14dk", countdown(2 * 3600e3 + 14 * 60e3));
-check("süre biçimi: gün", countdown(26 * 3600e3) === "1g 2s", countdown(26 * 3600e3));
+check("süre biçimi: saat", countdown(2 * 3600e3 + 14 * 60e3) === "2sa 14dk", countdown(2 * 3600e3 + 14 * 60e3));
+check("süre biçimi: gün", countdown(26 * 3600e3) === "1g 2sa", countdown(26 * 3600e3));
 
 if (failed) {
   console.log(`${failed} kontrol başarısız`);

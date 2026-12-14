@@ -3,7 +3,7 @@
 // room to its floors, the watchlist, the last alerts and the latest news.
 // Each card leads to where the thing lives.
 
-import { $, el, api, guard, onLive, quotes, money, ticker, ago, extLink, NUM_LOCALE, markChange } from "./core.js";
+import { $, el, api, guard, onLive, quotes, money, ticker, ago, extLink, NUM_LOCALE, markChange, whoAmI } from "./core.js";
 import { nextReleases } from "./calendar.js";
 import { rows, account, equityDays, latestAccount } from "./bookmath.js";
 import { balanceChart } from "./bookcharts.js";
@@ -37,7 +37,10 @@ export const loadHome = guard(async () => {
     onLive("alert", () => { if (!$("#view-home").hidden) loadHome(); });
     onLive("resync", () => { if (!$("#view-home").hidden) loadHome(); });
   }
-  const [watch, demo, prop, alerts, news, trades, settings] = await Promise.all([
+  // The questions go at once, as they always did: the chart opening behind
+  // Pano asks the same ones and shares their answers only while they are
+  // on their way.
+  const fresh = Promise.all([
     api("/api/watchlist").catch(() => []),
     api("/api/demo").catch(() => null),
     api("/api/prop/account").catch(() => null),
@@ -46,17 +49,18 @@ export const loadHome = guard(async () => {
     api("/api/journal").catch(() => []),
     api("/api/book/settings").catch(() => null),
   ]);
-  state.watch = (watch?.items || watch || []).map((w) => w.symbol || w).filter(Boolean);
-  root.replaceChildren(
-    balanceCard(trades, settings, demo?.account?.start),
-    card("Sıradaki haber", "Takvim", () => $("#cal-pill")?.click(), releasesBody()),
-    card("Demo hesap", "Grafiğe git", () => state.go("chart"), demoBody(demo)),
-    card("Prop hesabı", "Ayrıntı", () => $("#guard-pill")?.click(), propBody(prop)),
-    card("İzleme listesi", "Grafik", () => state.go("chart"), el("div", { id: "home-watch" })),
-    card("Son alarmlar", "Alarmlar", () => { state.go("chart"); setTimeout(() => $("#btn-alerts")?.click(), 50); }, alertsBody(alerts)),
-    card("Son haberler", "Tüm haberler", () => state.go("news"), newsBody(news)),
-  );
-  paintWatch();
+  // Meanwhile the last figures this account saw on this device: a phone
+  // stood on the skeleton for one to three seconds while the seven answers
+  // came.
+  const key = await cacheKey();
+  if (key && root.querySelector(":scope > .skel")) {
+    const kept = readCache(key);
+    if (kept) paint(root, kept);
+  }
+  const [watch, demo, prop, alerts, news, trades, settings] = await fresh;
+  const data = { watch, demo, prop, alerts, news, trades, settings };
+  paint(root, data);
+  if (key) writeCache(key, data);
   // The countdown moves on its own; nothing else on the page needs a timer.
   clearInterval(state.timer);
   state.timer = setInterval(() => {
@@ -64,6 +68,42 @@ export const loadHome = guard(async () => {
     $("#home-releases")?.replaceWith(releasesBody());
   }, 1000);
 });
+
+function paint(root, { watch, demo, prop, alerts, news, trades, settings }) {
+  state.watch = (watch?.items || watch || []).map((w) => w.symbol || w).filter(Boolean);
+  root.replaceChildren(
+    balanceCard(trades, settings, demo?.account?.start),
+    card("Sıradaki haber", "Takvim", () => $("#cal-pill")?.click(), releasesBody()),
+    card("Demo hesap", "Grafiğe git", () => state.go("chart"), demoBody(demo)),
+    card("Prop hesabı", "Ayrıntı", () => $("#guard-pill")?.click(), propBody(prop)),
+    card("İzleme listesi", "Grafik", () => state.go("chart"), el("div", { id: "home-watch" })),
+    card("Son çalan alarmlar", "Alarmlar", () => { state.go("chart"); setTimeout(() => $("#btn-alerts")?.click(), 50); }, alertsBody(alerts)),
+    card("Son haberler", "Tüm haberler", () => state.go("news"), newsBody(news)),
+  );
+  paintWatch();
+}
+
+// The kept figures are this account's alone: another sign-in on the same
+// browser must never open on them, so the key carries the account and a
+// sign-out clears every one (account.js).
+const HOME_CACHE = "home.cache:";
+const CACHE_DAYS = 7;
+
+async function cacheKey() {
+  const me = await whoAmI().catch(() => null);
+  return me?.email ? HOME_CACHE + me.email : null;
+}
+
+function readCache(key) {
+  try {
+    const kept = JSON.parse(localStorage.getItem(key) || "null");
+    return kept && Date.now() - kept.at < CACHE_DAYS * 86400e3 ? kept.data : null;
+  } catch { return null; }
+}
+
+function writeCache(key, data) {
+  try { localStorage.setItem(key, JSON.stringify({ at: Date.now(), data })); } catch { /* full: the page still works */ }
+}
 
 // balanceCard is the Journal's balance chart over every journal trade (the
 // backtest book left out), as İstatistik draws it with no account picked.
