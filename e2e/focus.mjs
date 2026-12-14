@@ -17,7 +17,7 @@ const top = await box(".topbar");
 const tabs = await b.js(`[...document.querySelectorAll('.topbar .tab')].map((t) => Math.round(t.getBoundingClientRect().height))`);
 const acc = await box("#account-btn");
 check("F1 üst çubuk tek satır, sağ uç taşmıyor", top.h === 44 && Math.max(...tabs) <= 40 && acc.x + acc.w <= 926, JSON.stringify({ top, tabs, acc }));
-check("F2 seans tablosu küçük boyutta", await b.js(`getComputedStyle(document.querySelector('.kl-table')).fontSize === '10px'`));
+check("F2 seans tablosu en küçük okunur boyutta (11 px)", await b.js(`getComputedStyle(document.querySelector('.kl-table')).fontSize === '11px'`));
 const tbar = await box(".chart-toolbar");
 const reach = await b.js(`['#btn-focus', '#btn-journal', '#btn-screenshot', '#btn-replay', '#btn-alerts'].map((s) => { const r = document.querySelector(s).getBoundingClientRect(); return [s, Math.round(r.right)]; })`);
 check("F2b dar pencerede araç çubuğunun her düğmesi görünür (odak dahil)", reach.every(([, r]) => r <= tbar.x + tbar.w) && (await b.js(`document.querySelector('.chart-toolbar').scrollWidth <= document.querySelector('.chart-toolbar').clientWidth`)), JSON.stringify({ tbar, reach }));
@@ -58,6 +58,40 @@ const gap = await C(`return C.freshView().right;`);
 check("F11 » boşluğu normal sağ boşluğa indirir ve gizlenir", Math.abs(pos - gap) < 1 && gap >= 20 && !(await box("#btn-realtime")).shown, `pos ${pos} gap ${gap}`);
 await C(`S.chart.timeScale().scrollToPosition(8, false); return 1;`); await sleep(300);
 check("F12 küçük sağ boşlukta » görünmez", !(await box("#btn-realtime")).shown);
+
+// Readability floor (style.css --fs-11): nothing read is under 11px. Glyphs
+// (▾ ✕ ● and a ticker's letter) may be.
+const SMALL = `(() => { const bad = new Set(); const glyph = /^[\\s▾▸▴▿✕×●○◆★☆↵↑↓←→·…–—+\\-]*$/u;
+  for (const e of document.querySelectorAll('body *')) {
+    if (e.closest('.tk-badge, script, style')) continue;
+    const own = [...e.childNodes].filter((n) => n.nodeType === 3).map((n) => n.textContent).join('').trim();
+    if (!own || glyph.test(own) || !e.getClientRects().length) continue;
+    const cs = getComputedStyle(e); const fs = parseFloat(cs.fontSize);
+    if (cs.visibility === 'hidden' || fs === 0) continue;
+    if (fs < 11) bad.add((e.className?.baseVal ?? e.className) + ' "' + own.slice(0, 16) + '" ' + fs);
+  } return [...bad].slice(0, 10); })()`;
+const small = {};
+for (const view of ["chart", "book", "home", "news"]) {
+  await b.js(`document.querySelector('.tab[data-view="${view}"]').click()`); await sleep(1500);
+  const found = await b.js(SMALL);
+  if (found.length) small[view] = found;
+}
+check("F13 Grafik, Journal, Pano ve Haberler'de 11 px altı yazı yok", !Object.keys(small).length, JSON.stringify(small));
+
+// Secondary text keeps 4.5:1 (WCAG AA) on every ground in every theme; the
+// mixed theme's chrome has its own tokens.
+const contrast = await b.js(`(() => { const lum = (h) => { const c = [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16) / 255).map((v) => v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4); return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2]; };
+  const ratio = (a, b) => { const [x, y] = [lum(a), lum(b)].sort((p, q) => q - p); return (x + 0.05) / (y + 0.05); };
+  const root = document.documentElement, was = root.getAttribute('data-theme'), out = [];
+  for (const [theme, sel] of [['dark', 'html'], ['light', 'html'], ['mixed', 'html'], ['mixed', '.topbar']]) {
+    root.setAttribute('data-theme', theme);
+    const cs = getComputedStyle(document.querySelector(sel)), v = (k) => cs.getPropertyValue(k).trim();
+    // The chrome's ground is its own surface; --bg there is the page's.
+    for (const ground of sel === 'html' ? ['--bg', '--surface-1', '--surface-2'] : ['--surface-1', '--surface-2']) out.push([theme + ' ' + sel + ' ' + ground, +ratio(v('--text-muted'), v(ground)).toFixed(2)]);
+  }
+  if (was === null) root.removeAttribute('data-theme'); else root.setAttribute('data-theme', was);
+  return out; })()`);
+check("F14 ikincil metin her temada her zeminde ≥ 4.5:1", contrast.every(([, r]) => r >= 4.5), JSON.stringify(contrast.filter(([, r]) => r < 4.5)));
 
 print(b.issues);
 b.close();
