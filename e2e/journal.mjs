@@ -99,7 +99,7 @@ try {
   // Statistics for the filtered account.
   await js(`document.querySelector('.bk-tab[data-page="stats"]').click()`); await sleep(500);
   const stats = await js(`[...document.querySelectorAll('.bk-kv')].map((k) => k.textContent)`);
-  check("B9 istatistik: 1 işlem, win rate 100%, bakiye", stats.some((s) => /Toplam işlem1$/.test(s)) && stats.some((s) => /Win rate \(BE hariç\)100(\.0)?%/.test(s)) && stats.some((s) => /Güncel bakiye10,009\.40/.test(s)), stats.slice(0, 4).join(" | "));
+  check("B9 istatistik: 1 işlem, win rate 100%, bakiye", stats.some((s) => /R'li işlem1$/.test(s)) && stats.some((s) => /Win rate \(BE hariç\)100(\.0)?%/.test(s)) && stats.some((s) => /Güncel bakiye10,009\.40/.test(s)), stats.slice(0, 4).join(" | "));
   const cuts = await js(`[...document.querySelectorAll('.bk-card h3')].map((h) => h.textContent)`);
   check("B10 kırılımlar", ["Seans bazında", "Parite bazında", "Setup bazında", "Gün bazında", "Yön bazında"].every((h) => cuts.includes(h)), cuts.join(","));
   await shot("book_stats");
@@ -114,6 +114,26 @@ try {
   check("B12 bakiye yeni başlangıçtan", bal === "Güncel bakiye25,009.40 $", bal);
   const head = await js(`({ kpis: [...document.querySelectorAll('#bk-stats-kpis .bk-kpi > span')].map((x) => x.textContent), fold: !!document.getElementById('bk-fold-stats'), open: document.getElementById('bk-fold-stats')?.open })`);
   check("B12b İstatistik 5 sayıyla açılır, ayrıntılar katlı", head.kpis.join("|") === "Net K/Z|Win rate|Profit factor|Beklenti|Maks. DD" && head.fold && head.open === false, JSON.stringify(head));
+
+  // A trade closed without a stop has a K/Z but no R: the R cards say how
+  // many they leave out, and it is not counted open (ux-rapor 1.1).
+  const noStop = (await api("/api/journal", { method: "POST", body: JSON.stringify({ symbol: "EURUSD", side: "long", account: "Challenge Faz 1",
+    entryTime: "2026-10-15T09:00:00Z", entryPrice: 1.1, exitTime: "2026-10-15T10:00:00Z", exitPrice: 1.101, outcome: "manual", pnl: 100 }) })).body;
+  // The page rereads the journal each time it is opened.
+  await js(`document.querySelector('.tab[data-view="home"]').click()`); await sleep(500);
+  await js(`document.querySelector('.tab[data-view="book"]').click()`); await sleep(1500);
+  await js(`document.querySelector('.bk-tab[data-page="stats"]').click()`); await sleep(500);
+  const kpiText = () => js(`Object.fromEntries([...document.querySelectorAll('#bk-stats-kpis .bk-kpi')].map((k) => [k.querySelector('span').textContent, k.querySelector('small')?.textContent || '']))`);
+  const sub = await kpiText();
+  check("B12c stop'suz işlem R'siz sayılır: R'li 1 / 2", /1 R'siz$/.test(sub["Win rate"]) && sub["Profit factor"] === "R'li 1 / 2 işlem", JSON.stringify(sub));
+  // Every account at once: their balances do not add up, so the return
+  // and the drawdown ask for one.
+  await setFilter(""); await sleep(400);
+  const all = await kpiText();
+  const acct = await js(`[...document.querySelectorAll('.bk-card h3')].find((h) => h.textContent === 'Hesap durumu')?.parentElement.textContent || ''`);
+  check("B12d Tüm hesaplar: getiri ve DD hesap seç der", all["Net K/Z"] === "getiri: hesap seç" && all["Maks. DD"] === "hesap seç" && /hesap seç/.test(acct), JSON.stringify({ all, acct: acct.slice(0, 80) }));
+  await setFilter("Challenge Faz 1");
+  if (noStop?.id) await api(`/api/journal/${noStop.id}`, { method: "DELETE" });
 
   // Settings save themselves: a chip added and removed, a cost added.
   await js(`document.querySelector('.bk-tab[data-page="settings"]').click()`); await sleep(500);

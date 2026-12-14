@@ -2248,7 +2248,9 @@ td { font-family: var(--mono); font-variant-numeric: tabular-nums; }
 .bk-kpi > b.pos { color: var(--up); }
 .bk-kpi > b.neg { color: var(--down); }
 .bk-kpi > b.warn { color: var(--warn); }
-.bk-kpi > small { font-size: var(--fs-11); color: var(--text-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* The line under a figure wraps rather than cuts: its end ("· 21 R'siz") is
+   what a cut would hide. */
+.bk-kpi > small { font-size: var(--fs-11); color: var(--text-muted); overflow-wrap: anywhere; }
 
 .cal, .dj { display: flex; flex-direction: column; gap: var(--space-4); flex: 1; min-height: 0; }
 .cal-head, .dj-head { display: flex; align-items: center; gap: var(--space-3); flex: none; }
