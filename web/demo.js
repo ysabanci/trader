@@ -789,6 +789,7 @@ function bindPointer() {
     stage().style.cursor = "ns-resize";
     window.addEventListener("pointermove", move, true);
     window.addEventListener("pointerup", up, true);
+    window.addEventListener("pointercancel", cancel, true);
   }, true);
   grid.addEventListener("pointermove", (ev) => {
     if (!state.on || state.drag || ev.buttons) return;
@@ -824,9 +825,24 @@ function move(ev) {
   state.ctx.redraw();
 }
 
-const up = guard(async (ev) => {
+function unlisten() {
   window.removeEventListener("pointermove", move, true);
   window.removeEventListener("pointerup", up, true);
+  window.removeEventListener("pointercancel", cancel, true);
+}
+
+// cancel: the system took the finger (iOS's own gestures do). The line goes
+// back where it was; without this the drag stayed armed, and the next
+// press's release anywhere sent the stop to wherever the finger last was.
+function cancel() {
+  unlisten();
+  state.drag = null;
+  state.ctx.stage().style.cursor = "";
+  state.ctx.redraw();
+}
+
+const up = guard(async (ev) => {
+  unlisten();
   const d = state.drag;
   state.ctx.stage().style.cursor = "";
   ev.preventDefault();
