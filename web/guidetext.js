@@ -653,7 +653,7 @@ export const SECTIONS = [
     blocks: [
       {
         items: [
-          { t: "Kaynaklar", d: "Kaynaklar dört grupta: **Birincil kaynak** (kurumların kendi duyuruları), **Piyasa masası**, **Ajans** ve **Kripto**. Kutularla kaynak seçersin; grup başlığındaki **tümünü seç / tümünü kaldır** o grubun hepsini birden değiştirir. Yandaki sayı kaynaktaki haber sayısıdır." },
+          { t: "Kaynaklar", d: "Kaynaklar dört grupta: **Birincil kaynak** (kurumların kendi duyuruları), **Piyasa masası**, **Ajans** ve **Kripto**. Kutularla kaynak seçersin; grup başlığındaki **tümünü seç / tümünü kaldır** o grubun hepsini birden değiştirir. Yandaki sayı kaynaktaki haber sayısıdır. Sayı artmıyorsa sebebi yazar: **kapalı** (kaynaktan yeni başlık çekilmiyor) ya da **⚠ erişim yok** (kaynak otomatik okuyuculara izin vermiyor; 6 saatte bir yeniden denenir)." },
           { ui: "↻", t: "Yenile", d: "Kaynakları hemen yeniden tarar." },
           { ui: "Başlıkta ara…", t: "Arama", d: "Başlıklarda arar." },
           { ui: "☐", t: "Yalnız favoriler", d: "Yalnız yıldızladığın haberleri gösterir." },
@@ -664,7 +664,7 @@ export const SECTIONS = [
           { ui: "☆", t: "Favori", d: "Haberi favorilere ekler ya da çıkarır." },
         ],
       },
-      { p: "Sayfa açıkken yeni haberler gelince liste kendiliğinden yenilenir." },
+      { p: "Liste önce en yeni 100 başlıkla gelir, sonuna kaydırdıkça 100'er 100'er devam eder; sayının yanındaki **+** daha eskisi olduğunu söyler. Yüklenirken satırların yerinde gri çubuklar ve sayının yerinde **yükleniyor…** durur. Sayfa açıkken yeni haberler gelince liste kendiliğinden yenilenir; kaydırıp açtığın başlıklar (500'e kadar) yerinde kalır." },
     ],
   },
 

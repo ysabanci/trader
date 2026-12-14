@@ -318,6 +318,16 @@ var onceMigrations = []struct {
 			`DROP INDEX IF EXISTS drawings_symbol`,
 		},
 	},
+	{
+		// A page of headlines asks for some feeds' newest rows. With only
+		// (feed, url) to go by, SQLite read every row those feeds held and
+		// sorted them all before the LIMIT, so a page cost as much as the
+		// feeds' whole 60 days. By feed and time it reads about a sixth.
+		name: "news-feed-published-index",
+		stmts: []string{
+			`CREATE INDEX IF NOT EXISTS news_feed_published ON news (feed, published DESC)`,
+		},
+	},
 }
 
 // runOnce applies each one-off migration not yet recorded, together with its

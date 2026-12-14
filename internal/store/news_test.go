@@ -2,6 +2,7 @@ package store
 
 import (
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 )
@@ -247,5 +248,48 @@ func TestUpgradeFilesOldHeadlinesByAddressAndKeepsEveryonesStars(t *testing.T) {
 	}
 	if got := titles(t, st, NewsQuery{Owner: ali, OnlyFavorites: true}); len(got) != 1 || got[0] != "a-eski" {
 		t.Fatalf("ali eski favorisini görmeli: %v", got)
+	}
+}
+
+// A list is read in pages, each continuing after the last headline of the one
+// before. Headlines published in the same millisecond straddle a page's end
+// more often than one would think (a feed stamps a batch with one time), and
+// none of them may be skipped or shown twice.
+func TestPagesContinueInsideARunPublishedTogether(t *testing.T) {
+	st := isoStore(t)
+	follow(t, st, ali, "A", feedA)
+	base := time.Date(2026, 12, 1, 9, 0, 0, 0, time.UTC)
+	var batch []NewsItem
+	for i := 0; i < 7; i++ {
+		it := headline(string(rune('a'+i)), feedA, "h"+string(rune('a'+i)))
+		it.Published = base // all at once
+		batch = append(batch, it)
+	}
+	older := headline("z", feedA, "older")
+	older.Published = base.Add(-time.Minute)
+	batch = append(batch, older)
+	if _, err := st.PutNews(batch); err != nil {
+		t.Fatal(err)
+	}
+
+	var seen []string
+	q := NewsQuery{Owner: ali, Limit: 3}
+	for page := 0; page < 5; page++ {
+		items, err := st.News(q)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(items) == 0 {
+			break
+		}
+		for _, it := range items {
+			seen = append(seen, it.Title)
+		}
+		last := items[len(items)-1]
+		q.Before, q.BeforeID = last.Published, last.ID
+	}
+	want := "hg hf he hd hc hb ha older"
+	if got := strings.Join(seen, " "); got != want {
+		t.Fatalf("sayfalar:\n got %s\nwant %s", got, want)
 	}
 }

@@ -386,7 +386,14 @@ function tierHeaderRow(label, inTier) {
 // Declared, not assigned to a const: loadNewsSources above refers to it, and a
 // function declaration is hoisted so the order of the two cannot matter.
 function sourceRow(s) {
-  return el("label", { class: "source-row" }, [
+  // A count that stopped growing says why: the feed was switched off, or it
+  // turns automated readers away and is left alone for a while.
+  const state = s.enabled === false
+    ? el("span", { class: "src-state", text: "kapalı", title: "Bu kaynak kapalı: yeni başlık çekilmiyor. Eldeki başlıklar 60 gün durur." })
+    : s.refused
+      ? el("span", { class: "src-state warn", text: "⚠ erişim yok", title: "Kaynak otomatik okuyuculara izin vermiyor (401/403). 6 saatte bir yeniden deneniyor." })
+      : null;
+  return el("label", { class: "source-row" + (s.enabled === false ? " off" : "") }, [
       el("input", {
         type: "checkbox",
         checked: selected(s) ? "checked" : null,
@@ -403,7 +410,7 @@ function sourceRow(s) {
         },
       }),
       el("span", { class: "nm", text: s.name, title: s.url }),
-      el("span", { class: "cat", text: s.category }),
+      state ?? el("span", { class: "cat", text: s.category }),
       el("span", { class: "ct", text: String(s.count) }),
     ]);
 }
@@ -483,20 +490,73 @@ function trendChip(t) {
   return chip;
 }
 
+// The list comes a page at a time, the next when its end scrolls into view.
+// A refresh of the same filter (a new batch arriving) asks for as many as are
+// shown, up to NEWS_KEEP, so the list does not shrink under the reader.
+const NEWS_PAGE = 100, NEWS_KEEP = 500;
+const newsList = { gen: 0, key: "", shown: 0, more: null };
+
 async function loadNewsList(sources) {
-  const host = $("#news-list");
+  const host = $("#news-list"), count = $("#news-count");
+  const gen = ++newsList.gen;
+  newsList.more?.disconnect();
   if (!sources.length) {
-    $("#news-count").textContent = "0 başlık";
+    newsList.key = "";
+    count.textContent = "0 başlık";
     host.replaceChildren(el("p", { class: "empty", text: "Seçili kaynak yok." }));
     return;
   }
-  const items = await api(`/api/news?${newsQuery(sources.map((s) => s.name), 500)}`);
-  $("#news-count").textContent = `${items.length} başlık`;
+  const names = sources.map((s) => s.name);
+  const key = newsQuery(names, 0).toString();
+  const size = key === newsList.key ? Math.min(NEWS_KEEP, Math.max(NEWS_PAGE, newsList.shown)) : NEWS_PAGE;
+  // Until the first page is in, the page says it is loading: an empty list
+  // under the pinned strip read as "there are only six headlines".
+  count.textContent = "yükleniyor…";
+  if (!host.querySelector(".news-item")) host.replaceChildren(...Array.from({ length: 6 }, () => el("div", { class: "news-skel" })));
+  host.classList.add("loading");
+  let items;
+  try {
+    items = await api(`/api/news?${newsQuery(names, size)}`);
+  } finally {
+    if (gen === newsList.gen) host.classList.remove("loading");
+  }
+  if (gen !== newsList.gen) return; // a newer filter's answer is coming
+  // Another filter's answer starts at its top: left where the last list was
+  // scrolled to, its end would be in view and fetch a page nobody asked for.
+  if (key !== newsList.key) host.scrollTop = 0;
+  newsList.key = key;
   if (!items.length) {
+    newsList.shown = 0;
+    count.textContent = "0 başlık";
     host.replaceChildren(el("p", { class: "empty", text: "Bu filtreyle haber yok. Sağ üstten ↻ ile yenileyebilirsin." }));
     return;
   }
   host.replaceChildren(...items.map(newsRow));
+  newsPaging(host, names, items, items.length === size, gen);
+}
+
+// newsPaging shows the count and, while there may be more, puts a marker at
+// the list's end that fetches the next page once it scrolls into view.
+function newsPaging(host, names, items, more, gen) {
+  newsList.shown = items.length;
+  $("#news-count").textContent = `${items.length}${more ? "+" : ""} başlık`;
+  if (!more) return;
+  const end = el("div", { class: "news-more", text: "Daha eski başlıklar yükleniyor…" });
+  host.append(end);
+  newsList.more = new IntersectionObserver(guard(async (entries) => {
+    if (!entries.some((e) => e.isIntersecting)) return;
+    newsList.more.disconnect();
+    const last = items[items.length - 1];
+    const q = newsQuery(names, NEWS_PAGE);
+    q.set("before", last.published);
+    q.set("before_id", last.id);
+    const next = await api(`/api/news?${q}`);
+    if (gen !== newsList.gen) return;
+    end.remove();
+    host.append(...next.map(newsRow));
+    newsPaging(host, names, items.concat(next), next.length === NEWS_PAGE, gen);
+  }));
+  newsList.more.observe(end);
 }
 
 // loadPrimaryStrip shows the newest headline from each primary source, in the
@@ -577,7 +637,9 @@ function newsRow(it) {
 }
 
 $("#news-refresh").addEventListener("click", guard(async (ev) => {
-  ev.currentTarget.disabled = true;
+  // currentTarget is null once the event has been handled, after the await.
+  const btn = ev.currentTarget;
+  btn.disabled = true;
   try {
     const res = await post("/api/news/refresh", {});
     toast(res.added ? `${res.added} yeni başlık` : "Yeni başlık yok");
@@ -586,7 +648,7 @@ $("#news-refresh").addEventListener("click", guard(async (ev) => {
     sourcesReady = loadNewsSources();
     await loadNews();
   } finally {
-    ev.currentTarget.disabled = false;
+    btn.disabled = false;
   }
 }));
 

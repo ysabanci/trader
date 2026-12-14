@@ -522,6 +522,11 @@ input::placeholder, textarea::placeholder { color: var(--text-muted); }
   font-size: var(--fs-11); text-transform: uppercase; letter-spacing: .06em;
   color: var(--text-muted); border: 1px solid var(--border); border-radius: 2px; padding: 0 4px;
 }
+/* A source that is off or turned the collector away says so in place of its
+   category: its count stopped growing for that reason. */
+.source-row.off .nm { color: var(--text-muted); }
+.source-row .src-state { font-size: var(--fs-11); color: var(--text-muted); white-space: nowrap; }
+.source-row .src-state.warn { color: var(--warn); }
 .check { display: flex; align-items: center; gap: 7px; cursor: pointer; }
 .field-inline { display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: var(--text-muted); }
 
@@ -563,6 +568,18 @@ input::placeholder, textarea::placeholder { color: var(--text-muted); }
 .tchip .tsym { font-size: 12px; font-weight: 650; }
 .tchip .tcount { font-size: 11px; color: var(--text-muted); cursor: help; }
 .news-list { overflow: auto; flex: 1; }
+/* While the list loads: grey bars where headlines will be, and the old list
+   dimmed when a filter changed, so an empty or stale list is not read as the
+   answer. */
+.news-skel {
+  height: 38px; margin: 10px 12px; border-radius: 4px;
+  background: linear-gradient(90deg, var(--surface-2) 30%, var(--surface-3) 50%, var(--surface-2) 70%) 0 0 / 300% 100%;
+  animation: news-skel 1.3s linear infinite;
+}
+@keyframes news-skel { from { background-position: 100% 0; } to { background-position: 0 0; } }
+@media (prefers-reduced-motion: reduce) { .news-skel { animation: none; } }
+.news-list.loading .news-item { opacity: .5; }
+.news-more { padding: 14px 12px; text-align: center; font-size: var(--fs-11); color: var(--text-muted); }
 .news-item {
   display: grid; grid-template-columns: 74px 1fr auto; gap: 10px;
   padding: 9px 12px; border-bottom: 1px solid var(--border); align-items: baseline;

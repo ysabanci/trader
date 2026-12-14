@@ -481,7 +481,7 @@ func (s *Server) newsList(w http.ResponseWriter, r *http.Request) {
 	for _, f := range []struct {
 		key string
 		dst *time.Time
-	}{{"since", &query.Since}, {"until", &query.Until}} {
+	}{{"since", &query.Since}, {"until", &query.Until}, {"before", &query.Before}} {
 		if v := q.Get(f.key); v != "" {
 			t, err := parseTime(v)
 			if err != nil {
@@ -491,6 +491,7 @@ func (s *Server) newsList(w http.ResponseWriter, r *http.Request) {
 			*f.dst = t
 		}
 	}
+	query.BeforeID = q.Get("before_id")
 	items, err := s.store.News(query)
 	if err != nil {
 		writeErr(w, http.StatusInternalServerError, err)
@@ -512,13 +513,16 @@ func (s *Server) newsSources(w http.ResponseWriter, r *http.Request) {
 	}
 	// The count comes from the shared headline table, keyed by the feed's
 	// address: how many stories that feed holds, whoever else follows it.
+	// Refused says the feed turned the collector away (401/403) lately, so a
+	// count that stopped growing has its reason next to it.
 	type row struct {
 		store.NewsSource
-		Count int `json:"count"`
+		Count   int  `json:"count"`
+		Refused bool `json:"refused,omitempty"`
 	}
 	rows := make([]row, 0, len(configured))
 	for _, src := range configured {
-		rows = append(rows, row{NewsSource: src, Count: counts[src.URL]})
+		rows = append(rows, row{NewsSource: src, Count: counts[src.URL], Refused: s.news != nil && s.news.Refused(src.URL)})
 	}
 	writeJSON(w, http.StatusOK, rows)
 }
