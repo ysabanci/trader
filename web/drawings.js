@@ -42,6 +42,9 @@ export class DrawingLayer {
     this.chart = chart;
     this.series = series;
     this.ctx = canvas.getContext("2d");
+    // Android Chrome takes a backgrounded tab's canvas away and gives it back
+    // blank and reset; it is drawn again at once rather than at the next tick.
+    canvas.addEventListener("contextrestored", () => this.resize());
     this.onCountChange = onCountChange || (() => {});
     this.onToolDone = onToolDone || (() => {});
     // onChange fires after anything about the objects changed — added, moved,
@@ -434,7 +437,15 @@ export class DrawingLayer {
     }
 
     const ctx = this.ctx;
-    ctx.clearRect(0, 0, this.w, this.h);
+    // The scale is set on every frame, not only on resize. A canvas Android
+    // Chrome gives back after taking it from a backgrounded tab is reset,
+    // scale and all, and its size is unchanged, so nothing else noticed:
+    // every object then drew at 1/devicePixelRatio of its size in the top
+    // left corner, frame after frame, while the candles stayed right. The
+    // whole bitmap is cleared in its own pixels for the same reason.
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.clearRect(0, 0, this.canvas.width, this.canvas.height);
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     const env = this.env();
 
     // Session shading and anything else that belongs behind the objects.

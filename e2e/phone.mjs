@@ -44,6 +44,14 @@ try {
   const fresh = await js(`import('@/chart.js').then((m) => { const ts = m.chartState().chart.timeScale(); const r = ts.getVisibleLogicalRange(); return { bars: Math.round(r.to - r.from), px: +(ts.width() / (r.to - r.from)).toFixed(2) }; })`);
   check("P2b telefonda grafik ~60 mumla açılır, mum başına ≥4.5 px", fresh.bars >= 50 && fresh.bars <= 90 && fresh.px >= 4.4, JSON.stringify(fresh));
   await shot("phone_chart");
+  // Android Chrome gives a backgrounded tab's canvas back reset, scale and
+  // all: objects then drew in the top left at 1/dpr, smeared as the chart
+  // moved. The restore event redraws at once, and every frame sets the scale.
+  const reset = await js(`import('@/chart.js').then((m) => { const l = m.chartState().layer, a = () => +l.ctx.getTransform().a.toFixed(3);
+    l.ctx.reset(); const lost = a(); l.canvas.dispatchEvent(new Event('contextrestored')); const restored = a();
+    l.ctx.reset(); l.redraw(); return { dpr: devicePixelRatio, lost, restored, nextFrame: a() }; })`);
+  check("P2c tuval sıfırlanınca (Android arka plan) çizim katmanı yeniden doğru ölçekte: geri yükleme olayıyla ve bir sonraki karede",
+    reset.lost === 1 && reset.restored === reset.dpr && reset.nextFrame === reset.dpr, JSON.stringify(reset));
 
   // Pozisyon: the demo pane as a sheet over the chart, above the bar.
   await nav('[data-pane="demo"]'); await sleep(600);
