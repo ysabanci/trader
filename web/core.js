@@ -396,10 +396,11 @@ function clearCssCache() { cssCache.clear(); }
 
 /* ── a finger on the chart ───────────────────────────────────────────── */
 
-// FINGER is how far from a line a fingertip may land and still take it:
-// either side of the line, a 24 px target, the least WCAG asks for a touch.
-// A mouse keeps its own few pixels.
-export const FINGER = 12;
+// FINGER is how far from a line a fingertip may land and still take it. A
+// fingertip is some 45 px across and covers the line it aims for; past 12 px,
+// as this was, the press moved the chart instead. A mouse keeps its own few
+// pixels.
+export const FINGER = 20;
 
 // The chart library follows a finger by its touch events. A press one of
 // ours takes — an alert's line, a demo position's or order's, a drawing, the
@@ -409,19 +410,98 @@ export const FINGER = 12;
 // claimTouch marks the press as ours; guardTouch keeps its touch events
 // from the library. A touch's pointerdown comes before its touchstart.
 let touchClaimed = false;
+let halt = () => {};
 
+// claimTouch also stops the chart where it is. After a flick the library
+// lets the chart glide for a second, until the next finger lands, and it
+// never hears of this one: the chart slid on under the line being held.
 export function claimTouch(ev) {
-  if (ev.pointerType === "touch") touchClaimed = true;
+  if (ev.pointerType !== "touch") return;
+  touchClaimed = true;
+  halt();
 }
 
-export function guardTouch(host) {
+// touchIsClaimed: the finger on the screen holds something of ours.
+export const touchIsClaimed = () => touchClaimed;
+
+// The library puts its crosshair up under a finger that stays still for
+// 240 ms, and takes any 5 px before that for a pan, until the finger lifts.
+// No thumb is that still: the chart twitched and the crosshair never came.
+// So a finger's first moves are kept from the library while they are no more
+// than SETTLE_PX from where it landed, until the crosshair is up. A swipe is
+// past that in a frame or two, and catchUp gives the library what it missed.
+const SETTLE_MS = 250; // just after the library's 240
+const SETTLE_PX = 10;
+const settle = { timer: 0, x: 0, y: 0, owed: false };
+const settled = () => { clearTimeout(settle.timer); settle.timer = 0; settle.owed = false; };
+
+// touchSettling: a finger has landed and is not yet a pan or a crosshair.
+export const touchSettling = () => settle.timer !== 0;
+
+// catchUp tells the library of the moves that began a pan. It starts one at
+// the second move it hears of past 5 px; from those two, just past that and
+// on the finger's way, the chart follows the finger from there, not from
+// wherever the finger has got to.
+function catchUp(ev) {
+  const t = ev.touches[0], dx = t.clientX - settle.x, dy = t.clientY - settle.y, far = Math.hypot(dx, dy);
+  if (far < 6) return; // back where it began: there is no pan to tell of
+  for (const px of [5.2, 5.8]) {
+    const clientX = settle.x + dx * px / far, clientY = settle.y + dy * px / far;
+    const at = new Touch({ identifier: t.identifier, target: t.target, clientX, clientY, pageX: clientX + scrollX, pageY: clientY + scrollY, screenX: t.screenX, screenY: t.screenY });
+    ev.target.dispatchEvent(new TouchEvent("touchmove", { bubbles: true, cancelable: true, composed: true, touches: [at], targetTouches: [at], changedTouches: [at] }));
+  }
+}
+
+let touching = false;
+// fingerDown: a finger is on the screen.
+export const fingerDown = () => touching;
+
+// guardTouch stands between the finger and the chart library in host. stop
+// ends the library's glide; waits(ev) says whether a touch that lands may
+// turn out to be a crosshair.
+export function guardTouch(host, { stop, waits }) {
+  halt = stop;
   // A new finger on the screen starts unclaimed (window's capture phase is
   // first, ahead of whatever claims it).
-  addEventListener("pointerdown", (ev) => { if (ev.pointerType === "touch" && ev.isPrimary) touchClaimed = false; }, true);
-  const hold = (ev) => { if (touchClaimed) ev.stopPropagation(); };
-  const done = (ev) => { hold(ev); if (!ev.touches.length) touchClaimed = false; };
-  host.addEventListener("touchstart", hold, { capture: true, passive: true });
-  host.addEventListener("touchmove", hold, { capture: true, passive: true });
+  addEventListener("pointerdown", (ev) => {
+    if (ev.pointerType !== "touch") return;
+    touching = true;
+    if (ev.isPrimary) touchClaimed = false;
+  }, true);
+  // Pointer events tell of a move before touch events do, so by the time the
+  // library hears of one it is known for a pan.
+  addEventListener("pointermove", (ev) => {
+    if (settle.timer && ev.isPrimary && Math.hypot(ev.clientX - settle.x, ev.clientY - settle.y) > SETTLE_PX) {
+      settled();
+      settle.owed = true;
+    }
+  }, true);
+  const lifted = (ev) => { if (!ev.touches.length) touching = false; };
+  addEventListener("touchend", lifted, { capture: true, passive: true });
+  addEventListener("touchcancel", lifted, { capture: true, passive: true });
+
+  host.addEventListener("touchstart", (ev) => {
+    settled();
+    if (touchClaimed) { ev.stopPropagation(); return; }
+    if (ev.touches.length !== 1 || !waits(ev)) return; // two fingers zoom
+    settle.x = ev.touches[0].clientX;
+    settle.y = ev.touches[0].clientY;
+    settle.timer = setTimeout(settled, SETTLE_MS);
+  }, { capture: true, passive: true });
+  host.addEventListener("touchmove", (ev) => {
+    if (!touchClaimed && !settle.timer) {
+      if (settle.owed) { settle.owed = false; catchUp(ev); }
+      return;
+    }
+    ev.stopPropagation();
+    // The library would have kept the page from scrolling under the finger.
+    if (ev.cancelable) ev.preventDefault();
+  }, { capture: true, passive: false });
+  const done = (ev) => {
+    settled();
+    if (touchClaimed) ev.stopPropagation();
+    if (!ev.touches.length) touchClaimed = false;
+  };
   host.addEventListener("touchend", done, { capture: true, passive: true });
   host.addEventListener("touchcancel", done, { capture: true, passive: true });
 }

@@ -7,7 +7,7 @@
 import {
   $, $$, el, svg, api, post, css, toast, guard, onLive, quotes,
   digitsFor, compact, ticker, onBinance, venueTag, venueName, signClass, placeMenu, ICON, ask,
-  claimTouch, guardTouch, THEMES, currentTheme, setTheme
+  claimTouch, guardTouch, touchSettling, fingerDown, THEMES, currentTheme, setTheme
 } from "./core.js";
 
 // The chart page writes prices the way the chart's axis does (80,712.04), so
@@ -20,7 +20,7 @@ import { Extremes } from "./extremes.js";
 import { killzoneAt } from "./sessions.js";
 import { logicalToX } from "./coords.js";
 import { attachAlerts, paintAlerts, openAlertDialog, alertsSymbolChanged, alertTipAt } from "./alerts.js";
-import { attachDemo, paintDemo, demoSymbolChanged, demoTipAt } from "./demo.js";
+import { attachDemo, paintDemo, demoSymbolChanged, demoTipAt, demoReach } from "./demo.js";
 import { setPane, sidePane, PHONE } from "./sidebar.js";
 import { rememberSymbol } from "./recent.js";
 import {
@@ -74,6 +74,7 @@ export const state = {
   // pane on every chart, whether or not anyone was reading them.
   volumeOn: localStorage.getItem("volume") === "1",
   hovering: false, // the crosshair is on a bar, so the legend reads that bar
+  reading: false, // a finger put the crosshair up, and the next ones move it
   // Multi-chart: the companion charts beside this one, the layout they sit
   // in, and whether the crosshair and the scroll position are shared.
   cells: [],
@@ -391,8 +392,17 @@ export function initChart() {
   // press is an object's.
   bindNavigation($("#chart-stage"));
   // A finger one of the above took (a line, a drawing, the time axis) is
-  // kept from the library, which would pan the chart under it as well.
-  guardTouch(host);
+  // kept from the library, which would pan the chart under it as well. One on
+  // the plot may be about to read a price, unless the crosshair is up
+  // already: that one moves with the finger from the first pixel.
+  guardTouch(host, {
+    stop: () => {
+      const ts = state.chart.timeScale();
+      ts.scrollToPosition(ts.scrollPosition(), false);
+    },
+    waits: (ev) => !state.reading && ev.target.tagName === "CANVAS"
+      && ev.touches[0].clientX - host.getBoundingClientRect().left < state.chart.timeScale().width(),
+  });
   // Safari reads a two-finger pinch as its own gesture as well: the chart
   // zooms itself, so the page must not (touch-action: none in style.css is
   // the same for engines that honour it).
@@ -422,6 +432,7 @@ export function initChart() {
     series: () => state.main,
     redraw: () => state.layer?.redraw(),
     lastPrice: () => quotes.get(state.symbol)?.price ?? state.candles[state.candles.length - 1]?.close,
+    demoReach,
     clickedPrice: () => (state.clicked?.symbol === state.symbol ? state.clicked.price : null),
     axisWidth: () => state.chart.priceScale("right").width(),
     stage: () => $("#chart-stage"),
@@ -733,6 +744,8 @@ function bindNavigation(stage) {
   }, true);
   stage.addEventListener("pointermove", (ev) => {
     if (!press || !(ev.buttons & 1)) return;
+    // A finger moving the crosshair reads prices; it does not pan.
+    if (ev.pointerType === "touch" && (touchSettling() || state.reading)) return;
     stage.classList.add("panning");
     if (Math.abs(ev.clientY - press.y) < VERTICAL_DRAG_PX) return;
     if (scale().options().autoScale) {
@@ -1972,6 +1985,11 @@ function onChartClick(param) {
 /* ── crosshair readout ──────────────────────────────────────────────── */
 
 function onCrosshair(param) {
+  // reading: the crosshair a still finger put up. The library keeps it after
+  // the finger lifts, for the next ones to move, until a tap takes it down.
+  // A repaint reports it too, with no event behind it: nothing changes then.
+  if (!param.point) state.reading = false;
+  else if (param.sourceEvent) state.reading = fingerDown();
   const readout = $("#chart-hover");
   const bar = param.time && param.seriesData ? param.seriesData.get(state.main) : null;
   if (param.sourceEvent && state.syncCross && state.cells.length) {

@@ -1205,11 +1205,16 @@ function lineAt(x, y, near = NEAR) {
 }
 
 // alertAt names the alert painted at a point of the chart, by its label or
-// its line, for the chart's menu; `near` is FINGER for a finger's press.
+// its line, for the chart's menu; `near` is FINGER for a finger's press. A
+// finger's band takes in what lies beside the line too: it goes to the
+// nearer of an alert and a demo line.
 export function alertAt(x, y, near = NEAR) {
   if (!state.ctx) return null;
-  const h = hitAt(x, y) || lineAt(x, y, near);
-  return h ? byId(h.id) : null;
+  const hit = hitAt(x, y);
+  if (hit) return byId(hit.id);
+  const ln = lineAt(x, y, near);
+  if (!ln || (near > NEAR && state.ctx.demoReach?.(x, y, near) < Math.abs(ln.y - y))) return null;
+  return byId(ln.id);
 }
 
 // alertTipAt is the hover tip for what an alert painted at a point.
@@ -1252,8 +1257,9 @@ function bindPointer() {
   grid.addEventListener("pointerdown", (ev) => {
     if (ev.button !== 0 || !stage().contains(ev.target) || state.ctx.layer()?.tool) return;
     const { x, y } = local(ev);
+    const finger = ev.pointerType === "touch";
     const hit = hitAt(x, y);
-    const a = byId(hit?.id ?? lineAt(x, y, ev.pointerType === "touch" ? FINGER : NEAR)?.id);
+    const a = alertAt(x, y, finger ? FINGER : NEAR);
     if (!a) return;
     ev.preventDefault();
     ev.stopImmediatePropagation();
@@ -1262,7 +1268,9 @@ function bindPointer() {
       removeAlert(a);
       return;
     }
-    state.drag = { id: a.id, price: levelOf(a), y0: y, moved: false };
+    // A finger moves the line from where it took it, not onto the fingertip.
+    const at = finger ? state.ctx.series().priceToCoordinate(levelOf(a)) : null;
+    state.drag = { id: a.id, price: levelOf(a), y0: y, off: at === null ? 0 : y - at, moved: false };
     window.addEventListener("pointermove", move, true);
     window.addEventListener("pointerup", up, true);
     window.addEventListener("pointercancel", cancel, true);
@@ -1308,7 +1316,7 @@ function move(ev) {
   if (Math.abs(y - d.y0) > 3) d.moved = true;
   const a = byId(d.id);
   if (!d.moved || !a || !movable(a)) return;
-  const p = state.ctx.series().coordinateToPrice(y);
+  const p = state.ctx.series().coordinateToPrice(y - d.off);
   if (p !== null && isFinite(p) && p > 0) d.price = state.ctx.round ? state.ctx.round(p) : p;
   state.ctx.redraw();
 }

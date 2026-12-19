@@ -115,22 +115,22 @@ try {
   const alertNow = async () => ((await api("/api/alerts")).body?.alerts || []).find((a) => a.id === made.id) || null;
   const xL = g.l + g.w * 0.3;
   // dragAlert puts a finger `off` px from the line, drifting sideways as a
-  // thumb does, and lifts it `dy` px from the line.
+  // thumb does, and moves it `dy` px: the line goes as far as the finger.
   const dragAlert = async (off, dy) => {
     const y = await yOf((await alertNow()).price);
     const before = await view();
-    await drag([[xL, g.t + y + off]], [[xL + 40, g.t + y + dy]]);
+    await drag([[xL, g.t + y + off]], [[xL + 40, g.t + y + off + dy]]);
     await sleep(800);
     const after = await view();
     const want = await priceAt(y + dy), px = Math.abs((await priceAt(y + dy + 1)) - want);
-    return { now: (await alertNow())?.price, want, px, still: still(before, after), menus: (await menus()).length, dialog: await dialog(), page: await page() };
+    return { now: (await alertNow())?.price, want, px, still: still(before, after), menus: (await menus()).length, menu: await menus(), dialog: await dialog(), page: await page() };
   };
   const da = await dragAlert(0, 60);
   check("PT7 alarm çizgisi parmakla taşınıyor, grafik kımıldamıyor",
     near(da.now, da.want, da.px * 4) && da.still && da.menus === 0 && !da.dialog && pageStill(da.page), JSON.stringify({ was: made.price, ...da }));
   // A thumb is no needle: it lands a little off the line.
-  const db = await dragAlert(10, 60);
-  check("PT7b parmak çizginin 10 px yanına bassa da alarmı tutuyor",
+  const db = await dragAlert(17, 60);
+  check("PT7b parmak çizginin 17 px yanına bassa da alarmı tutuyor, çizgi parmağın altına sıçramıyor",
     near(db.now, db.want, db.px * 4) && db.still && db.menus === 0 && !db.dialog, JSON.stringify(db));
   const moved = await alertNow();
 
@@ -176,7 +176,7 @@ try {
     const x = await lineX(y, tip);
     if (x === null) return { x };
     const before = await view();
-    await drag([[g.l + x, g.t + y + off]], [[g.l + x + 40, g.t + y + dy]]);
+    await drag([[g.l + x, g.t + y + off]], [[g.l + x + 40, g.t + y + off + dy]]);
     await sleep(1500);
     const after = await view();
     return { x, still: still(before, after), want: await priceAt(y + dy), px: Math.abs((await priceAt(y + dy + 1)) - (await priceAt(y + dy))), menus: (await menus()).length };
@@ -186,9 +186,9 @@ try {
     const p2 = mine(await demoNow()) || (await demoNow()).positions.find((p) => p.id === pos.id);
     check("PT11 demo SL çizgisi parmakla taşınıyor, grafik kımıldamıyor",
       sl.x !== null && p2 && near(p2.stop, sl.want, sl.px * 4) && sl.still && sl.menus === 0, JSON.stringify({ was: stop, now: p2?.stop, ...sl }));
-    const tp = await dragDemo(await yOf(pos.target), "/^Take profit: sürükleyerek/", -50, -10);
+    const tp = await dragDemo(await yOf(pos.target), "/^Take profit: sürükleyerek/", -50, -17);
     const p3 = (await demoNow()).positions.find((p) => p.id === pos.id);
-    check("PT12 demo TP çizgisi parmakla taşınıyor (parmak 10 px yanında), grafik kımıldamıyor",
+    check("PT12 demo TP çizgisi parmakla taşınıyor (parmak 17 px yanında), grafik kımıldamıyor",
       tp.x !== null && p3 && near(p3.target, tp.want, tp.px * 4) && tp.still && tp.menus === 0, JSON.stringify({ was: target, now: p3?.target, ...tp }));
     pos = p3 || pos;
 
@@ -211,6 +211,28 @@ try {
     check("PT11 demo pozisyon açıldı", false, JSON.stringify(await demoNow()).slice(0, 200));
   }
   await shot("phone_touch_demo");
+
+  // The chart glides for a second after a flick; a finger that takes the
+  // stop meanwhile stops it, as one on the empty plot does.
+  if (pos) {
+    const y = await yOf(pos.stop);
+    const xs = await lineX(y, "/^Stop loss: sürükleyerek/");
+    const at = () => chart(`const t = S.chart.timeScale(); return t.scrollPosition() * t.options().barSpacing;`);
+    const flick = async () => { for (let i = 0; i <= 7; i++) { await touch(i ? "touchMove" : "touchStart", [[g.l + g.w * 0.3 + i * 16, g.t + g.h * 0.15]]); await sleep(8); } await touch("touchEnd", []); await sleep(90); };
+    const f0 = await at();
+    await flick();
+    const f1 = await at(); await sleep(250); const f2 = await at(); // left alone it glides
+    await sleep(1500);
+    await flick();
+    await touch("touchStart", [[g.l + xs, g.t + y]]);
+    await sleep(60);
+    const h0 = await at(); await sleep(500); const h1 = await at();
+    await touch("touchCancel", []);
+    check("PT12c kaydırmanın ardından SL tutulunca grafik süzülmeyi bırakıyor",
+      xs !== null && Math.abs(f2 - f1) > 5 && Math.abs(h1 - h0) < 0.5, JSON.stringify({ xs, flick: f1 - f0, glide: f2 - f1, held: h1 - h0 }));
+    await chart(`S.chart.timeScale().scrollToRealTime(); return 0;`);
+    await sleep(1200);
+  }
 
   const limit = r2(await priceAt(yE - 60));
   await api("/api/demo/orders", { method: "POST", body: JSON.stringify({ symbol: "binance:BTCUSDT", side: "short", type: "limit", lots: 0.1, price: limit, stop: 0, target: 0 }) });
@@ -241,6 +263,80 @@ try {
     check("PT15 pozisyonun ✕'ine dokununca pozisyon kapanıyor", cx !== null && !still_open, JSON.stringify({ cx, open: !!still_open }));
     if (still_open) await api(`/api/demo/positions/${pos.id}/close`, { method: "POST", body: "{}" });
   }
+
+  /* ── reading a price ─────────────────────────────────────────────── */
+
+  // finger plays one finger from inside the page, sample by sample: [ms, x,
+  // y] from where it lands. Chrome keeps a touch's first 15 px to itself, an
+  // iPhone reports them all, and they are what is at stake here. It answers
+  // with what the chart did, at the end and at each "look".
+  const finger = (x, y, samples) => chart(`const el = document.elementFromPoint(${x}, ${y}), logical = () => S.chart.timeScale().getVisibleLogicalRange().from;
+    const fire = (type, x, y) => {
+      const t = new Touch({ identifier: 7, target: el, clientX: x, clientY: y, pageX: x, pageY: y }), up = type === 'end';
+      const base = { bubbles: true, cancelable: true, composed: true };
+      el.dispatchEvent(new PointerEvent({ start: 'pointerdown', move: 'pointermove', end: 'pointerup' }[type], { ...base, pointerId: 7, pointerType: 'touch', isPrimary: true, clientX: x, clientY: y, button: type === 'move' ? -1 : 0, buttons: up ? 0 : 1 }));
+      el.dispatchEvent(new TouchEvent('touch' + type, { ...base, touches: up ? [] : [t], targetTouches: up ? [] : [t], changedTouches: [t] }));
+    };
+    let cross = null; const onX = (p) => { cross = p.point ? [Math.round(p.point.x), Math.round(p.point.y)] : null; };
+    S.chart.subscribeCrosshairMove(onX);
+    const from = logical(), looks = [];
+    const look = () => looks.push({ pan: +((logical() - from) * S.chart.timeScale().options().barSpacing).toFixed(1), cross, auto: S.chart.priceScale('right').options().autoScale, menus: document.querySelectorAll('.draw-ctx').length });
+    const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+    return (async () => {
+      fire('start', ${x}, ${y});
+      let t = 0, lx = ${x}, ly = ${y};
+      for (const [ms, dx, dy] of ${JSON.stringify(samples)}) { await wait(ms - t); t = ms; if (dx === 'look') { look(); continue; } lx = ${x} + dx; ly = ${y} + dy; fire('move', lx, ly); }
+      await wait(40); look(); fire('end', lx, ly); await wait(60); look();
+      S.chart.unsubscribeCrosshairMove(onX);
+      return looks;
+    })();`);
+  const line = (t0, t1, dx, dy, n = 10) => Array.from({ length: n }, (_, i) => [t0 + (t1 - t0) * (i + 1) / n, dx * (i + 1) / n, dy * (i + 1) / n]);
+  await chart(`S.chart.priceScale('right').applyOptions({ autoScale: true }); return 0;`);
+  await sleep(500);
+  const [rx, ry] = P(0.45, 0.2);
+
+  // A thumb wavers 8 px while the crosshair is on its way, then reads down
+  // the chart: the crosshair comes, and neither the bars nor the scale move.
+  const read = await finger(rx, ry, [...line(20, 200, 8, 3), [300, "look"], ...line(320, 520, 12, 70)]);
+  check("PT19 titreyen parmakta imleç geliyor, grafik kımıldamıyor, otomatik ölçek açık kalıyor",
+    !!read[0].cross && read.every((l) => l.pan === 0 && l.auto && l.menus === 0) && Math.abs(read[1].cross[1] - Math.round(ry - g.t + 70)) <= 2, JSON.stringify(read));
+  // The crosshair is up: the next finger moves it from its first pixels.
+  const again = await finger(rx, ry, [...line(16, 100, 0, 8, 5), [120, "look"]]);
+  check("PT19b açık imleç sonraki dokunuşta ilk piksellerden geliyor",
+    again[0].cross && read[1].cross && again[0].cross[1] - read[1].cross[1] === 8 && again[0].pan === 0, JSON.stringify({ was: read[1].cross, again }));
+  await finger(rx, ry, []); // a tap takes it down
+  const swipe = await finger(rx, ry, [...line(16, 160, -90, 4)]);
+  check("PT20 hızlı kaydırmada grafik parmağın en çok 8 px gerisinde, imleç çıkmıyor",
+    Math.abs(swipe[0].pan) > 82 && !swipe[0].cross, JSON.stringify(swipe));
+  await sleep(1300);
+
+  // Held still the price can be read; the menu comes when the finger lifts.
+  const long = await finger(rx, ry, [[700, "look"]]);
+  check("PT21 basılı tutarken fiyat menüsü imlecin üstüne açılmıyor, parmak kalkınca açılıyor",
+    !!long[0].cross && long[0].menus === 0 && long.at(-1).menus === 1, JSON.stringify(long));
+  await shut(); await finger(rx, ry, []); await sleep(300);
+
+  // The lines stay on the candles while the chart moves up or down. Nothing
+  // but the gesture repaints them between two prices: without it they stayed
+  // behind, up to 66 px on an iPhone, until the next price came. A move that
+  // comes after the frame it is measured in counts as 3 px.
+  await chart(`const L = S.layer, real = L.redraw, p = S.main.coordinateToPrice(200), at = () => S.main.priceToCoordinate(p);
+    let painted = at(), on = true, worst = 0;
+    L.redraw = function () { real.call(this); painted = at(); };
+    const frame = () => setTimeout(() => { worst = Math.max(worst, Math.abs(at() - painted)); if (on) requestAnimationFrame(frame); }, 0);
+    requestAnimationFrame(frame);
+    window.__unwatch = () => { on = false; delete L.redraw; return { worst, moved: at() - 200, coarse: L.coarsePointer }; };
+    return 0;`);
+  await finger(rx, ry, line(16, 500, 0, 90, 30));
+  const apart = await js(`window.__unwatch()`);
+  check("PT22 dikey kaydırmada çizgiler mumlarla birlikte gidiyor",
+    apart.coarse && apart.moved > 80 && apart.worst < 7, JSON.stringify(apart));
+
+  // Back to a scale that holds still, the present on screen.
+  await chart(`S.chart.timeScale().scrollToRealTime(); S.chart.priceScale('right').applyOptions({ autoScale: true }); return 0;`);
+  await sleep(800);
+  await chart(`S.chart.priceScale('right').applyOptions({ autoScale: false }); return 0;`);
+  await sleep(300);
 
   /* ── a drawing ───────────────────────────────────────────────────── */
 
