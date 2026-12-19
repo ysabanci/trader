@@ -758,6 +758,15 @@ function lineAt(x, y, near = NEAR) {
   return best;
 }
 
+// demoReach is how far a point is from what a press there would take: 0 on a
+// label's button, else the pixels to the nearest line within `near`.
+export function demoReach(x, y, near) {
+  if (!state.on || !state.ctx) return Infinity;
+  if (hitAt(x, y)) return 0;
+  const l = lineAt(x, y, near);
+  return l ? Math.abs(l.y - y) : Infinity;
+}
+
 // bindPointer listens on the grid that holds the chart, in the capture phase,
 // so a press on a demo label or line is seen before the drawing layer and the
 // chart's own panning take it.
@@ -786,6 +795,12 @@ function bindPointer() {
       const p = state.view.positions.find((q) => q.id === id);
       state.drag.price = p?.entry || 0;
     }
+    // A finger moves the line from where it took it, not onto the fingertip:
+    // the line stays in sight, and a tap that wavers does not move a stop.
+    const finger = ev.pointerType === "touch";
+    const at = finger ? state.ctx.series().priceToCoordinate(state.drag.price) : null;
+    state.drag.off = at === null ? 0 : y - at;
+    state.drag.slop = finger ? 4 : 2;
     stage().style.cursor = "ns-resize";
     window.addEventListener("pointermove", move, true);
     window.addEventListener("pointerup", up, true);
@@ -819,8 +834,9 @@ function move(ev) {
   ev.preventDefault();
   ev.stopPropagation();
   const { y } = local(ev);
-  if (Math.abs(y - d.y0) > 2) d.moved = true;
-  const price = state.ctx.series().coordinateToPrice(y);
+  if (Math.abs(y - d.y0) > d.slop) d.moved = true;
+  if (!d.moved) return;
+  const price = state.ctx.series().coordinateToPrice(y - d.off);
   if (price !== null && isFinite(price) && price > 0) d.price = state.ctx.round(price);
   state.ctx.redraw();
 }

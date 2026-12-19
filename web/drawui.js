@@ -3,7 +3,7 @@
 // panel. Split out of chart.js, which it shares the chart's state with.
 
 import { alertAt, alertMenuItems, canAlert, openAlertDialog } from "./alerts.js";
-import { $, $$, el, guard, placeMenu, svg, toast, FINGER } from "./core.js";
+import { $, $$, el, guard, placeMenu, svg, toast, FINGER, touchIsClaimed } from "./core.js";
 import { demoMenuItems } from "./demo.js";
 import { PALETTE, TOOLS, TOOL_GROUPS } from "./tools.js";
 import { TF_SECONDS, leaveSnapshot, price, state } from "./chart.js";
@@ -114,14 +114,15 @@ export function bindDrawingMenu(stage) {
   stage.addEventListener("contextmenu", (ev) => {
     // The platform's own long press (Android's): it opens the menu, not ours.
     if (press.timer) { clearTimeout(press.timer); press.timer = 0; }
-    // Ours opened it already; the browser's menu must not follow.
-    if (press.opened && Date.now() - press.opened < 1000) {
+    // Ours opened it already, or will when the finger lifts; the browser's
+    // menu must not follow.
+    if (press.armed || (press.opened && Date.now() - press.opened < 1000)) {
       ev.preventDefault();
       ev.stopPropagation();
       return;
     }
     // Android's long press arrives as a touch's contextmenu.
-    if (menuAt(stage, ev.clientX, ev.clientY, ev.pointerType === "touch")) {
+    if (menuAt(stage, ev.clientX, ev.clientY, press.down || ev.pointerType === "touch")) {
       ev.preventDefault();
       ev.stopPropagation();
     }
@@ -132,7 +133,8 @@ export function bindDrawingMenu(stage) {
 // menuAt opens the chart's menu for a point on the page — a drawing's, or
 // the price's on the empty plot — and reports whether there was one. Where
 // there is none the browser keeps its own. A finger's press takes an
-// alert's line from as far as it can be dragged from.
+// alert's line from as far as it can be dragged from, and the price's menu
+// waits for it to lift (bindLongPress).
 function menuAt(stage, cx, cy, finger = false) {
   if (state.layer.tool) return false;
   const r = stage.getBoundingClientRect();
@@ -153,7 +155,8 @@ function menuAt(stage, cx, cy, finger = false) {
     if (x > r.width - axis || y > r.height - timeAxis) return false;
     const at = state.main.coordinateToPrice(y);
     if (at === null || !(at > 0)) return false;
-    openPriceMenu(at, cx, cy);
+    if (press.down) press.armed = true;
+    else openPriceMenu(at, cx, cy);
     return true;
   }
   state.layer.selected = item.id;
@@ -167,14 +170,19 @@ function menuAt(stage, cx, cy, finger = false) {
 // iPhone's Safari never sends contextmenu for a long press, so there a price
 // could not be picked for an alert at all; Android sends one, which then
 // wins (above). A finger that moves is panning, two are zooming.
+//
+// Held still is also how a price is read: the crosshair is up by then, and
+// the menu used to open over it. So the price's menu is only armed while the
+// finger is down, and opens when it lifts without having moved.
 const LONG_PRESS = 500; // ms, as long as the platforms' own
 const PRESS_SLOP = 10;  // px a finger may wander and still be still
-const press = { timer: 0, x: 0, y: 0, opened: 0 };
+const press = { timer: 0, x: 0, y: 0, opened: 0, down: false, armed: false };
 function bindLongPress(stage) {
-  const cancel = () => { clearTimeout(press.timer); press.timer = 0; };
+  const cancel = () => { clearTimeout(press.timer); press.timer = 0; press.armed = false; };
   stage.addEventListener("touchstart", (ev) => {
     cancel();
     press.opened = 0;
+    press.down = true;
     if (ev.touches.length !== 1) return;
     press.x = ev.touches[0].clientX;
     press.y = ev.touches[0].clientY;
@@ -185,15 +193,21 @@ function bindLongPress(stage) {
   }, { capture: true, passive: true });
   stage.addEventListener("touchmove", (ev) => {
     const t = ev.touches[0];
-    if (ev.touches.length !== 1 || Math.hypot(t.clientX - press.x, t.clientY - press.y) > PRESS_SLOP) cancel();
+    // A line the finger holds follows it from the first pixels: that is a
+    // drag, not a press.
+    const slop = touchIsClaimed() ? 3 : PRESS_SLOP;
+    if (ev.touches.length !== 1 || Math.hypot(t.clientX - press.x, t.clientY - press.y) > slop) cancel();
   }, { capture: true, passive: true });
   // Lifting the finger that opened the menu is not a tap on what lies under
   // it now: the menu's first row.
   stage.addEventListener("touchend", (ev) => {
+    const armed = press.armed;
     cancel();
+    press.down = ev.touches.length > 0;
+    if (armed && menuAt(stage, press.x, press.y, true)) press.opened = Date.now();
     if (press.opened && ev.cancelable) ev.preventDefault();
   }, { capture: true, passive: false });
-  stage.addEventListener("touchcancel", cancel, { capture: true, passive: true });
+  stage.addEventListener("touchcancel", () => { cancel(); press.down = false; }, { capture: true, passive: true });
 }
 
 function openDrawingMenu(item, x, y) {
