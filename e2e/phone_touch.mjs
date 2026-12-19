@@ -218,7 +218,10 @@ try {
     const y = await yOf(pos.stop);
     const xs = await lineX(y, "/^Stop loss: sürükleyerek/");
     const at = () => chart(`const t = S.chart.timeScale(); return t.scrollPosition() * t.options().barSpacing;`);
-    const flick = async () => { for (let i = 0; i <= 7; i++) { await touch(i ? "touchMove" : "touchStart", [[g.l + g.w * 0.3 + i * 16, g.t + g.h * 0.15]]); await sleep(8); } await touch("touchEnd", []); await sleep(90); };
+    // Where no line is in a finger's reach: prices differ from run to run.
+    const open = await js(`Promise.all([import('@/demo.js'), import('@/alerts.js')]).then(([d, a]) => { const x = ${g.w * 0.3};
+      for (let y = 100; y < ${g.h - 120}; y += 5) if (d.demoReach(x, y, 24) === Infinity && !a.alertAt(x, y, 24)) return y; return null; })`);
+    const flick = async () => { for (let i = 0; i <= 7; i++) { await touch(i ? "touchMove" : "touchStart", [[g.l + g.w * 0.3 + i * 16, g.t + open]]); await sleep(8); } await touch("touchEnd", []); await sleep(90); };
     const f0 = await at();
     await flick();
     const f1 = await at(); await sleep(250); const f2 = await at(); // left alone it glides
@@ -229,7 +232,7 @@ try {
     const h0 = await at(); await sleep(500); const h1 = await at();
     await touch("touchCancel", []);
     check("PT12c kaydırmanın ardından SL tutulunca grafik süzülmeyi bırakıyor",
-      xs !== null && Math.abs(f2 - f1) > 5 && Math.abs(h1 - h0) < 0.5, JSON.stringify({ xs, flick: f1 - f0, glide: f2 - f1, held: h1 - h0 }));
+      xs !== null && Math.abs(f2 - f1) > 5 && Math.abs(h1 - h0) < 0.5, JSON.stringify({ xs, open, flick: f1 - f0, glide: f2 - f1, held: h1 - h0 }));
     await chart(`S.chart.timeScale().scrollToRealTime(); return 0;`);
     await sleep(1200);
   }
@@ -305,7 +308,8 @@ try {
   check("PT19b açık imleç sonraki dokunuşta ilk piksellerden geliyor",
     again[0].cross && read[1].cross && again[0].cross[1] - read[1].cross[1] === 8 && again[0].pan === 0, JSON.stringify({ was: read[1].cross, again }));
   await finger(rx, ry, []); // a tap takes it down
-  const swipe = await finger(rx, ry, [...line(16, 160, -90, 4)]);
+  // Into the past: there is room that way wherever the view is.
+  const swipe = await finger(rx, ry, [...line(16, 160, 90, 4)]);
   check("PT20 hızlı kaydırmada grafik parmağın en çok 8 px gerisinde, imleç çıkmıyor",
     Math.abs(swipe[0].pan) > 82 && !swipe[0].cross, JSON.stringify(swipe));
   await sleep(1300);

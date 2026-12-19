@@ -332,25 +332,28 @@ try {
   await shut();
   await js(`removeEventListener('contextmenu', window.__noCtx, true)`);
   // Android sends its own contextmenu for a long press, before or after ours
-  // would fire. Either way one menu opens, once: the first one stays (it is
-  // marked), and a late contextmenu is cancelled.
+  // would fire, and Windows once the finger is up. Each is cancelled, the
+  // price stays readable while the finger is down, and one menu opens when it
+  // lifts: the first one stays (it is marked).
   const platform = (mark) => js(`(() => { ${mark ? "document.querySelector('.draw-ctx')?.setAttribute('data-first', '1');" : ""}
     const ev = new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: ${px}, clientY: ${py} });
     document.elementFromPoint(${px}, ${py}).dispatchEvent(ev); return ev.defaultPrevented; })()`);
   const marked = () => js(`[...document.querySelectorAll('.draw-ctx')].map((m) => m.dataset.first === '1')`);
   await touch("touchStart", [[px, py]]); await sleep(400);
   const early = await platform(false);
-  await js(`document.querySelector('.draw-ctx')?.setAttribute('data-first', '1')`);
-  await sleep(400); await touch("touchEnd", []); await sleep(300);
+  await sleep(400);
+  const held = (await menus()).length;
+  await touch("touchEnd", []); await sleep(300);
+  const cancelled = await platform(true);
   const kept = await marked();
   await shut();
   await touch("touchStart", [[px, py]]); await sleep(600);
-  const late = await platform(true);
+  const late = await platform(false);
   await sleep(200); await touch("touchEnd", []); await sleep(300);
-  const stayed = await marked();
+  const stayed = (await menus()).length;
   await shut();
   check("P21 Android'in kendi uzun basması önce de sonra da gelse menü bir kez açılıyor",
-    early && kept.length === 1 && kept[0] && late && stayed.length === 1 && stayed[0], JSON.stringify({ early, kept, late, stayed }));
+    early && held === 0 && cancelled && kept.length === 1 && kept[0] && late && stayed === 1, JSON.stringify({ early, held, cancelled, kept, late, stayed }));
 } catch (err) {
   check("betik", false, err.message);
 }
