@@ -1,17 +1,86 @@
 # Trader
 
-Kripto ve forex/emtia için yerel çalışan **strateji backtest** ve **portföy takip**
-servisi. Tek bir Go binary'si: HTTP API + gömülü web paneli, veriler yerel SQLite'ta.
+Kripto, altın, endeks ve forex için canlı grafik, alarm, demo hesap ve işlem
+günlüğü. Tek bir Go programı: HTTP API, canlı akış ve gömülü web paneli; veriler
+SQLite'ta.
 
-> Bu uygulama **emir göndermez** ve hiçbir borsa API anahtarı tutmaz. Sadece
-> herkese açık piyasa verisini okur ve senin elle girdiğin işlem defterini tutar.
-> **Demo hesap** (grafiğin altındaki *Demo hesap* düğmesi) sanal parayla canlı
-> fiyattan işlem yaptırır: emirler, SL ve TP sunucuda (`internal/demo`) dolar,
-> hiçbir borsaya gitmez.
+**[trader.yigitsabanci.com/demo](https://trader.yigitsabanci.com/demo)** — hesap
+açmadan, hazır verilerle gezilen salt okunur örnek hesap.
+
+![Altın grafiği: Fibonacci çizimi, fiyat alarmı, demo işlemin giriş ve çıkışı, haber işaretleri](docs/img/grafik.webp)
+
+<table>
+<tr>
+<td width="74%"><img src="docs/img/pano.webp" alt="Pano: bakiye eğrisi, demo hesap, prop hesabının limitleri, izleme listesi, son haberler"></td>
+<td width="26%"><img src="docs/img/telefon.webp" alt="Aynı grafiğin telefondaki hâli"></td>
+</tr>
+</table>
+
+- **Grafik:** canlı mumlar, çizim araçları, göstergeler, ICT katmanları, çoklu
+  grafik ve geçmişi mum mum oynatma.
+- **Alarm:** fiyat, çizim, anahtar seviye ve ICT olayları; sunucuda izlenir,
+  Telegram'a ve cihaz bildirimine sayfa kapalıyken de gider.
+- **Demo hesap:** sanal parayla canlı fiyattan işlem; emirler, SL ve TP sunucuda
+  (`internal/demo`) dolar.
+- **Journal ve prop:** işlemlerin R cinsinden istatistiği, prop firması
+  kurallarına uzaklık.
+- **Backtest:** stratejileri maliyetleriyle sınar.
+
+> Bu uygulama **emir göndermez** ve hiçbir borsa API anahtarı tutmaz: yalnız
+> herkese açık piyasa verisini okur.
 >
 > **Giriş her zaman açık.** Panel, API ve canlı akış oturum ister; oturumsuz
-> yalnız giriş sayfası ve sağlık denetimi görünür. Kayıt sayfası yoktur,
-> hesaplar sunucuda `trader user` komutuyla açılır.
+> yalnız giriş ve kayıt sayfaları, örnek hesabın kapısı ve sağlık denetimi
+> görünür. Kayıt yöneticinin onayından geçer.
+
+## Mimari
+
+```mermaid
+flowchart LR
+  subgraph kaynak["Herkese açık veri"]
+    BN["Binance spot ve vadeli"]
+    HL["Hyperliquid"]
+    YH["Yahoo"]
+    RSS["RSS haberleri, ekonomik takvim"]
+  end
+  subgraph servis["trader (tek Go programı)"]
+    MK["market, feed<br/>mumlar ve önbellek"]
+    LV["live<br/>fiyat yayını"]
+    AL["alerts, ictalert"]
+    DM["demo<br/>emir, SL, TP"]
+    NW["news, calendar"]
+    SV["server<br/>HTTP API, oturum, gömülü panel"]
+    DB[("SQLite")]
+  end
+  BN -- WebSocket --> LV
+  BN & HL & YH -- HTTP --> MK
+  RSS --> NW
+  MK --> LV
+  LV --> AL & DM & SV
+  MK --> SV
+  AL & DM & NW & SV <--> DB
+  MK <--> DB
+  SV -- "HTTP + SSE" --> PN["Panel<br/>tarayıcı, telefon"]
+  AL & DM & NW --> TG["Telegram, Web Push"]
+```
+
+- **Tek süreç, tek dosya.** Panel, grafik kütüphanesi ve yazı tipi programın
+  içindedir (`web/embed.go`); kurulum bir dosyayı kopyalamaktır. Arayüzde
+  çatı ve derleme adımı yok, tarayıcının kendi modülleri kullanılır.
+- **Fiyat bir kez gelir, herkese dağılır.** Kaç sayfa açık olursa olsun
+  Binance'in spot ve vadeli yayınına birer bağlantı durur; `live.Hub` her sayfaya yalnız izlediği
+  sembolleri yollar. Alarm ve demo motoru aynı fiyatı dinler, bu yüzden
+  grafikte görülen fiyatla dolan emir aynıdır.
+- **Küçük bir makineye göre.** Servis 300 MB bellek tavanıyla paylaşılan
+  çekirdekli bir sunucuda çalışır; mumlar SQLite'ta önbelleklenir ve yalnız
+  eksik parça indirilir. Ölçümler: [Kaç sayfa kaldırır](#kaç-sayfa-kaldırır).
+- **Her satırın bir sahibi var.** Hesapların verisi `owner` sütunuyla ayrılır;
+  örnek hesap ayrı bir izin listesinin arkasındadır.
+- **Kurulum kendini geri alır.** `deploy.sh` testleri koşar, yedek alır,
+  kurar, doğrular; doğrulama düşerse önceki sürüme döner.
+- **Testler.** Yüzlerce Go testi ve gerçek Chrome'da 22 set
+  (`e2e/`), her PR'da; tarayıcı setleri uydurma fiyatlarla, piyasaya çıkmadan
+  koşar.
 
 ## Çalıştırma
 
@@ -328,7 +397,7 @@ istekte yeniden denenir.
 ## Geliştirme
 
 ```bash
-go test ./...          # yedi paketin tamamı
+go test ./...
 go test ./... -cover
 go vet ./...
 gofmt -l .
@@ -379,6 +448,7 @@ Testler `web/tests/` altında durur, `web/` kökünde değil: `web/embed.go` kö
 `*.js` dosyalarını binary'ye gömer, oraya konan bir test dosyası panele servis
 edilirdi.
 
-Panel `web/` altında, binary'ye gömülür (`web/embed.go`). Grafikler dış kütüphane
-olmadan canvas üzerine çizilir; renk paleti açık ve koyu tema için ayrı ayrı
+Panel `web/` altında, binary'ye gömülür (`web/embed.go`). Mumları
+lightweight-charts (`web/lib`) çizer; çizimler, katmanlar ve istatistik
+grafikleri kendi canvas kodumuzdur. Renk paleti açık ve koyu tema için ayrı ayrı
 seçilmiş ve renk körlüğü ayrımı doğrulanmıştır.
