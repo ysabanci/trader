@@ -15,6 +15,7 @@ import (
 	"fmt"
 	"log"
 	"math"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -652,20 +653,30 @@ func (e *Engine) Reset(owner string, balance float64) (store.DemoAccount, error)
 		return a, err
 	}
 	e.mu.Lock()
-	for sym, os := range e.orders {
-		keep := os[:0]
-		for _, o := range os {
-			if o.Owner != owner {
-				keep = append(keep, o)
-			}
-		}
-		e.orders[sym] = keep
-	}
+	e.dropOrders(owner)
 	e.mu.Unlock()
 	if e.publish != nil {
 		e.publish(owner, map[string]any{"event": "reset"})
 	}
 	return a, nil
+}
+
+// Forget drops owner's pending orders and open positions from memory, once
+// the store no longer has the account they belong to.
+func (e *Engine) Forget(owner string) {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	e.dropOrders(owner)
+	for sym, ps := range e.open {
+		e.open[sym] = slices.DeleteFunc(ps, func(p store.DemoPosition) bool { return p.Owner == owner })
+	}
+}
+
+// dropOrders drops owner's pending orders; e.mu is held.
+func (e *Engine) dropOrders(owner string) {
+	for sym, os := range e.orders {
+		e.orders[sym] = slices.DeleteFunc(os, func(o store.DemoOrder) bool { return o.Owner == owner })
+	}
 }
 
 // Quote returns the price symbol can be dealt at now, for the page.

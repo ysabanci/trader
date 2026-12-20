@@ -3,6 +3,7 @@ package server
 import (
 	"context"
 	"errors"
+	"log"
 	"net/http"
 	"strconv"
 	"strings"
@@ -13,7 +14,7 @@ import (
 )
 
 // The profile page: a signed-in user changes their own username and name,
-// their password, and ends sessions on other devices. The e-mail address is
+// their password, ends sessions on other devices, and deletes their account. The e-mail address is
 // not editable here — it is both the sign-in name and where reset links go, so
 // changing it needs the new address confirmed first, which this page does not
 // do.
@@ -22,6 +23,7 @@ func (s *Server) routeProfile(mux *http.ServeMux) {
 	mux.HandleFunc("POST /api/auth/profile", s.updateProfile)
 	mux.HandleFunc("POST /api/auth/password", s.changePassword)
 	mux.HandleFunc("POST /api/auth/logout-others", s.logoutOthers)
+	mux.HandleFunc("POST /api/auth/delete-account", s.deleteAccount)
 }
 
 // profileEdits bounds how often one account can change its profile. A
@@ -87,10 +89,39 @@ func (s *Server) updateProfile(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, map[string]any{"username": username, "firstName": first, "lastName": last})
 }
 
-// changePassword needs the current password. A wrong one counts against the
-// same throttle as a failed sign-in: otherwise a borrowed session — a laptop
-// left open — could be used to guess the password at full speed, and then
-// keep the account after the session ends.
+// confirmPassword checks the account's password before something a session
+// alone must not be enough for, answering the request itself when it is
+// wrong. A wrong one counts against the same throttle as a failed sign-in:
+// otherwise a borrowed session — a laptop left open — could be used to guess
+// the password at full speed. failed is the kind the sign-in log records.
+func (s *Server) confirmPassword(ctx context.Context, w http.ResponseWriter, r *http.Request, password, failed string) bool {
+	a, m := authedOf(r), s.sessions
+	now := m.now()
+	key := accountKey(a.user.ID)
+	if wait := m.byAccount.Wait(key, now); wait > 0 {
+		w.Header().Set("Retry-After", strconv.Itoa(int(wait.Seconds())+1))
+		writeErr(w, http.StatusTooManyRequests, errors.New("Çok fazla hatalı deneme, biraz sonra tekrar deneyin"))
+		return false
+	}
+	if err := auth.VerifyPassword(ctx, a.user.PasswordHash, password); err != nil {
+		if ctx.Err() != nil {
+			writeErr(w, http.StatusServiceUnavailable, errors.New("sunucu meşgul, biraz sonra tekrar deneyin"))
+			return false
+		}
+		m.byAccount.Fail(key, now)
+		s.store.LogAuthEvent(store.AuthEvent{Time: now, UserID: a.user.ID, Email: a.user.Email, Kind: failed,
+			IP: clientIP(r), Agent: r.UserAgent()})
+		writeJSON(w, http.StatusBadRequest, fieldError{Error: "Mevcut şifre yanlış", Field: "current"})
+		return false
+	}
+	return true
+}
+
+// accountKey is the account's line in the failed-password throttle.
+func accountKey(id int64) string { return "acct:u" + strconv.FormatInt(id, 10) }
+
+// changePassword needs the current password: a borrowed session must not keep
+// the account after it ends.
 //
 // Every other session ends; this browser gets a fresh one, so the person
 // changing their password stays signed in and anyone else is out.
@@ -111,23 +142,9 @@ func (s *Server) changePassword(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	now := m.now()
-	key := "acct:u" + strconv.FormatInt(a.user.ID, 10)
-	if wait := m.byAccount.Wait(key, now); wait > 0 {
-		w.Header().Set("Retry-After", strconv.Itoa(int(wait.Seconds())+1))
-		writeErr(w, http.StatusTooManyRequests, errors.New("Çok fazla hatalı deneme, biraz sonra tekrar deneyin"))
-		return
-	}
 	ctx, cancel := context.WithTimeout(r.Context(), 20*time.Second)
 	defer cancel()
-	if err := auth.VerifyPassword(ctx, a.user.PasswordHash, req.Current); err != nil {
-		if ctx.Err() != nil {
-			writeErr(w, http.StatusServiceUnavailable, errors.New("sunucu meşgul, biraz sonra tekrar deneyin"))
-			return
-		}
-		m.byAccount.Fail(key, now)
-		s.store.LogAuthEvent(store.AuthEvent{Time: now, UserID: a.user.ID, Email: a.user.Email, Kind: "password_change_fail",
-			IP: clientIP(r), Agent: r.UserAgent()})
-		writeJSON(w, http.StatusBadRequest, fieldError{Error: "Mevcut şifre yanlış", Field: "current"})
+	if !s.confirmPassword(ctx, w, r, req.Current, "password_change_fail") {
 		return
 	}
 	if err := auth.CheckPassword(req.Password, a.user.Email); err != nil {
@@ -148,7 +165,7 @@ func (s *Server) changePassword(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, http.StatusInternalServerError, say("şifre değiştirilemedi"))
 		return
 	}
-	m.byAccount.Reset(key)
+	m.byAccount.Reset(accountKey(a.user.ID))
 	s.store.LogAuthEvent(store.AuthEvent{Time: now, UserID: a.user.ID, Email: a.user.Email, Kind: "password_changed",
 		IP: clientIP(r), Agent: r.UserAgent()})
 	m.tell("🔑 Trader: şifre değiştirildi, diğer oturumlar kapatıldı\n%s\nIP: %s", a.user.Email, clientIP(r))
@@ -175,6 +192,62 @@ func (s *Server) logoutOthers(w http.ResponseWriter, r *http.Request) {
 	s.store.LogAuthEvent(store.AuthEvent{Time: time.Now(), UserID: a.user.ID, Email: a.user.Email, Kind: "logout_others",
 		IP: clientIP(r), Agent: r.UserAgent()})
 	writeJSON(w, http.StatusOK, map[string]any{"ended": n})
+}
+
+// deleteAccount erases the signed-in account, which its password confirms.
+func (s *Server) deleteAccount(w http.ResponseWriter, r *http.Request) {
+	noStore(w)
+	a := authedOf(r)
+	if a == nil || s.sessions == nil {
+		writeErr(w, http.StatusUnauthorized, errors.New("oturum gerekli"))
+		return
+	}
+	var req struct {
+		Current string `json:"current"`
+	}
+	if err := decode(w, r, &req, 4<<10); err != nil {
+		writeErr(w, http.StatusBadRequest, errors.New("geçersiz istek"))
+		return
+	}
+	ctx, cancel := context.WithTimeout(r.Context(), 20*time.Second)
+	defer cancel()
+	if !s.confirmPassword(ctx, w, r, req.Current, "account_delete_fail") {
+		return
+	}
+	if err := s.eraseAccount(r.Context(), a.user); errors.Is(err, store.ErrLastAdmin) {
+		writeErr(w, http.StatusConflict, err)
+		return
+	} else if err != nil {
+		log.Printf("hesap %s silinemedi: %v", a.user.Owner(), err)
+		writeErr(w, http.StatusInternalServerError, say("hesap silinemedi"))
+		return
+	}
+	clearSessionCookies(w, r)
+	w.WriteHeader(http.StatusNoContent)
+}
+
+// eraseAccount deletes u from the store and from what the running service
+// remembers, and tells the operator — with the account's number only: the
+// point is that nothing else of it is left.
+//
+// Once begun it runs to the end: a closed tab must not leave the store
+// without the account and the engines with it.
+func (s *Server) eraseAccount(ctx context.Context, u store.User) error {
+	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 30*time.Second)
+	defer cancel()
+	if err := s.store.DeleteUser(ctx, u.ID, time.Now()); err != nil {
+		return err
+	}
+	if s.demo != nil {
+		s.demo.Forget(u.Owner())
+	}
+	s.alerts.Reload()
+	s.liveSymbolsChanged(u.Owner())
+	log.Printf("hesap silindi: %s", u.Owner())
+	if s.sessions != nil {
+		s.sessions.tell("🗑 Trader: bir hesap silindi (#%d)", u.ID)
+	}
+	return nil
 }
 
 // device describes a session for the list: browser and platform, not the

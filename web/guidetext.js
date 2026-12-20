@@ -794,6 +794,7 @@ export const SECTIONS = [
           { t: "Profil", d: "E-posta (giriş ve şifre sıfırlama adresin; buradan değiştirilemez), **Kullanıcı adı** (3–20 karakter: küçük harf, rakam, _ ve .), **Ad**, **Soyad**. **Kaydet** ile kaydedilir." },
           { t: "Şifre değiştir", d: "Mevcut şifren ve iki kez yeni şifren. En az 12 karakter olmalı; kelimelerden kurulmuş bir cümle de olur. Şifre değişince diğer cihazlardaki oturumlar kapanır." },
           { t: "Oturumlar", d: "Hesabının açık olduğu cihazlar. **Diğer cihazlardan çık** bu cihaz dışındaki bütün oturumları kapatır." },
+          { t: "Hesabı sil", d: "Profil'in en altında; şifreni yazıp onaylarsın. Hesabın ve içindeki her şey hemen silinir, **geri alınamaz**. Yedeklerdeki kopyalar yaklaşık 30 gün içinde silinir. Saklamak istersen önce Journal'ını Excel olarak indir. Tek yönetici hesabı silinemez." },
           { t: "Giriş", d: "E-posta ya da kullanıcı adınla ve şifrenle. Art arda çok sayıda hatalı deneme o hesap için girişi bir süre durdurur." },
           { t: "Şifremi unuttum", d: "E-posta adresine bir şifre sıfırlama bağlantısı gelir." },
           { t: "Kayıt ol", d: "Başvuru yöneticinin onayına gider. Onaylanınca e-postana 7 gün geçerli bir etkinleştirme bağlantısı gelir." },

@@ -1924,6 +1924,7 @@ td { font-family: var(--mono); font-variant-numeric: tabular-nums; }
   .login-submit { padding: 13px 12px; font-size: 16px; border-radius: 8px; }
 }
 .login-error { margin: 0; padding: 8px 10px; border-radius: var(--r); font-size: 13px; color: var(--down); background: color-mix(in srgb, var(--down) 12%, transparent); border: 1px solid color-mix(in srgb, var(--down) 35%, transparent); }
+.login-note { margin: 0; padding: 8px 10px; border-radius: var(--r); font-size: 13px; color: var(--text); background: var(--surface-3); border: 1px solid var(--border-2); }
 .login-submit { padding: 9px 12px; font-size: 14px; margin-top: 4px; }
 
 /* Account menu in the top bar. */
@@ -1990,6 +1991,11 @@ td { font-family: var(--mono); font-variant-numeric: tabular-nums; }
 .profile-wrap { max-width: 640px; margin: 0 auto; padding: 16px; display: flex; flex-direction: column; gap: 16px; }
 .pf-body { padding: 14px; display: flex; flex-direction: column; gap: 12px; }
 .pf-actions { display: flex; justify-content: flex-end; align-items: center; gap: 10px; }
+.pf-text { margin: 0; font-size: 13px; line-height: 1.55; color: var(--text-muted); }
+.pf-text strong { color: var(--text); }
+.pf-text a { color: var(--accent); }
+#pf-delete .danger-line { color: var(--down); border-color: color-mix(in srgb, var(--down) 45%, transparent); }
+#pf-delete .danger-line:hover { border-color: var(--down); background: color-mix(in srgb, var(--down) 12%, transparent); }
 .pf-ok { color: var(--up); font-size: 13px; }
 #pf-email[readonly] { color: var(--text-muted); cursor: default; }
 .ss-row { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 8px 0; border-bottom: 1px solid var(--border); }

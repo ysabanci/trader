@@ -25,6 +25,8 @@ Komutlar:
   passwd       şifre değiştir (hesabın bütün oturumları kapanır)
   profile      kullanıcı adı / ad / soyad ayarla, --admin ile yönetici yap
   logout-all   hesabın bütün oturumlarını kapat
+  delete       hesabı ve bütün verilerini kalıcı olarak sil (e-postayı
+               bir kez daha yazarak onaylanır; geri alınamaz)
   list         hesapları, rolleri ve açık oturum sayılarını göster
   pending      onay bekleyen kayıt başvurularını göster
   approve      başvuruyu onayla, etkinleştirme e-postası gönder (--id)
@@ -66,7 +68,7 @@ func runUser(args []string) int {
 
 	req.Username, req.FirstName, req.LastName, req.Admin, req.ID = *username, *first, *last, *admin, *id
 	switch op {
-	case "add", "passwd", "logout-all", "profile":
+	case "add", "passwd", "logout-all", "profile", "delete":
 		if *email == "" {
 			*email = prompt(in, "E-posta: ")
 		}
@@ -88,6 +90,11 @@ func runUser(args []string) int {
 			return 1
 		}
 		req.Password = pw
+	}
+
+	if op == "delete" && !strings.EqualFold(prompt(in, "Geri alınamaz. Onaylamak için e-postayı yeniden yaz: "), strings.TrimSpace(*email)) {
+		fmt.Fprintln(os.Stderr, "e-posta eşleşmedi, hiçbir şey silinmedi")
+		return 1
 	}
 
 	resp, err := call(path, req)

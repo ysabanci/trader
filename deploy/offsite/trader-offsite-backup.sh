@@ -21,6 +21,7 @@
 #   TRADER_BACKUP_KEEP     30 (days)
 #   TRADER_BACKUP_RECIPIENT_FILE  /etc/trader/backup.age.pub
 #   TRADER_STATUS_DIR      /var/lib/private/trader
+#   TRADER_DEPLOY_COPIES   /var/backups/trader
 set -euo pipefail
 
 DIR="${TRADER_BACKUP_DIR:-/var/lib/private/trader/backups}"
@@ -28,6 +29,7 @@ BUCKET="${TRADER_BACKUP_BUCKET:-trader-backups}"
 KEEP_DAYS="${TRADER_BACKUP_KEEP:-30}"
 RECIPIENT="${TRADER_BACKUP_RECIPIENT_FILE:-/etc/trader/backup.age.pub}"
 STATUS="${TRADER_STATUS_DIR:-/var/lib/private/trader}"
+COPIES="${TRADER_DEPLOY_COPIES:-/var/backups/trader}"
 OCI="${OCI_CLI:-/root/oci-venv/bin/oci}"
 AGE="${AGE_BIN:-/usr/local/bin/age}"
 export OCI_CLI_AUTH=instance_principal SUPPRESS_LABEL_WARNING=True
@@ -93,4 +95,11 @@ for old in $OLD; do
   [ "$old" = "$NAME" ] && continue
   "$OCI" os object delete -ns "$NS" -bn "$BUCKET" --object-name "$old" --force >/dev/null && echo "silindi: $old"
 done
+
+# The database copies deploy.sh keeps to roll back with go at the same age.
+# It keeps the last five, however old: with no deploy for months an account
+# deleted since would stay in them, and the privacy promise is 30 days.
+if [ -d "$COPIES" ]; then
+  find "$COPIES" -maxdepth 1 -type f -name 'trader.db-*' -mtime "+$KEEP_DAYS" -print -delete
+fi
 echo "tamam"

@@ -1,4 +1,5 @@
-// Profile page: username and name, password, and sessions on other devices.
+// Profile page: username and name, password, sessions on other devices, and
+// deleting the account.
 
 import { $, el, api, post, guard, toast, ask } from "./core.js";
 
@@ -40,7 +41,27 @@ export async function loadProfile() {
   f.elements.firstName.value = me.firstName || "";
   f.elements.lastName.value = me.lastName || "";
   $("#pw-form").elements.username.value = me.email; // lets a password manager pair the new password with the account
+  $("#del-form").elements.username.value = me.email;
   await loadSessions();
+}
+
+// forgetDevice leaves nothing of a deleted account in this browser: the
+// settings and figures the pages keep here, and its notifications. The mark
+// has the sign-in page say so, and clear once more what this page wrote on
+// its way out (login.js).
+async function forgetDevice() {
+  try {
+    localStorage.clear();
+    sessionStorage.clear();
+    sessionStorage.setItem("account-deleted", "1");
+  } catch { /* storage off: nothing was kept */ }
+  const unsubscribe = async () => {
+    const reg = await navigator.serviceWorker?.getRegistration("/");
+    await (await reg?.pushManager?.getSubscription())?.unsubscribe();
+  };
+  // The push service may be slow to answer, and the server has already
+  // forgotten the subscription: two seconds, then on.
+  await Promise.race([unsubscribe().catch(() => {}), new Promise((r) => setTimeout(r, 2000))]);
 }
 
 async function loadSessions() {
@@ -102,6 +123,26 @@ function wire() {
       pw.reset();
       toast(r.data.ended ? `Şifre değişti, ${r.data.ended} cihazdaki oturum kapatıldı` : "Şifre değişti");
       await loadSessions();
+    } finally {
+      btn.disabled = false;
+    }
+  }));
+
+  const del = $("#del-form");
+  const delErr = $("#del-error");
+  del.addEventListener("submit", guard(async (ev) => {
+    ev.preventDefault();
+    showError(delErr, del, "");
+    const current = del.elements.current.value;
+    if (!current) return showError(delErr, del, "Şifre gerekli", "current");
+    if (!(await ask({ title: "Hesabın silinsin mi?", text: "Hesabın ve bütün verilerin şimdi silinir. Geri alınamaz.", ok: "Kalıcı olarak sil", danger: true }))) return;
+    const btn = $("#del-go");
+    btn.disabled = true;
+    try {
+      const r = await fieldPost("/api/auth/delete-account", { current });
+      if (!r.ok) { showError(delErr, del, r.data.error || "Hesap silinemedi", r.data.field); return; }
+      await forgetDevice();
+      location.replace("/login");
     } finally {
       btn.disabled = false;
     }
