@@ -121,12 +121,13 @@ export function setPrivacy(on) {
 // ("not_found", "rate_limited", … — internal/server/errcode.go) to act on.
 // A server-side trouble carries a short reference that is also in the log.
 export class ApiError extends Error {
-  constructor(message, { status = 0, code = "", ref = "" } = {}) {
+  constructor(message, { status = 0, code = "", ref = "", passing = false } = {}) {
     super(message);
     this.name = "ApiError";
     this.status = status;
     this.code = code;
     this.ref = ref;
+    this.passing = passing; // trouble on the way, not an answer: worth asking again
   }
 }
 
@@ -134,6 +135,7 @@ export class ApiError extends Error {
 // a page from nginx instead of the app's JSON (the app restarting).
 const NO_NET = "Bağlantı kurulamadı; internet bağlantını kontrol et.";
 const NO_APP = "Sunucuya şu an ulaşılamıyor; biraz sonra tekrar dene.";
+const TOO_FAST = "Çok hızlı istek geldi; birkaç saniye sonra tekrar dene.";
 
 // Identical plain GETs in flight together are asked once: at start the
 // modules and the open page each read the watchlist, the demo, the prop
@@ -169,7 +171,30 @@ export function api(path, opts = {}) {
   });
 }
 
+// A read that met a moment's trouble on the way — the line dropped, nginx
+// answering for an app that is restarting, or its limit on requests — is
+// asked again after each of these before anyone hears of it. What the app
+// itself says (always JSON) stands, and a write is never sent twice.
+const RETRY_AFTER = [700, 2000];
+const pause = (ms, signal) => new Promise((resolve, reject) => {
+  const t = setTimeout(resolve, ms);
+  signal?.addEventListener("abort", () => { clearTimeout(t); reject(new DOMException("aborted", "AbortError")); }, { once: true });
+});
+
 async function request(path, opts = {}) {
+  const read = !opts.body && (!opts.method || opts.method === "GET");
+  for (const wait of RETRY_AFTER) {
+    try {
+      return await requestOnce(path, opts);
+    } catch (err) {
+      if (!read || !err.passing || opts.signal?.aborted) throw err;
+    }
+    await pause(wait + Math.random() * 300, opts.signal);
+  }
+  return requestOnce(path, opts);
+}
+
+async function requestOnce(path, opts) {
   let res;
   try {
     res = await fetch(path, {
@@ -178,7 +203,7 @@ async function request(path, opts = {}) {
     });
   } catch (err) {
     if (err?.name === "AbortError") throw err;
-    throw new ApiError(NO_NET, { code: "network" });
+    throw new ApiError(NO_NET, { code: "network", passing: true });
   }
   if (res.status === 401) {
     toLogin();
@@ -190,7 +215,8 @@ async function request(path, opts = {}) {
   try { data = text ? JSON.parse(text) : null; } catch { /* non-JSON error body */ }
   if (!res.ok) {
     if (!data?.error) {
-      throw new ApiError(res.status >= 500 ? NO_APP : `İstek yapılamadı (HTTP ${res.status})`, { status: res.status, code: res.status >= 500 ? "unavailable" : "invalid" });
+      if (res.status === 429) throw new ApiError(TOO_FAST, { status: 429, code: "rate_limited", passing: true });
+      throw new ApiError(res.status >= 500 ? NO_APP : `İstek yapılamadı (HTTP ${res.status})`, { status: res.status, code: res.status >= 500 ? "unavailable" : "invalid", passing: res.status >= 502 });
     }
     const ref = data.ref || "";
     throw new ApiError(ref ? `${data.error} (kod ${ref})` : data.error, { status: res.status, code: data.code || "", ref });

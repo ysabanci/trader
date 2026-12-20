@@ -40,6 +40,36 @@ try {
   check("T3b Pano ve izleme listesi fiyatı aynı haneyle yazar", places.length > 0 && places.every(([, a, b]) => a === b), JSON.stringify(places));
   await shot("v111_pano");
 
+  {
+    // An answer that does not come is not "no account": Pano keeps the figures
+    // it had and never offers to open what is already there. nginx's page, not
+    // the app's JSON, is what a page gets while the app restarts or past the
+    // limit on requests.
+    const failing = (paths, times) => `(() => { const real = window.__fetch ||= window.fetch; const left = {}; window.__tries = {};
+      window.fetch = (p, o) => { const k = String(p).split('?')[0]; if (!${JSON.stringify(paths)}.includes(k) || (left[k] ??= ${times}) <= 0) return real(p, o);
+        left[k]--; window.__tries[k] = (window.__tries[k] || 0) + 1; return Promise.resolve(new Response('<html>503</html>', { status: 503 })); }; })()`;
+    const demoCard = () => js(`document.querySelectorAll('#home-root .home-card')[1]?.textContent || ''`);
+    const reload = () => js(`import('@/home.js').then((m) => m.loadHome())`);
+    await js(failing(["/api/demo", "/api/prop/account"], 99));
+    await reload();
+    const kept = await demoCard();
+    check("T3c demo yanıtı gelmeyince Pano son rakamları koruyor, 'hesap aç' demiyor", /Bakiye/.test(kept) && !/hesabı aç/.test(kept), kept.slice(0, 90));
+    await js(failing(["/api/demo"], 1));
+    await reload();
+    const second = await js(`({ tries: window.__tries['/api/demo'], text: document.querySelectorAll('#home-root .home-card')[1].textContent.slice(0, 40) })`);
+    check("T3d bir kez düşen okuma kendiliğinden yeniden soruluyor", second.tries === 1 && /Bakiye/.test(second.text), JSON.stringify(second));
+    // Never seen on this device: the card says so and asks again on a press.
+    await js(`Object.keys(localStorage).filter((k) => k.startsWith('home.cache:')).forEach((k) => localStorage.removeItem(k))`);
+    const early = (await b.send("Page.addScriptToEvaluateOnNewDocument", { source: failing(["/api/demo"], 99) })).result.identifier;
+    await b.send("Page.reload"); await sleep(6000);
+    const none = await demoCard();
+    await b.send("Page.removeScriptToEvaluateOnNewDocument", { identifier: early });
+    await js(`window.fetch = window.__fetch`);
+    await js(`[...document.querySelectorAll('#home-root .home-card')][1].querySelector('button.home-cta').click()`); await sleep(1500);
+    const back = await demoCard();
+    check("T3e hiç görülmemişse 'yüklenemedi', Yeniden dene getiriyor", /yüklenemedi.*Yeniden dene/.test(none) && /Bakiye/.test(back), JSON.stringify({ none, back: back.slice(0, 40) }));
+  }
+
   await js(`[...document.querySelectorAll('.home-card header button')].find((b) => b.textContent.startsWith('Tüm haberler')).click()`); await sleep(1500);
   check("T4 Tüm haberler → Haberler, sekme 'Pano · Haberler'", (await view()) === "view-news" && (await selected())[0] === "Pano · Haberler", `${await view()} ${await selected()}`);
 
@@ -209,6 +239,9 @@ try {
   await go("/grafik/ETHUSDT/1h", 5000);
   const chart = await js(`${b.MOD("chart.js")}.then((C) => { const s = C.chartState(); return { sym: s.symbol, iv: s.interval, path: location.pathname }; })`);
   check("T17 /grafik/ETHUSDT/1h o sembol ve periyot", chart.sym === "binance:ETHUSDT" && chart.iv === "1h" && chart.path === "/grafik/ETHUSDT/1h", JSON.stringify(chart));
+  await go("/grafik/EURUSD/1h", 5000);
+  const pair = await js(`${b.MOD("chart.js")}.then((C) => { const s = C.chartState(); return { sym: s.symbol, path: location.pathname, name: document.getElementById('chart-symbol').textContent }; })`);
+  check("T17b parite adresi sade: /grafik/EURUSD", pair.sym === "yahoo:EURUSD=X" && pair.path === "/grafik/EURUSD/1h" && pair.name === "EURUSD", JSON.stringify(pair));
   // until waits for the page to be ready rather than for a fixed time: a
   // fresh load of the app takes as long as it takes.
   const until = async (cond, ms = 8000) => { for (let t = 0; t < ms; t += 300) { try { if (await js(cond)) { await sleep(200); return; } } catch { /* the page is between documents */ } await sleep(300); } };

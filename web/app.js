@@ -97,9 +97,12 @@ const DAY = /^\d{4}-\d{2}-\d{2}$/, MONTH = /^\d{4}-\d{2}$/;
 // A Binance symbol is written bare (BTCUSDT); any other keeps its source.
 // Binance spot reads bare (/grafik/BTCUSDT), a Binance perpetual as
 // TradingView writes one (/grafik/XAUUSDT.P), a Hyperliquid one with its
-// venue (/grafik/SP500.HL), anything else as its reference.
+// venue (/grafik/SP500.HL), a currency pair by its name (/grafik/EURUSD),
+// anything else as its reference.
+const PAIR = /^(EUR|USD|GBP|JPY|CHF|CAD|AUD|NZD|TRY){2}$/;
 const symbolSlug = (sym) =>
-  sym.startsWith("binance:") ? sym.slice(8)
+  sym.startsWith("binance:") && !PAIR.test(sym.slice(8)) ? sym.slice(8)
+  : sym.startsWith("yahoo:") && sym.endsWith("=X") && PAIR.test(sym.slice(6, -2)) ? sym.slice(6, -2)
   : sym.startsWith("binancef:") ? `${sym.slice(9)}.P`
   : sym.startsWith("hl:") ? `${sym.slice(3)}.HL`
   : encodeURIComponent(sym);
@@ -107,6 +110,7 @@ const symbolOf = (slug) => {
   const s = decodeURIComponent(slug);
   if (s.includes(":")) return s;
   if (/^[A-Z0-9]+\.HL$/.test(s)) return `hl:${s.slice(0, -3)}`;
+  if (PAIR.test(s)) return `yahoo:${s}=X`;
   return /^[A-Z0-9]+\.P$/.test(s) ? `binancef:${s.slice(0, -2)}` : `binance:${s}`;
 };
 
@@ -637,6 +641,10 @@ function newsRow(it) {
   ]);
 }
 
+$("#news-fold").addEventListener("click", (ev) => {
+  const open = ev.currentTarget.closest(".news-side").classList.toggle("open");
+  ev.currentTarget.setAttribute("aria-expanded", String(open));
+});
 $("#news-refresh").addEventListener("click", guard(async (ev) => {
   // currentTarget is null once the event has been handled, after the await.
   const btn = ev.currentTarget;

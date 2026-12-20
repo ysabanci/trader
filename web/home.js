@@ -40,25 +40,24 @@ export const loadHome = guard(async () => {
   // The questions go at once, as they always did: the chart opening behind
   // Pano asks the same ones and shares their answers only while they are
   // on their way.
+  // An answer that did not come stays undefined: it is not "no account", and
+  // a card must not offer to open one the person already has.
+  const ask = (path) => api(path).catch(() => undefined);
   const fresh = Promise.all([
-    api("/api/watchlist").catch(() => []),
-    api("/api/demo").catch(() => null),
-    api("/api/prop/account").catch(() => null),
-    api("/api/alerts").catch(() => null),
-    api("/api/news?limit=6").catch(() => []),
-    api("/api/journal").catch(() => []),
-    api("/api/book/settings").catch(() => null),
+    ask("/api/watchlist"), ask("/api/demo"), ask("/api/prop/account"), ask("/api/alerts"),
+    ask("/api/news?limit=6"), ask("/api/journal"), ask("/api/book/settings"),
   ]);
   // Meanwhile the last figures this account saw on this device: a phone
   // stood on the skeleton for one to three seconds while the seven answers
   // came.
   const key = await cacheKey();
-  if (key && root.querySelector(":scope > .skel")) {
-    const kept = readCache(key);
-    if (kept) paint(root, kept);
-  }
+  const kept = state.last || (key && readCache(key)) || {};
+  if (root.querySelector(":scope > .skel") && Object.keys(kept).length) paint(root, kept);
   const [watch, demo, prop, alerts, news, trades, settings] = await fresh;
   const data = { watch, demo, prop, alerts, news, trades, settings };
+  // What did not come keeps the figures last seen.
+  for (const k of Object.keys(data)) if (data[k] === undefined) data[k] = kept[k];
+  state.last = data;
   paint(root, data);
   if (key) writeCache(key, data);
   // The countdown moves on its own; nothing else on the page needs a timer.
@@ -70,6 +69,7 @@ export const loadHome = guard(async () => {
 });
 
 function paint(root, { watch, demo, prop, alerts, news, trades, settings }) {
+  state.watchMissing = watch === undefined;
   state.watch = (watch?.items || watch || []).map((w) => w.symbol || w).filter(Boolean);
   root.replaceChildren(
     balanceCard(trades, settings, demo?.account?.start),
@@ -110,7 +110,7 @@ function writeCache(key, data) {
 // With nothing to draw it says how the chart fills and leads to the Journal.
 function balanceCard(trades, s, demoStart) {
   const fmt = (v, d = 2) => v.toLocaleString(NUM_LOCALE, { minimumFractionDigits: d, maximumFractionDigits: d });
-  if (!s) return el("span", { hidden: "" });
+  if (!s || trades === undefined) return el("span", { hidden: "" });
   // One account, the one last traded, from its own start: balances of
   // different accounts do not add up.
   const acct = latestAccount(trades);
@@ -163,14 +163,21 @@ function releasesBody() {
     const e = g.events[0];
     box.append(el("div", { class: "home-row" }, [
       el("i", { class: `home-dot ${g.high ? "high" : "medium"}`, title: g.high ? "Yüksek etkili" : "Orta etkili" }),
-      el("span", { class: "home-main", text: `${e.currency} ${e.title}${g.events.length > 1 ? ` +${g.events.length - 1}` : ""}` }),
+      el("span", { class: "home-main", text: `${e.currency} ${e.title}${g.events.length > 1 ? ` · +${g.events.length - 1} haber` : ""}` }),
       el("b", { class: "home-num", text: g.left }),
     ]));
   }
   return box;
 }
 
+// missing is a card whose answer did not come and was never seen before.
+const missing = () => el("div", {}, [
+  el("p", { class: "home-empty", text: "Şu an yüklenemedi." }),
+  el("button", { type: "button", class: "ghost small home-cta", text: "Yeniden dene", onclick: () => loadHome() }),
+]);
+
 function demoBody(v) {
+  if (v === undefined) return missing();
   if (!v?.account) return el("div", {}, [
     el("p", { class: "home-empty", text: "Sanal parayla canlı fiyattan işlem dene; gerçek para gerekmez." }),
     cta("Demo hesabı aç", openDemo),
@@ -198,6 +205,7 @@ function demoBody(v) {
 }
 
 function propBody(v) {
+  if (v === undefined) return missing();
   const st = v?.standing;
   if (!st) return el("div", {}, [
     el("p", { class: "home-empty", text: v?.error || "Prop hesabının günlük ve toplam zarar limitine ne kadar kaldığını burada ve üst çubukta izle." }),
@@ -218,6 +226,7 @@ function propBody(v) {
 }
 
 function alertsBody(res) {
+  if (res === undefined) return missing();
   const all = res?.alerts || [];
   const fired = all.filter((a) => a.triggered).sort((a, b) => Date.parse(b.triggered) - Date.parse(a.triggered)).slice(0, 5);
   const active = all.filter((a) => a.active).length;
@@ -235,6 +244,7 @@ function alertsBody(res) {
 }
 
 function newsBody(items) {
+  if (items === undefined) return missing();
   const box = el("div", { class: "home-list" });
   if (!items?.length) box.append(el("p", { class: "home-empty", text: "Haber yok." }));
   for (const n of items || []) {
@@ -265,6 +275,7 @@ function paintWatch() {
     painting = 0;
     const box = $("#home-watch");
     if (!box) return;
+    if (state.watchMissing) { box.replaceChildren(missing()); return; }
     if (!state.watch.length) {
       box.replaceChildren(el("p", { class: "home-empty", text: "İzleme listen boş." }), cta("Sembol ekle", () => {
         state.go("chart");

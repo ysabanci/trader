@@ -669,3 +669,31 @@ func TestYahooFourHourAsksForWholeBuckets(t *testing.T) {
 		t.Fatalf("bitiş %v, en erken %v olmalıydı", got, want)
 	}
 }
+
+// A name that begins with what was typed goes before one that has it inside:
+// on the way to "eth", "et" offered oil ("petrol") before ETHUSDT.
+func TestSearchPutsNamesThatBeginWithTheQueryFirst(t *testing.T) {
+	b := NewBinance(nil)
+	b.pairs = map[string]bool{"ETHUSDT": true, "BETHUSDT": true, "SOLUSDT": true, "EURUSDT": true}
+	r := NewRegistryWith(b, NewYahoo(nil))
+	order := func(q string) map[string]int {
+		at := map[string]int{}
+		for i, m := range r.Search(q, 50) {
+			at[m.Symbol] = i + 1
+		}
+		return at
+	}
+	et := order("et")
+	if et["binance:ETHUSDT"] != 1 || et["binancef:CLUSDT"] == 0 || et["binance:BETHUSDT"] < et["binancef:CLUSDT"] {
+		t.Errorf("et: %v", et)
+	}
+	if eur := order("eur"); eur["yahoo:EURUSD=X"] != 1 || eur["binance:EURUSDT"] < eur["yahoo:EURGBP=X"] {
+		t.Errorf("eur: %v", eur)
+	}
+	if usd := order("usd"); usd["yahoo:USDJPY=X"] == 0 || usd["yahoo:EURUSD=X"] > usd["binance:SOLUSDT"] {
+		t.Errorf("usd: %v", usd)
+	}
+	if oil := order("petrol"); oil["binancef:CLUSDT"] == 0 {
+		t.Errorf("petrol: %v", oil)
+	}
+}

@@ -3,6 +3,7 @@ package market
 import (
 	"sort"
 	"strings"
+	"unicode"
 )
 
 // Match is one search hit the panel can offer as a symbol suggestion.
@@ -129,6 +130,21 @@ var forexCatalogue = []Match{
 	{Symbol: "yahoo:^TNX", Label: "ABD 10 yıllık tahvil (US10Y)", Alias: "US10Y"},
 }
 
+// begins reports whether one of the instrument's names — its ticker, the
+// name traders use for it, a word of its label — starts with q.
+func begins(m Match, q string) bool {
+	_, sym, _ := strings.Cut(strings.ToUpper(m.Symbol), ":")
+	if strings.HasPrefix(strings.TrimLeft(sym, "^"), q) || strings.HasPrefix(strings.ToUpper(m.Symbol), q) || (m.Alias != "" && strings.HasPrefix(m.Alias, q)) {
+		return true
+	}
+	for _, w := range strings.FieldsFunc(strings.ToUpper(m.Label), func(r rune) bool { return !unicode.IsLetter(r) && !unicode.IsDigit(r) }) {
+		if strings.HasPrefix(w, q) {
+			return true
+		}
+	}
+	return false
+}
+
 // Search returns symbol suggestions across every provider.
 func (r *Registry) Search(q string, limit int) []Match {
 	q = strings.TrimSpace(q)
@@ -136,14 +152,20 @@ func (r *Registry) Search(q string, limit int) []Match {
 	out := []Match{}
 
 	// Forex, metals and indices first: the list is short and curated, so an
-	// exact intent like "eur" should not be buried under crypto pairs.
+	// exact intent like "eur" should not be buried under crypto pairs. That
+	// holds where a name begins with what was typed; one that only has it
+	// somewhere inside waits behind the pairs that begin with it ("et" on the
+	// way to "eth" put oil, "petrol", before ETHUSDT).
+	var inside, pairsInside []Match
 	for _, m := range forexCatalogue {
-		if q == "" ||
-			strings.Contains(strings.ToUpper(m.Symbol), upper) ||
-			strings.Contains(strings.ToUpper(m.Label), upper) ||
-			(m.Alias != "" && strings.Contains(m.Alias, upper)) {
-			m.Provider, _, _ = strings.Cut(m.Symbol, ":")
+		m.Provider, _, _ = strings.Cut(m.Symbol, ":")
+		switch {
+		case begins(m, upper):
 			out = append(out, m)
+		case strings.Contains(strings.ToUpper(m.Symbol), upper),
+			strings.Contains(strings.ToUpper(m.Label), upper),
+			strings.Contains(m.Alias, upper):
+			inside = append(inside, m)
 		}
 	}
 
@@ -159,13 +181,15 @@ func (r *Registry) Search(q string, limit int) []Match {
 			found = v.Search(q, limit)
 		}
 		for _, sym := range found {
-			out = append(out, Match{
-				Symbol:   "binance:" + sym,
-				Label:    sym,
-				Provider: "binance",
-			})
+			m := Match{Symbol: "binance:" + sym, Label: sym, Provider: "binance"}
+			if strings.HasPrefix(sym, upper) {
+				out = append(out, m)
+			} else {
+				pairsInside = append(pairsInside, m)
+			}
 		}
 	}
+	out = append(append(out, inside...), pairsInside...)
 
 	if limit > 0 && len(out) > limit {
 		out = out[:limit]

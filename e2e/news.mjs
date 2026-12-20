@@ -91,6 +91,16 @@ try {
   check("N6 süzgeç değişince yeniden ilk 100 (yalnız Ajans A)", got.length === 100 && got.every((t) => Number(t.split(" ")[1]) % 2 === 1) && (await count()) === "100+ başlık",
     JSON.stringify(await js(`window.__news.asked.slice(-3).map((a) => a.limit + (a.before ? "b" : ""))`)) +
     `${got.length} ${await count()}`);
+
+  // On a phone the headlines come first, the sources under their heading.
+  await b.send("Emulation.setDeviceMetricsOverride", { width: 390, height: 800, deviceScaleFactor: 2, mobile: true }); await sleep(400);
+  const side = () => js(`(() => { const s = document.querySelector('.news-side').getBoundingClientRect(), m = document.querySelector('.news-main').getBoundingClientRect();
+    return { side: Math.round(s.height), main: Math.round(m.top), sources: document.getElementById('news-sources').offsetHeight, open: document.getElementById('news-fold').getAttribute('aria-expanded') }; })()`);
+  const shut = await side();
+  await js(`document.getElementById('news-fold').click()`);
+  const opened = await side();
+  await js(`document.getElementById('news-fold').click()`);
+  check("N7 telefonda haberler önde; kaynaklar başlığa dokununca açılıyor", shut.side < 70 && shut.main < 140 && shut.sources === 0 && opened.sources > 60 && opened.open === "true", JSON.stringify({ shut, opened }));
 } catch (err) {
   check("news suite", false, err.message);
 }
