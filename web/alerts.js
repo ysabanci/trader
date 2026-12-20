@@ -9,7 +9,7 @@
 import { $, el, svg, api, post, put, patch, del, toast, guard, onLive, placeMenu, price, ticker, undoable, claimTouch, FINGER, quotes } from "./core.js";
 import { menuOpen } from "./popmenu.js";
 import { TOOLS } from "./tools.js";
-import { onPane, togglePane, sidePane, setRailCount, sheetFull } from "./sidebar.js";
+import { onPane, setPane, togglePane, sidePane, setRailCount, sheetFull } from "./sidebar.js";
 
 // Tools an alert can sit on, by the shape of the condition they make.
 const LEVEL_TOOLS = ["horizontal", "horizontalRay", "liquidity", "levelLine", "priceLabel"];
@@ -85,10 +85,21 @@ export async function refresh() {
     // Only the admin, whose messages follow the service's chats, may see or
     // change where each kind goes; anyone else links a chat of their own.
     state.tg = state.link?.admin && state.telegram ? await api("/api/telegram").catch(() => state.tg) : null;
+    state.read = true;
   } catch { /* the list stays as it was; the next event retries */ }
   updateBadge();
   state.ctx?.redraw();
   renderList();
+  document.dispatchEvent(new CustomEvent("alerts-read"));
+}
+
+// alertsState is what the first steps (steps.js) ask of the alerts: how many
+// there are, whether Telegram can be linked here, and whether a message
+// reaches the person with the page closed.
+export function alertsState() {
+  const l = state.link;
+  return { read: !!state.read, count: mine().length, telegram: !!l?.available,
+    reaches: !!l?.linked || !!(l?.admin && state.telegram) || device.on };
 }
 
 // mine is the account's alerts as the page shows them: without those just
@@ -600,6 +611,12 @@ function popover() {
 // The list is the side panel's Alarmlar pane; the bell opens and closes it.
 export function openAlertList() {
   togglePane("alerts");
+}
+
+// openAlertTab opens the pane on one of its tabs.
+export function openAlertTab(tab) {
+  pickTab(tab);
+  setPane("alerts");
 }
 
 // The pane's three jobs, a tab each: the alerts themselves; the ones set by a
