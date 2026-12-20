@@ -6,7 +6,7 @@ import {
   $, $$, el, extLink, api, post, patch, del, toast, guard, onLive, placeMenu,
   initTheme, onTheme, connectLive, startClock,
   price, pct, money, num0, num1, signClass, ago, stamp, ticker, ok, undoable,
-  privacyOn, setPrivacy,
+  privacyOn, setPrivacy, whoAmI,
 } from "./core.js";
 import { initChart, loadWatchlist, refreshChartTheme, restoreIndicators, openSaved, chartState, liveQuote, chartFocused, setFocus, loadSymbol, LAYERS, toggleLayer, startOn, openFirst, openSymbolSearch } from "./chart.js";
 import { initTips } from "./tips.js";
@@ -22,6 +22,7 @@ import { initCalendar } from "./calendar.js";
 import { initPropGuard, useProfiles } from "./propguard.js";
 import { initSidebar, togglePane, setPane, sidePane, onPaneChange, isPhone } from "./sidebar.js";
 import { initTicker, toggleTicker } from "./ticker.js";
+import { startSteps } from "./steps.js";
 
 /* ── routing ────────────────────────────────────────────────────────── */
 
@@ -1001,6 +1002,7 @@ initTheme();
 onTheme(() => refreshChartTheme());
 startClock();
 initAccount();
+whoAmI().then(startSteps).catch(() => { /* account.js says why */ });
 connectLive();
 
 try {

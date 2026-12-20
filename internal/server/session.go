@@ -382,7 +382,7 @@ func (s *Server) me(w http.ResponseWriter, r *http.Request) {
 	out := map[string]any{
 		"email": a.user.Email, "username": a.user.Username,
 		"firstName": a.user.FirstName, "lastName": a.user.LastName,
-		"role": a.user.Role, "sessionExpires": a.session.Expires,
+		"role": a.user.Role, "sessionExpires": a.session.Expires, "created": a.user.Created,
 	}
 	if a.user.IsAdmin() {
 		if n, err := s.store.CountPending(); err == nil {

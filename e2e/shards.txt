@@ -7,6 +7,6 @@
 #     (an off-list last symbol gives way to the list's first) failed two runs
 #     in three, a timing it does not meet on a fresh server.
 # A suite added to run.sh's ALL has to go on one of them, or run.sh refuses.
-tabs_dashboard layouts push navigation news account guest
+tabs_dashboard layouts push navigation news account guest steps
 demo journal chart_layers tradingview prop
 phone sidebar alerts backtest guide journal_calendar excel_import focus phone_touch

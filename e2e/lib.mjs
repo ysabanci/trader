@@ -49,7 +49,7 @@ export async function open({ port = 19291, width = 1440, height = 810, scale = 2
   for (const d of ["Runtime", "Page"]) await send(`${d}.enable`);
   await send("Emulation.setDeviceMetricsOverride", { width, height, deviceScaleFactor: scale, mobile: width < 700 });
   await send("Page.navigate", { url: BASE + "/login" }); await sleep(1500);
-  await js(`(() => { for (const k of ['layout', 'layout-cells']) localStorage.removeItem(k); localStorage.setItem('tz', '180'); localStorage.setItem('terminal-theme', '${theme}'); localStorage.setItem('theme.tv', '1'); })()`);
+  await js(`(() => { for (const k of ['layout', 'layout-cells']) localStorage.removeItem(k); localStorage.setItem('tz', '180'); localStorage.setItem('terminal-theme', '${theme}'); localStorage.setItem('theme.tv', '1'); localStorage.setItem('steps.off', '1'); })()`);
   // The sheet suites read the Journal as its list; journal_calendar opens the month itself.
   await js(`(() => { localStorage.setItem('layers.v1','1'); localStorage.setItem('book.view','list'); document.getElementById('login-email').value='${E2E_EMAIL}'; document.getElementById('login-password').value='${E2E_PASSWORD}'; document.getElementById('login-submit').click(); })()`);
   await sleep(4000);
