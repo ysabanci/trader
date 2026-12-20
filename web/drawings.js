@@ -138,6 +138,11 @@ export class DrawingLayer {
       this.changed();
       return;
     }
+    // Gone before the answer, not with it: an answer that never came left the
+    // last symbol's objects on this one's chart.
+    this.items = [];
+    this.undoStack = [];
+    this.redoStack = [];
     await this.load();
   }
 
@@ -298,7 +303,7 @@ export class DrawingLayer {
   env() {
     const f = grouped(this.priceDigits ?? 2);
     return {
-      w: this.w, h: this.h,
+      w: this.w, h: this.h, plot: this.plot(),
       // Prices as the axis writes them: 89,920.11, not 89920.11.
       fmt: (v) => (isFinite(v) ? f.format(v) : "—"),
       font: css("--sans"),
@@ -315,6 +320,13 @@ export class DrawingLayer {
       up: css("--up"),
       down: css("--down"),
     };
+  }
+
+  // plot is the part of the stage the candles are in: the rest is the two
+  // axes, whose numbers no drawing may cross.
+  plot() {
+    const ts = this.chart.timeScale();
+    return { w: Math.min(ts.width?.() || this.w, this.w), h: Math.max(0, this.h - (ts.height?.() || 0)) };
   }
 
   // regression fits a least-squares line to the closes inside an x range and
@@ -467,9 +479,15 @@ export class DrawingLayer {
       ctx.restore();
     }
 
+    // The objects stay inside the plot, their level chips on the axis.
+    const inPlot = { ...env, ...env.plot, fullW: env.w, chips: [] };
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(0, 0, inPlot.w, inPlot.h);
+    ctx.clip();
     if (!this.hidden) {
       for (const item of this.items) {
-        if (this.shown(item)) this.paint(ctx, item, env, item.id === this.selected);
+        if (this.shown(item)) this.paint(ctx, item, inPlot, item.id === this.selected);
       }
     }
 
@@ -481,11 +499,25 @@ export class DrawingLayer {
       if (pts.length >= 2 || def.points === 1) {
         ctx.save();
         ctx.globalAlpha = 0.85;
-        try { def.draw(ctx, padPoints(pts, def.points), this.style(), env); } catch { /* mid-gesture */ }
+        try { def.draw(ctx, padPoints(pts, def.points), this.style(), inPlot); } catch { /* mid-gesture */ }
         ctx.restore();
       }
       ctx.fillStyle = css("--accent");
       for (const p of pts) { ctx.beginPath(); ctx.arc(p.x, p.y, 3, 0, Math.PI * 2); ctx.fill(); }
+    }
+    ctx.restore();
+    for (const chip of inPlot.chips) {
+      ctx.save();
+      chip();
+      ctx.restore();
+    }
+
+    // What has to be read over any drawing: the alerts' and the demo
+    // account's tags.
+    if (this.foreground) {
+      ctx.save();
+      try { this.foreground(ctx, env); } catch (err) { console.warn(err); }
+      ctx.restore();
     }
   }
 

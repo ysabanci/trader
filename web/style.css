@@ -501,6 +501,7 @@ input::placeholder, textarea::placeholder { color: var(--text-muted); }
 .side-head > button:first-of-type { margin-left: auto; }
 .side-body { padding: 10px; display: flex; flex-direction: column; gap: 8px; }
 .source-list { display: flex; flex-direction: column; padding: 4px 0; }
+.news-fold { display: none; }
 .source-tier {
   display: flex; align-items: center; justify-content: space-between; gap: 7px;
   font-size: var(--fs-11); text-transform: uppercase; letter-spacing: .07em; font-weight: 600;
@@ -1489,7 +1490,19 @@ td { font-family: var(--mono); font-variant-numeric: tabular-nums; }
 
 @media (max-width: 900px) {
   .news-layout { grid-template-columns: 1fr; grid-template-rows: auto minmax(0, 1fr); }
-  .news-side { max-height: 200px; }
+  /* The headlines come first: the sources and the filter wait under their
+     heading, where they took the top third of a phone. */
+  .news-side { max-height: 60vh; }
+  .news-side .news-head { display: none; }
+  .news-side .news-fold {
+    display: flex; align-items: center; gap: 6px; flex: 1; min-height: 32px; padding: 0; border: 0; background: none;
+    font: inherit; letter-spacing: inherit; text-transform: inherit; color: inherit; text-align: left; cursor: pointer;
+  }
+  .news-side .news-fold::before { content: "▸"; transition: transform var(--dur-1, 120ms) ease; }
+  .news-side.open .news-fold::before { transform: rotate(90deg); }
+  .news-side:not(.open) > :not(.side-head:first-child) { display: none; }
+  .news-side:not(.open) > .side-head { border-bottom: 0; }
+  .news-side #news-refresh { min-width: 40px; min-height: 32px; }
   .side-panel { width: 280px; }
 }
 
@@ -1529,6 +1542,7 @@ td { font-family: var(--mono); font-variant-numeric: tabular-nums; }
   background: var(--surface-2); border: 1px solid var(--border);
   border-radius: 2px; padding: 1px 6px; white-space: nowrap;
 }
+.stale-flag.shut { color: var(--text-muted); cursor: help; }
 .stale-flag.act { cursor: pointer; }
 .stale-flag.act:hover { border-color: var(--warn); }
 
@@ -1806,7 +1820,7 @@ td { font-family: var(--mono); font-variant-numeric: tabular-nums; }
   /* The chart's head: the instrument (a tap lists the others), its price
      large and the day's change as a pill, the tools as icons; under them
      the timeframes as chips that scroll. */
-  .chart-toolbar { height: auto; flex-wrap: wrap; align-items: center; gap: 0 2px; padding: 8px 8px 6px; overflow: visible; border-bottom: 0; }
+  .chart-toolbar { position: relative; height: auto; flex-wrap: wrap; align-items: center; gap: 0 2px; padding: 8px 8px 6px; overflow: visible; border-bottom: 0; }
   .chart-toolbar .tb-sep, #btn-alerts, #btn-replay, .chart-toolbar .spacer { display: none; }
   .sym-block { order: 0; flex: 1 1 calc(100% - 46px); min-width: 0; align-items: center; gap: 8px; padding: 0 4px; }
   #btn-more { order: 1; }
@@ -1832,7 +1846,18 @@ td { font-family: var(--mono); font-variant-numeric: tabular-nums; }
      "pinch-zoom" here gave it the pinch: iOS zoomed the whole page like a
      picture instead of the chart. A long press opens the chart's menu: not
      iOS's callout or a selection. */
-  .chart-stage { touch-action: none; -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
+  .chart-stage { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
+  /* A finger's width for what a pointer hits at 11 px. */
+  .sym-fav { padding: 9px 6px; margin: -9px -2px -9px -6px; }
+  .sym-recent { padding: 12px 9px; margin: -12px 0 -12px -8px; font-size: 13px; }
+  .tf-group .tf.tf-more { min-width: 38px; justify-content: center; }
+  .cal-head .cal-nav { min-width: 40px; min-height: 36px; }
+  .bk-mode button { height: 34px; }
+  .star { min-width: 36px; min-height: 36px; margin: -9px; }
+  /* What the price is worth (old, a weekend's) goes on the chart, under the
+     move: beside the price it ran under the … button. */
+  .stale-flag { position: absolute; left: 12px; top: calc(100% + 26px); z-index: 4; }
+  #chart-flat { top: calc(100% + 50px); }
 
   /* A pane is a sheet over the chart, above the bottom bar, the chart dimmed
      behind it. */
@@ -2136,6 +2161,8 @@ html:not(.guest) .guest-only, html.guest .no-guest { display: none !important; }
     position: sticky; top: 0; z-index: 3; border-right: 0; border-bottom: 1px solid var(--border);
     background: var(--surface-1); padding: 8px 12px; overflow-x: auto; overflow-y: hidden;
   }
+  .guide-side { scrollbar-width: none; }
+  .guide-side::-webkit-scrollbar { display: none; }
   .guide-title { display: none; }
   .guide-toc { flex-direction: row; gap: 4px; white-space: nowrap; }
   .guide-link { padding: 4px 9px; font-size: 12.5px; border: 1px solid var(--border); border-radius: 999px; }
@@ -2154,6 +2181,12 @@ html:not(.guest) .guest-only, html.guest .no-guest { display: none !important; }
    would wrap over the candles they describe. */
 @media (max-width: 720px) {
   .chart-legend .lg-v, .chart-legend .lg-venue, .chart-legend .lg-sep { display: none; }
+}
+
+/* Any screen touched, a tablet's too: the chart takes the pinch and the drag.
+   Left to the browser, an iPad zoomed the whole page like a picture. */
+@media (pointer: coarse) {
+  .chart-stage { touch-action: none; }
 }
 
 /* navigation: the hand while the chart is dragged, and the way back to now */

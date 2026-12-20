@@ -126,6 +126,27 @@ function label(ctx, x, y, text, style, env, align = "left") {
   ctx.fillText(text, bx + padX, by + h / 2 + 0.5);
 }
 
+// axisTag writes a level's price on the price axis, beside its line, as
+// TradingView does. The axis is outside the plot a drawing is kept to, so the
+// layer paints it after the drawings (env.chips); without an axis it is a
+// badge at the line's end.
+function axisTag(ctx, y, style, env) {
+  const text = env.fmt(env.priceAt(y));
+  const from = env.w, to = env.fullW ?? env.w;
+  if (!env.chips || to - from < 30) { label(ctx, env.w - 2, y - 10, text, style, env, "right"); return; }
+  if (y < 0 || y > env.h) return;
+  env.chips.push(() => {
+    ctx.font = fontOf(env, 12);
+    ctx.textBaseline = "middle";
+    ctx.textAlign = "left";
+    ctx.fillStyle = style.color;
+    roundRect(ctx, from, Math.round(y) - 10, to - from - 2, 20, 2);
+    ctx.fill();
+    ctx.fillStyle = inkOn(style.color);
+    ctx.fillText(text, from + 6, Math.round(y) + 0.5);
+  });
+}
+
 // badge is TradingView's measuring readout: a solid rounded box in the
 // drawing's colour, one line per quantity, centred on x and set just past y —
 // below it when `below`, above it otherwise.
@@ -310,7 +331,14 @@ const zoneTagY = (y0, y1) => (y1 - y0 >= 20 ? y0 + 8 : y0 - 7);
 // view the moment you pan, and a name you have to scroll back to find is a name
 // that is not doing its job; the price axis is where an eye already goes to
 // read a level, so that is where it is written.
+//
+// On the axis, outside the plot the drawing itself is kept to: the layer
+// collects the chips (env.chips) and paints them after every drawing.
 function levelChip(ctx, y, text, style, env, faded) {
+  if (env.chips) {
+    env.chips.push(() => levelChip(ctx, y, text, style, { ...env, chips: null, w: env.fullW ?? env.w }, faded));
+    return;
+  }
   const size = 10;
   ctx.font = fontOf(env, size, "500 ");
   ctx.textBaseline = "middle";
@@ -468,16 +496,16 @@ export const TOOLS = {
   trend: t("Trend çizgisi", "Çizgiler", 2, I.trend, (c, p, s) => segment(c, p[0], p[1], s), { shortcut: "T" }),
   ray: t("Işın", "Çizgiler", 2, I.ray, (c, p, s) => segment(c, p[0], p[1], s, { right: true })),
   extended: t("Sonsuz çizgi", "Çizgiler", 2, I.ext, (c, p, s) => segment(c, p[0], p[1], s, { left: true, right: true })),
-  // The price rides above its line rather than across it, so the level itself
-  // stays unbroken and the candles under it stay visible.
+  // The price is on the axis, off the line: the level itself stays unbroken
+  // and the candles under it visible.
   horizontal: t("Yatay çizgi", "Çizgiler", 1, I.hline, (c, p, s, e) => {
     hline(c, p[0].y, s, e);
-    label(c, e.w - 2, p[0].y - 10, e.fmt(e.priceAt(p[0].y)), s, e, "right");
+    axisTag(c, p[0].y, s, e);
   }, { shortcut: "H" }),
   horizontalRay: t("Yatay ışın", "Çizgiler", 1, I.hray, (c, p, s, e) => {
     stroke(c, s);
     c.beginPath(); c.moveTo(p[0].x, p[0].y); c.lineTo(e.w, p[0].y); c.stroke();
-    label(c, e.w - 2, p[0].y - 10, e.fmt(e.priceAt(p[0].y)), s, e, "right");
+    axisTag(c, p[0].y, s, e);
   }),
   vertical: t("Dikey çizgi", "Çizgiler", 1, I.vline, (c, p, s, e) => vline(c, p[0].x, s, e), { shortcut: "V" }),
   crossLine: t("Artı çizgi", "Çizgiler", 1, I.cross, (c, p, s, e) => { hline(c, p[0].y, s, e); vline(c, p[0].x, s, e); }),

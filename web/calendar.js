@@ -134,7 +134,7 @@ function tick() {
 
 function headline(g) {
   const e = g.events[0];
-  const more = g.events.length > 1 ? ` +${g.events.length - 1}` : "";
+  const more = g.events.length > 1 ? ` (+${g.events.length - 1})` : "";
   return `${e.currency} ${e.title}${more}`;
 }
 

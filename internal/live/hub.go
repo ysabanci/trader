@@ -9,6 +9,8 @@ import (
 	"encoding/json"
 	"sync"
 	"time"
+
+	"trader/internal/keylevels"
 )
 
 // Event is one message on the wire to the panel.
@@ -80,6 +82,10 @@ type Quote struct {
 	// Received means the market is not moving, a stale Received means we stopped
 	// hearing from the source. Nothing on screen should look live without it.
 	Received time.Time `json:"received"`
+	// Closed marks a broker's-day market in its weekend (keylevels.NY17): the
+	// chart stands at Friday's close, while a price that still moves is the
+	// perpetual contract trading on.
+	Closed bool `json:"closed,omitempty"`
 }
 
 // Bar is a live candle update for the chart. Closed marks the bar as final, so
@@ -339,6 +345,12 @@ func (h *Hub) sendTo(set map[int]*sub, ev Event) {
 	}
 }
 
+// shut reports whether symbol's market is in the broker's weekend at t. The
+// clock is asked first: most ticks of a week are settled by it alone.
+func shut(symbol string, t time.Time) bool {
+	return keylevels.NY17.Closed(t) && keylevels.BrokerDay(symbol)
+}
+
 // PublishQuote records the quote as the symbol's latest and broadcasts it.
 func (h *Hub) PublishQuote(q Quote) {
 	h.mu.Lock()
@@ -368,6 +380,7 @@ func (h *Hub) PublishQuote(q Quote) {
 		q.Spread = q.Ask - q.Bid
 	}
 	q.Received = time.Now().UTC()
+	q.Closed = shut(q.Symbol, q.Received)
 	h.quotes[q.Symbol] = q
 	h.mu.Unlock()
 	h.Publish(Event{Type: "quote", Data: q})

@@ -733,6 +733,8 @@ function renderCalendar(body) {
     kpi("En kötü gün", m.worst ? usdText(m.worst.pnl) : "—", m.worst ? sign(m.worst.pnl) : "", m.worst ? dayShort(m.worst.date) : ""),
   ]);
 
+  // A day whose trades are all still open has no result yet, not a zero one.
+  const waiting = (d) => d.open > 0 && d.open === d.n && d.pnl === null;
   const grid = el("div", { class: "cal-grid", role: "grid", "aria-label": monthTitle(state.month), style: `--weeks: ${weeks.length}` });
   for (const name of [...DAYS, "Hafta"]) grid.append(el("div", { class: "cal-dow", role: "columnheader", text: name }));
   for (const w of weeks) {
@@ -751,12 +753,12 @@ function renderCalendar(body) {
         onclick: () => openDay(c.date),
       }, [
         el("span", { class: "cd-top" }, [el("span", { class: "cd-n", text: String(c.dom) }), el("span", { class: "cd-flags" }, flags)]),
-        d ? el("b", { class: "cd-pnl", text: d.pnl !== null ? usdText(d.pnl) : rText(d.r), "data-short": d.pnl !== null ? shortUsd(d.pnl) : shortR(d.r) }) : null,
+        d ? el("b", { class: "cd-pnl", text: waiting(d) ? "açık" : d.pnl !== null ? usdText(d.pnl) : rText(d.r), "data-short": waiting(d) ? "açık" : d.pnl !== null ? shortUsd(d.pnl) : shortR(d.r) }) : null,
         d ? el("span", { class: "cd-sub", text: `${d.pnl !== null && d.scored ? rText(d.r) + " · " : ""}${d.n} işlem` }) : null,
       ]));
     }
     grid.append(el("div", { class: "cal-w" + (w.n ? " has " + sign(w.pnl !== null ? w.pnl : w.r) : ""), role: "gridcell" }, w.n ? [
-      el("b", { text: w.pnl !== null ? usdText(w.pnl) : rText(w.r) }),
+      el("b", { text: w.cells.every((c) => !c.inMonth || !c.day || waiting(c.day)) ? "açık" : w.pnl !== null ? usdText(w.pnl) : rText(w.r) }),
       el("span", { text: `${w.pnl !== null ? rText(w.r) + " · " : ""}${w.n} işlem` }),
     ] : [el("span", { class: "muted", text: "—" })]));
   }

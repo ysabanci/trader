@@ -514,11 +514,13 @@ export function initChart() {
     });
     if (state.settings.extremes) paintExtremes(ctx, env);
     paintTradeLines(ctx);
+    paintFutureTimes(ctx, env);
+    placeSettingsButton();
+  };
+  state.layer.foreground = (ctx, env) => {
     paintAlerts(ctx, env);
     paintDemo(ctx, env);
     if (state.settings.countdown) paintCountdown(ctx);
-    paintFutureTimes(ctx, env);
-    placeSettingsButton();
   };
 
   const ro = new ResizeObserver(() => {
@@ -900,6 +902,9 @@ async function loadSymbolNow(symbol, interval) {
 
   if (interval) state.interval = interval;
   state.symbol = symbol;
+  // The page's first symbol is named at once; a later one with its bars, so
+  // the last one's bars never stand under its name.
+  if ($("#chart-symbol").textContent === "—") $("#chart-symbol").textContent = ticker(symbol);
   state.replay = null;
   $("#btn-replay").classList.remove("on");
 
@@ -958,7 +963,11 @@ async function loadSymbolNow(symbol, interval) {
     state.placing = false;
   }
 
-  await state.layer.setContext(state.symbol, state.interval);
+  // The name goes up with the bars: what follows asks the server for more,
+  // and one answer that failed left the chart without a name.
+  $("#chart-symbol").textContent = ticker(state.symbol);
+  await state.layer.setContext(state.symbol, state.interval)
+    .catch((err) => { if (!superseded()) toast(`Çizimler yüklenemedi: ${err.message}`, true); });
   if (superseded()) return;
   alertsSymbolChanged();
   demoSymbolChanged();
@@ -982,7 +991,6 @@ async function loadSymbolNow(symbol, interval) {
   state.ind?.values();
   renderLegend();
 
-  $("#chart-symbol").textContent = ticker(state.symbol);
   renderWatchlist();
   loadTradeMarks(state.symbol);
   updateHeaderQuote();
@@ -1493,6 +1501,20 @@ function sweepFreshness() {
 function updateHeaderFreshness() {
   const box = $("#chart-stale");
   if (!box || !state.symbol) return;
+  // In the broker's weekend the chart stands at Friday's close. A price that
+  // moves meanwhile is the perpetual's, and is named as such beside it.
+  const shut = !!quotes.get(state.symbol)?.closed;
+  box.classList.toggle("shut", shut);
+  if (shut) {
+    const moves = !state.symbol.startsWith("yahoo:");
+    box.hidden = false;
+    box.textContent = moves ? "hafta sonu fiyatı" : "piyasa kapalı";
+    box.title = moves
+      ? "Piyasa kapalı. Bu fiyat hafta sonu da süren vadeli kontratın; grafik cuma kapanışında durur, pazar 17:00'de (New York) yeniden başlar."
+      : "Piyasa pazar 17:00'de (New York) açılır.";
+    return;
+  }
+  box.title = "";
   if (isStale(state.symbol)) {
     // A symbol no quote has reached yet has no age to give.
     const age = quoteAge(state.symbol);
@@ -2063,6 +2085,7 @@ const fmt = (v) => chartPrice(Number(v));
 // that calls itself live should make you compute it in your head. It sits
 // under the last-price label on the axis, where TradingView puts it, instead
 // of in a box of its own over the chart.
+const NEW_BAR_WITHIN = 90_000; // a polled market's new bar is here by then
 function barLeft() {
   const sec = TF_SECONDS[state.interval];
   if (!sec || !state.candles.length || state.replay !== null) return null;
@@ -2071,6 +2094,9 @@ function barLeft() {
   // The broker's week opens on Sunday's 17:00 New York and shuts on Friday's:
   // five days, not seven. (Every other week opens on a Monday.)
   if (state.interval === "1w" && new Date(last * 1000).getUTCDay() === 0) end -= 2 * 86400;
+  // Long past its end with no new bar: the market is shut, and a count stuck
+  // at 00:00 would say a bar is about to open.
+  if (Date.now() - end * 1000 > NEW_BAR_WITHIN) return null;
   const left = Math.max(0, Math.floor((end * 1000 - Date.now()) / 1000));
   const h = Math.floor(left / 3600), m = Math.floor((left % 3600) / 60), s = left % 60;
   const pad = (n) => String(n).padStart(2, "0");
@@ -2103,8 +2129,12 @@ function chartShown() { return !$("#view-chart")?.hidden; }
 function startBarTimer() {
   // Only while the chart is on screen: on another page it would be drawing
   // a canvas no one sees, a second at a time — a phone's battery.
+  let counted = null;
   setInterval(() => {
-    if (!document.hidden && chartShown() && barLeft()) state.layer?.redraw();
+    if (document.hidden || !chartShown()) return;
+    const left = barLeft();
+    if (left || counted) state.layer?.redraw(); // once more when the count goes
+    counted = left;
   }, 1000);
 }
 

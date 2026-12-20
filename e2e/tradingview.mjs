@@ -83,6 +83,21 @@ const cd = await S(`const bar = S.candles.at(-1); const y = S.main.priceToCoordi
   return { y, a: px[3], r: px[0], g: px[1], b: px[2], timerGone: !document.getElementById('bar-timer') };`);
 check("T6 bar sayacı fiyat ekseninde, son fiyatın altında", cd.a > 200 && cd.timerGone, JSON.stringify(cd));
 
+// A drawing stays in the plot: it ran on over the price axis and struck its
+// numbers through. Only a level's own price is written there.
+const inPlot = await S(`const o = document.getElementById('draw-layer'), sc = o.width / o.getBoundingClientRect().width; const paneW = ts.width(), axisW = S.chart.priceScale('right').width();
+  const at = (x, y) => [...o.getContext('2d').getImageData(Math.round(x * sc), Math.round(y * sc), 1, 1).data];
+  const kept = S.layer.items, hidden = S.layer.hidden; const put = (tool, points) => { S.layer.hidden = false; S.layer.items = [{ id: 'e2e', tool, z: 1, style: { color: '#ff00ff', width: 4 }, points }]; S.layer.redraw(); };
+  const y = 60, price = S.main.coordinateToPrice(y), t = (i) => S.candles.at(i).time;
+  put('ray', [{ time: t(-30), price }, { time: t(-10), price }]);
+  const ray = { plot: at(paneW - 6, y), axis: at(paneW + axisW / 2, y) };
+  put('horizontal', [{ time: t(-10), price }]);
+  const level = { plot: at(paneW - 6, y), axis: at(paneW + axisW - 6, y) };
+  S.layer.items = kept; S.layer.hidden = hidden; S.layer.redraw();
+  return { ray, level };`);
+const pink = (p) => p[0] > 200 && p[1] < 60 && p[2] > 200 && p[3] > 200;
+check("T6b çizim fiyat eksenine taşmıyor, yatay çizginin fiyatı eksende", pink(inPlot.ray.plot) && inPlot.ray.axis[3] === 0 && pink(inPlot.level.plot) && pink(inPlot.level.axis), JSON.stringify(inPlot));
+
 // Ranges: 1G opens a day of 1m bars; 1Y a year of days.
 // A cold week of minute bars takes the provider several seconds: wait for the
 // new timeframe's bars, not a fixed time, and see the chart say it is loading.

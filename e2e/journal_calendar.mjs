@@ -147,6 +147,16 @@ try {
     const t = document.querySelector('.bc-tip'); return t.hidden ? '' : t.textContent; })()`);
   check("C16 üzerine gelince son günün kutusu: tarih, bakiye, günün kaybı, DD", /14 Temmuz 2026/.test(tipText) && /Bakiye/.test(tipText) && /Gün −/.test(tipText) && /DD [−-]\d/.test(tipText), tipText);
   await shot("journal_balance_chart");
+
+  // A day whose only trade is still open has no result, not a zero one.
+  await api("/api/journal", { method: "POST", body: JSON.stringify({ symbol: "BTCUSDT", side: "long", entryTime: at("2026-07-21", "10:00"), entryPrice: 100, stopPrice: 99, outcome: "open", account: "E2E" }) });
+  await js(`import('@/book.js').then((m) => m.loadBook())`); await sleep(600);
+  await js(`document.querySelector('.bk-tab[data-page="journal"]').click()`); await sleep(400);
+  for (let i = 0; i < 24 && (await text(".cal-title")) !== "Temmuz 2026"; i++) {
+    await js(`document.querySelector('.cal-nav[aria-label="Önceki ay"]')?.click()`); await sleep(150);
+  }
+  const d21 = await cell("2026-07-21");
+  check("C17 yalnız açık işlemi olan gün 'açık' yazıyor, 0R değil", d21?.pnl === "açık" && d21.sub === "1 işlem", JSON.stringify(d21));
 } catch (err) {
   check("betik", false, err.message);
 } finally {
