@@ -57,6 +57,11 @@ Servis veritabanının tutarlı bir kopyasını her gün kendi klasörüne alır
 - Kurulum: `AGE_PUB=… AGE_LINUX=… ./deploy/offsite/kur.sh`.
 - Geri yükleme provası: `./deploy/offsite/geri-yukle.sh` en yeni yedeği
   indirir, çözer, bütünlük denetimini yapar ve tablolarını sayar.
+- Silinmiş bir hesap, silinmeden önceki yedeklerde durur: dış yedekler ve
+  `deploy.sh`'ın aldığı kopyalar 30 günde silinir. **Eski bir yedek geri
+  yüklenirse o hesap da döner;** yedekten sonra silinenler yeniden silinmeli.
+  Numaraları eski veritabanının `deleted_accounts` tablosunda, servis logunda
+  (`hesap silindi: user:N`) ve Telegram'daki bildirimde yazar.
 
 ## Sistem ekranı
 
@@ -156,8 +161,13 @@ akışa yetiyor.
   sorulur, yanlışı giriş deneme sınırına sayılır; diğer cihazlar kapanır, bu
   cihaz açık kalır); açık oturumlar ve "diğer cihazlardan çık". E-posta buradan
   değiştirilemez.
-- **Hesap yönetimi:** `trader user add | passwd | profile | logout-all | list |
-  pending | approve | reject | log`. İlk açılan hesap yöneticidir.
+- **Hesap silme:** Profil → Hesabı sil (şifreyle) ya da, e-postayla gelen bir
+  talep için, `trader user delete`. Sahibi o hesap olan her satır, oturumlar,
+  başvurular ve giriş kayıtları tek işlemde silinir; dosyadaki yerleri sıfırla
+  yazılır. Yalnız hesabın numarası ve silinme anı kalır (`deleted_accounts`),
+  numara bir daha verilmez. Tek yönetici silinemez.
+- **Hesap yönetimi:** `trader user add | passwd | profile | logout-all | delete |
+  list | pending | approve | reject | log`. İlk açılan hesap yöneticidir.
   Komut veritabanını açmaz, çalışan servise veritabanının yanındaki
   `admin.sock` (0600) üzerinden konuşur. Sunucuda `sudo trader user …`.
   İlk açılan hesap, hesaplardan önceki `local` sahipli verileri devralır.

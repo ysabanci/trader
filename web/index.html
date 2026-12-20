@@ -510,6 +510,18 @@
         <p>Grafikler <a href="https://www.tradingview.com/" target="_blank" rel="noopener">TradingView</a>'in açık kaynak kütüphanesiyle çizilir: TradingView Lightweight Charts™ · Copyright © 2026 TradingView, Inc. · Apache 2.0 lisansı.</p>
       </div>
     </section>
+
+    <section class="panel" id="pf-delete">
+      <div class="panel-head"><h2>Hesabı sil</h2></div>
+      <form id="del-form" class="pf-body" novalidate>
+        <p class="pf-text"><strong>Geri alınamaz.</strong> Hesabın ve içindeki her şey hemen silinir: izleme listen, alarmların, çizimlerin, kayıtlı grafiklerin, demo hesabın, Journal'ın, prop profillerin ve ayarların. Yedeklerdeki kopyalar yaklaşık 30 gün içinde kendiliğinden silinir.</p>
+        <p class="pf-text">İşlemlerini saklamak istersen önce <a href="/api/book/export">Journal'ını Excel olarak indir</a>.</p>
+        <input type="text" name="username" autocomplete="username" hidden>
+        <label class="login-field"><span>Silmek için şifren</span><input name="current" type="password" autocomplete="current-password" required></label>
+        <p class="login-error" id="del-error" role="alert" hidden></p>
+        <div class="pf-actions"><button class="ghost danger-line" type="submit" id="del-go">Hesabımı kalıcı olarak sil</button></div>
+      </form>
+    </section>
   </div>
 </section>
 

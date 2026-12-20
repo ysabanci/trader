@@ -45,6 +45,17 @@ const password = document.getElementById("login-password");
 const error = document.getElementById("login-error");
 const submit = document.getElementById("login-submit");
 
+// Where deleting an account ends (profile.js, forgetDevice).
+try {
+  if (sessionStorage.getItem("account-deleted")) {
+    localStorage.clear();
+    sessionStorage.clear();
+    const note = document.getElementById("login-note");
+    note.textContent = "Hesabın ve bütün verilerin silindi.";
+    note.hidden = false;
+  }
+} catch { /* storage off */ }
+
 let retryTimer = null;
 
 function showError(text) {

@@ -412,3 +412,35 @@ func TestStopAfterAPartialCloseTakesTheRest(t *testing.T) {
 		t.Fatalf("bakiye %v", r.balance(t))
 	}
 }
+
+// TestForgetDropsOneOwner: a deleted account's orders and positions leave
+// memory too; another's on the same symbol stay and still work.
+func TestForgetDropsOneOwner(t *testing.T) {
+	r := newRig(t)
+	const other = "user:2"
+	if _, err := r.st.ResetDemo(other, 10000, t0); err != nil {
+		t.Fatal(err)
+	}
+	r.at(75000)
+	for _, who := range []string{me, other} {
+		for _, o := range []OrderRequest{
+			{Symbol: "binance:BTCUSDT", Side: "long", Type: "market", Lots: 0.1, Stop: 74000, Target: 77000},
+			{Symbol: "binance:BTCUSDT", Side: "long", Type: "limit", Price: 73000, Lots: 0.1, Stop: 72000, Target: 76000},
+		} {
+			if _, err := r.e.Place(context.Background(), who, o); err != nil {
+				t.Fatal(err)
+			}
+		}
+	}
+	r.e.Forget(me)
+	if n := len(r.e.open["binance:BTCUSDT"]); n != 1 || r.e.open["binance:BTCUSDT"][0].Owner != other {
+		t.Fatalf("açık pozisyonlar: %+v", r.e.open)
+	}
+	if n := len(r.e.orders["binance:BTCUSDT"]); n != 1 || r.e.orders["binance:BTCUSDT"][0].Owner != other {
+		t.Fatalf("bekleyen emirler: %+v", r.e.orders)
+	}
+	r.at(77100)
+	if a, _ := r.st.DemoAccountOf(other); a.Balance <= 10000 {
+		t.Fatalf("öteki hesabın TP'si işlemedi: %v", a.Balance)
+	}
+}

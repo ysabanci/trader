@@ -238,7 +238,7 @@ func (s *Server) login(w http.ResponseWriter, r *http.Request) {
 	}
 	acctKey := "acct:" + ident
 	if u.ID != 0 {
-		acctKey = "acct:u" + strconv.FormatInt(u.ID, 10)
+		acctKey = accountKey(u.ID)
 	}
 	ipKey := "ip:" + ip
 

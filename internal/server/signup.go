@@ -6,7 +6,6 @@ import (
 	"log"
 	"net/http"
 	netmail "net/mail"
-	"strconv"
 	"strings"
 	"time"
 
@@ -373,7 +372,7 @@ func (s *Server) resetPassword(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, http.StatusInternalServerError, say("şifre değiştirilemedi"))
 		return
 	}
-	s.sessions.byAccount.Reset("acct:u" + strconv.FormatInt(u.ID, 10))
+	s.sessions.byAccount.Reset(accountKey(u.ID))
 	s.store.LogAuthEvent(store.AuthEvent{Time: now, UserID: u.ID, Email: u.Email, Kind: "password_reset", IP: ip, Agent: r.UserAgent()})
 	s.sessions.tell("🔑 Trader: şifre sıfırlandı, %d oturum kapatıldı\n%s\nIP: %s", ended, u.Email, ip)
 	writeJSON(w, http.StatusOK, map[string]any{"message": "Şifren değişti. Yeni şifrenle giriş yapabilirsin."})

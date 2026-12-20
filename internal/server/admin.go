@@ -288,6 +288,16 @@ func (s *Server) admin(ctx context.Context, req AdminRequest) (AdminResponse, er
 		tell("🔒 Trader: tüm oturumlar sunucudan kapatıldı (%d)\n%s", n, u.Email)
 		return AdminResponse{Message: fmt.Sprintf("%d oturum kapatıldı", n)}, nil
 
+	case "delete":
+		u, err := s.store.UserByEmail(email)
+		if err != nil {
+			return AdminResponse{}, err
+		}
+		if err := s.eraseAccount(ctx, u); err != nil {
+			return AdminResponse{}, err
+		}
+		return AdminResponse{Message: fmt.Sprintf("hesap ve bütün verileri silindi: %s (#%d)", u.Email, u.ID)}, nil
+
 	case "list":
 		users, err := s.store.Users()
 		if err != nil {

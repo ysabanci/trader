@@ -48,6 +48,11 @@ CREATE TABLE IF NOT EXISTS auth_events (
   agent    TEXT NOT NULL DEFAULT ''
 );
 CREATE INDEX IF NOT EXISTS auth_events_ts ON auth_events (ts DESC);
+-- Numbers of accounts that are gone (DeleteUser), so none is given out again.
+CREATE TABLE IF NOT EXISTS deleted_accounts (
+  id  INTEGER PRIMARY KEY,
+  at  INTEGER NOT NULL
+);
 `
 
 var (
@@ -173,8 +178,12 @@ func createUser(db execer, n NewUser, now time.Time) (User, error) {
 		username = NormalizeUsername(n.Username)
 	}
 	ms := now.UTC().UnixMilli()
-	res, err := db.Exec(`INSERT INTO users (email, password, created, pw_changed, username, first_name, last_name, role)
-		VALUES (?,?,?,?,?,?,?,?)`, email, n.PasswordHash, ms, ms, username, n.FirstName, n.LastName, role)
+	// The number is one past every account there is or was. Left to SQLite it
+	// would be one past those there are, and the newest account deleted would
+	// hand its number — the key of its rows in older backups, and of whatever
+	// the running service still remembers under it — to the next person.
+	res, err := db.Exec(`INSERT INTO users (id, email, password, created, pw_changed, username, first_name, last_name, role)
+		VALUES (1 + MAX((SELECT COALESCE(MAX(id), 0) FROM users), (SELECT COALESCE(MAX(id), 0) FROM deleted_accounts)),?,?,?,?,?,?,?,?)`, email, n.PasswordHash, ms, ms, username, n.FirstName, n.LastName, role)
 	if err != nil {
 		switch {
 		case strings.Contains(err.Error(), "users.email"):
