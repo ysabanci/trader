@@ -98,6 +98,17 @@ try {
   await shot("system");
   await js(`document.getElementById('sys-close').click()`); await sleep(200);
 
+  // The administrator's Kullanıcılar page: who came, and who came back.
+  await js(`document.getElementById('account-btn').click()`); await sleep(200);
+  await js(`document.getElementById('returns-btn').click()`); await sleep(800);
+  const ret = await js(`(() => { const d = document.getElementById('ret-dialog'); const tr = d.querySelector('tbody tr');
+    return { open: d.open, rows: d.querySelectorAll('tbody tr').length, cells: [...tr.children].map((c) => c.textContent), days: tr.querySelectorAll('.ret-days i').length,
+      today: tr.querySelector('.ret-days i:last-child').className, over: d.scrollWidth - d.clientWidth, summary: document.getElementById('ret-summary').textContent }; })()`);
+  check("T12d Kullanıcılar: hesap bugün burada, son 28 gün şeridi, özet yazıyor",
+    ret.open && ret.rows >= 1 && ret.cells[2] === "bugün" && ret.cells[3] === "yönetici" && ret.days === 28 && ret.today === "on" && ret.over <= 0 && /örnek hesap son 7 günde \d+/.test(ret.summary), JSON.stringify(ret));
+  await shot("returns");
+  await js(`document.getElementById('ret-close').click()`); await sleep(200);
+
   // The price strip: on by default on a desktop, the favourites (or the
   // whole watchlist) with live prices; the star beside the symbol puts a
   // symbol on it; a click opens one; the account menu hides it.

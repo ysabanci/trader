@@ -34,6 +34,7 @@ export function initAccount() {
     showWho(me);
     if (me.role === "admin") {
       initRegistrations(me.pendingRegistrations || 0, close);
+      initReturns(close);
       initSystem(close);
     }
   }).catch(() => { /* api() already sends a missing session to /login */ });
@@ -138,6 +139,53 @@ async function render() {
       }),
     ]),
   ])));
+}
+
+/* ── admin: Kullanıcılar ────────────────────────────────────────────── */
+
+function initReturns(closeMenu) {
+  const item = $("#returns-btn");
+  const dlg = $("#ret-dialog");
+  item.hidden = false;
+  item.addEventListener("click", guard(async () => {
+    closeMenu();
+    await renderReturns();
+    dlg.showModal();
+  }));
+  $("#ret-close").addEventListener("click", () => dlg.close());
+}
+
+const WEEK2 = { yes: "döndü", no: "dönmedi", wait: "sürüyor" };
+const dayFmt = new Intl.DateTimeFormat("tr-TR", { day: "numeric", month: "short", timeZone: "UTC" });
+const dayText = (iso) => dayFmt.format(new Date(`${iso}T00:00:00Z`));
+
+// renderReturns lists the accounts: when each was last here, whether it came
+// back in its second week, and what it has set up. The administrator's own
+// account is in the list but not in the count: they are here to run the place.
+async function renderReturns() {
+  const res = await api("/api/admin/returns");
+  const others = res.accounts.filter((a) => !a.admin);
+  const past = others.filter((a) => a.week2 !== "wait");
+  const back = others.filter((a) => a.week2 === "yes").length;
+  $("#ret-summary").textContent = [
+    `${others.length} hesap (yönetici hariç)`,
+    past.length ? `ikinci haftasına gelen ${past.length} hesaptan ${back} tanesi döndü` : "ikinci haftasını gören hesap henüz yok",
+    `örnek hesap son 7 günde ${res.guests.week}, son 28 günde ${res.guests.month} kez açıldı`,
+  ].join(" · ");
+  const head = ["Hesap", "Kayıt", "Son geliş", "2. hafta", "Son 28 gün", "Alarm", "İşlem", "Telegram"];
+  const rows = res.accounts.map((a) => el("tr", { "data-week2": a.week2 }, [
+    el("td", { class: "name", title: a.email, text: a.name || a.email }),
+    el("td", { text: dayFmt.format(new Date(a.created)) }),
+    el("td", { text: !a.last ? "hiç" : a.last === res.today ? "bugün" : dayText(a.last) }),
+    el("td", { class: `week2 ${a.week2}`, text: a.admin ? "yönetici" : WEEK2[a.week2] }),
+    el("td", {}, [el("span", { class: "ret-days", role: "img", "aria-label": `son 28 günün ${a.days.filter(Boolean).length} gününde geldi` },
+      a.days.map((on, i) => el("i", { class: on ? "on" : "", title: dayText(new Date(Date.parse(res.today) - (a.days.length - 1 - i) * 86400e3).toISOString().slice(0, 10)) })))]),
+    el("td", { class: "num", text: String(a.alerts) }),
+    el("td", { class: "num", text: String(a.trades) }),
+    el("td", { text: a.telegram ? "bağlı" : "—" }),
+  ]));
+  $("#ret-list").replaceChildren(el("table", { class: "ret-table" }, [
+    el("thead", {}, [el("tr", {}, head.map((h) => el("th", { text: h })))]), el("tbody", {}, rows)]));
 }
 
 /* ── admin: Sistem ──────────────────────────────────────────────────── */

@@ -2,6 +2,7 @@ package server
 
 import (
 	"errors"
+	"log"
 	"net/http"
 	"strconv"
 	"strings"
@@ -27,8 +28,9 @@ import (
 //   - Guests are few at a time (maxGuests), an address opens few an hour
 //     (guestsPerIP), and each is gone soon after its page closes.
 //
-// Nothing about a guest is written down. The session is a hash in memory, and
-// the address only counts towards its hourly limit, in memory as well.
+// Nothing about a guest is written down but that there was one (the day's
+// count, store/activity.go). The session is a hash in memory, and the address
+// only counts towards its hourly limit, in memory as well.
 
 // guestOwner is what the sample account's rows are filed under. No account
 // can have it: theirs are "user:" and a number.
@@ -173,6 +175,9 @@ func (s *Server) guestOpen(w http.ResponseWriter, r *http.Request) {
 	case err != nil:
 		writeErr(w, http.StatusInternalServerError, err)
 		return
+	}
+	if err := s.store.CountGuest(userDay(s.sessions.now())); err != nil {
+		log.Printf("örnek hesap sayılamadı: %v", err)
 	}
 	setSessionCookie(w, r, tok, expires)
 	w.WriteHeader(http.StatusNoContent)

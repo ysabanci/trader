@@ -89,7 +89,7 @@ func Open(path string) (*Store, error) {
 	}
 	// The driver serializes writes anyway; a small pool avoids SQLITE_BUSY churn.
 	db.SetMaxOpenConns(4)
-	if _, err := db.Exec(schema + terminalSchema + propSchema + journalSchema + newsSourceSchema + usersSchema + registrationsSchema + alertsSchema + calendarSchema + demoSchema + outboxSchema + telegramSchema + pushSchema); err != nil {
+	if _, err := db.Exec(schema + terminalSchema + propSchema + journalSchema + newsSourceSchema + usersSchema + registrationsSchema + alertsSchema + calendarSchema + demoSchema + outboxSchema + telegramSchema + pushSchema + activitySchema); err != nil {
 		db.Close()
 		return nil, fmt.Errorf("schema: %w", err)
 	}
@@ -326,6 +326,17 @@ var onceMigrations = []struct {
 		name: "news-feed-published-index",
 		stmts: []string{
 			`CREATE INDEX IF NOT EXISTS news_feed_published ON news (feed, published DESC)`,
+		},
+	},
+	{
+		// The days before activity was kept, as far as the sign-in log knows
+		// them: those someone signed in on (Turkey's day, as returns.go).
+		name: "activity-from-sign-ins",
+		stmts: []string{
+			`INSERT OR IGNORE INTO activity (owner, day)
+			 SELECT 'user:' || e.user_id, strftime('%Y-%m-%d', e.ts / 1000 + 10800, 'unixepoch')
+			 FROM auth_events e JOIN users u ON u.id = e.user_id
+			 WHERE e.kind IN ('login_ok', 'account_activated')`,
 		},
 	},
 }
