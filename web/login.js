@@ -120,3 +120,34 @@ form.addEventListener("submit", async (ev) => {
   submit.disabled = false;
   submit.textContent = "Giriş yap";
 });
+
+/* ── the sample account ──────────────────────────────────────────────── */
+
+// "Hesap açmadan dene" opens the sample account (internal/server/guest.go);
+// /demo, the address to share, lands here with ?demo and does it at once.
+const guest = document.getElementById("login-guest");
+async function openGuest() {
+  showError("");
+  guest.disabled = true;
+  guest.textContent = "Örnek hesap açılıyor…";
+  try {
+    const res = await fetch("/api/auth/guest", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: "{}",
+      credentials: "same-origin",
+    });
+    if (res.ok) {
+      location.replace(nextPage());
+      return;
+    }
+    const data = await res.json().catch(() => ({}));
+    showError(data.error || "Örnek hesap açılamadı");
+  } catch {
+    showError("Sunucuya ulaşılamadı, bağlantınızı kontrol edin");
+  }
+  guest.disabled = false;
+  guest.textContent = "Hesap açmadan dene";
+}
+guest.addEventListener("click", openGuest);
+if (new URLSearchParams(location.search).has("demo")) openGuest();

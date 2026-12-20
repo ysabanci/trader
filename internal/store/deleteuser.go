@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"strings"
 	"time"
 )
 
@@ -92,6 +93,30 @@ func (s *Store) DeleteUser(ctx context.Context, id int64, now time.Time) error {
 	for _, st := range stmts {
 		if _, err := tx.Exec(st.q, st.args...); err != nil {
 			return fmt.Errorf("%s: %w", st.q, err)
+		}
+	}
+	return tx.Commit()
+}
+
+// ClearOwner erases everything filed under owner, which must not be an
+// account's: those go through DeleteUser. The sample account's rows are
+// replaced with it.
+func (s *Store) ClearOwner(owner string) error {
+	if owner == "" || strings.HasPrefix(owner, "user:") {
+		return fmt.Errorf("bir hesabın kayıtları böyle silinmez: %q", owner)
+	}
+	tx, err := s.db.Begin()
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	tables, err := ownerTables(tx)
+	if err != nil {
+		return err
+	}
+	for _, t := range tables {
+		if _, err := tx.Exec(fmt.Sprintf(`DELETE FROM %q WHERE owner=?`, t), owner); err != nil {
+			return fmt.Errorf("%s: %w", t, err)
 		}
 	}
 	return tx.Commit()

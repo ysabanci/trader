@@ -32,6 +32,7 @@ let wired = false;
 export async function loadProfile() {
   if (!wired) { wire(); wired = true; }
   const me = await api("/api/auth/me");
+  if (me.guest) { location.replace("/register"); return; } // the sample account has none
   $("#pf-email").value = me.email;
   $("#pf-role").textContent = me.role === "admin" ? "yönetici" : "";
   // The version in the About panel; the panel stands without it.

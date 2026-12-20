@@ -797,6 +797,7 @@ export const SECTIONS = [
           { t: "Hesabı sil", d: "Profil'in en altında; şifreni yazıp onaylarsın. Hesabın ve içindeki her şey hemen silinir, **geri alınamaz**. Yedeklerdeki kopyalar yaklaşık 30 gün içinde silinir. Saklamak istersen önce Journal'ını Excel olarak indir. Tek yönetici hesabı silinemez." },
           { t: "Giriş", d: "E-posta ya da kullanıcı adınla ve şifrenle. Art arda çok sayıda hatalı deneme o hesap için girişi bir süre durdurur." },
           { t: "Şifremi unuttum", d: "E-posta adresine bir şifre sıfırlama bağlantısı gelir." },
+          { t: "Hesap açmadan dene", d: "Giriş sayfasındaki bu düğme (ya da **/demo** adresi) örnek verili bir hesap açar: grafik, demo hesap, Journal ve prop takibi gezilir. Örnek işlemler gerçek mumlardan bir kuralla üretilir ve her gün yenilenir. Değişiklikler kaydedilmez, yalnız izleme listesindeki semboller açılır." },
           { t: "Kayıt ol", d: "Başvuru yöneticinin onayına gider. Onaylanınca e-postana 7 gün geçerli bir etkinleştirme bağlantısı gelir." },
           { t: "Kayıt istekleri", d: "Yalnız yöneticiler görür (hesap menüsünde). Bekleyen başvuruları **Onayla** ya da **Reddet**." },
           { t: "Sistem", d: "Yalnız yöneticiler görür (hesap menüsünde). Sunucunun her parçası tek satırda: yedekler, disk, veri akışları, takvim, Telegram, e-posta, tarayıcı bildirimi, her haber kaynağı, kayıt istekleri, alarmlar. Yeşil iyi, turuncu uyarı, kırmızı hata, boş halka kapalı (bu sunucuda kurulu değil). Altında son başarı ve son hata zamanı yazar; **Yenile** yeniden okur." },

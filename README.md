@@ -32,6 +32,7 @@ Bayraklar:
 | `-db`           | `~/.trader/trader.db` | SQLite veritabanı yolu                |
 | `-backup-every` | `24h`                 | Otomatik yedek aralığı; `0` kapatır   |
 | `-backup-keep`  | `7`                   | Tutulacak yedek sayısı                |
+| `-guest`        | `true`                | Giriş sayfasından açılan salt okunur örnek hesap; `-guest=false` kapatır |
 | `-markets`      | `live`                | `synthetic`: uydurma fiyatlar, tarayıcı testleri için |
 | `-calendar-url` | ForexFactory haftası  | Ekonomik takvimin XML adresi          |
 
@@ -166,6 +167,15 @@ akışa yetiyor.
   başvurular ve giriş kayıtları tek işlemde silinir; dosyadaki yerleri sıfırla
   yazılır. Yalnız hesabın numarası ve silinme anı kalır (`deleted_accounts`),
   numara bir daha verilmez. Tek yönetici silinemez.
+- **Örnek hesap:** giriş sayfasındaki "Hesap açmadan dene" ya da `/demo`.
+  Bütün misafirler aynı salt okunur hesabı (`guest` sahipli satırlar) gezer.
+  Verisi gerçek 1 saatlik mumlardan iki düz kuralla üretilir, günde bir
+  yenilenir (`internal/server/guestsample.go`). Misafire yalnız
+  `guestReads` ve `guestPosts` listesindeki uçlar açıktır; listeye
+  konmayan yeni bir uç kapalı doğar. Yalnız başlangıç izleme listesinin
+  sembolleri, son 5000 mumla okunur. En çok 40 misafir, bir adresten saatte
+  10; 10 dakika hareketsizlikte ya da 2 saatte biter. Oturum bellektedir,
+  ziyaretçi hakkında veritabanına hiçbir şey yazılmaz.
 - **Hesap yönetimi:** `trader user add | passwd | profile | logout-all | delete |
   list | pending | approve | reject | log`. İlk açılan hesap yöneticidir.
   Komut veritabanını açmaz, çalışan servise veritabanının yanındaki

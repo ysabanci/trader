@@ -6,7 +6,7 @@
 // it, otherwise it falls through untouched and the chart pans and zooms as
 // normal. That keeps chart navigation intact without a mode switch.
 
-import { api, put, del, uid, toast, guard, css, claimTouch } from "./core.js";
+import { api, put, del, uid, toast, guard, css, claimTouch, isGuest } from "./core.js";
 import { TOOLS, DEFAULT_STYLE } from "./tools.js";
 // logicalFromTime is fractional between bars and past the last one; the
 // library's own conversion answers 0 there (coords.js).
@@ -14,6 +14,8 @@ import { logicalToX } from "./coords.js";
 
 const HIT = 7;      // px tolerance for hitting a line
 const HANDLE = 5;   // px radius of a control handle
+
+let guestTold = false; // the sample account's note was shown
 
 // grouped is the axis's number style, by decimal places.
 const formats = new Map();
@@ -155,7 +157,7 @@ export class DrawingLayer {
     this.saveTimers.delete(item.id);
     // The last line behind readOnly: a record's objects never reach the live
     // set, whatever path an edit found.
-    if (this.snapshot) return;
+    if (this.snapshot || this.guestNote()) return;
     await put(`/api/drawings?${this.spaceParam()}`, {
       id: item.id,
       symbol: this.symbol,
@@ -165,6 +167,16 @@ export class DrawingLayer {
       tool: item.tool,
       data: JSON.stringify(toData(item)),
     });
+  }
+
+  // guestNote keeps a visitor's drawing on the page alone: every tool works
+  // on the sample account, and what they draw goes when the page does. Said
+  // once, rather than refused by the server at every stroke.
+  guestNote() {
+    if (!isGuest()) return false;
+    if (!guestTold) toast("Çizimin bu sayfada kalır; kaydetmek için kayıt ol.");
+    guestTold = true;
+    return true;
   }
 
   // saveSoon coalesces the saves a slider fires on every step of a drag into
@@ -1015,7 +1027,7 @@ export class DrawingLayer {
   }
 
   async deleteRemote(id) {
-    if (this.snapshot) return;
+    if (this.snapshot || this.guestNote()) return;
     await del(`/api/drawings?id=${encodeURIComponent(id)}&${this.spaceParam()}`)
       .catch((e) => toast(e.message, true));
   }
@@ -1143,7 +1155,7 @@ export class DrawingLayer {
   async clearAll() {
     if (this.readOnly()) return 0;
     const removed = this.items.map(copyItem);
-    await del(`/api/drawings?${this.query()}`);
+    if (!this.guestNote()) await del(`/api/drawings?${this.query()}`);
     this.items = [];
     this.selected = null;
     if (removed.length) this.record({ op: "batch", ops: removed.map((item) => ({ op: "insert", item })) });

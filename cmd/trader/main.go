@@ -56,6 +56,7 @@ func main() {
 	flag.DurationVar(&cfg.backupEvery, "backup-every", 24*time.Hour, "how often to back up; 0 turns backups off")
 	flag.Int64Var(&cfg.warnDBMB, "warn-db-mb", 500, "warn on Telegram once the database passes this many MB; 0 turns it off")
 	flag.Float64Var(&cfg.warnDiskPct, "warn-disk-pct", 80, "warn on Telegram once the disk is this full, in percent; 0 turns it off")
+	flag.BoolVar(&cfg.guest, "guest", true, "let visitors look around a read-only sample account from the sign-in page")
 	flag.IntVar(&cfg.backupKeep, "backup-keep", 7, "how many backups to keep; 0 keeps every one")
 	// The browser suites (e2e/run.sh) run on made-up prices and a calendar of
 	// their own, so what they check does not depend on the day's market or on
@@ -83,6 +84,7 @@ type config struct {
 	addr, db, backupDir string
 	backupEvery         time.Duration
 	backupKeep          int
+	guest               bool
 	warnDBMB            int64
 	warnDiskPct         float64
 
@@ -238,6 +240,9 @@ func run(parent context.Context, cfg config) error {
 	go srv.ListenTelegram(ctx)
 	go newsCollector.Run(ctx, 5*time.Minute)
 	go srv.RunAuthHousekeeping(ctx)
+	if cfg.guest {
+		go srv.RunGuest(ctx)
+	}
 	var system func(string)
 	if tg != nil {
 		system = tg.For(notify.KindSystem).Notify

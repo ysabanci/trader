@@ -98,6 +98,12 @@ export function whoAmI() {
   return meAsk;
 }
 
+// The sample account a visitor looks around without one of their own
+// (internal/server/guest.go). The server refuses every change; the page
+// shows it as a class on <html> and leaves out what needs an account.
+export const isGuest = () => document.documentElement.classList.contains("guest");
+export const setGuest = (on) => document.documentElement.classList.toggle("guest", !!on);
+
 // Privacy mode: amounts of money blur (balances, P/L in dollars, the
 // balance chart's scale) for a screen shared or watched; percentages and R
 // stay, they say how it goes without saying how much. The page carries it
