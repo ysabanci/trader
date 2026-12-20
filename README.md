@@ -37,12 +37,12 @@ açmadan, hazır verilerle gezilen salt okunur örnek hesap.
 
 ```mermaid
 flowchart LR
-  subgraph kaynak["Herkese açık veri"]
-    BN["Binance spot ve vadeli"]
-    HL["Hyperliquid"]
+  subgraph kaynak["Herkese açık fiyatlar"]
     YH["Yahoo"]
-    RSS["RSS haberleri, ekonomik takvim"]
+    HL["Hyperliquid"]
+    BN["Binance spot ve vadeli"]
   end
+  RSS["RSS haberleri,<br/>ekonomik takvim"]
   subgraph servis["trader (tek Go programı)"]
     MK["market, feed<br/>mumlar ve önbellek"]
     LV["live<br/>fiyat yayını"]
@@ -52,12 +52,12 @@ flowchart LR
     SV["server<br/>HTTP API, oturum, gömülü panel"]
     DB[("SQLite")]
   end
+  YH & HL & BN -- HTTP --> MK
   BN -- WebSocket --> LV
-  BN & HL & YH -- HTTP --> MK
-  RSS --> NW
-  MK --> LV
-  LV --> AL & DM & SV
   MK --> SV
+  MK --> LV
+  LV --> SV & DM & AL
+  RSS --> NW
   AL & DM & NW & SV <--> DB
   MK <--> DB
   SV -- "HTTP + SSE" --> PN["Panel<br/>tarayıcı, telefon"]
