@@ -2,7 +2,7 @@
 // everywhere — and, for an admin, the sign-up requests waiting for review
 // and the Sistem page: how each part of the service last fared.
 
-import { $, el, api, post, guard, toast, ask, whoAmI } from "./core.js";
+import { $, el, api, post, guard, toast, ask, whoAmI, setGuest } from "./core.js";
 
 export function initAccount() {
   const btn = $("#account-btn");
@@ -24,6 +24,13 @@ export function initAccount() {
     btn.title = `Hesap: ${me.email}`;
   };
   whoAmI().then((me) => {
+    if (me.guest) {
+      setGuest(true);
+      $("#account-email").textContent = "Örnek hesap · değişiklikler kaydedilmez";
+      btn.title = "Örnek hesap";
+      $("#logout-btn").textContent = "Örnek hesaptan çık";
+      return;
+    }
     showWho(me);
     if (me.role === "admin") {
       initRegistrations(me.pendingRegistrations || 0, close);

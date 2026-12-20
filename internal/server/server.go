@@ -14,6 +14,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 	"trader/internal/alerts"
 	"trader/internal/bot"
@@ -93,6 +94,9 @@ type Server struct {
 	// reqLimits is every account's request buckets (ratelimit.go).
 	reqLimits *limiter
 
+	// guestReady: the sample account is built and can be shown (guest.go).
+	guestReady atomic.Bool
+
 	// liveGzip bounds the live streams compressed at once (livegzip.go).
 	liveGzip liveGzip
 
@@ -157,7 +161,7 @@ func (s *Server) Handler() http.Handler {
 	s.routeAuth(mux)
 	mux.HandleFunc("GET /api/admin/health", s.adminHealth)
 	mux.Handle("/", s.assets)
-	return s.logging(s.guardHost(crossOrigin(securityHeaders(compress(s.withOwner(s.limit(mux)))))))
+	return s.logging(s.guardHost(crossOrigin(securityHeaders(compress(s.withOwner(s.limit(s.guestGate(mux))))))))
 }
 
 // guardHost rejects requests whose Host header is not one this server answers
@@ -391,6 +395,14 @@ func (s *Server) candles(w http.ResponseWriter, r *http.Request) {
 	if err := checkWindow(iv, start, end); err != nil {
 		writeErr(w, http.StatusBadRequest, err)
 		return
+	}
+	if isGuest(r) {
+		var some bool
+		if start, some = guestWindow(iv, start, end, time.Now()); !some {
+			canon, _ := s.feed.Canonical(symbol)
+			writeJSON(w, http.StatusOK, map[string]any{"symbol": canon, "interval": iv, "candles": []market.Candle{}})
+			return
+		}
 	}
 	ctx, cancel := context.WithTimeout(r.Context(), handlerTimeout)
 	defer cancel()

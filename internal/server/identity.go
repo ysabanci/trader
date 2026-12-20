@@ -42,6 +42,7 @@ func (s *Server) SetSoleOwner(owner string) {
 // here reveals anything about the account or the data.
 var publicPaths = map[string]bool{
 	"/login":        true,
+	"/demo":         true,
 	"/login.js":     true,
 	"/register":     true,
 	"/forgot":       true,
@@ -65,6 +66,7 @@ var publicPaths = map[string]bool{
 	"/sw.js":             true,
 	"/api/health":        true,
 	"/api/auth/login":    true,
+	"/api/auth/guest":    true,
 	"/api/auth/register": true,
 	"/api/auth/activate": true,
 	"/api/auth/forgot":   true,
@@ -87,8 +89,11 @@ func (s *Server) withOwner(next http.Handler) http.Handler {
 				s.refuse(w, r)
 				return
 			}
-			own := u.Owner()
-			s.seedOnce(own)
+			own := guestOwner
+			if u.Role != roleGuest {
+				own = u.Owner()
+				s.seedOnce(own)
+			}
 			ctx := context.WithValue(r.Context(), ownerCtxKey, own)
 			ctx = context.WithValue(ctx, sessionCtxKey, &authed{user: u, session: ss})
 			next.ServeHTTP(w, r.WithContext(ctx))

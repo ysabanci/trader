@@ -180,6 +180,7 @@ func (s *Server) healthGroups(now time.Time) []healthGroup {
 		}
 	}
 	add(armed)
+	add(s.guestCheck(now))
 
 	out := []healthGroup{}
 	for _, g := range health.Groups {

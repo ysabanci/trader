@@ -70,6 +70,8 @@ type sessionManager struct {
 	mu       sync.Mutex
 	failures int                 // failed sign-ins since the last digest
 	failIPs  map[string]struct{} // distinct sources among them
+
+	guests *guestDesk // who looks at the sample account (guest.go)
 }
 
 // EnableSessions turns sign-in on. From here every request outside
@@ -82,6 +84,7 @@ func (s *Server) EnableSessions(n Notifier) {
 		byAccount: auth.NewThrottle(5, time.Second, 15*time.Minute, 24*time.Hour),
 		byIP:      auth.NewThrottle(10, time.Second, 15*time.Minute, 24*time.Hour),
 		failIPs:   map[string]struct{}{},
+		guests:    newGuestDesk(),
 	}
 	s.limits = newSignupLimits()
 }
@@ -110,6 +113,9 @@ func (m *sessionManager) resolve(r *http.Request) (store.User, store.Session, bo
 	}
 	hash := auth.HashToken(tok)
 	now := m.now()
+	if u, ss, ok := m.guests.resolve(hash, now); ok {
+		return u, ss, true
+	}
 	u, ss, err := m.store.SessionUser(hash, now, sessionIdle)
 	if err != nil {
 		if !errors.Is(err, store.ErrNoSession) {
@@ -177,6 +183,8 @@ func noStore(w http.ResponseWriter) {
 func (s *Server) routeAuth(mux *http.ServeMux) {
 	mux.HandleFunc("GET /login", s.loginPage)
 	mux.HandleFunc("POST /api/auth/login", s.login)
+	mux.HandleFunc("POST /api/auth/guest", s.guestOpen)
+	mux.HandleFunc("GET /demo", s.demoPage)
 	mux.HandleFunc("POST /api/auth/logout", s.logout)
 	mux.HandleFunc("POST /api/auth/logout-all", s.logoutAll)
 	mux.HandleFunc("GET /api/auth/me", s.me)
@@ -188,8 +196,9 @@ func (s *Server) routeAuth(mux *http.ServeMux) {
 // loginPage serves the sign-in form, or sends someone already signed in on to
 // the panel.
 func (s *Server) loginPage(w http.ResponseWriter, r *http.Request) {
-	if authedOf(r) != nil || s.sessions == nil {
-		// Already signed in: straight on to where the link pointed.
+	if (authedOf(r) != nil && !isGuest(r)) || s.sessions == nil {
+		// Already signed in: straight on to where the link pointed. A guest
+		// comes here to sign in.
 		http.Redirect(w, r, safeNext(r.URL.Query().Get("next")), http.StatusFound)
 		return
 	}
@@ -315,6 +324,7 @@ func (s *Server) startSession(w http.ResponseWriter, r *http.Request, u store.Us
 			log.Printf("push: abonelikler yeni oturuma taşınamadı: %v", err)
 		}
 		s.store.DeleteSession(oldHash)
+		s.sessions.guests.drop(oldHash)
 	}
 	setSessionCookie(w, r, tok, expires)
 	return nil
@@ -322,7 +332,9 @@ func (s *Server) startSession(w http.ResponseWriter, r *http.Request, u store.Us
 
 func (s *Server) logout(w http.ResponseWriter, r *http.Request) {
 	noStore(w)
-	if a := authedOf(r); a != nil {
+	if isGuest(r) {
+		s.sessions.guests.drop(authedOf(r).session.Hash)
+	} else if a := authedOf(r); a != nil {
 		s.store.DeleteSession(a.session.Hash)
 		s.store.LogAuthEvent(store.AuthEvent{Time: time.Now(), UserID: a.user.ID, Email: a.user.Email, Kind: "logout",
 			IP: clientIP(r), Agent: r.UserAgent()})
@@ -360,6 +372,11 @@ func (s *Server) me(w http.ResponseWriter, r *http.Request) {
 	a := authedOf(r)
 	if a == nil {
 		writeErr(w, http.StatusUnauthorized, errors.New("oturum gerekli"))
+		return
+	}
+	if isGuest(r) {
+		writeJSON(w, http.StatusOK, map[string]any{"guest": true, "role": roleGuest, "email": "",
+			"sessionExpires": a.session.Expires})
 		return
 	}
 	out := map[string]any{

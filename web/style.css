@@ -1933,6 +1933,17 @@ td { font-family: var(--mono); font-variant-numeric: tabular-nums; }
 .account-menu .who { padding: 6px 8px 8px; border-bottom: 1px solid var(--border); margin-bottom: 4px; overflow: hidden; text-overflow: ellipsis; }
 .account-menu button { text-align: left; background: none; border: 0; padding: 7px 8px; border-radius: var(--r); cursor: pointer; color: var(--text-2); }
 .account-menu button:hover { background: var(--surface-3); color: var(--text); }
+.account-menu a { padding: 7px 8px; border-radius: var(--r); color: var(--text-2); text-decoration: none; font-size: 13px; }
+.account-menu a:hover { background: var(--surface-3); color: var(--text); }
+
+/* The sample account (core.js, setGuest): what needs an account of one's own
+   goes, the way to one stays in the top bar. */
+html:not(.guest) .guest-only, html.guest .no-guest { display: none !important; }
+.guest-pill { display: inline-flex; align-items: center; gap: 8px; height: 24px; padding: 0 4px 0 10px; border: 1px solid var(--accent); border-radius: 12px; font-size: 12px; color: var(--text-2); text-decoration: none; white-space: nowrap; }
+.guest-pill b { padding: 2px 8px; border-radius: 9px; font-weight: 600; color: var(--on-accent, #fff); background: var(--accent); }
+.guest-pill:hover { color: var(--text); }
+/* A phone has room for the button alone, in the page title's place. */
+@media (max-width: 760px) { .guest-pill { font-size: 0; gap: 0; padding: 0; border: 0; } .guest-pill b { padding: 6px 10px; border-radius: 14px; font-size: 12px; } html.guest .m-title { visibility: hidden; } }
 
 /* Sign-up and reset pages share the sign-in card. */
 .login-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }

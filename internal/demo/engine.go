@@ -672,6 +672,29 @@ func (e *Engine) Forget(owner string) {
 	}
 }
 
+// Adopt takes up owner's pending orders and open positions as the store has
+// them, for an account whose rows were written there directly.
+func (e *Engine) Adopt(owner string) error {
+	orders, err := e.store.DemoPending(owner)
+	if err != nil {
+		return err
+	}
+	open, err := e.store.DemoOpen(owner)
+	if err != nil {
+		return err
+	}
+	e.Forget(owner)
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	for _, o := range orders {
+		e.orders[o.Symbol] = append(e.orders[o.Symbol], o)
+	}
+	for _, p := range open {
+		e.open[p.Symbol] = append(e.open[p.Symbol], p)
+	}
+	return nil
+}
+
 // dropOrders drops owner's pending orders; e.mu is held.
 func (e *Engine) dropOrders(owner string) {
 	for sym, os := range e.orders {

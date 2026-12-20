@@ -229,3 +229,28 @@ func TestDeleteUserRefusals(t *testing.T) {
 		}
 	}
 }
+
+// ClearOwner is for the sample account; an account goes through DeleteUser.
+func TestClearOwnerRefusesAnAccount(t *testing.T) {
+	st, err := Open(filepath.Join(t.TempDir(), "t.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer st.Close()
+	for _, o := range []string{"guest", "user:1"} {
+		if err := st.AddWatch(o, "binance:BTCUSDT"); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := st.ClearOwner("user:1"); err == nil {
+		t.Error("bir hesabın kayıtları silindi")
+	}
+	if err := st.ClearOwner("guest"); err != nil {
+		t.Fatal(err)
+	}
+	mine, _ := st.Watchlist("user:1")
+	theirs, _ := st.Watchlist("guest")
+	if len(mine) != 1 || len(theirs) != 0 {
+		t.Fatalf("hesap %d, örnek %d satır", len(mine), len(theirs))
+	}
+}

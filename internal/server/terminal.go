@@ -15,6 +15,7 @@ import (
 	"time"
 
 	"trader/internal/live"
+	"trader/internal/market"
 	"trader/internal/news"
 	"trader/internal/store"
 )
@@ -296,6 +297,10 @@ func (s *Server) chartActive(w http.ResponseWriter, r *http.Request) {
 			writeErr(w, http.StatusBadRequest, err)
 			return
 		}
+		if isGuest(r) && !guestSymbols[canon] {
+			refuseGuest(w, msgGuestSymbol)
+			return
+		}
 		refs = append(refs, live.ChartRef{Symbol: canon, Interval: c.Interval})
 		out = append(out, ref{Symbol: canon, Interval: c.Interval})
 	}
@@ -320,7 +325,13 @@ func (s *Server) symbolSearch(w http.ResponseWriter, r *http.Request) {
 			limit = n
 		}
 	}
-	writeJSON(w, http.StatusOK, s.feed.Reg.Search(r.URL.Query().Get("q"), limit))
+	if !isGuest(r) {
+		writeJSON(w, http.StatusOK, s.feed.Reg.Search(r.URL.Query().Get("q"), limit))
+		return
+	}
+	out := slices.DeleteFunc(s.feed.Reg.Search(r.URL.Query().Get("q"), 200),
+		func(m market.Match) bool { return !guestSymbols[m.Symbol] })
+	writeJSON(w, http.StatusOK, out[:min(limit, len(out))])
 }
 
 /* ── watchlist ──────────────────────────────────────────────────────────── */

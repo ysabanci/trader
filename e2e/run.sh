@@ -19,7 +19,7 @@ set -uo pipefail
 cd "$(dirname "$0")/.."
 
 # The order matters: journal reads the demo trade demo leaves behind.
-ALL="demo journal backtest excel_import journal_calendar prop chart_layers tabs_dashboard tradingview navigation focus alerts guide layouts sidebar phone push phone_touch news account"
+ALL="demo journal backtest excel_import journal_calendar prop chart_layers tabs_dashboard tradingview navigation focus alerts guide layouts sidebar phone push phone_touch news account guest"
 SUITES="${*:-$ALL}"
 # E2E_SHARD=k runs line k of e2e/shards.txt instead: CI's parallel jobs.
 if [ -n "${E2E_SHARD:-}" ]; then
