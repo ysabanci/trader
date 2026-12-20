@@ -454,6 +454,7 @@ func (s *Server) RunAuthHousekeeping(ctx context.Context) {
 			s.store.PruneAuthEvents(now, 180*24*time.Hour)
 			s.store.PruneRegistrations(now, pendingKeep)
 			s.store.PrunePasswordResets(now)
+			s.store.PruneActivity(now, activityKeep)
 		}
 	}
 }

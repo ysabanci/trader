@@ -93,6 +93,7 @@ func (s *Server) withOwner(next http.Handler) http.Handler {
 			if u.Role != roleGuest {
 				own = u.Owner()
 				s.seedOnce(own)
+				s.noteActivity(own, s.sessions.now())
 			}
 			ctx := context.WithValue(r.Context(), ownerCtxKey, own)
 			ctx = context.WithValue(ctx, sessionCtxKey, &authed{user: u, session: ss})

@@ -67,6 +67,9 @@ type Server struct {
 
 	seedMu sync.Mutex
 	seeded map[string]bool // accounts already given their starting watchlist
+	// activeOn is the last day each account was recorded as here
+	// (returns.go); seedMu guards it too.
+	activeOn map[string]string
 
 	// alerts watches live prices for the alerts people set (alerts.go). Nil
 	// in handler tests; its methods are nil-safe.
@@ -160,6 +163,7 @@ func (s *Server) Handler() http.Handler {
 	s.routeCalendar(mux)
 	s.routeAuth(mux)
 	mux.HandleFunc("GET /api/admin/health", s.adminHealth)
+	mux.HandleFunc("GET /api/admin/returns", s.adminReturns)
 	mux.Handle("/", s.assets)
 	return s.logging(s.guardHost(crossOrigin(securityHeaders(compress(s.withOwner(s.limit(s.guestGate(mux))))))))
 }

@@ -180,7 +180,7 @@ func (s *Server) guestTrade(ctx context.Context, sym string, cs []market.Candle,
 	if running {
 		stopDist = 3 * atr
 	}
-	p := store.DemoPosition{Owner: guestOwner, Symbol: sym, Side: "long", Entry: entry, EntryTime: barEnd(cs[i])}
+	p := store.DemoPosition{Owner: guestOwner, Symbol: sym, Side: "long", Entry: tidy(entry, entry/10), EntryTime: barEnd(cs[i])}
 	p.Stop, p.Target = entry-stopDist, entry+reward*stopDist
 	if !long {
 		p.Side, p.Stop, p.Target = "short", entry+stopDist, entry-reward*stopDist
@@ -238,7 +238,7 @@ func (s *Server) guestTrade(ctx context.Context, sym string, cs []market.Candle,
 
 func barEnd(c market.Candle) time.Time { return c.Time.UTC().Add(time.Hour - time.Second) }
 
-// tidy rounds a price to the five digits a person would place it with.
+// tidy rounds a price to ref's first five digits, as a person would place it.
 func tidy(v, ref float64) float64 {
 	unit := math.Pow(10, math.Max(0, 4-math.Floor(math.Log10(ref))))
 	return math.Round(v*unit) / unit

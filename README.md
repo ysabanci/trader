@@ -176,6 +176,10 @@ akışa yetiyor.
   sembolleri, son 5000 mumla okunur. En çok 40 misafir, bir adresten saatte
   10; 10 dakika hareketsizlikte ya da 2 saatte biter. Oturum bellektedir,
   ziyaretçi hakkında veritabanına hiçbir şey yazılmaz.
+- **Kullanıcılar:** yöneticinin hesap menüsünde; kim ne zaman geldi, ikinci
+  haftasında (kayıttan sonraki 7.–13. gün) kim döndü. `activity` tablosunda
+  hesap başına yalnız gün durur, 180 gün sonra silinir; örnek hesabın
+  açılışları `guest_visits`'te gün başına bir sayıdır.
 - **Hesap yönetimi:** `trader user add | passwd | profile | logout-all | delete |
   list | pending | approve | reject | log`. İlk açılan hesap yöneticidir.
   Komut veritabanını açmaz, çalışan servise veritabanının yanındaki
