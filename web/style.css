@@ -122,7 +122,10 @@
   --fs-13: 13px;   /* the page's text, a card's title */
   --fs-14: 14px;   /* a value read first */
   --fs-16: 16px;   /* a headline figure */
+  --fs-20: 20px;   /* a card's own figure */
+  --fs-36: 36px;   /* the one figure a page opens on */
   --r-1: 2px; --r-2: var(--r); --r-3: 6px;
+  --r-4: 12px;     /* a card standing on the page */
 }
 
 :root[data-theme="light"],
@@ -2744,46 +2747,63 @@ text.bc-ref-t { font: 11px var(--sans); stroke: none; }
 .group-menu button.on { color: var(--accent); }
 #account-menu .kbd { float: right; color: var(--text-muted); font: 11px var(--mono); }
 
-/* ── the dashboard ────────────────────────────────────────────────────── */
+/* ── the dashboard ──────────────────────────────────────────────────────
+   One figure first, then quiet cards: no frames and no ruled heads, so what
+   is read is the figure and not the box around it. */
 #view-home { overflow: auto; }
-/* At most three columns: six cards fill two rows of three (or three of two)
-   rather than four and two with two holes. */
-.home-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(max(340px, calc((100% - 2 * var(--space-4)) / 3 - 1px)), 1fr)); gap: var(--space-4); padding: var(--space-4); }
-/* The balance chart opens the dashboard across its width; an empty card
-   offers the one step that fills it. */
+.home-grid {
+  display: grid; grid-template-columns: repeat(auto-fill, minmax(max(320px, calc((100% - 2 * var(--space-6)) / 3 - 1px)), 1fr));
+  gap: var(--space-6); padding: var(--space-8); max-width: 1320px; margin: 0 auto;
+}
 .home-grid .home-wide { grid-column: 1 / -1; }
-.home-cta { align-self: flex-start; margin-top: var(--space-2); }
-.home-wide .home-cta { margin: 0 0 var(--space-4); }
+.home-cta { align-self: flex-start; margin-top: var(--space-4); }
 .home-line { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); }
 .home-line .home-empty { margin: 0; }
-.home-card { display: flex; flex-direction: column; background: var(--surface-1); border: 1px solid var(--border); border-radius: var(--r); min-height: 150px; color: var(--text); }
-/* The head strip of the chart's panels: the title left, the way on right. */
-.home-card header {
-  display: flex; align-items: center; justify-content: space-between; gap: var(--space-4);
-  min-height: var(--row-md); padding: 0 var(--space-2) 0 var(--space-5); border-bottom: 1px solid var(--border);
-}
-.home-card header .ghost { height: var(--row-xs); padding: 0 var(--space-4); }
-.home-card > :not(header) { padding: var(--space-3) var(--space-5) var(--space-4); }
-.home-card h3 { margin: 0; font-size: var(--fs-13); font-weight: 600; }
+.home-hero, .home-card { background: var(--surface-1); border-radius: var(--r-4); color: var(--text); }
+
+.home-hero { display: grid; grid-template-columns: minmax(300px, 4fr) 7fr; gap: var(--space-8); padding: var(--space-8); }
+.hh-worth { display: flex; flex-direction: column; align-items: flex-start; min-width: 0; }
+.hh-name { font-size: var(--fs-13); color: var(--text-muted); }
+.hh-value { margin: var(--space-3) 0 var(--space-2); font: 600 var(--fs-36)/1.1 var(--sans); letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
+.hh-made { font-size: var(--fs-16); font-weight: 500; font-variant-numeric: tabular-nums; }
+.home-hero .pos, .home-card .pos { color: var(--up); }
+.home-hero .neg, .home-card .neg { color: var(--down); }
+.hh-stats { display: flex; flex-wrap: wrap; gap: var(--space-5) var(--space-8); margin-top: auto; padding-top: var(--space-8); }
+.hh-empty { align-self: center; }
+.bl-host { position: relative; height: 210px; min-width: 0; }
+.bl-line { fill: none; stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+.bl-line.up { stroke: var(--up); } .bl-line.down { stroke: var(--down); }
+.bl-end { stroke: var(--surface-1); stroke-width: 2; }
+.bl-end.up { fill: var(--up); } .bl-end.down { fill: var(--down); }
+.bl-stop-up { stop-color: var(--up); } .bl-stop-down { stop-color: var(--down); }
+
+.home-card { display: flex; flex-direction: column; padding: var(--space-6) var(--space-7) var(--space-5); min-height: 168px; }
+.home-card header { display: flex; align-items: center; justify-content: space-between; gap: var(--space-4); margin-bottom: var(--space-4); }
+.home-card h3 { margin: 0; font-size: var(--fs-14); font-weight: 600; }
+.home-card header .ghost { height: var(--row-sm); padding: 0 var(--space-4); margin-right: calc(-1 * var(--space-4)); border: 0; background: none; font-size: var(--fs-12); color: var(--text-muted); }
+.home-card header .ghost:hover { background: var(--surface-2); color: var(--text); }
 .home-list { display: flex; flex-direction: column; }
-.home-row { display: grid; grid-template-columns: auto 1fr auto auto; align-items: center; gap: var(--space-4); min-height: var(--row-sm); padding: 0; border-bottom: 1px solid var(--border); font-size: var(--fs-12); }
+.home-row { display: flex; align-items: center; gap: var(--space-4); min-height: 36px; padding: 0; border-bottom: 1px solid color-mix(in srgb, var(--border) 60%, transparent); font-size: var(--fs-13); }
 .home-row:last-child { border-bottom: 0; }
-.home-row.home-news { grid-template-columns: 1fr auto; }
-.home-row.home-news a { color: var(--text); text-decoration: none; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.hm-list { display: flex; flex-direction: column; gap: var(--space-6); }
+.hm-bar { height: 6px; margin-top: var(--space-4); border-radius: 999px; background: var(--surface-3); overflow: hidden; }
+.hm-bar i { display: block; height: 100%; border-radius: inherit; background: var(--up); }
+.hm.low .hm-bar i { background: var(--down); }
+.home-row.home-news a { flex: 1; min-width: 0; color: var(--text); text-decoration: none; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .home-row.home-news a:hover { color: var(--accent); }
-.home-main { color: var(--text-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.home-num { font: 500 var(--fs-12) var(--mono); font-variant-numeric: tabular-nums; text-align: right; white-space: nowrap; }
-.home-link { background: none; border: 0; padding: 0; color: var(--text); font: 600 var(--fs-12) var(--sans); cursor: pointer; text-align: left; }
+.home-main { flex: 1; min-width: 0; color: var(--text-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.home-num { margin-left: auto; font: 500 var(--fs-13) var(--mono); font-variant-numeric: tabular-nums; text-align: right; white-space: nowrap; }
+.home-link { background: none; border: 0; padding: 0; color: var(--text); font: 600 var(--fs-13) var(--sans); cursor: pointer; text-align: left; }
 .home-link:hover { color: var(--accent); }
+/* The changes under one another, so the prices before them line up too. */
+#home-watch .home-num.dir { min-width: 64px; margin-left: 0; }
 .home-dot { width: 8px; height: 8px; border-radius: 50%; }
 .home-dot.high { background: var(--down); }
 .home-dot.medium { background: var(--warn); }
 .home-side { font-weight: 600; }
 .home-figs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-4); margin-bottom: var(--space-3); }
-.home-fig { display: flex; flex-direction: column; gap: var(--space-1); font-size: var(--fs-11); color: var(--text-muted); }
-.home-fig b { font: 600 var(--fs-14) var(--mono); color: var(--text); font-variant-numeric: tabular-nums; }
-.home-card .pos { color: var(--up); }
-.home-card .neg { color: var(--down); }
+.home-fig { display: flex; flex-direction: column; gap: var(--space-2); font-size: var(--fs-12); color: var(--text-muted); }
+.home-fig b { font: 600 var(--fs-16) var(--mono); color: var(--text); font-variant-numeric: tabular-nums; }
 .home-empty, .home-sub { margin: var(--space-2) 0; font-size: var(--fs-12); color: var(--text-muted); }
 
 /* ── Backtest and BT Analiz ───────────────────────────────────────────── */
@@ -3006,7 +3026,11 @@ input[type="number"]::-webkit-inner-spin-button, input[type="number"]::-webkit-o
   .toast { bottom: calc(var(--mnav-h) + env(safe-area-inset-bottom) + 12px); left: 12px; right: 12px; transform: none; border-radius: 12px; padding: 12px 14px; font-size: 14px; word-break: break-word; }
   .toast:not([hidden]) { animation: toast-up var(--dur-2, 180ms) var(--ease, ease); }
   .home-grid { padding: 12px; gap: 12px; }
-  .home-card { min-height: 0; }
+  .home-card { min-height: 0; padding: 14px 16px 12px; }
+  .home-hero { grid-template-columns: minmax(0, 1fr); gap: 16px; padding: 16px; }
+  .hh-stats { padding-top: 16px; }
+  .bl-host { height: 150px; }
+  .home-row { min-height: 42px; }
 
   /* Cards everywhere get the phone's rounder corners. */
   :is(.home-card, .bk-card, .dj-card, .bk-kpi, .bt-verdict, .cal-head + .bk-kpis .bk-kpi) { border-radius: var(--r-m, 14px); }
