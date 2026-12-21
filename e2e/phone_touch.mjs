@@ -273,7 +273,9 @@ try {
   // y] from where it lands. Chrome keeps a touch's first 15 px to itself, an
   // iPhone reports them all, and they are what is at stake here. It answers
   // with what the chart did, at the end and at each "look".
-  const finger = (x, y, samples) => chart(`const el = document.elementFromPoint(${x}, ${y}), logical = () => S.chart.timeScale().getVisibleLogicalRange().from;
+  // How far the bars went is read at the plot's right edge, which they are held
+  // to: the left one also moves when a longer price widens the axis mid-swipe.
+  const finger = (x, y, samples) => chart(`const el = document.elementFromPoint(${x}, ${y}), logical = () => S.chart.timeScale().getVisibleLogicalRange().to;
     const fire = (type, x, y) => {
       const t = new Touch({ identifier: 7, target: el, clientX: x, clientY: y, pageX: x, pageY: y }), up = type === 'end';
       const base = { bubbles: true, cancelable: true, composed: true };
