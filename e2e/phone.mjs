@@ -354,6 +354,27 @@ try {
   await shut();
   check("P21 Android'in kendi uzun basması önce de sonra da gelse menü bir kez açılıyor",
     early && held === 0 && cancelled && kept.length === 1 && kept[0] && late && stayed === 1, JSON.stringify({ early, held, cancelled, kept, late, stayed }));
+
+  {
+    // A position open on the chart's symbol is a line under it: side, lots and
+    // what it makes now, a tap from the account; closed, the line goes.
+    await js(`localStorage.setItem('demo.on', '1')`);
+    await b.send("Page.reload"); await sleep(5000);
+    const strip = () => js(`(() => { const s = document.getElementById('pos-strip'), r = s.getBoundingClientRect(), n = document.getElementById('mobile-nav').getBoundingClientRect(), c = document.getElementById('chart-stage').getBoundingClientRect();
+      return { shown: !s.hidden && r.height > 0, text: s.textContent, h: Math.round(r.height), overNav: Math.round(n.top - r.bottom), underChart: Math.round(r.top - c.bottom), wide: Math.round(r.width) === innerWidth }; })()`);
+    const before = await strip();
+    const sym = await js(`${b.MOD("chart.js")}.then((m) => m.chartState().symbol)`);
+    const opened = await js(`fetch('/api/demo/orders', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ symbol: ${JSON.stringify(sym)}, side: 'long', type: 'market', lots: 0.1, price: 0, stop: 0, target: 0 }) }).then((r) => r.status)`);
+    await sleep(2500);
+    const line = await strip();
+    check("P22 açık pozisyon grafiğin altında tek satır: yön, lot, canlı K/Z", !before.shown && opened < 300 && line.shown && /^Long 0\.1 lot[+−][\d,.]+ \$/.test(line.text) && line.h === 44 && line.wide && line.overNav === 0 && line.underChart === 0, JSON.stringify({ before, opened, line }));
+    await js(`document.getElementById('pos-strip').click()`); await sleep(600);
+    const pane = await js(`${b.MOD("sidebar.js")}.then((m) => m.sidePane())`);
+    const id = await js(`fetch('/api/demo').then((r) => r.json()).then((v) => v.positions[0]?.id)`);
+    await js(`fetch('/api/demo/positions/${id}/close', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' }).then((r) => r.status)`); await sleep(2000);
+    const gone = await strip();
+    check("P23 satıra dokunmak demo hesabı açıyor; pozisyon kapanınca satır gidiyor", pane === "demo" && !gone.shown, JSON.stringify({ pane, gone }));
+  }
 } catch (err) {
   check("betik", false, err.message);
 }

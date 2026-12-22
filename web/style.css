@@ -212,13 +212,12 @@ body.chart-focus .topbar, body.chart-focus .chart-status { display: none; }
 /* prop guard: the pill shows what is left before the nearest loss floor */
 .guard-pill {
   display: inline-flex; align-items: center; gap: 5px; padding: 3px 9px; border-radius: 999px;
-  border: 1px solid var(--border); background: var(--surface-2); color: var(--text-2); font-size: 12px; cursor: pointer;
+  border: 1px solid transparent; background: none; color: var(--text-2); font-size: 12px; cursor: pointer;
 }
 .guard-pill:hover { background: var(--surface-3); color: var(--text); }
 .guard-pill .gp-icon { color: var(--text-muted); }
 .guard-pill .gp-label { color: var(--text-muted); }
 .guard-pill .gp-val { font-family: var(--mono); font-variant-numeric: tabular-nums; color: var(--text); }
-.guard-pill.ok { border-color: color-mix(in srgb, var(--up) 40%, transparent); }
 .guard-pill.ok .gp-icon { color: var(--up); } .guard-pill.warn .gp-icon { color: var(--warn); } .guard-pill.danger .gp-icon, .guard-pill.breach .gp-icon { color: var(--down); }
 .guard-pill.warn { border-color: var(--warn); }
 .guard-pill.warn .gp-val { color: var(--warn); }
@@ -273,8 +272,8 @@ body.chart-focus .topbar, body.chart-focus .chart-status { display: none; }
    amber inside the warning time, red inside the stand-aside window */
 .cal-pill {
   display: inline-flex; align-items: center; gap: 6px; max-width: 300px; min-width: 0;
-  padding: 3px 9px; border-radius: 999px; border: 1px solid var(--border);
-  background: var(--surface-2); color: var(--text-2); font-size: 12px; cursor: pointer;
+  padding: 3px 9px; border-radius: 999px; border: 1px solid transparent;
+  background: none; color: var(--text-2); font-size: 12px; cursor: pointer;
 }
 .cal-pill:hover { background: var(--surface-3); color: var(--text); }
 .cal-pill .cp-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--down); flex: none; }
@@ -525,9 +524,10 @@ input::placeholder, textarea::placeholder { color: var(--text-muted); }
 .sr-btn:hover { background: var(--surface-2); color: var(--text); }
 .sr-btn.on { background: var(--accent-dim); color: var(--accent); }
 .sr-btn[data-count]:not([data-count=""])::after {
-  content: attr(data-count); position: absolute; top: 1px; right: 0;
-  min-width: 15px; height: 15px; padding: 0 3px; border-radius: 7.5px;
-  background: var(--alert); color: var(--on-alert); font: 600 11px/15px var(--mono); text-align: center;
+  /* Clear of the icon: over it, the bell read as a blot. */
+  content: attr(data-count); position: absolute; top: -3px; right: -3px;
+  min-width: 14px; height: 14px; padding: 0 3px; border-radius: 7px; box-shadow: 0 0 0 2px var(--surface-1);
+  background: var(--alert); color: var(--on-alert); font: 600 11px/14px var(--mono); text-align: center;
 }
 
 /* The alerts and the calendar, drawn for a popover, fill the pane instead. */
@@ -1651,7 +1651,7 @@ td { font-family: var(--mono); font-variant-numeric: tabular-nums; }
    pills and the account, the pages move to a bar at the bottom (index.html
    #mobile-nav), the chart fills what is between them, and the chart's panes
    open as a sheet over it. Every other page scrolls inside the shell. */
-.mobile-nav, .sp-close, .m-title, .sheet-scrim, .bk-panel-bar { display: none; }
+.mobile-nav, .sp-close, .m-title, .sheet-scrim, .bk-panel-bar, .pos-strip { display: none; }
 /* A phone held sideways (short and touched) gets the same shell. */
 @media (max-width: 720px), (pointer: coarse) and (max-height: 500px) {
   :root { --mnav-h: 58px; --topbar-h: calc(52px + env(safe-area-inset-top)); --r-m: 14px; }
@@ -1671,24 +1671,23 @@ td { font-family: var(--mono); font-variant-numeric: tabular-nums; }
   .guard-pill, .cal-pill { height: 32px; padding: 0 10px; }
   .cal-pill { max-width: 40vw; }
   .conn { padding: 0 2px; }
-  #account-btn { width: 36px; height: 36px; padding: 0; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; background: var(--surface-2); border: 1px solid var(--border); }
+  #account-btn { width: 36px; height: 36px; padding: 0; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; background: none; border: 0; }
   #account-btn svg { width: 19px; height: 19px; }
 
-  /* The bottom bar: frosted, the open page's icon in a pill. */
+  /* The bottom bar: the open page is in ink, under a short rule. */
   .mobile-nav {
     display: grid; grid-template-columns: repeat(5, 1fr); position: fixed; left: 0; right: 0; bottom: 0; z-index: 40;
     height: calc(var(--mnav-h) + env(safe-area-inset-bottom)); padding: 0 4px env(safe-area-inset-bottom);
-    background: color-mix(in srgb, var(--surface-1) 82%, transparent);
-    -webkit-backdrop-filter: blur(18px) saturate(1.6); backdrop-filter: blur(18px) saturate(1.6);
-    border-top: 1px solid color-mix(in srgb, var(--border) 70%, transparent);
+    background: var(--surface-1); border-top: 1px solid var(--border);
   }
   .mn-btn {
     position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
     background: none; border: 0; border-radius: 0; color: var(--text-muted); font-size: 11px; font-weight: 500; letter-spacing: .01em; cursor: pointer;
   }
-  .mn-btn svg { width: 22px; height: 22px; padding: 4px 18px; box-sizing: content-box; border-radius: 16px; transition: background-color var(--dur-2, 180ms) var(--ease, ease), color var(--dur-1, 120ms); }
+  .mn-btn svg { width: 22px; height: 22px; padding: 4px 0; box-sizing: content-box; transition: transform var(--dur-1) var(--ease); }
+  .mn-btn::before { content: ""; position: absolute; top: -1px; left: 28%; right: 28%; height: 2px; background: var(--text); transform: scaleX(0); transition: transform var(--dur-2) var(--ease); }
+  .mn-btn.on::before { transform: none; }
   .mn-btn.on { color: var(--text); font-weight: 600; }
-  .mn-btn.on svg { background: var(--accent-dim); color: var(--accent); }
   .mn-btn:active svg { transform: scale(.92); }
   .mn-btn[data-count]:not([data-count=""])::after {
     content: attr(data-count); position: absolute; top: 4px; left: calc(50% + 8px);
@@ -1702,6 +1701,15 @@ td { font-family: var(--mono); font-variant-numeric: tabular-nums; }
   .chart-layout { display: flex; flex-direction: column; gap: 0; padding: 0; height: 100%; }
   .chart-area { flex: 1; min-height: 0; border-radius: 0; }
   .side-rail, .draw-rail, .chart-status { display: none; }
+  .pos-strip:not([hidden]) {
+    all: unset; box-sizing: border-box; flex: none; display: flex; align-items: center; gap: 10px; height: 44px; padding: 0 16px;
+    border-top: 1px solid var(--border); background: var(--surface-1); font-size: var(--fs-14); font-variant-numeric: tabular-nums; cursor: pointer;
+  }
+  .pos-strip b { font-weight: 600; }
+  .pos-strip b:nth-child(2) { margin-left: auto; font-size: var(--fs-16); font-weight: 500; }
+  .pos-strip .pos { color: var(--up); } .pos-strip .neg { color: var(--down); }
+  .pos-strip span { color: var(--text-muted); }
+  .pos-strip:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
 
   /* The chart's head: the instrument (a tap lists the others), its price
      large and the day's change as a pill, the tools as icons; under them
@@ -1721,8 +1729,8 @@ td { font-family: var(--mono); font-variant-numeric: tabular-nums; }
   .chart-toolbar .tb, .tb-type { width: 38px; height: 38px; }
   .tf-group { order: 2; flex: 1 1 0; min-width: 0; margin-top: 8px; gap: 6px; overflow-x: auto; scrollbar-width: none; padding: 0 4px; }
   .tf-group::-webkit-scrollbar { display: none; }
-  .tf-group .tf { flex: none; height: 30px; padding: 0 12px; border-radius: 15px; background: var(--surface-2); font-size: 13px; }
-  .tf-group .tf.on, .tf-group .tf[aria-pressed="true"] { background: var(--text); color: var(--surface-1); }
+  .tf-group .tf { flex: none; height: 38px; min-width: 40px; padding: 0 8px; border-radius: 0; background: none; font-size: 13px; }
+  .tf-group .tf.on, .tf-group .tf[aria-pressed="true"] { background: none; color: var(--text); font-weight: 600; text-decoration: underline; text-underline-offset: 6px; text-decoration-thickness: 2px; }
 
   /* The chart itself, uncluttered: the session table and the layer rows
      stay on the desktop (Katmanlar still switches them). */
