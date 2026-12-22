@@ -27,6 +27,9 @@ if [ -n "${E2E_SHARD:-}" ]; then
   for s in $ALL; do
     echo "$lines" | grep -qw -- "$s" || { echo "e2e/shards.txt: $s hiçbir satırda yok"; exit 1; }
   done
+  # A line with no job to run it would be skipped without a word.
+  n=$(echo "$lines" | grep -c .)
+  [ "${E2E_SHARDS:-$n}" = "$n" ] || { echo "e2e/shards.txt $n satır, iş sayısı $E2E_SHARDS: ci.yml ile eşitle"; exit 1; }
   SUITES=$(echo "$lines" | sed -n "${E2E_SHARD}p")
   [ -n "$SUITES" ] || { echo "e2e/shards.txt: $E2E_SHARD. satır yok"; exit 1; }
 fi

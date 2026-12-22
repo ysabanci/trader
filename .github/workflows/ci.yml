@@ -13,6 +13,12 @@ on:
 permissions:
   contents: read
 
+# A push to a pull request ends the run of the commit it replaces. On master
+# every commit keeps its own.
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: true
+
 jobs:
   test:
     runs-on: ubuntu-24.04
@@ -42,16 +48,17 @@ jobs:
             deno run --allow-read "$f"
           done
 
-  # The browser suites in three parallel jobs, each with its own server: one
-  # after another they took twelve minutes (e2e/shards.txt).
+  # The browser suites in parallel jobs, each with its own server: one after
+  # another they take fourteen minutes, and the run is as long as its longest
+  # line (e2e/shards.txt).
   e2e:
-    name: e2e (${{ matrix.shard }}/3)
+    name: e2e (${{ matrix.shard }}/${{ strategy.job-total }})
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3]
+        shard: [1, 2, 3, 4, 5, 6, 7, 8]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-go@v5
@@ -65,6 +72,7 @@ jobs:
           E2E_TMP: ${{ runner.temp }}/e2e
           E2E_KEEP: "1"
           E2E_SHARD: ${{ matrix.shard }}
+          E2E_SHARDS: ${{ strategy.job-total }}
         run: |
           mkdir -p "$E2E_TMP"
           # Ubuntu 24.04 restricts the user namespaces Chrome's sandbox needs.
