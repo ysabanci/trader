@@ -1380,7 +1380,7 @@ td { font-family: var(--mono); font-variant-numeric: tabular-nums; }
 ::-webkit-scrollbar { width: 9px; height: 9px; }
 ::-webkit-scrollbar-thumb { background: var(--surface-3); border-radius: 5px; }
 ::-webkit-scrollbar-thumb:hover { background: var(--border); }
-::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-track, ::-webkit-scrollbar-corner { background: transparent; }
 
 @media (max-width: 900px) {
   .news-layout { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); gap: 8px; padding: 8px 20px 0; }
@@ -1388,6 +1388,16 @@ td { font-family: var(--mono); font-variant-numeric: tabular-nums; }
   .news-item .when { grid-column: 1; grid-row: 1; }
   .news-item .body { grid-column: 1; grid-row: 2; margin-top: -8px; }
   .news-item .star { grid-column: 2; grid-row: 1 / span 2; margin-right: 0; }
+  /* The institutions' last words and the symbols in the news are a row each,
+     slid with a thumb: stacked, they filled the screen before a headline. */
+  :is(.primary-strip, .trend-strip):not([hidden]) { display: flex; flex-wrap: nowrap; overflow: auto hidden; scrollbar-width: none; margin-inline: -20px; padding-inline: 20px; }
+  :is(.primary-strip, .trend-strip)::-webkit-scrollbar { display: none; }
+  .primary-strip { gap: 20px; }
+  .pcard { flex: 0 0 min(260px, 76%); }
+  .pcard .star { top: 14px; }
+  .pcard .ptitle { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+  .tchip { flex: none; padding-block: 2px; }
+  .tchip .primary { min-height: 32px; }
   /* The headlines come first: the sources and the filter wait under their
      heading, where they took the top third of a phone. */
   .news-side { max-height: 60vh; }
@@ -2773,6 +2783,7 @@ text.bc-ref-t { font: 11px var(--sans); stroke: none; }
 .bl-line { fill: none; stroke: var(--text); stroke-width: 1.5; stroke-linejoin: round; stroke-linecap: round; }
 .bl-end { fill: var(--text); stroke: var(--bg); stroke-width: 2; }
 .bl-level { stroke: var(--border); }
+.bl-name { paint-order: stroke; stroke: var(--bg); stroke-width: 4px; stroke-linejoin: round; }
 .bl-level.goal { stroke: var(--border-2); stroke-dasharray: 4 4; }
 
 .home-cols { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(300px, 100%), 1fr)); gap: 40px; }

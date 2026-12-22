@@ -108,6 +108,15 @@ try {
   const week = await js(`(() => { const w = document.querySelector('.news-week'); return { shown: getComputedStyle(w).display !== 'none', rows: w.querySelectorAll('.cal-row').length, days: w.querySelectorAll('.cal-day').length, low: w.querySelectorAll('.imp-low').length }; })()`);
   await b.send("Emulation.setDeviceMetricsOverride", { width: 390, height: 844, deviceScaleFactor: 2, mobile: true }); await sleep(700);
   const narrow = await js(`(() => { const l = document.getElementById('news-list'); return { over: l.scrollWidth - l.clientWidth, week: getComputedStyle(document.querySelector('.news-week')).display, page: document.documentElement.scrollWidth - innerWidth }; })()`);
+  // The strips over the list, filled as a day of news fills them: one row
+  // each, the first headline still in the upper half of the screen.
+  const strips = await js(`(() => { const p = document.getElementById('news-primary'), t = document.getElementById('news-trending');
+    p.hidden = t.hidden = false;
+    p.innerHTML = Array.from({ length: 6 }, (_, i) => '<article class="pcard"><div class="phead"><span class="psrc">Kurum ' + i + '</span><span class="pwhen">4 gün</span></div><div class="ptitle"><a href="#">Uzunca bir kurum duyurusu başlığı, iki satıra sığmayacak kadar uzun olanlardan biri</a></div><button class="star">☆</button></article>').join('');
+    t.innerHTML = Array.from({ length: 6 }, (_, i) => '<div class="tchip"><span class="tsym">SEM' + i + '</span><span class="tcount">6 haberde</span><button class="primary small">Ekle</button></div>').join('');
+    const h = (n) => Math.round(n.getBoundingClientRect().height), first = document.querySelector('.news-item').getBoundingClientRect();
+    return { primary: h(p), trend: h(t), first: Math.round(first.top), page: document.documentElement.scrollWidth - innerWidth }; })()`);
+  check("N9 telefonda kurum duyuruları ve gündem birer satır; ilk başlık ekranın üst yarısında", strips.primary < 110 && strips.trend < 70 && strips.first < 422 && strips.page <= 0, JSON.stringify(strips));
   check("N8 geniş ekranda haftanın takvimi yanda; telefonda gizli ve liste yana taşmıyor", week.shown && week.rows > 0 && week.days > 0 && week.low === 0 && narrow.over === 0 && narrow.week === "none" && narrow.page <= 0, JSON.stringify({ week, narrow }));
 } catch (err) {
   check("news suite", false, err.message);

@@ -242,10 +242,27 @@ export function balanceLine(days, o) {
       "aria-label": `Bakiye ${n} işlem gününde ${o.money(days[0].balance)} → ${o.money(days.at(-1).balance)}` });
     const pts = days.map((d, i) => `${X(i).toFixed(1)},${y(d.balance).toFixed(1)}`);
     const text = (x, ty, t, anchor) => svg("text", { x, y: ty, class: "bc-tick", "text-anchor": anchor }, [document.createTextNode(t)]);
-    const level = (v, name, t) => [svg("line", { x1: 0, x2: W, y1: y(v), y2: y(v), class: `bl-level ${name}` }), text(0, y(v) - 5, t, "start")];
+    // A level's name goes where the balance leaves it the most room: at the
+    // left or the right end, over its line or under it.
+    const near = (from, to, ty) => Math.min(...days.map((d, i) => [X(i), y(d.balance)]).flatMap(([x, py], i, all) => {
+      const [nx, ny] = all[i + 1] || [x, py];
+      return Array.from({ length: 16 }, (_, k) => [x + ((nx - x) * k) / 16, py + ((ny - py) * k) / 16]);
+    }).filter(([x]) => x >= from && x <= to).map(([, py]) => Math.abs(py - ty)));
+    const level = (v, name, t) => {
+      const wide = t.length * 6.5, spots = [[0, -5, "start"], [W, -5, "end"], [0, 14, "start"], [W, 14, "end"]]
+        .map(([x, dy, anchor]) => ({ x, dy, anchor, room: near(x ? W - wide : 0, x || wide, y(v) + dy - 4) }));
+      const best = spots.find((s) => s.room > 10) || spots.reduce((a, b) => (b.room > a.room ? b : a));
+      // Where there is no room at all it is edged in the ground's colour, and
+      // reads over the line.
+      const label = text(best.x, y(v) + best.dy, t, best.anchor);
+      label.classList.add("bl-name");
+      return { rule: svg("line", { x1: 0, x2: W, y1: y(v), y2: y(v), class: `bl-level ${name}` }), label };
+    };
+    const levels = [level(o.start, "start", o.startText), ...(goal ? [level(goal, "goal", o.goalText)] : [])];
     root.append(
-      ...level(o.start, "start", o.startText), ...(goal ? level(goal, "goal", o.goalText) : []),
+      ...levels.map((l) => l.rule),
       svg("polyline", { points: pts.join(" "), class: "bl-line" }),
+      ...levels.map((l) => l.label),
       svg("circle", { cx: X(n - 1), cy: y(bals.at(-1)), r: 3.5, class: "bl-end" }),
       text(0, H0 - 5, o.day(days[0].date), "start"), text(W, H0 - 5, o.day(days.at(-1).date), "end"),
     );
