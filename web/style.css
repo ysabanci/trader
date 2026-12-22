@@ -178,7 +178,7 @@ body.chart-focus .ticker { display: none; }
 .tk-item:hover .tk-name { text-decoration: underline; }
 .tk-badge {
   width: 15px; height: 15px; border-radius: 50%; display: inline-grid; place-items: center;
-  font-size: 9px; font-weight: 700; color: #fff; background: hsl(var(--tk-hue, 210) 50% 42%);
+  font-size: 9px; font-weight: 700; color: #fff; background: hsl(var(--tk-hue, 210) 50% 30%);
 }
 .tk-name { color: var(--text); font-weight: 600; }
 .tk-item[data-dir="up"] .tk-px, .tk-item[data-dir="up"] .tk-ch { color: var(--up); }
@@ -1285,7 +1285,7 @@ input::placeholder, textarea::placeholder { color: var(--text-muted); }
 #view-saved { padding: 10px; }
 #view-saved .panel-head { background: var(--surface-1); border: 1px solid var(--border); border-radius: var(--r) var(--r) 0 0; }
 .saved-grid {
-  display: grid; grid-template-columns: repeat(auto-fill, minmax(272px, 1fr)); gap: 10px;
+  display: grid; grid-template-columns: repeat(auto-fill, minmax(min(272px, 100%), 1fr)); gap: 10px;
   padding: 12px; background: var(--surface-1); border: 1px solid var(--border); border-top: 0;
   border-radius: 0 0 var(--r) var(--r);
 }
@@ -1438,7 +1438,7 @@ td { font-family: var(--mono); font-variant-numeric: tabular-nums; }
 
 /* ── prop firm profiles ─────────────────────────────────────────────── */
 
-.prop-list { display: grid; gap: 10px; padding: 12px; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); }
+.prop-list { display: grid; gap: 10px; padding: 12px; grid-template-columns: repeat(auto-fill, minmax(min(280px, 100%), 1fr)); }
 .prop-card {
   display: flex; flex-direction: column; gap: 8px; padding: 12px;
   background: var(--surface-2); border: 1px solid var(--border); border-radius: var(--r);
@@ -1528,7 +1528,7 @@ td { font-family: var(--mono); font-variant-numeric: tabular-nums; }
 #view-journal .panel-tools { flex-wrap: wrap; }
 #view-journal .field-inline { flex-direction: row; align-items: center; gap: var(--space-3); }
 
-.jr-cuts-grid { display: grid; gap: var(--space-5); padding: var(--space-5); grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); }
+.jr-cuts-grid { display: grid; gap: var(--space-5); padding: var(--space-5); grid-template-columns: repeat(auto-fit, minmax(min(300px, 100%), 1fr)); }
 .jr-cut { min-width: 0; overflow-x: auto; }
 .jr-cut-head {
   font-size: var(--fs-11); text-transform: uppercase; letter-spacing: .07em;
@@ -2194,7 +2194,8 @@ html:not(.guest) .guest-only, html.guest .no-guest { display: none !important; }
   padding: 3px 10px; min-width: 84px; line-height: 1.25;
 }
 .dq-btn span { font-size: var(--fs-11); letter-spacing: .04em; opacity: .9; }
-.dq-btn b { font: 600 13px var(--mono); font-variant-numeric: tabular-nums; }
+/* The legend colours its figures; on a button the figure is the button's. */
+.demo-quick .dq-btn b { color: inherit; font: 600 13px var(--mono); font-variant-numeric: tabular-nums; }
 .dq-btn.sell { background: var(--sell); color: var(--on-sell); }
 .dq-btn.buy { background: var(--buy); color: var(--on-buy); align-items: flex-end; }
 .dq-btn:hover { filter: brightness(1.1); }
@@ -2536,7 +2537,7 @@ h2.cal-title { margin: 0 var(--space-2); font: 600 var(--fs-16) var(--sans); }
 .dlg .check-line { flex-direction: row; align-items: flex-start; gap: var(--space-3); color: var(--text-2); cursor: pointer; }
 .dlg .check-line input { width: auto; margin: var(--space-1) 0 0; }
 
-.bk-stats { display: grid; grid-template-columns: repeat(auto-fill, minmax(330px, 1fr)); gap: 32px 40px; padding-top: 24px; }
+.bk-stats { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(330px, 100%), 1fr)); gap: 32px 40px; padding-top: 24px; }
 .bk-charts { grid-template-columns: minmax(0, 1fr); }
 @media (min-width: 1000px) { .bk-charts:has(.spread) { grid-template-columns: minmax(0, 1fr) 300px; } .bk-charts .bc-card { grid-column: auto; } }
 
@@ -2642,8 +2643,8 @@ text.bc-ref-t { font: 11px var(--sans); stroke: none; }
 .bk-cut .pos { color: var(--up); }
 .bk-cut .neg { color: var(--down); }
 
-.bk-settings { display: grid; grid-template-columns: repeat(auto-fill, minmax(360px, 1fr)); gap: var(--space-4); padding-top: var(--space-3); }
-.bk-set { display: grid; grid-template-columns: 170px 110px 16px; align-items: center; gap: var(--space-3); padding: var(--space-2) 0; font-size: var(--fs-12); }
+.bk-settings { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(360px, 100%), 1fr)); gap: var(--space-4); padding-top: var(--space-3); }
+.bk-set { display: grid; grid-template-columns: minmax(0, 170px) 110px 16px; align-items: center; gap: var(--space-3); padding: var(--space-2) 0; font-size: var(--fs-12); }
 .bk-set span { color: var(--text-2); }
 .bk-set input { font-family: var(--mono); text-align: right; }
 .bk-set i { font-style: normal; color: var(--text-muted); }
@@ -2662,7 +2663,7 @@ text.bc-ref-t { font: 11px var(--sans); stroke: none; }
 .bk-chip-add { width: 90px; height: 24px; padding: 0 8px; border-radius: 999px; border: 1px dashed var(--border); background: transparent; font-size: var(--fs-12); }
 .bk-chip-add:focus { width: 140px; border-style: solid; }
 .bk-costs { width: 100%; }
-.bk-costs input { width: 100%; height: 26px; }
+.bk-costs input { width: 100%; min-width: 0; height: 26px; }
 .bk-costs td.r input { text-align: right; font-variant-numeric: tabular-nums; max-width: 110px; }
 .bk-costs td:last-child { width: 56px; text-align: right; }
 .bk-costs tfoot td { padding-top: var(--space-2); border-bottom: 0; }
@@ -2866,7 +2867,7 @@ button:not(:disabled):active { transform: translateY(0.5px) scale(.985); }
 /* Placeholders for a page's first load, until its data arrives. */
 @keyframes ui-wait { 50% { opacity: .45; } }
 .skel { border-radius: var(--r); background: var(--surface-2); animation: ui-wait 1.4s ease-in-out infinite; }
-.skel-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(340px, 1fr)); gap: var(--space-4); padding: var(--space-4); }
+.skel-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(340px, 100%), 1fr)); gap: var(--space-4); padding: var(--space-4); }
 .skel-grid .wide { grid-column: 1 / -1; height: 220px; }
 .skel-grid .card { height: 150px; }
 .skel-list { display: flex; flex-direction: column; gap: var(--space-2); padding: var(--space-4); }

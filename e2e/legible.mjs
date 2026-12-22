@@ -1,0 +1,82 @@
+// What is drawn, read back: every visible text on the main pages and panes, in
+// every theme, against the ground it really stands on, and no page pushed
+// sideways on a narrow screen. web/tests/themes_test.js holds the colours to
+// each other; this holds the page to them — a figure on a coloured button kept
+// a colour that was meant for the page, and no other suite saw it.
+import { open, tally, sleep } from "./lib.mjs";
+
+const { check, print } = tally();
+const b = await open({ port: 19305, width: 1440, height: 1000, scale: 1 });
+const { js } = b;
+await js(`fetch('/api/auth/logout', { method: 'POST' })`);
+// The sample account has something on every page; it is built after start.
+for (let i = 0; i < 20 && !(await js(`fetch('/api/auth/guest', { method: 'POST' }).then((r) => r.ok)`)); i++) await sleep(1000);
+
+// faint lists the text under WCAG AA (4.5:1; 3:1 when large): the element, the
+// ratio and what it says. Dimmed parts are left out — what is past, disabled
+// or outside the month is quiet on purpose — and so is what is covered.
+const faint = () => js(`(() => {
+  const num = (s) => { const m = s.match(/^(rgba?|color)\\((?:srgb )?([^)]+)\\)/); if (!m) return [0, 0, 0, 0]; const p = m[2].split(/[ ,\\/]+/).filter(Boolean).map(Number), k = m[1] === 'color' ? 1 : 255; return [p[0] / k, p[1] / k, p[2] / k, p[3] ?? 1]; };
+  const lay = (t, g) => [0, 1, 2].map((i) => t[i] * t[3] + g[i] * (1 - t[3])).concat(1);
+  const lum = (c) => { const [r, g, b] = c.map((v) => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4)); return 0.2126 * r + 0.7152 * g + 0.0722 * b; };
+  const out = {}, walk = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+  for (let n; (n = walk.nextNode());) {
+    const text = n.textContent.trim(), e = n.parentElement;
+    if (!/[\\p{L}\\p{N}]/u.test(text) || !e || e.closest('svg, script, style, option, [hidden]')) continue;
+    const range = document.createRange(); range.selectNodeContents(n); const q = range.getBoundingClientRect();
+    if (q.width < 2 || q.bottom < 0 || q.top > innerHeight || q.right < 0 || q.left > innerWidth) continue;
+    const cs = getComputedStyle(e), grounds = []; let op = 1;
+    for (let p = e; p; p = p.parentElement) { const c = getComputedStyle(p), g = num(c.backgroundColor); op *= +c.opacity; if (g[3] > 0) { grounds.push(g); if (g[3] > 0.999) break; } }
+    const top = document.elementFromPoint(q.left + q.width / 2, q.top + q.height / 2);
+    if (op < 0.95 || cs.visibility === 'hidden' || (top && !e.contains(top) && !top.contains(e))) continue;
+    const ground = grounds.reverse().reduce((g, t) => lay(t, g), num(getComputedStyle(document.body).backgroundColor));
+    const [x, y] = [lum(lay(num(cs.color), ground)), lum(ground)].sort((p, q) => q - p), ratio = (x + 0.05) / (y + 0.05), px = parseFloat(cs.fontSize);
+    if (ratio < (px >= 24 || (px >= 18.6 && +cs.fontWeight >= 700) ? 3 : 4.5) - 0.01) out[(e.className || e.tagName) + ' in ' + (e.parentElement.className || e.parentElement.tagName)] = ratio.toFixed(2) + ' ' + text.slice(0, 20);
+  }
+  return out; })()`);
+const go = async (path, ms = 900) => { await js(`history.pushState(null, '', '${path}'); dispatchEvent(new PopStateEvent('popstate'))`); await sleep(ms); };
+const pane = (name) => js(`${b.MOD("sidebar.js")}.then((m) => m.setPane('${name}'))`);
+
+const PLACES = [
+  ["Pano", () => go("/pano", 2000)], ["Haberler", () => go("/haberler")],
+  ["Journal takvimi", () => go("/journal", 1500)], ["Journal listesi", () => go("/journal/liste")],
+  ["İstatistik", async () => { await go("/journal/istatistik"); await js(`document.querySelectorAll('#view-book details').forEach((d) => { d.open = true; })`); }],
+  ["Görünüm", () => go("/gorunum")], ["Kılavuz", () => go("/kilavuz", 1500)],
+  ["Grafik ve izleme listesi", async () => { await go("/grafik/BTCUSDT/15m", 3500); await js(`if (document.getElementById('demo-quick').hidden) document.getElementById('btn-demo').click()`); await pane("watch"); await sleep(600); }],
+  ["demo hesap", () => pane("demo")], ["alarmlar", () => pane("alerts")], ["takvim", () => pane("calendar")],
+];
+await b.send("Page.navigate", { url: (await js("location.origin")) + "/pano" }); await sleep(4000);
+// A price that just moved lies on its own flash for half a second; what is
+// read here is the page at rest.
+await js(`${b.MOD("core.js")}.then((m) => m.setLook('motion', 'less'))`);
+// TradingView's own green, red and blue stay as the platform draws them.
+const themes = (await js(`${b.MOD("themes.js")}.then((m) => m.THEMES.map((t) => t.id))`)).filter((id) => id !== "tradingview");
+let read = 0;
+for (const [name, reach] of PLACES) {
+  await reach(); await sleep(400);
+  const found = {};
+  for (const id of themes) {
+    await js(`${b.MOD("core.js")}.then((m) => m.setTheme('${id}'))`); await sleep(260); // past the colour transition
+    for (const [what, how] of Object.entries(await faint())) (found[what] ||= []).push(`${id} ${how}`);
+    read++;
+  }
+  check(`OK ${name}: her temada yazı okunuyor`, !Object.keys(found).length, JSON.stringify(found).slice(0, 700));
+}
+check("OK bütün temalar bütün yerlerde okundu", read === themes.length * PLACES.length && themes.length === 15, `${read}`);
+
+await pane("");
+const wide = [];
+for (const [w, h] of [[320, 640], [390, 844], [600, 960], [820, 1180], [1024, 768], [844, 390]]) {
+  await b.send("Emulation.setDeviceMetricsOverride", { width: w, height: h, deviceScaleFactor: 1, mobile: w < 1024 });
+  await b.send("Emulation.setTouchEmulationEnabled", { enabled: w < 1024, maxTouchPoints: 5 });
+  for (const p of ["/pano", "/haberler", "/journal", "/journal/liste", "/journal/istatistik", "/journal/ayarlar", "/gorunum", "/grafik/BTCUSDT/15m"]) {
+    await go(p, 700);
+    const over = await js(`(() => { const v = [...document.querySelectorAll('.view')].find((x) => !x.hidden); return Math.max(document.documentElement.scrollWidth - innerWidth, v.scrollWidth - v.clientWidth, (document.getElementById('bk-body')?.offsetParent ? document.getElementById('bk-body').scrollWidth - document.getElementById('bk-body').clientWidth : 0)); })()`);
+    if (over > 0) wide.push(`${w}×${h} ${p} +${over}`);
+  }
+}
+check("OK 320 pikselden tablete, dik ve yatay hiçbir sayfa yana taşmıyor", !wide.length, wide.join(" · "));
+
+print(b.issues);
+b.close();
+process.exit(0);
