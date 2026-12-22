@@ -4,7 +4,7 @@
 
 import {
   $, $$, el, extLink, api, post, patch, del, toast, guard, onLive, placeMenu,
-  initTheme, onTheme, connectLive, startClock,
+  initTheme, onTheme, setTheme, THEMES, connectLive, startClock,
   price, pct, money, num0, num1, signClass, ago, stamp, ticker, ok, undoable,
   privacyOn, setPrivacy, whoAmI,
 } from "./core.js";
@@ -18,6 +18,7 @@ import { loadBook, onBookRoute, bookRoute, openBookRoute } from "./book.js";
 import { initHome, loadHome } from "./home.js";
 import { initAccount } from "./account.js";
 import { loadProfile } from "./profile.js";
+import { showLook } from "./look.js";
 import { initCalendar } from "./calendar.js";
 import { initPropGuard, useProfiles } from "./propguard.js";
 import { initSidebar, togglePane, setPane, sidePane, onPaneChange, isPhone } from "./sidebar.js";
@@ -26,12 +27,12 @@ import { startSteps } from "./steps.js";
 
 /* ── routing ────────────────────────────────────────────────────────── */
 
-const VIEWS = ["home", "news", "chart", "chartgo", "saved", "journal", "book", "research", "profile", "guide"];
+const VIEWS = ["home", "news", "chart", "chartgo", "saved", "journal", "book", "research", "profile", "look", "guide"];
 
 // ChartGo renders in the chart section rather than one of its own: it is the
 // same chart reading a different drawing space, so giving it a second section
 // would have meant a second chart to keep in step with the first.
-const SECTION = { home: "home", news: "news", chart: "chart", chartgo: "chart", saved: "saved", journal: "journal", book: "book", research: "research", profile: "profile", guide: "guide" };
+const SECTION = { home: "home", news: "news", chart: "chart", chartgo: "chart", saved: "saved", journal: "journal", book: "book", research: "research", profile: "profile", look: "look", guide: "guide" };
 const SECTIONS = [...new Set(Object.values(SECTION))];
 let current = "chart";
 
@@ -80,7 +81,7 @@ function openGroupMenu(tab, g = tab.dataset.group) {
 // Every page has an address, and the places inside it too, so the browser's
 // back and forward move between them, a reload stays where it was, and any of
 // them can be linked:
-//   /pano  /haberler  /profil
+//   /pano  /haberler  /profil  /gorunum
 //   /grafik/BTCUSDT/15m  /chartgo/yahoo%3A%5EGSPC/1h
 //   /journal  /journal/takvim/2026-11  /journal/2026-11-05
 //   /journal/liste/42  /journal/backtest/7  /journal/istatistik …
@@ -88,7 +89,7 @@ function openGroupMenu(tab, g = tab.dataset.group) {
 // A move to another place is a new history entry ("push"); a step within one
 // — another month, another day, a trade picked, another timeframe — rewrites
 // the current entry ("replace"), so Back does not walk through every click.
-const SLUG = { home: "pano", news: "haberler", chart: "grafik", chartgo: "chartgo", saved: "kayitli", book: "journal", profile: "profil", guide: "kilavuz" };
+const SLUG = { home: "pano", news: "haberler", chart: "grafik", chartgo: "chartgo", saved: "kayitli", book: "journal", profile: "profil", look: "gorunum", guide: "kilavuz" };
 const VIEW_OF = Object.fromEntries(Object.entries(SLUG).map(([v, s]) => [s, v]));
 const BOOK_SLUG = { backtest: "backtest", stats: "istatistik", analysis: "bt-analiz", settings: "ayarlar" };
 const BOOK_OF = Object.fromEntries(Object.entries(BOOK_SLUG).map(([p, s]) => [s, p]));
@@ -231,6 +232,7 @@ function show(view, how = "push") {
   if (view === "book") loadBook();
   if (view === "research" || view === "news") loadMeta();
   if (view === "profile") loadProfile();
+  if (view === "look") showLook($("#look-root"));
   // The guide's code and words load the first time it is opened, not with
   // every page.
   if (view === "guide") {
@@ -258,7 +260,7 @@ $$(".tab").forEach((tab) => tab.addEventListener("click", (ev) => {
 // page last used in it, or lists its pages when it is already open (Grafik
 // with a sheet up first closes the sheet); a pane button opens that pane over
 // the chart, from any page.
-const PAGE_TITLE = { home: "Pano", news: "Haberler", chart: "Grafik", chartgo: "ChartGo", saved: "Kayıtlı", book: "Journal", profile: "Profil", guide: "Kılavuz" };
+const PAGE_TITLE = { home: "Pano", news: "Haberler", chart: "Grafik", chartgo: "ChartGo", saved: "Kayıtlı", book: "Journal", profile: "Profil", look: "Görünüm", guide: "Kılavuz" };
 function syncMobileNav() {
   const g = groupOf(current), pane = SECTION[current] === "chart" ? sidePane() : "";
   const title = $("#m-title");
@@ -289,7 +291,7 @@ $("#chart-symbol").addEventListener("keydown", (ev) => { if (ev.key === "Enter" 
 
 $("#help-btn").addEventListener("click", () => show("guide"));
 $("#guide-menu-btn").addEventListener("click", () => { $("#account-menu").hidden = true; show("guide"); });
-$("#theme-menu-btn").addEventListener("click", () => $("#theme-toggle").click());
+$("#look-menu-btn").addEventListener("click", () => { $("#account-menu").hidden = true; show("look"); });
 
 // Privacy mode (core.js): the menu, ⌥P, ⌘K and the top bar's eye.
 function syncPrivacy() {
@@ -1073,7 +1075,9 @@ registerCommands([
   { label: "Odak modu", hint: "Grafik", keys: "⇧F", words: "tam ekran focus", run: onChart(() => setFocus(!chartFocused())) },
   { label: "Grafiği kaydet", hint: "Grafik", words: "ekran görüntüsü screenshot", run: onChart(click("#btn-screenshot")) },
   { label: "Geri oynatma", hint: "Grafik", words: "replay", run: onChart(click("#btn-replay")) },
-  { label: "Tema değiştir", hint: "Görünüm", words: "koyu açık dark light grafit kağıt", run: click("#theme-toggle") },
+  { label: "Görünüm", hint: "Sekme", words: "tema renk mum koyu açık gece ayar", run: () => show("look") },
+  { label: "Koyu / açık tema", hint: "Görünüm", words: "tema değiştir dark light gece gündüz", run: click("#theme-toggle") },
+  ...THEMES.map((t) => ({ label: `Tema: ${t.name}`, hint: "Görünüm", words: `tema theme ${t.sub}`, run: () => setTheme(t.id) })),
   { label: "Tutarları gizle / göster", hint: "⌥P", words: "gizlilik privacy bakiye para ekran paylaş", run: () => togglePrivacy() },
 ]);
 

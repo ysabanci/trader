@@ -2,7 +2,7 @@
 // the recent-symbols menu and the list's editing mode. Split out of
 // chart.js, which it shares the chart's state with.
 
-import { $, $$, api, compact, css, del, el, guard, hhmm, post, quotes, signClass, ticker, toast, venueTag } from "./core.js";
+import { $, $$, api, calm, compact, css, del, el, guard, hhmm, post, quotes, signClass, ticker, toast, venueTag } from "./core.js";
 import { recentMenu } from "./recent.js";
 import { setTickerSymbols } from "./ticker.js";
 import { loadSymbol, pct, price, state } from "./chart.js";
@@ -429,7 +429,7 @@ export function updateWatchRow(q) {
   const chg = row.querySelector(".chg");
   chg.textContent = pct(q.changePct);
   chg.className = "chg dir " + signClass(q.changePct);
-  if (prev && q.price !== prev && !calmMotion.matches) {
+  if (prev && q.price !== prev && !calm()) {
     row.animate([{ backgroundColor: css(q.price > prev ? "--up" : "--down") + "3d" }, { backgroundColor: "transparent" }],
       { duration: 450, easing: "ease-out" });
   }
@@ -439,4 +439,3 @@ export function updateWatchRow(q) {
 // taking its class off, reading offsetWidth and putting it back: a forced
 // layout of the whole page for every quote, some twenty a second with a full
 // watchlist, which a phone drawing the chart beside it felt.
-const calmMotion = matchMedia("(prefers-reduced-motion: reduce)");

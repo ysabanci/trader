@@ -547,41 +547,86 @@ export function guardTouch(host, { stop, waits }) {
 const themeListeners = new Set();
 export const onTheme = (fn) => themeListeners.add(fn);
 
-export const currentTheme = () => themeOf(document.documentElement.dataset.theme).id;
+const page = document.documentElement;
+const systemDark = matchMedia("(prefers-color-scheme: dark)");
+const kept = (key) => { try { return localStorage.getItem(key); } catch { return null; } };
+const keep = (key, value) => {
+  try { if (value) localStorage.setItem(key, value); else localStorage.removeItem(key); } catch { /* storage blocked: it lasts as long as the page */ }
+};
+
+export const currentTheme = () => themeOf(page.dataset.theme).id;
 let themeLabel = () => {};
 
-// setTheme puts a theme on, for the account menu's toggle and the chart
-// settings' list alike. The first paint's is themeboot.js's.
-export function setTheme(next) {
-  const theme = themeOf(next);
-  document.documentElement.dataset.theme = theme.id;
-  try {
-    localStorage.setItem("terminal-theme", theme.id);
-    localStorage.setItem(theme.dark ? "theme.dark" : "theme.light", theme.id);
-  } catch { /* storage blocked: the theme lasts as long as the page */ }
+// repaint has everything that keeps a colour read it again.
+function repaint() {
   clearCssCache();
   $('meta[name="theme-color"]')?.setAttribute("content", css("--bar"));
-  themeListeners.forEach((fn) => fn(theme.id));
+  themeListeners.forEach((fn) => fn(currentTheme()));
   themeLabel();
 }
 
-// otherTheme is where the toggle leads: from a dark theme to the light one
-// last used, and back.
-function otherTheme() {
-  const dark = themeOf(currentTheme()).dark;
-  let kept = null;
-  try { kept = localStorage.getItem(dark ? "theme.light" : "theme.dark"); } catch { /* storage blocked */ }
-  const t = themeOf(kept);
-  return t.id === kept && t.dark !== dark ? t : themeOf(dark ? "kagit" : DEFAULT_THEME);
+function wear(theme) {
+  page.dataset.theme = theme.id;
+  keep("terminal-theme", theme.id);
+  repaint();
 }
+
+// slotOf is the theme kept for the dark or for the light: what the toggle
+// goes to, and what the system's own change of light brings.
+export function slotOf(dark) {
+  const t = themeOf(kept(dark ? "theme.dark" : "theme.light"));
+  return t.dark === dark ? t : themeOf(dark ? DEFAULT_THEME : "kagit");
+}
+const remember = (t) => keep(t.dark ? "theme.dark" : "theme.light", t.id);
+export const followsSystem = () => !!kept("theme.auto");
+
+// setTheme puts a theme on, for the toggle and the lists alike; asking for
+// one by name ends following the system. The first paint's is themeboot.js's.
+export function setTheme(id) {
+  const theme = themeOf(id);
+  keep("theme.auto", "");
+  remember(themeOf(currentTheme()));
+  remember(theme);
+  wear(theme);
+}
+
+// pickTheme is the Görünüm page's choice: while the panel follows the
+// system it fills the day's or the night's place, whichever the theme suits.
+export function pickTheme(id) {
+  if (!followsSystem()) { setTheme(id); return; }
+  remember(themeOf(id));
+  wear(slotOf(systemDark.matches));
+}
+
+export function followSystem(on) {
+  keep("theme.auto", on ? "1" : "");
+  remember(themeOf(currentTheme()));
+  if (on) wear(slotOf(systemDark.matches));
+}
+
+// The choices beside the theme: which two colours say up and down, whether a
+// rising candle is filled, and less movement. Each is an attribute on the
+// page that the stylesheets answer to; none is the theme's own.
+export const look = (key) => page.dataset[key] || "";
+export function setLook(key, value) {
+  if (value) page.dataset[key] = value; else delete page.dataset[key];
+  keep(`look.${key}`, value);
+  repaint();
+}
+
+// calm says movement is unwanted, by the system's setting or the panel's.
+const lessMotion = matchMedia("(prefers-reduced-motion: reduce)");
+export const calm = () => lessMotion.matches || look("motion") === "less";
 
 export function initTheme() {
   const button = $("#theme-toggle");
+  const other = () => slotOf(!themeOf(currentTheme()).dark);
   themeLabel = () => {
-    if (button) button.title = `${themeOf(currentTheme()).name} · tıkla: ${otherTheme().name}`;
+    if (button) button.title = `${themeOf(currentTheme()).name} · tıkla: ${other().name}`;
   };
   themeLabel();
-  button?.addEventListener("click", () => setTheme(otherTheme().id));
+  button?.addEventListener("click", () => setTheme(other().id));
+  systemDark.addEventListener("change", () => { if (followsSystem()) wear(slotOf(systemDark.matches)); });
 }
 
 /* ── toast ───────────────────────────────────────────────────────────── */
