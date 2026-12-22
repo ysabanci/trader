@@ -1049,6 +1049,7 @@ input::placeholder, textarea::placeholder { color: var(--text-muted); }
   display: flex; align-items: center; gap: 4px; padding: 0 6px; height: 32px; flex: none;
   border-top: 1px solid var(--border); font-size: 12px; color: var(--text-muted);
   background: var(--surface-1); overflow: hidden;
+  white-space: nowrap;
 }
 .range-group { display: flex; gap: 1px; flex: none; }
 .rng, .status-btn {
@@ -1872,7 +1873,7 @@ html:not(.guest) .guest-only, html.guest .no-guest { display: none !important; }
 .guest-pill b { padding: 2px 8px; border-radius: 9px; font-weight: 600; color: var(--on-accent); background: var(--accent); }
 .guest-pill:hover { color: var(--text); }
 /* A phone has room for the button alone, in the page title's place. */
-@media (max-width: 760px) { .guest-pill { font-size: 0; gap: 0; padding: 0; border: 0; } .guest-pill b { padding: 6px 10px; border-radius: 14px; font-size: 12px; } html.guest .m-title { visibility: hidden; } }
+@media (max-width: 900px) { .guest-pill { font-size: 0; gap: 0; padding: 0; border: 0; } .guest-pill b { padding: 6px 10px; border-radius: 14px; font-size: 12px; } html.guest .m-title { visibility: hidden; } }
 
 /* Sign-up and reset pages share the sign-in card. */
 .login-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
@@ -2566,7 +2567,7 @@ h2.cal-title { margin: 0 var(--space-2); font: 600 var(--fs-16) var(--sans); }
 .edge-facts { font-size: var(--fs-12); color: var(--text-muted); font-variant-numeric: tabular-nums; }
 .edge-why { margin: 4px 0 0; max-width: 56ch; font-size: var(--fs-13); line-height: 1.5; color: var(--text-2); }
 .edge-why b { font-weight: 600; color: var(--text); }
-.spread { display: grid; grid-template-columns: repeat(6, 1fr); gap: 6px; height: 220px; }
+.spread { display: grid; grid-template-columns: repeat(6, 1fr); gap: 6px; height: 220px; max-width: 480px; }
 .spread > div { display: grid; grid-template-rows: 18px 1fr 20px; text-align: center; font-size: var(--fs-11); color: var(--text-muted); font-variant-numeric: tabular-nums; }
 .spread i { align-self: end; height: var(--h); min-height: 1px; background: var(--border-2); }
 .spread .pos i { background: var(--up); } .spread .neg i { background: var(--down); }
@@ -3089,6 +3090,8 @@ input[type="number"]::-webkit-inner-spin-button, input[type="number"]::-webkit-o
   }
   .mn-btn { font-size: var(--fs-11); }
   .mn-btn svg { padding: 4px 12px; }
+  /* On the rail the rule stands on its edge, beside the page's name. */
+  .mn-btn::before { inset: 22% -1px 22% auto; width: 2px; height: auto; transform: scaleY(0); }
 
   /* The chart's head in one row: the instrument, the timeframes (which
      scroll), the tools, then the rest. */
