@@ -210,3 +210,69 @@ export function balanceChart(days, o) {
   }
   return card;
 }
+
+// balanceLine is the balance alone, for a page that opens on the figure
+// itself: one line in the page's ink, no axis. The start is drawn, since
+// above or below it is what the eye asks, and the goal while it is near
+// enough not to flatten the line; the day under the pointer names its
+// figures.
+export function balanceLine(days, o) {
+  const host = el("div", { class: "bl-host" });
+  const tip = el("div", { class: "bc-tip", hidden: "" });
+  host.append(tip);
+  let last = "", frame = 0;
+  const ro = new ResizeObserver(() => {
+    if (!host.isConnected) { ro.disconnect(); return; }
+    cancelAnimationFrame(frame);
+    frame = requestAnimationFrame(() => {
+      const w = Math.floor(host.clientWidth), h = Math.floor(host.clientHeight);
+      if (w && h && last !== `${w}x${h}`) { last = `${w}x${h}`; draw(w, h); }
+    });
+  });
+  ro.observe(host);
+
+  function draw(W, H0) {
+    host.querySelector("svg")?.remove();
+    const n = days.length, bals = days.map((d) => d.balance), top = 18, bottom = 22, edge = 5;
+    const X = (i) => edge + (i / (n - 1)) * (W - 2 * edge);
+    const low = Math.min(o.start, ...bals), high = Math.max(o.start, ...bals);
+    const goal = o.goal > high && o.goal - high <= 1.5 * (high - low) ? o.goal : 0;
+    const y = scale(low, goal || high, top, H0 - top - bottom, 0.06);
+    const root = svg("svg", { width: W, height: H0, class: "bc-svg", role: "img",
+      "aria-label": `Bakiye ${n} işlem gününde ${o.money(days[0].balance)} → ${o.money(days.at(-1).balance)}` });
+    const pts = days.map((d, i) => `${X(i).toFixed(1)},${y(d.balance).toFixed(1)}`);
+    const text = (x, ty, t, anchor) => svg("text", { x, y: ty, class: "bc-tick", "text-anchor": anchor }, [document.createTextNode(t)]);
+    const level = (v, name, t) => [svg("line", { x1: 0, x2: W, y1: y(v), y2: y(v), class: `bl-level ${name}` }), text(0, y(v) - 5, t, "start")];
+    root.append(
+      ...level(o.start, "start", o.startText), ...(goal ? level(goal, "goal", o.goalText) : []),
+      svg("polyline", { points: pts.join(" "), class: "bl-line" }),
+      svg("circle", { cx: X(n - 1), cy: y(bals.at(-1)), r: 3.5, class: "bl-end" }),
+      text(0, H0 - 5, o.day(days[0].date), "start"), text(W, H0 - 5, o.day(days.at(-1).date), "end"),
+    );
+    const cross = svg("line", { y1: top, y2: H0 - bottom, class: "bc-cross", visibility: "hidden" });
+    const dot = svg("circle", { r: 4, class: "bl-end", visibility: "hidden" });
+    const hit = svg("rect", { x: 0, y: 0, width: W, height: H0, class: "bc-hit" });
+    root.append(cross, dot, hit);
+    const show = (ev) => {
+      const r = root.getBoundingClientRect();
+      const i = Math.max(0, Math.min(n - 1, Math.round(((ev.clientX - r.left - edge) / (W - 2 * edge)) * (n - 1))));
+      const d = days[i], x = X(i);
+      cross.setAttribute("x1", x); cross.setAttribute("x2", x); cross.setAttribute("visibility", "visible");
+      dot.setAttribute("cx", x); dot.setAttribute("cy", y(d.balance)); dot.setAttribute("visibility", "visible");
+      tip.replaceChildren(
+        el("b", { text: o.day(d.date, true) }),
+        el("span", { text: `Bakiye ${o.money(d.balance)}` }),
+        el("span", { class: d.pnl === null ? "" : `dir ${d.pnl > 0 ? "pos" : d.pnl < 0 ? "neg" : ""}`, text: `Gün ${d.pnl === null ? "—" : o.signed(d.pnl)}` }),
+        el("span", { text: `${d.n} işlem` }),
+      );
+      tip.hidden = false;
+      const tw = tip.offsetWidth;
+      tip.style.left = `${Math.min(Math.max(0, x + 12 + tw > W ? x - 12 - tw : x + 12), W - tw)}px`;
+      tip.style.top = "0px";
+    };
+    const hide = () => { cross.setAttribute("visibility", "hidden"); dot.setAttribute("visibility", "hidden"); tip.hidden = true; };
+    hit.addEventListener("pointermove", show); hit.addEventListener("pointerdown", show); hit.addEventListener("pointerleave", hide);
+    host.prepend(root);
+  }
+  return host;
+}

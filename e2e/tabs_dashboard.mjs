@@ -8,6 +8,7 @@ const { js, shot, issues } = b;
 const tabLabels = () => js(`[...document.querySelectorAll('.tab')].filter((t) => !t.hidden).map((t) => t.querySelector('.tab-label')?.textContent || t.textContent)`);
 const selected = () => js(`[...document.querySelectorAll('.tab')].filter((t) => t.getAttribute('aria-selected') === 'true' && !t.hidden).map((t) => t.querySelector('.tab-label')?.textContent)`);
 const view = () => js(`[...document.querySelectorAll('main > .view, .view')].filter((v) => !v.hidden).map((v) => v.id).join()`);
+const DEMO = `[...document.querySelectorAll('#home-root .home-card')].find((c) => c.querySelector('h3').textContent === 'Demo hesap')`;
 const menuPick = async (text) => { await js(`[...document.querySelectorAll('.group-menu button')].find((b) => b.textContent === ${JSON.stringify(text)}).click()`); await sleep(1200); };
 
 try {
@@ -15,13 +16,13 @@ try {
 
   await js(`document.querySelector('.tab[data-group="home"]').click()`); await sleep(2500);
   const cards = await js(`[...document.querySelectorAll('#home-root .home-card h3')].map((h) => h.textContent)`);
-  check("T2 Pano 6 kart", (await view()) === "view-home" && cards.join("|") === "Sıradaki haber|Demo hesap|Prop hesabı|İzleme listesi|Son çalan alarmlar|Son haberler", `${await view()} ${cards.join("|")}`);
+  check("T2 Pano 6 bölüm", (await view()) === "view-home" && cards.join("|") === "Prop hesabı|Demo hesap|Sıradaki haber|Son çalan alarmlar|İzleme listesi|Son haberler", `${await view()} ${cards.join("|")}`);
   const top = await js(`(() => { const r = document.getElementById('home-root'); const first = r.firstElementChild;
-    return { chart: !!first?.classList.contains('bc-card'), wide: first ? Math.round(first.getBoundingClientRect().width) : 0, all: Math.round(r.getBoundingClientRect().width),
+    return { hero: !!first?.classList.contains('home-hero'), worth: first?.querySelector('.hh-value')?.textContent || '', wide: first ? Math.round(first.getBoundingClientRect().width) : 0, all: Math.round(r.getBoundingClientRect().width),
       ctas: [...r.querySelectorAll('.home-cta')].map((b) => b.textContent) }; })()`);
-  check("T2b Pano bakiye kartıyla açılır, tam genişlik; boş kartlarda düğme", top.chart && top.wide > top.all * 0.9 && top.ctas.length >= 1, JSON.stringify(top));
+  check("T2b Pano net değerle açılır, tam genişlik; boş bölümlerde düğme", top.hero && /\d \$$/.test(top.worth) && top.wide > top.all * 0.9 && top.ctas.length >= 1, JSON.stringify(top));
   await shot("home_dashboard");
-  const demo = await js(`document.querySelectorAll('#home-root .home-card')[1].textContent`);
+  const demo = await js(`${DEMO}.textContent`);
   const watch = await js(`document.querySelectorAll('#home-watch .home-row').length`);
   check("T3 demo kartı ve izleme listesi dolu", /Bakiye/.test(demo) && watch > 0, `${demo.slice(0, 60)} · ${watch} satır`);
   // One price, one way of writing it: Pano's list wrote XAGUSDT 57.3 where
@@ -48,7 +49,7 @@ try {
     const failing = (paths, times) => `(() => { const real = window.__fetch ||= window.fetch; const left = {}; window.__tries = {};
       window.fetch = (p, o) => { const k = String(p).split('?')[0]; if (!${JSON.stringify(paths)}.includes(k) || (left[k] ??= ${times}) <= 0) return real(p, o);
         left[k]--; window.__tries[k] = (window.__tries[k] || 0) + 1; return Promise.resolve(new Response('<html>503</html>', { status: 503 })); }; })()`;
-    const demoCard = () => js(`document.querySelectorAll('#home-root .home-card')[1]?.textContent || ''`);
+    const demoCard = () => js(`${DEMO}?.textContent || ''`);
     const reload = () => js(`import('@/home.js').then((m) => m.loadHome())`);
     await js(failing(["/api/demo", "/api/prop/account"], 99));
     await reload();
@@ -56,7 +57,7 @@ try {
     check("T3c demo yanıtı gelmeyince Pano son rakamları koruyor, 'hesap aç' demiyor", /Bakiye/.test(kept) && !/hesabı aç/.test(kept), kept.slice(0, 90));
     await js(failing(["/api/demo"], 1));
     await reload();
-    const second = await js(`({ tries: window.__tries['/api/demo'], text: document.querySelectorAll('#home-root .home-card')[1].textContent.slice(0, 40) })`);
+    const second = await js(`({ tries: window.__tries['/api/demo'], text: ${DEMO}.textContent.slice(0, 40) })`);
     check("T3d bir kez düşen okuma kendiliğinden yeniden soruluyor", second.tries === 1 && /Bakiye/.test(second.text), JSON.stringify(second));
     // Never seen on this device: the card says so and asks again on a press.
     await js(`Object.keys(localStorage).filter((k) => k.startsWith('home.cache:')).forEach((k) => localStorage.removeItem(k))`);
@@ -65,7 +66,7 @@ try {
     const none = await demoCard();
     await b.send("Page.removeScriptToEvaluateOnNewDocument", { identifier: early });
     await js(`window.fetch = window.__fetch`);
-    await js(`[...document.querySelectorAll('#home-root .home-card')][1].querySelector('button.home-cta').click()`); await sleep(1500);
+    await js(`${DEMO}.querySelector('button.home-cta').click()`); await sleep(1500);
     const back = await demoCard();
     check("T3e hiç görülmemişse 'yüklenemedi', Yeniden dene getiriyor", /yüklenemedi.*Yeniden dene/.test(none) && /Bakiye/.test(back), JSON.stringify({ none, back: back.slice(0, 40) }));
   }

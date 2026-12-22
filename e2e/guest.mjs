@@ -36,7 +36,7 @@ try {
   const pano = await js(`document.getElementById('home-root').textContent`);
   await shot("guest-pano");
   check("ÖR2 Pano dolu: bakiye, açık pozisyon, prop hesabı, çalan alarm",
-    ["Kâr hedefi", "Açık K/Z", "Günlük limite", "Direnç"].every((t) => pano.includes(t)), pano.slice(0, 900));
+    ["Kâr hedefi", "Açık K/Z", "Günlük kayıp", "Direnç"].every((t) => pano.includes(t)), pano.slice(0, 900));
 
   await go("/journal/istatistik");
   await until(`/Trend takibi/.test(document.getElementById('view-book').textContent)`);

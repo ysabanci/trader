@@ -31,7 +31,7 @@ check("her temada aynı jetonlar", Object.entries(TOKENS).flatMap(([id, t]) =>
 // A token a rule or a script asks for and no theme has draws nothing at all.
 const styles = file("style.css");
 const own = new Set([...styles.matchAll(/(--[a-z][a-z0-9-]*)\s*:/g)].map((m) => m[1]));
-const scripted = new Set(["--c", "--a", "--weeks"]); // set on an element by the page's code
+const scripted = new Set(["--c", "--a", "--weeks", "--left"]); // set on an element by the page's code
 check("style.css'in okuduğu her jeton tanımlı",
   [...new Set([...styles.matchAll(/var\((--[a-z][a-z0-9-]*)\s*\)/g)].map((m) => m[1]))].filter((n) => !names.includes(n) && !own.has(n) && !scripted.has(n)));
 

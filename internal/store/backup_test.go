@@ -114,7 +114,7 @@ func TestBackupsInTheSameSecondDoNotCollide(t *testing.T) {
 
 // TestBackupIsPrivate: a backup holds every account's password hash and
 // sessions. Written by SQLite itself it took the umask, 0644 on the server
-// as under the usual 022 here (GUVENLIK.md item 8); it must be readable by
+// as under the usual 022 here; it must be readable by
 // its owner alone. A failed backup leaves no empty file behind.
 func TestBackupIsPrivate(t *testing.T) {
 	if runtime.GOOS == "windows" {
