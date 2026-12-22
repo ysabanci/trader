@@ -9,7 +9,7 @@ import { $, $$, el, api, post, del, toast, guard, onLive, money, ticker, placeMe
 import { rows, perf, account, breakdown, fromTR, trParts, DAYS, dayTotals, monthGrid, monthTotals, equityDays, latestAccount } from "./bookmath.js";
 import { balanceChart } from "./bookcharts.js";
 import { openDialog as openTradeDialog } from "./journal.js";
-import { btRows, btGroup, btTargets, btChallenges, btCosts } from "./btmath.js";
+import { btRows, btGroup, edge, btTargets, btChallenges, btCosts } from "./btmath.js";
 import { PHONE } from "./sidebar.js";
 
 const state = {
@@ -743,7 +743,7 @@ function renderCalendar(body) {
       const main = d ? (d.pnl !== null ? d.pnl : d.r) : null;
       const cls = ["cal-d", c.inMonth ? "" : "out", c.weekend ? "we" : "", c.date === today ? "today" : "", d ? "has " + sign(main) : "",
         d && d.pnl !== null && limit > 0 && d.pnl <= -limit ? "breach" : ""].filter(Boolean).join(" ");
-      const strength = d ? (d.pnl !== null ? 0.10 + 0.32 * Math.min(1, Math.abs(d.pnl) / scale) : 0.12) : 0;
+      const strength = d ? (d.pnl !== null ? 0.08 + 0.2 * Math.min(1, Math.abs(d.pnl) / scale) : 0.1) : 0;
       const flags = d ? [d.broke ? el("i", { class: "cd-broke", text: "!", title: "Bir kural bozuldu" }) : null,
         d.noted ? el("i", { class: "cd-note", text: "✎", title: "Not ya da ders var" }) : null,
         d.open ? el("i", { class: "cd-open", text: "●", title: `${d.open} açık işlem` }) : null] : [];
@@ -1201,7 +1201,7 @@ function renderStats(body) {
       `Bütün işlemlerin K/Z toplamı · Getiri = toplam K/Z ÷ başlangıç bakiyesi${many ? `\n${TIP.mixed}` : ""}`),
     kpi("Win rate", P(p.winRate), "", counts({ wins: p.win, losses: p.loss, be: p.be, noR: p.noR }), `Win ÷ (Win + Loss), BE sayılmaz\n${TIP.result(s.breakevenR)}\n${TIP.noR}`),
     kpi("Profit factor", p.pf === null ? "—" : fmtN(p.pf), p.pf === null ? "" : p.pf >= 1 ? "pos" : "neg", scope, `Artı R toplamı ÷ eksi R toplamı (mutlak); 1'in üstü: kazançlar kayıplardan büyük\n${TIP.noR}`),
-    kpi("Beklenti", R(p.expectancy), sign(p.expectancy), `Toplam ${R(p.totalR)}`, `İşlem başı R = toplam R ÷ işlem sayısı (BE dahil)\n${TIP.r}\n${TIP.noR}`),
+    kpi("Toplam R", R(p.totalR), sign(p.totalR), `İşlem başı ${R(p.expectancy)}`, `R sonucu olan işlemlerin toplamı; işlem başı = toplam ÷ işlem sayısı (BE dahil)\n${TIP.r}\n${TIP.noR}`),
     ddKpi,
   ]);
   // What needs attention is never folded away. An account's rules hold for
@@ -1216,16 +1216,61 @@ function renderStats(body) {
     if (a.overRisk) flags.push([`${a.overRisk} işlemde risk hedefi (%${fmtN(s.riskTarget * 100)}) aşıldı`, "bad"]);
   }
   body.innerHTML = "";
+  const rsR = rs.map((x) => x.r).filter((v) => v !== null && Number.isFinite(v));
+  const hero = edgeCard(rsR);
   body.append(
-    kpis,
+    hero ? el("div", { class: "bk-edge" }, [hero, kpis]) : kpis,
     flags.length ? el("div", { class: "bk-flags" }, flags.map(([t, c]) => el("span", { class: `bk-flag ${c}`, text: t }))) : "",
-    el("div", { class: "bk-stats" }, [chart]),
+    el("div", { class: "bk-stats bk-charts" }, [chart, rsR.length > 4 ? spreadCard(rsR) : null].filter(Boolean)),
     fold("stats", "Ayrıntılar · performans, hesap durumu, seans / parite / setup / gün / yön kırılımları", [
       perfBox, acctBox,
       cut("Seans", (x) => x.session), cut("Parite", (x) => ticker(x.t.symbol)), cut("Setup", (x) => x.t.setup),
       cut("Gün", (x) => x.day), cut("Yön", (x) => (x.t.side === "short" ? "Short" : "Long")),
     ]),
   );
+}
+
+// edgeCard opens İstatistik on the question the other figures only hint at:
+// what the next trade is worth, and whether that is known yet or could be
+// luck. The interval is drawn against zero, since clearing it is the answer.
+function edgeCard(R) {
+  const e = edge(R);
+  if (!e) return null;
+  const r = (v) => `${v > 0 ? "+" : v < 0 ? "−" : ""}${fmtN(Math.abs(v))}R`;
+  const few = e.n < MIN_TRADES;
+  const [head, why] = e.low > 0
+    ? few ? ["Umut verici, ama erken.", `Aralık sıfırın üstünde; ${MIN_TRADES} işlemden azıyla buna güvenilmez.`]
+      : ["Anlamlı.", "Aralık sıfırın üstünde: bu sonuç şansla kolay açıklanmaz."]
+    : e.high < 0 ? ["Anlamlı biçimde eksi.", `Bu haliyle her işlem ortalama ${fmtN(Math.abs(e.mean))}R götürüyor.`]
+    : e.mean > 0 ? ["Henüz anlamlı değil.", `Aralık sıfırı içeriyor; sonuçlar böyle giderse kenarın gerçek olduğunu söylemek için yaklaşık ${fmtN(e.need, 0)} işlem gerekir.`]
+    : ["Kenar görünmüyor.", "Ortalama eksi, ama aralık sıfırı içeriyor: kötü şans da olabilir."];
+  // The scale holds the interval and zero with some air round them.
+  const lo = Math.min(e.low, -0.25), hi = Math.max(e.high, 0.25), pad = (hi - lo) * 0.08;
+  const at = (v) => `${(((v - lo + pad) / (hi - lo + 2 * pad)) * 100).toFixed(1)}%`;
+  return el("section", { class: "edge", id: "bk-edge" }, [
+    el("span", { class: "edge-name", text: "İşlem başına beklenen değer" }),
+    el("b", { class: `edge-value dir ${sign(e.mean)}`, text: r(e.mean) }),
+    el("div", { class: "edge-bar", role: "img", "aria-label": `%95 güven aralığı ${r(e.low)} ile ${r(e.high)} arası`, style: `--lo: ${at(e.low)}; --hi: ${at(e.high)}; --zero: ${at(0)}; --at: ${at(e.mean)}` }, [
+      el("i", { class: "edge-range" }), el("i", { class: "edge-zero" }), el("i", { class: "edge-mean" }), el("span", { text: "0" }),
+    ]),
+    el("span", { class: "edge-facts", text: `%95 güven aralığı ${r(e.low)} ile ${r(e.high)} arası · ${e.n} işlem${e.t === null ? "" : ` · t = ${fmtN(e.t)}`}`,
+      title: "Ortalama ± t × standart hata. t: ortalamanın sıfırdan kaç standart hata uzakta olduğu; kabaca 2'nin üstü şansla kolay açıklanmaz." }),
+    el("p", { class: "edge-why" }, [el("b", { text: head }), ` ${why}`]),
+  ]);
+}
+
+// spreadCard is how the results are spread: a bar per whole R, the ends
+// gathering what lies beyond.
+function spreadCard(R) {
+  const names = ["≤ −2", "−1", "0", "+1", "+2", "≥ +3"];
+  const bins = names.map(() => 0);
+  for (const v of R) bins[Math.min(5, Math.max(0, Math.round(v) + 2))]++;
+  const top = Math.max(...bins);
+  return el("section", { class: "bk-card" }, [
+    el("h3", { text: "R dağılımı" }),
+    el("div", { class: "spread", role: "img", "aria-label": names.map((n, i) => `${n}R: ${bins[i]} işlem`).join(", ") }, bins.map((n, i) =>
+      el("div", { class: i < 2 ? "neg" : i > 2 ? "pos" : "" }, [el("span", { text: n || "" }), el("i", { style: `--h: ${((n / top) * 100).toFixed(1)}%` }), el("small", { text: names[i] })]))),
+  ]);
 }
 
 /* ── BT Analiz ──────────────────────────────────────────────────────── */

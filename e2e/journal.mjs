@@ -113,7 +113,7 @@ try {
   const bal = await js(`[...document.querySelectorAll('.bk-kv')].map((k) => k.textContent).find((t) => t.startsWith('Güncel bakiye'))`);
   check("B12 bakiye yeni başlangıçtan", bal === "Güncel bakiye25,009.40 $", bal);
   const head = await js(`({ kpis: [...document.querySelectorAll('#bk-stats-kpis .bk-kpi > span')].map((x) => x.textContent), fold: !!document.getElementById('bk-fold-stats'), open: document.getElementById('bk-fold-stats')?.open })`);
-  check("B12b İstatistik 5 sayıyla açılır, ayrıntılar katlı", head.kpis.join("|") === "Net K/Z|Win rate|Profit factor|Beklenti|Maks. DD" && head.fold && head.open === false, JSON.stringify(head));
+  check("B12b İstatistik 5 sayıyla açılır, ayrıntılar katlı", head.kpis.join("|") === "Net K/Z|Win rate|Profit factor|Toplam R|Maks. DD" && head.fold && head.open === false, JSON.stringify(head));
 
   // A trade closed without a stop has a K/Z but no R: the R cards say how
   // many they leave out, and it is not counted open (ux-rapor 1.1).

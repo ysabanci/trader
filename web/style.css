@@ -2301,8 +2301,13 @@ html:not(.guest) .guest-only, html.guest .no-guest { display: none !important; }
 
 #view-book {
   display: flex; flex-direction: column; min-height: 0; height: 100%;
-  background: var(--surface-1); border: 1px solid var(--border); border-radius: var(--r); color: var(--text);
+  color: var(--text);
+  /* The Journal reads down the middle of a wide screen; the backtest sheet,
+     as wide as a workbook, takes all of it. */
+  --gutter: max(20px, calc((100% - 1240px) / 2));
 }
+#view-book:has(.bk-scroll) { --gutter: 20px; }
+#view-book > .bk-head { padding-inline: var(--gutter); }
 #view-book[hidden] { display: none; }
 .bk-head { flex: none; flex-wrap: wrap; row-gap: var(--space-3); }
 /* No label breaks over two lines: when the row is short the tools move,
@@ -2316,7 +2321,7 @@ html:not(.guest) .guest-only, html.guest .no-guest { display: none !important; }
   height: var(--row-sm); padding: 0 var(--space-4); font: 600 var(--fs-13) var(--sans);
 }
 .bk-tab.on { color: var(--text); border-bottom-color: var(--accent); }
-.bk-body { flex: 1; min-height: 0; overflow: auto; padding: var(--space-4) var(--space-4) var(--space-5); }
+.bk-body { flex: 1; min-height: 0; overflow: auto; padding: 16px var(--gutter) 24px; }
 .bk-scroll { overflow: auto; max-height: calc(100vh - 170px); max-height: calc(100dvh - 170px); border: 1px solid var(--border); border-radius: var(--r); }
 .bk-sheet { border-collapse: separate; border-spacing: 0; font-size: var(--fs-12); font-variant-numeric: tabular-nums; }
 .bk-sheet th {
@@ -2367,10 +2372,10 @@ html:not(.guest) .guest-only, html.guest .no-guest { display: none !important; }
 /* The list: a table to read beside the selected trade's card. */
 .bk-split { display: grid; grid-template-columns: minmax(0, 1fr) 420px; gap: var(--space-4); align-items: start; }
 @media (max-width: 1100px) { .bk-split { grid-template-columns: minmax(0, 1fr); } }
-.bk-list-wrap { min-width: 0; overflow-x: auto; border: 1px solid var(--border); border-radius: var(--r); background: var(--surface-1); }
+.bk-list-wrap { min-width: 0; overflow-x: auto; }
 .bk-list { width: 100%; border-collapse: collapse; font-size: var(--fs-12); font-variant-numeric: tabular-nums; }
-.bk-list th { position: sticky; top: 0; background: var(--surface-1); text-align: left; font-weight: 500; font-size: var(--fs-11); letter-spacing: .06em; text-transform: uppercase; color: var(--text-muted); padding: var(--space-3) var(--space-4); border-bottom: 1px solid var(--border); white-space: nowrap; }
-.bk-list td { padding: 0 var(--space-4); height: var(--row-md); border-bottom: 1px solid var(--border); white-space: nowrap; }
+.bk-list th { position: sticky; top: 0; background: var(--bg); text-align: left; font-weight: 500; font-size: var(--fs-12); color: var(--text-muted); padding: var(--space-3) var(--space-4); border-bottom: 1px solid var(--border); white-space: nowrap; }
+.bk-list td { padding: 0 var(--space-4); height: 36px; border-bottom: 1px solid var(--border); white-space: nowrap; }
 .bk-list .r { text-align: right; }
 .bk-list td.wide { max-width: 220px; overflow: hidden; text-overflow: ellipsis; }
 .bk-list td.pos { color: var(--up); } .bk-list td.neg { color: var(--down); } .bk-list td.muted { color: var(--text-muted); }
@@ -2394,10 +2399,11 @@ html:not(.guest) .guest-only, html.guest .no-guest { display: none !important; }
 .bk-mode button.on { background: var(--surface-3); color: var(--text); font-weight: 600; }
 .bk-body.bk-fill { display: flex; flex-direction: column; }
 
-.bk-kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: var(--space-4); flex: none; }
-.bk-kpi { background: var(--surface-2); border: 1px solid var(--border); border-radius: var(--r); padding: var(--space-3) var(--space-4); display: flex; flex-direction: column; gap: 1px; min-width: 0; }
-.bk-kpi > span { font-size: var(--fs-11); color: var(--text-muted); }
-.bk-kpi > b { font: 600 var(--fs-16) var(--sans); font-variant-numeric: tabular-nums; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.bk-kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 0 24px; flex: none; }
+/* A figure under a rule, with no box round it. */
+.bk-kpi { display: flex; flex-direction: column; gap: 2px; min-width: 0; padding: 10px 0 12px; border-top: 1px solid var(--border); }
+.bk-kpi > span { font-size: var(--fs-12); color: var(--text-muted); }
+.bk-kpi > b { font: 500 20px/1.25 var(--sans); font-variant-numeric: tabular-nums; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .bk-kpi > b.pos { color: var(--up); }
 .bk-kpi > b.neg { color: var(--down); }
 .bk-kpi > b.warn { color: var(--warn); }
@@ -2420,6 +2426,7 @@ h2.cal-title { margin: 0 var(--space-2); font: 600 var(--fs-16) var(--sans); }
   display: flex; flex-direction: column; gap: 1px; min-width: 0; padding: var(--space-3) var(--space-4); text-align: left; cursor: pointer;
   background: color-mix(in srgb, var(--tone) calc(var(--a, 0) * 100%), var(--surface-1));
   border: 1px solid var(--border); border-radius: var(--r); color: var(--text); font: var(--fs-12) var(--sans);
+  transition: border-color var(--dur-1) var(--ease);
 }
 .cal-d.pos { --tone: var(--up); }
 .cal-d.neg { --tone: var(--down); }
@@ -2437,12 +2444,13 @@ h2.cal-title { margin: 0 var(--space-2); font: 600 var(--fs-16) var(--sans); }
 .cd-note { color: var(--text-muted); }
 .cd-open { color: var(--accent); font-size: 8px !important; }
 .cd-pnl { margin-top: auto; font: 600 var(--fs-14) var(--sans); font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.cal-d.pos .cd-pnl { color: var(--up); }
-.cal-d.neg .cd-pnl { color: var(--down); }
+/* A tinted day is written in ink: green on green is what cannot be read.
+   The tint, the sign and the arrow say which way it went. */
+.cal-d.has :is(.cd-n, .cd-sub, .cd-note) { color: inherit; }
 .cd-sub { font-size: var(--fs-11); color: var(--text-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .cal-w {
-  display: flex; flex-direction: column; justify-content: flex-end; gap: 1px; min-width: 0; padding: var(--space-3) var(--space-4);
-  border: 1px dashed var(--border); border-radius: var(--r); background: var(--surface-2);
+  display: flex; flex-direction: column; justify-content: flex-end; gap: 1px; min-width: 0; padding: var(--space-3) 0 var(--space-3) var(--space-4);
+  border-bottom: 1px solid var(--border);
 }
 .cal-w b { font: 600 var(--fs-13) var(--sans); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .cal-w.pos b { color: var(--up); }
@@ -2517,7 +2525,33 @@ h2.cal-title { margin: 0 var(--space-2); font: 600 var(--fs-16) var(--sans); }
 .dlg .check-line { flex-direction: row; align-items: flex-start; gap: var(--space-3); color: var(--text-2); cursor: pointer; }
 .dlg .check-line input { width: auto; margin: var(--space-1) 0 0; }
 
-.bk-stats { display: grid; grid-template-columns: repeat(auto-fill, minmax(330px, 1fr)); gap: var(--space-4); padding-top: var(--space-3); }
+.bk-stats { display: grid; grid-template-columns: repeat(auto-fill, minmax(330px, 1fr)); gap: 32px 40px; padding-top: 24px; }
+.bk-charts { grid-template-columns: minmax(0, 1fr); }
+@media (min-width: 1000px) { .bk-charts:has(.spread) { grid-template-columns: minmax(0, 1fr) 300px; } .bk-charts .bc-card { grid-column: auto; } }
+
+/* What the next trade is worth, and whether that is known (edgeCard). */
+.bk-edge { display: grid; grid-template-columns: minmax(0, 5fr) 6fr; gap: 24px 56px; align-items: end; padding-top: 8px; }
+.bk-edge .bk-kpis { grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); }
+.edge { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; min-width: 0; }
+.edge-name { font-size: var(--fs-13); color: var(--text-2); }
+.edge-value { font: 500 clamp(44px, 5vw, 64px)/1 var(--sans); letter-spacing: -.03em; font-variant-numeric: tabular-nums; }
+.edge-value.pos { color: var(--up); } .edge-value.neg { color: var(--down); }
+.edge-value.dir::before { font-size: .36em; vertical-align: .55em; }
+.edge-bar { position: relative; width: 100%; height: 34px; }
+.edge-bar::before { content: ""; position: absolute; left: 0; right: 0; top: 11px; height: 1px; background: var(--border-2); }
+.edge-bar i { position: absolute; }
+.edge-range { left: var(--lo); right: calc(100% - var(--hi)); top: 8px; height: 7px; border-radius: 2px; background: var(--border-2); }
+.edge-zero { left: var(--zero); top: 2px; width: 1px; height: 19px; background: var(--text); }
+.edge-mean { left: var(--at); top: 7px; width: 9px; height: 9px; margin-left: -4.5px; border-radius: 50%; background: var(--text); box-shadow: 0 0 0 2px var(--bg); }
+.edge-bar span { position: absolute; left: var(--zero); top: 21px; transform: translateX(-50%); font-size: var(--fs-11); line-height: 1; color: var(--text-muted); }
+.edge-facts { font-size: var(--fs-12); color: var(--text-muted); font-variant-numeric: tabular-nums; }
+.edge-why { margin: 4px 0 0; max-width: 56ch; font-size: var(--fs-13); line-height: 1.5; color: var(--text-2); }
+.edge-why b { font-weight: 600; color: var(--text); }
+.spread { display: grid; grid-template-columns: repeat(6, 1fr); gap: 6px; height: 220px; }
+.spread > div { display: grid; grid-template-rows: 18px 1fr 20px; text-align: center; font-size: var(--fs-11); color: var(--text-muted); font-variant-numeric: tabular-nums; }
+.spread i { align-self: end; height: var(--h); min-height: 1px; background: var(--border-2); }
+.spread .pos i { background: var(--up); } .spread .neg i { background: var(--down); }
+.spread small { align-self: end; font-size: var(--fs-11); white-space: nowrap; }
 
 /* İstatistik and BT Analiz open on their headline; the tables wait under
    one fold ("Ayrıntılar"), and what needs attention is flagged above it. */
@@ -2531,12 +2565,9 @@ h2.cal-title { margin: 0 var(--space-2); font: 600 var(--fs-16) var(--sans); }
 .bk-fold > summary::before { content: "▸"; display: inline-block; width: 14px; color: var(--text-muted); transition: transform var(--dur-1, 120ms) ease; }
 .bk-fold[open] > summary::before { transform: rotate(90deg); }
 .bk-fold > summary:hover { color: var(--text); }
-.bt-verdict { background: var(--surface-1); border: 1px solid var(--border); border-left: 3px solid var(--text-muted); border-radius: var(--r); padding: var(--space-4) var(--space-5); margin-bottom: var(--space-4); }
-.bt-verdict.pos { border-left-color: var(--up); }
-.bt-verdict.neg { border-left-color: var(--down); }
-.bt-verdict.warn { border-left-color: var(--warn); }
-.bt-v-name { font-size: var(--fs-11); color: var(--text-muted); text-transform: uppercase; letter-spacing: .06em; }
-.bt-v-head { margin: var(--space-1) 0; font-size: 20px; font-weight: 600; }
+.bt-verdict { border-top: 2px solid var(--text); padding: 14px 0 20px; }
+.bt-v-name { font-size: var(--fs-13); color: var(--text-2); }
+.bt-v-head { margin: 4px 0 6px; font-size: 28px; font-weight: 500; letter-spacing: -.02em; }
 .bt-verdict.pos .bt-v-head { color: var(--up); }
 .bt-verdict.neg .bt-v-head { color: var(--down); }
 .bt-v-facts, .bt-v-why { margin: 0; font-size: var(--fs-12); color: var(--text-2); font-variant-numeric: tabular-nums; }
@@ -2544,15 +2575,13 @@ h2.cal-title { margin: 0 var(--space-2); font: 600 var(--fs-16) var(--sans); }
 .bt-progress { position: relative; display: flex; align-items: center; height: 18px; margin-top: var(--space-3); max-width: 360px; border-radius: 999px; background: var(--surface-2); border: 1px solid var(--border); overflow: hidden; }
 .bt-progress i { position: absolute; inset: 0 auto 0 0; background: color-mix(in srgb, var(--accent) 35%, transparent); }
 .bt-progress span { position: relative; padding: 0 var(--space-3); font-size: var(--fs-11); color: var(--text); font-variant-numeric: tabular-nums; }
-.bk-card { background: var(--surface-1); border: 1px solid var(--border); border-radius: var(--r); padding: 0 var(--space-5) var(--space-4); }
-/* A card's title is a head strip, as on the dashboard and the chart's panels. */
-.bk-card h3 {
-  display: flex; align-items: center; min-height: var(--row-md); margin: 0 calc(-1 * var(--space-5)) var(--space-3);
-  padding: 0 var(--space-5); border-bottom: 1px solid var(--border); font-size: var(--fs-13); font-weight: 600;
-}
-.bk-kv { display: flex; justify-content: space-between; gap: var(--space-4); padding: var(--space-1) 0; border-bottom: 1px solid var(--border); font-size: var(--fs-12); }
+/* A section under a rule, as on the dashboard. */
+.bk-card { min-width: 0; padding-top: 12px; border-top: 2px solid var(--text); }
+.bk-card h3 { margin: 0 0 8px; font-size: 15px; font-weight: 600; }
+.bk-kv { display: flex; justify-content: space-between; align-items: baseline; gap: var(--space-4); padding: 7px 0; border-bottom: 1px solid var(--border); font-size: var(--fs-13); }
+.bk-kv:last-child { border-bottom: 0; }
 .bk-kv span { color: var(--text-2); }
-.bk-kv b { font: 500 var(--fs-12) var(--mono); font-variant-numeric: tabular-nums; text-align: right; }
+.bk-kv b { font: 500 var(--fs-13) var(--mono); font-variant-numeric: tabular-nums; text-align: right; }
 .bk-kv .pos { color: var(--up); }
 .bk-kv .neg { color: var(--down); }
 
@@ -2561,8 +2590,8 @@ h2.cal-title { margin: 0 var(--space-2); font: 600 var(--fs-16) var(--sans); }
 .bc-card { grid-column: 1 / -1; }
 .bk-blank { display: flex; flex-direction: column; align-items: flex-start; gap: var(--space-3); padding: var(--space-6) var(--space-5); color: var(--text-muted); font-size: var(--fs-13); }
 .bk-blank p { margin: 0; }
-.bc-head { display: flex; align-items: center; gap: var(--space-3); min-height: var(--row-md); margin: 0 calc(-1 * var(--space-5)) var(--space-3); padding: 0 var(--space-5); border-bottom: 1px solid var(--border); }
-.bk-card .bc-head h3 { margin: 0; padding: 0; border-bottom: 0; min-height: 0; }
+.bc-head { display: flex; align-items: baseline; gap: 8px; margin-bottom: 12px; }
+.bk-card .bc-head h3 { margin: 0; }
 .bc-sub { font-size: var(--fs-11); color: var(--text-muted); }
 .bc-empty { margin: 0; padding: var(--space-3) 0; font-size: var(--fs-12); color: var(--text-muted); }
 .bc-host { position: relative; }
@@ -2575,8 +2604,8 @@ text.bc-ref-t { font: 11px var(--sans); stroke: none; }
 .bc-start { stroke: var(--text-muted); fill: var(--text-muted); }
 .bc-target { stroke: var(--up); fill: var(--up); }
 .bc-limit { stroke: var(--down); fill: var(--down); }
-.bc-eq-line { fill: none; stroke: var(--accent); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
-.bc-eq-area { fill: var(--accent); fill-opacity: .08; stroke: none; }
+.bc-eq-line { fill: none; stroke: var(--accent); stroke-width: 1.5; stroke-linejoin: round; stroke-linecap: round; }
+.bc-eq-area { fill: none; }
 .bc-up { fill: var(--up); }
 .bc-down { fill: var(--down); }
 .bc-dd-line { fill: none; stroke: var(--down); stroke-width: 1.5; stroke-linejoin: round; }
@@ -2595,7 +2624,9 @@ text.bc-ref-t { font: 11px var(--sans); stroke: none; }
 .bc-tip .neg { color: var(--down); }
 .bk-cut { width: 100%; border-collapse: collapse; font-size: var(--fs-12); font-variant-numeric: tabular-nums; }
 .bk-cut th { text-align: left; color: var(--text-muted); font-weight: 500; padding: var(--space-1) var(--space-2); border-bottom: 1px solid var(--border); }
-.bk-cut td { padding: var(--space-1) var(--space-2); border-bottom: 1px solid var(--border); }
+.bk-cut td { padding: 7px var(--space-2); border-bottom: 1px solid var(--border); }
+:is(.bk-cut, .bk-list) :is(th, td):first-child { padding-left: 0; }
+.bk-row.bk-demo td:first-child { padding-left: 12px; }
 .bk-cut .r { text-align: right; font-family: var(--mono); }
 .bk-cut .pos { color: var(--up); }
 .bk-cut .neg { color: var(--down); }
@@ -2933,37 +2964,37 @@ input[type="number"]::-webkit-inner-spin-button, input[type="number"]::-webkit-o
    tabs on one row that scrolls, its tools on the next, and the figures a
    strip that scrolls instead of five stacked cards. */
 @media (max-width: 720px), (pointer: coarse) and (max-height: 500px) {
-  #view-book { border-radius: 0; border-left: 0; border-right: 0; }
+  #view-book { --gutter: 20px; }
+  .bk-edge { grid-template-columns: minmax(0, 1fr); }
   .bk-tabs { overflow-x: auto; scrollbar-width: none; flex: 1 1 100%; }
   .bk-tabs::-webkit-scrollbar { display: none; }
   .bk-head .panel-tools { flex-wrap: wrap; width: 100%; margin-left: 0; row-gap: var(--space-2); }
   #bk-count { display: none; }
   /* Two columns, every figure on screen: a sideways strip hid two of the
      five behind a card cut at the edge, which read as an overflow. */
-  .bk-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-2); }
+  .bk-kpis, .bk-edge .bk-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 20px; }
   .bk-kpi:last-child:nth-child(odd) { grid-column: 1 / -1; }
-  .bk-kpi { padding: var(--space-2) var(--space-3); }
   /* A day's K/Z in a cell a seventh of the screen wide, short (−1.9K);
      the full figure stays in the cell's text and its tip. The sign gives
      the direction, so the arrow goes. */
   .cd-pnl[data-short] { font-size: 0; }
   .cd-pnl[data-short]::after { content: attr(data-short); font-size: var(--fs-11); }
   .cal-d .cd-pnl[data-short]::before { content: none; }
-  .bk-body { padding: var(--space-3); }
+  .bk-body { padding-block: 12px 88px; } /* the + button's room */
 
-  /* The list as cards: the pair and its side, the money on the right; the
+  /* The list as rows: the pair and its side, the money on the right; the
      date and R under them. The rest of the columns are on the trade. */
   .bk-list-wrap { border: 0; background: none; overflow: visible; }
   .bk-list, .bk-list tbody { display: block; }
   .bk-list thead { display: none; }
   .bk-list tr.bk-row {
     display: grid; grid-template-columns: auto auto 1fr auto; grid-template-areas: "sym side . pnl" "date date . r";
-    align-items: baseline; column-gap: 8px; row-gap: 3px; padding: 12px 14px; margin-bottom: 8px;
-    background: var(--surface-1); border: 1px solid var(--border); border-radius: var(--r-m, 14px);
+    align-items: baseline; column-gap: 8px; row-gap: 3px; padding: 12px 0; border-bottom: 1px solid var(--border);
   }
-  .bk-list tr.bk-row.sel { border-color: var(--border); background: var(--surface-1); }
+  .bk-list tr.bk-row.sel { background: none; }
   .bk-list tr.bk-row:active { background: var(--surface-2); }
-  .bk-list tr.bk-row.bk-demo { box-shadow: inset 3px 0 0 var(--accent); }
+  .bk-list tr.bk-row.bk-demo { padding-left: 12px; box-shadow: inset 2px 0 0 var(--border-2); }
+  .bk-list tr.bk-row.bk-demo td:first-child { padding: 0; box-shadow: none; }
   .bk-list tr.bk-draft { display: block; }
   .bk-list tr.bk-row td { display: none; height: auto; padding: 0; border: 0; background: none; white-space: nowrap; }
   .bk-list tr.bk-row td[data-c="Parite"] { display: block; grid-area: sym; font-size: 15px; font-weight: 600; color: var(--text); }
@@ -3013,7 +3044,7 @@ input[type="number"]::-webkit-inner-spin-button, input[type="number"]::-webkit-o
   .home-more { padding: 12px 0 12px 16px; margin: -12px 0; }
 
   /* Cards everywhere get the phone's rounder corners. */
-  :is(.bk-card, .dj-card, .bk-kpi, .bt-verdict, .cal-head + .bk-kpis .bk-kpi) { border-radius: var(--r-m, 14px); }
+  .dj-card { border-radius: var(--r-m, 14px); }
   #view-home { padding-bottom: 12px; }
 }
 
