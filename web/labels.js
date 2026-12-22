@@ -5,6 +5,24 @@
 const board = [];
 const covers = [];
 
+// drawPart writes a label part's text from x, on the line y. Its ✕ is drawn,
+// not written: the face has none, so what a canvas showed for it was up to the
+// device's other fonts.
+export function drawPart(ctx, text, x, y, color) {
+  if (text !== "✕") {
+    ctx.fillStyle = color;
+    ctx.fillText(text, x, y + 0.5);
+    return;
+  }
+  const w = ctx.measureText(text).width, r = 3.5, cx = x + w / 2;
+  ctx.strokeStyle = color;
+  ctx.lineWidth = 1.2;
+  ctx.beginPath();
+  ctx.moveTo(cx - r, y - r); ctx.lineTo(cx + r, y + r);
+  ctx.moveTo(cx + r, y - r); ctx.lineTo(cx - r, y + r);
+  ctx.stroke();
+}
+
 export function clearLabels() {
   board.length = 0;
   covers.length = 0;

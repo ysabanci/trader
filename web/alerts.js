@@ -8,6 +8,7 @@
 
 import { $, el, svg, api, post, put, patch, del, toast, guard, onLive, css, placeMenu, price, ticker, undoable, claimTouch, FINGER, quotes } from "./core.js";
 import { menuOpen } from "./popmenu.js";
+import { drawPart } from "./labels.js";
 import { TOOLS } from "./tools.js";
 import { onPane, setPane, togglePane, sidePane, setRailCount, sheetFull } from "./sidebar.js";
 
@@ -1186,10 +1187,7 @@ function label(ctx, endX, y, parts) {
       ctx.restore();
       tx += icon + 4;
     }
-    if (p.text) {
-      ctx.fillStyle = p.color;
-      ctx.fillText(p.text, tx, top + h / 2 + 0.5);
-    }
+    if (p.text) drawPart(ctx, p.text, tx, top + h / 2, p.color);
     state.hits.push({ x, y: top, w, h, act: p.act, id: p.id });
     x += w;
   });

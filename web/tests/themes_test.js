@@ -55,6 +55,7 @@ check("takvimin en koyu gününde mürekkep ≥ 4.5:1", low(Object.entries(TOKEN
 check("seçili satırın üstünde yazı ≥ 4.5:1", low(measured, (t) => ["--text", "--text-2", "--text-muted", "--up", "--down", "--warn"].map((c) => [`${c} / seçili`, t[c], over(t["--text"], t["--bg"], CHOSEN)]), 4.5));
 check("dolu düğme ve rozet üstünde yazı ≥ 4.5:1", low(measured, (t) =>
   ["accent", "up", "down", "buy", "sell", "alert", "tip", "head-in", "last"].map((n) => [`--on-${n}`, t[`--on-${n}`], t[n === "last" ? "--last-price" : `--${n}`]]), 4.5));
+check("iPhone uygulamasında saatin beyazı zemininde ≥ 4.5:1", low(Object.entries(TOKENS), (t) => [["beyaz / --status", "#ffffff", t["--status"]]], 4.5));
 check("grafiğin çizgileri zemininde ≥ 3:1", low(measured, (t) => on(t,
   names.filter((n) => /^--(series-|link-(main|orange|purple)|kl-(day|week|month|quarter|year|asia)|ict-)/.test(n)).concat("--candle-edge-up", "--candle-edge-down", "--last-price"), ["--chart-bg"]), 3));
 

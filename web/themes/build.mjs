@@ -164,6 +164,8 @@ function tokensOf(p) {
     "--warn": read(p.live, grounds), "--alert": alert, "--on-alert": on(alert),
     "--grid": p.grid,
     "--shadow": dark ? "0 8px 28px #00000080" : "0 8px 28px #0000001f",
+    // Behind an iPhone app's clock and battery, which are always white.
+    "--status": dark ? bg : p.ink,
     "--bar": bg, "--tip": p.ink, "--on-tip": bg,
     "--head-in": dark ? p.edge : p.mid, "--on-head-in": inkOn(dark ? p.edge : p.mid, [bg, p.ink, "#ffffff"]),
     "--chart-bg": bg, "--chart-text": read(p.t2, [bg]), "--chart-grid": p.grid, "--chart-border": p.hair,
@@ -194,7 +196,7 @@ const TRADINGVIEW = {
   "--buy": "#2962ff", "--on-buy": "#ffffff", "--sell": "#f23645", "--on-sell": "#ffffff",
   "--warn": "#a15f00", "--alert": "#e0a93b", "--on-alert": "#131722",
   "--grid": "#f3f5f9", "--shadow": "0 8px 28px #0d182b1f",
-  "--bar": "#000000", "--tip": "#131722", "--on-tip": "#ffffff", "--head-in": "#1f4e79", "--on-head-in": "#ffffff",
+  "--bar": "#000000", "--status": "#000000", "--tip": "#131722", "--on-tip": "#ffffff", "--head-in": "#1f4e79", "--on-head-in": "#ffffff",
   "--chart-bg": "#ffffff", "--chart-text": "#131722", "--chart-grid": "#f3f5f9", "--chart-border": "#e0e3eb",
   "--chart-crosshair": "#9598a1", "--chart-label": "#131722",
   // The 2026 pair on white, with black outlines and wicks and a black last

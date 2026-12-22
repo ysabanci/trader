@@ -8,6 +8,7 @@
 
 import { $, $$, el, api, post, del, toast, guard, onLive, css, quotes, placeMenu, money, compact, stamp, ask, markChange, claimTouch, FINGER } from "./core.js";
 import { chime } from "./alerts.js";
+import { drawPart } from "./labels.js";
 import { onPane, setPane, sidePane, setRailCount } from "./sidebar.js";
 
 const KEY = "demo.on";
@@ -727,8 +728,7 @@ function label(ctx, x, yy, parts) {
       ctx.lineWidth = 1;
       ctx.strokeRect(cx + 0.5, top + 0.5, w - 1, h - 1);
     }
-    ctx.fillStyle = part.color;
-    ctx.fillText(part.text, cx + pad, top + h / 2 + 0.5);
+    drawPart(ctx, part.text, cx + pad, top + h / 2, part.color);
     if (part.act || part.tip) state.hits.push({ x: cx, y: top, w, h, ...part });
     cx += w;
   }
