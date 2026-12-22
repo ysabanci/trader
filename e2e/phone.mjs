@@ -4,7 +4,7 @@
 import { open, tally, sleep } from "./lib.mjs";
 
 const { check, print } = tally();
-const b = await open({ port: 19360, width: 390, height: 844, scale: 2, theme: "dark" });
+const b = await open({ port: 19360, width: 390, height: 844, scale: 2, theme: "grafit" });
 const { js, shot, issues, send } = b;
 // A thumb: touch events as a phone's screen sends them.
 const touch = (type, points) => send("Input.dispatchTouchEvent", { type, touchPoints: points.map(([x, y], i) => ({ x, y, id: i })) });

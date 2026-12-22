@@ -1,6 +1,10 @@
 // Shared plumbing: DOM helpers, the API client, number formatting, the theme,
 // and the live event bus every page listens on.
 
+import { THEMES, THEME_GROUPS, DEFAULT_THEME, themeOf } from "./themes.js";
+
+export { THEMES, THEME_GROUPS };
+
 export const $ = (sel, root = document) => root.querySelector(sel);
 
 export const $$ = (sel, root = document) => [...root.querySelectorAll(sel)];
@@ -543,49 +547,41 @@ export function guardTouch(host, { stop, waits }) {
 const themeListeners = new Set();
 export const onTheme = (fn) => themeListeners.add(fn);
 
-// THEMES are the three looks, in the toggle's order: dark, light, and
-// TradingView's dark frame around a white chart.
-export const THEMES = [["dark", "Koyu"], ["light", "Açık"], ["mixed", "Koyu çerçeve, beyaz grafik"]];
-export const currentTheme = () => document.documentElement.dataset.theme || "dark";
+export const currentTheme = () => themeOf(document.documentElement.dataset.theme).id;
 let themeLabel = () => {};
 
-// setTheme puts a look on, for the account menu's toggle and the chart
-// settings' list alike.
+// setTheme puts a theme on, for the account menu's toggle and the chart
+// settings' list alike. The first paint's is themeboot.js's.
 export function setTheme(next) {
-  document.documentElement.dataset.theme = next;
-  localStorage.setItem("terminal-theme", next);
+  const theme = themeOf(next);
+  document.documentElement.dataset.theme = theme.id;
+  try {
+    localStorage.setItem("terminal-theme", theme.id);
+    localStorage.setItem(theme.dark ? "theme.dark" : "theme.light", theme.id);
+  } catch { /* storage blocked: the theme lasts as long as the page */ }
   clearCssCache();
-  themeListeners.forEach((fn) => fn(next));
+  $('meta[name="theme-color"]')?.setAttribute("content", css("--bar"));
+  themeListeners.forEach((fn) => fn(theme.id));
   themeLabel();
 }
 
+// otherTheme is where the toggle leads: from a dark theme to the light one
+// last used, and back.
+function otherTheme() {
+  const dark = themeOf(currentTheme()).dark;
+  let kept = null;
+  try { kept = localStorage.getItem(dark ? "theme.light" : "theme.dark"); } catch { /* storage blocked */ }
+  const t = themeOf(kept);
+  return t.id === kept && t.dark !== dark ? t : themeOf(dark ? "kagit" : DEFAULT_THEME);
+}
+
 export function initTheme() {
-  // A first visit opens dark: one look across the frame, the chart and the
-  // pages. A theme already chosen is kept; the button still goes round all
-  // three, the black frame around a white chart among them.
-  if (!localStorage.getItem("theme.tv")) {
-    if (!localStorage.getItem("terminal-theme")) localStorage.setItem("terminal-theme", "dark");
-    localStorage.setItem("theme.tv", "1");
-  }
-  const saved = localStorage.getItem("terminal-theme");
-  if (saved) document.documentElement.dataset.theme = saved;
-  const ORDER = THEMES.map(([v]) => v);
-  const LABEL = { dark: "Koyu tema", light: "Açık tema", mixed: "Koyu çerçeve, beyaz grafik" };
   const button = $("#theme-toggle");
-  const nextOf = (cur) => ORDER[(ORDER.indexOf(cur) + 1) % ORDER.length];
   themeLabel = () => {
-    const cur = currentTheme();
-    if (button) button.title = `${LABEL[cur] || cur} · tıkla: ${LABEL[nextOf(cur)].toLocaleLowerCase("tr")}`;
+    if (button) button.title = `${themeOf(currentTheme()).name} · tıkla: ${otherTheme().name}`;
   };
   themeLabel();
-  $("#theme-toggle")?.addEventListener("click", () => setTheme(nextOf(currentTheme())));
-  // With no explicit choice stored the palette follows the OS, so a change
-  // there has to invalidate the cache too or the chart keeps painting the
-  // previous theme's colours until something else forces a reload.
-  window.matchMedia?.("(prefers-color-scheme: dark)").addEventListener("change", () => {
-    clearCssCache();
-    themeListeners.forEach((fn) => fn(document.documentElement.dataset.theme || "dark"));
-  });
+  button?.addEventListener("click", () => setTheme(otherTheme().id));
 }
 
 /* ── toast ───────────────────────────────────────────────────────────── */

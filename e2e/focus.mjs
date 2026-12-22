@@ -3,7 +3,7 @@
 import { open, tally, sleep } from "./lib.mjs";
 
 const { check, print } = tally();
-const b = await open({ theme: "dark", port: 19294, width: 926, height: 857, scale: 2 });
+const b = await open({ theme: "grafit", port: 19294, width: 926, height: 857, scale: 2 });
 const box = (sel) => b.js(`(() => { const e = document.querySelector('${sel}'); if (!e) return null; const r = e.getBoundingClientRect(); const cs = getComputedStyle(e);
   return { x: Math.round(r.x), y: Math.round(r.y), w: Math.round(r.width), h: Math.round(r.height), shown: cs.display !== 'none' && !e.hidden }; })()`);
 const key = (k, code, vk, modifiers = 0) => b.send("Input.dispatchKeyEvent", { type: "rawKeyDown", key: k, code, windowsVirtualKeyCode: vk, modifiers });
@@ -79,19 +79,20 @@ for (const view of ["chart", "book", "home", "news"]) {
 check("F13 Grafik, Journal, Pano ve Haberler'de 11 px altı yazı yok", !Object.keys(small).length, JSON.stringify(small));
 
 // Secondary text keeps 4.5:1 (WCAG AA) on every ground in every theme; the
-// mixed theme's chrome has its own tokens.
-const contrast = await b.js(`(() => { const lum = (h) => { const c = [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16) / 255).map((v) => v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4); return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2]; };
+// TradingView theme's chrome has its own tokens.
+const contrast = await b.js(`(${b.MOD("themes.js")}).then(({ THEMES }) => { const lum = (h) => { const c = [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16) / 255).map((v) => v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4); return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2]; };
   const ratio = (a, b) => { const [x, y] = [lum(a), lum(b)].sort((p, q) => q - p); return (x + 0.05) / (y + 0.05); };
   const root = document.documentElement, was = root.getAttribute('data-theme'), out = [];
-  for (const [theme, sel] of [['dark', 'html'], ['light', 'html'], ['mixed', 'html'], ['mixed', '.topbar']]) {
+  for (const [theme, sel] of [...THEMES.map((t) => [t.id, 'html']), ['tradingview', '.topbar']]) {
     root.setAttribute('data-theme', theme);
     const cs = getComputedStyle(document.querySelector(sel)), v = (k) => cs.getPropertyValue(k).trim();
     // The chrome's ground is its own surface; --bg there is the page's.
     for (const ground of sel === 'html' ? ['--bg', '--surface-1', '--surface-2'] : ['--surface-1', '--surface-2']) out.push([theme + ' ' + sel + ' ' + ground, +ratio(v('--text-muted'), v(ground)).toFixed(2)]);
   }
+  const grounds = new Set(THEMES.map((t) => { root.setAttribute('data-theme', t.id); return ['--bg', '--text', '--up'].map((k) => getComputedStyle(root).getPropertyValue(k).trim()).join(); }));
   if (was === null) root.removeAttribute('data-theme'); else root.setAttribute('data-theme', was);
-  return out; })()`);
-check("F14 ikincil metin her temada her zeminde ≥ 4.5:1", contrast.every(([, r]) => r >= 4.5), JSON.stringify(contrast.filter(([, r]) => r < 4.5)));
+  return { out, themes: THEMES.length, looks: grounds.size }; })`);
+check("F14 her tema kendi renklerini takar; ikincil metin her zeminde ≥ 4.5:1", contrast.looks === contrast.themes && contrast.out.every(([, r]) => r >= 4.5), JSON.stringify({ ...contrast, out: contrast.out.filter(([, r]) => r < 4.5) }));
 
 print(b.issues);
 b.close();

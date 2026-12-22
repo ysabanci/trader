@@ -30,13 +30,13 @@ const MARGIN = 40;            // bars left of the view that fetch the next page
 const MAX_BARS = 150_000;
 
 // candleColors dresses a cell's candles as the main chart's: the theme's
-// bodies, outlines and wicks, and its last price ("" is the bar's colour).
+// bodies, outlines and wicks, and its last price.
 function candleColors(c) {
   return {
     upColor: c.candleUp, downColor: c.candleDown,
     borderUpColor: c.edgeUp, borderDownColor: c.edgeDown,
     wickUpColor: c.edgeUp, wickDownColor: c.edgeDown,
-    priceLineColor: c.last || "",
+    priceLineColor: c.last,
   };
 }
 

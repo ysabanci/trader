@@ -45,7 +45,7 @@ const S = (body) => js(`${MOD("chart.js")}.then(async (M) => { const S = M.chart
 
 for (const d of ["Runtime", "Page", "Network"]) await send(`${d}.enable`);
 await send("Page.navigate", { url: BASE + "/login" }); await sleep(1500);
-await js(`(() => { for (const k of ['layout', 'layout-cells', 'kz', 'volume']) localStorage.removeItem(k); localStorage.setItem('tz', '180'); localStorage.setItem('terminal-theme', 'dark'); localStorage.setItem('theme.tv', '1'); })()`);
+await js(`(() => { for (const k of ['layout', 'layout-cells', 'kz', 'volume']) localStorage.removeItem(k); localStorage.setItem('tz', '180'); localStorage.setItem('terminal-theme', 'grafit'); })()`);
 await js(`(() => { localStorage.setItem('layers.v1','1'); document.getElementById('login-email').value='${E2E_EMAIL}'; document.getElementById('login-password').value='${E2E_PASSWORD}'; document.getElementById('login-submit').click(); })()`);
 await sleep(4000);
 await js(`document.querySelector('.tab[data-view="chart"]').click()`); await sleep(800);
@@ -129,18 +129,29 @@ const lg = await S(`return { mode: S.chart.priceScale('right').options().mode, o
 check("T10 log alt çubuktan", lg.mode === 1 && lg.on, JSON.stringify(lg));
 await js(`document.getElementById('btn-log').click()`);
 
-// Theme: dark → light → mixed → dark; mixed keeps a white chart in a dark frame.
-const seen = [];
-for (let i = 0; i < 3; i++) {
-  await js(`document.getElementById('theme-toggle').click()`); await sleep(700);
-  seen.push(await js(`(() => { const t = document.documentElement.dataset.theme; const bar = getComputedStyle(document.querySelector('.chart-toolbar')).backgroundColor;
-    return { t, bar }; })()`));
-  const chartBg = await S(`return S.chart.options().layout.background.color;`);
-  seen[i].chart = chartBg;
-}
-check("T11 tema döngüsü koyu → açık → karma → koyu", seen.map((x) => x.t).join(",") === "light,mixed,dark", JSON.stringify(seen.map((x) => x.t)));
-const mixed = seen[1];
-check("T12 karma: beyaz grafik, TV'nin siyah araç çubuğu", /#ffffff|rgb\(255, 255, 255\)/i.test(mixed.chart) && mixed.bar === "rgb(0, 0, 0)", JSON.stringify(mixed));
+// The toggle goes between the dark theme and the light one last used; the
+// TradingView theme keeps a white chart in a black frame.
+const look = async () => ({ ...(await js(`({ t: document.documentElement.dataset.theme, bar: getComputedStyle(document.querySelector('.chart-toolbar')).backgroundColor, meta: document.querySelector('meta[name="theme-color"]').content })`)),
+  chart: await S(`return S.chart.options().layout.background.color;`) });
+const put = async (id) => { await js(`${MOD("core.js")}.then((m) => m.setTheme('${id}'))`); await sleep(500); };
+const flip = async () => { await js(`document.getElementById('theme-toggle').click()`); await sleep(500); return look(); };
+const seen = [await look(), await flip(), await flip()];
+await put("krem");
+seen.push(await flip(), await flip());
+check("T11 tema düğmesi koyu ile son kullanılan açık arasında gider gelir", seen.map((x) => x.t).join(",") === "grafit,kagit,grafit,grafit,krem", JSON.stringify(seen.map((x) => x.t)));
+check("T11b grafik ve tarayıcı çubuğu temayla değişir", seen[0].chart === "#1a1b1d" && seen[0].meta === "#1a1b1d" && seen[1].chart === "#ffffff" && seen[1].meta === "#ffffff" && seen[4].chart === "#f5efe4", JSON.stringify(seen));
+await put("tradingview");
+const tv = await look();
+check("T12 TradingView teması: beyaz grafik, siyah araç çubuğu", tv.chart === "#ffffff" && tv.bar === "rgb(0, 0, 0)" && tv.meta === "#000000", JSON.stringify(tv));
+
+// The theme is on before anything is painted (themeboot.js), and a name from
+// before the themes had names becomes the theme that took its place.
+await js(`localStorage.setItem('terminal-theme', 'light')`);
+await send("Page.addScriptToEvaluateOnNewDocument", { source: `window.__at = null; new MutationObserver((_, o) => { if (document.body) { window.__at = document.documentElement.dataset.theme || 'yok'; o.disconnect(); } }).observe(document, { childList: true, subtree: true });` });
+await send("Page.reload"); await sleep(5000);
+const boot = await js(`({ at: window.__at, now: document.documentElement.dataset.theme, kept: localStorage.getItem('terminal-theme'), body: getComputedStyle(document.body).backgroundColor })`);
+check("T12b tema gövde çizilmeden önce takılı; eski ad yenisine geçer", boot.at === "kagit" && boot.now === "kagit" && boot.kept === "kagit" && boot.body === "rgb(255, 255, 255)", JSON.stringify(boot));
+await put("grafit");
 
 // Phone width: the page does not move sideways; the chart's head folds into
 // two rows that fit, and the timeframes scroll inside their own row.
@@ -248,13 +259,13 @@ await js(`document.getElementById('btn-chart-settings').click()`); await sleep(3
 const tzBefore = await js(`document.getElementById('tz-select').value`);
 const themeBefore = await js(`document.documentElement.dataset.theme || 'dark'`);
 const tzPick = await js(`(() => { const s = document.querySelector('.chart-settings select[aria-label="Saat dilimi"]'); const o = [...s.options].find((x) => x.value !== s.value); s.value = o.value; s.dispatchEvent(new Event('change')); return o.value; })()`);
-await js(`(() => { const s = document.querySelector('.chart-settings select[aria-label="Tema"]'); s.value = 'light'; s.dispatchEvent(new Event('change')); })()`); await sleep(400);
+await js(`(() => { const s = document.querySelector('.chart-settings select[aria-label="Tema"]'); s.value = 'kagit'; s.dispatchEvent(new Event('change')); })()`); await sleep(400);
 const view2 = await js(`({ tz: document.getElementById('tz-select').value, stored: localStorage.getItem('tz'), theme: document.documentElement.dataset.theme })`);
 await js(`(() => { const s = document.querySelector('.chart-settings select[aria-label="Tema"]'); s.value = ${JSON.stringify(themeBefore)}; s.dispatchEvent(new Event('change')); })()`);
 await js(`(() => { const s = document.querySelector('.chart-settings select[aria-label="Saat dilimi"]'); s.value = ${JSON.stringify(tzBefore)}; s.dispatchEvent(new Event('change')); })()`); await sleep(300);
 await js(`document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))`);
 check("T19 grafik ayarlarında tema ve saat dilimi, alt çubukla aynı ayar",
-  view2.tz === tzPick && view2.stored === tzPick && view2.theme === "light", JSON.stringify({ tzBefore, tzPick, view2 }));
+  view2.tz === tzPick && view2.stored === tzPick && view2.theme === "kagit", JSON.stringify({ tzBefore, tzPick, view2 }));
 
 check("T14 konsol temiz", issues.length === 0, issues.join(" | "));
 console.log(results.join("\n"));

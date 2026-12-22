@@ -5,7 +5,7 @@
 import { alertAt, alertMenuItems, canAlert, openAlertDialog } from "./alerts.js";
 import { $, $$, el, guard, placeMenu, svg, toast, FINGER, touchIsClaimed } from "./core.js";
 import { demoMenuItems } from "./demo.js";
-import { PALETTE, TOOLS, TOOL_GROUPS } from "./tools.js";
+import { DEFAULT_STYLE, PALETTE, TOOLS, TOOL_GROUPS } from "./tools.js";
 import { TF_SECONDS, leaveSnapshot, price, state } from "./chart.js";
 import { holdMenu, closeMenu } from "./popmenu.js";
 
@@ -339,7 +339,7 @@ export function renderDrawList() {
         title: elsewhere ? `Yalnız ${item.visible.join(", ")} periyotlarında` : "",
         onclick: () => focusDrawing(item),
       }, [
-        el("span", { class: "dl-sw", style: `background:${item.style?.color || "#4c8dff"}` }),
+        el("span", { class: "dl-sw", style: `background:${item.style?.color || DEFAULT_STYLE.color}` }),
         el("span", { class: "dl-name", text: itemLabel(item) }),
         elsewhere ? el("span", { class: "dl-tf", text: item.visible.join(" ") }) : null,
         iconBtn(item.hidden ? "Göster" : "Gizle",

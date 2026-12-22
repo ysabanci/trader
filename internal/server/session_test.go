@@ -54,10 +54,12 @@ func newAuthEnv(t *testing.T) *authEnv {
 	}
 	t.Cleanup(func() { st.Close() })
 	var web fs.FS = fstest.MapFS{
-		"index.html": &fstest.MapFile{Data: []byte("<h1>panel</h1>")},
-		"login.html": &fstest.MapFile{Data: []byte("<h1>giriş</h1>")},
-		"login.js":   &fstest.MapFile{Data: []byte("// login")},
-		"style.css":  &fstest.MapFile{Data: []byte("body{}")},
+		"index.html":   &fstest.MapFile{Data: []byte("<h1>panel</h1>")},
+		"login.html":   &fstest.MapFile{Data: []byte("<h1>giriş</h1>")},
+		"login.js":     &fstest.MapFile{Data: []byte("// login")},
+		"style.css":    &fstest.MapFile{Data: []byte("body{}")},
+		"themes.css":   &fstest.MapFile{Data: []byte(":root{}")},
+		"themeboot.js": &fstest.MapFile{Data: []byte("// theme")},
 		"lib/fonts/inter-latin-wght-normal.woff2": &fstest.MapFile{Data: []byte("wOF2")},
 		"app.js":        &fstest.MapFile{Data: []byte("// app")},
 		"register.html": &fstest.MapFile{Data: []byte("<h1>kayıt</h1>")},
@@ -161,6 +163,8 @@ func TestNothingIsServedWithoutASession(t *testing.T) {
 		"/login":             200,
 		"/login.js":          200,
 		"/style.css":         200,
+		"/themes.css":        200,
+		"/themeboot.js":      200,
 		"/manifest.json":     200, // "add to home screen" sends no cookie
 		"/icon-192.png":      200,
 		"/api/health":        200,
