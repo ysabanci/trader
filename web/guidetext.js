@@ -663,6 +663,7 @@ export const SECTIONS = [
           { ui: "Başlıkta ara…", t: "Arama", d: "Başlıklarda arar." },
           { ui: "☐", t: "Yalnız favoriler", d: "Yalnız yıldızladığın haberleri gösterir." },
           { ui: "hepsi ▾", t: "Enstrüman", d: "Bir enstrümanla ilgili haberleri gösterir." },
+          { t: "Haftanın takvimi", d: "Geniş ekranda başlıkların yanında: bugünden hafta sonuna orta ve yüksek etkili haberler, beklenti ve önceki değerleriyle, takip ettiğin para birimlerinden. Dar ekranda üst çubuktaki geri sayıma dokun." },
           { t: "Birincil şerit", d: "Her birincil kaynağın en son duyurusu, en üstte ve sabit sırada. Bu kurumlar ayda birkaç duyuru yapar ama piyasayı en çok onlar oynatır; zaman sırasında kaybolmasınlar diye ayrı dururlar." },
           { t: "Gündemdeki semboller", d: "Son 7 günde en az 5 haberde geçen, izleme listende olmayan semboller. **Ekle** sembolü listene ekler." },
           { t: "Haber satırı", d: "Ne kadar önce yayımlandığı (üzerine gelince tam tarih), başlık (tıklayınca kaynağında açılır), özet, kaynak ve haberde geçen semboller. Sembol rozetine tıklamak o sembolün grafiğini açar." },

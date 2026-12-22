@@ -101,6 +101,14 @@ try {
   const opened = await side();
   await js(`document.getElementById('news-fold').click()`);
   check("N7 telefonda haberler önde; kaynaklar başlığa dokununca açılıyor", shut.side < 70 && shut.main < 140 && shut.sources === 0 && opened.sources > 60 && opened.open === "true", JSON.stringify({ shut, opened }));
+
+  // Beside the headlines, the week's releases while the screen has room; on a
+  // phone the list takes the width and nothing pushes it sideways.
+  await b.send("Emulation.setDeviceMetricsOverride", { width: 1280, height: 800, deviceScaleFactor: 1, mobile: false }); await sleep(700);
+  const week = await js(`(() => { const w = document.querySelector('.news-week'); return { shown: getComputedStyle(w).display !== 'none', rows: w.querySelectorAll('.cal-row').length, days: w.querySelectorAll('.cal-day').length, low: w.querySelectorAll('.imp-low').length }; })()`);
+  await b.send("Emulation.setDeviceMetricsOverride", { width: 390, height: 844, deviceScaleFactor: 2, mobile: true }); await sleep(700);
+  const narrow = await js(`(() => { const l = document.getElementById('news-list'); return { over: l.scrollWidth - l.clientWidth, week: getComputedStyle(document.querySelector('.news-week')).display, page: document.documentElement.scrollWidth - innerWidth }; })()`);
+  check("N8 geniş ekranda haftanın takvimi yanda; telefonda gizli ve liste yana taşmıyor", week.shown && week.rows > 0 && week.days > 0 && week.low === 0 && narrow.over === 0 && narrow.week === "none" && narrow.page <= 0, JSON.stringify({ week, narrow }));
 } catch (err) {
   check("news suite", false, err.message);
 }
