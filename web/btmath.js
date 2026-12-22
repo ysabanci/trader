@@ -170,6 +170,19 @@ export function btGroup(rs) {
   return { n, winRate: w + l ? w / (w + l) : null, mean, total: sum(R), pf: neg > 0 ? pos / neg : null, sd, t, lower, decision };
 }
 
+// edge is what a set of R results says about the next trade: the mean, the
+// 95% interval round it, and whether that interval clears zero. need is how
+// many trades of this spread it would take for it to, were the mean to hold.
+export function edge(R) {
+  const n = R.length;
+  if (n < 2) return null;
+  const mean = sum(R) / n;
+  const sd = Math.sqrt(Math.max(0, (sum(R.map((v) => v * v)) - n * mean * mean) / (n - 1)));
+  const half = tInv2(0.05, n - 1) * sd / Math.sqrt(n);
+  return { n, mean, sd, t: sd ? mean / (sd / Math.sqrt(n)) : null, low: mean - half, high: mean + half,
+    need: mean > 0 && mean - half <= 0 ? Math.ceil((1.96 * sd / mean) ** 2) : null };
+}
+
 export const TP_TARGETS = [1, 1.5, 2, 2.5, 3, 4, 5];
 
 // btTargets replays the trades with an MFE against fixed targets: a trade

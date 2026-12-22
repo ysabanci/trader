@@ -31,7 +31,7 @@ check("her temada aynı jetonlar", Object.entries(TOKENS).flatMap(([id, t]) =>
 // A token a rule or a script asks for and no theme has draws nothing at all.
 const styles = file("style.css");
 const own = new Set([...styles.matchAll(/(--[a-z][a-z0-9-]*)\s*:/g)].map((m) => m[1]));
-const scripted = new Set(["--c", "--a", "--weeks", "--left"]); // set on an element by the page's code
+const scripted = new Set(["--c", "--a", "--weeks", "--left", "--lo", "--hi", "--zero", "--at", "--h"]); // set on an element by the page's code
 check("style.css'in okuduğu her jeton tanımlı",
   [...new Set([...styles.matchAll(/var\((--[a-z][a-z0-9-]*)\s*\)/g)].map((m) => m[1]))].filter((n) => !names.includes(n) && !own.has(n) && !scripted.has(n)));
 
@@ -51,6 +51,7 @@ check("yazı her zeminde ≥ 4.5:1", low(Object.entries(TOKENS), (t) => [
 ], 4.5));
 check("kâr ve zarar yazısı zeminde ve kendi tonunda ≥ 4.5:1", low(measured, (t) => ["--up", "--down"].flatMap((c) => [
   ...on(t, [c], ["--bg", "--surface-2"]), [`${c} / tonu`, t[c], over(t[c], t["--bg"], TINT)]]), 4.5));
+check("takvimin en koyu gününde mürekkep ≥ 4.5:1", low(Object.entries(TOKENS), (t) => ["--up", "--down"].map((c) => [`--text / ${c}`, t["--text"], over(t[c], t["--bg"], 0.28)]), 4.5));
 check("dolu düğme ve rozet üstünde yazı ≥ 4.5:1", low(measured, (t) =>
   ["accent", "up", "down", "buy", "sell", "alert", "tip", "head-in", "last"].map((n) => [`--on-${n}`, t[`--on-${n}`], t[n === "last" ? "--last-price" : `--${n}`]]), 4.5));
 check("grafiğin çizgileri zemininde ≥ 3:1", low(measured, (t) => on(t,

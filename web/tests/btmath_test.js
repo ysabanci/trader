@@ -3,7 +3,7 @@
 // The Backtest and BT Analiz arithmetic against the workbook's sample row
 // and against values worked by hand: net R after costs, the checks, the
 // challenge simulation, Student's t, the target replay and the cost share.
-import { btRows, btGross, btCost, btGroup, btTargets, btChallenges, btCosts, tInv2, tCdf, costKey } from "../btmath.js";
+import { btRows, btGross, btCost, btGroup, edge, btTargets, btChallenges, btCosts, tInv2, tCdf, costKey } from "../btmath.js";
 import { fromTR } from "../bookmath.js";
 
 let failed = 0;
@@ -26,6 +26,13 @@ check("net R", near(row.net, 2 - 0.35 / 5.5));
 check("Win, kontrol temiz", row.result === "Win" && row.check === "", `${row.result} ${row.check}`);
 check("maliyeti tanımsız parite: fiyatsız maliyet", near(btCost({ ...sample, symbol: "binance:ETHUSDT" }, settings), 0.05));
 check("manuel R fiyatın önünde", btGross({ ...sample, manualR: -1 }) === -1);
+
+// edge, by hand: mean 0.6, sd √2.3, t(4) at 95% 2.7764, so ±1.8831.
+const e = edge([1, -1, 2, -1, 2]);
+check("beklenen değer ve %95 aralığı", near(e.mean, 0.6) && Math.abs(e.low + 1.2831) < 1e-3 && Math.abs(e.high - 2.4831) < 1e-3 && Math.abs(e.t - 0.8847) < 1e-3, JSON.stringify(e));
+check("aralığın sıfırı geçmesi için gereken işlem", e.need === 25, String(e.need));
+check("tek işlemde karar yok; eksi ortalamada hedef sayı yok", edge([1]) === null && edge([-1, -1, 1]).need === null);
+check("sıfırın üstündeki aralık artık sayı istemez", edge([1, 1.1, 0.9, 1, 1.05]).low > 0 && edge([1, 1.1, 0.9, 1, 1.05]).need === null);
 check("parite anahtarı", costKey("yahoo:EURUSD=X") === "EURUSD" && costKey("binance:BTCUSDT") === "BTCUSDT");
 
 // The checks, in the workbook's order.
