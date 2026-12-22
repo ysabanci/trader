@@ -132,7 +132,7 @@ func appPaths(t *testing.T) []string {
 // without a word, so a pattern that catches one of the app's own paths shows
 // only as a page that never loads. The chart library was lost that way once
 // ("/vendor/"), and searching for "dump" was cut off by a pattern read over
-// the whole address (GUVENLIK.md item 7).
+// the whole address.
 func TestNginxBlocklistLeavesTheAppAlone(t *testing.T) {
 	rules := nginxBlocklist(t)
 	for _, p := range appPaths(t) {

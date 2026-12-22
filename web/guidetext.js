@@ -56,7 +56,7 @@ export const SECTIONS = [
         items: [
           { ui: "Grafik ▾", t: "Grafik sekmesi", d: "**Canlı Chart**: ana çalışma ekranı — izleme listesi, grafik, çizimler, göstergeler, alarmlar ve demo hesap. **ChartGo**: aynı grafik, üstünde makinenin ICT okuması (FVG ve CE, EQH/ITH likiditesi, MSS ve BOS, order block, OTE); senin çizimlerin ayrı tutulur. **Kayıtlı Chartlar**: kaydettiğin grafik görünümleri." },
           { ui: "Journal ▾", t: "Journal sekmesi", d: "**Journal**: takvim, işlem tablosu, backtest, istatistikler ve ayarlar." },
-          { ui: "Pano ▾", t: "Pano sekmesi", d: "**Pano**: sıradaki haber, demo hesap, prop hesabı, izleme listesi, son alarmlar ve son haberler tek sayfada. **Haberler**: piyasa haberleri, kurumların duyuruları ve gündemdeki semboller." },
+          { ui: "Pano ▾", t: "Pano sekmesi", d: "**Pano**: net değer ve bakiye çizgisi, prop hesabı, demo hesap, sıradaki haber, son alarmlar, izleme listesi ve son haberler tek sayfada. **Haberler**: piyasa haberleri, kurumların duyuruları ve gündemdeki semboller." },
           { ui: "svg:shield", t: "Prop bekçisi", d: "Canlı prop hesabının en yakın zarar tabanına (günlük ya da toplam) kalan tutarı. Yeşil: limitin yarısından fazlası duruyor; sarı: yarıdan az; kırmızı: beşte birden az ya da **İHLAL**. Tıklayınca hesap paneli açılır; ayrıntılar **Prop bekçisi** bölümünde." },
           { ui: "● USD CPI 2sa 14dk", t: "Haber geri sayımı", d: "Seçtiğin para birimlerinin bir sonraki önemli haberine kalan süre. Uyarı süresine girince sarıya, haberin öncesi ve sonrasındaki **yasak penceresinde** kırmızıya döner ve işlem açabileceğin ana kadar geri sayar. Tıklayınca haftanın takvimi açılır: grafik ekranında yan panelin Takvim bölmesinde, diğer sayfalarda açılır pencerede; ayrıntılar **Ekonomik takvim** bölümünde." },
           { ui: "● canlı", t: "Bağlantı durumu", d: "**canlı** yazıyorsa fiyatlar akıyor demektir. **bağlanıyor…** ya da **yeniden bağlanıyor…** yazıyorsa bağlantı kuruluyordur; site kendiliğinden yeniden dener, sayfayı yenilemen gerekmez." },
@@ -488,16 +488,18 @@ export const SECTIONS = [
   {
     id: "pano",
     title: "Pano",
-    lead: "Grafiği açmadan önce bakılanlar tek sayfada. Her kartın sağ üstündeki bağlantı, kartın konusunun asıl yerine götürür. Altı noktalı bir değerin üzerine gelince nasıl hesaplandığı yazar. Sayfa bu cihazda en son gördüğün rakamlarla hemen açılır ve yenileri gelince yerinde güncellenir; çıkış yapınca bu kopya silinir.",
+    lead: "Grafiği açmadan önce bakılanlar tek sayfada. Her bölümün sağ üstündeki bağlantı, konunun asıl yerine götürür. Altı noktalı bir değerin üzerine gelince nasıl hesaplandığı yazar. Sayfa bu cihazda en son gördüğün rakamlarla hemen açılır ve yenileri gelince yerinde güncellenir; çıkış yapınca bu kopya silinir.",
     blocks: [
       {
         items: [
-          { t: "Sıradaki haber", d: "Takip ettiğin para birimlerinin yaklaşan önemli haberleri ve geri sayımları; kırmızı nokta yüksek, turuncu orta etkili. **Takvim →** haftanın takvimini açar." },
-          { t: "Demo hesap", d: "Bakiye, equity, açık ve toplam kâr/zarar, açık pozisyonlar. Sembole tıklamak grafiği açar." },
-          { t: "Prop hesabı", d: "Bakiye, bugünkü kâr/zarar ve günlük ile toplam zarar limitine kalan tutar. Prop hesabı tanımlı değilse üst çubuktaki **Prop** düğmesinden girilir." },
-          { t: "İzleme listesi", d: "Listedeki ilk on sembolün canlı fiyatı ve günlük değişimi." },
+          { t: "Net değer", d: "En son işlem yaptığın hesabın bugünkü değeri; demo hesapta açık pozisyonlar dahildir. Yanında başlangıçtan bu yana kazanç, bugün, açık K/Z ve kâr hedefine kalan (hedef Journal › Ayarlar'da)." },
+          { t: "Bakiye çizgisi", d: "İşlem günlerinin sonundaki bakiye: hafta, ay, 3 ay ya da tümü. Düz çizgi başlangıç, kesik çizgi hedeftir; hedef çizgiyi ezecek kadar uzaksa çizilmez. Üzerine gelince o günün rakamları yazar." },
+          { t: "Prop hesabı", d: "Günlük ve toplam zarar limitinden ne kaldığı ve kâr hedefi. Her satırın altındaki çizgi kalanla birlikte kısalır, dörtte birin altında kırmızı olur. Prop hesabı tanımlı değilse üst çubuktaki **Prop** düğmesinden girilir." },
+          { t: "Demo hesap", d: "Bakiye, equity, açık kâr/zarar ve açık pozisyonlar. Sembole tıklamak grafiği açar." },
+          { t: "Sıradaki haber", d: "Takip ettiğin para birimlerinin ilk önemli haberi: geri sayımı, saati, beklenti ve önceki değer; altında sonrakiler. Kırmızı nokta yüksek, turuncu orta etkili. **Takvim ›** haftanın takvimini açar." },
           { t: "Son çalan alarmlar", d: "Son çalan beş alarm; üstte kaç alarmın kurulu olduğu." },
-          { t: "Son haberler", d: "Kaynaklarından gelen son başlıklar; **Tüm haberler →** Haberler sayfasını açar." },
+          { t: "İzleme listesi", d: "Listedeki ilk on sembolün canlı fiyatı ve günlük değişimi." },
+          { t: "Son haberler", d: "Kaynaklarından gelen son başlıklar; **Tüm haberler ›** Haberler sayfasını açar." },
         ],
       },
     ],
