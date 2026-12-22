@@ -29,14 +29,27 @@ export const over = (color, ground, alpha) => hexOf(channels(color).map((v, i) =
 const hexOf = (rgb) => "#" + rgb.map((v) => Math.round(Math.min(1, Math.max(0, v)) * 255).toString(16).padStart(2, "0")).join("");
 
 // OKLCH: lightness steps that look even, which sRGB's do not.
-function toLch(hex) {
-  const [r, g, b] = channels(hex).map(linear);
+export function toLab(hex) {
+  return labOf(channels(hex).map(linear));
+}
+function labOf([r, g, b]) {
   const l = Math.cbrt(0.4122214708 * r + 0.5363325363 * g + 0.0514459929 * b);
   const m = Math.cbrt(0.2119034982 * r + 0.6806995451 * g + 0.1073969566 * b);
   const s = Math.cbrt(0.0883024619 * r + 0.2817188376 * g + 0.6299787005 * b);
   const A = 1.9779984951 * l - 2.428592205 * m + 0.4505937099 * s;
   const B = 0.0259040371 * l + 0.7827717662 * m - 0.808675766 * s;
-  return { L: 0.2104542553 * l + 0.793617785 * m - 0.0040720468 * s, C: Math.hypot(A, B), H: Math.atan2(B, A) };
+  return [0.2104542553 * l + 0.793617785 * m - 0.0040720468 * s, A, B];
+}
+function toLch(hex) {
+  const [L, a, b] = toLab(hex);
+  return { L, C: Math.hypot(a, b), H: Math.atan2(b, a) };
+}
+// seen is a colour as an eye without red or without green cones takes it
+// (Viénot 1999), in the same space.
+const CONES = { protan: [[0.11238, 0.88762, 0], [0.11238, 0.88762, 0], [0.00401, -0.00401, 1]], deutan: [[0.29275, 0.70725, 0], [0.29275, 0.70725, 0], [-0.02234, 0.02234, 1]] };
+export function seen(hex, kind) {
+  const c = channels(hex).map(linear);
+  return labOf(CONES[kind].map((row) => Math.max(0, row.reduce((sum, k, i) => sum + k * c[i], 0))));
 }
 function fromLch({ L, C, H }) {
   const a = C * Math.cos(H), b = C * Math.sin(H);
@@ -102,6 +115,15 @@ export const PALETTES = {
   orman: P(true, "#0f1914", "#e4ede7", "#bacac0", "#98a89e", "#7a8a81", "#24312a", "#313e36", "#24312a", "#3f4d45", "#4acda2", "#ec494b", "#eeab43"),
   murdum: P(true, "#1a1220", "#efe7f0", "#cdc1d0", "#ab9fae", "#8d818f", "#342a36", "#413743", "#342a36", "#4f4552", "#49cca1", "#eb474a", "#ecaa41"),
   oled: P(true, "#000000", "#e8e8e8", "#b8b8b8", "#989898", "#7b7b7b", "#2e2e2e", "#313131", "#2e2e2e", "#404040", "#38bf95", "#de3b40", "#df9d32"),
+};
+
+// Blue up and orange down, for an eye that does not tell green from red: the
+// pair stays apart in every kind of colour blindness (themes_test.js).
+const BLUE_ORANGE = {
+  kagit: ["#156ec0", "#b95500"], krem: ["#0164b6", "#af4a00"], tas: ["#0063b5", "#ae4900"], adacayi: ["#0164b6", "#af4a00"],
+  pudra: ["#0365b7", "#b04b00"], sepya: ["#0060b1", "#aa4600"], los: ["#66b8ff", "#df7617"], kehribar: ["#63b5ff", "#d56e00"],
+  kontrast: ["#0057a6", "#9c3900"], gece: ["#64b6ff", "#d66f01"], lacivert: ["#67b9ff", "#d97109"], grafit: ["#6cbdff", "#dd7413"],
+  orman: ["#67b9ff", "#d97109"], murdum: ["#66b8ff", "#d87006"], oled: ["#57a9ff", "#cb6500"],
 };
 
 /* ── tokens ──────────────────────────────────────────────────────────── */
@@ -182,7 +204,21 @@ const TRADINGVIEW = {
   "--ict-liq": "#5a6a85", "--ict-sweep": "#d84315", "--ict-eq": "#4b5563",
 };
 
+const TRADINGVIEW_BLUE = {
+  "--up": "#2962ff", "--down": "#c75b00", "--sell": "#c75b00", "--candle-up": "#2962ff", "--candle-down": "#c75b00",
+  "--series-3": "#2962ff", "--series-5": "#c75b00",
+};
+
 export const TOKENS = Object.fromEntries([...Object.entries(PALETTES).map(([id, p]) => [id, tokensOf(p)]), ["tradingview", TRADINGVIEW]]);
+
+// BLUE is what each theme changes when up is blue and down orange.
+export const BLUE = Object.fromEntries([
+  ...Object.entries(PALETTES).map(([id, p]) => {
+    const [up, down] = BLUE_ORANGE[id], t = tokensOf({ ...p, up, down });
+    return [id, Object.fromEntries(Object.entries(t).filter(([k, v]) => v !== TOKENS[id][k]))];
+  }),
+  ["tradingview", TRADINGVIEW_BLUE],
+]);
 
 // css is the file. The default theme is also :root's, for a page whose
 // script did not run, and comes first: :root weighs as much as an attribute,
@@ -194,6 +230,8 @@ export function css() {
   const out = ["/* Written by web/themes/build.mjs — change the palettes there, then run it. */\n"];
   out.push(block(`:root, [data-theme="${DEFAULT_THEME}"]`, TOKENS[DEFAULT_THEME]));
   for (const [id, t] of Object.entries(TOKENS)) if (id !== DEFAULT_THEME) out.push(block(`[data-theme="${id}"]`, t));
+  // The choice sits on the page, the theme on the page or on a preview in it.
+  for (const [id, t] of Object.entries(BLUE)) out.push(block(`[data-rise="blue"][data-theme="${id}"], [data-rise="blue"] [data-theme="${id}"]`, t));
   return out.join("\n");
 }
 

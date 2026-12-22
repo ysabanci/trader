@@ -8,8 +8,13 @@
   const root = document.documentElement;
   let theme = null;
   try {
-    theme = localStorage.getItem("terminal-theme");
+    const kept = (key) => localStorage.getItem(key);
+    theme = kept("terminal-theme");
     if (RENAMED[theme]) localStorage.setItem("terminal-theme", theme = RENAMED[theme]);
+    // With the system: the night theme while it is dark, the day's otherwise.
+    if (kept("theme.auto")) theme = matchMedia("(prefers-color-scheme: dark)").matches ? kept("theme.dark") : kept("theme.light") || "kagit";
+    // The choices beside the theme (core.js setLook).
+    for (const key of ["rise", "candle", "motion"]) if (kept(`look.${key}`)) root.dataset[key] = kept(`look.${key}`);
   } catch { /* storage blocked: the default theme */ }
   root.dataset.theme = theme || "grafit";
   // The browser's own bar takes the colour of the panel's top bar.

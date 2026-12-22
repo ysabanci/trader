@@ -253,7 +253,7 @@ func unversioned(p string) string {
 // that would otherwise read as a file name.
 var pageRoots = map[string]bool{
 	"pano": true, "haberler": true, "grafik": true, "chartgo": true, "kayitli": true,
-	"journal": true, "profil": true, "kilavuz": true,
+	"journal": true, "profil": true, "gorunum": true, "kilavuz": true,
 }
 
 // isPage reports whether an address is one of the app's pages.

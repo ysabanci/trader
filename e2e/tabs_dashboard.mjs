@@ -93,7 +93,7 @@ try {
 
   await js(`document.getElementById('account-btn')?.click() ?? document.querySelector('.account button').click()`); await sleep(300);
   const acct = await js(`[...document.querySelectorAll('#account-menu button')].map((b) => b.textContent.trim())`);
-  check("T9 hesap menüsünde Profil, Kılavuz, Tema", ["Profil", "Kılavuz ?", "Tema değiştir"].every((t) => acct.includes(t)), JSON.stringify(acct));
+  check("T9 hesap menüsünde Profil, Kılavuz, Görünüm", ["Profil", "Kılavuz ?", "Görünüm"].every((t) => acct.includes(t)), JSON.stringify(acct));
   await js(`document.getElementById('guide-menu-btn').click()`); await sleep(1500);
   check("T10 Kılavuz açıldı", (await view()) === "view-guide", await view());
 

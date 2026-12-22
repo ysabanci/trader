@@ -1087,3 +1087,193 @@
   --ict-sweep: #d84315;
   --ict-eq: #4b5563;
 }
+
+[data-rise="blue"][data-theme="kagit"], [data-rise="blue"] [data-theme="kagit"] {
+  --up: #116cbd;
+  --down: #ad4f01;
+  --buy: #116cbd;
+  --sell: #ad4f01;
+  --candle-down: #ad4f01;
+  --candle-edge-up: #116cbd;
+  --candle-edge-down: #ad4f01;
+  --series-3: #116cbd;
+  --series-5: #ad4f01;
+}
+
+[data-rise="blue"][data-theme="krem"], [data-rise="blue"] [data-theme="krem"] {
+  --up: #0462b1;
+  --down: #a34501;
+  --buy: #0462b1;
+  --sell: #a34501;
+  --candle-down: #a34501;
+  --candle-edge-up: #0462b1;
+  --candle-edge-down: #a34501;
+  --series-3: #0462b1;
+  --series-5: #a34501;
+}
+
+[data-rise="blue"][data-theme="tas"], [data-rise="blue"] [data-theme="tas"] {
+  --up: #0361b0;
+  --down: #a24300;
+  --buy: #0361b0;
+  --sell: #a24300;
+  --candle-down: #a24300;
+  --candle-edge-up: #0361b0;
+  --candle-edge-down: #a24300;
+  --series-3: #0361b0;
+  --series-5: #a24300;
+}
+
+[data-rise="blue"][data-theme="adacayi"], [data-rise="blue"] [data-theme="adacayi"] {
+  --up: #0462b1;
+  --down: #a34501;
+  --buy: #0462b1;
+  --sell: #a34501;
+  --candle-down: #a34501;
+  --candle-edge-up: #0462b1;
+  --candle-edge-down: #a34501;
+  --series-3: #0462b1;
+  --series-5: #a34501;
+}
+
+[data-rise="blue"][data-theme="pudra"], [data-rise="blue"] [data-theme="pudra"] {
+  --up: #0663b2;
+  --down: #a44500;
+  --buy: #0663b2;
+  --sell: #a44500;
+  --candle-down: #a44500;
+  --candle-edge-up: #0663b2;
+  --candle-edge-down: #a44500;
+  --series-3: #0663b2;
+  --series-5: #a44500;
+}
+
+[data-rise="blue"][data-theme="sepya"], [data-rise="blue"] [data-theme="sepya"] {
+  --up: #035eac;
+  --down: #9e4100;
+  --buy: #035eac;
+  --sell: #9e4100;
+  --candle-down: #9e4100;
+  --candle-edge-up: #035eac;
+  --candle-edge-down: #9e4100;
+  --series-3: #035eac;
+  --series-5: #9e4100;
+}
+
+[data-rise="blue"][data-theme="los"], [data-rise="blue"] [data-theme="los"] {
+  --up: #66b8ff;
+  --down: #e98028;
+  --buy: #66b8ff;
+  --sell: #e98028;
+  --candle-down: #e98028;
+  --candle-edge-up: #66b8ff;
+  --candle-edge-down: #e98028;
+  --series-3: #66b8ff;
+  --series-5: #e98028;
+}
+
+[data-rise="blue"][data-theme="kehribar"], [data-rise="blue"] [data-theme="kehribar"] {
+  --up: #63b5ff;
+  --down: #d56e00;
+  --buy: #63b5ff;
+  --sell: #d56e00;
+  --candle-down: #d56e00;
+  --candle-edge-up: #63b5ff;
+  --candle-edge-down: #d56e00;
+  --series-3: #63b5ff;
+  --series-5: #d56e00;
+}
+
+[data-rise="blue"][data-theme="kontrast"], [data-rise="blue"] [data-theme="kontrast"] {
+  --up: #0057a6;
+  --down: #9c3900;
+  --buy: #0057a6;
+  --sell: #9c3900;
+  --candle-down: #9c3900;
+  --candle-edge-up: #0057a6;
+  --candle-edge-down: #9c3900;
+  --series-3: #0057a6;
+  --series-5: #9c3900;
+}
+
+[data-rise="blue"][data-theme="grafit"], [data-rise="blue"] [data-theme="grafit"] {
+  --up: #6cbdff;
+  --down: #dd7413;
+  --buy: #6cbdff;
+  --sell: #dd7413;
+  --candle-down: #dd7413;
+  --candle-edge-up: #6cbdff;
+  --candle-edge-down: #dd7413;
+  --series-3: #6cbdff;
+  --series-5: #dd7413;
+}
+
+[data-rise="blue"][data-theme="gece"], [data-rise="blue"] [data-theme="gece"] {
+  --up: #64b6ff;
+  --down: #d66f01;
+  --buy: #64b6ff;
+  --sell: #d66f01;
+  --candle-down: #d66f01;
+  --candle-edge-up: #64b6ff;
+  --candle-edge-down: #d66f01;
+  --series-3: #64b6ff;
+  --series-5: #d66f01;
+}
+
+[data-rise="blue"][data-theme="lacivert"], [data-rise="blue"] [data-theme="lacivert"] {
+  --up: #67b9ff;
+  --down: #d97109;
+  --buy: #67b9ff;
+  --sell: #d97109;
+  --candle-down: #d97109;
+  --candle-edge-up: #67b9ff;
+  --candle-edge-down: #d97109;
+  --series-3: #67b9ff;
+  --series-5: #d97109;
+}
+
+[data-rise="blue"][data-theme="orman"], [data-rise="blue"] [data-theme="orman"] {
+  --up: #67b9ff;
+  --down: #d97109;
+  --buy: #67b9ff;
+  --sell: #d97109;
+  --candle-down: #d97109;
+  --candle-edge-up: #67b9ff;
+  --candle-edge-down: #d97109;
+  --series-3: #67b9ff;
+  --series-5: #d97109;
+}
+
+[data-rise="blue"][data-theme="murdum"], [data-rise="blue"] [data-theme="murdum"] {
+  --up: #66b8ff;
+  --down: #d87006;
+  --buy: #66b8ff;
+  --sell: #d87006;
+  --candle-down: #d87006;
+  --candle-edge-up: #66b8ff;
+  --candle-edge-down: #d87006;
+  --series-3: #66b8ff;
+  --series-5: #d87006;
+}
+
+[data-rise="blue"][data-theme="oled"], [data-rise="blue"] [data-theme="oled"] {
+  --up: #57a9ff;
+  --down: #cb6500;
+  --buy: #57a9ff;
+  --sell: #cb6500;
+  --candle-down: #cb6500;
+  --candle-edge-up: #57a9ff;
+  --candle-edge-down: #cb6500;
+  --series-3: #57a9ff;
+  --series-5: #cb6500;
+}
+
+[data-rise="blue"][data-theme="tradingview"], [data-rise="blue"] [data-theme="tradingview"] {
+  --up: #2962ff;
+  --down: #c75b00;
+  --sell: #c75b00;
+  --candle-up: #2962ff;
+  --candle-down: #c75b00;
+  --series-3: #2962ff;
+  --series-5: #c75b00;
+}

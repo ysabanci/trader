@@ -5,7 +5,7 @@
 //   deno run --allow-read web/tests/themes_test.js
 
 import { readFileSync } from "node:fs";
-import { TOKENS, TINT, contrast, css, over } from "../themes/build.mjs";
+import { BLUE, TOKENS, TINT, contrast, css, over, seen } from "../themes/build.mjs";
 import { THEMES, THEME_GROUPS, DEFAULT_THEME } from "../themes.js";
 
 let failures = 0;
@@ -38,6 +38,8 @@ check("style.css'in okuduğu her jeton tanımlı",
 // TradingView's colours are the platform's own, taken over as they are; its
 // green and red on white, and white on them, stay under AA there too.
 const measured = Object.entries(TOKENS).filter(([id]) => id !== "tradingview");
+// The blue and orange choice is held to the same floors.
+measured.push(...measured.map(([id, t]) => [`${id} mavi`, { ...t, ...BLUE[id] }]));
 const low = (themes, pairs, floor) => themes.flatMap(([id, t]) => pairs(t)
   .map(([what, fg, bg]) => [what, contrast(fg, bg)]).filter(([, r]) => r < floor).map(([what, r]) => `${id} ${what} ${r.toFixed(2)}`));
 const on = (t, fgs, bgs) => fgs.flatMap((f) => bgs.map((b) => [`${f} / ${b}`, t[f], t[b]]));
@@ -53,6 +55,13 @@ check("dolu düğme ve rozet üstünde yazı ≥ 4.5:1", low(measured, (t) =>
   ["accent", "up", "down", "buy", "sell", "alert", "tip", "head-in", "last"].map((n) => [`--on-${n}`, t[`--on-${n}`], t[n === "last" ? "--last-price" : `--${n}`]]), 4.5));
 check("grafiğin çizgileri zemininde ≥ 3:1", low(measured, (t) => on(t,
   names.filter((n) => /^--(series-|link-(main|orange|purple)|kl-(day|week|month|quarter|year|asia)|ict-)/.test(n)).concat("--candle-edge-up", "--candle-edge-down", "--last-price"), ["--chart-bg"]), 3));
+
+// ΔE in OKLab, ×100: under about 10 two colours are hard to tell apart.
+const apart = (a, b, kind) => { const [p, q] = [seen(a, kind), seen(b, kind)]; return 100 * Math.hypot(...p.map((v, i) => v - q[i])); };
+check("mavi · turuncu renk körlüğünde ayrık", Object.entries(TOKENS).flatMap(([id, t]) => ["protan", "deutan"].map((kind) => {
+  const { "--up": up, "--down": down } = { ...t, ...BLUE[id] };
+  return [`${id} ${kind}`, apart(up, down, kind)];
+})).filter(([, d]) => d < 20).map(([what, d]) => `${what} ${d.toFixed(1)}`));
 
 console.log(failures ? `\n${failures} denetim başarısız` : "\nhepsi geçti");
 if (failures) (globalThis.Deno ? Deno.exit : process.exit)(1);
