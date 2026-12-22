@@ -547,8 +547,10 @@ export function guardTouch(host, { stop, waits }) {
 const themeListeners = new Set();
 export const onTheme = (fn) => themeListeners.add(fn);
 
-const page = document.documentElement;
-const systemDark = matchMedia("(prefers-color-scheme: dark)");
+// The unit tests load this file with no page around it.
+const page = globalThis.document?.documentElement;
+const media = (query) => globalThis.matchMedia?.(query) || { matches: false, addEventListener() {} };
+const systemDark = media("(prefers-color-scheme: dark)");
 const kept = (key) => { try { return localStorage.getItem(key); } catch { return null; } };
 const keep = (key, value) => {
   try { if (value) localStorage.setItem(key, value); else localStorage.removeItem(key); } catch { /* storage blocked: it lasts as long as the page */ }
@@ -615,7 +617,7 @@ export function setLook(key, value) {
 }
 
 // calm says movement is unwanted, by the system's setting or the panel's.
-const lessMotion = matchMedia("(prefers-reduced-motion: reduce)");
+const lessMotion = media("(prefers-reduced-motion: reduce)");
 export const calm = () => lessMotion.matches || look("motion") === "less";
 
 export function initTheme() {
