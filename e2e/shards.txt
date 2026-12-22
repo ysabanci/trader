@@ -11,8 +11,8 @@ demo journal
 tabs_dashboard
 phone_touch navigation news
 phone guest account
-chart_layers sidebar
+chart_layers sidebar look
 tradingview focus backtest
 layouts guide journal_calendar excel_import
-alerts push prop
-legible look steps
+alerts push prop steps
+legible

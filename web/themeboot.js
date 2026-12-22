@@ -17,6 +17,8 @@
     for (const key of ["rise", "candle", "motion"]) if (kept(`look.${key}`)) root.dataset[key] = kept(`look.${key}`);
   } catch { /* storage blocked: the default theme */ }
   root.dataset.theme = theme || "grafit";
+  // Opened from an iPhone's home screen, the page lies under the clock.
+  if (navigator.standalone) root.classList.add("ios-app");
   // The browser's own bar takes the colour of the panel's top bar.
   const bar = getComputedStyle(root).getPropertyValue("--bar").trim();
   if (bar) document.querySelector('meta[name="theme-color"]')?.setAttribute("content", bar);

@@ -62,6 +62,15 @@ await b.send("Emulation.setDeviceMetricsOverride", { width: 390, height: 844, de
 const phone = await b.js(`({ over: document.querySelector('#view-look').scrollWidth - document.querySelector('#view-look').clientWidth, title: document.getElementById('m-title').textContent, slides: document.querySelector('.th-row').scrollWidth > innerWidth })`);
 check("GR9 telefonda sayfa taşmaz, temalar kendi satırında kayar", phone.over <= 0 && phone.title === "Görünüm" && phone.slides, JSON.stringify(phone));
 
+// Opened from an iPhone's home screen the page lies under a clock that is
+// always white: a light theme puts a dark strip behind it.
+await b.js(`localStorage.setItem('terminal-theme', 'kagit')`);
+await b.send("Page.addScriptToEvaluateOnNewDocument", { source: "Object.defineProperty(navigator, 'standalone', { get: () => true });" });
+await b.send("Emulation.setSafeAreaInsetsOverride", { insets: { top: 59, topMax: 59, bottom: 34, bottomMax: 34 } });
+await b.send("Page.reload"); await sleep(4000);
+const strip = await b.js(`(() => { const s = getComputedStyle(document.body, '::before'), t = document.querySelector('.topbar').getBoundingClientRect(); return { app: document.documentElement.classList.contains('ios-app'), h: s.height, bg: s.backgroundColor, bar: Math.round(t.height) }; })()`);
+check("GR10 iPhone uygulamasında açık temada saatin arkası koyu", strip.app && strip.h === "59px" && strip.bg === "rgb(17, 18, 20)" && strip.bar === 111, JSON.stringify(strip));
+
 print(b.issues);
 b.close();
 process.exit(0);

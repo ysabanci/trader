@@ -56,7 +56,7 @@ for (const [name, reach] of PLACES) {
   await reach(); await sleep(400);
   const found = {};
   for (const id of themes) {
-    await js(`${b.MOD("core.js")}.then((m) => m.setTheme('${id}'))`); await sleep(260); // past the colour transition
+    await js(`${b.MOD("core.js")}.then((m) => m.setTheme('${id}'))`); await sleep(60);
     for (const [what, how] of Object.entries(await faint())) (found[what] ||= []).push(`${id} ${how}`);
     read++;
   }
@@ -70,7 +70,7 @@ for (const [w, h] of [[320, 640], [390, 844], [600, 960], [820, 1180], [1024, 76
   await b.send("Emulation.setDeviceMetricsOverride", { width: w, height: h, deviceScaleFactor: 1, mobile: w < 1024 });
   await b.send("Emulation.setTouchEmulationEnabled", { enabled: w < 1024, maxTouchPoints: 5 });
   for (const p of ["/pano", "/haberler", "/journal", "/journal/liste", "/journal/istatistik", "/journal/ayarlar", "/gorunum", "/grafik/BTCUSDT/15m"]) {
-    await go(p, 700);
+    await go(p, 350);
     const over = await js(`(() => { const v = [...document.querySelectorAll('.view')].find((x) => !x.hidden); return Math.max(document.documentElement.scrollWidth - innerWidth, v.scrollWidth - v.clientWidth, (document.getElementById('bk-body')?.offsetParent ? document.getElementById('bk-body').scrollWidth - document.getElementById('bk-body').clientWidth : 0)); })()`);
     if (over > 0) wide.push(`${w}×${h} ${p} +${over}`);
   }
