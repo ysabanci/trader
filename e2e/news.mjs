@@ -7,7 +7,7 @@
 import { open, tally, sleep } from "./lib.mjs";
 
 const { check, print } = tally();
-const b = await open({ theme: "dark", port: 19301, width: 1280, height: 800 });
+const b = await open({ theme: "grafit", port: 19301, width: 1280, height: 800 });
 const { js, issues, shot } = b;
 
 const STUB = `(() => {

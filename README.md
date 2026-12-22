@@ -450,5 +450,10 @@ edilirdi.
 
 Panel `web/` altında, binary'ye gömülür (`web/embed.go`). Mumları
 lightweight-charts (`web/lib`) çizer; çizimler, katmanlar ve istatistik
-grafikleri kendi canvas kodumuzdur. Renk paleti açık ve koyu tema için ayrı ayrı
-seçilmiş ve renk körlüğü ayrımı doğrulanmıştır.
+grafikleri kendi canvas kodumuzdur.
+
+Renkler `web/themes.css` içindedir ve elle yazılmaz: 16 temanın paleti
+`web/themes/build.mjs` dosyasındadır, `node web/themes/build.mjs` dosyayı yazar.
+`web/tests/themes_test.js` her temada yazının zemininde en az 4,5:1 kontrastta
+kaldığını ve dosyanın betikle aynı olduğunu denetler. Bir stil kuralı ya da
+canvas kodu kendi rengini yazmaz, jetonu okur (`css("--up")`).

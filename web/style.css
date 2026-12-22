@@ -1,7 +1,7 @@
-/* Terminal panel. Colours live as tokens so the chart engine can read them
-   and the themes stay in step. The palette and the type are TradingView's —
-   the platform a trader here reads every day — so the chart looks like the
-   one they already know rather than like a terminal. */
+/* Terminal panel. Colours are tokens, so the chart engine can read them and
+   the themes stay in step; themes.css holds them, one block per theme,
+   written by web/themes/build.mjs. No rule below names a colour of its own,
+   but for the shade a sheet or a shadow casts. */
 
 /* Inter (SIL OFL, lib/fonts/OFL.txt), @fontsource-variable/inter 5.3.0:
    one variable file per range, so the weights cost nothing more. The
@@ -26,74 +26,6 @@
 }
 
 :root {
-  color-scheme: dark;
-  --bg:          #0c0e14;
-  --surface-1:   #131722;
-  --surface-2:   #1e222d;
-  --surface-3:   #2a2e39;
-  --border:      #2a2e39;
-  --border-2:    #434651;
-  --text:        #d1d4dc;
-  --text-2:      #b2b5be;
-  --text-muted:  #8f939e; /* 5.2:1 on surface-2, 6.3 on --bg (was 3.8 / 4.6) */
-  --accent:      #2962ff;
-  --accent-dim:  #2962ff26;
-  --up:          #089981;
-  --down:        #f23645;
-  --warn:        #ff9800;
-  --grid:        #1c2030;
-  --shadow:      0 8px 28px #00000080;
-
-  /* The chart pane. Its own tokens, so a theme can dress the chrome and the
-     chart differently — TradingView's dark frame around a white chart. */
-  --chart-bg:        var(--surface-1);
-  --chart-text:      #b2b5be;
-  --chart-grid:      #1b1f2b;
-  --chart-border:    #2a2e39;
-  --chart-crosshair: #9598a1;
-  --chart-label:     #363a45;
-
-  /* The candles and the last price. On a dark chart a candle wears up or
-     down whole and the last price its bar's colour ("none"); on a white one
-     they take the trader's TradingView colours (below). */
-  --candle-up:        var(--up);
-  --candle-down:      var(--down);
-  --candle-edge-up:   var(--up);
-  --candle-edge-down: var(--down);
-  --last-price:       none;
-
-  --series-1: #2962ff;
-  --series-2: #ff9800;
-  --series-3: #089981;
-  --series-4: #9c27b0;
-  --series-5: #f23645;
-  --series-6: #00bcd4;
-  --series-7: #8bc34a;
-  --series-8: #787b86;
-
-  /* Key levels, one hue per period (web/keylevels.js): SpacemanBTC's Key
-     Levels colours as the trader's TradingView draws them — the day light
-     blue, the week pale yellow, the month green, the quarter red. Each line
-     carries its name, so colour is never the only cue. */
-  --kl-day:     #08bcd4;
-  --kl-week:    #fffcbc;
-  --kl-month:   #08d48c;
-  --kl-quarter: #ff5252;
-  --kl-year:    #b2b5be;
-  /* The Asian range's lines take its killzone box's colour. */
-  --kl-asia:    #8f9bb4;
-  /* The session table's grid. */
-  --kl-line:    #5d606b;
-
-  /* ChartGo's ICT layer (web/ict.js). Gaps and breaks wear the candles' own
-     up/down; liquidity is quiet furniture, a sweep the one loud mark — a
-     cross on the wick, so it is never told by colour alone. */
-  --ict-liq:    #8fa3bf;
-  --ict-sweep:  #ff6d00;
-  /* The reference lines of the direction — the range's middle and New York's
-     midnight open — are a neutral grey, told apart by dash and name. */
-  --ict-eq:     #9ca3af;
-
   /* One face throughout, Inter, so the terminal reads the same on every
      machine — the system face was SF on a Mac and Trebuchet on Windows —
      with tabular figures so numbers still line up in columns; true
@@ -125,64 +57,11 @@
   --r-1: 2px; --r-2: var(--r); --r-3: 6px;
 }
 
-:root[data-theme="light"],
-:root[data-theme="mixed"] {
-  color-scheme: light;
-  --bg:          #e0e3eb;
-  --surface-1:   #ffffff;
-  --surface-2:   #f0f3fa;
-  --surface-3:   #e0e3eb;
-  --border:      #e0e3eb;
-  --border-2:    #d1d4dc;
-  --text:        #131722;
-  --text-2:      #434651;
-  --text-muted:  #60636e; /* 4.7:1 on --bg, 5.4 on surface-2 (was 3.3 / 3.8) */
-  --accent:      #2962ff;
-  --accent-dim:  #2962ff1a;
-  --up:          #089981;
-  --down:        #f23645;
-  --warn:        #b26a00;
-  --grid:        #f3f5f9;
-  --shadow:      0 8px 28px #0d182b1f;
-  --series-8:    #787b86;
-
-  --chart-bg:        #ffffff;
-  --chart-text:      #131722;
-  --chart-grid:      #f3f5f9;
-  --chart-border:    #e0e3eb;
-  --chart-crosshair: #9598a1;
-  --chart-label:     #131722;
-
-  /* TradingView's 2026 pair on white, with black outlines and wicks and a
-     black last price — its dotted line, its label and the bar countdown
-     under it. The outline is what separates the bodies from the white: the
-     green alone reaches 3.57:1 on it, the black edge 5.4–5.9:1. */
-  --candle-up:        #089981;
-  --candle-down:      #f23645;
-  --candle-edge-up:   #000000;
-  --candle-edge-down: #000000;
-  --last-price:       #000000;
-
-  /* TradingView's own on white, but for the week: its pale yellow is all but
-     invisible there, so the week takes a yellow that can be read. */
-  --kl-day:     #08bcd4;
-  --kl-week:    #d4a800;
-  --kl-month:   #08d48c;
-  --kl-quarter: #ff5252;
-  --kl-year:    #5d606b;
-  --kl-asia:    #6b7a96;
-  --kl-line:    #131722;
-
-  --ict-liq:    #5a6a85;
-  --ict-sweep:  #d84315;
-  --ict-eq:     #4b5563;
-}
-
-/* Mixed: a white chart in a dark frame, the trader's TradingView. The page is
-   the light theme — the chart canvas reads its colours from the root — and
-   the frame around it takes dark tokens back: TradingView's black, with its
-   #2b2b2b for what is picked or pressed. */
-:root[data-theme="mixed"] :is(.topbar, .chart-toolbar, .draw-rail, .chart-status, .watch, .side-panel, .side-rail, .ticker) {
+/* TradingView: a white chart in a dark frame. The page is light — the chart
+   canvas reads its colours from the root — and the frame around it takes
+   dark tokens back: TradingView's black, with its #2b2b2b for what is picked
+   or pressed. */
+:root[data-theme="tradingview"] :is(.topbar, .chart-toolbar, .draw-rail, .chart-status, .watch, .side-panel, .side-rail, .ticker) {
   color-scheme: dark;
   --surface-1:   #000000;
   --surface-2:   #2b2b2b;
@@ -197,7 +76,7 @@
   color: var(--text);
   background: var(--surface-1);
 }
-:root[data-theme="mixed"] main { background: #000000; }
+:root[data-theme="tradingview"] main { background: #000000; }
 
 * { box-sizing: border-box; }
 
@@ -222,6 +101,8 @@ body {
 }
 
 button, input, select, textarea { font: inherit; color: inherit; }
+/* A ticked box and a slider wear the theme's ink, not the browser's blue. */
+:root { accent-color: var(--accent); }
 
 /* ── top bar ───────────────────────────────────────────────────────────── */
 
@@ -307,7 +188,7 @@ body.chart-focus .ticker { display: none; }
 .tk-empty { color: var(--text-muted); }
 @media (prefers-reduced-motion: reduce) { .tk-px.flash-up, .tk-px.flash-down { animation: none; } }
 body.chart-focus .topbar, body.chart-focus .chart-status { display: none; }
-#btn-focus.on { color: var(--accent); }
+#btn-focus.on { color: var(--accent); background: var(--accent-dim); }
 .tab:hover { color: var(--text); background: var(--surface-2); }
 .tab[aria-selected="true"] { color: var(--text); background: var(--surface-3); }
 
@@ -316,7 +197,7 @@ body.chart-focus .topbar, body.chart-focus .chart-status { display: none; }
 /* The shape says it as well as the colour, for where the word is hidden:
    a filled dot is live, a ring is not (connecting, grey; lost, red). */
 .conn .dot { width: 8px; height: 8px; box-sizing: border-box; border-radius: 50%; border: 2px solid var(--text-muted); flex: none; }
-.conn.live .dot { background: var(--up); border-color: var(--up); box-shadow: 0 0 0 3px #08998126; }
+.conn.live .dot { background: var(--up); border-color: var(--up); box-shadow: 0 0 0 3px color-mix(in srgb, var(--up) 15%, transparent); }
 .conn.down .dot { border-color: var(--down); }
 .clock { font-family: var(--mono); font-size: 12px; color: var(--text-muted); font-variant-numeric: tabular-nums; }
 
@@ -329,11 +210,11 @@ body.chart-focus .topbar, body.chart-focus .chart-status { display: none; }
 .guard-pill .gp-icon { color: var(--text-muted); }
 .guard-pill .gp-label { color: var(--text-muted); }
 .guard-pill .gp-val { font-family: var(--mono); font-variant-numeric: tabular-nums; color: var(--text); }
-.guard-pill.ok { border-color: #08998166; }
+.guard-pill.ok { border-color: color-mix(in srgb, var(--up) 40%, transparent); }
 .guard-pill.ok .gp-icon { color: var(--up); } .guard-pill.warn .gp-icon { color: var(--warn); } .guard-pill.danger .gp-icon, .guard-pill.breach .gp-icon { color: var(--down); }
 .guard-pill.warn { border-color: var(--warn); }
 .guard-pill.warn .gp-val { color: var(--warn); }
-.guard-pill.danger, .guard-pill.breach { border-color: var(--down); background: #f236451f; }
+.guard-pill.danger, .guard-pill.breach { border-color: var(--down); background: color-mix(in srgb, var(--down) 12%, transparent); }
 .guard-pill.danger .gp-val, .guard-pill.breach .gp-val { color: var(--down); font-weight: 600; }
 .guard-pill.breach { animation: calPulse 1.4s ease-in-out infinite; }
 /* Room left to the nearer limit, as a short bar after the figure. */
@@ -396,9 +277,9 @@ body.chart-focus .topbar, body.chart-focus .chart-status { display: none; }
 .cal-pill.idle { color: var(--text-muted); }
 .cal-pill.soon { border-color: var(--warn); color: var(--warn); }
 .cal-pill.soon .cp-time { color: var(--warn); }
-.cal-pill.block { border-color: var(--down); color: var(--down); background: #f236451f; animation: calPulse 1.4s ease-in-out infinite; }
+.cal-pill.block { border-color: var(--down); color: var(--down); background: color-mix(in srgb, var(--down) 12%, transparent); animation: calPulse 1.4s ease-in-out infinite; }
 .cal-pill.block .cp-time { color: var(--down); font-weight: 600; }
-@keyframes calPulse { 50% { box-shadow: 0 0 0 4px #f2364526; } }
+@keyframes calPulse { 50% { box-shadow: 0 0 0 4px color-mix(in srgb, var(--down) 15%, transparent); } }
 @media (prefers-reduced-motion: reduce) { .cal-pill.block { animation: none; } }
 @media (max-width: 1100px) { .cal-pill { max-width: 190px; } }
 @media (max-width: 760px) { .cal-pill .cp-label { display: none; } }
@@ -431,7 +312,7 @@ body.chart-focus .topbar, body.chart-focus .chart-status { display: none; }
 .cal-imp { width: 8px; height: 8px; border-radius: 2px; background: var(--border-2); }
 .cal-row.imp-high .cal-imp { background: var(--down); }
 .cal-row.imp-medium .cal-imp { background: var(--warn); }
-.cal-row.imp-low .cal-imp { background: #e5c07b80; }
+.cal-row.imp-low .cal-imp { background: color-mix(in srgb, var(--alert) 50%, transparent); }
 .cal-row.imp-holiday .cal-imp { background: var(--text-muted); border-radius: 50%; }
 .cal-ccy { font-family: var(--mono); font-size: 11px; color: var(--text); }
 .cal-title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -456,7 +337,7 @@ body.chart-focus .topbar, body.chart-focus .chart-status { display: none; }
 .ghost.on { background: var(--accent-dim); border-color: var(--accent); color: var(--accent); }
 .ghost.small { padding: 2px 6px; font-size: 12px; }
 .primary {
-  background: var(--accent); border: 1px solid var(--accent); color: #fff;
+  background: var(--accent); border: 1px solid var(--accent); color: var(--on-accent);
   padding: 5px 12px; border-radius: var(--r); cursor: pointer; font-weight: 550;
 }
 .primary:hover { filter: brightness(1.08); }
@@ -638,7 +519,7 @@ input::placeholder, textarea::placeholder { color: var(--text-muted); }
 .sr-btn[data-count]:not([data-count=""])::after {
   content: attr(data-count); position: absolute; top: 1px; right: 0;
   min-width: 15px; height: 15px; padding: 0 3px; border-radius: 7.5px;
-  background: #e0a93b; color: #111; font: 600 11px/15px var(--mono); text-align: center;
+  background: var(--alert); color: var(--on-alert); font: 600 11px/15px var(--mono); text-align: center;
 }
 
 /* The alerts and the calendar, drawn for a popover, fill the pane instead. */
@@ -668,10 +549,9 @@ input::placeholder, textarea::placeholder { color: var(--text-muted); }
 
 .watch-row {
   display: grid; grid-template-columns: 1fr 72px 64px 20px; gap: 6px; align-items: center;
-  padding: 3px 10px; min-height: 26px; cursor: pointer; border-bottom: 1px solid #ffffff08;
+  padding: 3px 10px; min-height: 26px; cursor: pointer; border-bottom: 1px solid color-mix(in srgb, var(--text) 4%, transparent);
   position: relative;
 }
-:root[data-theme="light"] .watch-row { border-bottom-color: #00000008; }
 .watch-row:hover { background: var(--surface-2); }
 .watch-row.active { background: var(--accent-dim); }
 .watch-row.active::before { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 2px; background: var(--accent); }
@@ -744,10 +624,9 @@ input::placeholder, textarea::placeholder { color: var(--text-muted); }
 .watch-hint { padding: 8px 10px; font-size: 11px; color: var(--text-muted); }
 .watch-edit-row {
   display: grid; grid-template-columns: auto 1fr auto auto; gap: 8px; align-items: center;
-  padding: 7px 10px; border-bottom: 1px solid #ffffff08; cursor: grab;
+  padding: 7px 10px; border-bottom: 1px solid color-mix(in srgb, var(--text) 4%, transparent); cursor: grab;
   background: var(--surface-1);
 }
-:root[data-theme="light"] .watch-edit-row { border-bottom-color: #00000008; }
 .watch-edit-row .grip { color: var(--text-muted); cursor: grab; line-height: 1; }
 .watch-edit-row .tick { font-weight: 550; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .watch-edit-row .venue { font-size: var(--fs-11); color: var(--text-muted); }
@@ -830,7 +709,7 @@ input::placeholder, textarea::placeholder { color: var(--text-muted); }
 }
 .tb svg { width: 18px; height: 18px; flex: none; }
 .tb:hover { background: var(--surface-2); color: var(--text); }
-.tb.on { color: var(--accent); }
+.tb.on { color: var(--accent); background: var(--accent-dim); }
 /* A narrow window keeps the icons and drops their words, as TradingView
    does: every control stays in reach instead of scrolling off the right. The
    names are in the tooltips. */
@@ -895,7 +774,7 @@ input::placeholder, textarea::placeholder { color: var(--text-muted); }
   background: none; border: 0; color: var(--text-2); padding: 5px 8px; border-radius: 3px; cursor: pointer;
 }
 .rail-menu button:hover { background: var(--surface-3); color: var(--text); }
-.rail-menu button.on { color: var(--accent); }
+.rail-menu button.on { color: var(--accent); font-weight: 600; }
 .rail-menu svg { width: 16px; height: 16px; flex: none; }
 .rail-menu .kbd { margin-left: auto; font-family: var(--code); font-size: var(--fs-11); color: var(--text-muted); }
 .rail-menu .grp {
@@ -917,7 +796,7 @@ input::placeholder, textarea::placeholder { color: var(--text-muted); }
 .chart-grid.layout-3 { grid-template: 1fr 1fr / 3fr 2fr; }
 .chart-grid.layout-3 > .chart-stage { grid-row: 1 / 3; }
 .chart-grid.layout-4 { grid-template: 1fr 1fr / 1fr 1fr; }
-.chart-grid:not(.layout-1) > #chart-stage { box-shadow: inset 0 2px 0 var(--accent); }
+.chart-grid:not(.layout-1) > #chart-stage { box-shadow: inset 0 2px 0 var(--link-main); }
 .chart-cell { display: flex; flex-direction: column; }
 .cell-head {
   display: flex; align-items: center; gap: 6px; padding: 3px 6px; min-height: 26px; box-sizing: border-box;
@@ -930,7 +809,6 @@ input::placeholder, textarea::placeholder { color: var(--text-muted); }
 /* Link colours (minichart.js LINKS): blue is the main chart's own — its
    stripe above — orange and purple are groups of their own. A companion
    wears its colour as the same stripe, and a dot in its head. */
-:root { --link-main: var(--accent); --link-orange: #ff9800; --link-purple: #e040fb; }
 .chart-cell[data-link="main"] { box-shadow: inset 0 2px 0 var(--link-main); }
 .chart-cell[data-link="orange"] { box-shadow: inset 0 2px 0 var(--link-orange); }
 .chart-cell[data-link="purple"] { box-shadow: inset 0 2px 0 var(--link-purple); }
@@ -949,7 +827,7 @@ input::placeholder, textarea::placeholder { color: var(--text-muted); }
 .cell-stage .chart-legend { font-size: var(--fs-11); }
 .lay-menu { min-width: 240px; }
 .lay-menu button { display: flex; align-items: center; gap: 10px; }
-.lay-menu button.on { color: var(--accent); }
+.lay-menu button.on { color: var(--accent); font-weight: 600; }
 .lay-ico { display: grid; width: 22px; height: 16px; gap: 1px; padding: 1px; border: 1px solid currentColor; border-radius: 2px; box-sizing: border-box; flex: none; }
 .lay-ico i { background: currentColor; opacity: .35; border-radius: 1px; }
 .lay-ico.lay-1 { grid-template: 1fr / 1fr; }
@@ -1115,7 +993,7 @@ input::placeholder, textarea::placeholder { color: var(--text-muted); }
 }
 .kl-seg button + button { border-left: 1px solid var(--border-2); }
 .kl-seg button:hover { color: var(--text); background: var(--surface-3); }
-.kl-seg button.on { background: var(--accent); color: #fff; }
+.kl-seg button.on { background: var(--accent); color: var(--on-accent); }
 .kl-seg button:focus-visible { outline: 1px solid var(--accent); outline-offset: -1px; }
 
 /* Bars on their way (chart.js loadSymbol): top centre, out of the legend. */
@@ -1145,7 +1023,7 @@ input::placeholder, textarea::placeholder { color: var(--text-muted); }
   border: 0; border-radius: 999px; padding: 3px 10px; font: inherit; cursor: pointer;
   background: var(--surface-3); color: var(--text);
 }
-.snap-banner .snap-leave:hover { background: var(--accent); color: var(--on-accent, #fff); }
+.snap-banner .snap-leave:hover { background: var(--accent); color: var(--on-accent); }
 @media (max-width: 640px) {
   .snap-banner { max-width: calc(100% - 24px); }
   .snap-banner .muted { display: none; }
@@ -1163,7 +1041,7 @@ input::placeholder, textarea::placeholder { color: var(--text-muted); }
   padding: 3px 7px; border-radius: 4px; font: 12px var(--sans);
 }
 .rng:hover, .status-btn:hover { background: var(--surface-2); color: var(--text); }
-.status-btn.on { color: var(--accent); }
+.status-btn.on { color: var(--accent); background: var(--accent-dim); }
 .chart-clock { color: var(--text-2); white-space: nowrap; padding: 0 2px 0 4px; }
 .chart-status .status-select {
   background: none; border: 0; color: var(--text-2); font: 12px var(--sans); padding: 2px 2px; cursor: pointer;
@@ -1202,7 +1080,7 @@ input::placeholder, textarea::placeholder { color: var(--text-muted); }
 .bell-btn[data-count]:not([data-count=""])::after {
   content: attr(data-count); position: absolute; top: -5px; right: -5px;
   min-width: 16px; height: 16px; padding: 0 3px; border-radius: 8px;
-  background: #e0a93b; color: #111; font: 600 11px/16px var(--mono); text-align: center;
+  background: var(--alert); color: var(--on-alert); font: 600 11px/16px var(--mono); text-align: center;
 }
 .alert-pop { width: 340px; }
 .alert-pop .pop-head { gap: 8px; }
@@ -1251,7 +1129,7 @@ input::placeholder, textarea::placeholder { color: var(--text-muted); }
    amber and filled is armed, grey and filled has fired (green is the
    app's rise), a ring has stopped. */
 .alert-dot { width: 8px; height: 8px; box-sizing: border-box; border-radius: 50%; border: 2px solid var(--text-muted); flex: none; }
-.alert-dot.on { background: #e0a93b; border-color: #e0a93b; box-shadow: 0 0 0 3px #e0a93b26; }
+.alert-dot.on { background: var(--alert); border-color: var(--alert); box-shadow: 0 0 0 3px color-mix(in srgb, var(--alert) 15%, transparent); }
 .alert-dot.fired { background: var(--text-2); border-color: var(--text-2); }
 .alert-text { flex: 1; min-width: 0; }
 .alert-text.foldable { cursor: pointer; }
@@ -1277,11 +1155,11 @@ input::placeholder, textarea::placeholder { color: var(--text-muted); }
 .alert-warn {
   display: flex; align-items: center; gap: 8px; padding: 8px 10px; flex: none;
   font-size: var(--fs-12); line-height: 1.4; color: var(--text);
-  background: color-mix(in srgb, #e0a93b 16%, var(--surface-1)); border-bottom: 1px solid color-mix(in srgb, #e0a93b 45%, transparent);
+  background: color-mix(in srgb, var(--alert) 16%, var(--surface-1)); border-bottom: 1px solid color-mix(in srgb, var(--alert) 45%, transparent);
 }
 .alert-warn > span { flex: 1; min-width: 0; }
-.alert-warn > button { flex: none; background: #e0a93b; border-color: transparent; color: #131722; font-weight: 600; }
-.alert-warn > button:hover { background: #ebb956; color: #131722; }
+.alert-warn > button { flex: none; background: var(--alert); border-color: transparent; color: var(--on-alert); font-weight: 600; }
+.alert-warn > button:hover { background: var(--alert); color: var(--on-alert); filter: brightness(1.08); }
 .alert-scope { padding: 4px 4px 0; }
 .alert-group-head {
   padding: 10px 8px 4px; font-size: var(--fs-11); font-weight: 600; letter-spacing: .06em;
@@ -1391,7 +1269,7 @@ input::placeholder, textarea::placeholder { color: var(--text-muted); }
 .dl-row .dl-btn { opacity: 0; }
 .dl-row:hover .dl-btn, .dl-row .dl-btn.on { opacity: 1; }
 .dl-btn:hover { color: var(--text); background: var(--surface-1); }
-.dl-btn.on { color: var(--accent); }
+.dl-btn.on { color: var(--accent); background: var(--accent-dim); }
 .dl-btn svg { width: 13px; height: 13px; }
 
 /* ── 3 · saved charts ──────────────────────────────────────────────────── */
@@ -1621,7 +1499,7 @@ td { font-family: var(--mono); font-variant-numeric: tabular-nums; }
 .prop-more[open] > summary::before { content: "▾ "; }
 .prop-more h4 { margin: var(--space-3) 0 var(--space-2); font-size: var(--fs-11); font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--text-muted); }
 .prop-more h4 small { text-transform: none; letter-spacing: 0; font-weight: 400; margin-left: var(--space-2); }
-.linkish { align-self: flex-start; background: none; border: 0; padding: 0; color: var(--accent); font-size: var(--fs-12); cursor: pointer; }
+.linkish { align-self: flex-start; background: none; border: 0; padding: 0; color: var(--accent); text-decoration: var(--link-line); text-underline-offset: 3px; font-size: var(--fs-12); cursor: pointer; }
 .linkish:hover { text-decoration: underline; }
 .guard-prof { display: flex; gap: var(--space-4); margin-top: calc(-1 * var(--space-1)); }
 .dlg-error {
@@ -1807,7 +1685,7 @@ td { font-family: var(--mono); font-variant-numeric: tabular-nums; }
   .mn-btn[data-count]:not([data-count=""])::after {
     content: attr(data-count); position: absolute; top: 4px; left: calc(50% + 8px);
     min-width: 16px; height: 16px; padding: 0 4px; border-radius: 8px; box-sizing: border-box;
-    background: var(--down); color: #fff; font: 600 11px/16px var(--sans); text-align: center; box-shadow: 0 0 0 2px var(--surface-1);
+    background: var(--down); color: var(--on-down); font: 600 11px/16px var(--sans); text-align: center; box-shadow: 0 0 0 2px var(--surface-1);
   }
   .group-menu { z-index: 60; border-radius: 12px; padding: 6px; min-width: 180px; box-shadow: 0 12px 32px rgba(0, 0, 0, .35); }
   .group-menu button { min-height: 44px; font-size: 15px; border-radius: 8px; }
@@ -1965,7 +1843,7 @@ td { font-family: var(--mono); font-variant-numeric: tabular-nums; }
    goes, the way to one stays in the top bar. */
 html:not(.guest) .guest-only, html.guest .no-guest { display: none !important; }
 .guest-pill { display: inline-flex; align-items: center; gap: 8px; height: 24px; padding: 0 4px 0 10px; border: 1px solid var(--accent); border-radius: 12px; font-size: 12px; color: var(--text-2); text-decoration: none; white-space: nowrap; }
-.guest-pill b { padding: 2px 8px; border-radius: 9px; font-weight: 600; color: var(--on-accent, #fff); background: var(--accent); }
+.guest-pill b { padding: 2px 8px; border-radius: 9px; font-weight: 600; color: var(--on-accent); background: var(--accent); }
 .guest-pill:hover { color: var(--text); }
 /* A phone has room for the button alone, in the page title's place. */
 @media (max-width: 760px) { .guest-pill { font-size: 0; gap: 0; padding: 0; border: 0; } .guest-pill b { padding: 6px 10px; border-radius: 14px; font-size: 12px; } html.guest .m-title { visibility: hidden; } }
@@ -1975,20 +1853,20 @@ html:not(.guest) .guest-only, html.guest .no-guest { display: none !important; }
 .login-field small { font-size: 11px; }
 .login-field input[aria-invalid="true"] { border-color: var(--down); box-shadow: 0 0 0 3px color-mix(in srgb, var(--down) 20%, transparent); }
 .login-links { margin: 2px 0 0; display: flex; justify-content: space-between; gap: 12px; font-size: 13px; }
-.login-links a { color: var(--accent); text-decoration: none; }
+.login-links a { color: var(--accent); text-decoration: var(--link-line); text-underline-offset: 3px; }
 .login-links a:hover { text-decoration: underline; }
 .login-legal { margin: 4px 0 0; padding-top: 12px; border-top: 1px solid var(--border); font-size: 11.5px; line-height: 1.5; color: var(--text-muted); text-align: center; }
 .login-legal a { color: inherit; text-decoration: underline; text-underline-offset: 2px; }
 #pf-about .about p { margin: 0 0 10px; font-size: 13px; line-height: 1.55; color: var(--text-muted); }
 #pf-about .about p:last-child { margin-bottom: 0; }
 #pf-about .about strong { color: var(--text); }
-#pf-about .about a { color: var(--accent); }
+#pf-about .about a { color: var(--accent); text-decoration: var(--link-line); text-underline-offset: 3px; }
 /* Honeypot: off-screen, not display:none (some scripts skip hidden fields). */
 .hp { position: absolute; left: -10000px; width: 1px; height: 1px; overflow: hidden; }
 
 /* Admin: sign-up requests. */
 .account-menu .badge { display: inline-block; min-width: 18px; padding: 0 5px; margin-left: 6px; border-radius: 9px;
-  background: var(--accent); color: #fff; font-size: 11px; line-height: 18px; text-align: center; }
+  background: var(--accent); color: var(--on-accent); font-size: 11px; line-height: 18px; text-align: center; }
 #account-btn .dot-badge { display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: var(--accent); margin-left: 3px; vertical-align: top; }
 .reg-list { display: flex; flex-direction: column; gap: 8px; max-height: 60vh; overflow: auto; }
 .reg-row { display: grid; grid-template-columns: 1fr auto; gap: 8px; align-items: center; padding: 10px; border: 1px solid var(--border); border-radius: var(--r); background: var(--surface-2); }
@@ -2021,7 +1899,7 @@ html:not(.guest) .guest-only, html.guest .no-guest { display: none !important; }
 .steps li button:not(:disabled):hover { background: var(--surface-3); }
 .steps li small { display: block; margin-top: 2px; font-size: 12px; line-height: 1.4; }
 .steps-mark { flex: none; width: 20px; height: 20px; display: grid; place-items: center; border-radius: 50%; border: 1px solid var(--border-2); font-size: 11px; font-style: normal; color: var(--text-2); }
-.steps .next .steps-mark { border-color: var(--accent); background: var(--accent); color: #fff; }
+.steps .next .steps-mark { border-color: var(--accent); background: var(--accent); color: var(--on-accent); }
 .steps .done button { cursor: default; opacity: 1; }
 .steps .done .steps-mark { border-color: var(--up); color: var(--up); }
 .steps .done .steps-label { color: var(--text-muted); text-decoration: line-through; }
@@ -2066,7 +1944,7 @@ html:not(.guest) .guest-only, html.guest .no-guest { display: none !important; }
 .pf-actions { display: flex; justify-content: flex-end; align-items: center; gap: 10px; }
 .pf-text { margin: 0; font-size: 13px; line-height: 1.55; color: var(--text-muted); }
 .pf-text strong { color: var(--text); }
-.pf-text a { color: var(--accent); }
+.pf-text a { color: var(--accent); text-decoration: var(--link-line); text-underline-offset: 3px; }
 #pf-delete .danger-line { color: var(--down); border-color: color-mix(in srgb, var(--down) 45%, transparent); }
 #pf-delete .danger-line:hover { border-color: var(--down); background: color-mix(in srgb, var(--down) 12%, transparent); }
 .pf-ok { color: var(--up); font-size: 13px; }
@@ -2150,7 +2028,7 @@ html:not(.guest) .guest-only, html.guest .no-guest { display: none !important; }
   display: flex; gap: 10px; margin: 12px 0; padding: 10px 12px; border-radius: var(--r);
   background: var(--surface-2); border-left: 3px solid var(--accent); font-size: 13.5px;
 }
-.g-callout.warn { border-left-color: #e0a93b; }
+.g-callout.warn { border-left-color: var(--alert); }
 .g-callout-k { font-weight: 700; color: var(--text); white-space: nowrap; }
 .g-items.plain .g-item { grid-template-columns: 1fr; gap: 0; }
 .g-none { padding: 30px 0; }
@@ -2232,12 +2110,12 @@ html:not(.guest) .guest-only, html.guest .no-guest { display: none !important; }
 .demo-quick[hidden] { display: none; }
 .dq-btn {
   display: flex; flex-direction: column; align-items: flex-start; gap: 0; border: 0; cursor: pointer;
-  padding: 3px 10px; color: #fff; min-width: 84px; line-height: 1.25;
+  padding: 3px 10px; min-width: 84px; line-height: 1.25;
 }
 .dq-btn span { font-size: var(--fs-11); letter-spacing: .04em; opacity: .9; }
 .dq-btn b { font: 600 13px var(--mono); font-variant-numeric: tabular-nums; }
-.dq-btn.sell { background: var(--down); }
-.dq-btn.buy { background: var(--accent); align-items: flex-end; }
+.dq-btn.sell { background: var(--sell); color: var(--on-sell); }
+.dq-btn.buy { background: var(--buy); color: var(--on-buy); align-items: flex-end; }
 .dq-btn:hover { filter: brightness(1.1); }
 .dq-mid {
   display: flex; flex-direction: column; align-items: center; justify-content: center;
@@ -2274,8 +2152,8 @@ html:not(.guest) .guest-only, html.guest .no-guest { display: none !important; }
   border: 1px solid var(--border-2); background: none; color: var(--text-2); font: 11px var(--sans);
 }
 .dt-side b { font: 600 14px var(--mono); font-variant-numeric: tabular-nums; }
-.dt-side.sell.on { background: var(--down); border-color: var(--down); color: #fff; }
-.dt-side.buy.on { background: var(--accent); border-color: var(--accent); color: #fff; }
+.dt-side.sell.on { background: var(--sell); border-color: var(--sell); color: var(--on-sell); }
+.dt-side.buy.on { background: var(--buy); border-color: var(--buy); color: var(--on-buy); }
 .dt-types { display: grid; grid-template-columns: repeat(3, 1fr); border: 1px solid var(--border-2); border-radius: 4px; overflow: hidden; }
 .dt-types button { background: none; border: 0; color: var(--text-2); padding: 5px 0; cursor: pointer; font: 12px var(--sans); }
 .dt-types button + button { border-left: 1px solid var(--border-2); }
@@ -2286,8 +2164,8 @@ html:not(.guest) .guest-only, html.guest .no-guest { display: none !important; }
 .dt-read { font-size: 11px; line-height: 1.5; min-height: 16px; color: var(--text-2); }
 .dt-read .pos { color: var(--up); }
 .dt-read .neg { color: var(--down); }
-.dt-go { width: 100%; padding: 8px; font-weight: 600; }
-.dt-go.sell { background: var(--down); border-color: var(--down); }
+.dt-go { width: 100%; padding: 8px; font-weight: 600; background: var(--buy); border-color: var(--buy); color: var(--on-buy); }
+.dt-go.sell { background: var(--sell); border-color: var(--sell); color: var(--on-sell); }
 .dt-note { margin: 0; font-size: var(--fs-11); color: var(--text-muted); line-height: 1.4; }
 
 /* The panel under the chart. */
@@ -2347,7 +2225,7 @@ html:not(.guest) .guest-only, html.guest .no-guest { display: none !important; }
   color: var(--text); font: 12px var(--mono); padding: 1px 4px;
 }
 .dd-lv:hover, .dd-lv:focus { border-color: var(--border-2); background: var(--surface-2); }
-#btn-demo.on { color: var(--accent); }
+#btn-demo.on { color: var(--accent); background: var(--accent-dim); }
 
 /* ── Journal: the trader's workbook as a page ─────────────────────────── */
 
@@ -2375,8 +2253,9 @@ html:not(.guest) .guest-only, html.guest .no-guest { display: none !important; }
   position: sticky; top: 0; z-index: 2; padding: var(--space-3) var(--space-4); white-space: nowrap; text-align: left; font-weight: 600;
   border-bottom: 1px solid var(--border); border-right: 1px solid var(--border);
 }
-/* The workbook's colour code: blue heads are typed in, grey ones computed. */
-.bk-sheet th.in { background: #1f4e79; color: #fff; }
+/* The workbook's colour code: the strong heads are typed in, the quiet ones
+   computed. */
+.bk-sheet th.in { background: var(--head-in); color: var(--on-head-in); }
 .bk-sheet th.auto { background: var(--surface-3); color: var(--text-2); }
 .bk-sheet td { padding: 0; border-bottom: 1px solid var(--border); border-right: 1px solid var(--border); white-space: nowrap; height: var(--row-xs); }
 .bk-sheet td.auto, .bk-sheet td.lock { padding: 0 var(--space-4); background: var(--surface-2); color: var(--text-2); text-align: right; }
@@ -2399,14 +2278,14 @@ html:not(.guest) .guest-only, html.guest .no-guest { display: none !important; }
 .bk-sheet .bk-in:hover { background: var(--surface-2); }
 .bk-sheet .bk-in:focus { outline: 2px solid var(--accent); outline-offset: -2px; background: var(--surface-2); }
 .bk-sheet td[data-k="shot"] .bk-in { width: 160px; min-width: 160px; }
-.bk-link { padding: 0 var(--space-3); color: var(--accent); text-decoration: none; }
+.bk-link { padding: 0 var(--space-3); color: var(--accent); text-decoration: var(--link-line); text-underline-offset: 3px; }
 .bk-sheet .pos { color: var(--up); }
 .bk-sheet .neg { color: var(--down); }
 .bk-sheet td.pos .bk-in, .bk-sheet td.neg .bk-in { color: inherit; }
-.bk-win { background: #08998126 !important; color: var(--up) !important; font-weight: 600; }
-.bk-loss { background: #f2364526 !important; color: var(--down) !important; font-weight: 600; }
+.bk-win { background: color-mix(in srgb, var(--up) 12%, transparent) !important; color: var(--up) !important; font-weight: 600; }
+.bk-loss { background: color-mix(in srgb, var(--down) 12%, transparent) !important; color: var(--down) !important; font-weight: 600; }
 .bk-be { color: var(--text-muted) !important; }
-.bk-alarm { background: #f2364533 !important; color: var(--down) !important; font-weight: 600; }
+.bk-alarm { background: color-mix(in srgb, var(--down) 12%, transparent) !important; color: var(--down) !important; font-weight: 600; }
 .bk-alarm select { color: var(--down); font-weight: 600; }
 .bk-sheet tr.bk-demo td:first-child { box-shadow: inset 3px 0 0 var(--accent); }
 .bk-sheet tr.bk-draft td { background: var(--accent-dim); }
@@ -2682,7 +2561,7 @@ text.bc-ref-t { font: 11px var(--sans); stroke: none; }
 /* ── tips: what a thing is, a moment after the pointer rests on it ──────── */
 .tip {
   position: fixed; z-index: 200; pointer-events: none; max-width: 300px;
-  background: #131722; color: #fff; font: 12px/1.35 var(--sans); padding: 5px 8px; border-radius: 4px;
+  background: var(--tip); color: var(--on-tip); font: 12px/1.35 var(--sans); padding: 5px 8px; border-radius: 4px;
   box-shadow: 0 2px 8px #0006;
   /* A figure's tip is its formula, a line per step. */
   white-space: pre-line;
@@ -2732,7 +2611,7 @@ text.bc-ref-t { font: 11px var(--sans); stroke: none; }
 #btn-layers { position: relative; }
 #btn-layers[data-count]:not([data-count=""])::after {
   content: attr(data-count); position: absolute; top: 3px; right: 2px; min-width: 15px; height: 15px; border-radius: 7.5px;
-  background: var(--accent); color: #fff; font: 600 11px/15px var(--sans); text-align: center; padding: 0 2px;
+  background: var(--accent); color: var(--on-accent); font: 600 11px/15px var(--sans); text-align: center; padding: 0 2px;
 }
 .layers-menu .layer-row { padding: 5px 10px; }
 .menu-version { padding: 6px 12px 4px; font-size: 11px; border-top: 1px solid var(--border); margin-top: 4px; }
@@ -2741,7 +2620,7 @@ text.bc-ref-t { font: 11px var(--sans); stroke: none; }
 .tab.tab-group { display: inline-flex; align-items: center; gap: 4px; }
 .tab-caret { font-size: 10px; opacity: .55; padding: 2px; border-radius: 3px; }
 .tab-caret:hover { opacity: 1; background: var(--surface-3); }
-.group-menu button.on { color: var(--accent); }
+.group-menu button.on { color: var(--accent); font-weight: 600; }
 #account-menu .kbd { float: right; color: var(--text-muted); font: 11px var(--mono); }
 
 /* ── the dashboard ────────────────────────────────────────────────────── */
@@ -2790,7 +2669,7 @@ text.bc-ref-t { font: 11px var(--sans); stroke: none; }
 .bk-sheet td.bk-check { text-align: left; white-space: nowrap; font-weight: 500; }
 .bk-stats .bk-wide { grid-column: 1 / -1; overflow-x: auto; }
 .bk-note { margin: 0 0 var(--space-4); font-size: var(--fs-11); line-height: 1.45; }
-.bk-cut tr.bk-best td { background: #08998122; font-weight: 600; }
+.bk-cut tr.bk-best td { background: color-mix(in srgb, var(--up) 12%, transparent); font-weight: 600; }
 .bk-cut td.pos { color: var(--up); }
 .bk-cut td.neg { color: var(--down); }
 
@@ -2851,7 +2730,7 @@ button:not(:disabled):active { transform: translateY(0.5px) scale(.985); }
 .ask-dlg form { display: flex; flex-direction: column; gap: var(--space-3); }
 .ask-dlg h3 { margin: 0; font-size: var(--fs-14, 14px); }
 .ask-dlg .ask-text { white-space: pre-line; }
-.primary.danger { background: var(--down); border-color: var(--down); }
+.primary.danger { background: var(--down); border-color: var(--down); color: var(--on-down); }
 
 /* A figure that just changed (markChange in core.js) glows for a moment:
    green up, red down, accent for text; the prop pill pulses once when its

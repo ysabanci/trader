@@ -1,11 +1,6 @@
 // Sign-in page. Standalone on purpose: it is served before there is a session,
 // and everything else the panel ships (core.js included) is not.
 
-const theme = (() => {
-  try { return localStorage.getItem("terminal-theme"); } catch { return null; }
-})();
-if (theme) document.documentElement.dataset.theme = theme;
-
 // Every password box gets an eye: what was typed can be checked before it is
 // sent, which matters most for a 12-character new password typed twice.
 const EYE = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="3"/></svg>';

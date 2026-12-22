@@ -106,7 +106,7 @@ check() {
   echo "  nginx $1: $c"
   [ "$c" = "$2" ] || { echo "  BEKLENEN $2 — $1 yanlış yanıt veriyor"; exit 1; }
 }
-for p in /login /login.js /register /forgot /authpages.js /style.css /v/0/login.js /v/0/style.css /v/0/lib/fonts/inter-latin-wght-normal.woff2 /v/0/lib/fonts/inter-tr-wght-normal.woff2; do check "$p" 200; done
+for p in /login /login.js /register /forgot /authpages.js /style.css /themes.css /themeboot.js /v/0/login.js /v/0/style.css /v/0/lib/fonts/inter-latin-wght-normal.woff2 /v/0/lib/fonts/inter-tr-wght-normal.woff2; do check "$p" 200; done
 for p in /app.js /chart.js /lib/lightweight-charts.js /v/0/app.js /v/0/lib/lightweight-charts.js /api/watchlist; do check "$p" 401; done
 check / 302
 

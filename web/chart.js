@@ -7,7 +7,7 @@
 import {
   $, $$, el, svg, api, post, css, toast, guard, onLive, quotes,
   digitsFor, compact, ticker, onBinance, venueTag, venueName, signClass, placeMenu, ICON, ask,
-  claimTouch, guardTouch, touchSettling, fingerDown, THEMES, currentTheme, setTheme
+  claimTouch, guardTouch, touchSettling, fingerDown, THEMES, THEME_GROUPS, currentTheme, setTheme
 } from "./core.js";
 
 // The chart page writes prices the way the chart's axis does (80,712.04), so
@@ -309,24 +309,29 @@ function tzSuffix() {
 }
 
 export function seriesColors() {
-  const last = css("--last-price");
   // Colours the trader picked (Grafik ayarları) dress body, outline and
-  // wick alike, on either theme.
+  // wick alike, on any theme.
   const up = state.settings?.candleUp, down = state.settings?.candleDown;
   return {
     up: css("--up"),
     down: css("--down"),
     accent: css("--accent"),
-    // The candles' own (style.css): on a white chart softer bodies with black
-    // outlines and wicks, as on the trader's TradingView.
+    // What says up and down where a candle has no body to fill: a bar, a
+    // hollow candle's outline, the settings' swatches.
+    rise: up || css("--up"),
+    fall: down || css("--down"),
+    // The candles' own (themes.css): a rising one hollow, its body the
+    // chart's ground; TradingView's filled, with black outlines and wicks.
     candleUp: up || css("--candle-up"),
     candleDown: down || css("--candle-down"),
     edgeUp: up || css("--candle-edge-up"),
     edgeDown: down || css("--candle-edge-down"),
-    // The last price's line, label and countdown; null is the bar's colour.
-    last: last && last !== "none" ? last : null,
+    // The last price's line, label and countdown.
+    last: css("--last-price"),
   };
 }
+
+const VOL_MA = ["--series-2", "--series-1"]; // the volume averages, fast and slow
 
 /* ── chart construction ─────────────────────────────────────────────── */
 
@@ -365,7 +370,7 @@ export function initChart() {
     period: n,
     series: state.chart.addSeries(LWC.LineSeries, {
       priceScaleId: "vol",
-      color: css(i === 0 ? "--series-2" : "--series-1"),
+      color: css(VOL_MA[i]),
       lineWidth: 1,
       priceLineVisible: false,
       lastValueVisible: false,
@@ -593,7 +598,7 @@ function buildMainSeries() {
   if (state.main) state.chart.removeSeries(state.main);
   const c = seriesColors();
   // TradingView's last price line is dotted.
-  const common = { priceLineWidth: 1, priceLineStyle: 1, ...(c.last ? { priceLineColor: c.last } : {}) };
+  const common = { priceLineWidth: 1, priceLineStyle: 1, priceLineColor: c.last };
   switch (state.type) {
     case "line":
       state.main = state.chart.addSeries(LWC.LineSeries, { ...common, color: c.accent, lineWidth: 2 });
@@ -629,12 +634,12 @@ function candleOptions(c) {
     case "line": case "area": case "baseline":
       return null;
     case "bars":
-      return { upColor: c.candleUp, downColor: c.candleDown };
+      return { upColor: c.rise, downColor: c.fall };
     case "hollow":
-      // A hollow candle is its outline, so the outline keeps the body's colour.
+      // A hollow candle is its outline, so the outline is what says up.
       return {
-        upColor: "transparent", downColor: c.candleDown,
-        borderUpColor: c.candleUp, borderDownColor: c.candleDown, wickUpColor: c.candleUp, wickDownColor: c.candleDown,
+        upColor: "transparent", downColor: c.fall,
+        borderUpColor: c.rise, borderDownColor: c.fall, wickUpColor: c.rise, wickDownColor: c.fall,
       };
     default:
       return {
@@ -1952,10 +1957,11 @@ function paintSessions(ctx, env) {
   const last = (state.replay === null ? bars.length : state.replay) - 1;
   if (last < 0) return;
   const paneW = ts.width ? ts.width() : env.w;
-  // The trader's TradingView fills them at 40% with a firmer edge, on a white
-  // chart; on a dark one the same 40% glares, so it is let down a little.
-  const dark = (document.documentElement.dataset.theme || "dark") === "dark";
-  const fill = dark ? "4d" : "66", edge = dark ? "73" : "8c";
+  // TradingView fills them at 40% with a firmer edge, over filled candles
+  // edged in black. A hollow candle is a thin line of its own colour, which
+  // that much fill would paint over, so elsewhere the box is a light tint.
+  const strong = currentTheme() === "tradingview";
+  const fill = strong ? "66" : "29", edge = strong ? "8c" : "66";
   // Two bars of the same session belong to one box only if nothing but the
   // bar length separates them; a gap in the data ends the box.
   const same = (a, b, zone) => b && killzoneAt(b.time) === zone && b.time - a.time <= sec;
@@ -2112,10 +2118,9 @@ function paintCountdown(ctx) {
   const paneW = state.chart.timeScale().width();
   if (y === null || !axisW) return;
   // Under the last price's label and in its colour, so the two read as one.
-  const c = seriesColors();
-  ctx.fillStyle = c.last || (bar.close >= bar.open ? c.candleUp : c.candleDown);
+  ctx.fillStyle = css("--last-price");
   ctx.fillRect(paneW, Math.round(y) + 10, axisW, 15);
-  ctx.fillStyle = "#ffffff";
+  ctx.fillStyle = css("--on-last");
   ctx.font = `11px ${CHART_FONT}`;
   ctx.textBaseline = "middle";
   ctx.fillText(text, paneW + 6, Math.round(y) + 18);
@@ -2261,7 +2266,8 @@ function openChartSettings(anchor) {
 // bar's time zone, so the two places never disagree.
 function viewRows() {
   const theme = el("select", { "aria-label": "Tema", onchange: (ev) => setTheme(ev.target.value) },
-    THEMES.map(([v, label]) => el("option", { value: v, text: label, selected: currentTheme() === v ? "" : null })));
+    THEME_GROUPS.map(([group, label]) => el("optgroup", { label }, THEMES.filter((t) => t.group === group)
+      .map((t) => el("option", { value: t.id, text: t.name, selected: currentTheme() === t.id ? "" : null })))));
   const bar = $("#tz-select");
   const tz = el("select", {
     "aria-label": "Saat dilimi",
@@ -2281,7 +2287,7 @@ function viewRows() {
 function candleColorRows() {
   const swatch = (key, label) => {
     const input = el("input", {
-      type: "color", value: hexColour(key === "candleUp" ? seriesColors().candleUp : seriesColors().candleDown),
+      type: "color", value: hexColour(key === "candleUp" ? seriesColors().rise : seriesColors().fall),
       "aria-label": `${label} mum rengi`,
       oninput: (ev) => setCandleColor(key, ev.target.value),
     });
@@ -2294,8 +2300,8 @@ function candleColorRows() {
       setCandleColor("candleUp", null);
       setCandleColor("candleDown", null);
       const c = seriesColors();
-      up.input.value = hexColour(c.candleUp);
-      down.input.value = hexColour(c.candleDown);
+      up.input.value = hexColour(c.rise);
+      down.input.value = hexColour(c.fall);
     },
   });
   return el("div", { class: "cs-list cs-candles" }, [el("div", { class: "cs-sub", text: "Mum renkleri" }), up.row, down.row, reset]);
@@ -2883,6 +2889,7 @@ function bindKeys() {
 export function refreshChartTheme() {
   if (!state.chart) return;
   state.chart.applyOptions(chartOptions());
+  state.volMA?.forEach((m, i) => m.series.applyOptions({ color: css(VOL_MA[i]) }));
   buildMainSeries();
   applySeriesData();
   state.ind?.remount();

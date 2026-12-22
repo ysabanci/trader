@@ -6,7 +6,7 @@
 // on the browsers it was turned on in (sw.js). What happens here is the part
 // that needs a screen.
 
-import { $, el, svg, api, post, put, patch, del, toast, guard, onLive, placeMenu, price, ticker, undoable, claimTouch, FINGER, quotes } from "./core.js";
+import { $, el, svg, api, post, put, patch, del, toast, guard, onLive, css, placeMenu, price, ticker, undoable, claimTouch, FINGER, quotes } from "./core.js";
 import { menuOpen } from "./popmenu.js";
 import { TOOLS } from "./tools.js";
 import { onPane, setPane, togglePane, sidePane, setRailCount, sheetFull } from "./sidebar.js";
@@ -21,7 +21,6 @@ export function canAlert(tool) {
 }
 
 const BELL = "M6 10a6 6 0 0112 0c0 5 2 6 2 6H4s2-1 2-6M10 20a2 2 0 004 0";
-const AMBER = "#e0a93b";
 
 const state = {
   all: [],          // every alert of this account, newest first
@@ -1084,8 +1083,6 @@ function telegramRoutes() {
 // has the label alone: the drawing is its line, and moves it.
 
 const NEAR = 4;            // px either side of a line that grabs it
-const INK = "#131722";     // text on amber
-const GREY = "#787b86";
 
 // editable: the alerts with a level of their own, which the dialog edits.
 const editable = (a) => a.kind === "price" || a.kind === "line" || a.kind === "zone";
@@ -1128,6 +1125,7 @@ export function paintAlerts(ctx, env) {
   const axis = c.axisWidth?.() || 0;
   const right = env.w - axis;
   const fmt = c.price || price;
+  const amber = css("--alert"), quiet = css("--text-muted");
   ctx.save();
   ctx.font = `11px ${c.font || "sans-serif"}`;
   ctx.textBaseline = "middle";
@@ -1140,7 +1138,7 @@ export function paintAlerts(ctx, env) {
     const hot = !!drag || state.hover === a.id;
     if (!a.drawingId) {
       const yr = Math.round(y) + 0.5;
-      ctx.strokeStyle = AMBER;
+      ctx.strokeStyle = amber;
       ctx.globalAlpha = hot ? 1 : 0.9;
       ctx.lineWidth = 1;
       ctx.setLineDash(hot ? [] : [4, 4]);
@@ -1153,8 +1151,8 @@ export function paintAlerts(ctx, env) {
       state.lines.push({ y, id: a.id });
     }
     label(ctx, right - 8, y, [
-      { icon: true, text: labelText(a, level, fmt), fill: AMBER, color: INK, act: "edit", id: a.id },
-      { text: "✕", fill: "#fff", color: GREY, border: hot ? AMBER : GREY, act: "remove", id: a.id },
+      { icon: true, text: labelText(a, level, fmt), fill: amber, color: css("--on-alert"), act: "edit", id: a.id },
+      { text: "✕", fill: css("--chart-bg"), color: quiet, border: hot ? amber : quiet, act: "remove", id: a.id },
     ]);
   }
   ctx.restore();

@@ -7,7 +7,7 @@
 import { open, tally, sleep } from "./lib.mjs";
 
 const { check, print } = tally();
-const b = await open({ port: 19362, width: 390, height: 844, scale: 2, theme: "dark" });
+const b = await open({ port: 19362, width: 390, height: 844, scale: 2, theme: "grafit" });
 const { js, shot, issues, send } = b;
 const touch = (type, points) => send("Input.dispatchTouchEvent", { type, touchPoints: points.map(([x, y], i) => ({ x, y, id: i })) });
 // drag moves one finger or two from where they land to where they lift, in

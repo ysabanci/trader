@@ -61,7 +61,7 @@ export const SECTIONS = [
           { ui: "● USD CPI 2sa 14dk", t: "Haber geri sayımı", d: "Seçtiğin para birimlerinin bir sonraki önemli haberine kalan süre. Uyarı süresine girince sarıya, haberin öncesi ve sonrasındaki **yasak penceresinde** kırmızıya döner ve işlem açabileceğin ana kadar geri sayar. Tıklayınca haftanın takvimi açılır: grafik ekranında yan panelin Takvim bölmesinde, diğer sayfalarda açılır pencerede; ayrıntılar **Ekonomik takvim** bölümünde." },
           { ui: "● canlı", t: "Bağlantı durumu", d: "**canlı** yazıyorsa fiyatlar akıyor demektir. **bağlanıyor…** ya da **yeniden bağlanıyor…** yazıyorsa bağlantı kuruluyordur; site kendiliğinden yeniden dener, sayfayı yenilemen gerekmez." },
           { ui: "12:00:00 UTC", t: "Saat", d: "Şu anki UTC saati. Grafikteki saatler araç çubuğundaki saat dilimine göre yazılır; bu saat ise hep UTC'dir." },
-          { ui: "svg:user → Tema değiştir", t: "Tema", d: "Hesap menüsünde. Sırayla **koyu**, **açık** ve **siyah çerçeve + beyaz grafik**. İlk açılışta koyu tema açıktır. Üçüncüsü TradingView renkleridir: siyah çerçeve, beyaz grafik, yumuşak yeşil (#55A183) ve kırmızı (#FB5459) gövdeli mumlar, siyah kenar ve fitil, siyah noktalı son fiyat çizgisi ve etiketi. Koyu temada mumlar tek renk, son fiyat barın renginde kalır. Seçimin bu tarayıcıda hatırlanır." },
+          { ui: "svg:user → Tema değiştir", t: "Tema", d: "16 tema var; hepsi **Grafik ayarları → Tema** listesinde: açık (Kâğıt, Krem, Taş, Adaçayı, Pudra, TradingView), göz rahatlığı (Sepya, Loş, Kehribar, Yüksek kontrast) ve koyu (Grafit, Gece, Lacivert, Orman, Mürdüm, OLED). İlk açılışta **Grafit** gelir. Hesap menüsündeki **Tema değiştir** en son kullandığın koyu ve açık tema arasında geçer. Yükselen mumun içi boş, düşenin doludur: yön yalnız renge kalmaz. **TradingView** teması platformun kendi görünüşüdür: siyah çerçeve, beyaz grafik, dolu mumlar, siyah kenar ve fitil. Seçimin bu tarayıcıda hatırlanır." },
           { ui: "svg:user → Tutarları gizle", t: "Gizlilik modu", d: "Ekran paylaşırken ya da yanında biri varken: bakiye, dolar olarak K/Z, risk ($), prop hesabının tutarları ve bakiye grafiğinin dolar ekseni bulanıklaşır; yüzde, R ve fiyatlar görünür kalır. **⌥P** ya da ⌘K ile de açılır; açıkken üst çubukta bir göz durur, tıklayınca tutarlar geri gelir. Tercih hatırlanır." },
           { ui: "?", t: "Kılavuz", d: "Hesap menüsünden ya da her yerden **?** tuşuyla açılır." },
           { ui: "svg:user", t: "Hesap menüsü", d: "E-posta adresin, **Profil** (hesap bilgilerin, şifren, açık oturumların), **Kılavuz**, **Tema değiştir**, **Tutarları gizle**, **Çıkış yap** (yalnız bu cihazdan) ve **Tüm cihazlardan çık**. Yöneticiysen **Kayıt istekleri** ve **Sistem** de buradadır; bekleyen başvuru sayısı yanında yazar." },
@@ -263,7 +263,7 @@ export const SECTIONS = [
           { ui: "Quarterly Open", t: "Çeyrek ve yıl açılışı", d: "Çeyrek açılışı başlangıçta açık, yıl açılışı kapalıdır." },
         ],
       },
-      { p: "Renk döneme göredir: **gün** açık mavi, **hafta** sarı (beyaz grafikte okunabilsin diye biraz koyu), **ay** yeşil, **çeyrek** kırmızı, **yıl** gri. Aynı fiyata düşen seviyeler tek çizgi ve “Monthly Open / Quarterly Open” gibi tek etiketle yazılır. Birbirine çok yakın etiketler üst üste binmesin diye aralanır; tablonun arkasında kalacak bir etiket tablonun soluna geçer. Haftalık grafikte günlük çizgiler çizilmez." },
+      { p: "Renk döneme göredir: **gün** açık mavi, **hafta** sarı (açık temada okunabilsin diye biraz koyu), **ay** yeşil, **çeyrek** kırmızı, **yıl** gri. Aynı fiyata düşen seviyeler tek çizgi ve “Monthly Open / Quarterly Open” gibi tek etiketle yazılır. Birbirine çok yakın etiketler üst üste binmesin diye aralanır; tablonun arkasında kalacak bir etiket tablonun soluna geçer. Haftalık grafikte günlük çizgiler çizilmez." },
       { h: "Gün ne zaman başlar?" },
       { p: "Kriptoda gün **00:00 UTC**'de başlar; bu Binance'in günlük mumudur. Forex, altın (XAUUSD dahil), vadeli ve endekslerde gün **New York 17:00**'de başlar; bu da aracı kurumların ve TradingView'deki OANDA grafiğinin günlük mumudur. Cuma 17:00 ile Pazar 17:00 arası hiçbir güne sayılmaz: Pazartesinin açılışı Pazar akşamının ilk fiyatıdır. Piyasa kapalıyken, tıpkı TradingView'deki gibi Cuma hâlâ “bugün”dür. Forex, metal ve enerjide grafiğin günlük ve haftalık mumları da bu güne göre kurulur: PDH/PDL önceki günlük mumun tepesine ve dibine tam oturur." },
       { h: "Seans tablosu" },
@@ -462,7 +462,7 @@ export const SECTIONS = [
       { h: "Grafikte" },
       {
         items: [
-          { ui: "Long 0.1 · −0.30 $ · ½ · ✕", t: "Pozisyon çizgisi", d: "Mavi çizgi giriş fiyatıdır; etiket yönü, lotu ve canlı kâr/zararı gösterir. **½** yarısını, ✕ tamamını piyasa fiyatından kapatır. Fiyat girişin lehine geçince **BE** çıkar: stop'u girişe çeker. SL ya da TP yoksa etikette **SL** / **TP** kutuları çıkar: sürükleyip bırakınca o fiyata konur." },
+          { ui: "Long 0.1 · −0.30 $ · ½ · ✕", t: "Pozisyon çizgisi", d: "Düz çizgi giriş fiyatıdır; etiket yönü, lotu ve canlı kâr/zararı gösterir. **½** yarısını, ✕ tamamını piyasa fiyatından kapatır. Fiyat girişin lehine geçince **BE** çıkar: stop'u girişe çeker. SL ya da TP yoksa etikette **SL** / **TP** kutuları çıkar: sürükleyip bırakınca o fiyata konur." },
           { ui: "SL · TP", t: "Stop ve hedef", d: "Kırmızı kesik çizgi SL, yeşil kesik çizgi TP; etiket o fiyatta kapanırsa kaç dolar edeceğini yazar. Çizgiyi sürükleyip bırakmak taşır, ✕ kaldırır. Fiyatın öbür yanına taşınamaz." },
           { ui: "Sell limit 0.1 · ✕", t: "Bekleyen emir", d: "Noktalı çizgi; sürükleyip bırakmak emri yeni fiyata taşır, ✕ iptal eder." },
           { ui: "Sağ tık", t: "Fiyata emir", d: "Grafikte boş bir yere sağ tıklayınca (telefonda basılı tutup oynatmadan kaldırınca) alarmın altında o fiyata **Buy limit / Sell stop** (fiyatın altında) ya da **Buy stop / Sell limit** (üstünde) çıkar; bilet o fiyatla açılır." },
@@ -506,7 +506,7 @@ export const SECTIONS = [
   {
     id: "journal",
     title: "Journal",
-    lead: "Trade journal Excel'inin sayfa hâli: işlemler tablo olarak, mavi başlıklı sütunları sen doldurursun, gri başlıklılar kendiliğinden hesaplanır. Demo hesapta açtığın işlemler fiyatları ve K/Z'siyle kendiliğinden düşer.",
+    lead: "Trade journal Excel'inin sayfa hâli: işlemler tablo olarak, koyu başlıklı sütunları sen doldurursun, soluk başlıklılar kendiliğinden hesaplanır. Demo hesapta açtığın işlemler fiyatları ve K/Z'siyle kendiliğinden düşer.",
     blocks: [
       { h: "Takvim" },
       {
@@ -525,7 +525,7 @@ export const SECTIONS = [
           { ui: "+ İşlem", t: "Yeni işlem", d: "Bugünün tarihi ve saatiyle (Türkiye saati) boş bir kart açar. Parite, yön ve giriş fiyatı girilince kaydedilir." },
           { ui: "Tüm hesaplar ▾", t: "Hesap süzgeci", d: "Journal, son işlem yaptığın hesapla açılır; bakiye, drawdown ve istatistikler o hesap için hesaplanır. **Tüm hesaplar** listede hepsini gösterir ama bakiye grafiği bir hesap seçmeni ister: farklı hesapların bakiyeleri toplanamaz. Birden çok hesap birlikte gösterilirken getiri, drawdown ve limitler de **hesap seç** der. Gösterilen işlemlerin hepsi Demo'nunsa (seçili olsun olmasın) başlangıç bakiyesi demo hesabınınkidir." },
           { t: "Kart", d: "İşlemin bütün alanları: tarih, saat, hesap, parite, seans/KZ, yön, setup, HTF bias, lot, risk ($), giriş, stop, TP, çıkış, gece taşındı, K/Z ($, komisyon dahil), kurallara uydum, duygu, hata/ders, not, ekran görüntüsü. Başlığında sonuç (Win/Loss/BE), R, plan R:R ve risk % kendiliğinden hesaplanır. **✎** elle girdiğin işlemi grafikteki işlem penceresinde açar (sonucu mumlardan bulmak için), **✕** siler; birkaç saniye boyunca bildirimdeki **Geri al** silmeyi geri alır." },
-          { t: "Demo işlemleri", d: "Solda mavi çizgiyle görünür. Fiyat, lot, K/Z ve tarih demo hesaptan gelir ve kilitlidir; seans, setup, bias, duygu, ders ve not senin." },
+          { t: "Demo işlemleri", d: "Solunda bir çizgiyle görünür. Fiyat, lot, K/Z ve tarih demo hesaptan gelir ve kilitlidir; seans, setup, bias, duygu, ders ve not senin." },
           { t: "Excel", d: "Excel'in Journal sayfasındaki bütün sütunlar (MAE/MFE, bakiye, seriler…) dışa ve içe aktarmada aynen durur; ekranda tablo yalnız işlemleri ayırt eden sütunları gösterir." },
         ],
       },
@@ -685,7 +685,7 @@ export const SECTIONS = [
       { h: "Takvim penceresi" },
       {
         items: [
-          { t: "Günler", d: "Haftanın olayları gün gün, grafiğin saat dilimine göre. Bugün mavi yazılır, geçmiş olaylar soluk durur, sıradaki haber vurgulanır ve yanında geri sayım vardır." },
+          { t: "Günler", d: "Haftanın olayları gün gün, grafiğin saat dilimine göre. Bugün vurgulanır, geçmiş olaylar soluk durur, sıradaki haber vurgulanır ve yanında geri sayım vardır." },
           { t: "Satır", d: "Saat, etki rengi (kırmızı = yüksek, turuncu = orta, sarı = düşük, gri = tatil), para birimi, olayın adı (tıklayınca ForexFactory'de açılır) ve **T** tahmin, **Ö** önceki değer. Saati belli olmayan olaylar **gün boyu** ya da **belirsiz** yazar ve geri sayılmaz." },
           { ui: "Kırmızı · +Turuncu · Hepsi", t: "Etki süzgeci", d: "Listede hangi etki düzeyinin görüneceği. Yalnız listeyi değiştirir; geri sayımı ve uyarıları ⚙ ayarları belirler." },
           { ui: "Hepsi · USD · EUR…", t: "Para birimleri", d: "Hangi ülkelerin haberleri senin için önemli. Seçimin listeyi, geri sayımı, uyarıları ve grafikteki çizgileri birlikte belirler. **Hepsi** her para birimini sayar; IMF, G20 gibi tüm piyasaları ilgilendiren olaylar her seçimde görünür. Başlangıçta USD, EUR ve GBP seçilidir." },

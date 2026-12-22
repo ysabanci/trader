@@ -6,7 +6,7 @@
 // pill in the top bar counts down, turns amber inside the warning time and red
 // inside the stand-aside window prop firms put around red-folder news.
 
-import { $, el, api, post, toast, guard, onLive, extLink } from "./core.js";
+import { $, el, api, post, toast, guard, onLive, css, extLink } from "./core.js";
 import { logicalToX } from "./coords.js";
 import { chime, pushOnHere } from "./alerts.js";
 import { onPane, togglePane, sidePane } from "./sidebar.js";
@@ -503,7 +503,7 @@ export function paintCalendar(ctx, env, view) {
   const bottom = env.h - (ts.height ? ts.height() : 26);
   const w = windowMs() / 1000;
   const x = (sec) => logicalToX(ts, view.logicalFromTime(sec) - 0.5);
-  const red = env.down || "#f23645";
+  const red = css("--down"), amber = css("--alert");
   const flags = flagsDrawn(ctx);
 
   let end = -Infinity;
@@ -512,7 +512,7 @@ export function paintCalendar(ctx, env, view) {
     const lx = x(sec);
     if (lx === null || lx < -40 || lx > paneW + 40) continue;
     const high = g.events.some((e) => e.impact === "high");
-    const color = high ? red : "#e0a93b";
+    const color = high ? red : amber;
     if (w) {
       const a = x(sec - w), b = x(sec + w);
       if (a !== null && b !== null && b - a >= 2) {
@@ -523,7 +523,7 @@ export function paintCalendar(ctx, env, view) {
     if (lx < 0 || lx > paneW) continue;
     // Marks that would run into the previous ones are left out; the strip
     // and the list still carry the release.
-    const box = flags ? flagMarks(ctx, g, lx, bottom, paneW, color, end) : badge(ctx, g, lx, bottom, paneW, color, end);
+    const box = flags ? flagMarks(ctx, g, lx, bottom, paneW, color, end) : badge(ctx, g, lx, bottom, paneW, color, css(high ? "--on-down" : "--on-alert"), end);
     if (!box) continue;
     state.badges.push({ ...box, g });
     end = box.x1 + 3;
@@ -592,7 +592,7 @@ function flagMarks(ctx, g, lx, bottom, paneW, color, end) {
 
 // badge is the mark where flags are not drawn: the currencies' codes on the
 // release's colour.
-function badge(ctx, g, lx, bottom, paneW, color, end) {
+function badge(ctx, g, lx, bottom, paneW, color, ink, end) {
   ctx.font = '600 9px -apple-system, BlinkMacSystemFont, "Trebuchet MS", Roboto, sans-serif';
   ctx.textBaseline = "middle";
   ctx.textAlign = "center";
@@ -605,7 +605,7 @@ function badge(ctx, g, lx, bottom, paneW, color, end) {
   ctx.beginPath();
   if (ctx.roundRect) ctx.roundRect(bx, by, bw, bh, 7); else ctx.rect(bx, by, bw, bh);
   ctx.fill();
-  ctx.fillStyle = "#ffffff";
+  ctx.fillStyle = ink;
   ctx.fillText(text, bx + bw / 2, by + bh / 2 + 0.5);
   return { x0: bx, x1: bx + bw, y0: by, y1: by + bh };
 }

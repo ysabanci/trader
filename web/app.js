@@ -1073,7 +1073,7 @@ registerCommands([
   { label: "Odak modu", hint: "Grafik", keys: "⇧F", words: "tam ekran focus", run: onChart(() => setFocus(!chartFocused())) },
   { label: "Grafiği kaydet", hint: "Grafik", words: "ekran görüntüsü screenshot", run: onChart(click("#btn-screenshot")) },
   { label: "Geri oynatma", hint: "Grafik", words: "replay", run: onChart(click("#btn-replay")) },
-  { label: "Tema değiştir", hint: "Görünüm", words: "koyu açık dark light", run: click("#theme-toggle") },
+  { label: "Tema değiştir", hint: "Görünüm", words: "koyu açık dark light grafit kağıt", run: click("#theme-toggle") },
   { label: "Tutarları gizle / göster", hint: "⌥P", words: "gizlilik privacy bakiye para ekran paylaş", run: () => togglePrivacy() },
 ]);
 

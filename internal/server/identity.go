@@ -50,6 +50,8 @@ var publicPaths = map[string]bool{
 	"/activate":     true,
 	"/authpages.js": true,
 	"/style.css":    true,
+	"/themes.css":   true,
+	"/themeboot.js": true,
 	// The typeface style.css asks for, on the sign-in pages too. Open
 	// licence (SIL OFL), nothing of the account's.
 	"/lib/fonts/inter-latin-wght-normal.woff2": true,

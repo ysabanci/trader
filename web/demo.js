@@ -6,7 +6,7 @@
 // the chart — entry, stop and target as lines, the stop and target dragged to
 // move them, a pending order dragged to its new price.
 
-import { $, $$, el, api, post, del, toast, guard, onLive, quotes, placeMenu, money, compact, stamp, ask, markChange, claimTouch, FINGER } from "./core.js";
+import { $, $$, el, api, post, del, toast, guard, onLive, css, quotes, placeMenu, money, compact, stamp, ask, markChange, claimTouch, FINGER } from "./core.js";
 import { chime } from "./alerts.js";
 import { onPane, setPane, sidePane, setRailCount } from "./sidebar.js";
 
@@ -589,8 +589,6 @@ async function reset() {
 
 /* ── on the chart ───────────────────────────────────────────────────── */
 
-const BLUE = "#2962ff", RED = "#f23645", GREEN = "#089981", GREY = "#787b86";
-
 // paintDemo draws this symbol's positions and pending orders: the entry, the
 // stop and the target as lines with TradingView's labels, and what each is
 // worth. It records where the labels and lines are for the pointer.
@@ -608,6 +606,11 @@ export function paintDemo(ctx, env) {
   ctx.font = `11px ${c.font || "sans-serif"}`;
   ctx.textBaseline = "middle";
   const drag = state.drag;
+  // Each colour with the ink that reads on it; a part drawn as an outline
+  // sits on the chart's own ground.
+  const ground = css("--chart-bg"), quiet = css("--text-muted");
+  const tone = (name) => ({ line: css(`--${name}`), ink: css(`--on-${name}`) });
+  const entry = tone("accent"), loss = tone("down"), gain = tone("up");
 
   for (const p of v.positions) {
     if (p.symbol !== sym) continue;
@@ -620,32 +623,32 @@ export function paintDemo(ctx, env) {
     }
     const ye = y(p.entry);
     if (ye !== null) {
-      line(ctx, ye, right, BLUE, []);
+      line(ctx, ye, right, entry.line, []);
       const x0 = 70;
       const parts = [
-        { text: `${sideName(p.side)} ${lotsText(p.lots)}`, fill: BLUE, color: "#fff", tip: "Demo pozisyon: yön ve lot. Mavi çizgi giriş fiyatı." },
-        { text: usd(live), fill: live >= 0 ? GREEN : RED, color: "#fff", tip: "Şu an kapatılsa kâr/zarar" },
+        { text: `${sideName(p.side)} ${lotsText(p.lots)}`, fill: entry.line, color: entry.ink, tip: "Demo pozisyon: yön ve lot. Düz çizgi giriş fiyatı." },
+        { text: usd(live), fill: (live >= 0 ? gain : loss).line, color: (live >= 0 ? gain : loss).ink, tip: "Şu an kapatılsa kâr/zarar" },
       ];
-      if (!(stop > 0)) parts.push({ text: "SL", fill: "#fff", color: RED, border: RED, act: "drag", kind: "stop", id: p.id, tip: "Stop loss koymak için aşağı ya da yukarı sürükle" });
-      if (!(target > 0)) parts.push({ text: "TP", fill: "#fff", color: GREEN, border: GREEN, act: "drag", kind: "target", id: p.id, tip: "Take profit koymak için sürükle" });
-      if (stop !== p.entry && inProfit(p)) parts.push({ text: "BE", fill: "#fff", color: BLUE, border: BLUE, act: "be", id: p.id, tip: "Stop'u girişe çek (başabaş)" });
-      parts.push({ text: "½", fill: "#fff", color: GREY, border: GREY, act: "half", id: p.id, tip: "Yarısını piyasa fiyatından kapat" });
-      parts.push({ text: "✕", fill: "#fff", color: GREY, border: GREY, act: "close", id: p.id, tip: "Pozisyonu piyasa fiyatından kapat" });
+      if (!(stop > 0)) parts.push({ text: "SL", fill: ground, color: loss.line, border: loss.line, act: "drag", kind: "stop", id: p.id, tip: "Stop loss koymak için aşağı ya da yukarı sürükle" });
+      if (!(target > 0)) parts.push({ text: "TP", fill: ground, color: gain.line, border: gain.line, act: "drag", kind: "target", id: p.id, tip: "Take profit koymak için sürükle" });
+      if (stop !== p.entry && inProfit(p)) parts.push({ text: "BE", fill: ground, color: entry.line, border: entry.line, act: "be", id: p.id, tip: "Stop'u girişe çek (başabaş)" });
+      parts.push({ text: "½", fill: ground, color: quiet, border: quiet, act: "half", id: p.id, tip: "Yarısını piyasa fiyatından kapat" });
+      parts.push({ text: "✕", fill: ground, color: quiet, border: quiet, act: "close", id: p.id, tip: "Pozisyonu piyasa fiyatından kapat" });
       label(ctx, x0, ye, parts);
-      tag(ctx, right, env.w, ye, p.entry, BLUE);
+      tag(ctx, right, env.w, ye, p.entry, entry);
     }
-    for (const [kind, lv, color] of [["stop", stop, RED], ["target", target, GREEN]]) {
+    for (const [kind, lv, hue] of [["stop", stop, loss], ["target", target, gain]]) {
       if (!(lv > 0)) continue;
       const yl = y(lv);
       if (yl === null) continue;
-      line(ctx, yl, right, color, [4, 3]);
+      line(ctx, yl, right, hue.line, [4, 3]);
       const at = pnl(p, lv);
       label(ctx, 70, yl, [
-        { text: kind === "stop" ? "SL" : "TP", fill: color, color: "#fff", act: "drag", kind, id: p.id, tip: `${kind === "stop" ? "Stop loss" : "Take profit"}: taşımak için sürükle` },
-        { text: usd(at), fill: "#fff", color, border: color, act: "drag", kind, id: p.id, tip: "Bu seviyede kapanırsa kâr/zarar" },
-        { text: "✕", fill: "#fff", color: GREY, border: GREY, act: "clear", kind, id: p.id, tip: `${kind === "stop" ? "Stop loss" : "Take profit"}'u kaldır` },
+        { text: kind === "stop" ? "SL" : "TP", fill: hue.line, color: hue.ink, act: "drag", kind, id: p.id, tip: `${kind === "stop" ? "Stop loss" : "Take profit"}: taşımak için sürükle` },
+        { text: usd(at), fill: ground, color: hue.line, border: hue.line, act: "drag", kind, id: p.id, tip: "Bu seviyede kapanırsa kâr/zarar" },
+        { text: "✕", fill: ground, color: quiet, border: quiet, act: "clear", kind, id: p.id, tip: `${kind === "stop" ? "Stop loss" : "Take profit"}'u kaldır` },
       ]);
-      tag(ctx, right, env.w, yl, lv, color);
+      tag(ctx, right, env.w, yl, lv, hue);
       state.lines.push({ y: yl, what: "position", kind, id: p.id, base: lv });
     }
   }
@@ -655,13 +658,13 @@ export function paintDemo(ctx, env) {
     const price = drag?.what === "order" && drag.id === o.id ? drag.price : o.price;
     const yo = y(price);
     if (yo === null) continue;
-    const color = o.side === "short" ? RED : BLUE;
-    line(ctx, yo, right, color, [2, 3]);
+    const hue = tone(o.side === "short" ? "sell" : "buy");
+    line(ctx, yo, right, hue.line, [2, 3]);
     label(ctx, 70, yo, [
-      { text: `${orderName(o)} ${lotsText(o.lots)}`, fill: color, color: "#fff", act: "drag", kind: "price", id: o.id, what: "order", tip: "Bekleyen demo emir: fiyatını değiştirmek için sürükle" },
-      { text: "✕", fill: "#fff", color: GREY, border: GREY, act: "cancel", id: o.id, tip: "Emri iptal et" },
+      { text: `${orderName(o)} ${lotsText(o.lots)}`, fill: hue.line, color: hue.ink, act: "drag", kind: "price", id: o.id, what: "order", tip: "Bekleyen demo emir: fiyatını değiştirmek için sürükle" },
+      { text: "✕", fill: ground, color: quiet, border: quiet, act: "cancel", id: o.id, tip: "Emri iptal et" },
     ]);
-    tag(ctx, right, env.w, yo, price, color);
+    tag(ctx, right, env.w, yo, price, hue);
     state.lines.push({ y: yo, what: "order", kind: "price", id: o.id, base: o.price });
   }
 
@@ -669,9 +672,9 @@ export function paintDemo(ctx, env) {
   if (drag?.fresh) {
     const yd = y(drag.price);
     if (yd !== null) {
-      const color = drag.kind === "stop" ? RED : GREEN;
-      line(ctx, yd, right, color, [4, 3]);
-      tag(ctx, right, env.w, yd, drag.price, color);
+      const hue = drag.kind === "stop" ? loss : gain;
+      line(ctx, yd, right, hue.line, [4, 3]);
+      tag(ctx, right, env.w, yd, drag.price, hue);
     }
   }
   ctx.restore();
@@ -712,11 +715,11 @@ function label(ctx, x, yy, parts) {
 }
 
 // tag puts the line's price on the price axis, in its colour.
-function tag(ctx, right, w, yy, price, color) {
+function tag(ctx, right, w, yy, price, tone) {
   const h = 18, top = Math.round(yy - h / 2);
-  ctx.fillStyle = color;
+  ctx.fillStyle = tone.line;
   ctx.fillRect(right, top, w - right, h);
-  ctx.fillStyle = "#fff";
+  ctx.fillStyle = tone.ink;
   ctx.fillText(fmt(price), right + 5, top + h / 2 + 0.5);
 }
 
