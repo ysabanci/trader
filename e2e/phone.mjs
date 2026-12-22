@@ -106,7 +106,7 @@ try {
   check("P9 başka sayfadan Pozisyon → grafik, demo sayfası açık", back.view === "view-chart" && back.demo && back.on === "Pozisyon", JSON.stringify(back));
   // Pano returns to the page last used in it (Haberler); from its list, Pano.
   await nav('[data-group="home"]'); await sleep(1200);
-  const again = { view: await view(), sheet: !(await box("#side-panel")), feed: await box("#view-news .news-layout > :last-child") };
+  const again = { view: await view(), sheet: !(await box("#side-panel")), feed: await box("#view-news .news-main") };
   await nav('[data-group="home"]'); await sleep(300);
   await js(`[...document.querySelectorAll('.group-menu button')].find((b) => b.textContent === 'Pano').click()`); await sleep(1500);
   const pano = { view: await view(), side: await sideways(), scroll: await js(`(() => { const v = document.getElementById('view-home'); return v.scrollHeight > v.clientHeight; })()`) };

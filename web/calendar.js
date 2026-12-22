@@ -292,12 +292,10 @@ function shownInList(e) {
   return true;
 }
 
-function render() {
-  const pop = target();
-  if (!pop) return;
-  const now = Date.now();
-  const st = calendarStatus(now);
-  const list = state.events.filter(shownInList);
+// weekRows is the week as the list shows it: a heading a day, its events
+// under it, and a line that says why when there are none.
+function weekRows(now, st, shown) {
+  const list = state.events.filter(shown);
 
   const days = new Map();
   for (const e of list) {
@@ -317,6 +315,25 @@ function render() {
       ? "Bu süzgeçle gösterilecek olay yok."
       : state.error ? `Takvim indirilemedi: ${state.error}` : "Takvim henüz indirilmedi; birkaç dakika içinde gelir." }));
   }
+  return body;
+}
+
+// calendarWeek is the Haberler page's column: from today on, the releases of
+// medium and high impact in the currencies followed. It is read once a
+// minute; the countdown to the second is the top bar's.
+export function calendarWeek() {
+  const now = Date.now(), today = dayKey(now);
+  const mine = state.prefs?.currencies;
+  return weekRows(now, calendarStatus(now), (e) => dayKey(e.ms) >= today && (e.impact === "high" || e.impact === "medium")
+    && (!mine?.length || e.currency === "ALL" || mine.includes(e.currency)));
+}
+
+function render() {
+  const pop = target();
+  if (!pop) return;
+  const now = Date.now();
+  const st = calendarStatus(now);
+  const body = weekRows(now, st, shownInList);
 
   // A re-render while open (a refresh, a filter) keeps the reader's place; the
   // first one after opening goes to what is coming up next.

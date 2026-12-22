@@ -19,7 +19,7 @@ import { initHome, loadHome } from "./home.js";
 import { initAccount } from "./account.js";
 import { loadProfile } from "./profile.js";
 import { showLook } from "./look.js";
-import { initCalendar } from "./calendar.js";
+import { initCalendar, calendarWeek } from "./calendar.js";
 import { initPropGuard, useProfiles } from "./propguard.js";
 import { initSidebar, togglePane, setPane, sidePane, onPaneChange, isPhone } from "./sidebar.js";
 import { initTicker, toggleTicker } from "./ticker.js";
@@ -458,7 +458,16 @@ function ensureSources() {
   return sourcesReady;
 }
 
+// The week's releases beside the headlines, where the screen has room.
+let weekTimer = 0;
+function paintWeek() {
+  $("#news-week-list").replaceChildren(...calendarWeek());
+  clearTimeout(weekTimer);
+  weekTimer = setTimeout(() => { if (!$("#view-news").hidden) paintWeek(); }, 60_000);
+}
+
 const loadNews = guard(async () => {
+  paintWeek();
   await ensureSources();
   const sel = picked();
   await Promise.all([
@@ -1025,7 +1034,7 @@ try {
 // After the chart: the calendar reads its clock and repaints its lines on it.
 initCalendar({
   tz: () => chartState()?.tz ?? -new Date().getTimezoneOffset(),
-  onChange: () => chartState()?.layer?.redraw(),
+  onChange: () => { chartState()?.layer?.redraw(); if (!$("#view-news").hidden) paintWeek(); },
 });
 // Last of the chart's parts: the panes it opens have their modules wired.
 initSidebar();
