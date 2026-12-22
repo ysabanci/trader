@@ -57,7 +57,11 @@ for (const [name, reach] of PLACES) {
   const found = {};
   for (const id of themes) {
     await js(`${b.MOD("core.js")}.then((m) => m.setTheme('${id}'))`); await sleep(60);
-    for (const [what, how] of Object.entries(await faint())) (found[what] ||= []).push(`${id} ${how}`);
+    let seen = await faint();
+    // Read again a moment later when something is faint: a colour still on
+    // its way from the last theme is not one the page keeps.
+    if (Object.keys(seen).length) { await sleep(400); const still = await faint(); seen = Object.fromEntries(Object.entries(still).filter(([k]) => k in seen)); }
+    for (const [what, how] of Object.entries(seen)) (found[what] ||= []).push(`${id} ${how}`);
     read++;
   }
   check(`OK ${name}: her temada yazı okunuyor`, !Object.keys(found).length, JSON.stringify(found).slice(0, 700));
