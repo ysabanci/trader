@@ -131,14 +131,18 @@ const BLUE_ORANGE = {
 // TINT is how strong a gain's or a loss's own colour is laid behind it
 // (style.css .bk-win); the text on it has to read all the same.
 export const TINT = 0.12;
+// CHOSEN is how strong the ink is laid behind what is picked (--accent-dim).
+export const CHOSEN = 0.08;
 
 function tokensOf(p) {
   const { dark, bg } = p;
   const s2 = p.s2 || lift(bg, dark ? 0.032 : -0.024), s3 = p.s3 || lift(bg, dark ? 0.068 : -0.05);
   const read = (c, grounds, target = 4.5) => legible(c, grounds, target, dark);
-  // A gain and a loss are read on the page, on a raised row and on their own
-  // tint.
-  const signal = (c) => { let out = c; for (let i = 0; i < 6; i++) out = read(out, [bg, s2, over(out, bg, TINT)]); return out; };
+  // A chosen row or the next release is laid with the ink, faintly: what is
+  // written on it stays as it is anywhere else, so it has to read there too.
+  const chosen = over(p.ink, bg, CHOSEN), grounds = [bg, s2, s3, chosen];
+  // A gain and a loss are read on all of those and on their own tint.
+  const signal = (c) => { let out = c; for (let i = 0; i < 6; i++) out = read(out, [...grounds, over(out, bg, TINT)]); return out; };
   const up = signal(p.up), down = signal(p.down);
   // On a light theme an alert's label is dark enough for white: black on
   // that amber read as brown on brown.
@@ -150,14 +154,14 @@ function tokensOf(p) {
     "color-scheme": dark ? "dark" : "light",
     "--bg": bg, "--surface-1": bg, "--surface-2": s2, "--surface-3": s3,
     "--border": p.hair, "--border-2": p.dash,
-    "--text": p.ink, "--text-2": read(p.t2, [bg, s2, s3]), "--text-muted": read(p.t3, [bg, s2, s3]),
+    "--text": p.ink, "--text-2": read(p.t2, grounds), "--text-muted": read(p.t3, grounds),
     // One ink instead of a brand colour: what is chosen, focused or primary
     // is the text's own colour, and green, red and amber keep their meaning.
-    "--accent": p.ink, "--on-accent": bg, "--accent-dim": p.ink + (dark ? "1f" : "14"),
+    "--accent": p.ink, "--on-accent": bg, "--accent-dim": p.ink + Math.round(CHOSEN * 255).toString(16),
     "--link-line": "underline",
     "--up": up, "--on-up": on(up), "--down": down, "--on-down": on(down),
     "--buy": up, "--on-buy": on(up), "--sell": down, "--on-sell": on(down),
-    "--warn": read(p.live, [bg, s2]), "--alert": alert, "--on-alert": on(alert),
+    "--warn": read(p.live, grounds), "--alert": alert, "--on-alert": on(alert),
     "--grid": p.grid,
     "--shadow": dark ? "0 8px 28px #00000080" : "0 8px 28px #0000001f",
     "--bar": bg, "--tip": p.ink, "--on-tip": bg,

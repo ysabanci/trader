@@ -5,7 +5,7 @@
 //   deno run --allow-read web/tests/themes_test.js
 
 import { readFileSync } from "node:fs";
-import { BLUE, TOKENS, TINT, contrast, css, over, seen } from "../themes/build.mjs";
+import { BLUE, CHOSEN, TOKENS, TINT, contrast, css, over, seen } from "../themes/build.mjs";
 import { THEMES, THEME_GROUPS, DEFAULT_THEME } from "../themes.js";
 
 let failures = 0;
@@ -50,8 +50,9 @@ check("yazı her zeminde ≥ 4.5:1", low(Object.entries(TOKENS), (t) => [
   ...on(t, ["--chart-text"], ["--chart-bg"]),
 ], 4.5));
 check("kâr ve zarar yazısı zeminde ve kendi tonunda ≥ 4.5:1", low(measured, (t) => ["--up", "--down"].flatMap((c) => [
-  ...on(t, [c], ["--bg", "--surface-2"]), [`${c} / tonu`, t[c], over(t[c], t["--bg"], TINT)]]), 4.5));
+  ...on(t, [c], ["--bg", "--surface-2", "--surface-3"]), [`${c} / tonu`, t[c], over(t[c], t["--bg"], TINT)]]), 4.5));
 check("takvimin en koyu gününde mürekkep ≥ 4.5:1", low(Object.entries(TOKENS), (t) => ["--up", "--down"].map((c) => [`--text / ${c}`, t["--text"], over(t[c], t["--bg"], 0.28)]), 4.5));
+check("seçili satırın üstünde yazı ≥ 4.5:1", low(measured, (t) => ["--text", "--text-2", "--text-muted", "--up", "--down", "--warn"].map((c) => [`${c} / seçili`, t[c], over(t["--text"], t["--bg"], CHOSEN)]), 4.5));
 check("dolu düğme ve rozet üstünde yazı ≥ 4.5:1", low(measured, (t) =>
   ["accent", "up", "down", "buy", "sell", "alert", "tip", "head-in", "last"].map((n) => [`--on-${n}`, t[`--on-${n}`], t[n === "last" ? "--last-price" : `--${n}`]]), 4.5));
 check("grafiğin çizgileri zemininde ≥ 3:1", low(measured, (t) => on(t,
