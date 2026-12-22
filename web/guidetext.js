@@ -462,6 +462,7 @@ export const SECTIONS = [
       { h: "Grafikte" },
       {
         items: [
+          { ui: "Long 0.1 lot  −0.30 $ ›", t: "Telefonda pozisyon satırı", d: "Demo hesap açıkken grafikteki sembolde pozisyonun varsa grafiğin altında tek satırda yönü, lotu ve canlı K/Z'si durur. Dokununca demo hesabı açar; pozisyon kapanınca gider." },
           { ui: "Long 0.1 · −0.30 $ · ½ · ✕", t: "Pozisyon çizgisi", d: "Düz çizgi giriş fiyatıdır; etiket yönü, lotu ve canlı kâr/zararı gösterir. **½** yarısını, ✕ tamamını piyasa fiyatından kapatır. Fiyat girişin lehine geçince **BE** çıkar: stop'u girişe çeker. SL ya da TP yoksa etikette **SL** / **TP** kutuları çıkar: sürükleyip bırakınca o fiyata konur." },
           { ui: "SL · TP", t: "Stop ve hedef", d: "Kırmızı kesik çizgi SL, yeşil kesik çizgi TP; etiket o fiyatta kapanırsa kaç dolar edeceğini yazar. Çizgiyi sürükleyip bırakmak taşır, ✕ kaldırır. Fiyatın öbür yanına taşınamaz." },
           { ui: "Sell limit 0.1 · ✕", t: "Bekleyen emir", d: "Noktalı çizgi; sürükleyip bırakmak emri yeni fiyata taşır, ✕ iptal eder." },

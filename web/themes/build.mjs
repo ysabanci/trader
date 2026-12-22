@@ -140,6 +140,9 @@ function tokensOf(p) {
   // tint.
   const signal = (c) => { let out = c; for (let i = 0; i < 6; i++) out = read(out, [bg, s2, over(out, bg, TINT)]); return out; };
   const up = signal(p.up), down = signal(p.down);
+  // On a light theme an alert's label is dark enough for white: black on
+  // that amber read as brown on brown.
+  const alert = dark ? p.live : legible(p.live, ["#ffffff"], 4.5, false);
   const h = { blue: 255, orange: 58, violet: 312, cyan: 210, lime: 128, ...p.hues };
   const line = (deg, C = 0.14, target = dark ? 6 : 4.5) => hue(deg, C, bg, target, dark);
   const on = (fill) => inkOn(fill, [bg, p.ink, "#ffffff", "#0b0c0e"]);
@@ -154,7 +157,7 @@ function tokensOf(p) {
     "--link-line": "underline",
     "--up": up, "--on-up": on(up), "--down": down, "--on-down": on(down),
     "--buy": up, "--on-buy": on(up), "--sell": down, "--on-sell": on(down),
-    "--warn": read(p.live, [bg, s2]), "--alert": p.live, "--on-alert": on(p.live),
+    "--warn": read(p.live, [bg, s2]), "--alert": alert, "--on-alert": on(alert),
     "--grid": p.grid,
     "--shadow": dark ? "0 8px 28px #00000080" : "0 8px 28px #0000001f",
     "--bar": bg, "--tip": p.ink, "--on-tip": bg,

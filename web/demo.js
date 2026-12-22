@@ -45,6 +45,7 @@ export function attachDemo(ctx) {
   onPane("demo", (open) => { if (open && !state.on) setOn(true); else if (open) refresh(); });
   $("#dd-close")?.addEventListener("click", () => setOn(false));
   $("#dd-reset")?.addEventListener("click", guard(reset));
+  $("#pos-strip")?.addEventListener("click", () => setPane("demo"));
   for (const b of $$(".dd-tab")) b.addEventListener("click", () => { state.tab = b.dataset.tab; saveTab(); renderDock(); });
   $("#dq-sell")?.addEventListener("click", (ev) => quick("short", ev.currentTarget));
   $("#dq-buy")?.addEventListener("click", (ev) => quick("long", ev.currentTarget));
@@ -91,6 +92,7 @@ export const refresh = guard(async () => {
 // demoSymbolChanged follows the chart to another instrument.
 export function demoSymbolChanged() {
   paintQuick();
+  paintStrip();
   if (state.ticket) closeTicket();
 }
 
@@ -143,7 +145,7 @@ function onQuote(q) {
   // A tick a second per symbol is plenty for the figures; the chart redraws
   // with its own candles anyway.
   if (!state.dockTimer) {
-    state.dockTimer = setTimeout(() => { state.dockTimer = 0; renderFigures(); renderRows(); }, 250);
+    state.dockTimer = setTimeout(() => { state.dockTimer = 0; renderFigures(); renderRows(); paintStrip(); }, 250);
   }
 }
 
@@ -445,6 +447,24 @@ function renderDock() {
   for (const b of $$(".dd-tab")) b.classList.toggle("on", b.dataset.tab === state.tab);
   renderFigures();
   renderRows();
+  paintStrip();
+}
+
+// paintStrip is a phone's line under the chart: what is open on this symbol
+// and what it makes now, a tap from the account. Nothing open, no line.
+function paintStrip() {
+  const box = $("#pos-strip"), v = state.view;
+  if (!box) return;
+  const here = v && state.on ? v.positions.filter((p) => p.symbol === state.ctx?.symbol()) : [];
+  if (box.hidden !== !here.length) { box.hidden = !here.length; dispatchEvent(new Event("resize")); }
+  if (!here.length) return;
+  const made = here.reduce((sum, p) => { const px = closePrice(p); return sum + (px ? pnl(p, px) : p.float || 0); }, 0);
+  const what = here.length > 1 ? `${here.length} pozisyon` : `${sideName(here[0].side)} ${lotsText(here[0].lots)} lot`;
+  const [name, sum] = box.children;
+  if (name.textContent !== what) name.textContent = what;
+  name.className = here.length > 1 ? "" : here[0].side === "short" ? "neg" : "pos";
+  sum.textContent = usd(made);
+  sum.className = tone(made);
 }
 
 function renderRows() {
