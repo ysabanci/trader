@@ -28,6 +28,15 @@ type Digest struct {
 	Prices map[string][]float64 `json:"prices,omitempty"`
 	// Rules holds the lines that state a rule, sorted.
 	Rules []string `json:"rules,omitempty"`
+	// Lacks holds what a firm's commission page no longer says of what our
+	// costs stand on (prop.Firm.CostSays).
+	Lacks []string `json:"lacks,omitempty"`
+}
+
+// lacks is what of says a page does not say.
+func lacks(page string, says []string) []string {
+	text := spaces.ReplaceAllString(tag.ReplaceAllString(plain(page), " "), " ")
+	return slices.DeleteFunc(slices.Clone(says), func(s string) bool { return strings.Contains(text, s) })
 }
 
 func (d Digest) empty() bool { return len(d.Prices) == 0 && len(d.Rules) == 0 }
@@ -305,11 +314,13 @@ type Report struct {
 	// Unread is the fees the pages did not show even when confirmed; only an
 	// eye can check them.
 	Unread []float64 `json:"unread,omitempty"`
+	// Costs is what the firm's commission page has stopped saying.
+	Costs []string `json:"costs,omitempty"`
 }
 
 // Changed says there is something to look at.
 func (r Report) Changed() bool {
-	return len(r.Gone)+len(r.New)+len(r.Added)+len(r.Removed) > 0
+	return len(r.Gone)+len(r.New)+len(r.Added)+len(r.Removed)+len(r.Costs) > 0
 }
 
 // Compare lays the pages as they are now over the baseline.
@@ -359,6 +370,7 @@ func Compare(fees []float64, base, now Digest) Report {
 	}
 	sort.Float64s(r.New)
 	r.Added, r.Removed = lines(now.Rules, base.Rules), lines(base.Rules, now.Rules)
+	r.Costs = lines(now.Lacks, base.Lacks)
 	return r
 }
 

@@ -25,6 +25,10 @@ type site struct {
 	rule  string
 	code  int
 	asked []string
+	// commission is a figure the firms' commission pages have changed, costs
+	// what those pages answer instead of themselves.
+	commission string
+	costs      int
 }
 
 func (s *site) ServeHTTP(w http.ResponseWriter, r *http.Request) {
@@ -42,6 +46,15 @@ func (s *site) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	page := "https:/" + r.URL.RequestURI()
 	var b strings.Builder
 	for _, f := range prop.Firms() {
+		if f.CostPage == page {
+			if s.costs != 0 {
+				w.WriteHeader(s.costs)
+				return
+			}
+			for _, line := range f.CostSays {
+				fmt.Fprintf(&b, "<p>%s</p>", strings.ReplaceAll(line, s.commission, "$1"))
+			}
+		}
 		if !slices.Contains(f.Pages, page) {
 			continue
 		}
@@ -78,7 +91,7 @@ func newRig(t *testing.T) *rig {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { st.Close() })
-	r := &rig{site: &site{rule: "5%", fees: map[string]string{}}, store: st, clock: time.Date(2026, 12, 24, 6, 0, 0, 0, time.UTC)}
+	r := &rig{site: &site{rule: "5%", fees: map[string]string{}, commission: "none yet"}, store: st, clock: time.Date(2026, 12, 24, 6, 0, 0, 0, time.UTC)}
 	srv := httptest.NewServer(r.site)
 	t.Cleanup(srv.Close)
 	r.start(t, srv.URL)
@@ -182,6 +195,39 @@ func TestAChangedFeeIsFoundToldOnceAndPutRight(t *testing.T) {
 	}
 	if got := r.offer(t, "FundedNext", "Stellar 2-Step"); got.Sizes[i].Fee != 549.99 {
 		t.Fatal("ilk haline dönmedi")
+	}
+}
+
+// The commission is held to the page that states it, and to nothing else about
+// that page: one that will not answer today is no news.
+func TestAChangedCommissionIsFound(t *testing.T) {
+	r := newRig(t)
+	r.CheckAll(context.Background(), readEvery)
+	if s := r.state(t, "Funded Trader Markets"); s.State != Same || s.CostPage == "" {
+		t.Fatalf("ilk okuma: %+v", s)
+	}
+	r.site.set(func(s *site) { s.costs = http.StatusTooManyRequests })
+	r.day()
+	if s := r.state(t, "Funded Trader Markets"); s.State != Same {
+		t.Fatalf("cevap vermeyen komisyon sayfası: %+v", s.Report)
+	}
+	r.site.set(func(s *site) { s.costs, s.commission = 0, "$7" })
+	r.day()
+	s := r.state(t, "Funded Trader Markets")
+	if s.State != Changed || !slices.Equal(s.Report.Costs, []string{"$7 per lot (round turn)"}) || len(s.Report.Gone) != 0 {
+		t.Fatalf("komisyon değişikliği: %+v", s.Report)
+	}
+	if !slices.ContainsFunc(r.told, func(s string) bool { return strings.Contains(s, "Funded Trader Markets: komisyon") }) {
+		t.Fatalf("haber: %q", r.told)
+	}
+	if s := r.state(t, "BEM Funding"); s.State != Same {
+		t.Fatalf("başka firma: %+v", s.Report)
+	}
+	if err := r.Confirm(context.Background(), "Funded Trader Markets"); err != nil {
+		t.Fatal(err)
+	}
+	if s := r.state(t, "Funded Trader Markets"); s.State != Same {
+		t.Fatalf("onaydan sonra: %+v", s.Report)
 	}
 }
 

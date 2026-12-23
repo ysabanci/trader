@@ -10,6 +10,8 @@ import { $, $$, el, api, post, del, toast, guard, onLive, css, signed, quotes, p
 import { chime } from "./alerts.js";
 import { drawPart } from "./labels.js";
 import { onPane, setPane, sidePane, setRailCount } from "./sidebar.js";
+import { costOf } from "./proppick.js";
+import { feeLabel, openFees } from "./demofees.js";
 
 const KEY = "demo.on";
 const TAB_KEY = "demo.tab";
@@ -46,6 +48,12 @@ export function attachDemo(ctx) {
   onPane("demo", (open) => { if (open && !state.on) setOn(true); else if (open) refresh(); });
   $("#dd-close")?.addEventListener("click", () => setOn(false));
   $("#dd-reset")?.addEventListener("click", guard(reset));
+  $("#dd-fees")?.addEventListener("click", guard((ev) => state.view && openFees(ev.currentTarget, state.view, (setting, fees) => {
+    state.view.account.fees = setting;
+    state.view.fees = fees;
+    renderFigures();
+    syncTicket();
+  })));
   $("#pos-strip")?.addEventListener("click", () => setPane("demo"));
   for (const b of $$(".dd-tab")) b.addEventListener("click", () => { state.tab = b.dataset.tab; saveTab(); renderDock(); });
   $("#dq-sell")?.addEventListener("click", (ev) => quick("short", ev.currentTarget));
@@ -126,10 +134,17 @@ const sideName = (s) => (s === "short" ? "Short" : "Long");
 const orderName = (o) => `${o.side === "short" ? "Sat" : "Al"} ${o.type}`;
 const lotsText = (v) => String(+v.toFixed(4));
 
-// pnl is what a position makes at price, as the server books it.
+// pnl is what a position makes at price, as the server books it: its
+// commission, both ways, is off it from the start.
 function pnl(p, price) {
   const move = (price - p.entry) * (p.side === "short" ? -1 : 1);
-  return move * p.lots * (p.contract || 1) * (p.rate || 1);
+  return (move * (p.contract || 1) * (p.rate || 1) - (p.fee || 0)) * p.lots;
+}
+
+// feeAt is what a lot of a symbol opened at entry will pay (s: specOf's).
+function feeAt(s, entry) {
+  const f = state.view?.fees;
+  return f?.costs && !f.free && s?.spec ? costOf(f.costs, s.spec.class, entry * s.contract * s.rate) : 0;
 }
 
 function closePrice(p) {
@@ -188,7 +203,9 @@ function paintValue(sym, ba) {
   const bal = state.view?.account?.balance || 0;
   v.textContent = `≈${compact(value)} $`;
   v.classList.toggle("over", bal > 0 && value > bal);
-  v.title = `${lotsText(lots)} lot ≈ ${money(value)} $ değerinde` + (bal > 0 ? ` · bakiyeye oranı %${Math.round((value / bal) * 100)}` : "");
+  const fee = feeAt(s, (ba.bid + ba.ask) / 2) * lots;
+  v.title = `${lotsText(lots)} lot ≈ ${money(value)} $ değerinde` + (bal > 0 ? ` · bakiyeye oranı %${Math.round((value / bal) * 100)}` : "")
+    + (fee > 0 ? ` · komisyon ${money(fee)} $` : "");
 }
 
 async function specOf(symbol) {
@@ -364,13 +381,14 @@ function syncTicket() {
   const entry = o.type === "market" ? (ba ? (o.side === "short" ? ba.bid : ba.ask) : 0) : o.price;
   const parts = [];
   if (t.spec && entry > 0 && o.lots > 0 && t.spec.rate > 0) {
-    const pos = { side: o.side, entry, lots: o.lots, contract: t.spec.contract, rate: t.spec.rate };
+    const pos = { side: o.side, entry, lots: o.lots, contract: t.spec.contract, rate: t.spec.rate, fee: feeAt(t.spec, entry) };
     const bal = state.view?.account?.balance || 0;
     const share = (v) => (bal > 0 ? ` (${(Math.abs(v) / bal * 100).toFixed(2)}%)` : "");
     if (o.stop) { const v = pnl(pos, o.stop); parts.push(`<span class="neg">SL'de ${usd(v)}${share(v)}</span>`); }
     if (o.target) { const v = pnl(pos, o.target); parts.push(`<span class="pos">TP'de ${usd(v)}${share(v)}</span>`); }
     if (o.stop && o.target) parts.push(`R ${(Math.abs(o.target - entry) / Math.abs(entry - o.stop)).toFixed(2)}`);
     parts.push(`<span class="muted">değer ${money(entry * o.lots * t.spec.contract * t.spec.rate)} $</span>`);
+    if (pos.fee > 0) parts.push(`<span class="muted" title="${state.view.fees.firm}: açılış ve kapanış toplamı; SL ve TP sonuçlarından düşüldü">komisyon ${money(pos.fee * o.lots)} $</span>`);
   }
   $("#dt-read", n).innerHTML = parts.join(" · ");
   const go = $("#dt-go", n);
@@ -423,7 +441,7 @@ function renderFigures() {
     box.innerHTML = `
     <span>Bakiye <b data-f="bal" title="Bakiye = başlangıç + kapanan işlemlerin K/Z'si"></b></span>
     <span>Net değer <b data-f="equity" title="Net değer = bakiye + açık K/Z"></b></span>
-    <span>Açık K/Z <b data-f="float" title="Açık pozisyonların canlı fiyatla K/Z'si; long bid'le, short ask'le"></b></span>
+    <span>Açık K/Z <b data-f="float" title="Açık pozisyonların canlı fiyatla K/Z'si; long bid'le, short ask'le, komisyon düşülmüş"></b></span>
     <span>Toplam <b data-f="total"></b> <i data-f="share"></i></span>`;
   }
   const put = (k, text, toneOf) => {
@@ -437,6 +455,8 @@ function renderFigures() {
   put("float", usd(f.float), f.float);
   put("total", usd(f.total), f.total).title = `Toplam = net değer − başlangıç (${money(f.start)} $)\nYüzde: toplam ÷ başlangıç`;
   put("share", `${shareText}%`);
+  const fees = $("#dd-fees");
+  if (fees) fees.textContent = feeLabel(state.view);
 }
 
 function renderDock() {
@@ -496,9 +516,10 @@ function renderRows() {
       html += card("position",
         `${sym(p.symbol)}${side(p.side, sideName(p.side))}<b class="dd-pnl ${tone(x)}" data-float="${p.id}">${usd(x || 0)}</b>`,
         field("Lot", lotsText(p.lots)) + field("Giriş", fmtFor(p.symbol, p.entry)) + field("Fiyat", px ? fmtFor(p.symbol, px) : "—") + level("stop", p.stop) + level("target", p.target)
+          + (p.fee ? field("Komisyon", `${money(p.fee * (p.lots + (p.closedLots || 0)))} $`) : "")
           + (p.realized ? `<div class="dd-f"><span>Alınan</span><b class="${tone(p.realized)}" title="Kısmi kapatılan ${lotsText(p.closedLots || 0)} lotun K/Z'si; bakiyeye işlendi">${usd(p.realized)}</b></div>` : ""),
         `<span>Açılış ${stamp(p.entryTime)}</span><span class="dd-act">`
-          + `<button class="ghost small" data-be="${p.id}" title="Stop'u girişe çek (başabaş)">BE</button>`
+          + `<button class="ghost small" data-be="${p.id}" title="Stop'u başabaşa çek: giriş, komisyon varsa onu da çıkaran fiyat">BE</button>`
           + `<button class="ghost small" data-half="${p.id}" title="Yarısını piyasa fiyatından kapat">½</button>`
           + `<button class="ghost small" data-close="${p.id}" title="Piyasa fiyatından kapat">Kapat</button></span>`);
     }
@@ -519,7 +540,8 @@ function renderRows() {
         field("Lot", lotsText(p.lots)) + field("Giriş", fmtFor(p.symbol, p.entry))
           + field(p.closedLots ? "Ort. çıkış" : "Çıkış", fmtFor(p.symbol, p.exit))
           + field("Sonuç", (how[p.outcome] || p.outcome) + (p.closedLots ? " · kısmi" : ""))
-          + (p.mae ? field("En kötü", fmtFor(p.symbol, p.mae)) + field("En iyi", fmtFor(p.symbol, p.mfe)) : ""),
+          + (p.mae ? field("En kötü", fmtFor(p.symbol, p.mae)) + field("En iyi", fmtFor(p.symbol, p.mfe)) : "")
+          + (p.fee ? field("Komisyon", `${money(p.fee * p.lots)} $`) : ""),
         p.exitTime ? `<span>Kapanış ${stamp(p.exitTime)}</span>` : "");
     }
   }
@@ -581,15 +603,22 @@ async function closeHalf(id) {
 // time a stop can go to the entry.
 function inProfit(p) {
   const px = closePrice(p);
-  return !!px && (p.side === "short" ? px < p.entry : px > p.entry);
+  return !!px && (p.side === "short" ? px < evenPrice(p) : px > evenPrice(p));
 }
 
-// breakeven moves a position's stop to its entry.
+// evenPrice is where a position makes nothing: its entry, or past it by what
+// the commission takes.
+function evenPrice(p) {
+  const cost = (p.fee || 0) / ((p.contract || 1) * (p.rate || 1));
+  return +(p.entry + (p.side === "short" ? -cost : cost)).toPrecision(10);
+}
+
+// breakeven moves a position's stop to where it would lose nothing.
 async function breakeven(id) {
   const p = state.view?.positions.find((x) => x.id === id);
   if (!p) return;
-  if (!inProfit(p)) throw new Error("Başabaş için fiyat girişin lehine geçmiş olmalı");
-  await post(`/api/demo/positions/${p.id}`, { stop: p.entry, target: p.target });
+  if (!inProfit(p)) throw new Error(p.fee ? "Başabaş için fiyat, komisyonu da çıkaracak kadar lehine geçmiş olmalı" : "Başabaş için fiyat girişin lehine geçmiş olmalı");
+  await post(`/api/demo/positions/${p.id}`, { stop: evenPrice(p), target: p.target });
 }
 
 async function reset() {
@@ -652,7 +681,7 @@ export function paintDemo(ctx, env) {
       ];
       if (!(stop > 0)) parts.push({ text: "SL", fill: ground, color: loss.line, border: loss.line, act: "drag", kind: "stop", id: p.id, tip: "Stop loss koymak için aşağı ya da yukarı sürükle" });
       if (!(target > 0)) parts.push({ text: "TP", fill: ground, color: gain.line, border: gain.line, act: "drag", kind: "target", id: p.id, tip: "Take profit koymak için sürükle" });
-      if (stop !== p.entry && inProfit(p)) parts.push({ text: "BE", fill: ground, color: entry.line, border: entry.line, act: "be", id: p.id, tip: "Stop'u girişe çek (başabaş)" });
+      if (stop !== evenPrice(p) && inProfit(p)) parts.push({ text: "BE", fill: ground, color: entry.line, border: entry.line, act: "be", id: p.id, tip: "Stop'u başabaşa çek" });
       parts.push({ text: "½", fill: ground, color: quiet, border: quiet, act: "half", id: p.id, tip: "Yarısını piyasa fiyatından kapat" });
       parts.push({ text: "✕", fill: ground, color: quiet, border: quiet, act: "close", id: p.id, tip: "Pozisyonu piyasa fiyatından kapat" });
       label(ctx, x0, ye, parts);

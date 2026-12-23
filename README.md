@@ -149,8 +149,10 @@ düzelince bir kez daha; uyarılar yalnız ekranda kalır.
 
 ### Prop firma kuralları
 
-Hazır prop profilleri (`internal/prop/presets.go`) 20 firmanın kendi
-sayfalarından okunmuş hedef, limit ve ücretlerdir. `internal/propwatch` bu
+Hazır prop profilleri (`internal/prop/presets*.go`) 44 firmanın kendi
+sayfalarından okunmuş hedef, limit ve ücretlerdir; işlem komisyonları
+`internal/prop/costs.go` içindedir ve demo hesap onları keser (Demo hesap →
+Komisyon; varsayılan, izlenen prop hesabının firması). `internal/propwatch` bu
 sayfaları günde bir kez yeniden okur (sayfa başına bir istek, robots.txt'ye
 uyarak) ve bizdeki sayılarla karşılaştırır. Firma başına okuyucu yoktur: her
 sayfa fiyatlarına ve kural satırlarına indirgenir, ücretlerimizin durduğu yer
@@ -161,6 +163,8 @@ ilk okumada öğrenilir. **Sistem → Prop firma kuralları → Aç**:
   ile elle değiştirilir. İkisi de yeni sürüm gerektirmez, veritabanında durur
   ve koddaki sayılar daha yeni bir tarihte okunana kadar onların yerine geçer.
 - **Sayılar doğru**: sayfaya bakıldı, bizdeki sayılar geçerli.
+- Komisyonun yazdığı sayfada kullandığımız rakam artık yoksa o da değişiklik
+  sayılır.
 - Otomatik okumayı geri çeviren ya da fiyatını düz sayfada göstermeyen
   firmalar elle izlenir; 30 gün bakılmayan uyarı olur.
 

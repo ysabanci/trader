@@ -76,6 +76,9 @@ type Engine struct {
 	store *store.Store
 	hub   *live.Hub
 	value Valuer
+	// fee is what one lot worth value dollars costs owner to open and close;
+	// nil, or 0, is free of commission.
+	fee func(owner, symbol string, value float64) float64
 	// tell sends owner a one-line message (Telegram), publish tells owner's
 	// pages something changed. Either may be nil.
 	tell    func(owner, text string)
@@ -109,6 +112,16 @@ func New(st *store.Store, hub *live.Hub, value Valuer) *Engine {
 // Tell sets where the engine's messages go.
 func (e *Engine) Tell(tell func(owner, text string), publish func(owner string, data map[string]any)) {
 	e.tell, e.publish = tell, publish
+}
+
+// Charge sets what a lot costs an owner to deal, asked once as it opens.
+func (e *Engine) Charge(fee func(owner, symbol string, value float64) float64) { e.fee = fee }
+
+func (e *Engine) feeOf(p store.DemoPosition) float64 {
+	if e.fee == nil {
+		return 0
+	}
+	return max(0, e.fee(p.Owner, p.Symbol, p.Entry*p.Contract*p.Rate))
 }
 
 // Load reads the pending orders and open positions from the store.
@@ -299,6 +312,7 @@ func (e *Engine) fill(o store.DemoOrder, q Quote) {
 		Owner: o.Owner, Symbol: o.Symbol, Side: o.Side, Lots: o.Lots, Entry: q.openAt(o.Side),
 		EntryTime: e.now().UTC(), Stop: o.Stop, Target: o.Target, Contract: contract, Rate: rate,
 	}
+	p.Fee = e.feeOf(p)
 	p.Stretch(q.closeAt(p.Side))
 	p, err = e.store.OpenDemoPosition(p, o.ID)
 	if err != nil {
@@ -390,6 +404,7 @@ func (e *Engine) Place(ctx context.Context, owner string, r OrderRequest) (any, 
 			Owner: owner, Symbol: r.Symbol, Side: r.Side, Lots: r.Lots, Entry: px, EntryTime: e.now().UTC(),
 			Stop: r.Stop, Target: r.Target, Contract: contract, Rate: rate,
 		}
+		p.Fee = e.feeOf(p)
 		p.Stretch(q.closeAt(p.Side))
 		p, err = e.store.OpenDemoPosition(p, 0)
 		if err != nil {

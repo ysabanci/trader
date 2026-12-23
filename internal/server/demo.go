@@ -24,6 +24,7 @@ const demoStart = 100000
 // owner's pages always, and Telegram where the owner reads it (Tell).
 func (s *Server) SetDemo(e *demo.Engine) {
 	s.demo = e
+	e.Charge(s.demoFee)
 	e.Tell(func(ownerKey, text string) {
 		s.Tell(ownerKey, notify.KindDemo, text)
 	}, func(ownerKey string, data map[string]any) {
@@ -59,6 +60,7 @@ func (s *Server) routeDemo(mux *http.ServeMux) {
 	mux.HandleFunc("POST /api/demo/positions/{id}", s.demoModify)
 	mux.HandleFunc("POST /api/demo/positions/{id}/close", s.demoClose)
 	mux.HandleFunc("POST /api/demo/reset", s.demoReset)
+	mux.HandleFunc("POST /api/demo/fees", s.demoSetFees)
 }
 
 // demoPosition is an open position priced at the current quote.
@@ -70,6 +72,7 @@ type demoPosition struct {
 
 type demoView struct {
 	Account   store.DemoAccount    `json:"account"`
+	Fees      demoFees             `json:"fees"`
 	Equity    float64              `json:"equity"`
 	Float     float64              `json:"float"`
 	Positions []demoPosition       `json:"positions"`
@@ -98,7 +101,7 @@ func (s *Server) demoGet(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, http.StatusInternalServerError, err)
 		return
 	}
-	view := demoView{Account: acct, Positions: []demoPosition{}}
+	view := demoView{Account: acct, Fees: s.demoFeesOf(ownerKey, acct.Fees), Positions: []demoPosition{}}
 	open, err := s.store.DemoOpen(ownerKey)
 	if err != nil {
 		writeErr(w, http.StatusInternalServerError, err)

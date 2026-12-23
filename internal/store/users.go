@@ -572,6 +572,8 @@ func (s *Store) SchemaCheck() error {
 		`SELECT COUNT(*) FROM calendar_events WHERE tentative = 0 AND all_day = 0 AND url = ''`,
 		`SELECT COUNT(*) FROM user_prefs WHERE key = ''`,
 		`SELECT COUNT(*) FROM prop_profiles WHERE reset_minute = 0 AND daily_of_day = 0 AND daily_pauses = 0 AND program = '' AND phase = ''`,
+		`SELECT COUNT(*) FROM demo_accounts WHERE fees = ''`,
+		`SELECT COUNT(*) FROM demo_positions WHERE fee = 0`,
 		`SELECT COUNT(*) FROM prop_firms WHERE told = 0`,
 		`SELECT COUNT(*) FROM prop_programs WHERE updated = 0`,
 	} {
