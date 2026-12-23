@@ -364,6 +364,25 @@ func (e *Engine) settle(id int64, when string) {
 	}
 }
 
+// review settles the trials with nothing open: one whose last close was booked
+// as the run before this one stopped may have passed or failed by it.
+func (e *Engine) review() {
+	e.deal.Lock()
+	defer e.deal.Unlock()
+	var flat []int64
+	e.mu.Lock()
+	for id, t := range e.trials {
+		if len(e.positionsLocked(id)) == 0 {
+			e.turnLocked(t, e.now())
+			flat = append(flat, id)
+		}
+	}
+	e.mu.Unlock()
+	for _, id := range flat {
+		e.settle(id, "")
+	}
+}
+
 // Progress is how far a demo's closed trades have brought it.
 func Progress(p *prop.Profile, balance float64, trades []store.DemoPosition) (prop.Progress, error) {
 	booked := make([]prop.Booked, 0, len(trades))

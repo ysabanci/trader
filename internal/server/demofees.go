@@ -100,6 +100,7 @@ func (s *Server) demoSetFees(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var req struct {
+		Demo int64  `json:"demo"` // 0 is the one being looked at
 		Fees string `json:"fees"`
 	}
 	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 1<<12)).Decode(&req); err != nil {
@@ -107,6 +108,9 @@ func (s *Server) demoSetFees(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	acct, err := s.store.DemoAccountOf(owner(r))
+	if req.Demo != 0 {
+		acct, err = s.store.Demo(owner(r), req.Demo)
+	}
 	if err != nil {
 		writeErr(w, http.StatusBadRequest, err)
 		return

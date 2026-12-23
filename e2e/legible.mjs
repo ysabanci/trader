@@ -58,6 +58,7 @@ const pane = (name) => js(`${b.MOD("sidebar.js")}.then((m) => m.setPane('${name}
 
 const PLACES = [
   ["Pano", () => go("/pano", 2000)], ["Haberler", () => go("/haberler")],
+  ["Denemeler", () => go("/journal/denemeler")],
   ["Journal takvimi", () => go("/journal", 1500)], ["Journal listesi", () => go("/journal/liste")],
   ["İstatistik", async () => { await go("/journal/istatistik"); await js(`document.querySelectorAll('#view-book details').forEach((d) => { d.open = true; })`); }],
   ["Görünüm", () => go("/gorunum")], ["Kılavuz", () => go("/kilavuz", 1500)],
@@ -103,7 +104,7 @@ const wide = [];
 for (const [w, h] of [[320, 640], [390, 844], [600, 960], [820, 1180], [1024, 768], [844, 390]]) {
   await b.send("Emulation.setDeviceMetricsOverride", { width: w, height: h, deviceScaleFactor: 1, mobile: w < 1024 });
   await b.send("Emulation.setTouchEmulationEnabled", { enabled: w < 1024, maxTouchPoints: 5 });
-  for (const p of ["/pano", "/haberler", "/journal", "/journal/liste", "/journal/istatistik", "/journal/ayarlar", "/gorunum", "/grafik/BTCUSDT/15m"]) {
+  for (const p of ["/pano", "/haberler", "/journal", "/journal/liste", "/journal/istatistik", "/journal/denemeler", "/journal/ayarlar", "/gorunum", "/grafik/BTCUSDT/15m"]) {
     await go(p, 350);
     const over = await js(`(() => { const v = [...document.querySelectorAll('.view')].find((x) => !x.hidden); return Math.max(document.documentElement.scrollWidth - innerWidth, v.scrollWidth - v.clientWidth, (document.getElementById('bk-body')?.offsetParent ? document.getElementById('bk-body').scrollWidth - document.getElementById('bk-body').clientWidth : 0)); })()`);
     if (over > 0) wide.push(`${w}×${h} ${p} +${over}`);

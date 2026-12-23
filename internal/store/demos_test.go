@@ -89,21 +89,47 @@ func TestDemosSideBySide(t *testing.T) {
 		t.Fatalf("biten demonun işlemleri: %+v", done)
 	}
 
-	// Starting a free demo over leaves the old one, and an evaluation alone.
-	if err := s.PickDemo("user:1", free.ID, now.Add(3*time.Hour)); err != nil {
+	// Starting the free demo over leaves the evaluations alone. The old one goes
+	// if nothing was traded in it, and is kept as left otherwise.
+	second, err := s.ResetDemo("user:1", 25000, now.Add(4*time.Hour))
+	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := s.ResetDemo("user:1", 25000, now.Add(4*time.Hour)); err != nil {
-		t.Fatal(err)
-	}
-	if old, _ := s.Demo("user:1", free.ID); old.State != DemoLeft {
-		t.Fatalf("eski serbest demo %q", old.State)
+	if _, err := s.Demo("user:1", free.ID); !errors.Is(err, ErrNoDemo) {
+		t.Fatalf("işlemsiz serbest demo duruyor: %v", err)
 	}
 	if other, _ := s.Demo("user:1", again.ID); other.State != DemoRunning {
 		t.Fatalf("yandaki deneme %q", other.State)
 	}
-}
+	q, err := s.OpenDemoPosition(DemoPosition{Owner: "user:1", DemoID: second.ID, Symbol: "X", Side: "long", Lots: 1, Entry: 100, EntryTime: now, Contract: 1, Rate: 1}, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.ResetDemo("user:1", 25000, now); err == nil {
+		t.Fatal("açık pozisyonu olan serbest demo sıfırlandı")
+	}
+	if _, err := s.CloseDemoPosition("user:1", q.ID, 90, DemoClosed, now, 0, 0); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.ResetDemo("user:1", 25000, now.Add(5*time.Hour)); err != nil {
+		t.Fatal(err)
+	}
+	if old, _ := s.Demo("user:1", second.ID); old.State != DemoLeft || old.Balance != 24990 {
+		t.Fatalf("işlemli serbest demo: %+v", old)
+	}
 
+	// A number is never given twice while its trades are there.
+	third, err := s.StartDemo(DemoAccount{Owner: "user:1", Name: ftmo().Name, Start: 100000, Rules: ftmo()}, now)
+	if err != nil || third.Name != ftmo().Name+" #3" {
+		t.Fatalf("üçüncü deneme %q (%v)", third.Name, err)
+	}
+	if _, err := s.EndDemo(again.ID, DemoLeft, "", now); err != nil { // #2, never traded in
+		t.Fatal(err)
+	}
+	if next, err := s.StartDemo(DemoAccount{Owner: "user:1", Name: ftmo().Name, Start: 100000, Rules: ftmo()}, now); err != nil || next.Name != ftmo().Name+" #2" {
+		t.Fatalf("boşalan numara: %q (%v)", next.Name, err)
+	}
+}
 func TestDemosAreBounded(t *testing.T) {
 	s := open(t)
 	now := time.Now()

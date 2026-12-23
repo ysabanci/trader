@@ -91,7 +91,7 @@ function openGroupMenu(tab, g = tab.dataset.group) {
 // the current entry ("replace"), so Back does not walk through every click.
 const SLUG = { home: "pano", news: "haberler", chart: "grafik", chartgo: "chartgo", saved: "kayitli", book: "journal", profile: "profil", look: "gorunum", guide: "kilavuz" };
 const VIEW_OF = Object.fromEntries(Object.entries(SLUG).map(([v, s]) => [s, v]));
-const BOOK_SLUG = { backtest: "backtest", stats: "istatistik", analysis: "bt-analiz", settings: "ayarlar" };
+const BOOK_SLUG = { backtest: "backtest", stats: "istatistik", trials: "denemeler", analysis: "bt-analiz", settings: "ayarlar" };
 const BOOK_OF = Object.fromEntries(Object.entries(BOOK_SLUG).map(([p, s]) => [s, p]));
 const DAY = /^\d{4}-\d{2}-\d{2}$/, MONTH = /^\d{4}-\d{2}$/;
 
@@ -1067,6 +1067,7 @@ registerCommands([
   { label: "Pano", hint: "Sekme", words: "dashboard özet ana sayfa", run: () => show("home") },
   { label: "Fiyat şeridi", hint: "Göster / gizle", words: "ticker şerit favoriler alt çubuk", run: toggleTicker },
   { label: "Journal", hint: "Sekme", words: "işlem günlüğü istatistik", run: () => show("book") },
+  { label: "Denemeler", hint: "Journal", words: "demo prop challenge değerlendirme geçti kaldı", run: () => goTo("/journal/denemeler") },
   { label: "Haberler", hint: "Sekme", words: "news haber", run: () => show("news") },
   { label: "ChartGo", hint: "Sekme", words: "ict", run: () => show("chartgo") },
   { label: "Kayıtlı grafikler", hint: "Sekme", words: "kayıt snapshot", run: () => show("saved") },
@@ -1082,6 +1083,7 @@ registerCommands([
     run: onChart(() => loadSymbol(chartState()?.symbol, iv)),
   })),
   { label: "Demo hesap: aç / kapat", hint: "Demo", words: "paper işlem al sat", run: onChart(click("#btn-demo")) },
+  { label: "Yeni demo", hint: "Demo", words: "deneme prop firma challenge değerlendirme başlat", run: onChart(() => { if ($("#demo-quick").hidden) $("#btn-demo").click(); $("#dd-new").click(); }) },
   { label: "Demo: al", hint: "Demo", words: "buy long emir", run: onChart(() => { if ($("#demo-quick").hidden) $("#btn-demo").click(); $("#dq-buy").click(); }) },
   { label: "Demo: sat", hint: "Demo", words: "sell short emir", run: onChart(() => { if ($("#demo-quick").hidden) $("#btn-demo").click(); $("#dq-sell").click(); }) },
   { label: "Alarmlar", hint: "Grafik", keys: "⌥A", words: "alarm bildirim telegram", run: onChart(click("#btn-alerts")) },

@@ -202,7 +202,7 @@ func (s *Store) StartDemo(a DemoAccount, now time.Time) (DemoAccount, error) {
 }
 
 func startDemo(tx *sql.Tx, a DemoAccount, now time.Time) (DemoAccount, error) {
-	var running, same int
+	var running int
 	if err := tx.QueryRow(`SELECT COUNT(*) FROM demos WHERE owner=? AND state=?`, a.Owner, DemoRunning).Scan(&running); err != nil {
 		return a, err
 	}
@@ -221,12 +221,8 @@ func startDemo(tx *sql.Tx, a DemoAccount, now time.Time) (DemoAccount, error) {
 		rules = string(b)
 		// A free demo is "Demo" however many there were; the trades of an
 		// evaluation are told apart by its name.
-		if err := tx.QueryRow(`SELECT COUNT(*) FROM demos WHERE owner=? AND (name=? OR name LIKE ? ESCAPE '\')`,
-			a.Owner, a.Name, likePrefix(a.Name+" #")).Scan(&same); err != nil {
+		if a.Name, err = freeName(tx, a.Owner, a.Name); err != nil {
 			return a, err
-		}
-		if same > 0 {
-			a.Name = fmt.Sprintf("%s #%d", a.Name, same+1)
 		}
 	} else if a.Name == "" {
 		a.Name = DemoName
@@ -251,16 +247,18 @@ func startDemo(tx *sql.Tx, a DemoAccount, now time.Time) (DemoAccount, error) {
 // in the Journal.
 const DemoName = "Demo"
 
-// likePrefix is a LIKE pattern for what begins with s.
-func likePrefix(s string) string {
-	out := make([]rune, 0, len(s)+1)
-	for _, r := range s {
-		if r == '%' || r == '_' || r == '\\' {
-			out = append(out, '\\')
+// freeName is name, or name with the first number none of owner's demos has.
+func freeName(tx *sql.Tx, owner, name string) (string, error) {
+	for n := 1; ; n++ {
+		try := name
+		if n > 1 {
+			try = fmt.Sprintf("%s #%d", name, n)
 		}
-		out = append(out, r)
+		var taken bool
+		if err := tx.QueryRow(`SELECT EXISTS(SELECT 1 FROM demos WHERE owner=? AND name=?)`, owner, try).Scan(&taken); err != nil || !taken {
+			return try, err
+		}
 	}
-	return string(append(out, '%'))
 }
 
 // PickDemo puts one of owner's demos before them.
@@ -268,8 +266,7 @@ func (s *Store) PickDemo(owner string, id int64, now time.Time) error {
 	return changedOne(s.db.Exec(`UPDATE demos SET picked=? WHERE owner=? AND id=?`, now.UnixMilli(), owner, id))
 }
 
-// SetDemoFees says whose commission the demo owner is looking at pays from
-// now on.
+// SetDemoFees says whose commission one of owner's demos pays from now on.
 func (s *Store) SetDemoFees(owner string, id int64, fees string) error {
 	return changedOne(s.db.Exec(`UPDATE demos SET fees=? WHERE owner=? AND id=?`, fees, owner, id))
 }
@@ -286,30 +283,39 @@ func changedOne(res sql.Result, err error) error {
 
 // EndDemo closes a demo to trading: passed, failed or left. Its pending orders
 // are cancelled with it. It refuses while a position is open, which nothing
-// would look after any more.
+// would look after any more. One left before its first trade has nothing to
+// keep and goes altogether.
 func (s *Store) EndDemo(id int64, state, reason string, now time.Time) (DemoAccount, error) {
 	tx, err := s.db.Begin()
 	if err != nil {
 		return DemoAccount{}, err
 	}
 	defer tx.Rollback()
-	if err := endDemo(tx, id, state, reason, now); err != nil {
-		return DemoAccount{}, err
-	}
 	a, err := oneDemo(queryDemos(tx, `id=?`, id))
 	if err != nil {
 		return a, err
 	}
+	if err := endDemo(tx, id, state, reason, now); err != nil {
+		return a, err
+	}
+	at := now.UTC()
+	a.State, a.Reason, a.Ended = state, reason, &at
 	return a, tx.Commit()
 }
 
 func endDemo(tx *sql.Tx, id int64, state, reason string, now time.Time) error {
-	var open int
-	if err := tx.QueryRow(`SELECT COUNT(*) FROM demo_positions WHERE demo_id=? AND outcome=?`, id, DemoOpen).Scan(&open); err != nil {
+	var trades, open int
+	if err := tx.QueryRow(`SELECT COUNT(*), COALESCE(SUM(outcome=?), 0) FROM demo_positions WHERE demo_id=?`, DemoOpen, id).Scan(&trades, &open); err != nil {
 		return err
 	}
 	if open > 0 {
 		return errors.New("önce açık pozisyonları kapat")
+	}
+	if trades == 0 && state == DemoLeft {
+		if _, err := tx.Exec(`DELETE FROM demo_orders WHERE demo_id=?`, id); err != nil {
+			return err
+		}
+		return changedOne(tx.Exec(`DELETE FROM demos WHERE id=? AND state=?`, id, DemoRunning))
 	}
 	if _, err := tx.Exec(`UPDATE demo_orders SET status=?, done=? WHERE demo_id=? AND status=?`, DemoCancelled, now.UnixMilli(), id, DemoPending); err != nil {
 		return err

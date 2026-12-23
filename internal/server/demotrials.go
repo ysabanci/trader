@@ -242,6 +242,9 @@ type demoRow struct {
 	Price         float64    `json:"price,omitempty"`
 	PriceCurrency string     `json:"priceCurrency,omitempty"`
 	PriceMonthly  bool       `json:"priceMonthly,omitempty"`
+	// Unpriced is a first phase whose firm shows its price only at the till. A
+	// later one has none because it comes with the first.
+	Unpriced bool `json:"unpriced,omitempty"`
 
 	PnL         float64 `json:"pnl"`
 	Trades      int     `json:"trades"`
@@ -256,13 +259,19 @@ type demoRow struct {
 	Fees     float64 `json:"fees,omitempty"`
 	WorstDay float64 `json:"worstDay,omitempty"`
 	WorstMax float64 `json:"worstMax,omitempty"`
-	// Last is the trade it ended with.
-	Last *demoLast `json:"last,omitempty"`
+	// Target, DayLimit and MaxLimit are what the phase asked and allowed, in
+	// money; 0 is none.
+	Target   float64 `json:"target,omitempty"`
+	DayLimit float64 `json:"dayLimit,omitempty"`
+	MaxLimit float64 `json:"maxLimit,omitempty"`
+	// Loss is the single trade that took most of the limit a failed one broke:
+	// of its last day for the day's, of all its days for the overall.
+	Loss *demoLoss `json:"loss,omitempty"`
 	// Curve is the profit after each trade, thinned out for a long one.
 	Curve []float64 `json:"curve"`
 }
 
-type demoLast struct {
+type demoLoss struct {
 	Symbol string  `json:"symbol"`
 	Side   string  `json:"side"`
 	PnL    float64 `json:"pnl"`
@@ -290,9 +299,14 @@ func (s *Server) demoTrials(w http.ResponseWriter, r *http.Request) {
 	}
 	out := []demoRow{}
 	for _, a := range demos {
-		if a.Rules != nil {
-			out = append(out, demoRowOf(a, by[a.ID]))
+		if a.Rules == nil {
+			continue
 		}
+		row := demoRowOf(a, by[a.ID])
+		if p := s.presetOf(row.Firm, row.Program); p != nil && row.Price == 0 {
+			row.Unpriced = p.Phases[0].Name == row.Phase
+		}
+		out = append(out, row)
 	}
 	writeJSON(w, http.StatusOK, out)
 }
@@ -300,9 +314,16 @@ func (s *Server) demoTrials(w http.ResponseWriter, r *http.Request) {
 func demoRowOf(a store.DemoAccount, trades []store.DemoPosition) demoRow {
 	out := demoRow{ID: a.ID, Name: a.Name, Firm: a.Rules.Firm, Program: a.Rules.Program, Phase: a.Rules.Phase, Size: a.Start,
 		State: a.State, Reason: a.Reason, Created: a.Created, Ended: a.Ended, Price: a.Price, PriceCurrency: a.PriceCurrency, PriceMonthly: a.PriceMonthly,
-		PnL: round2(a.Balance - a.Start), Trades: len(trades), WorstDay: a.WorstDay, WorstMax: a.WorstMax, Curve: []float64{0}}
+		PnL: round2(a.Balance - a.Start), Trades: len(trades), WorstDay: a.WorstDay, WorstMax: a.WorstMax,
+		DayLimit: a.Rules.DailyLimit(a.DayStart), MaxLimit: a.Start * a.Rules.MaxLossPct / 100, Curve: []float64{0}}
 	if got, err := demo.Progress(a.Rules, a.Balance, trades); err == nil {
-		out.TradingDays = got.TradingDays
+		out.TradingDays, out.Target = got.TradingDays, got.Target
+	}
+	var since time.Time // of the losses that count against the limit it broke
+	if a.Reason == store.DemoDailyLoss && a.Ended != nil {
+		if _, began, _, err := a.Rules.DayOf(*a.Ended); err == nil {
+			since = began
+		}
 	}
 	var risk, made float64
 	stopped := 0
@@ -316,6 +337,9 @@ func demoRowOf(a store.DemoAccount, trades []store.DemoPosition) demoRow {
 		} else {
 			out.NoStop++
 		}
+		if a.State == store.DemoFailed && t.PnL < 0 && !t.ExitTime.Before(since) && (out.Loss == nil || t.PnL < out.Loss.PnL) {
+			out.Loss = &demoLoss{t.Symbol, t.Side, t.PnL}
+		}
 		out.Fees += t.Fee * t.Lots
 		made += t.PnL
 		out.Curve = append(out.Curve, round2(made))
@@ -325,9 +349,6 @@ func demoRowOf(a store.DemoAccount, trades []store.DemoPosition) demoRow {
 		out.RiskPct = &v
 	}
 	out.Fees = round2(out.Fees)
-	if n := len(trades); n > 0 {
-		out.Last = &demoLast{trades[n-1].Symbol, trades[n-1].Side, trades[n-1].PnL}
-	}
 	if n := len(out.Curve); n > curvePoints {
 		thin := make([]float64, 0, curvePoints)
 		for i := range curvePoints {

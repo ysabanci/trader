@@ -11,13 +11,13 @@ import { balanceChart } from "./bookcharts.js";
 import { openDialog as openTradeDialog } from "./journal.js";
 import { btRows, btGroup, edge, btTargets, btChallenges, btCosts } from "./btmath.js";
 import { PHONE } from "./sidebar.js";
-
+import { renderTrials } from "./trialstats.js";
 const state = {
   tab: "journal",
   filter: "",        // the account shown; "" is every account
   trades: [],
   settings: null,
-  demoStart: null,   // the demo account's own start, for the Demo filter
+  demoStarts: {},    // what each demo began with, by the account its trades carry
   drafts: [],        // new rows not yet complete enough to save
   sel: null,         // the trade the list's side panel shows (its id)
   selDraft: null,    // or the draft it shows
@@ -131,7 +131,7 @@ export const loadBook = guard(async () => {
   ]);
   state.trades = trades || [];
   state.settings = settings;
-  state.demoStart = demo?.account?.start ?? null;
+  state.demoStarts = demo?.starts || {};
   renderFilter();
   render();
   // The page it opened on (the last one used, unless an address said) is
@@ -156,7 +156,7 @@ function panelSheet(open) {
   $("#view-book")?.classList.toggle("bk-sheet-open", !!open && onPhone());
 }
 export const bookRoute = () => ({ page: state.tab, view: state.view, month: state.month, day: state.day, sel: state.sel });
-const PAGES = ["journal", "backtest", "stats", "analysis", "settings"];
+const PAGES = ["journal", "backtest", "stats", "trials", "analysis", "settings"];
 export function openBookRoute(r) {
   if (PAGES.includes(r.page)) {
     state.tab = r.page;
@@ -269,21 +269,27 @@ function computeRows() {
   return isBT() ? btRows(shown(), state.settings) : rows(shown(), state.settings, startFor());
 }
 
+// showAccount opens the Journal's list on one account's trades.
+function showAccount(name) {
+  Object.assign(state, { filter: name, tab: "journal", view: "list", sel: null });
+  renderFilter();
+  render();
+  moved("push");
+}
+
 // accountsShown is the named accounts among the shown trades.
 function accountsShown() {
   return new Set(shown().map((t) => t.account).filter(Boolean));
 }
 
-// startFor is the balance the shown rows run from: the demo account's own
-// when the trades shown are the demo's — picked or not; Tüm hesaplar over a
+// startFor is the balance the shown rows run from: a demo's own when the
+// trades shown are all of that demo — picked or not; Tüm hesaplar over a
 // demo-only journal ran 100,000 $ of trades from a 10,000 $ start and drew
 // −113.9% — and the settings' otherwise.
 function startFor() {
-  const accts = accountsShown();
-  if (accts.size === 1 && accts.has("Demo") && state.demoStart) return state.demoStart;
-  return state.settings.startBalance;
+  const [one, more] = accountsShown();
+  return (!more && state.demoStarts[one]) || state.settings.startBalance;
 }
-
 // mixed is several accounts shown together. Their trades add up but their
 // balances do not, so the return, the drawdown and the limits, all taken
 // against one start, wait for an account to be picked.
@@ -301,12 +307,12 @@ function render() {
   if (!state.settings) return;
   for (const b of $$(".bk-tab")) b.classList.toggle("on", b.dataset.page === state.tab);
   $("#bk-new").hidden = state.tab !== "journal" && state.tab !== "backtest";
-  $("#bk-excel").hidden = state.tab === "stats" || state.tab === "analysis";
+  $("#bk-excel").hidden = state.tab === "stats" || state.tab === "trials" || state.tab === "analysis";
   // The count belongs to a sheet; the month and the day carry their own.
   $("#bk-count").hidden = !(state.tab === "backtest" || (state.tab === "journal" && state.view === "list"));
   $("#bk-mode").hidden = state.tab !== "journal";
   for (const b of $$("#bk-mode button")) b.classList.toggle("on", b.dataset.mode === (state.view === "list" ? "list" : "calendar"));
-  $("#bk-filter").hidden = isBT() || state.tab === "settings";
+  $("#bk-filter").hidden = isBT() || state.tab === "trials" || state.tab === "settings";
   state.rows = computeRows();
   const body = $("#bk-body");
   // A new page (another tab, view, day or account) settles in; a refresh of
@@ -323,6 +329,7 @@ function render() {
   else if (state.tab === "journal" && state.view !== "list") renderCalendar(body);
   else if (state.tab === "journal" || state.tab === "backtest") renderSheet(body);
   else if (state.tab === "stats") renderStats(body);
+  else if (state.tab === "trials") guard(renderTrials)(body, () => state.tab === "trials", showAccount);
   else if (state.tab === "analysis") renderAnalysis(body);
   else renderSettings(body);
   $("#bk-count").textContent = `${state.rows.length} işlem`;
@@ -1396,7 +1403,7 @@ const LIST_NAMES = [
 const settingsDraft = { lists: {}, costs: {} };
 
 function renderSettings(body) {
-  const s = state.settings;
+  const s = state.settings, demos = Object.values(state.demoStarts);
   settingsDraft.lists = structuredClone(s.lists || {});
   settingsDraft.costs = { ...(s.costs || {}) };
   const field = (id, label, value, unit, hint) => {
@@ -1410,8 +1417,8 @@ function renderSettings(body) {
       el("h3", { text: "Hesap ve kurallar" }),
       // These are one set for every account; saying so is what keeps a
       // challenge's 10,000 $ from reading as the demo's start.
-      el("p", { class: "muted bk-note", id: "bs-scope", text: state.demoStart
-        ? `Bu kurallar her hesaba ayrı ayrı uygulanır: Challenge, Funded ve diğerleri bu başlangıç bakiyesinden başlar. Demo hesabın işlemleri kendi başlangıcından (${fmtN(state.demoStart)} $) hesaplanır.`
+      el("p", { class: "muted bk-note", id: "bs-scope", text: demos.length
+        ? `Bu kurallar her hesaba ayrı ayrı uygulanır: Challenge, Funded ve diğerleri bu başlangıç bakiyesinden başlar. ${demos.length > 1 ? "Demoların işlemleri kendi başlangıçlarından" : `Demo hesabın işlemleri kendi başlangıcından (${fmtN(demos[0])} $)`} hesaplanır.`
         : "Bu kurallar her hesaba ayrı ayrı uygulanır; her hesap bu başlangıç bakiyesinden başlar." }),
       field("bs-start", "Başlangıç bakiyesi", s.startBalance, "$", "Challenge ya da hesap büyüklüğün. Demo hesap bunu değil kendi başlangıcını kullanır."),
       field("bs-risk", "İşlem başı risk hedefi", pct(s.riskTarget), "%", "Bunu aşan işlemler Journal'da kırmızı görünür."),

@@ -1,0 +1,159 @@
+// e2e_trials: demos under a firm's rules, end to end — one started from the
+// chart, lost to the day's limit and locked, started again, passed, carried to
+// its next phase and left; the chooser between it and the free demo; and what
+// the Denemeler page and the Pano make of them.
+import { open, tally, sleep, syntheticPrice } from "./lib.mjs";
+
+const { check, print } = tally();
+const b = await open({ width: 1440, height: 900 });
+const { js, shot, load, send, issues } = b;
+const api = (path, opts = {}) => js(`fetch(${JSON.stringify(path)}, ${JSON.stringify({ headers: { "Content-Type": "application/json" }, ...opts })}).then(async (r) => ({ status: r.status, body: await r.json().catch(() => null) }))`);
+const postJSON = (path, body) => api(path, { method: "POST", body: JSON.stringify(body) });
+const view = async () => (await api("/api/demo")).body;
+const until = async (ok, ms) => { let v; for (const end = Date.now() + ms; Date.now() < end; await sleep(700)) { v = await view(); if (ok(v)) return v; } return v; };
+const text = (sel) => js(`(document.querySelector(${JSON.stringify(sel)})?.innerText || '').replace(/\\s+/g, ' ').trim()`);
+const click = async (sel, wait = 900) => { await js(`document.querySelector(${JSON.stringify(sel)}).click()`); await sleep(wait); };
+
+const SYM = "binance:BTCUSDT";
+const ahead = (ms) => syntheticPrice("BTCUSDT", 90000, ms);
+
+// tradeThat waits for the moment from which the market goes one way by enough,
+// and deals so that it makes (or, against it, loses) amount: the lots come from
+// the move, and the way there never gives back half of what the limit allows.
+async function tradeThat(wins, amount, room) {
+  let best = null;
+  const now = Date.now() + 2000;
+  for (let from = now; from < now + 60e3; from += 1000) {
+    for (const up of [1, -1]) {
+      let back = 0;
+      for (let t = 3; t <= 90; t++) {
+        const move = up * (ahead(from + t * 1000) - ahead(from));
+        back = Math.min(back, move);
+        const lots = amount / (move * 0.8);
+        if (move >= 25 && -back * lots < room / 2) { if (!best || from + t * 1000 < best.end) best = { from, end: from + t * 1000, up, lots, move }; break; }
+      }
+    }
+  }
+  if (!best) throw new Error("önümüzdeki dakikada yeterli hareket yok");
+  await sleep(Math.max(0, best.from - Date.now()));
+  const long = (best.up > 0) === wins, v = await view(), lots = Number(best.lots.toFixed(2));
+  const o = await postJSON("/api/demo/orders", { demo: v.account.id, symbol: SYM, side: long ? "long" : "short", type: "market", lots });
+  if (wins && o.status === 200) {
+    const px = o.body.entry + (long ? 1 : -1) * amount / lots;
+    await postJSON(`/api/demo/positions/${o.body.id}`, { stop: 0, target: +px.toFixed(2) });
+  }
+  return o;
+}
+
+try {
+  await load(SYM, "15m", 5000);
+  await js(`localStorage.setItem('demo.on','0')`);
+  let v = await view();
+  for (const p of v.positions) await postJSON(`/api/demo/positions/${p.id}/close`, {});
+  await postJSON("/api/demo/reset", { balance: 100000 });
+  if (await js(`document.getElementById('demo-quick').hidden`)) await click("#btn-demo", 1500);
+  const near = await js(`fetch('/api/quote?symbol=${SYM}').then((r) => r.json()).then((q) => q.price)`).catch(() => 0);
+  const told = Math.abs((near || 0) - ahead(Date.now()));
+  check("T0 yapay fiyat testin hesabıyla aynı", near > 0 ? told < 60 : true, `${near} / ${ahead(Date.now()).toFixed(2)}`);
+  check("T1 serbest demo: seçici ve limit yok, Sıfırla var", await js(`document.getElementById('dd-demo').hidden && document.getElementById('dd-trial').hidden && document.getElementById('dd-reset').textContent === 'Sıfırla'`));
+
+  // A new demo, by firm, programme and size.
+  await click("#dd-new", 1500);
+  const pick = (sel, val) => js(`(() => { const s = document.querySelector('#demo-new ${sel}'); s.value = ${JSON.stringify(val)}; s.dispatchEvent(new Event('change', { bubbles: true })); return s.value; })()`);
+  const empty = await js(`({ off: document.querySelector('#demo-new button.primary').disabled, own: !!document.querySelector('#demo-new option[value="own"]') })`);
+  check("T2 boyut seçilmeden başlamıyor, elle kural girişi yok", empty.off && !empty.own, JSON.stringify(empty));
+  await pick(".pp-firm", "Maven Trading"); await pick(".pp-program", "3-Step"); await sleep(200);
+  await js(`[...document.querySelectorAll('#demo-new [aria-label="Boyut"] button')].find((x) => /^2K/.test(x.textContent)).click()`); await sleep(200);
+  await shot("trials_new");
+  await click("#demo-new button.primary", 1800);
+  v = await view();
+  check("T3 demo firmanın kurallarıyla başladı", v.account.name === "Maven Trading 3-Step 2K · Faz 1" && v.account.balance === 2000 && v.trial?.dayFloor === 1960 && v.trial?.maxFloor === 1940, JSON.stringify(v.account).slice(0, 200));
+  const bars = await text("#dd-trial");
+  check("T4 bölmede kalan limitler ve hedef", /Günlük zarar kalan 40\.00 \$ taban 1,960\.00 \$ · yenilenme \d\d:\d\d/.test(bars) && /Toplam zarar kalan 60\.00 \$/.test(bars) && /Kâr hedefi kalan 60\.00 \$/.test(bars), bars);
+  check("T5 seçicide iki demo, düğme Bırak", await js(`!document.getElementById('dd-demo').hidden && document.getElementById('dd-demo').options.length === 2 && document.getElementById('dd-reset').textContent === 'Bırak'`));
+
+  // Lost to the day's limit: closed, locked and said.
+  await postJSON("/api/demo/fees", { fees: "none" });
+  const lost = await tradeThat(false, 60, 1000);
+  check("T6 işlem o demoya açıldı", lost.status === 200 && lost.body.demo === v.account.id, JSON.stringify(lost.body).slice(0, 160));
+  v = await until((x) => x.account.state !== "open", 120e3); await sleep(1500);
+  check("T7 günlük limit aşılınca kaldı, pozisyonu kapandı", v.account.state === "failed" && v.account.reason === "daily" && v.positions.length === 0 && v.account.balance < 1960, JSON.stringify(v.account).slice(0, 260));
+  const over = { box: await text("#dd-trial"), sell: await js(`document.getElementById('dq-sell').disabled && document.getElementById('dq-buy').disabled`), why: await js(`document.getElementById('dq-buy').title`) };
+  check("T8 bölmede Kaldı, AL/SAT kapalı", /^Kaldı −\d/.test(over.box) && /Günlük zarar limiti doldu/.test(over.box) && over.sell && /yeni demo başlat/.test(over.why), JSON.stringify(over));
+  const refused = await postJSON("/api/demo/orders", { demo: v.account.id, symbol: SYM, side: "long", type: "market", lots: 0.01 });
+  check("T9 sunucu da işlem almıyor", refused.status === 400 && /yeni demo başlat/.test(refused.body?.error || ""), JSON.stringify(refused.body));
+  await shot("trials_failed");
+
+  // Again from the first phase, and this time it passes.
+  await js(`[...document.querySelectorAll('#dd-trial button')].find((x) => x.textContent === 'Baştan başla').click()`); await sleep(1800);
+  v = await view();
+  check("T10 baştan başladı", v.account.name === "Maven Trading 3-Step 2K · Faz 1 #2" && v.account.state === "open" && v.account.balance === 2000, JSON.stringify(v.account).slice(0, 160));
+  check("T11 AL/SAT açık", await js(`!document.getElementById('dq-sell').disabled && !document.getElementById('dq-buy').disabled`));
+  await postJSON("/api/demo/fees", { fees: "none" });
+  const won = await tradeThat(true, 61, 38);
+  v = await until((x) => x.account.state !== "open", 150e3); await sleep(1500);
+  check("T12 hedef tamamlanınca geçti", won.status === 200 && v.account.state === "passed" && v.account.balance >= 2060 && v.trial?.next === "Faz 2", JSON.stringify(v.account).slice(0, 260));
+  const good = await text("#dd-trial");
+  check("T13 bölmede Geçti ve sıradaki aşama", /^Geçti \+\d/.test(good) && /Faz 2 aşamasını başlat/.test(good), good);
+  await shot("trials_passed");
+  await js(`[...document.querySelectorAll('#dd-trial button')].find((x) => /aşamasını başlat/.test(x.textContent)).click()`); await sleep(1800);
+  v = await view();
+  check("T14 Faz 2 temiz bakiyeyle başladı", v.account.name === "Maven Trading 3-Step 2K · Faz 2" && v.account.balance === 2000 && !v.account.price, JSON.stringify(v.account).slice(0, 200));
+
+  // The free demo is a choice away.
+  const free = v.demos.find((d) => d.name === "Demo").id;
+  await js(`(() => { const s = document.getElementById('dd-demo'); s.value = '${free}'; s.dispatchEvent(new Event('change', { bubbles: true })); })()`); await sleep(1200);
+  v = await view();
+  check("T15 seçilen demo öne geçti", v.account.id === free && await js(`document.getElementById('dd-trial').hidden`), String(v.account.name));
+
+  // What they say together.
+  await send("Page.navigate", { url: `${process.env.E2E_BASE || "http://127.0.0.1:18750"}/journal/denemeler` }); await sleep(3500);
+  const page = await js(`({ tiles: [...document.querySelectorAll('#tr-kpis .bk-kpi')].map((n) => n.innerText.replace(/\\s+/g, ' ')), rows: document.querySelectorAll('.tr-row').length,
+    chips: [...document.querySelectorAll('.tr-row .bk-flag')].map((n) => n.textContent), firm: document.querySelector('#tr-firms tbody')?.innerText.replace(/\\s+/g, ' '), why: document.querySelector('#tr-why')?.innerText.replace(/\\s+/g, ' '),
+    say: document.querySelector('.tr-say')?.textContent, filter: document.getElementById('bk-filter').hidden, tab: document.querySelector('.bk-tab.on')?.textContent })`);
+  check("T16 sayfa: üç deneme, durumlarıyla", page.tab === "Denemeler" && page.rows === 3 && page.chips.join() === "sürüyor,geçti,kaldı" && page.filter, JSON.stringify(page.chips));
+  check("T17 rakamlar", /^Geçen 1 1?/.test(page.tiles[0]) && /2 biten denemeden/.test(page.tiles[0]) && /^Kalan 1 1 günlük limitten/.test(page.tiles[1]) && /^Süren 1/.test(page.tiles[2]) && /^Gerçekte ödeyeceğin \d+ [$€]/.test(page.tiles[3]), JSON.stringify(page.tiles));
+  check("T18 firma bazında ve neden", /^Maven Trading 1 1 1 /.test(page.firm || "") && /Günlük zarar limiti 1/.test(page.why || "") && /BTCUSDT/.test(page.why || ""), `${page.firm} | ${page.why}`);
+  check("T19 az denemeyle hüküm vermiyor", /en az 3 biten deneme/.test(page.say || ""), page.say);
+  await shot("trials_page");
+  await js(`[...document.querySelectorAll('.tr-row')][2].querySelector('button').click()`); await sleep(1500);
+  const led = await js(`({ at: location.pathname, filter: document.getElementById('bk-filter').value, rows: document.querySelectorAll('#bk-list-body tr.bk-row').length })`);
+  check("T20 İşlemleri, Journal'da o demoyu açtı", /^\/journal\/liste/.test(led.at) && led.filter === "Maven Trading 3-Step 2K · Faz 1" && led.rows === 1, JSON.stringify(led));
+
+  // On a phone nothing sticks out, and the pane leaves the positions in reach.
+  await send("Emulation.setDeviceMetricsOverride", { width: 390, height: 844, deviceScaleFactor: 2, mobile: true });
+  await click('.bk-tab[data-page="trials"]', 1500);
+  const wide = await js(`({ page: document.documentElement.scrollWidth, over: [...document.querySelectorAll('#bk-body *')].filter((n) => n.getBoundingClientRect().right > 391 && !n.closest('.bk-wide, svg')).slice(0, 3).map((n) => n.className || n.tagName) })`);
+  check("T21 telefonda taşma yok", wide.page <= 390 && !wide.over.length, JSON.stringify(wide));
+  await shot("trials_phone");
+  await js(`[...document.querySelectorAll('.mn-btn')].find((x) => /Pozisyon/.test(x.textContent)).click()`); await sleep(1500);
+  await js(`(() => { const s = document.getElementById('dd-demo'), o = [...s.options].find((x) => /Faz 2/.test(x.textContent)); s.value = o.value; s.dispatchEvent(new Event('change', { bubbles: true })); })()`); await sleep(1200);
+  const sheet = await js(`(() => { const d = document.getElementById('demo-dock'), body = document.getElementById('dd-body'), was = d.scrollTop; d.scrollTop = 9999;
+    const r = body.getBoundingClientRect(), p = d.getBoundingClientRect(), out = { list: Math.round(r.height), below: Math.round(p.bottom - r.top), bars: document.querySelectorAll('#dd-trial .guard-meter').length,
+      over: [...d.querySelectorAll('*')].filter((n) => n.getBoundingClientRect().right > innerWidth + 1).length }; d.scrollTop = was; return out; })()`);
+  check("T21b telefonda bölme: liste yerinde, taşma yok", sheet.list > 30 && sheet.below > 30 && sheet.bars === 3 && !sheet.over, JSON.stringify(sheet));
+  await shot("trials_phone_pane");
+  await js(`(() => { const s = document.getElementById('dd-demo'); s.value = '${free}'; s.dispatchEvent(new Event('change', { bubbles: true })); })()`); await sleep(900);
+  await send("Emulation.clearDeviceMetricsOverride");
+  // The Pano names them; the running one can be left without a result.
+  await send("Page.navigate", { url: `${process.env.E2E_BASE || "http://127.0.0.1:18750"}/pano` }); await sleep(3500);
+  const pano = await js(`[...document.querySelectorAll('.home-card')].find((c) => /Demo hesap/.test(c.innerText))?.innerText.replace(/\\s+/g, ' ')`);
+  check("T22 Pano'da öteki demo da var", /Serbest demo/.test(pano || "") && /Maven Trading 3-Step 2K · Faz 2/.test(pano || ""), pano);
+  await shot("trials_pano");
+  await js(`[...document.querySelectorAll('.home-card .home-link')].find((x) => /Faz 2/.test(x.textContent)).click()`); await sleep(3000);
+  const there = await js(`({ open: !document.getElementById('demo-dock').hidden, demo: document.getElementById('dd-demo').selectedOptions[0]?.textContent, bars: !document.getElementById('dd-trial').hidden })`);
+  check("T23 Pano'dan o demoya, bölmede de o", there.open && there.demo === "Maven Trading 3-Step 2K · Faz 2" && there.bars, JSON.stringify(there));
+  await click("#dd-reset", 600);
+  const asked = await text(".ask-dlg[open]");
+  await js(`document.querySelector('.ask-dlg button[value="ok"]').click()`); await sleep(1500);
+  v = await view();
+  check("T24 işlemsiz deneme sorulup silindi, serbest demo önde", /bırakılsın mı/.test(asked) && /silinir/.test(asked) && v.account.id === free && v.demos.length === 1
+    && await js(`document.getElementById('dd-demo').hidden && document.getElementById('dd-trial').hidden`), `${asked} | ${v.account.name}`);
+  check("T25 konsolda hata yok", issues.filter((x) => !/400|favicon/.test(x)).length === 0, JSON.stringify(issues.slice(0, 4)));
+} catch (e) {
+  check("beklenmedik hata", false, e.stack || String(e));
+  await shot("trials_error").catch(() => {});
+}
+print(issues);
+b.close();
+process.exit(0);

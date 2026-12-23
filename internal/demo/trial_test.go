@@ -233,6 +233,26 @@ func TestTrailingFloorFollowsAndSurvivesARestart(t *testing.T) {
 	}
 }
 
+// A run that stopped between a close and its verdict has it given by the next.
+func TestAVerdictLeftOpenIsGivenAtTheStart(t *testing.T) {
+	r := newRig(t)
+	a := r.trial(t, nil)
+	r.at(75000)
+	p := r.deal(t, OrderRequest{Side: "long", Lots: 1})
+	if _, err := r.st.CloseDemoPosition(me, p.ID, 76100, store.DemoClosed, r.now, 0, 0); err != nil { // booked, and then nothing
+		t.Fatal(err)
+	}
+	e := New(r.st, nil, r.e.value)
+	e.now = func() time.Time { return r.now }
+	if err := e.Load(); err != nil {
+		t.Fatal(err)
+	}
+	e.review()
+	if got := r.demo(t, a.ID); got.State != store.DemoPassed || got.Balance != 11095 {
+		t.Fatalf("yarım kalan geçiş: %+v", got)
+	}
+}
+
 // Demos side by side answer each for its own: one failing leaves the other's
 // trades alone, and the profit of one does not hold the other up.
 func TestTrialsDoNotShareAFate(t *testing.T) {

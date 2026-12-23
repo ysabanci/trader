@@ -1890,13 +1890,23 @@ td { font-family: var(--mono); font-variant-numeric: tabular-nums; }
   .side-panel .dd-head { padding: 0 16px 12px; }
   .side-panel .dd-title { padding: 4px 0 2px; }
   .side-panel .dd-title small { font-size: 12px; }
+  @media (max-width: 380px) { .side-panel .dd-title small { display: none; } }
   .side-panel .dd-tab { padding: 10px 8px 8px; font-size: 14px; }
   .side-panel .dd-tab:first-child { margin-left: -8px; }
   .side-panel .dd-figs { padding-inline: 0; }
   .side-panel .dd-figs > span { font-size: 12px; }
   .side-panel .dd-figs b { font-size: 15px; }
   .side-panel .dd-card { padding-inline: 16px; }
-
+  /* Half a screen: the pane scrolls as one, and the bars stand side by side so
+     that the positions show under them. */
+  .side-panel .dd-body { flex: none; overflow: visible; }
+  .side-panel .dd-trial:has(.guard-meter) { display: grid; grid-template-columns: repeat(auto-fit, minmax(90px, 1fr)); gap: 0 14px; padding-inline: 0; }
+  .side-panel .dd-trial > p { grid-column: 1 / -1; }
+  .side-panel .dd-trial .gm-head { flex-direction: column; gap: 1px; }
+  .side-panel .dd-trial .gm-left { font-size: 13px; }
+  .side-panel .dd-trial i { display: none; }
+  .side-panel .dd-trial .gm-sub span { display: block; }
+  .side-panel .dd-over-acts .primary { min-height: 40px; }
   .watch-cols { grid-template-columns: 1fr 92px 74px 28px; padding: 6px 16px; font-size: 12px; }
   .watch-row { grid-template-columns: 1fr 92px 74px 28px; min-height: 40px; padding: 2px 16px; }
   .watch-row .tick { font-size: 14px; } .watch-row .last { font-size: 14px; } .watch-row .chg { font-size: 13px; }
@@ -2440,7 +2450,8 @@ html:not(.guest) .guest-only, html.guest .no-guest { display: none !important; }
 .demo-dock { font-size: 12px; }
 .demo-dock[hidden] { display: none; }
 .dd-head {
-  display: grid; grid-template-columns: minmax(0, 1fr) auto auto; grid-template-areas: "title title title" "tabs reset close" "figs figs figs" "fees fees fees";
+  display: grid; grid-template-columns: minmax(0, 1fr) auto auto;
+  grid-template-areas: "title new new" "which which which" "tabs reset close" "figs figs figs" "trial trial trial" "fees fees fees";
   align-items: center; gap: 4px 4px; padding: 2px 6px 8px; flex: none; border-bottom: 1px solid var(--border);
 }
 .dd-head .spacer { display: none; }
@@ -2448,6 +2459,9 @@ html:not(.guest) .guest-only, html.guest .no-guest { display: none !important; }
 .dd-tabs { grid-area: tabs; display: flex; gap: 2px; }
 .dd-title { grid-area: title; padding: 6px 2px 0; font-weight: 600; color: var(--text); }
 .dd-title small { font-size: var(--fs-11); font-weight: 400; color: var(--text-muted); margin-left: 4px; }
+#dd-new { grid-area: new; margin-top: 4px; }
+#demo-new { width: min(560px, calc(100vw - 24px)); }
+#dd-demo { grid-area: which; width: 100%; min-width: 0; text-overflow: ellipsis; }
 #dd-reset { grid-area: reset; }
 #dd-close { grid-area: close; }
 .dd-tab {
@@ -2465,7 +2479,29 @@ html:not(.guest) .guest-only, html.guest .no-guest { display: none !important; }
 .dd-figs i { font-style: normal; color: var(--text-muted); }
 .dd-figs .pos { color: var(--up); }
 .dd-figs .neg { color: var(--down); }
-.dd-body { flex: 1; overflow: auto; min-height: 0; }
+/* What is left of a demo's limits and target, or how it ended
+   (demotrials.js); the bars are the prop panel's (.guard-meter). */
+.dd-trial { grid-area: trial; padding: 4px 2px 0; }
+.dd-trial .guard-meter { padding: 6px 0 4px; border-bottom: 0; }
+.dd-trial i { font-style: normal; }
+.dd-asks, .dd-paused { margin: 4px 0; font-size: var(--fs-12); line-height: 1.45; color: var(--text-2); }
+.dd-paused { color: var(--warn); }
+.dd-over { margin-top: 4px; padding-top: 8px; border-top: 2px solid var(--border-2); }
+.dd-over.passed { border-top-color: var(--up); }
+.dd-over.failed { border-top-color: var(--down); }
+.dd-over-head { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+.dd-over-head b { font-size: var(--fs-16); font-weight: 600; }
+.dd-over.passed b { color: var(--up); }
+.dd-over.failed b { color: var(--down); }
+.dd-over-head span { font: 500 var(--fs-13) var(--mono); font-variant-numeric: tabular-nums; }
+.dd-over p { margin: 4px 0 8px; font-size: var(--fs-12); line-height: 1.45; color: var(--text-2); }
+.dd-over-acts { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; }
+.dd-over-acts .linkish { align-self: center; }
+.dlg-actions .linkish { align-self: center; }
+/* On a short screen the pane scrolls as a whole before the list gets less than
+   a card and a half. */
+.dd-body { flex: 1; overflow: auto; min-height: 150px; }
+.demo-dock { overflow: auto; }
 .dd-empty { margin: 0; padding: 18px 12px; color: var(--text-muted); }
 /* A position, order or closed trade: symbol, side and result on top, the
    figures in a three-column grid, the time and the actions at the foot. */
@@ -2826,6 +2862,30 @@ text.bc-ref-t { font: 11px var(--sans); stroke: none; }
 .bk-row.bk-demo td:first-child { padding-left: 12px; }
 .bk-cut .r { text-align: right; font-family: var(--mono); }
 .bk-cut .pos { color: var(--up); }
+/* Denemeler: one row a trial, its line between what it was and what it made
+   (trialstats.js). The line is ink, not a status colour: the word beside the
+   name says how it ended. */
+.tr-say { margin: 12px 0 0; font-size: var(--fs-13); line-height: 1.5; color: var(--text-2); }
+.tr-all { margin-top: 32px; }
+.tr-row { display: grid; grid-template-columns: minmax(0, 1fr) 128px minmax(128px, auto); gap: 8px 28px; align-items: center; padding: 12px 0; border-bottom: 1px solid var(--border); }
+.tr-row:last-child { border-bottom: 0; }
+.tr-what { display: grid; gap: 3px; min-width: 0; }
+.tr-name { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; font-size: var(--fs-13); }
+.tr-name b { font-weight: 600; }
+.tr-meta { font-size: var(--fs-12); line-height: 1.45; color: var(--text-muted); }
+.tr-line { display: block; width: 128px; height: 42px; }
+.tr-line path { fill: none; stroke: var(--border-2); stroke-width: 1; }
+.tr-line .zero { stroke: var(--text-muted); stroke-dasharray: 2 3; }
+.tr-line polyline { fill: none; stroke: var(--text-2); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+.tr-line circle { fill: var(--text); stroke: var(--surface-1); stroke-width: 2; }
+.tr-end { display: grid; gap: 6px; justify-items: end; }
+.tr-end b { font: 600 var(--fs-14) var(--mono); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.tr-end .pos { color: var(--up); }
+.tr-end .neg { color: var(--down); }
+@media (max-width: 720px) {
+  .tr-row { grid-template-columns: 128px minmax(0, 1fr); }
+  .tr-what { grid-column: 1 / -1; }
+}
 .bk-cut .neg { color: var(--down); }
 
 .bk-settings { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(360px, 100%), 1fr)); gap: var(--space-4); padding-top: var(--space-3); }

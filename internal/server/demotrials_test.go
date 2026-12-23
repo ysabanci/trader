@@ -143,7 +143,7 @@ func TestDemoTrialsAndTheNextPhase(t *testing.T) {
 	}
 	f := rows[2]
 	if f["reason"] != "daily" || num(t, f, "trades") != 2 || num(t, f, "wins") != 0 || num(t, f, "noStop") != 1 || num(t, f, "worstDay") != 1 ||
-		num(t, f, "riskPct") != 1 || num(t, f, "price") <= 0 || num(t, f, "last", "pnl") >= -5000 || len(f["curve"].([]any)) != 3 {
+		num(t, f, "riskPct") != 1 || num(t, f, "price") <= 0 || num(t, f, "loss", "pnl") >= -5000 || num(t, f, "dayLimit") != 5000 || num(t, f, "maxLimit") != 10000 || num(t, f, "target") != 10000 || len(f["curve"].([]any)) != 3 {
 		t.Fatalf("kalan deneme: %v", f)
 	}
 }

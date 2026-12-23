@@ -32,6 +32,23 @@ const WATCH = `(() => {
 })()`;
 const holes = new Set();
 
+// syntheticPrice is internal/market/synthetic.go's price of a symbol whose level
+// is base, at a moment: the suites' market is a fixed function of time, so one
+// that needs a trade to win or to lose looks ahead instead of hoping.
+const fnv = (...parts) => {
+  let h = 0xcbf29ce484222325n;
+  const mix = (byte) => { h = ((h ^ BigInt(byte)) * 0x100000001b3n) & 0xffffffffffffffffn; };
+  for (const p of parts) { for (const c of new TextEncoder().encode(p)) mix(c); mix(0); }
+  return h;
+};
+const unit = (h) => Number(h >> 11n) / 2 ** 53 * 2 - 1;
+const WAVES = [[0.08, 29 * 86400], [0.03, 127 * 3600], [0.012, 19 * 3600], [0.005, 187 * 60], [0.002, 37 * 60], [0.0006, 4 * 60], [0.0002, 47]];
+export function syntheticPrice(symbol, base, ms) {
+  const sec = Math.floor(ms / 1000);
+  const waves = WAVES.reduce((move, [amp, period], i) => move + amp * Math.sin(2 * Math.PI * sec / period + (unit(fnv("phase", symbol, String(i))) + 1) * Math.PI), 0);
+  return base * (1 + waves + 0.0001 * unit(fnv("noise", symbol, String(Math.floor(sec / 60)))));
+}
+
 export async function open({ port = 19291, width = 1440, height = 810, scale = 2, theme = "grafit" } = {}) {
   const chrome = spawn(process.env.E2E_CHROME || "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome", ["--headless=new", "--disable-gpu", "--no-first-run",
     `--remote-debugging-port=${port}`, `--user-data-dir=${TMP}/chrome-kl-${Date.now()}`, `--window-size=${width},${height}`, "about:blank"], { stdio: "ignore" });

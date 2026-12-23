@@ -701,6 +701,13 @@ export function undoable({ text, apply, revert, url, ms = 5000 }) {
 }
 addEventListener("pagehide", () => { for (const e of [...pendingDeletes]) e.flush(); });
 
+// goTo opens one of the app's own addresses (/journal/denemeler), for a module
+// that knows where it points and not who draws it; app.js follows the address.
+export function goTo(path) {
+  history.pushState(null, "", path);
+  dispatchEvent(new PopStateEvent("popstate"));
+}
+
 // ask is the page's own question in place of the browser's confirm() and
 // prompt(): a title, a line of text, the action's name, and optionally one
 // field. It resolves to true (or the field's value) when confirmed, to

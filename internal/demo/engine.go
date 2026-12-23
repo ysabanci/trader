@@ -183,6 +183,7 @@ func (e *Engine) Run(ctx context.Context) {
 	first, stop := context.WithTimeout(ctx, firstLook)
 	e.CheckBars(first)
 	stop()
+	e.review()
 	go e.barLoop(ctx)
 	events, cancel := e.hub.Subscribe()
 	defer cancel()

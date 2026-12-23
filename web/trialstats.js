@@ -1,0 +1,160 @@
+// The Journal's Denemeler page: every evaluation run on the demo, and what
+// they say together — which firm's were passed, what was done differently in
+// the ones that failed, which limit they broke and what they would have cost.
+// A demo is one phase, so one row here is one phase tried. The sums are
+// trialmath.js's; the free demo is held to nothing and is not here.
+
+import { $, el, refill, api, money, num0, signed, day, ticker, goTo } from "./core.js";
+import { showDemo } from "./demo.js";
+import { costOfAll, byFirm, habits, apart, whyFailed, linePoints, ENOUGH } from "./trialmath.js";
+const usd = (v) => `${signed(Math.abs(v) < 0.005 ? 0 : v, money)} $`;
+const tone = (v) => (v > 0.005 ? "pos" : v < -0.005 ? "neg" : "");
+const share = (v, digits = 0) => (v === null ? "—" : `${(v * 100).toFixed(digits)}%`);
+const STATE = { open: ["", "sürüyor"], passed: ["pos", "geçti"], failed: ["bad", "kaldı"], left: ["", "bırakıldı"] };
+const SIGN = { EUR: "€", USD: "$", GBP: "£" };
+const whole = (v) => money(v).replace(/\.00$/, "");
+const costText = (sums) => (sums.length ? sums.map(([cur, v]) => `${whole(v)} ${SIGN[cur] || cur}`).join(" + ") : "—");
+
+let rows = null;
+// renderTrials draws the page into body from what was last read, then reads it
+// again. stays says whether the page is still the one open by then; toJournal
+// opens the Journal on one demo's trades.
+export async function renderTrials(body, stays, toJournal) {
+  if (rows) paint(body, toJournal);
+  else refill(body, el("div", { class: "skel-list" }, [el("div", { class: "skel head" }), ...Array.from({ length: 5 }, () => el("div", { class: "skel row" }))]));
+  rows = await api("/api/demo/trials");
+  if (stays()) paint(body, toJournal);
+}
+
+// openPane goes to the chart with the demo's pane open.
+function openPane(then = () => {}) {
+  goTo("/grafik");
+  setTimeout(() => { if ($("#demo-quick")?.hidden) $("#btn-demo")?.click(); then(); }, 120);
+}
+
+function paint(body, toJournal) {
+  if (!rows.length) {
+    refill(body, el("div", { class: "bk-blank" }, [
+      el("p", { text: "Henüz deneme yok. Demo hesabı bir prop firmasının kurallarıyla başlat: hedefi tamamlayınca geçer, zarar limiti dolunca kalır, sonucu burada birikir." }),
+      el("button", { type: "button", class: "primary small", text: "Yeni demo başlat", onclick: () => openPane(() => $("#dd-new")?.click()) }),
+    ]));
+    return;
+  }
+  const of = (state) => rows.filter((t) => t.state === state);
+  const passed = of("passed"), failed = of("failed"), open = of("open"), over = passed.length + failed.length;
+  const why = whyFailed(rows), cost = costOfAll(rows);
+  refill(body,
+    el("div", { class: "bk-kpis", id: "tr-kpis" }, [
+      tile("Geçen", String(passed.length), over ? `${over} biten denemeden${over >= 5 ? ` · ${share(passed.length / over)}` : ""}` : "henüz biten yok"),
+      tile("Kalan", String(failed.length), [why.daily ? `${why.daily} günlük` : "", why.max ? `${why.max} toplam` : ""].filter(Boolean).join(", ") + (why.n ? " limitten" : "")),
+      tile("Süren", String(open.length), of("left").length ? `${of("left").length} bırakıldı` : ""),
+      tile("Gerçekte ödeyeceğin", costText(cost.sums), `liste fiyatı${cost.unknown ? ` · ${cost.unknown} denemenin fiyatı bilinmiyor` : ""}`,
+        "Bu denemeleri firmalardan alsaydın ödeyeceğin toplam; indirimler hariç. Aylık ücret alan firmada başlayan her ay ayrı sayılır. Sıradaki aşamalar için ayrıca ücret alınmaz."),
+    ]),
+    el("div", { class: "bk-stats" }, [firmCard(), over ? sidesCard(habits(passed), habits(failed)) : null, why.n ? whyCard(why) : null].filter(Boolean)),
+    el("section", { class: "bk-card tr-all" }, [el("h3", { text: "Bütün denemeler" }), el("div", { class: "tr-list" }, rows.map((t) => rowOf(t, why, toJournal)))]),
+  );
+}
+
+function tile(label, value, sub = "", tip = "") {
+  const cash = /[$€£]/.test(value);
+  return el("div", { class: "bk-kpi" }, [el("span", { text: label }), el("b", { text: value, title: tip || null, "data-money": cash ? "" : null }), sub ? el("small", { text: sub }) : null]);
+}
+
+function table(head, lines) {
+  return el("table", { class: "bk-cut" }, [
+    el("thead", {}, [el("tr", {}, head.map((h, i) => el("th", { class: i ? "r" : null, text: h })))]),
+    el("tbody", {}, lines),
+  ]);
+}
+
+function firmCard() {
+  return el("section", { class: "bk-card", id: "tr-firms" }, [
+    el("h3", { text: "Firma bazında" }),
+    table(["Firma", "Geçen", "Kalan", "Süren", "K/Z", "Ücret"], byFirm(rows).map((f) => el("tr", {}, [
+      el("td", { text: f.firm }), el("td", { class: "r", text: String(f.passed) }), el("td", { class: "r", text: String(f.failed) }), el("td", { class: "r", text: String(f.open) }),
+      el("td", { class: `r ${tone(f.pnl)}`, "data-money": "", text: `${signed(Math.round(f.pnl), num0)} $` }),
+      el("td", { class: "r", "data-money": "", text: costText(costOfAll(f.rows).sums) }),
+    ]))),
+  ]);
+}
+
+// sidesCard sets the habits of the passed beside those of the failed, and says
+// in words where they stand apart, once there is enough on both sides.
+function sidesCard(p, f) {
+  const n1 = (v) => (v === null ? "—" : v.toFixed(1)), risk = (v) => (v === null ? "—" : `${v.toFixed(2)}%`);
+  const line = (label, of, tip) => el("tr", {}, [el("td", { text: label, title: tip }), el("td", { class: "r", text: of(p) }), el("td", { class: "r", text: of(f) })]);
+  const gaps = apart(p, f);
+  const say = {
+    risk: `Kaldıklarında işlem başına ${risk(f.risk)} risk almışsın, geçtiklerinde ${risk(p.risk)}.`,
+    perDay: `Kaldıklarında günde ${n1(f.perDay)} işlem açmışsın, geçtiklerinde ${n1(p.perDay)}.`,
+    noStop: `Kaldıklarında işlemlerin ${share(f.noStop)} kadarı stopsuz, geçtiklerinde ${share(p.noStop)}.`,
+  };
+  const words = gaps === null ? `Kıyas için iki taraftan da en az ${ENOUGH} biten deneme gerekir; şimdiki fark şans olabilir.`
+    : gaps.length ? gaps.map((k) => say[k]).join(" ") : "Risk, işlem sayısı ve stop kullanımı iki tarafta birbirine yakın.";
+  return el("section", { class: "bk-card", id: "tr-sides" }, [
+    el("h3", { text: "Geçenler ve kalanlar" }),
+    table(["", `Geçen (${p.n})`, `Kalan (${f.n})`], [
+      line("İşlem başına risk", (x) => risk(x.risk), "Stoplu işlemlerde giriş ile stop arası, hesabın yüzdesi olarak"),
+      line("Günde işlem", (x) => n1(x.perDay), "İşlem sayısı ÷ işlem yapılan gün"),
+      line("Kazanma oranı", (x) => share(x.winRate), "Kârla kapanan işlemler ÷ bütün işlemler"),
+      line("Stopsuz işlem", (x) => share(x.noStop), "Kapanırken stopu olmayan işlemler"),
+      line("İşlem günü", (x) => n1(x.days), "Deneme başına, işlem yapılan gün"),
+    ]),
+    el("p", { class: "tr-say", text: words }),
+  ]);
+}
+
+function whyCard(why) {
+  const line = (k, v, tip = "") => el("div", { class: "bk-kv" }, [el("span", { text: k, title: tip || null }), el("b", { text: v })]);
+  const [first] = why.symbols;
+  return el("section", { class: "bk-card", id: "tr-why" }, [
+    el("h3", { text: "Neden kaldın" }),
+    line("Günlük zarar limiti", String(why.daily)), line("Toplam zarar limiti", String(why.max)),
+    line("Limitin yarısını tek işlem götürdü", `${why.single} / ${why.n}`, "Kalan denemelerde en büyük tek zararın, dolan limitteki payı yarıya ulaşanlar"),
+    first ? line("En ağır zararın sembolü", `${ticker(first[0])}${why.n > 1 ? ` (${first[1]} / ${why.n})` : ""}`) : null,
+  ]);
+}
+
+/* ── one trial ──────────────────────────────────────────────────────── */
+
+const NS = "http://www.w3.org/2000/svg";
+const W = 120, H = 34;
+
+// lineOf is how the profit went, trade by trade. The box is the phase itself:
+// its top edge the target, its bottom one the overall limit, so the rows can be
+// held against each other. The figures it is drawn from stand beside it.
+function lineOf(t) {
+  const { points, zero } = linePoints(t, W, H), node = (tag, attrs) => {
+    const n = document.createElementNS(NS, tag);
+    for (const [k, v] of Object.entries(attrs)) n.setAttribute(k, String(v));
+    return n;
+  };
+  const pic = node("svg", { viewBox: `-2 -4 ${W + 8} ${H + 8}`, class: "tr-line", role: "img", "aria-label": `Kâr ve zararın gidişi, sonunda ${usd(t.pnl)}` });
+  const [x, y] = points.at(-1);
+  pic.append(
+    node("path", { class: "edge", d: `M0 0H${W}M0 ${H}H${W}` }), node("path", { class: "zero", d: `M0 ${zero.toFixed(1)}H${W}` }),
+    node("polyline", { points: points.map((p) => p.map((v) => v.toFixed(1)).join(",")).join(" ") }), node("circle", { cx: x.toFixed(1), cy: y.toFixed(1), r: 3 }),
+  );
+  return el("span", { class: "tr-pic", title: `Üst kenar hedef${t.target ? ` (${whole(t.target)} $)` : " (yok)"}, alt kenar toplam limit (${whole(t.maxLimit || 0)} $), kesik çizgi başlangıç` }, [pic]);
+}
+
+function rowOf(t, why, toJournal) {
+  const [chip, word] = STATE[t.state], from = day(t.created), to = t.ended ? day(t.ended) : "";
+  const used = (v) => `${Math.round((v || 0) * 100)}%`;
+  const how = t.state === "failed" ? `${t.reason === "daily" ? "günlük" : "toplam"} limit doldu${t.loss ? `; en ağır zarar ${ticker(t.loss.symbol)} ${usd(t.loss.pnl)}, limitin ${used(why.share(t))} kadarı` : ""}`
+    : `en çok günlük limitin ${used(t.worstDay)}, toplam limitin ${used(t.worstMax)} kadarı kullanıldı`;
+  return el("div", { class: "tr-row", "data-id": String(t.id) }, [
+    el("div", { class: "tr-what" }, [
+      el("div", { class: "tr-name" }, [el("b", { text: t.name }), el("span", { class: `bk-flag ${chip}`, text: word })]),
+      el("span", { class: "tr-meta", text: `${from}${to && to !== from ? ` – ${to}` : ""} · ${t.trades ? `${t.trades} işlem · ${t.tradingDays} işlem günü` : "işlem yok"}` }),
+      t.trades ? el("span", { class: "tr-meta", "data-money": "", text: how }) : null,
+    ]),
+    lineOf(t),
+    el("div", { class: "tr-end" }, [
+      el("b", { class: `dir ${tone(t.pnl)}`, "data-money": "", text: usd(t.pnl) }),
+      t.state === "open" ? el("button", { type: "button", class: "ghost small", text: "Grafikte aç", onclick: async () => { await showDemo(t.id); openPane(); } })
+        : t.trades ? el("button", { type: "button", class: "ghost small", text: "İşlemleri", title: "Bu denemenin işlemlerini Journal'da göster", onclick: () => toJournal(t.name) }) : null,
+    ]),
+  ]);
+}
