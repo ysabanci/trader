@@ -45,6 +45,9 @@ try {
   check("P0c program aşamayı ve boyutu açar; boyut seçilmeden bakiye sorulmaz, seçilince kurallar ve bakiye hazır",
     mid.rows.join() === "Aşama,Boyut" && mid.on.join() === "Faz 1" && mid.balance === null && s.on.join() === "Faz 1,25K 199.99 $" && s.balance === "25000" && s.sum.length === 4 && /199\.99 \$, tek sefer/.test(s.note) && s.link.startsWith("https://fundednext.com/"), JSON.stringify({ mid, s }));
   await b.shot("prop_panel_pick");
+  // One name for a place, here as in the dialog.
+  await choose(PANEL, "pp-firm", "FTMO"); await choose(PANEL, "pp-program", "1-Step"); await chip(PANEL, "Boyut", "10K");
+  check("P0c2 sıfırlama yeri tek adla: Prag", (await steps(PANEL)).sum.some((t) => /00:00 Prag$/.test(t)), JSON.stringify((await steps(PANEL)).sum));
   // Another firm takes the place of all of it; one programme alone is taken.
   await choose(PANEL, "pp-firm", "Topstep");
   const top = await steps(PANEL);

@@ -14,14 +14,19 @@ const MODE_LABEL = {
   trailing_live: "anlık takipli",
 };
 
+// ZONES names the reset zones the server offers (propZones), in a word.
+const ZONES = {
+  "Europe/Prague": "Prag", "Europe/Berlin": "Berlin", "Europe/London": "Londra", "Europe/Istanbul": "İstanbul", "America/New_York": "New York",
+  "America/Chicago": "Chicago", "Asia/Tokyo": "Tokyo", "Australia/Sydney": "Sidney",
+};
+
 const two = (v) => String(v || 0).padStart(2, "0");
 export const resetTime = (p) => `${two(p.resetHour)}:${two(p.resetMinute)}`;
 
 // rulesOf says a profile's rules the way the card, the dialog and the panel
-// all show them: only the ones that are set. zones gives a reset zone its
-// short name.
-export function rulesOf(p, zones = {}) {
-  const out = [], zone = zones[p.resetZone] || String(p.resetZone || "").split("/").pop().replace("_", " ");
+// all show them: only the ones that are set.
+export function rulesOf(p) {
+  const out = [], zone = ZONES[p.resetZone] || p.resetZone || "UTC";
   if (p.profitTargetPct > 0) out.push(["Hedef", `${p.profitTargetPct}%`]);
   if (p.dailyLossPct > 0) out.push(["Günlük", `${p.dailyLossPct}%${p.dailyPauses ? " (günü durdurur)" : ""} · ${resetTime(p)} ${zone}`]);
   if (p.maxLossPct > 0) out.push(["Toplam", `${p.maxLossPct}% · ${MODE_LABEL[p.maxLossMode] || p.maxLossMode}`]);
