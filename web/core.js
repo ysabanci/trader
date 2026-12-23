@@ -26,6 +26,10 @@ export function el(tag, attrs = {}, children = []) {
   return node;
 }
 
+// refill replaces what a node holds, skipping an empty part as el does: the
+// browser's own replaceChildren writes a null out as the word "null".
+export const refill = (node, ...parts) => node.replaceChildren(...parts.filter((c) => c !== null && c !== undefined && c !== false));
+
 // extLink renders a feed's link, or plain text when the address is not an
 // absolute http(s) URL. Links come from third-party feeds; a javascript: href
 // would run in the panel's own origin when clicked. The server already drops
@@ -357,6 +361,10 @@ export function compact(v) {
 const dtDay = new Intl.DateTimeFormat("tr-TR", { day: "numeric", month: "short" });
 const dtFull = new Intl.DateTimeFormat("tr-TR", { day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" });
 const dtTime = new Intl.DateTimeFormat("tr-TR", { hour: "2-digit", minute: "2-digit" });
+
+// isSet tells a time that was set from the server's empty one, the year 1,
+// which is text like any other and reads "1 Oca 1".
+export const isSet = (t) => !!t && !String(t).startsWith("0001-");
 
 export const day = (t) => dtDay.format(new Date(t));
 export const stamp = (t) => dtFull.format(new Date(t));

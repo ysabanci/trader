@@ -5,7 +5,7 @@
 // list, with the İstatistik and Ayarlar sheets beside it. Demo trades arrive
 // on their own, prices and K/Z filled.
 
-import { $, $$, el, api, post, del, toast, guard, onLive, money, ticker, placeMenu, NUM_LOCALE, undoable, markChange, minus, signed } from "./core.js";
+import { $, $$, el, api, post, del, toast, guard, onLive, money, ticker, placeMenu, NUM_LOCALE, undoable, markChange, minus, signed, isSet } from "./core.js";
 import { rows, perf, account, breakdown, fromTR, trParts, DAYS, dayTotals, monthGrid, monthTotals, equityDays, latestAccount } from "./bookmath.js";
 import { balanceChart } from "./bookcharts.js";
 import { openDialog as openTradeDialog } from "./journal.js";
@@ -494,10 +494,6 @@ function flashField(field, cls) {
 }
 
 /* ── editing ────────────────────────────────────────────────────────── */
-
-// isSet tells a real time from Go's zero time, which is how the server writes
-// an exit that has not happened.
-const isSet = (ts) => !!ts && !String(ts).startsWith("0001-");
 
 // apply writes one typed cell into a trade, the way the journal stores it.
 function apply(t, c, raw) {

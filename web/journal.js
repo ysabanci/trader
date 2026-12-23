@@ -2,7 +2,7 @@
 // scored in R and — with a firm profile selected — put through the same rule
 // engine a simulation goes through.
 
-import { $, el, api, post, del, toast, guard, money, num0, ok, ticker, venue, venueTag, ask } from "./core.js";
+import { $, el, api, post, del, toast, guard, money, num0, ok, ticker, venue, venueTag, ask, signed } from "./core.js";
 import { renderPropReport } from "./prop.js";
 import { loadSpec, recalc, showQuote, currentSize } from "./ticket.js";
 
@@ -232,7 +232,7 @@ function renderStats(st) {
   ].filter(Boolean));
 }
 
-const sign = (v) => (ok(v) ? (v >= 0 ? "+" : "") + v.toFixed(2) : "—");
+const sign = (v) => (ok(v) ? signed(v, (a) => a.toFixed(2)) : "—");
 const cls = (v) => (v > 0 ? "pos" : v < 0 ? "neg" : "");
 
 function stat(k, v, sub, extra) {

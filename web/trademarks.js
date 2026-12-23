@@ -11,7 +11,7 @@
 // arrows whenever its bars change (paintTradeMarks) and the lines with every
 // frame of its canvas (paintTradeLines).
 
-import { api, money } from "./core.js";
+import { api, money, signed } from "./core.js";
 import { logicalToX } from "./coords.js";
 
 const KEY = "trade-marks";
@@ -175,8 +175,8 @@ export function tradeName(tr) {
   const lines = [head.join(" · ")];
   lines.push(tr.exitTime ? `${fmt(tr.entryPrice)} → ${fmt(tr.exitPrice)}` : `Giriş ${fmt(tr.entryPrice)} · açık`);
   const res = [];
-  if (tr.exitTime && tr.pnl != null) res.push(`${tr.pnl >= 0 ? "+" : "−"}${money(Math.abs(tr.pnl))} $`);
-  if (tr.r != null) res.push(`${tr.r >= 0 ? "+" : "−"}${Math.abs(tr.r).toFixed(2)}R`);
+  if (tr.exitTime && tr.pnl != null) res.push(`${signed(tr.pnl, money)} $`);
+  if (tr.r != null) res.push(`${signed(tr.r, (a) => a.toFixed(2))}R`);
   if (tr.exitTime && tr.outcome) res.push(OUTCOME[tr.outcome] || tr.outcome);
   if (res.length) lines.push(res.join(" · "));
   return lines.join("\n");

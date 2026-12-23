@@ -160,6 +160,19 @@ try {
   const ver = await js(`fetch('/api/health').then((r) => r.json()).then((h) => [h.version, document.getElementById('app-version').textContent])`);
   check("U15 sürüm hesap menüsünde", /^\d+\.\d+\.\d+$/.test(ver[0]) && ver[1].startsWith(`Terminal v${ver[0]}`), JSON.stringify(ver));
   await shot("v11_chart");
+
+  // A saved chart with no picture and no window: its page and the strip over
+  // the chart leave the missing parts out instead of writing something there.
+  await js(`fetch('/api/snapshots', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name: 'Sade kayıt', symbol: 'binance:BTCUSDT', interval: '15m', drawings: [] }) }).then((r) => r.status)`);
+  await js(`history.pushState(null, '', '/kayitli'); dispatchEvent(new PopStateEvent('popstate'))`); await sleep(1500);
+  const card = `[...document.querySelectorAll('.snap-card')].find((c) => c.querySelector('.nm')?.textContent === 'Sade kayıt')`;
+  await js(`[...(${card})?.querySelectorAll('button') || []].find((x) => x.textContent === 'Düzenle')?.click()`); await sleep(1200);
+  const page = await js(`(() => { const d = document.getElementById('detail-body'); return { loose: [...d.childNodes].filter((n) => n.nodeType === 3).map((n) => n.nodeValue), meta: d.querySelector('.detail-meta')?.innerText.replace(/\\s+/g, ' ') || '' }; })()`);
+  await js(`document.getElementById('detail-body').closest('dialog').close()`);
+  await js(`[...(${card})?.querySelectorAll('button') || []].find((x) => x.textContent === 'Aç')?.click()`); await sleep(3500);
+  const strip = await js(`(() => { const h = document.getElementById('snap-banner'); return { shown: !h.hidden, loose: [...h.childNodes].filter((n) => n.nodeType === 3).length, text: h.innerText.replace(/\\s+/g, ' ') }; })()`);
+  check("U16 resimsiz ve aralıksız kaydın sayfası ve grafiğin üstündeki şerit boş parça yazmıyor",
+    page.loose.length === 0 && /^BTCUSDT 15m kayıt: /.test(page.meta) && !/→/.test(page.meta) && strip.shown && strip.loose === 0 && /Sade kayıt/.test(strip.text), JSON.stringify({ page, strip }));
 } catch (err) {
   check("betik", false, err.message);
 }

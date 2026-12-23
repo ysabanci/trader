@@ -3,9 +3,9 @@
 // own.
 
 import {
-  $, $$, el, extLink, api, post, patch, del, toast, guard, onLive, placeMenu,
+  $, $$, el, refill, extLink, api, post, patch, del, toast, guard, onLive, placeMenu,
   initTheme, onTheme, setTheme, THEMES, connectLive, startClock,
-  price, pct, money, num0, num1, signClass, ago, stamp, ticker, ok, undoable,
+  price, pct, money, num0, num1, signClass, ago, stamp, isSet, ticker, ok, undoable,
   privacyOn, setPrivacy, whoAmI,
 } from "./core.js";
 import { initChart, loadWatchlist, refreshChartTheme, restoreIndicators, openSaved, chartState, liveQuote, chartFocused, setFocus, loadSymbol, LAYERS, toggleLayer, startOn, openFirst, openSymbolSearch } from "./chart.js";
@@ -774,7 +774,8 @@ const openDetail = guard(async (id) => {
   // The headlines from the window the chart covers: this is the reason the
   // saved chart and the news feed share a database.
   let newsBox = null;
-  if (s.from && s.to) {
+  const framed = isSet(s.from) && isSet(s.to);
+  if (framed) {
     const q = new URLSearchParams({ since: s.from, until: s.to, limit: "40" });
     const items = await api(`/api/news?${q}`).catch(() => []);
     if (items.length) {
@@ -789,7 +790,7 @@ const openDetail = guard(async (id) => {
     }
   }
 
-  $("#detail-body").replaceChildren(
+  refill($("#detail-body"),
     el("div", { class: "detail-head" }, [
       el("h3", { text: s.name }),
       el("button", { class: "ghost small", text: "✕", onclick: () => dlg.close() }),
@@ -799,7 +800,7 @@ const openDetail = guard(async (id) => {
       el("span", { text: ticker(s.symbol), title: s.symbol }),
       el("span", { text: s.interval }),
       el("span", { text: `kayıt: ${stamp(s.created)}` }),
-      s.from && s.to ? el("span", { text: `${stamp(s.from)} → ${stamp(s.to)}` }) : null,
+      framed ? el("span", { text: `${stamp(s.from)} → ${stamp(s.to)}` }) : null,
     ]),
     el("label", { class: "muted" }, ["İsim", nameInput]),
     el("label", { class: "muted" }, ["Not", noteInput]),
