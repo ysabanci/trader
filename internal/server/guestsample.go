@@ -260,10 +260,12 @@ func (s *Server) writeGuest(bars map[string][]market.Candle, done []guestTrade, 
 		}
 	}
 	began := now.AddDate(0, 0, -guestDays)
-	if _, err := s.store.ResetDemo(guestOwner, demoStart, began); err != nil {
+	acct, err := s.store.ResetDemo(guestOwner, demoStart, began)
+	if err != nil {
 		return err
 	}
 	for _, t := range done {
+		t.pos.DemoID = acct.ID
 		p, err := s.store.OpenDemoPosition(t.pos, 0)
 		if err != nil {
 			return err
@@ -276,7 +278,7 @@ func (s *Server) writeGuest(bars map[string][]market.Candle, done []guestTrade, 
 		}
 	}
 	if open != nil {
-		open.pos.MAE, open.pos.MFE = open.mae, open.mfe
+		open.pos.MAE, open.pos.MFE, open.pos.DemoID = open.mae, open.mfe, acct.ID
 		p, err := s.store.OpenDemoPosition(open.pos, 0)
 		if err != nil {
 			return err
@@ -405,7 +407,11 @@ func (s *Server) guestProp(now time.Time) error {
 	if err != nil {
 		return err
 	}
-	p, err := s.store.SaveProp(guestOwner, prop.Presets()[0].At(0, 100000))
+	preset := s.presetOf("FTMO", "2-Step")
+	if preset == nil {
+		return errors.New("örnek hesabın prop programı listede yok")
+	}
+	p, err := s.store.SaveProp(guestOwner, preset.At(0, 100000))
 	if err != nil {
 		return fmt.Errorf("prop profili: %w", err)
 	}

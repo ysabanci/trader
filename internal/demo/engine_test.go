@@ -450,7 +450,7 @@ func TestForgetDropsOneOwner(t *testing.T) {
 // all have it taken off.
 func TestCommission(t *testing.T) {
 	r := newRig(t)
-	r.e.Charge(func(owner, symbol string, value float64) float64 {
+	r.e.Charge(func(owner string, _ int64, symbol string, value float64) float64 {
 		if owner != me || symbol != "binance:BTCUSDT" {
 			t.Errorf("asked for %s %s", owner, symbol)
 		}

@@ -527,7 +527,7 @@ func (s *Store) PruneAuthEvents(now time.Time, keep time.Duration) (int64, error
 // plus the news-source tables, which are keyed on owner rather than merely
 // carrying it.
 var personalTables = append(append([]string{}, ownedTables...), "news_sources", "news_seeded", "news_favorites",
-	"demo_accounts", "demo_orders", "demo_positions")
+	"demo_accounts", "demos", "demo_orders", "demo_positions")
 
 // ReassignOwner moves every personal row from one owner key to another, all or
 // nothing. It is how the data kept under "local" before accounts existed
@@ -572,9 +572,9 @@ func (s *Store) SchemaCheck() error {
 		`SELECT COUNT(*) FROM calendar_events WHERE tentative = 0 AND all_day = 0 AND url = ''`,
 		`SELECT COUNT(*) FROM user_prefs WHERE key = ''`,
 		`SELECT COUNT(*) FROM prop_profiles WHERE reset_minute = 0 AND daily_of_day = 0 AND daily_pauses = 0 AND program = '' AND phase = ''`,
-		`SELECT COUNT(*) FROM demo_accounts WHERE fees = ''`,
-		`SELECT COUNT(*) FROM demo_positions WHERE fee = 0 AND changed = 0`,
-		`SELECT COUNT(*) FROM demo_orders WHERE changed = 0`,
+		`SELECT COUNT(*) FROM demos WHERE state = '' AND rules = '' AND picked = 0`,
+		`SELECT COUNT(*) FROM demo_positions WHERE fee = 0 AND changed = 0 AND demo_id = 0`,
+		`SELECT COUNT(*) FROM demo_orders WHERE changed = 0 AND demo_id = 0`,
 		`SELECT COUNT(*) FROM prop_firms WHERE told = 0`,
 		`SELECT COUNT(*) FROM prop_programs WHERE updated = 0`,
 	} {

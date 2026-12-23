@@ -44,7 +44,10 @@ type Preset struct {
 	// the list price: most firms run a discount most of the time.
 	FeeCurrency string `json:"feeCurrency"`
 	Monthly     bool   `json:"monthly,omitempty"`
-
+	// DayHigher says the day's limit hangs from the better of the balance and
+	// the equity the day opened with. The panel, which knows no equity but the
+	// one now, says so in the note; the demo, which does, goes by it.
+	DayHigher bool `json:"dayHigher,omitempty"`
 	// Costs is what the firm takes for dealing, nil where that is not known.
 	Costs *Costs `json:"costs,omitempty"`
 
@@ -168,7 +171,7 @@ func (b *book) add(firm string, list ...Preset) {
 		if p.FeeCurrency == "" {
 			p.FeeCurrency = "USD"
 		}
-		p.Costs = costsOf(firm, p.Program)
+		p.Costs, p.DayHigher = costsOf(firm, p.Program), strings.Contains(p.Rules.Note, higher)
 		b.out = append(b.out, p)
 	}
 }

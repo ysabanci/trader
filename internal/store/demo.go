@@ -9,8 +9,8 @@ import (
 	"time"
 )
 
-// demoSchema holds the demo account: play money traded at live prices. The
-// account's balance moves only when a position closes, by what it made; the
+// demoSchema holds what the demos (demos.go) trade: play money at live prices.
+// A demo's balance moves only when a position closes, by what it made; the
 // open positions float on top of it and are priced by whoever reads them.
 //
 // A position opened here is also written to the journal (source "demo"), and
@@ -40,7 +40,8 @@ CREATE TABLE IF NOT EXISTS demo_orders (
   created     INTEGER NOT NULL,
   done        INTEGER NOT NULL DEFAULT 0,
   position_id INTEGER NOT NULL DEFAULT 0,
-  changed     INTEGER NOT NULL DEFAULT 0
+  changed     INTEGER NOT NULL DEFAULT 0,
+  demo_id     INTEGER NOT NULL DEFAULT 0
 );
 CREATE INDEX IF NOT EXISTS demo_orders_owner ON demo_orders (owner, status);
 CREATE TABLE IF NOT EXISTS demo_positions (
@@ -66,7 +67,8 @@ CREATE TABLE IF NOT EXISTS demo_positions (
   closed_sum REAL NOT NULL DEFAULT 0,
   realized   REAL NOT NULL DEFAULT 0,
   fee        REAL NOT NULL DEFAULT 0,
-  changed    INTEGER NOT NULL DEFAULT 0
+  changed    INTEGER NOT NULL DEFAULT 0,
+  demo_id    INTEGER NOT NULL DEFAULT 0
 );
 CREATE INDEX IF NOT EXISTS demo_positions_owner ON demo_positions (owner, outcome);
 `
@@ -100,19 +102,6 @@ var ErrNoDemo = errors.New("demo hesap yok")
 // on: filled, cancelled or closed in the meantime.
 var ErrDemoGone = errors.New("emir ya da pozisyon artık açık değil")
 
-// DemoAccount is the play-money balance.
-type DemoAccount struct {
-	Owner    string    `json:"-"`
-	Currency string    `json:"currency"`
-	Start    float64   `json:"start"`
-	Balance  float64   `json:"balance"`
-	Created  time.Time `json:"created"`
-	// Fees says whose commission its trades pay: "" the firm of the prop
-	// account being tracked, DemoNoFees nobody's, else a programme's as
-	// "firm|program".
-	Fees string `json:"fees"`
-}
-
 // DemoNoFees is the DemoAccount.Fees of an account that trades free of
 // commission.
 const DemoNoFees = "none"
@@ -121,6 +110,7 @@ const DemoNoFees = "none"
 type DemoOrder struct {
 	ID         int64      `json:"id"`
 	Owner      string     `json:"-"`
+	DemoID     int64      `json:"demo"`
 	Symbol     string     `json:"symbol"`
 	Side       string     `json:"side"` // long or short
 	Type       string     `json:"type"` // limit or stop
@@ -150,6 +140,7 @@ type DemoOrder struct {
 type DemoPosition struct {
 	ID         int64      `json:"id"`
 	Owner      string     `json:"-"`
+	DemoID     int64      `json:"demo"`
 	Symbol     string     `json:"symbol"`
 	Side       string     `json:"side"`
 	Lots       float64    `json:"lots"`
@@ -170,6 +161,8 @@ type DemoPosition struct {
 	ClosedLots float64    `json:"closedLots,omitempty"`
 	ClosedSum  float64    `json:"-"`
 	Realized   float64    `json:"realized,omitempty"`
+	// Booked is what the close that returned it put on the balance.
+	Booked float64 `json:"-"`
 	// Changed is when it was opened or its stop and target last moved, as
 	// DemoOrder's.
 	Changed time.Time `json:"-"`
@@ -207,74 +200,13 @@ func (p *DemoPosition) Stretch(price float64) bool {
 	return moved
 }
 
-// DemoAccountOf returns owner's demo account, ErrNoDemo if there is none.
-func (s *Store) DemoAccountOf(owner string) (DemoAccount, error) {
-	a := DemoAccount{Owner: owner}
-	var created int64
-	err := s.db.QueryRow(`SELECT currency, start_balance, balance, created, fees FROM demo_accounts WHERE owner=?`, owner).
-		Scan(&a.Currency, &a.Start, &a.Balance, &created, &a.Fees)
-	if errors.Is(err, sql.ErrNoRows) {
-		return a, ErrNoDemo
-	}
-	a.Created = time.UnixMilli(created).UTC()
-	return a, err
-}
-
-// SetDemoFees says whose commission owner's demo trades pay from now on.
-func (s *Store) SetDemoFees(owner, fees string) error {
-	res, err := s.db.Exec(`UPDATE demo_accounts SET fees=? WHERE owner=?`, fees, owner)
-	if err != nil {
-		return err
-	}
-	if n, _ := res.RowsAffected(); n == 0 {
-		return ErrNoDemo
-	}
-	return nil
-}
-
-// ResetDemo starts owner's demo account over at balance: the pending orders
-// and the history go, the journal keeps what it recorded. It refuses while a
-// position is open, which would otherwise be left in the journal with no
-// way to close.
-func (s *Store) ResetDemo(owner string, balance float64, now time.Time) (DemoAccount, error) {
-	if !(balance > 0) || balance > 1e9 {
-		return DemoAccount{}, errors.New("bakiye 0 ile 1 milyar arasında olmalı")
-	}
-	tx, err := s.db.Begin()
-	if err != nil {
-		return DemoAccount{}, err
-	}
-	defer tx.Rollback()
-	var open int
-	if err := tx.QueryRow(`SELECT COUNT(*) FROM demo_positions WHERE owner=? AND outcome=?`, owner, DemoOpen).Scan(&open); err != nil {
-		return DemoAccount{}, err
-	}
-	if open > 0 {
-		return DemoAccount{}, errors.New("önce açık pozisyonları kapat")
-	}
-	for _, q := range []string{`DELETE FROM demo_orders WHERE owner=?`, `DELETE FROM demo_positions WHERE owner=?`} {
-		if _, err := tx.Exec(q, owner); err != nil {
-			return DemoAccount{}, err
-		}
-	}
-	if _, err := tx.Exec(`INSERT INTO demo_accounts (owner, currency, start_balance, balance, created) VALUES (?, 'USD', ?, ?, ?)
-		ON CONFLICT(owner) DO UPDATE SET start_balance=excluded.start_balance, balance=excluded.balance, created=excluded.created`,
-		owner, balance, balance, now.UnixMilli()); err != nil {
-		return DemoAccount{}, err
-	}
-	if err := tx.Commit(); err != nil {
-		return DemoAccount{}, err
-	}
-	return s.DemoAccountOf(owner)
-}
-
-const demoOrderColumns = `id, owner, symbol, side, type, lots, price, stop, target, status, created, done, position_id, changed`
+const demoOrderColumns = `id, owner, symbol, side, type, lots, price, stop, target, status, created, done, position_id, changed, demo_id`
 
 func scanDemoOrder(sc scanner) (DemoOrder, error) {
 	var o DemoOrder
 	var created, done, changed int64
 	err := sc.Scan(&o.ID, &o.Owner, &o.Symbol, &o.Side, &o.Type, &o.Lots, &o.Price, &o.Stop, &o.Target,
-		&o.Status, &created, &done, &o.PositionID, &changed)
+		&o.Status, &created, &done, &o.PositionID, &changed, &o.DemoID)
 	o.Created = time.UnixMilli(created).UTC()
 	o.Changed = time.UnixMilli(max(created, changed)).UTC()
 	if done > 0 {
@@ -285,14 +217,14 @@ func scanDemoOrder(sc scanner) (DemoOrder, error) {
 }
 
 const demoPositionColumns = `id, owner, symbol, side, lots, entry, entry_ts, stop, target, exit, exit_ts,
-	outcome, pnl, contract, rate, journal_id, mae, mfe, closed_lots, closed_sum, realized, fee, changed`
+	outcome, pnl, contract, rate, journal_id, mae, mfe, closed_lots, closed_sum, realized, fee, changed, demo_id`
 
 func scanDemoPosition(sc scanner) (DemoPosition, error) {
 	var p DemoPosition
 	var entry, exit, changed int64
 	err := sc.Scan(&p.ID, &p.Owner, &p.Symbol, &p.Side, &p.Lots, &p.Entry, &entry, &p.Stop, &p.Target,
 		&p.Exit, &exit, &p.Outcome, &p.PnL, &p.Contract, &p.Rate, &p.JournalID,
-		&p.MAE, &p.MFE, &p.ClosedLots, &p.ClosedSum, &p.Realized, &p.Fee, &changed)
+		&p.MAE, &p.MFE, &p.ClosedLots, &p.ClosedSum, &p.Realized, &p.Fee, &changed, &p.DemoID)
 	p.EntryTime = time.UnixMilli(entry).UTC()
 	p.Changed = time.UnixMilli(max(entry, changed)).UTC()
 	if exit > 0 {
@@ -352,9 +284,11 @@ func (s *Store) DemoOpen(owner string) ([]DemoPosition, error) {
 	return queryDemoPositions(s.db, `owner=? AND outcome=? ORDER BY id`, owner, DemoOpen)
 }
 
-// DemoHistory returns owner's closed positions, the latest first.
+// DemoHistory returns the closed positions of the demo owner is looking at,
+// the latest first.
 func (s *Store) DemoHistory(owner string, limit int) ([]DemoPosition, error) {
-	return queryDemoPositions(s.db, `owner=? AND outcome<>? ORDER BY exit_ts DESC, id DESC LIMIT ?`, owner, DemoOpen, limit)
+	return queryDemoPositions(s.db, `demo_id=(SELECT id FROM demos WHERE owner=? ORDER BY picked DESC, id DESC LIMIT 1)
+		AND outcome<>? ORDER BY exit_ts DESC, id DESC LIMIT ?`, owner, DemoOpen, limit)
 }
 
 // DemoSymbols lists the symbols with a pending order or an open position:
@@ -392,11 +326,11 @@ func (s *Store) AddDemoOrder(o DemoOrder) (DemoOrder, error) {
 		return o, err
 	}
 	defer tx.Rollback()
-	if err := demoReady(tx, o.Owner); err != nil {
+	if _, err := demoReady(tx, o.Owner, o.DemoID); err != nil {
 		return o, err
 	}
-	res, err := tx.Exec(`INSERT INTO demo_orders (owner, symbol, side, type, lots, price, stop, target, status, created)
-		VALUES (?,?,?,?,?,?,?,?,?,?)`, o.Owner, o.Symbol, o.Side, o.Type, o.Lots, o.Price, o.Stop, o.Target, DemoPending, o.Created.UnixMilli())
+	res, err := tx.Exec(`INSERT INTO demo_orders (owner, symbol, side, type, lots, price, stop, target, status, created, demo_id)
+		VALUES (?,?,?,?,?,?,?,?,?,?,?)`, o.Owner, o.Symbol, o.Side, o.Type, o.Lots, o.Price, o.Stop, o.Target, DemoPending, o.Created.UnixMilli(), o.DemoID)
 	if err != nil {
 		return o, err
 	}
@@ -407,23 +341,38 @@ func (s *Store) AddDemoOrder(o DemoOrder) (DemoOrder, error) {
 	return o, tx.Commit()
 }
 
-// demoReady checks owner has an account with room for one more order.
-func demoReady(tx *sql.Tx, owner string) error {
-	var one int
-	if err := tx.QueryRow(`SELECT 1 FROM demo_accounts WHERE owner=?`, owner).Scan(&one); err != nil {
-		if errors.Is(err, sql.ErrNoRows) {
-			return ErrNoDemo
-		}
-		return err
+// ErrDemoOver is returned for a trade in a demo that has ended.
+var ErrDemoOver = errors.New("bu demo bitti; yeni işlem için yeni demo başlat")
+
+// demoReady checks that owner's demo id takes trades and that there is room
+// for one more, and returns the name its trades are filed under.
+func demoReady(tx *sql.Tx, owner string, id int64) (string, error) {
+	name, err := demoRunning(tx, owner, id)
+	if err != nil {
+		return "", err
 	}
 	n, err := demoActive(tx, owner)
 	if err != nil {
-		return err
+		return "", err
 	}
 	if n >= MaxDemoOrders {
-		return fmt.Errorf("en fazla %d açık emir ve pozisyon olabilir", MaxDemoOrders)
+		return "", fmt.Errorf("en fazla %d açık emir ve pozisyon olabilir", MaxDemoOrders)
 	}
-	return nil
+	return name, nil
+}
+
+func demoRunning(tx *sql.Tx, owner string, id int64) (string, error) {
+	var name, state string
+	err := tx.QueryRow(`SELECT name, state FROM demos WHERE owner=? AND id=?`, owner, id).Scan(&name, &state)
+	switch {
+	case errors.Is(err, sql.ErrNoRows):
+		return "", ErrNoDemo
+	case err != nil:
+		return "", err
+	case state != DemoRunning:
+		return "", ErrDemoOver
+	}
+	return name, nil
 }
 
 // CancelDemoOrder cancels a pending order.
@@ -437,6 +386,12 @@ func (s *Store) CancelDemoOrder(owner string, id int64, now time.Time) error {
 		return ErrDemoGone
 	}
 	return nil
+}
+
+// CancelDemoOrders cancels every pending order of one demo.
+func (s *Store) CancelDemoOrders(id int64, now time.Time) error {
+	_, err := s.db.Exec(`UPDATE demo_orders SET status=?, done=? WHERE demo_id=? AND status=?`, DemoCancelled, now.UnixMilli(), id, DemoPending)
+	return err
 }
 
 // MoveDemoOrder changes a pending order's price, stop and target.
@@ -460,10 +415,13 @@ func (s *Store) OpenDemoPosition(p DemoPosition, orderID int64) (DemoPosition, e
 		return p, err
 	}
 	defer tx.Rollback()
+	check := demoRunning // an order that waited has had its place counted
 	if orderID == 0 {
-		if err := demoReady(tx, p.Owner); err != nil {
-			return p, err
-		}
+		check = demoReady
+	}
+	account, err := check(tx, p.Owner, p.DemoID)
+	if err != nil {
+		return p, err
 	}
 	at := p.EntryTime.UnixMilli()
 	// What the stop risks, in dollars, as the Journal sheet's Risk ($).
@@ -473,17 +431,17 @@ func (s *Store) OpenDemoPosition(p DemoPosition, orderID int64) (DemoPosition, e
 	}
 	res, err := tx.Exec(`INSERT INTO journal_trades
 		(owner, symbol, side, entry_ts, entry_price, stop_price, target_price, lots, outcome, source, account, risk_usd, created)
-		VALUES (?,?,?,?,?,?,?,?,'open',?,'Demo',?,?)`,
-		p.Owner, p.Symbol, p.Side, at, p.Entry, p.Stop, p.Target, p.Lots, SourceDemo, risk, at)
+		VALUES (?,?,?,?,?,?,?,?,'open',?,?,?,?)`,
+		p.Owner, p.Symbol, p.Side, at, p.Entry, p.Stop, p.Target, p.Lots, SourceDemo, account, risk, at)
 	if err != nil {
 		return p, err
 	}
 	if p.JournalID, err = res.LastInsertId(); err != nil {
 		return p, err
 	}
-	res, err = tx.Exec(`INSERT INTO demo_positions (owner, symbol, side, lots, entry, entry_ts, stop, target, contract, rate, journal_id, mae, mfe, fee)
-		VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)`, p.Owner, p.Symbol, p.Side, p.Lots, p.Entry, at, p.Stop, p.Target, p.Contract, p.Rate, p.JournalID,
-		p.MAE, p.MFE, p.Fee)
+	res, err = tx.Exec(`INSERT INTO demo_positions (owner, symbol, side, lots, entry, entry_ts, stop, target, contract, rate, journal_id, mae, mfe, fee, demo_id)
+		VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`, p.Owner, p.Symbol, p.Side, p.Lots, p.Entry, at, p.Stop, p.Target, p.Contract, p.Rate, p.JournalID,
+		p.MAE, p.MFE, p.Fee, p.DemoID)
 	if err != nil {
 		return p, err
 	}
@@ -527,8 +485,8 @@ func (s *Store) CloseDemoPosition(owner string, id int64, price float64, outcome
 	p.Stretch(mae)
 	p.Stretch(mfe)
 	p.Stretch(price)
-	rest := round2(p.PnLAt(price))
-	p.PnL = round2(p.Realized + rest)
+	p.Booked = round2(p.PnLAt(price))
+	p.PnL = round2(p.Realized + p.Booked)
 	p.Exit, p.Outcome = price, outcome
 	if p.ClosedLots > 0 {
 		p.Exit = (p.ClosedSum + p.Lots*price) / (p.ClosedLots + p.Lots)
@@ -540,7 +498,7 @@ func (s *Store) CloseDemoPosition(owner string, id int64, price float64, outcome
 		p.Lots, p.Exit, t.UnixMilli(), outcome, p.PnL, p.MAE, p.MFE, id); err != nil {
 		return p, err
 	}
-	if _, err := tx.Exec(`UPDATE demo_accounts SET balance = balance + ? WHERE owner=?`, rest, owner); err != nil {
+	if _, err := tx.Exec(`UPDATE demos SET balance = balance + ? WHERE id=?`, p.Booked, p.DemoID); err != nil {
 		return p, err
 	}
 	// The journal names how a trade ended the same way.
@@ -573,16 +531,16 @@ func (s *Store) PartCloseDemoPosition(owner string, id int64, lots, price float6
 	}
 	part := p
 	part.Lots = lots
-	made := round2(part.PnLAt(price))
+	p.Booked = round2(part.PnLAt(price))
 	p.Lots -= lots
 	p.ClosedLots += lots
 	p.ClosedSum += lots * price
-	p.Realized = round2(p.Realized + made)
+	p.Realized = round2(p.Realized + p.Booked)
 	if _, err := tx.Exec(`UPDATE demo_positions SET lots=?, closed_lots=?, closed_sum=?, realized=? WHERE id=?`,
 		p.Lots, p.ClosedLots, p.ClosedSum, p.Realized, id); err != nil {
 		return p, err
 	}
-	if _, err := tx.Exec(`UPDATE demo_accounts SET balance = balance + ? WHERE owner=?`, made, owner); err != nil {
+	if _, err := tx.Exec(`UPDATE demos SET balance = balance + ? WHERE id=?`, p.Booked, p.DemoID); err != nil {
 		return p, err
 	}
 	return p, tx.Commit()
