@@ -174,3 +174,127 @@ func boolInt(b bool) int {
 	}
 	return 0
 }
+
+/* ── the ready-made programmes ──────────────────────────────────────────── */
+
+// propRulesSchema keeps how the firms' pages compare with the programmes the
+// panel offers, and an administrator's corrections of those. Neither belongs
+// to an account.
+const propRulesSchema = `
+CREATE TABLE IF NOT EXISTS prop_firms (
+  firm      TEXT PRIMARY KEY,
+  baseline  TEXT NOT NULL DEFAULT '',
+  seen      TEXT NOT NULL DEFAULT '',
+  confirmed INTEGER NOT NULL DEFAULT 0,
+  checked   INTEGER NOT NULL DEFAULT 0,
+  tried     INTEGER NOT NULL DEFAULT 0,
+  failing   INTEGER NOT NULL DEFAULT 0,
+  told      INTEGER NOT NULL DEFAULT 0,
+  error     TEXT NOT NULL DEFAULT ''
+);
+CREATE TABLE IF NOT EXISTS prop_programs (
+  firm    TEXT NOT NULL,
+  program TEXT NOT NULL,
+  data    TEXT NOT NULL,
+  updated INTEGER NOT NULL,
+  PRIMARY KEY (firm, program)
+);
+`
+
+// PropFirm is one firm's pages against its programmes. The digests are the
+// propwatch package's, kept as it wrote them.
+type PropFirm struct {
+	Firm           string
+	Baseline, Seen string
+	Confirmed      time.Time // when the numbers were last held to the pages by hand
+	Checked        time.Time // the last reading that succeeded
+	Tried          time.Time // the last reading
+	Failing        time.Time // since when readings have failed; zero: they do not
+	Told           time.Time // when the administrator was told of the change that stands
+	Err            string
+}
+
+// PropFirms returns every firm read so far, by name.
+func (s *Store) PropFirms() (map[string]PropFirm, error) {
+	rows, err := s.db.Query(`SELECT firm, baseline, seen, confirmed, checked, tried, failing, told, error FROM prop_firms`)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := map[string]PropFirm{}
+	for rows.Next() {
+		var f PropFirm
+		var confirmed, checked, tried, failing, told int64
+		if err := rows.Scan(&f.Firm, &f.Baseline, &f.Seen, &confirmed, &checked, &tried, &failing, &told, &f.Err); err != nil {
+			return nil, err
+		}
+		f.Confirmed, f.Checked, f.Tried, f.Failing, f.Told =
+			milli(confirmed), milli(checked), milli(tried), milli(failing), milli(told)
+		out[f.Firm] = f
+	}
+	return out, rows.Err()
+}
+
+// SavePropFirm stores one firm's reading whole.
+func (s *Store) SavePropFirm(f PropFirm) error {
+	_, err := s.db.Exec(`INSERT OR REPLACE INTO prop_firms
+		(firm, baseline, seen, confirmed, checked, tried, failing, told, error) VALUES (?,?,?,?,?,?,?,?,?)`,
+		f.Firm, f.Baseline, f.Seen, unmilli(f.Confirmed), unmilli(f.Checked), unmilli(f.Tried), unmilli(f.Failing), unmilli(f.Told), f.Err)
+	return err
+}
+
+// PropProgram is an administrator's correction of one programme.
+type PropProgram struct {
+	Firm, Program string
+	Data          string // a prop.Preset
+	Updated       time.Time
+}
+
+// PropPrograms returns the corrections.
+func (s *Store) PropPrograms() ([]PropProgram, error) {
+	rows, err := s.db.Query(`SELECT firm, program, data, updated FROM prop_programs ORDER BY firm, program`)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []PropProgram
+	for rows.Next() {
+		var p PropProgram
+		var updated int64
+		if err := rows.Scan(&p.Firm, &p.Program, &p.Data, &updated); err != nil {
+			return nil, err
+		}
+		p.Updated = milli(updated)
+		out = append(out, p)
+	}
+	return out, rows.Err()
+}
+
+// SavePropProgram stores a correction in place of an earlier one.
+func (s *Store) SavePropProgram(p PropProgram) error {
+	_, err := s.db.Exec(`INSERT OR REPLACE INTO prop_programs (firm, program, data, updated) VALUES (?,?,?,?)`,
+		p.Firm, p.Program, p.Data, unmilli(p.Updated))
+	return err
+}
+
+// DeletePropProgram takes a correction back.
+func (s *Store) DeletePropProgram(firm, program string) error {
+	_, err := s.db.Exec(`DELETE FROM prop_programs WHERE firm=? AND program=?`, firm, program)
+	return err
+}
+
+// milli and unmilli keep the zero time as 0, where UnixMilli would write the
+// year 1.
+func milli(ms int64) time.Time {
+	if ms == 0 {
+		return time.Time{}
+	}
+	return time.UnixMilli(ms).UTC()
+}
+
+func unmilli(t time.Time) int64 {
+	if t.IsZero() {
+		return 0
+	}
+	return t.UnixMilli()
+}

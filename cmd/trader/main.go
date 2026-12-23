@@ -36,6 +36,7 @@ import (
 	"trader/internal/market"
 	"trader/internal/news"
 	"trader/internal/notify"
+	"trader/internal/propwatch"
 	"trader/internal/server"
 	"trader/internal/store"
 	"trader/web"
@@ -62,6 +63,7 @@ func main() {
 	// their own, so what they check does not depend on the day's market or on
 	// the providers answering.
 	markets := flag.String("markets", "live", "where prices come from: live, or synthetic (made up, for the browser tests)")
+	flag.StringVar(&cfg.propPages, "prop-pages", "", "read the prop firms' pages from this address instead of their own (for tests)")
 	flag.StringVar(&cfg.calendarURL, "calendar-url", "", "economic calendar feed (default: ForexFactory's week)")
 	flag.Parse()
 	switch *markets {
@@ -93,6 +95,7 @@ type config struct {
 	markets     *market.Registry  // nil: the real providers
 	pollOnly    bool              // poll every price from markets, Binance's too
 	calendarURL string            // "": calendar.FeedURL
+	propPages   string            // "": the firms' own sites
 	ready       func(addr string) // told the listening address once serving
 }
 
@@ -248,6 +251,18 @@ func run(parent context.Context, cfg config) error {
 		system = tg.For(notify.KindSystem).Notify
 	}
 	go watchSize(ctx, cfg.db, sizeLimits{dbBytes: cfg.warnDBMB << 20, diskPct: cfg.warnDiskPct}, system, board)
+	// The prop firms' pages, once a day, against the programmes the panel
+	// offers. What changed goes to the same chat, and waits on the Sistem page.
+	rules, err := propwatch.New(st)
+	if err != nil {
+		return fmt.Errorf("prop kuralları yüklenemedi: %w", err)
+	}
+	rules.Notify = system
+	if cfg.propPages != "" {
+		rules.Mirror, rules.Pause = cfg.propPages, 10*time.Millisecond
+	}
+	srv.SetPropWatch(rules)
+	go rules.Run(ctx)
 	// A line of the Sistem page that keeps failing, and its recovery, go to
 	// the same chat as the size warnings; with no Telegram, nowhere.
 	go srv.RunHealthAlerts(ctx, system)

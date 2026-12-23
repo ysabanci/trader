@@ -347,6 +347,7 @@ function fillPick() {
 }
 
 const sizeName = (s) => `${s.initialBalance / 1000}K`;
+const dayText = (iso) => new Date(iso).toLocaleDateString("tr-TR", { day: "numeric", month: "long", year: "numeric" });
 const feeText = (p, fee) => `${money(fee).replace(/\.00$/, "")} ${{ USD: "$", EUR: "€" }[p.feeCurrency] || p.feeCurrency}`;
 
 function paintPick() {
@@ -363,10 +364,11 @@ function paintPick() {
   refill(box,
     row("Aşama", "phase", p.phases, (x) => x.phase),
     row("Boyut", "size", p.sizes, (x) => [el("b", { text: sizeName(x) }), x.fee ? el("small", { text: feeText(p, x.fee) }) : null]));
-  const fee = p.sizes[pick.size].fee, read = new Date(p.read).toLocaleDateString("tr-TR", { day: "numeric", month: "long", year: "numeric" });
+  const fee = p.sizes[pick.size].fee;
   refill(note,
     fee ? `Liste ücreti ${feeText(p, fee)}${p.monthly ? ", her ay" : ", tek sefer"}; indirimler hariç. ` : "Ücretini yalnız ödeme sayfasında gösteriyor. ",
-    `Kurallar ${read}'da okundu: `, extLink(p.source, new URL(p.source).hostname.replace(/^www\./, "")), ". ",
+    `Kurallar ${dayText(p.read)}'da okundu${p.checked ? `, ${dayText(p.checked)}'da hâlâ aynıydı` : ""}: `, extLink(p.source, new URL(p.source).hostname.replace(/^www\./, "")), ". ",
+    p.changed ? el("b", { class: "warn", text: "Firma sayfasını o günden sonra değiştirdi, bu sayılar eskimiş olabilir. " }) : null,
     p.assumedReset ? "Sıfırlama saatini yazmıyor; sunucunun gece yarısı varsayıldı, panelinden kontrol et. " : null,
     p.copied ? "Bu site otomatik okumaya kapalı, sayılar arama motorundaki kopyasından; satın almadan önce karşılaştır. " : null,
     "Geçerli olan her zaman firmanın kendi panelidir.");

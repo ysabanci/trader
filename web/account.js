@@ -214,6 +214,11 @@ function ago(iso) {
   return `${Math.floor(s / 86400)} gün önce`;
 }
 
+// SYS_OPEN is the lines with something to do behind them.
+const SYS_OPEN = {
+  "prop-rules": () => import("./proprules.js").then((m) => m.openPropRules(guard(renderSystem))),
+};
+
 // renderSystem lists every check, one table, grouped. Messages come from
 // outside services (an error body, a feed's answer), so they go in as text.
 async function renderSystem() {
@@ -221,7 +226,7 @@ async function renderSystem() {
   const count = { ok: 0, warn: 0, fail: 0 };
   const rows = [];
   for (const g of res.groups) {
-    rows.push(el("tr", { class: "sys-group" }, [el("th", { colspan: "3", text: g.name })]));
+    rows.push(el("tr", { class: "sys-group" }, [el("th", { colspan: "4", text: g.name })]));
     for (const c of g.checks) {
       if (c.state in count) count[c.state]++;
       const when = [
@@ -236,6 +241,7 @@ async function renderSystem() {
           el("div", { class: `said ${c.state}`, text: said || STATE[c.state] || "" }),
           when ? el("div", { class: "when", text: when }) : null,
         ]),
+        el("td", { class: "tool" }, [SYS_OPEN[c.key] ? el("button", { type: "button", class: "small" + (c.state === "warn" ? " primary" : " ghost"), text: "Aç", "aria-label": `${c.name}: aç`, onclick: SYS_OPEN[c.key] }) : null]),
       ]));
     }
   }

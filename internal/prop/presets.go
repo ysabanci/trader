@@ -1,8 +1,11 @@
 package prop
 
 import (
+	"errors"
 	"fmt"
+	"slices"
 	"strconv"
+	"strings"
 )
 
 // PresetsRead is the day the firms' pages were read.
@@ -24,8 +27,13 @@ type Preset struct {
 	// Copied says the firm's site turns automated readers away, so the numbers
 	// come from a search engine's copy of that page.
 	Copied bool `json:"copied,omitempty"`
-	// Read is the day they were read (PresetsRead).
+	// Read is the day they were read (PresetsRead, or a correction's).
 	Read string `json:"read"`
+	// Checked is the last day the firm's pages were seen to say the same, when
+	// that is later; Changed says they no longer do and nobody has looked yet.
+	// The propwatch package fills both.
+	Checked string `json:"checked,omitempty"`
+	Changed bool   `json:"changed,omitempty"`
 	// AssumedReset says the firm does not state when its day turns, and a forex
 	// server's midnight stands in for it.
 	AssumedReset bool `json:"assumedReset,omitempty"`
@@ -173,10 +181,12 @@ func Presets() []Preset {
 		}, fees, 5, 32.99, 10, 59.99, 25, 139.99, 50, 229.99, 100, 399.99, 200, 798.99),
 	)
 
+	higher := "Günlük limit gün başındaki bakiyenin ya da net değerin yükseğinden ölçülür; gece açık kârla girdiysen gerçek taban daha yukarıdadır."
+
 	// High Stakes tightens its limits from 50K up.
 	highStakes := func(name string, target float64, small, large []float64) Preset {
 		r := server(Profile{DailyLossPct: 5, MaxLossPct: 10, DailyOfDayStart: true, ProfitableDayPct: 0.5,
-			Note: "Günlük limit gün başındaki bakiyenin ya da net değerin yükseğinden ölçülür; gece açık kârla girdiysen gerçek taban daha yukarıdadır."})
+			Note: higher})
 		tight := r
 		tight.DailyLossPct, tight.MaxLossPct = 4, 8
 		return Preset{
@@ -198,7 +208,7 @@ func Presets() []Preset {
 		highStakes("High Stakes Classic", 8, []float64{2.5, 22, 5, 39, 10, 78, 25, 195}, []float64{50, 279, 100, 455}),
 		with(Preset{
 			Program: "Pro Growth", Source: growth, Phases: one(10, 0, 3),
-			Rules: server(Profile{DailyLossPct: 3, MaxLossPct: 6, ProfitableDayPct: 0.5}),
+			Rules: server(Profile{DailyLossPct: 3, DailyOfDayStart: true, MaxLossPct: 6, ProfitableDayPct: 0.5, Note: higher}),
 		}, fees, 5, 52, 10, 98, 20, 189, 50, 329),
 		with(Preset{
 			Program: "Hyper Growth", Source: growth, Phases: one(10, 0, 0),
@@ -210,7 +220,6 @@ func Presets() []Preset {
 	)
 
 	const pips = "https://fundingpips.com/trading-objectives"
-	higher := "Günlük limit gün başındaki bakiyenin ya da net değerin yükseğinden ölçülür; gece açık kârla girdiysen gerçek taban daha yukarıdadır."
 	add("FundingPips",
 		with(Preset{
 			Program: "2-Step Standard", Source: "https://fundingpips.com/2-step-standard", Copied: true, Phases: steps(8, 5, 3, 0),
@@ -489,4 +498,87 @@ func Presets() []Preset {
 func round(v float64) float64 {
 	f, _ := strconv.ParseFloat(strconv.FormatFloat(v, 'f', 4, 64), 64)
 	return f
+}
+
+/* ── where the numbers are read ─────────────────────────────────────────── */
+
+// Firm is one firm of the presets and the pages its numbers stand on, which
+// the propwatch package reads once a day.
+type Firm struct {
+	Name string
+	// Pages is the programmes' own pages and, where the fees stand elsewhere,
+	// that one as well.
+	Pages []string
+	// Manual says why no program can read them; an administrator does.
+	Manual string
+}
+
+// feePages is where a firm sells what its rules pages only describe.
+var feePages = map[string]string{
+	"FTMO":               "https://ftmo.com/en/",
+	"Topstep":            "https://help.topstep.com/en/articles/14289835-topstep-pricing-and-payment-questions",
+	"MyFundedFutures":    "https://myfundedfutures.com/",
+	"TradeDay":           "https://www.tradeday.com/",
+	"Goat Funded Trader": "https://www.goatfundedtrader.com/",
+	"ThinkCapital":       "https://www.thinkcapital.com/",
+	"Finotive Funding":   "https://finotivefunding.com/",
+}
+
+// Firms lists the presets' firms in their order.
+func Firms() []Firm {
+	var out []Firm
+	at := map[string]int{}
+	for _, p := range Presets() {
+		i, ok := at[p.Firm]
+		if !ok {
+			i = len(out)
+			at[p.Firm] = i
+			f := Firm{Name: p.Firm}
+			switch {
+			case p.Copied:
+				f.Manual = "site otomatik okumayı geri çeviriyor"
+			case p.Firm == "Blueberry Funded":
+				f.Manual = "sayfa ancak tarayıcıda açılıyor"
+			}
+			out = append(out, f)
+		}
+		if !slices.Contains(out[i].Pages, p.Source) {
+			out[i].Pages = append(out[i].Pages, p.Source)
+		}
+	}
+	for i := range out {
+		if page := feePages[out[i].Name]; page != "" && !slices.Contains(out[i].Pages, page) {
+			out[i].Pages = append(out[i].Pages, page)
+		}
+	}
+	return out
+}
+
+// Validate reports why a corrected programme cannot be offered.
+func (p Preset) Validate() error {
+	if len(p.Phases) == 0 || len(p.Sizes) == 0 {
+		return errors.New("en az bir aşama ve bir boyut gerekli")
+	}
+	seen := map[float64]bool{}
+	for _, s := range p.Sizes {
+		if seen[s.InitialBalance] {
+			return fmt.Errorf("%s iki kez yazılmış", sizeLabel(s.InitialBalance))
+		}
+		seen[s.InitialBalance] = true
+		if s.Fee < 0 {
+			return errors.New("ücret negatif olamaz")
+		}
+	}
+	for i, ph := range p.Phases {
+		if strings.TrimSpace(ph.Name) == "" {
+			return errors.New("aşamanın adı boş olamaz")
+		}
+		for _, s := range p.Sizes {
+			q := p.At(i, s.InitialBalance)
+			if err := q.Validate(); err != nil {
+				return fmt.Errorf("%s: %w", q.Name, err)
+			}
+		}
+	}
+	return nil
 }

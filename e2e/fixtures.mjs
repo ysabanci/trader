@@ -1,7 +1,9 @@
 // Serves what the browser suites' server would otherwise fetch from the
 // internet: the economic calendar, in ForexFactory's weekly XML, with events
 // placed around the moment it is asked for, so the next release, the
-// countdown and the side panel look the same on every run.
+// countdown and the side panel look the same on every run. And the prop
+// firms' pages, as the suite that has them read puts them here (rules.mjs):
+// PUT /pages/ftmo.com/en/ and then GET it.
 //
 //   node e2e/fixtures.mjs 18751    # then -calendar-url http://127.0.0.1:18751/calendar.xml
 import { createServer } from "node:http";
@@ -34,7 +36,21 @@ function calendar(now) {
     `<url>https://www.forexfactory.com/calendar</url></event>`).join("\n") + `\n</weeklyevents>\n`;
 }
 
+const pages = new Map();
+
 createServer((req, res) => {
+  if (req.url.startsWith("/pages/")) {
+    if (req.method === "PUT") {
+      let body = "";
+      req.on("data", (c) => { body += c; });
+      req.on("end", () => { pages.set(req.url, body); res.writeHead(204); res.end(); });
+      return;
+    }
+    const page = pages.get(req.url);
+    res.writeHead(page === undefined ? 404 : 200, { "Content-Type": "text/html; charset=utf-8" });
+    res.end(page);
+    return;
+  }
   if (req.url.split("?")[0] === "/calendar.xml") {
     res.writeHead(200, { "Content-Type": "application/xml" });
     res.end(calendar(Date.now()));

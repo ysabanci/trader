@@ -15,4 +15,4 @@ chart_layers sidebar look
 tradingview focus backtest
 layouts guide journal_calendar excel_import
 alerts push prop steps
-legible
+legible rules
