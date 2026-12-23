@@ -6,13 +6,19 @@
 // after it (internal/prop, Stand), and the open journal trades are priced here
 // against the live quotes — so the floors move with the market, tick by tick.
 
-import { $, el, svg, api, post, del, toast, guard, onLive, quotes, money, signed, ticker, ask } from "./core.js";
+import { $, el, refill, svg, api, post, del, toast, guard, onLive, quotes, money, signed, ticker, ask } from "./core.js";
 import { chime } from "./alerts.js";
+import { propPicker, loadPresets, nextPhase, profileName, rulesOf, rule } from "./proppick.js";
 
 const state = {
   view: null,      // the server's account view (/api/prop/account)
   profiles: [],
-  editing: false,  // the balance form is open
+  editing: false,  // a form is open
+  choosing: false, // it asks which account, though one is tracked
+  preset: null,    // the programme it opens on
+  pick: 0,         // a profile typed by hand from here, to go on with
+  own: false,      // one is being typed
+  presets: null,   // the ready-made programmes, once asked for
   crossed: new Map(), // dayKey -> highest warning level already announced
   tz: () => -new Date().getTimezoneOffset(),
   lastPaint: 0,
@@ -27,18 +33,19 @@ const LEVELS = [0.5, 0.8, 1]; // share of the daily limit used
 // hears when the dialog saved one, picking a profile that was just added.
 // The dialog is prop.js's; app.js hands its two ends over, so this module
 // (and its test) does not load a page's worth of dialog wiring.
-let openProfile = () => {};
+let openProfile = () => {}, reloadProfiles = () => {};
 
-export function useProfiles({ open, subscribe }) {
+export function useProfiles({ open, subscribe, reload }) {
   openProfile = open;
+  reloadProfiles = reload;
   subscribe((list) => {
     const known = new Set((state.profiles || []).map((p) => p.id));
     const added = list.find((p) => !known.has(p.id));
-    // The first list to arrive is what there was, not what was just added.
-    if (added && state.profilesSeen) state.pick = added.id;
-    state.profilesSeen = true;
+    // Rules typed by hand from the set-up are what it goes on with.
+    if (added && state.own) { state.pick = added.id; state.own = false; }
     state.profiles = list;
     if (isOpen() && state.editing) render();
+    if (state.view?.account) load(); // the tracked one may be what changed
   });
 }
 
@@ -68,7 +75,12 @@ export function initPropGuard({ tz } = {}) {
 const load = guard(async () => {
   state.view = await api("/api/prop/account");
   refresh();
+  document.dispatchEvent(new Event("prop-read"));
 });
+
+// propAccount says whether it is known yet if an account is tracked, and if
+// one is: the first steps ask (steps.js).
+export const propAccount = () => ({ read: !!state.view, tracked: !!state.view?.account });
 
 function refresh() {
   const m = measure();
@@ -237,10 +249,11 @@ function popover() {
     pop = el("div", { id: "guard-pop", class: "popover guard-pop", hidden: "", role: "dialog", "aria-label": "Prop hesabı" });
     document.body.append(pop);
     document.addEventListener("pointerdown", (ev) => {
-      if (!pop.hidden && !pop.contains(ev.target) && !ev.target.closest?.("#guard-pill")) { pop.hidden = true; state.editing = false; }
+      // A dialog opened from here (the rules, a question) is not outside it.
+      if (!pop.hidden && !pop.contains(ev.target) && !ev.target.closest?.("#guard-pill, dialog")) close();
     }, true);
     document.addEventListener("keydown", (ev) => {
-      if (ev.key === "Escape" && !pop.hidden) { pop.hidden = true; state.editing = false; }
+      if (ev.key === "Escape" && !pop.hidden && !document.querySelector("dialog[open]")) close();
     });
   }
   return pop;
@@ -248,9 +261,14 @@ function popover() {
 
 const isOpen = () => !!$("#guard-pop") && !$("#guard-pop").hidden;
 
+function close() {
+  $("#guard-pop").hidden = true;
+  Object.assign(state, { editing: false, choosing: false, preset: null, pick: 0 });
+}
+
 const toggle = guard(async (anchor) => {
   const pop = popover();
-  if (!pop.hidden) { pop.hidden = true; state.editing = false; return; }
+  if (!pop.hidden) { close(); return; }
   state.profiles = await api("/api/prop/profiles").catch(() => []);
   state.editing = !state.view?.standing;
   pop.hidden = false;
@@ -260,6 +278,11 @@ const toggle = guard(async (anchor) => {
   pop.style.top = `${Math.round(a.bottom + 6)}px`;
   pop.style.left = `${Math.round(Math.max(8, Math.min(a.right - w, innerWidth - w - 8)))}px`;
   load();
+  // Which phase comes after the account's own, for the way to it.
+  if (state.view?.profile?.program) {
+    state.presets = await loadPresets().catch(() => null);
+    if (isOpen() && !state.editing) render();
+  }
 });
 
 const pad = (n) => String(n).padStart(2, "0");
@@ -284,8 +307,8 @@ function render() {
   pop.replaceChildren(...[
     el("div", { class: "pop-head guard-head" }, [
       el("div", {}, [
-        el("div", { text: `${p.firm ? p.firm + " · " : ""}${p.name}` }),
-        el("div", { class: "guard-sub", text: `prop günü ${st.dayKey} · sıfırlama ${clock(st.nextReset)} · ${p.currency}` }),
+        el("div", { text: profileName(p) }),
+        el("div", { class: "guard-sub", text: `günlük limit ${clock(st.nextReset)}'de yenilenir · ${p.currency}` }),
       ]),
       el("button", { type: "button", class: "ghost small", text: "Bakiye", title: "Platformdaki bakiyeyi gir", onclick: () => { state.editing = true; render(); } }),
     ]),
@@ -316,6 +339,7 @@ function render() {
       ]),
       el("div", { class: "gm-bar" }, [bar(m.target.done)]),
       el("div", { class: "gm-sub", text: `hedef ${money(m.target.level)}` }),
+      m.target.left <= 0 && nextPhase(state.presets, p) ? el("button", { type: "button", class: "primary small guard-next", text: passed(nextPhase(state.presets, p)), onclick: () => advance(p, nextPhase(state.presets, p)) }) : null,
     ]) : null,
     stopsLine(m),
     positions(v.positions),
@@ -366,7 +390,7 @@ function meter(label, x, sub, tip = "") {
       el("span", { class: "gm-left", text: x.left <= 0 ? `İHLAL · ${money(-x.left)} aşıldı` : `kalan ${money(x.left)}`, title: tip || null }),
     ]),
     el("div", { class: "gm-bar" }, [bar(frac, tone !== "ok")]),
-    el("div", { class: "gm-sub", text: `kullanılan %${Math.round(frac * 100)} / ${money(x.limit)} · ${sub}` }),
+    el("div", { class: "gm-sub", text: `${Math.round(frac * 100)}% kullanıldı · limit ${money(x.limit)} · ${sub}` }),
   ]);
 }
 
@@ -410,82 +434,175 @@ function stamp(iso) {
 
 /* ── setting the account up ─────────────────────────────────────────── */
 
+// form is what the panel holds while nothing is tracked or something is being
+// changed: which account it is, or only its balance.
 function form() {
   const v = state.view;
-  const acct = v?.account;
-  const profiles = state.profiles || [];
-  const head = el("div", { class: "pop-head guard-head" }, [
-    el("div", {}, [
-      el("div", { text: acct ? "Bakiyeyi güncelle" : "Prop hesabını kur" }),
-      el("div", { class: "guard-sub", text: "Platformda gördüğün bakiyeyi gir; sonra kapanan işlemler Journal'dan kendiliğinden eklenir." }),
+  return v?.account && v?.profile && !state.choosing ? balanceForm(v) : setupForm(v);
+}
+
+const formHead = (title, sub, back) => el("div", { class: "pop-head guard-head" }, [
+  el("div", {}, [el("div", { text: title }), el("div", { class: "guard-sub", text: sub })]),
+  back ? el("button", { type: "button", class: "ghost small", text: "Vazgeç", onclick: back }) : null,
+]);
+
+const field = (text, input) => el("label", { class: "guard-field" }, [text, input]);
+
+// figures is what is read off the platform. Only the balance is needed; the
+// day's opening and the peak matter to an account traded before now.
+function figures(balance, more = "Bu hesapta daha önce işlem yaptım") {
+  const num = (id, value, placeholder) => el("input", { id, type: "number", min: "0", step: "0.01", inputmode: "decimal", value: value ?? "", placeholder });
+  const now = num("guard-balance", balance, "ör. 101250");
+  const dayStart = num("guard-daystart", "", "boşsa güncel bakiye");
+  const peak = num("guard-peak", "", "boşsa başlangıç ya da güncel bakiye");
+  const peakRow = field("Gördüğün en yüksek bakiye (takipli limit için)", peak);
+  return {
+    now, all: [now, dayStart, peak],
+    node: el("div", { class: "guard-fields" }, [
+      field("Güncel bakiye", now),
+      el("details", { class: "guard-more" }, [
+        el("summary", { text: more }),
+        el("div", { class: "guard-fields" }, [field("Bugünün başındaki bakiye", dayStart), peakRow]),
+      ]),
     ]),
-    v?.standing ? el("button", { type: "button", class: "ghost small", text: "Vazgeç", onclick: () => { state.editing = false; render(); } }) : null,
-  ]);
-  if (!profiles.length) {
-    return [head, el("div", { class: "guard-form" }, [
-      el("p", { class: "muted", text: "Önce hesabının firmasını seç: FTMO, FundedNext, The5ers ve diğerlerinin kuralları hazır; ya da kendi kurallarını gir." }),
-      el("button", { type: "button", class: "primary small", text: "+ Yeni profil", onclick: () => openProfile(null) }),
-    ])];
-  }
-  const sel = el("select", { id: "guard-profile" }, profiles.map((p) => el("option", {
-    value: String(p.id), text: `${p.firm ? p.firm + " · " : ""}${p.name}`,
-    selected: (state.pick ? state.pick === p.id : acct ? acct.profileId === p.id : false) ? "" : null,
+    trails: (p) => { peakRow.hidden = (p?.maxLossMode || "static") === "static"; },
+    read: () => ({ balance: Number(now.value), dayStart: Number(dayStart.value) || 0, peak: Number(peak.value) || 0 }),
+  };
+}
+
+// begin has the server go on from these figures and shows the account.
+async function begin(profileId, numbers, said) {
+  state.view = await post("/api/prop/account", { profileId, ...numbers });
+  Object.assign(state, { editing: false, choosing: false, preset: null, pick: 0 });
+  state.crossed.clear();
+  toast(said);
+  refresh();
+  render();
+  changed();
+}
+
+// changed tells the rest of the page that another account is tracked, or none.
+function changed() {
+  document.dispatchEvent(new Event("prop-read"));
+  document.dispatchEvent(new Event("prop-changed"));
+}
+
+// setupForm asks which account it is, then what stands in it. A new account
+// stands at its size, so the balance is there already.
+function setupForm(v) {
+  const saved = state.profiles || [];
+  let chosen = null, typed = false;
+  const nums = figures("");
+  nums.now.addEventListener("input", () => { typed = true; });
+  const sum = el("div", { class: "prop-sum" });
+  const error = el("p", { class: "login-error", hidden: "" });
+  const say = (text) => { error.textContent = text; error.hidden = false; };
+  const edit = el("button", { type: "button", class: "linkish", text: "Kuralları düzenle", onclick: () => openProfile(chosen) });
+
+  const show = (p) => {
+    chosen = p;
+    tail.hidden = !p;
+    error.hidden = true;
+    for (const b of saves.children) b.classList.toggle("on", !!p?.id && Number(b.dataset.id) === p.id);
+    if (!p) return;
+    refill(sum, ...rulesOf(p).map(([k, x]) => rule(k, x)));
+    edit.hidden = !p.id;
+    nums.trails(p);
+    if (!typed) nums.now.value = p.initialBalance;
+  };
+  const picker = propPicker({
+    onPick: show,
+    onOwn: () => { state.own = true; openProfile(null, { own: true }); },
+  });
+  const saves = el("div", { class: "tf-chips" }, saved.map((p) => el("button", {
+    type: "button", class: "tf-chip", "data-id": String(p.id), text: profileName(p), onclick: () => { picker.clear(); show(p); },
   })));
-  const chosen = () => profiles.find((p) => String(p.id) === sel.value) || profiles[0];
-  const num = (id, value, placeholder) => el("input", { id, type: "number", min: "0", step: "0.01", value: value ?? "", placeholder: placeholder || "" });
-  const balance = num("guard-balance", acct ? acct.balance : "", "ör. 101250");
-  const dayStart = num("guard-daystart", "", "boşsa: bugün ilk girişte bakiye");
-  const peak = num("guard-peak", "", "boşsa: başlangıç ya da bakiye");
-  const peakRow = el("label", { class: "guard-field" }, ["Zirve bakiye (takipli limit için)", peak]);
-  const syncPeak = () => { peakRow.hidden = (chosen()?.maxLossMode || "static") === "static"; };
-  sel.addEventListener("change", syncPeak);
-  syncPeak();
+
+  const save = guard(async () => {
+    const n = nums.read();
+    if (!(n.balance > 0)) { say("Bakiye gerekli"); return; }
+    try {
+      let id = chosen.id;
+      if (!id) {
+        // The same programme picked again brings the profile it made up to date.
+        const same = saved.find((p) => p.name === chosen.name);
+        id = (await post("/api/prop/profiles", { ...chosen, id: same?.id || 0 })).id;
+      }
+      await begin(id, n, `${profileName(chosen)} takipte`);
+    } catch (err) { say(err.message); return; }
+    reloadProfiles();
+  });
+  for (const i of nums.all) i.addEventListener("keydown", (ev) => { if (ev.key === "Enter") save(); });
+  const tail = el("div", { class: "guard-fields", hidden: "" }, [sum, edit, picker.note, nums.node, error,
+    el("div", { class: "guard-actions" }, [el("span"), el("button", { type: "button", class: "primary small", id: "guard-start", text: "Başlat", onclick: save })])]);
+
+  if (state.preset) picker.ready.then(() => { if (state.preset) picker.set(state.preset); });
+  else if (state.pick) show(saved.find((p) => p.id === state.pick) || null);
+  return [
+    formHead(v?.account ? "Hesabı değiştir" : "Prop hesabını kur", "Firmanı, programını ve hesabının boyutunu seç; hedef ve limitler kendiliğinden gelir.",
+      v?.standing ? () => { Object.assign(state, { editing: false, choosing: false, preset: null }); render(); } : null),
+    el("div", { class: "guard-form" }, [
+      picker.node,
+      saved.length ? el("div", { class: "guard-saved" }, [el("span", { text: "Kayıtlı profillerin" }), saves]) : null,
+      tail,
+    ]),
+  ];
+}
+
+// balanceForm is the tracked account's own: its balance as the platform shows
+// it, and the ways to another account or to the programme's next phase.
+function balanceForm(v) {
+  const p = v.profile, nums = figures(v.account.balance, "Gün başını ya da en yüksek bakiyeyi de düzelt");
+  nums.trails(p);
   const error = el("p", { class: "login-error", hidden: "" });
   const save = guard(async () => {
-    const body = {
-      profileId: Number(sel.value), balance: Number(balance.value),
-      dayStart: Number(dayStart.value) || 0, peak: Number(peak.value) || 0,
-    };
-    if (!(body.balance > 0)) { error.textContent = "Bakiye gerekli"; error.hidden = false; return; }
+    const n = nums.read();
     try {
-      state.view = await post("/api/prop/account", body);
-    } catch (err) {
-      error.textContent = err.message;
-      error.hidden = false;
-      return;
-    }
-    state.editing = false;
-    state.crossed.clear();
-    toast("Prop hesabı güncellendi");
-    refresh();
-    render();
+      if (!(n.balance > 0)) throw new Error("Bakiye gerekli");
+      await begin(p.id, n, "Bakiye güncellendi");
+    } catch (err) { error.textContent = err.message; error.hidden = false; }
   });
-  for (const i of [balance, dayStart, peak]) i.addEventListener("keydown", (ev) => { if (ev.key === "Enter") save(); });
-  return [head, el("div", { class: "guard-form" }, [
-    el("label", { class: "guard-field" }, ["Profil", sel]),
-    el("div", { class: "guard-prof" }, [
-      el("button", { type: "button", class: "linkish", text: "Düzenle", onclick: () => openProfile(chosen()) }),
-      el("button", { type: "button", class: "linkish", text: "+ Yeni profil", onclick: () => openProfile(null) }),
-    ]),
-    el("label", { class: "guard-field" }, ["Güncel bakiye", balance]),
-    el("label", { class: "guard-field" }, ["Gün başı bakiye (isteğe bağlı)", dayStart]),
-    peakRow,
-    error,
-    el("div", { class: "guard-actions" }, [
-      acct ? el("button", {
-        type: "button", class: "ghost small danger", text: "Hesabı kaldır",
-        onclick: guard(async () => {
-          if (!(await ask({ title: "Prop hesabı takibi kaldırılsın mı?", text: "Profil ve günlük kayıtları durur; yalnız takip kapanır.", ok: "Kaldır", danger: true }))) return;
-          await del("/api/prop/account");
-          state.view = null;
-          state.editing = false;
-          $("#guard-pop").hidden = true;
-          load();
+  for (const i of nums.all) i.addEventListener("keydown", (ev) => { if (ev.key === "Enter") save(); });
+  const next = nextPhase(state.presets, p);
+  return [
+    formHead("Bakiyeyi güncelle", "Platformda gördüğün bakiyeyi gir; sonra kapanan işlemler Journal'dan kendiliğinden eklenir.",
+      v.standing ? () => { state.editing = false; render(); } : null),
+    el("div", { class: "guard-form" }, [
+      el("div", { class: "guard-acct" }, [
+        el("b", { text: profileName(p) }),
+        el("div", { class: "guard-prof" }, [
+          el("button", { type: "button", class: "linkish", text: "Hesabı değiştir", onclick: () => { state.choosing = true; render(); } }),
+          el("button", { type: "button", class: "linkish", text: "Kuralları düzenle", onclick: () => openProfile(p) }),
+          next ? el("button", { type: "button", class: "linkish", text: passed(next), onclick: () => advance(p, next) }) : null,
+        ]),
+      ]),
+      nums.node, error,
+      el("div", { class: "guard-actions" }, [
+        el("button", {
+          type: "button", class: "ghost small danger", text: "Hesabı kaldır",
+          onclick: guard(async () => {
+            if (!(await ask({ title: "Prop hesabı takibi kaldırılsın mı?", text: "Profil ve günlük kayıtları durur; yalnız takip kapanır.", ok: "Kaldır", danger: true }))) return;
+            await del("/api/prop/account");
+            state.view = null;
+            state.editing = false;
+            $("#guard-pop").hidden = true;
+            await load();
+            changed();
+          }),
         }),
-      }) : el("span"),
-      el("button", { type: "button", class: "primary small", text: acct ? "Kaydet" : "Başlat", onclick: save }),
+        el("button", { type: "button", class: "primary small", text: "Kaydet", onclick: save }),
+      ]),
     ]),
-  ])];
+  ];
+}
+
+const passed = (next) => (next === "Fonlanmış" ? "Fonlandım" : `${next}'${/[2]$/.test(next) ? "ye" : "e"} geçtim`);
+
+// advance opens the set-up on the programme's next phase: a new account of the
+// same size, whose own balance starts again.
+function advance(p, next) {
+  Object.assign(state, { editing: true, choosing: true, preset: { ...p, phase: next } });
+  render();
 }
 
 // For tests and the console.

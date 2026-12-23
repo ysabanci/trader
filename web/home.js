@@ -35,6 +35,8 @@ export const loadHome = guard(async () => {
     onLive("demo", () => { if (!$("#view-home").hidden) loadHome(); });
     onLive("alert", () => { if (!$("#view-home").hidden) loadHome(); });
     onLive("resync", () => { if (!$("#view-home").hidden) loadHome(); });
+    onLive("prop", () => { if (!$("#view-home").hidden) loadHome(); });
+    document.addEventListener("prop-changed", () => { if (!$("#view-home").hidden) loadHome(); });
   }
   // The questions go at once, as they always did: the chart opening behind
   // Pano asks the same ones and shares their answers only while they are
@@ -268,7 +270,7 @@ function propBody(v) {
   const st = v?.standing;
   if (!st) return el("div", {}, [
     el("p", { class: "home-empty", text: v?.error || "Prop hesabının günlük ve toplam zarar limitine ne kadar kaldığını burada ve üst çubukta izle." }),
-    cta("Prop hesabı ekle", () => $("#guard-pill")?.click()),
+    cta("Prop firmanı seç", () => $("#guard-pill")?.click()),
   ]);
   // Each limit is a row: what is left of it, what it is worked out from, and
   // under the row a rule that empties with it.

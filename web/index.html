@@ -711,11 +711,8 @@
     <h3 id="prop-dlg-title">Prop firma profili</h3>
 
     <div class="prop-top">
-      <label class="wide">Firma ve program
-        <select id="prop-preset"><option value="">Kendi kurallarım</option></select>
-      </label>
-      <!-- The programme's phases and its sizes with their fees (prop.js). -->
-      <div class="prop-pick wide" id="prop-pick" hidden></div>
+      <!-- The firm, its programme, the phase and the size (proppick.js). -->
+      <div class="wide" id="prop-picker" hidden></div>
       <label class="prop-named">Profil adı<input id="prop-name" type="text" required maxlength="80" placeholder="ör. FTMO 100K Faz 1"></label>
       <label>Başlangıç bakiyesi<input id="prop-balance" type="number" min="1" step="any" value="100000" required></label>
     </div>
@@ -723,7 +720,6 @@
     <!-- The rules as one line; the fields behind them fold away. A firm picked
          from the list fills them, so most people never need to open it. -->
     <div class="prop-sum" id="prop-sum"></div>
-    <p class="dlg-note" id="prop-preset-note" hidden></p>
 
     <details class="prop-more" id="prop-more">
       <summary>Kuralları düzenle</summary>

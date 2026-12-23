@@ -559,7 +559,8 @@ func (w *Watcher) Correct(p prop.Preset) error {
 			continue
 		}
 		// The firm, its page and its currency are the program's business.
-		p.Rules.ID, p.Rules.Name, p.Rules.Firm, p.Rules.Currency = 0, "", own.Rules.Firm, own.Rules.Currency
+		p.Rules.ID, p.Rules.Name, p.Rules.Phase = 0, "", ""
+		p.Rules.Firm, p.Rules.Program, p.Rules.Currency = own.Rules.Firm, own.Rules.Program, own.Rules.Currency
 		own.Rules, own.Phases, own.Sizes, own.Read = p.Rules, p.Phases, p.Sizes, w.now().UTC().Format(time.DateOnly)
 		slices.SortFunc(own.Sizes, func(a, b prop.Size) int { return int(a.InitialBalance - b.InitialBalance) })
 		if err := own.Validate(); err != nil {

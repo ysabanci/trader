@@ -1,20 +1,13 @@
 // Prop firm profiles: the rule sets an account is judged against, and the
 // verdict a simulation gets when one is selected.
 
-import { $, el, api, post, del, toast, guard, money, num0, ok, ask, extLink, refill } from "./core.js";
-
-const MODE_LABEL = {
-  static: "statik",
-  trailing_eod: "gün sonu takipli",
-  trailing_balance: "bakiye takipli",
-  trailing_live: "anlık takipli",
-};
+import { $, el, refill, api, post, del, toast, guard, money, num0, ok, ask } from "./core.js";
+import { propPicker, profileName, rulesOf as rulesIn, rule, resetTime } from "./proppick.js";
 
 let profiles = [];
-let presets = [];
-// pick is the programme the form was filled from: its place in presets, its
-// phase and its size.
-let pick = null;
+// origin is the ready-made programme and phase the form was filled from; both
+// are empty for rules typed by hand.
+let origin = {};
 let editingID = 0;
 // zoneNames gives a reset zone its short name ("Prag" for Europe/Prague),
 // from the labels the server sends ("Prag (CE(S)T) — FTMO").
@@ -51,24 +44,9 @@ export function subscribeProfiles(fn) {
 }
 
 // openProfile opens the profile dialog: a new profile, or the one given.
-export function openProfile(profile) {
-  openDialog(profile || null);
-}
-
-// The firms' ready-made rules are only for the profile form: they load the
-// first time it opens, not with every start.
-let presetsReady = null;
-function ensurePresets() {
-  presetsReady ??= api("/api/prop/presets").then((list) => {
-    presets = list;
-    $("#prop-preset").replaceChildren(
-      el("option", { value: "", text: "Kendi kurallarım" }),
-      // A firm's programmes stand together under its name.
-      ...[...new Set(presets.map((p) => p.firm))].map((firm) => el("optgroup", { label: firm },
-        presets.map((p, i) => (p.firm === firm ? el("option", { value: String(i), text: `${firm} ${p.program}` }) : null)))),
-    );
-  }).catch((err) => { presetsReady = null; throw err; });
-  return presetsReady;
+// With own, a new one is typed by hand and no firm is asked.
+export function openProfile(profile, { own = false } = {}) {
+  openDialog(profile || null, own);
 }
 
 export const initProp = guard(async () => {
@@ -76,7 +54,6 @@ export const initProp = guard(async () => {
   zoneNames = Object.fromEntries(zones.map((z) => [z.id, z.label.split(" (")[0].split(" — ")[0].trim()]));
   $("#prop-zone").replaceChildren(...zones.map((z) =>
     el("option", { value: z.id, text: z.label })));
-  $("#prop-preset").replaceChildren(el("option", { value: "", text: "Kendi kurallarım" }));
   await loadProfiles();
 });
 
@@ -114,33 +91,14 @@ function renderList() {
     ])));
 }
 
-// rulesOf says a profile's rules the way the card and the dialog's summary
-// both show them: only the ones that are set.
-function rulesOf(p) {
-  const out = [];
-  if (p.profitTargetPct > 0) out.push(["Hedef", `${p.profitTargetPct}%`]);
-  if (p.dailyLossPct > 0) out.push(["Günlük", `${p.dailyLossPct}%${p.dailyPauses ? " (günü durdurur)" : ""} · ${resetTime(p)} ${zoneNames[p.resetZone] || p.resetZone}`]);
-  if (p.maxLossPct > 0) out.push(["Toplam", `${p.maxLossPct}% · ${MODE_LABEL[p.maxLossMode] || p.maxLossMode}`]);
-  if (p.minTradingDays > 0) out.push(["Asgari gün", num0(p.minTradingDays)]);
-  if (p.minProfitableDays > 0) out.push(["Kârlı gün", `${num0(p.minProfitableDays)} × ${p.profitableDayPct}%`]);
-  if (p.bestDaySharePct > 0) out.push(["Tutarlılık", `en iyi gün ≤ ${p.bestDaySharePct}%`]);
-  return out;
-}
-
-const two = (v) => String(v || 0).padStart(2, "0");
-const resetTime = (p) => `${two(p.resetHour)}:${two(p.resetMinute)}`;
-
-const rule = (k, v) => el("div", { class: "pc-rule" }, [
-  el("span", { class: "k", text: k }),
-  el("span", { class: "v", text: v, "data-money": /bakiye|net değer/i.test(k) ? "" : null }),
-]);
+const rulesOf = (p) => rulesIn(p, zoneNames);
 
 function renderSelect() {
   const sel = $("#bt-prop");
   const keep = sel.value;
   sel.replaceChildren(
     el("option", { value: "", text: "değerlendirme yok" }),
-    ...profiles.map((p) => el("option", { value: String(p.id), text: `${p.firm ? p.firm + " · " : ""}${p.name}` })),
+    ...profiles.map((p) => el("option", { value: String(p.id), text: profileName(p) })),
   );
   // A profile that survived the reload keeps the selection; one that was deleted
   // falls back to "no evaluation" rather than silently pointing at nothing.
@@ -149,14 +107,22 @@ function renderSelect() {
 
 /* ── dialog ─────────────────────────────────────────────────────────── */
 
-function openDialog(profile) {
-  if (!profile) ensurePresets().catch(() => {}); // a new profile offers them
+function openDialog(profile, own = false) {
   editingID = profile?.id || 0;
   $("#prop-dlg-title").textContent = editingID ? "Profili düzenle" : "Yeni prop firma profili";
-  $("#prop-preset").value = "";
-  $("#prop-preset").parentElement.hidden = !!editingID;
-  pick = null;
-  paintPick();
+  // A new profile can start from a firm's programme: what is picked fills the
+  // rules and names the profile, and the fields fold away behind the summary.
+  const picker = editingID || own ? null : propPicker({
+    onPick: (p) => {
+      if (!p) return;
+      fill(p);
+      syncNote();
+      $("#prop-more").open = false;
+    },
+    onOwn: () => { fill(blank()); syncNote(); $("#prop-more").open = true; $("#prop-name").focus(); },
+  });
+  $("#prop-picker").hidden = !picker;
+  refill($("#prop-picker"), picker?.node, picker?.note);
   $("#prop-error").hidden = true;
   $("#prop-delete").hidden = !editingID;
   fill(profile || blank());
@@ -177,7 +143,7 @@ function syncNote() {
 // syncSummary writes the rules the fields now hold as one line.
 function syncSummary() {
   const rs = rulesOf(collect());
-  $("#prop-sum").replaceChildren(...(rs.length
+  refill($("#prop-sum"), ...(rs.length
     ? rs.map(([k, v]) => rule(k, v))
     : [el("span", { class: "muted", text: "Kural yok: hedef ve limitler 0." })]));
 }
@@ -191,6 +157,7 @@ const blank = () => ({
 });
 
 function fill(p) {
+  origin = { program: p.program || "", phase: p.phase || "" };
   setVal("name", p.name);
   setVal("firm", p.firm);
   setVal("balance", p.initialBalance);
@@ -228,6 +195,7 @@ function collect() {
   const [hour, minute] = val("reset").split(":").map(Number);
   return {
     id: editingID,
+    ...origin,
     name: val("name").trim(),
     firm: val("firm").trim(),
     note: val("note").trim(),
@@ -325,56 +293,8 @@ const fmt = (v) => (ok(v) ? v.toFixed(2) : "—");
 $("#prop-new").addEventListener("click", () => openDialog(null));
 $("#prop-mode").addEventListener("change", syncTrailRow);
 
-$("#prop-preset").addEventListener("change", (ev) => {
-  const i = ev.target.value;
-  const p = i === "" ? null : presets[Number(i)];
-  // Opens on 100K, the size most programmes are known by, or the largest.
-  const at = p ? p.sizes.findIndex((s) => s.initialBalance === 100000) : 0;
-  pick = p ? { i: Number(i), phase: 0, size: at < 0 ? p.sizes.length - 1 : at } : null;
-  $("#prop-more").open = !p;
-  if (p) fillPick(); else paintPick();
-});
-
-// fillPick puts the picked programme's phase and size in the form: its rules,
-// the profile's name, and the rules' fields folded away behind the summary.
-// The server lays them over one another the same way (prop.Preset.At).
-function fillPick() {
-  const p = presets[pick.i], phase = p.phases[pick.phase], size = p.sizes[pick.size];
-  fill({ ...p.rules, ...phase, ...size, id: 0,
-    name: `${p.firm} ${p.program} ${sizeName(size)}${p.phases.length > 1 ? ` · ${phase.phase}` : ""}` });
-  syncNote();
-  paintPick();
-}
-
-const sizeName = (s) => `${s.initialBalance / 1000}K`;
-const dayText = (iso) => new Date(iso).toLocaleDateString("tr-TR", { day: "numeric", month: "long", year: "numeric" });
-const feeText = (p, fee) => `${money(fee).replace(/\.00$/, "")} ${{ USD: "$", EUR: "€" }[p.feeCurrency] || p.feeCurrency}`;
-
-function paintPick() {
-  const box = $("#prop-pick"), note = $("#prop-preset-note"), p = pick ? presets[pick.i] : null;
-  box.hidden = note.hidden = !p;
-  if (!p) return;
-  const row = (label, key, list, text) => (list.length < 2 ? null : el("div", { class: "prop-pick-row" }, [
-    el("span", { text: label }),
-    el("div", { class: "tf-chips", role: "group", "aria-label": label }, list.map((x, i) => el("button", {
-      type: "button", class: "tf-chip" + (pick[key] === i ? " on" : ""), "aria-pressed": String(pick[key] === i),
-      onclick: () => { pick[key] = i; fillPick(); $(`#prop-pick [aria-label="${label}"]`)?.children[i]?.focus(); },
-    }, text(x)))),
-  ]));
-  refill(box,
-    row("Aşama", "phase", p.phases, (x) => x.phase),
-    row("Boyut", "size", p.sizes, (x) => [el("b", { text: sizeName(x) }), x.fee ? el("small", { text: feeText(p, x.fee) }) : null]));
-  const fee = p.sizes[pick.size].fee;
-  refill(note,
-    fee ? `Liste ücreti ${feeText(p, fee)}${p.monthly ? ", her ay" : ", tek sefer"}; indirimler hariç. ` : "Ücretini yalnız ödeme sayfasında gösteriyor. ",
-    `Kurallar ${dayText(p.read)}'da okundu${p.checked ? `, ${dayText(p.checked)}'da hâlâ aynıydı` : ""}: `, extLink(p.source, new URL(p.source).hostname.replace(/^www\./, "")), ". ",
-    p.changed ? el("b", { class: "warn", text: "Firma sayfasını o günden sonra değiştirdi, bu sayılar eskimiş olabilir. " }) : null,
-    p.assumedReset ? "Sıfırlama saatini yazmıyor; sunucunun gece yarısı varsayıldı, panelinden kontrol et. " : null,
-    p.copied ? "Bu site otomatik okumaya kapalı, sayılar arama motorundaki kopyasından; satın almadan önce karşılaştır. " : null,
-    "Geçerli olan her zaman firmanın kendi panelidir.");
-}
 $("#prop-form").addEventListener("input", (ev) => {
-  if (ev.target.id !== "prop-preset" && ev.target.id !== "prop-note") syncSummary();
+  if (!ev.target.closest(".pp") && ev.target.id !== "prop-note") syncSummary();
 });
 $("#prop-delete").addEventListener("click", guard(async () => {
   const name = val("name") || "Bu profil";

@@ -1,6 +1,7 @@
-// prop: the prop profile dialog — a firm picked from the list fills the
-// profile and folds its rules behind a one-line summary; own rules open them;
-// the summary follows the fields; the note waits behind a link.
+// prop: which prop account is yours — the firm, then its programmes, the phase
+// and the size, each list holding only what the one before it leaves. The prop
+// panel sets the account up with it and moves it to the next phase; the
+// profile dialog fills a profile with it, or takes rules typed by hand.
 import { open, tally, sleep } from "./lib.mjs";
 
 const { check, print } = tally();
@@ -8,42 +9,105 @@ const b = await open({ port: 19310, width: 1280, height: 900 });
 const js = b.js;
 const api = (path, opts = {}) => js(`fetch(${JSON.stringify(path)}, ${JSON.stringify({ headers: { "Content-Type": "application/json" }, ...opts })}).then(async (r) => ({ status: r.status, body: await r.json().catch(() => null) }))`);
 const state = () => js(`({ more: document.getElementById('prop-more').open, name: document.getElementById('prop-name').value,
-  sum: [...document.querySelectorAll('#prop-sum .pc-rule')].map((r) => r.textContent), note: !document.getElementById('prop-note-row').hidden,
-  presetNote: !document.getElementById('prop-preset-note').hidden, open: document.getElementById('prop-dialog').open })`);
+  sum: [...document.querySelectorAll('#prop-sum .pc-rule')].map((r) => r.textContent), note: !document.getElementById('prop-note-row').hidden, picker: !document.getElementById('prop-picker').hidden,
+  open: document.getElementById('prop-dialog').open })`);
+// choose picks from a list inside root, or presses a chip of a row; root is
+// the panel or the dialog. steps is what the choices stand at.
+const PANEL = "#guard-pop", DIALOG = "#prop-dialog";
+const choose = async (root, cls, value) => { await js(`(() => { const s = document.querySelector('${root} .${cls}'); s.value = ${JSON.stringify(value)}; s.dispatchEvent(new Event('change', { bubbles: true })); })()`); await sleep(150); };
+const chip = async (root, row, text) => { await js(`[...document.querySelectorAll('${root} .pp [aria-label="${row}"] button')].find((x) => x.textContent.startsWith(${JSON.stringify(text)}))?.click()`); await sleep(150); };
+const steps = (root) => js(`(() => { const r = document.querySelector('${root}'), f = r.querySelector('.pp-firm'), p = r.querySelector('.pp-program'), vis = (x) => !!x && x.getClientRects().length > 0;
+  return { firm: f.value, groups: [...f.querySelectorAll('optgroup')].map((g) => g.label + ' ' + g.children.length), programs: [...p.options].map((o) => o.textContent), program: p.value, locked: p.disabled,
+    rows: [...r.querySelectorAll('.pp-row')].map((x) => x.firstChild.textContent), on: [...r.querySelectorAll('.pp .on')].map((x) => x.innerText.replace(/\\s+/g, ' ')),
+    note: vis(r.querySelector('.pp-note')) ? r.querySelector('.pp-note').textContent : '', link: r.querySelector('.pp-note a')?.href || '',
+    sum: [...r.querySelectorAll('.prop-sum .pc-rule')].filter(vis).map((x) => x.textContent), balance: vis(r.querySelector('#guard-balance')) ? r.querySelector('#guard-balance').value : null }; })()`);
+const ready = async (root) => { for (let i = 0; i < 40 && !(await js(`document.querySelectorAll('${root} .pp-firm optgroup').length > 0`)); i++) await sleep(150); };
+const press = async (root, text) => { await js(`[...document.querySelectorAll('${root} button')].find((x) => x.textContent === ${JSON.stringify(text)})?.click()`); await sleep(400); };
+const panel = () => js(`document.getElementById('guard-pop').innerText.replace(/\\s+/g, ' ')`);
 
 try {
-  // Profiles live in the prop panel: the top bar's pill opens it, and with
-  // no profile yet it offers to add one.
+  // A new account: the panel under the top bar's shield asks which one it is.
+  await api("/api/prop/account", { method: "DELETE" });
   for (const p of (await api("/api/prop/profiles")).body || []) await api(`/api/prop/profiles/${p.id}`, { method: "DELETE" });
   await js(`location.reload()`); await sleep(3000);
-  await js(`document.getElementById('guard-pill').click()`); await sleep(600);
-  const offer = await js(`[...document.querySelectorAll('#guard-pop button')].map((b) => b.textContent)`);
-  check("P0 Prop paneli profil yokken + Yeni profil sunuyor", offer.includes("+ Yeni profil"), JSON.stringify(offer));
-  await js(`[...document.querySelectorAll('#guard-pop button')].find((b) => b.textContent === '+ Yeni profil').click()`); await sleep(400);
-  let s = await state();
-  check("P1 yeni profil: kendi kurallarım, alanlar açık, özet varsayılan kurallar, not gizli", s.open && s.more && s.sum.length === 3 && !s.note && !s.presetNote, JSON.stringify(s));
+  await js(`document.getElementById('guard-pill').click()`); await ready(PANEL);
+  let s = await steps(PANEL);
+  check("P0 Prop paneli önce firmayı soruyor: firmalar türüne göre ayrılmış, program firma seçilene kadar kapalı",
+    s.groups.join() === "Forex ve CFD 13,Kripto 3,Vadeli (futures) 4" && s.locked && s.programs.join() === "Önce firmanı seç" && !s.rows.length && s.balance === null, JSON.stringify(s));
+  await choose(PANEL, "pp-firm", "FundedNext");
+  s = await steps(PANEL);
+  check("P0b firma seçilince yalnız onun programları gelir, hiçbiri kendiliğinden seçilmez",
+    !s.locked && s.program === "" && s.programs.join() === "Programını seç,Stellar 2-Step · hedef 8% + 5%,Stellar 1-Step · hedef 10%,Stellar Lite · hedef 8% + 4%" && !s.rows.length, JSON.stringify(s));
+  await choose(PANEL, "pp-program", "Stellar 2-Step");
+  const mid = await steps(PANEL);
+  await chip(PANEL, "Boyut", "25K");
+  s = await steps(PANEL);
+  check("P0c program aşamayı ve boyutu açar; boyut seçilmeden bakiye sorulmaz, seçilince kurallar ve bakiye hazır",
+    mid.rows.join() === "Aşama,Boyut" && mid.on.join() === "Faz 1" && mid.balance === null && s.on.join() === "Faz 1,25K 199.99 $" && s.balance === "25000" && s.sum.length === 4 && /199\.99 \$, tek sefer/.test(s.note) && s.link.startsWith("https://fundednext.com/"), JSON.stringify({ mid, s }));
+  await b.shot("prop_panel_pick");
+  // Another firm takes the place of all of it; one programme alone is taken.
+  await choose(PANEL, "pp-firm", "Topstep");
+  const top = await steps(PANEL);
+  await choose(PANEL, "pp-firm", "FundedNext");
+  const again = await steps(PANEL);
+  check("P0d firma değişince eski seçimler kalkar; tek programlı firmada program seçili gelir", top.program === "Trading Combine" && top.balance === null && top.rows.join() === "Boyut" && again.program === "" && !again.rows.length && again.balance === null, JSON.stringify({ top, again }));
 
-  const pickFirm = (name) => js(`(() => { const sel = document.getElementById('prop-preset'); const o = [...sel.options].find((x) => x.textContent === ${JSON.stringify(name)}); if (!o) return false; sel.value = o.value; sel.dispatchEvent(new Event('change')); return true; })()`);
-  const chip = async (row, text) => { await js(`[...document.querySelectorAll('#prop-pick [aria-label="${row}"] button')].find((x) => x.textContent.startsWith(${JSON.stringify(text)}))?.click()`); await sleep(120); };
+  await choose(PANEL, "pp-program", "Stellar 2-Step"); await chip(PANEL, "Boyut", "25K");
+  await js(`document.getElementById('guard-start').click()`); await sleep(1200);
+  let acct = (await api("/api/prop/account")).body;
+  check("P0e Başlat: profil ve hesap tek adımda kurulur", acct.profile?.name === "FundedNext Stellar 2-Step 25K · Faz 1" && acct.profile.program === "Stellar 2-Step" && acct.profile.phase === "Faz 1" && acct.standing?.balance === 25000 && /FundedNext Stellar 2-Step 25K · Faz 1/.test(await panel()), JSON.stringify(acct.profile));
+
+  // The phase passed: the same account's next one, its balance starting again.
+  await js(`document.getElementById('guard-pill').click()`); await sleep(200); await js(`document.getElementById('guard-pill').click()`); await sleep(900);
+  await press(PANEL, "Bakiye"); await press(PANEL, "Faz 2'ye geçtim"); await ready(PANEL); await sleep(300);
+  s = await steps(PANEL);
+  await js(`document.getElementById('guard-start').click()`); await sleep(1200);
+  acct = (await api("/api/prop/account")).body;
+  check("P0f Faz 2'ye geçtim: aynı program ve boyut, ikinci aşama, bakiye baştan", s.firm === "FundedNext" && s.program === "Stellar 2-Step" && s.on.join() === "Faz 2,25K 199.99 $" && s.balance === "25000" && acct.profile.phase === "Faz 2" && acct.profile.profitTargetPct === 5, JSON.stringify({ s, p: acct.profile }));
+  await press(PANEL, "Bakiye");
+  const last = await js(`[...document.querySelectorAll('#guard-pop .guard-acct button')].map((x) => x.textContent)`);
+  await press(PANEL, "Hesabı değiştir"); await ready(PANEL);
+  const kept = await js(`[...document.querySelectorAll('.guard-saved .tf-chip')].map((x) => x.textContent)`);
+  await js(`document.querySelector('.guard-saved .tf-chip').click()`); await sleep(200);
+  s = await steps(PANEL);
+  check("P0g Hesabı değiştir kayıtlı profilleri de sunar; seçilince kuralları ve bakiyesi hazır", last.join() === "Hesabı değiştir,Kuralları düzenle,Fonlandım" && kept.join() === "FundedNext Stellar 2-Step 25K · Faz 1,FundedNext Stellar 2-Step 25K · Faz 2" && s.balance === "25000" && s.sum.length === 4, JSON.stringify({ last, kept, s }));
+  await press(PANEL, "Vazgeç");
+
+  // A firm that is not on the list: its rules are typed, and the set-up goes
+  // on with them. A press inside the dialog does not close the panel.
+  await press(PANEL, "Bakiye"); await press(PANEL, "Hesabı değiştir"); await ready(PANEL);
+  await choose(PANEL, "pp-firm", "own"); await sleep(300);
+  let d = await state();
+  const r = await js(`(() => { const x = document.getElementById('prop-name').getBoundingClientRect(); return { x: x.x + 20, y: x.y + 10 }; })()`);
+  for (const type of ["mousePressed", "mouseReleased"]) await b.send("Input.dispatchMouseEvent", { type, ...r, button: "left", clickCount: 1 });
+  await js(`document.getElementById('prop-name').value = 'Kendi firmam'; document.getElementById('prop-balance').value = '40000'; document.getElementById('prop-save').click()`); await sleep(1200);
+  const mine = await js(`({ open: !document.getElementById('guard-pop').hidden, on: document.querySelector('.guard-saved .on')?.textContent, balance: document.getElementById('guard-balance')?.value })`);
+  check("P0h listede olmayan firma: kurallar elle girilir, kurulum onunla sürer", d.open && !d.picker && d.more && mine.open && mine.on === "Kendi firmam" && mine.balance === "40000", JSON.stringify({ d, mine }));
+  await js(`document.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }))`);
+  await api("/api/prop/account", { method: "DELETE" });
+  for (const p of (await api("/api/prop/profiles")).body || []) await api(`/api/prop/profiles/${p.id}`, { method: "DELETE" });
+  await js(`location.reload()`); await sleep(3000);
+
+  // The profile dialog, from the backtest page: own rules are open, and a
+  // firm's programme fills them.
+  await js(`document.getElementById('prop-new').click()`); await ready(DIALOG);
+  s = await state();
+  check("P1 yeni profil: alanlar açık, özet varsayılan kurallar, not gizli, seçici aynı", s.open && s.more && s.sum.length === 3 && !s.note && s.picker, JSON.stringify(s));
   const rules = () => js(`({ name: document.getElementById('prop-name').value, balance: document.getElementById('prop-balance').value, target: document.getElementById('prop-target').value, daily: document.getElementById('prop-daily').value,
     max: document.getElementById('prop-max').value, reset: document.getElementById('prop-reset').value, zone: document.getElementById('prop-zone').value, mode: document.getElementById('prop-mode').value, pauses: document.getElementById('prop-pauses').checked, ofday: document.getElementById('prop-ofday').checked,
-    on: [...document.querySelectorAll('#prop-pick .on')].map((x) => x.innerText.replace(/\\s+/g, ' ')), note: document.getElementById('prop-preset-note').textContent, link: document.querySelector('#prop-preset-note a')?.href || '' })`);
-  const firms = await js(`[...document.querySelectorAll('#prop-preset optgroup')].map((g) => g.label + ' ' + g.children.length)`);
-  check("P2a firmalar kendi başlığı altında, programlarıyla", firms.length === 20 && firms[0].startsWith("FTMO ") && firms.every((f) => / [1-9]\d*$/.test(f)), firms.join(", "));
-  await pickFirm("FundedNext Stellar 2-Step"); await sleep(200);
+    note: document.querySelector('#prop-dialog .pp-note').textContent })`);
+  const pick = async (firm, program, size, phase) => { await choose(DIALOG, "pp-firm", firm); await choose(DIALOG, "pp-program", program); if (phase) await chip(DIALOG, "Aşama", phase); await chip(DIALOG, "Boyut", size); return rules(); };
+  let f = await pick("FundedNext", "Stellar 2-Step", "100K");
   s = await state();
-  let r = await rules();
-  check("P2 hazır program: 100K Faz 1 ve ücretiyle dolar, alanlar katlanır, özet ve kaynak görünür", s.name === "FundedNext Stellar 2-Step 100K · Faz 1" && !s.more && s.sum.some((t) => t.startsWith("Hedef")) && s.presetNote && r.on.join() === "Faz 1,100K 549.99 $" && /549\.99 \$, tek sefer/.test(r.note) && /23 Aralık 2026/.test(r.note) && r.link.startsWith("https://fundednext.com/"), JSON.stringify({ ...s, ...r }));
-  await chip("Aşama", "Faz 2"); await chip("Boyut", "25K");
-  r = await rules();
-  check("P2b aşama ve boyut hedefi, bakiyeyi ve adı değiştirir", r.name === "FundedNext Stellar 2-Step 25K · Faz 2" && r.target === "5" && r.balance === "25000" && r.on.join() === "Faz 2,25K 199.99 $", JSON.stringify(r));
+  check("P2 program seçilince ad ve kurallar dolar, alanlar katlanır, özet ve kaynak görünür", f.name === "FundedNext Stellar 2-Step 100K · Faz 1" && !s.more && s.sum.some((t) => t.startsWith("Hedef")) && /549\.99 \$, tek sefer/.test(f.note) && /23 Aralık 2026/.test(f.note), JSON.stringify({ ...s, ...f }));
+  f = await pick("FundedNext", "Stellar 2-Step", "25K", "Faz 2");
+  check("P2b aşama ve boyut hedefi, bakiyeyi ve adı değiştirir", f.name === "FundedNext Stellar 2-Step 25K · Faz 2" && f.target === "5" && f.balance === "25000", JSON.stringify(f));
   // Rules that differ by size, a day that turns at half past, a limit that
   // only stops the day, and a site whose numbers came from a copy.
-  await pickFirm("The5ers High Stakes"); await sleep(120); const large = await rules(); await chip("Boyut", "25K"); const small = await rules();
-  await pickFirm("Breakout 1-Step Classic"); await sleep(120); const brk = await rules();
-  await pickFirm("The5ers Hyper Growth"); await sleep(120); const hyper = await rules();
+  const large = await pick("The5ers", "High Stakes", "100K"), small = await pick("The5ers", "High Stakes", "25K");
+  const brk = await pick("Breakout", "1-Step Classic", "50K"), hyper = await pick("The5ers", "Hyper Growth", "10K");
   check("P2c boyuta göre limit, 00:30 sıfırlama, günü durduran limit, kopyadan okunan site", large.daily + "/" + large.max === "4/8" && small.daily + "/" + small.max === "5/10" && brk.reset === "00:30" && brk.zone === "UTC" && brk.ofday && /arama motorundaki kopyasından/.test(brk.note) && hyper.pauses && !brk.pauses, JSON.stringify({ large, small, brk, hyper }));
-  await pickFirm("FundedNext Stellar 2-Step"); await sleep(200);
+  await pick("FundedNext", "Stellar 2-Step", "100K");
   await b.shot("prop_dialog_preset");
 
   await js(`(() => { document.getElementById('prop-more').open = true; const t = document.getElementById('prop-target'); t.value = '8'; t.dispatchEvent(new Event('input', { bubbles: true })); })()`); await sleep(150);
@@ -58,11 +122,11 @@ try {
   const list = (await api("/api/prop/profiles")).body || [];
   const saved = list.find((p) => p.name === "E2E prop");
   check("P5 kaydedildi: pencere kapandı, hedef 8, öteki kurallar hazır profilden", !(await state()).open && saved && saved.profitTargetPct === 8 && saved.dailyLossPct === 5 && saved.resetHour === 17 && saved.resetZone === "America/New_York", JSON.stringify(saved || list.map((p) => p.name)));
-  // Back in the panel, the new profile is the one picked; Düzenle opens it
+  // The backtest page's list has it; Düzenle opens it without the picker and
   // with Sil, which removes it.
-  const picked = await js(`(() => { const s = document.getElementById('guard-profile'); return s ? s.options[s.selectedIndex].textContent : null; })()`);
-  check("P6 panelde yeni profil seçili", picked && picked.includes("E2E prop"), String(picked));
-  await js(`[...document.querySelectorAll('#guard-pop button')].find((b) => b.textContent === 'Düzenle').click()`); await sleep(400);
+  await js(`[...document.querySelectorAll('#prop-list .prop-card')].find((c) => c.textContent.includes('E2E prop')).querySelector('button').click()`); await sleep(500);
+  const edit = await state();
+  check("P6 Düzenle profili açar; seçici yalnız yenisinde", edit.open && edit.name === "E2E prop" && !edit.picker && edit.more, JSON.stringify(edit));
   const del = await js(`!document.getElementById('prop-delete').hidden && document.getElementById('prop-name').value`);
   // The page asks in its own dialog, not the browser's confirm.
   await js(`window.confirm = () => { throw new Error('confirm çağrıldı'); }; document.getElementById('prop-delete').click()`); await sleep(400);

@@ -3,6 +3,7 @@
 // engine a simulation goes through.
 
 import { $, el, api, post, del, toast, guard, money, num0, ok, ticker, venue, venueTag, ask, signed } from "./core.js";
+import { profileName } from "./proppick.js";
 import { renderPropReport } from "./prop.js";
 import { loadSpec, recalc, showQuote, currentSize } from "./ticket.js";
 
@@ -578,7 +579,7 @@ export function fillPropSelect(profiles) {
   const keep = sel.value;
   sel.replaceChildren(
     el("option", { value: "", text: "değerlendirme yok" }),
-    ...profiles.map((p) => el("option", { value: String(p.id), text: `${p.firm ? p.firm + " · " : ""}${p.name}` })),
+    ...profiles.map((p) => el("option", { value: String(p.id), text: profileName(p) })),
   );
   sel.value = profiles.some((p) => String(p.id) === keep) ? keep : "";
 }

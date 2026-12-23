@@ -1,6 +1,6 @@
-// The first steps: a new account's card on the chart ticks off a symbol, an
-// alert and a way to be reached, each wherever it is done, and leaves when it
-// is closed.
+// The first steps: a new account's card on the chart ticks off its prop firm
+// (or that it has none), a symbol, an alert and a way to be reached, each
+// wherever it is done, and leaves when it is closed.
 import { execFileSync } from "node:child_process";
 import { open, tally, sleep, TMP, BASE } from "./lib.mjs";
 const { check, print } = tally();
@@ -25,43 +25,60 @@ try {
   await js(`localStorage.clear()`);
   await js(`fetch('/api/auth/login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ login: '${EMAIL}', password: '${PASSWORD}' }) }).then((r) => r.status)`);
   await go("/grafik");
-  await until(`document.querySelectorAll('#steps li').length === 3`);
+  await until(`document.querySelectorAll('#steps li').length === 4`);
   const fresh = await card();
   await shot("steps-new");
-  check("İA1 yeni hesabın grafiğinde üç adım duruyor, hiçbiri yapılmış değil", fresh?.count === "0/3" && !fresh.done.includes(true) && fresh.bottom > 60, JSON.stringify(fresh));
+  check("İA1 yeni hesabın grafiğinde dört adım duruyor, hiçbiri yapılmış değil", fresh?.count === "0/4" && !fresh.done.includes(true) && fresh.bottom > 60, JSON.stringify(fresh));
 
   // A new account lands on Pano: the steps stand at its head, and one leads to
   // the chart it is done on.
   await go("/");
-  await until(`document.querySelectorAll('#view-home > #steps li').length === 3`); await sleep(600);
+  await until(`document.querySelectorAll('#view-home > #steps li').length === 4`); await sleep(600);
   await shot("steps-home");
   const home = await js(`({ path: location.pathname, over: document.getElementById('steps').getBoundingClientRect().bottom <= document.getElementById('home-root').getBoundingClientRect().top + 1 })`);
-  await js(`document.querySelectorAll('#steps li button')[1].click()`); await sleep(900);
+  // The prop firm is asked right there, under the top bar's shield.
+  const step = (i) => js(`document.querySelectorAll('#steps li')[${i}].querySelector('button').click()`);
+  await step(0); await sleep(1200);
+  const asked = await js(`({ path: location.pathname, firms: document.querySelectorAll('#guard-pop:not([hidden]) .pp-firm optgroup').length })`);
+  // Answered from Pano, the step is done and Pano's own card fills at once.
+  for (const [cls, v] of [["pp-firm", "FTMO"], ["pp-program", "1-Step"]]) await js(`(() => { const s = document.querySelector('#guard-pop .${cls}'); s.value = '${v}'; s.dispatchEvent(new Event('change')); })()`);
+  await js(`[...document.querySelectorAll('#guard-pop .pp [aria-label="Boyut"] button')].find((x) => x.textContent.startsWith('10K')).click()`);
+  await js(`document.getElementById('guard-start').click()`);
+  const filled = await until(`document.querySelector('#steps li')?.classList.contains('done') && /300\\.00 \\$/.test([...document.querySelectorAll('#home-root .home-card')].find((c) => /Prop hesabı/.test(c.textContent))?.textContent || '')`, 6000);
+  check("İA1a ilk adım prop firmasını soruyor, bulunduğun sayfada; seçince adım kapanıyor, Pano'daki kart doluyor", asked.path === "/pano" && asked.firms === 3 && filled, JSON.stringify({ ...asked, filled, card: await js(`[...document.querySelectorAll('#home-root .home-card')].find((c) => /Prop hesabı/.test(c.textContent))?.textContent.slice(0, 160)`) }));
+  await js(`fetch('/api/prop/account', { method: 'DELETE' })`);
+  await go("/"); await until(`document.querySelectorAll('#view-home > #steps li').length === 4 && !document.querySelector('#steps li.done')`);
+  await step(2); await sleep(900);
   const led = await js(`({ chart: !document.getElementById('view-chart').hidden, inChart: !!document.querySelector('#view-chart > #steps'), list: !!document.querySelector('#side-panel:not([hidden]) #sp-alerts .alert-add') })`);
   check("İA1b yeni hesap Pano'da başlıyor: adımlar sayfanın başında, basınca grafikte yapılacağı yer açılıyor", home.path === "/pano" && home.over && led.chart && led.inChart && led.list, JSON.stringify({ home, led }));
-  await go("/grafik"); await until(`document.querySelectorAll('#steps li').length === 3`);
+  await go("/grafik"); await until(`document.querySelectorAll('#steps li').length === 4`);
+
+  // No prop account is an answer too.
+  await js(`document.querySelector('#steps .steps-skip').click()`); await sleep(200);
+  const none = await card();
+  check("İA1c Prop hesabım yok adımı kapatır", none?.count === "1/4" && none.done[0] && !(await js(`!!document.querySelector('#steps .steps-skip')`)), JSON.stringify(none));
 
   // Each step opens the place it is done in.
-  await js(`document.querySelectorAll('#steps li button')[1].click()`); await sleep(400);
+  await step(2); await sleep(400);
   const list = await js(`document.querySelector('#side-panel:not([hidden]) #sp-alerts .alert-add')?.textContent`);
-  await js(`document.querySelectorAll('#steps li button')[2].click()`); await sleep(400);
+  await step(3); await sleep(400);
   const notify = await js(`document.getElementById('sp-alerts').textContent`);
   check("İA2 adıma basınca yapılacağı yer açılıyor: alarm listesi, Bildirimler", /Fiyat alarmı/.test(list || "") && /[Bb]ildirim/.test(notify), JSON.stringify({ list, notify: notify.slice(0, 200) }));
 
   // Done elsewhere counts as done.
   await js(`import('@/chart.js').then((m) => m.loadSymbol('binance:ETHUSDT', '1h'))`);
-  await until(`document.querySelectorAll('#steps li.done').length === 1`);
+  await until(`document.querySelectorAll('#steps li.done').length === 2`);
   const one = await card();
   await js(`import('@/core.js').then((m) => m.post('/api/alerts', { symbol: 'binance:ETHUSDT', kind: 'price', cond: 'up', price: 999999, mode: 'once' }))`);
   await js(`import('@/alerts.js').then((m) => m.refresh())`);
-  await until(`document.querySelectorAll('#steps li.done').length === 2`);
+  await until(`document.querySelectorAll('#steps li.done').length === 3`);
   const two = await card();
   await go("/grafik");
-  await until(`document.querySelectorAll('#steps li.done').length === 2`);
+  await until(`document.querySelectorAll('#steps li.done').length === 3`);
   const kept = await card();
   await shot("steps-two");
   check("İA3 sembol ve alarm nerede yapılırsa yapılsın işaretleniyor, yenileyince duruyor",
-    one?.count === "1/3" && one.done[0] && two?.count === "2/3" && two.done[1] && kept?.count === "2/3", JSON.stringify({ one, two, kept }));
+    one?.count === "2/4" && one.done[1] && two?.count === "3/4" && two.done[2] && kept?.count === "3/4", JSON.stringify({ one, two, kept }));
 
   await send("Emulation.setDeviceMetricsOverride", { width: 375, height: 760, deviceScaleFactor: 2, mobile: true });
   await go("/grafik");
@@ -71,10 +88,10 @@ try {
   await js(`document.querySelector('#steps .steps-head').click()`); await sleep(200);
   const full = await card();
   await shot("steps-phone-open");
-  await js(`document.querySelectorAll('#steps li button')[2].click()`); await sleep(500);
+  await step(3); await sleep(500);
   const under = await card();
   check("İA4 telefonda tek satır; dokununca açılıyor, sayfanın altına taşmıyor, panel açılınca çekiliyor",
-    line?.done.length === 0 && line.h < 60 && full?.done.length === 3 && full.right >= 0 && full.bottom > 60 && under?.hidden, JSON.stringify({ line, full, under }));
+    line?.done.length === 0 && line.h < 60 && full?.done.length === 4 && full.right >= 0 && full.bottom > 60 && under?.hidden, JSON.stringify({ line, full, under }));
 
   await js(`import('@/sidebar.js').then((m) => m.setPane(''))`); await sleep(200);
   await js(`document.querySelector('#steps .steps-close').click()`);

@@ -74,13 +74,14 @@ try {
   const after = await js(`(() => { const r = document.querySelector('#sys-list tr[data-key="prop-rules"]'); return { state: r.dataset.state, said: r.querySelector('.said').textContent }; })()`);
   await press("#sys-close"); await sleep(200);
   await js(`document.getElementById('guard-pill').click()`); await sleep(500);
-  await js(`[...document.querySelectorAll('#guard-pop button')].find((x) => x.textContent === '+ Yeni profil').click()`); await sleep(500);
-  await js(`(() => { const s = document.getElementById('prop-preset'); s.value = [...s.options].find((o) => o.textContent === 'FundedNext Stellar 2-Step').value; s.dispatchEvent(new Event('change')); })()`); await sleep(200);
-  const form = await js(`({ on: [...document.querySelectorAll('#prop-pick .on')].map((x) => x.innerText.replace(/\\s+/g, ' ')).join(), note: document.getElementById('prop-preset-note').textContent })`);
-  check("R8 Sistem satırı tazelenir; profil formu düzeltilen ücreti gösterir", after.state === "ok" && /firma aynı/.test(after.said) && form.on === "Faz 1,100K 529.99 $" && !/eskimiş/.test(form.note), JSON.stringify({ after, form }));
+  await until(`document.querySelectorAll('#guard-pop .pp-firm optgroup').length > 0`);
+  for (const [cls, v] of [["pp-firm", "FundedNext"], ["pp-program", "Stellar 2-Step"]]) await js(`(() => { const s = document.querySelector('#guard-pop .${cls}'); s.value = '${v}'; s.dispatchEvent(new Event('change')); })()`);
+  await js(`[...document.querySelectorAll('#guard-pop .pp [aria-label="Boyut"] button')].find((x) => x.textContent.startsWith('100K')).click()`); await sleep(200);
+  const form = await js(`({ on: [...document.querySelectorAll('#guard-pop .pp .on')].map((x) => x.innerText.replace(/\\s+/g, ' ')).join(), note: document.querySelector('#guard-pop .pp-note').textContent })`);
+  check("R8 Sistem satırı tazelenir; Prop paneli düzeltilen ücreti gösterir", after.state === "ok" && /firma aynı/.test(after.said) && form.on === "Faz 1,100K 529.99 $" && !/eskimiş/.test(form.note), JSON.stringify({ after, form }));
   // On a phone nothing of it runs off the side, the form that corrects a
   // programme included.
-  await js(`document.getElementById('prop-dialog').close()`);
+  await js(`document.getElementById('guard-pill').click()`);
   await b.send("Emulation.setDeviceMetricsOverride", { width: 390, height: 844, deviceScaleFactor: 2, mobile: true }); await sleep(400);
   await js(`${b.MOD("proprules.js")}.then((m) => m.openPropRules())`);
   await until(`document.getElementById('rules-dialog').open`);
