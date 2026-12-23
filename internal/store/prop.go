@@ -27,6 +27,9 @@ CREATE TABLE IF NOT EXISTS prop_profiles (
   profit_target_pct     REAL NOT NULL DEFAULT 0,
   daily_loss_pct        REAL NOT NULL DEFAULT 0,
   reset_hour            INTEGER NOT NULL DEFAULT 0,
+  reset_minute          INTEGER NOT NULL DEFAULT 0,
+  daily_of_day          INTEGER NOT NULL DEFAULT 0,
+  daily_pauses          INTEGER NOT NULL DEFAULT 0,
   reset_zone            TEXT NOT NULL DEFAULT 'UTC',
   max_loss_pct          REAL NOT NULL DEFAULT 0,
   max_loss_mode         TEXT NOT NULL DEFAULT 'static',
@@ -42,7 +45,7 @@ CREATE TABLE IF NOT EXISTS prop_profiles (
 `
 
 const propColumns = `id, name, firm, note, initial_balance, currency,
-	profit_target_pct, daily_loss_pct, reset_hour, reset_zone,
+	profit_target_pct, daily_loss_pct, reset_hour, reset_zone, reset_minute, daily_of_day, daily_pauses,
 	max_loss_pct, max_loss_mode, trail_stops_initial,
 	min_trading_days, min_profitable_days, profitable_day_pct, best_day_share_pct`
 
@@ -79,14 +82,14 @@ func (s *Store) PropProfile(owner string, id int64) (prop.Profile, error) {
 
 func scanProfile(sc scanner) (prop.Profile, error) {
 	var p prop.Profile
-	var trail int
+	var trail, ofDay, pauses int
 	var mode string
 	err := sc.Scan(&p.ID, &p.Name, &p.Firm, &p.Note, &p.InitialBalance, &p.Currency,
-		&p.ProfitTargetPct, &p.DailyLossPct, &p.ResetHour, &p.ResetZone,
+		&p.ProfitTargetPct, &p.DailyLossPct, &p.ResetHour, &p.ResetZone, &p.ResetMinute, &ofDay, &pauses,
 		&p.MaxLossPct, &mode, &trail,
 		&p.MinTradingDays, &p.MinProfitableDays, &p.ProfitableDayPct, &p.BestDaySharePct)
 	p.MaxLossMode = prop.DrawdownMode(mode)
-	p.TrailStopsAtInitial = trail != 0
+	p.TrailStopsAtInitial, p.DailyOfDayStart, p.DailyPauses = trail != 0, ofDay != 0, pauses != 0
 	return p, err
 }
 
@@ -108,7 +111,7 @@ func (s *Store) SaveProp(owner string, p prop.Profile) (prop.Profile, error) {
 	now := time.Now().UTC().UnixMilli()
 	args := []any{
 		p.Name, p.Firm, p.Note, p.InitialBalance, p.Currency,
-		p.ProfitTargetPct, p.DailyLossPct, p.ResetHour, p.ResetZone,
+		p.ProfitTargetPct, p.DailyLossPct, p.ResetHour, p.ResetZone, p.ResetMinute, boolInt(p.DailyOfDayStart), boolInt(p.DailyPauses),
 		p.MaxLossPct, string(p.MaxLossMode), boolInt(p.TrailStopsAtInitial),
 		p.MinTradingDays, p.MinProfitableDays, p.ProfitableDayPct, p.BestDaySharePct,
 	}
@@ -116,11 +119,11 @@ func (s *Store) SaveProp(owner string, p prop.Profile) (prop.Profile, error) {
 	if p.ID == 0 {
 		res, err := s.db.Exec(`INSERT INTO prop_profiles
 			(name, firm, note, initial_balance, currency,
-			 profit_target_pct, daily_loss_pct, reset_hour, reset_zone,
+			 profit_target_pct, daily_loss_pct, reset_hour, reset_zone, reset_minute, daily_of_day, daily_pauses,
 			 max_loss_pct, max_loss_mode, trail_stops_initial,
 			 min_trading_days, min_profitable_days, profitable_day_pct, best_day_share_pct,
 			 created, updated, owner)
-			VALUES (?,?,?,?,?, ?,?,?,?, ?,?,?, ?,?,?,?, ?,?,?)`,
+			VALUES (?,?,?,?,?, ?,?,?,?,?,?,?, ?,?,?, ?,?,?,?, ?,?,?)`,
 			append(args, now, now, owner)...)
 		if err != nil {
 			return prop.Profile{}, nameErr(err)
@@ -131,7 +134,7 @@ func (s *Store) SaveProp(owner string, p prop.Profile) (prop.Profile, error) {
 
 	res, err := s.db.Exec(`UPDATE prop_profiles SET
 		name=?, firm=?, note=?, initial_balance=?, currency=?,
-		profit_target_pct=?, daily_loss_pct=?, reset_hour=?, reset_zone=?,
+		profit_target_pct=?, daily_loss_pct=?, reset_hour=?, reset_zone=?, reset_minute=?, daily_of_day=?, daily_pauses=?,
 		max_loss_pct=?, max_loss_mode=?, trail_stops_initial=?,
 		min_trading_days=?, min_profitable_days=?, profitable_day_pct=?, best_day_share_pct=?,
 		updated=? WHERE owner=? AND id=?`, append(args, now, owner, p.ID)...)

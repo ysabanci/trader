@@ -713,12 +713,12 @@ export const SECTIONS = [
   {
     id: "prop-bekci",
     title: "Prop bekçisi (günlük zarar)",
-    lead: "Canlı prop hesabının firmanın günlük ve toplam zarar tabanlarına ne kadar uzak olduğunu anlık gösterir. MT5 köprüsü gelene kadar bakiye senin platformdan okuyup girdiğin bakiyedir; sonrasını günlükteki işlemlerinden ben eklerim, açık işlemlerini canlı fiyatla değerlerim. Panelde bir değerin üzerine gelince formülü, o anki sayılarla yazar (örneğin kalan = net değer − taban).",
+    lead: "Canlı prop hesabının firmanın günlük ve toplam zarar tabanlarına ne kadar uzak olduğunu anlık gösterir. Bakiye, platformdan okuyup girdiğin bakiyedir; sonra kapanan işlemler Journal'dan kendiliğinden eklenir, açık işlemler canlı fiyatla değerlenir. Panelde bir değerin üzerine gelince formülü, o anki sayılarla yazar (örneğin kalan = net değer − taban).",
     blocks: [
       { h: "Kurmak" },
       {
         steps: [
-          "Kurulumda hesabının firmasını seç; listede yoksa **+ Yeni profil** ile ekle (hazır FTMO / Finotive profilleri var).",
+          "Kurulumda hesabının firmasını seç; listede yoksa **+ Yeni profil** ile ekle (FTMO, FundedNext, The5ers, FundingPips, Topstep ve daha birçoğu, toplam 20 firma hazır).",
           "Üst çubukta kalkan simgeli **Prop**'a tıkla, profili seç ve platformda gördüğün **güncel bakiyeyi** yaz.",
           "Gün başı bakiyesi bugünkünden farklıysa (bugün işlem yaptıysan) **Gün başı bakiye**'yi de gir; takipli limitte zirve bakiyen başlangıçtan yüksekse **Zirve bakiye**'yi gir.",
           "İşlemlerini **J** ile, **lot** girerek günlüğe kaydet: açık işlemler canlı fiyatla değerlenir, kapattıkların bakiyeye eklenir.",
@@ -728,7 +728,7 @@ export const SECTIONS = [
       {
         items: [
           { t: "Net değer · Bakiye · Açık K/Z · Bugün kapanan", d: "Net değer = bakiye + açık pozisyonların canlı kâr/zararı (long satış fiyatından, short alış fiyatından). **Bugün kapanan**, firmanın gününde kapanan işlemlerin toplamı." },
-          { t: "Günlük zarar", d: "Firmanın sıfırlama saatindeki bakiyeden (gün başı) başlangıç bakiyesinin yüzdesi kadar aşağısı tabandır. Çubuk kullanılan kısmı gösterir; net değer tabanın altına inerse **İHLAL**." },
+          { t: "Günlük zarar", d: "Firmanın sıfırlama saatindeki bakiyeden (gün başı) başlangıç bakiyesinin yüzdesi kadar aşağısı tabandır. Çubuk kullanılan kısmı gösterir; net değer tabanın altına inerse **İHLAL**; firman bu limitte hesabı kapatmayıp yalnız günü durduruyorsa **BUGÜN DUR**." },
           { t: "Toplam zarar", d: "Statik limitte başlangıç bakiyesinden, takipli limitte ulaşılan zirveden ölçülür. **Başlangıçta durur** seçiliyse taban yukarı kayar ama başlangıç bakiyesini geçmez." },
           { t: "Kâr hedefi", d: "Hedefe kalan tutar ve ilerleme." },
           { t: "Stoplar vurursa", d: "Açık pozisyonların hepsi stop olsa hangi limite ne kalır. Stopsuz pozisyon varsa uyarır: zararı sınırsızdır." },
@@ -775,13 +775,15 @@ export const SECTIONS = [
       {
         items: [
           { ui: "+ Yeni profil", t: "Profil eklemek", d: "Profil penceresini açar. **Düzenle** seçili profili açar; pencerede **Sil** de vardır." },
-          { t: "Firma ve hesap", d: "Listeden bir firma hesabı seçmek profilin adını ve bütün kurallarını doldurur; kurallar altta tek satır olarak özetlenir, alanlar **Kuralları düzenle** altında katlı durur. Çoğu zaman yalnız başlangıç bakiyesini kontrol etmen yeter. **Kendi kurallarım** alanları açar. FTMO, Finotive ve diğer firmaların 18 Ağustos 2026'da yayımladığı kurallar düzenlenebilir bir kopya olarak yüklenir. Firmalar kurallarını değiştirebilir; geçerli olan her zaman firmanın kendi panelidir." },
+          { t: "Firma ve program", d: "Listeden firmanın programını seç; adı ve bütün kuralları dolar, kurallar altta tek satır olarak özetlenir, alanlar **Kuralları düzenle** altında katlı durur. **Kendi kurallarım** alanları açar." },
+          { t: "Aşama ve boyut", d: "Değerlendirmenin hangi fazında olduğunu ve hesabın büyüklüğünü seç: hedef, asgari gün ve başlangıç bakiyesi ona göre değişir; bazı firmalarda limitler de boyuta göre sıkılaşır. Boyutun altındaki tutar firmanın **liste ücretidir**, indirimler hariç." },
+          { t: "Kaynak satırı", d: "Ücretin tek sefer mi aylık mı olduğunu, kuralların hangi sayfadan ve ne zaman okunduğunu yazar; firmanın yazmadığı bir şey varsayıldıysa onu da söyler. Firmalar kurallarını değiştirebilir; geçerli olan her zaman firmanın kendi panelidir." },
           { t: "Kâr hedefi (%)", d: "Geçmen gereken kâr. 0 = hedef yok (fonlanmış hesap)." },
-          { t: "Günlük zarar limiti (%)", d: "Bir günde kaybedebileceğin en fazla tutar. **Sıfırlama saati** ve **saat dilimi** günün ne zaman başladığını belirler." },
+          { t: "Günlük zarar limiti (%)", d: "Bir günde kaybedebileceğin en fazla tutar. **Sıfırlama saati** ve **saat dilimi** günün ne zaman başladığını belirler. **O günün açılış bakiyesinin yüzdesi** seçiliyse tutar her gün yeniden hesaplanır, değilse başlangıç bakiyesinden gelir. **Hesap kapanmaz, yalnız o gün işlem durur** seçiliyse limite değmek ihlal sayılmaz." },
           { t: "Toplam zarar limiti (%)", d: "Hesabın toplamda düşebileceği en alt sınır." },
-          { t: "Düşüş türü", d: "**Statik**: başlangıç bakiyesinden ölçülür. **Gün sonu takipli**: en yüksek gün sonu bakiyesini izler. **Anlık takipli**: en yüksek net değeri anında izler. **Takip başlangıç bakiyesinde dursun** seçiliyse takip eden limit başlangıç bakiyesine ulaşınca orada sabitlenir." },
+          { t: "Düşüş türü", d: "**Statik**: başlangıç bakiyesinden ölçülür. **Gün sonu takipli**: en yüksek gün sonu bakiyesini izler. **Bakiye takipli**: en yüksek kapanan bakiyeyi, işlem kapanır kapanmaz izler. **Anlık takipli**: açık kâr dahil en yüksek net değeri anında izler. **Takip başlangıç bakiyesinde dursun** seçiliyse takip eden limit başlangıç bakiyesine ulaşınca orada sabitlenir." },
           { t: "Asgari işlem günü", d: "Pozisyon açman gereken en az gün sayısı." },
-          { t: "Asgari kârlı gün ve eşik", d: "En az kaç günün, bakiyenin en az yüzde kaçı kadar kârla kapanması gerektiği." },
+          { t: "Asgari kârlı gün ve eşik", d: "En az kaç günün, başlangıç bakiyesinin en az yüzde kaçı kadar kârla kapanması gerektiği." },
           { t: "Tutarlılık", d: "En iyi günün toplam kâr içindeki payının üst sınırı. İhlal sayılmaz, ödemeyi bekletir." },
           { t: "Değerlendirme raporu", d: "Backtest'te ya da günlükte profil seçince çıkar: **Kurallar sağlandı** ya da **Hesap kuralları ihlal etti**; son bakiye, zirve net değer, işlem günü, kârlı gün sayısı ve hangi kuralın ne zaman çiğnendiği." },
         ],

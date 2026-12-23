@@ -23,10 +23,27 @@ try {
   let s = await state();
   check("P1 yeni profil: kendi kurallarım, alanlar açık, özet varsayılan kurallar, not gizli", s.open && s.more && s.sum.length === 3 && !s.note && !s.presetNote, JSON.stringify(s));
 
-  const first = await js(`(() => { const sel = document.getElementById('prop-preset'); sel.value = '0'; sel.dispatchEvent(new Event('change')); return sel.options[1].textContent; })()`);
-  await sleep(200);
+  const pickFirm = (name) => js(`(() => { const sel = document.getElementById('prop-preset'); const o = [...sel.options].find((x) => x.textContent === ${JSON.stringify(name)}); if (!o) return false; sel.value = o.value; sel.dispatchEvent(new Event('change')); return true; })()`);
+  const chip = async (row, text) => { await js(`[...document.querySelectorAll('#prop-pick [aria-label="${row}"] button')].find((x) => x.textContent.startsWith(${JSON.stringify(text)}))?.click()`); await sleep(120); };
+  const rules = () => js(`({ name: document.getElementById('prop-name').value, balance: document.getElementById('prop-balance').value, target: document.getElementById('prop-target').value, daily: document.getElementById('prop-daily').value,
+    max: document.getElementById('prop-max').value, reset: document.getElementById('prop-reset').value, zone: document.getElementById('prop-zone').value, mode: document.getElementById('prop-mode').value, pauses: document.getElementById('prop-pauses').checked, ofday: document.getElementById('prop-ofday').checked,
+    on: [...document.querySelectorAll('#prop-pick .on')].map((x) => x.innerText.replace(/\\s+/g, ' ')), note: document.getElementById('prop-preset-note').textContent, link: document.querySelector('#prop-preset-note a')?.href || '' })`);
+  const firms = await js(`[...document.querySelectorAll('#prop-preset optgroup')].map((g) => g.label + ' ' + g.children.length)`);
+  check("P2a firmalar kendi başlığı altında, programlarıyla", firms.length === 20 && firms[0].startsWith("FTMO ") && firms.every((f) => / [1-9]\d*$/.test(f)), firms.join(", "));
+  await pickFirm("FundedNext Stellar 2-Step"); await sleep(200);
   s = await state();
-  check("P2 hazır profil: ad doldu, alanlar katlandı, özet ve kaynak notu görünüyor", s.name === first && !s.more && s.sum.some((t) => t.startsWith("Hedef")) && s.presetNote, JSON.stringify({ first, ...s }));
+  let r = await rules();
+  check("P2 hazır program: 100K Faz 1 ve ücretiyle dolar, alanlar katlanır, özet ve kaynak görünür", s.name === "FundedNext Stellar 2-Step 100K · Faz 1" && !s.more && s.sum.some((t) => t.startsWith("Hedef")) && s.presetNote && r.on.join() === "Faz 1,100K 549.99 $" && /549\.99 \$, tek sefer/.test(r.note) && /23 Aralık 2026/.test(r.note) && r.link.startsWith("https://fundednext.com/"), JSON.stringify({ ...s, ...r }));
+  await chip("Aşama", "Faz 2"); await chip("Boyut", "25K");
+  r = await rules();
+  check("P2b aşama ve boyut hedefi, bakiyeyi ve adı değiştirir", r.name === "FundedNext Stellar 2-Step 25K · Faz 2" && r.target === "5" && r.balance === "25000" && r.on.join() === "Faz 2,25K 199.99 $", JSON.stringify(r));
+  // Rules that differ by size, a day that turns at half past, a limit that
+  // only stops the day, and a site whose numbers came from a copy.
+  await pickFirm("The5ers High Stakes"); await sleep(120); const large = await rules(); await chip("Boyut", "25K"); const small = await rules();
+  await pickFirm("Breakout 1-Step Classic"); await sleep(120); const brk = await rules();
+  await pickFirm("The5ers Hyper Growth"); await sleep(120); const hyper = await rules();
+  check("P2c boyuta göre limit, 00:30 sıfırlama, günü durduran limit, kopyadan okunan site", large.daily + "/" + large.max === "4/8" && small.daily + "/" + small.max === "5/10" && brk.reset === "00:30" && brk.zone === "UTC" && brk.ofday && /arama motorundaki kopyasından/.test(brk.note) && hyper.pauses && !brk.pauses, JSON.stringify({ large, small, brk, hyper }));
+  await pickFirm("FundedNext Stellar 2-Step"); await sleep(200);
   await b.shot("prop_dialog_preset");
 
   await js(`(() => { document.getElementById('prop-more').open = true; const t = document.getElementById('prop-target'); t.value = '8'; t.dispatchEvent(new Event('input', { bubbles: true })); })()`); await sleep(150);
@@ -40,7 +57,7 @@ try {
   await js(`document.getElementById('prop-name').value = 'E2E prop'; document.getElementById('prop-save').click()`); await sleep(1200);
   const list = (await api("/api/prop/profiles")).body || [];
   const saved = list.find((p) => p.name === "E2E prop");
-  check("P5 kaydedildi: pencere kapandı, hedef 8, öteki kurallar hazır profilden", !(await state()).open && saved && saved.profitTargetPct === 8 && saved.dailyLossPct > 0, JSON.stringify(saved || list.map((p) => p.name)));
+  check("P5 kaydedildi: pencere kapandı, hedef 8, öteki kurallar hazır profilden", !(await state()).open && saved && saved.profitTargetPct === 8 && saved.dailyLossPct === 5 && saved.resetHour === 17 && saved.resetZone === "America/New_York", JSON.stringify(saved || list.map((p) => p.name)));
   // Back in the panel, the new profile is the one picked; Düzenle opens it
   // with Sil, which removes it.
   const picked = await js(`(() => { const s = document.getElementById('guard-profile'); return s ? s.options[s.selectedIndex].textContent : null; })()`);
