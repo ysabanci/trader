@@ -71,6 +71,10 @@ func guardControl(_, address string, _ syscall.RawConn) error {
 // once or twice (http to https, an old path to a new one).
 const maxRedirects = 5
 
+// GuardedClient is a client for pages this program did not write: it dials
+// no address inside the network, whatever a name or a redirect says.
+func GuardedClient(timeout time.Duration) *http.Client { return guardedClient(timeout) }
+
 // guardedClient is the HTTP client for fetching user-supplied feed URLs.
 func guardedClient(timeout time.Duration) *http.Client {
 	d := &net.Dialer{Timeout: 10 * time.Second, KeepAlive: 30 * time.Second, Control: guardControl}

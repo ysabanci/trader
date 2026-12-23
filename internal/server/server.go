@@ -30,6 +30,7 @@ import (
 	"trader/internal/notify"
 	"trader/internal/portfolio"
 	"trader/internal/prop"
+	"trader/internal/propwatch"
 	"trader/internal/store"
 )
 
@@ -93,6 +94,9 @@ type Server struct {
 	// calendar downloads the economic calendar (calendar.go). Nil in handler
 	// tests; the endpoints then serve whatever the store holds.
 	calendar *calendar.Collector
+	// propWatch reads the prop firms' pages; nil offers the built-in
+	// programmes as they are.
+	propWatch *propwatch.Watcher
 
 	// reqLimits is every account's request buckets (ratelimit.go).
 	reqLimits *limiter
@@ -164,6 +168,7 @@ func (s *Server) Handler() http.Handler {
 	s.routeAuth(mux)
 	mux.HandleFunc("GET /api/admin/health", s.adminHealth)
 	mux.HandleFunc("GET /api/admin/returns", s.adminReturns)
+	s.routePropRules(mux)
 	mux.Handle("/", s.assets)
 	return s.logging(s.guardHost(crossOrigin(securityHeaders(compress(s.withOwner(s.limit(s.guestGate(mux))))))))
 }

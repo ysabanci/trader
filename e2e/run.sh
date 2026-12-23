@@ -19,7 +19,7 @@ set -uo pipefail
 cd "$(dirname "$0")/.."
 
 # The order matters: journal reads the demo trade demo leaves behind.
-ALL="demo journal backtest excel_import journal_calendar prop chart_layers tabs_dashboard tradingview navigation focus alerts guide layouts sidebar phone push phone_touch news account guest steps look legible"
+ALL="demo journal backtest excel_import journal_calendar prop chart_layers tabs_dashboard tradingview navigation focus alerts guide layouts sidebar phone push phone_touch news account guest steps look legible rules"
 SUITES="${*:-$ALL}"
 # E2E_SHARD=k runs line k of e2e/shards.txt instead: CI's parallel jobs.
 if [ -n "${E2E_SHARD:-}" ]; then
@@ -58,7 +58,8 @@ else
   HTTP_PROXY=http://127.0.0.1:1 HTTPS_PROXY=http://127.0.0.1:1 \
   NO_PROXY=fcm.googleapis.com,push.services.mozilla.com,push.apple.com,notify.windows.com \
     "$E2E_TMP/trader" -addr "127.0.0.1:$PORT" -db "$E2E_TMP/db/trader.db" -backup-every 0 \
-    -markets synthetic -calendar-url "http://127.0.0.1:$FIXTURES/calendar.xml" > "$E2E_TMP/server.log" 2>&1 &
+    -markets synthetic -calendar-url "http://127.0.0.1:$FIXTURES/calendar.xml" \
+    -prop-pages "http://127.0.0.1:$FIXTURES/pages" > "$E2E_TMP/server.log" 2>&1 &
 fi
 PID=$!
 cleanup() {

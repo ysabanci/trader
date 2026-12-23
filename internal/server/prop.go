@@ -25,6 +25,10 @@ func (s *Server) routeProp(mux *http.ServeMux) {
 // propPresets returns the transcribed firm rule sets. They are templates: the
 // panel copies one into the form and the user saves their own.
 func (s *Server) propPresets(w http.ResponseWriter, _ *http.Request) {
+	if s.propWatch != nil {
+		writeJSON(w, http.StatusOK, s.propWatch.Presets())
+		return
+	}
 	writeJSON(w, http.StatusOK, prop.Presets())
 }
 

@@ -147,6 +147,27 @@ görünür. Kaynak: `GET /api/admin/health` (yalnız yönetici).
 On dakika hatada kalan satır Telegram'a (sunucu mesajları) bir kez yazılır,
 düzelince bir kez daha; uyarılar yalnız ekranda kalır.
 
+### Prop firma kuralları
+
+Hazır prop profilleri (`internal/prop/presets.go`) 20 firmanın kendi
+sayfalarından okunmuş hedef, limit ve ücretlerdir. `internal/propwatch` bu
+sayfaları günde bir kez yeniden okur (sayfa başına bir istek, robots.txt'ye
+uyarak) ve bizdeki sayılarla karşılaştırır. Firma başına okuyucu yoktur: her
+sayfa fiyatlarına ve kural satırlarına indirgenir, ücretlerimizin durduğu yer
+ilk okumada öğrenilir. **Sistem → Prop firma kuralları → Aç**:
+
+- Sayfası değişen firma en üste çıkar; hangi ücretin ne olduğu ve hangi kural
+  satırının değiştiği yazar. Yeni ücret tek basışla alınır, program **Düzelt**
+  ile elle değiştirilir. İkisi de yeni sürüm gerektirmez, veritabanında durur
+  ve koddaki sayılar daha yeni bir tarihte okunana kadar onların yerine geçer.
+- **Sayılar doğru**: sayfaya bakıldı, bizdeki sayılar geçerli.
+- Otomatik okumayı geri çeviren ya da fiyatını düz sayfada göstermeyen
+  firmalar elle izlenir; 30 gün bakılmayan uyarı olur.
+
+Değişiklik Telegram'a bir kez yazılır, o firmayı seçen kullanıcıya da formda
+sayıların eskimiş olabileceği söylenir. Uçlar `/api/admin/prop-rules` altında
+ve yalnız yöneticiye açıktır.
+
 ## Canlı akış
 
 Sayfalar fiyatları, alarmları ve demo dolumlarını `/api/live` olay

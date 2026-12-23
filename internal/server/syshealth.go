@@ -160,6 +160,9 @@ func (s *Server) healthGroups(now time.Time) []healthGroup {
 	if s.calendar != nil {
 		add(calendarCheck(s.calendar.Status, now))
 	}
+	if s.propWatch != nil {
+		add(s.propWatch.Health(now))
+	}
 
 	fromBoard(func(g string) bool { return g != health.GroupServer && g != health.GroupData })
 
