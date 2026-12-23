@@ -13,6 +13,25 @@ export const OUT = TMP + "/shots";
 mkdirSync(OUT, { recursive: true });
 export const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
+// Runs in every page a suite opens. el() skips an empty child; the browser's
+// own append and replaceChildren write it out as the word "null", which stood
+// over the alerts of everyone with notifications on. A hole handed to one of
+// them, or a figure that came out as "undefined" or "NaN", fails the suite.
+const WATCH = `(() => {
+  const say = (what) => console.error('BOŞ PARÇA ' + what + ' ' + (new Error().stack || '').split('\\n').filter((l) => /\\.js/.test(l)).slice(0, 2).map((l) => l.trim().replace(/https?:[^ )]*\\/v\\/[0-9a-f]+/, '')).join(' < '));
+  for (const proto of [Element.prototype, DocumentFragment.prototype]) for (const name of ['append', 'prepend', 'replaceChildren', 'before', 'after', 'replaceWith']) {
+    const own = proto[name]; if (!own) continue;
+    proto[name] = function (...kids) { if (kids.some((k) => k === null || k === undefined || k === false)) say(name + ' ' + (this.id || this.className || this.tagName)); return own.apply(this, kids); };
+  }
+  const bad = /\\b(undefined|NaN)\\b|\\[object |Invalid Date|\\b1 Oca 1\\b/, look = (n) => {
+    if (n.nodeType === 3) { if (bad.test(n.nodeValue) && !n.parentElement?.closest('script, style')) say('«' + n.nodeValue.trim().slice(0, 60) + '» ' + (n.parentElement?.className || '')); return; }
+    if (n.nodeType === 1) { const w = document.createTreeWalker(n, NodeFilter.SHOW_TEXT); for (let t; (t = w.nextNode());) look(t); }
+  };
+  new MutationObserver((ms) => { for (const m of ms) { if (m.type === 'characterData') look(m.target); else if (m.type === 'attributes') { const v = m.target.getAttribute(m.attributeName); if (v && bad.test(v)) say(m.attributeName + '=«' + v.slice(0, 60) + '»'); } else m.addedNodes.forEach(look); } })
+    .observe(document, { subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: ['title', 'aria-label', 'placeholder'] });
+})()`;
+const holes = new Set();
+
 export async function open({ port = 19291, width = 1440, height = 810, scale = 2, theme = "grafit" } = {}) {
   const chrome = spawn(process.env.E2E_CHROME || "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome", ["--headless=new", "--disable-gpu", "--no-first-run",
     `--remote-debugging-port=${port}`, `--user-data-dir=${TMP}/chrome-kl-${Date.now()}`, `--window-size=${width},${height}`, "about:blank"], { stdio: "ignore" });
@@ -31,6 +50,7 @@ export async function open({ port = 19291, width = 1440, height = 810, scale = 2
     const m = JSON.parse(ev.data);
     if (m.id && pending.has(m.id)) { pending.get(m.id)(m); pending.delete(m.id); return; }
     for (const f of listeners) f(m);
+    if (m.method === "Runtime.consoleAPICalled" && String(m.params.args[0]?.value).startsWith("BOŞ PARÇA ")) { holes.add(m.params.args[0].value.slice(10, 330)); return; }
     if (m.method === "Runtime.exceptionThrown") issues.push("istisna: " + (m.params.exceptionDetails.exception?.description || m.params.exceptionDetails.text).slice(0, 300));
     if (m.method === "Runtime.consoleAPICalled" && (m.params.type === "error" || m.params.type === "warning")) issues.push(m.params.type + ": " + JSON.stringify(m.params.args.map((a) => a.value ?? a.description)).slice(0, 300));
   });
@@ -48,6 +68,7 @@ export async function open({ port = 19291, width = 1440, height = 810, scale = 2
   const MOD = (file) => `import('@/${file}')`;
   for (const d of ["Runtime", "Page"]) await send(`${d}.enable`);
   await send("Emulation.setDeviceMetricsOverride", { width, height, deviceScaleFactor: scale, mobile: width < 700 });
+  await send("Page.addScriptToEvaluateOnNewDocument", { source: WATCH });
   await send("Page.navigate", { url: BASE + "/login" }); await sleep(1500);
   await js(`(() => { for (const k of ['layout', 'layout-cells']) localStorage.removeItem(k); localStorage.setItem('tz', '180'); localStorage.setItem('terminal-theme', '${theme}'); localStorage.setItem('steps.off', '1'); })()`);
   // The sheet suites read the Journal as its list; journal_calendar opens the month itself.
@@ -69,6 +90,7 @@ export function tally() {
   const results = [];
   const check = (name, ok, detail = "") => { results.push(`${ok ? "✓" : "✗"} ${name}${detail ? " — " + detail : ""}`); console.error(`· ${ok ? "ok" : "FAIL"} ${name}`); };
   const print = (issues = []) => {
+    if (holes.size) check("ekrana boş parça yazılmadı", false, [...holes].slice(0, 4).join(" | "));
     console.log(results.join("\n"));
     const bad = results.filter((r) => r.startsWith("✗")).length;
     console.log(`\n${results.length - bad}/${results.length} geçti`);

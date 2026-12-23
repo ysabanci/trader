@@ -6,7 +6,7 @@
 // on the browsers it was turned on in (sw.js). What happens here is the part
 // that needs a screen.
 
-import { $, el, svg, api, post, put, patch, del, toast, guard, onLive, css, placeMenu, price, ticker, undoable, claimTouch, FINGER, quotes } from "./core.js";
+import { $, el, refill, svg, api, post, put, patch, del, toast, guard, onLive, css, placeMenu, price, ticker, undoable, claimTouch, FINGER, quotes } from "./core.js";
 import { menuOpen } from "./popmenu.js";
 import { drawPart } from "./labels.js";
 import { TOOLS } from "./tools.js";
@@ -691,7 +691,7 @@ function renderList() {
   const add = el("button", { type: "button", class: "primary small alert-add", text: "+ Fiyat alarmı",
     onclick: () => openAlertDialog({ symbol: sym, anchor: add, inline: true }) });
   const body = state.tab === "auto" ? autoTab(sym) : state.tab === "notify" ? notifyTab() : listTab(sym);
-  pop.replaceChildren(
+  refill(pop,
     el("div", { class: "pop-head" }, [el("span", { text: "Alarmlar" }), add]),
     warnStrip(),
     el("div", { class: "alert-tabs", role: "tablist" }, TABS.map(([v, label]) => el("button", {

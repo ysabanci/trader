@@ -5,7 +5,7 @@
 // imports the other.
 
 import {
-  $, $$, el, svg, api, post, css, toast, guard, onLive, quotes,
+  $, $$, el, refill, svg, api, post, css, toast, guard, onLive, quotes,
   signed, digitsFor, compact, ticker, onBinance, venueTag, venueName, signClass, placeMenu, ICON, ask,
   claimTouch, guardTouch, touchSettling, fingerDown, THEMES, THEME_GROUPS, currentTheme, setTheme
 } from "./core.js";
@@ -2973,7 +2973,7 @@ function renderSnapshotBanner() {
   if (!snap) { host.replaceChildren(); return; }
   const when = snap.at ? new Date(snap.at) : null;
   const date = when && !isNaN(when) ? when.toLocaleDateString("tr-TR", { day: "numeric", month: "short", year: "numeric" }) : "";
-  host.replaceChildren(
+  refill(host,
     el("span", { class: "snap-dot" }),
     el("span", { text: "Kayıtlı görünüm" }),
     snap.name ? el("b", { text: snap.name }) : null,

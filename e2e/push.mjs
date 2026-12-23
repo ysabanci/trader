@@ -73,7 +73,7 @@ const turnedOn = s.row.startsWith("Bu cihaza bildirim açık") && s.endpoint.sta
 check("açınca tarayıcı abone oldu ve sunucu kaydetti", turnedOn,
   JSON.stringify(s) + (gone ? ` · ilk abonelik FCM'de geçersizdi, ${gone.dropped ? "bırakıldı, yenisi alındı" : "tarayıcıda KALDI"}` : ""));
 await b.shot("push-on");
-if (turnedOn) check("bildirim açılınca izin şeridi kalkıyor", await js(`!document.querySelector('#sp-alerts .alert-warn')`));
+if (turnedOn) check("bildirim açılınca izin şeridi kalkıyor", await js(`(() => { const p = document.querySelector('#sp-alerts .pop-head'), n = p?.nextSibling; return !document.querySelector('#sp-alerts .alert-warn') && n?.className === 'alert-tabs'; })()`));
 
 const notes = () => js(`navigator.serviceWorker.getRegistration('/').then((r) => r ? r.getNotifications() : []).then((l) => l.map((n) => ({ title: n.title, body: n.body, tag: n.tag })))`);
 if (turnedOn) {
