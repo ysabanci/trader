@@ -47,8 +47,9 @@ const odd = () => js(`(() => {
     if (!size || cs.visibility === 'hidden') continue; // written for a wider screen
     if (!${JSON.stringify(SCALE)}.includes(size)) out.add(size + 'px ' + at);
     if (cs.textTransform === 'uppercase') out.add('büyük harf ' + at);
-    if (/(^|[\\s(])-\\d/.test(text) && !/UTC|[A-Z]-\\d/.test(text)) out.add('tire ' + at);
-    if (/(^|[\\s(])[+−]0([.,]0+)?(?![\\d.,:])/.test(text)) out.add('işaretli sıfır ' + at);
+    const theirs = e.closest('.news-item, .hn-item, .ptitle'); // a headline is written as its source writes
+    if (!theirs && /(^|[\\s(])-\\d/.test(text) && !/UTC|[A-Z]-\\d/.test(text)) out.add('tire ' + at);
+    if (!theirs && /(^|[\\s(])[+−]0([.,]0+)?(?![\\d.,:])/.test(text)) out.add('işaretli sıfır ' + at);
     for (let p = e, i = 0; p && i < 2; p = p.parentElement, i++) if (getComputedStyle(p).textOverflow === 'ellipsis' && p.scrollWidth > p.clientWidth + 1 && !p.closest('.cp-label, .home-main, .news-item, .source-row')) out.add('kesik ' + at);
   }
   return [...out]; })()`);
