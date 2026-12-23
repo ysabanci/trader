@@ -93,6 +93,13 @@ type Engine struct {
 	// were last written: every quote can move them, so they are written
 	// every flushEvery rather than on every tick.
 	moved map[int64]bool
+
+	// bars reads closed candles (ReadBars); barDone is the newest one read for
+	// each symbol, away when an earlier run last read them and looked when this
+	// one last wrote that down. Only the candle loop touches them.
+	bars         BarSource
+	barDone      map[string]time.Time
+	away, looked time.Time
 }
 
 // flushEvery is how often the excursions the quotes moved are written. A
@@ -105,7 +112,7 @@ func New(st *store.Store, hub *live.Hub, value Valuer) *Engine {
 	return &Engine{
 		store: st, hub: hub, value: value, now: time.Now,
 		orders: map[string][]store.DemoOrder{}, open: map[string][]store.DemoPosition{},
-		quotes: map[string]Quote{}, moved: map[int64]bool{},
+		quotes: map[string]Quote{}, moved: map[int64]bool{}, barDone: map[string]time.Time{},
 	}
 }
 
@@ -151,6 +158,13 @@ func (e *Engine) Run(ctx context.Context) {
 	if err := e.Load(); err != nil {
 		log.Printf("demo: okunamadı: %v", err)
 	}
+	// What the market did while nothing ran comes before its price now: a stop
+	// it went through then closes there, not where the first quote stands.
+	e.away = e.lastLook()
+	first, stop := context.WithTimeout(ctx, firstLook)
+	e.CheckBars(first)
+	stop()
+	go e.barLoop(ctx)
 	events, cancel := e.hub.Subscribe()
 	defer cancel()
 	tick := time.NewTicker(flushEvery)
@@ -250,10 +264,10 @@ func (e *Engine) OnQuote(symbol string, q Quote) {
 	e.mu.Unlock()
 
 	for _, o := range fills {
-		e.fill(o, q)
+		e.fill(o, q, "")
 	}
 	for _, h := range hits {
-		e.close(h.p, q.closeAt(h.p.Side), h.outcome)
+		e.close(h.p, q.closeAt(h.p.Side), h.outcome, "")
 	}
 }
 
@@ -295,7 +309,9 @@ func reached(p store.DemoPosition, q Quote) string {
 	return ""
 }
 
-func (e *Engine) fill(o store.DemoOrder, q Quote) {
+// fill opens the position a pending order was waiting for. when says which
+// candle showed it, for one no sample did.
+func (e *Engine) fill(o store.DemoOrder, q Quote, when string) {
 	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
 	defer cancel()
 	contract, rate, err := e.value(ctx, o.Symbol)
@@ -324,11 +340,20 @@ func (e *Engine) fill(o store.DemoOrder, q Quote) {
 	e.mu.Lock()
 	e.open[p.Symbol] = append(e.open[p.Symbol], p)
 	e.mu.Unlock()
-	e.say(o.Owner, fmt.Sprintf("📈 Demo %s %s %s @ %s (%s doldu)", notify.Symbol(p.Symbol), p.Side, lots(p.Lots),
-		notify.Price(p.Entry), typeName(o.Type)), map[string]any{"event": "fill", "order": o.ID, "position": p.ID})
+	e.say(o.Owner, fmt.Sprintf("📈 Demo %s %s %s @ %s (%s doldu)%s", notify.Symbol(p.Symbol), p.Side, lots(p.Lots),
+		notify.Price(p.Entry), typeName(o.Type), also(when)), map[string]any{"event": "fill", "order": o.ID, "position": p.ID})
 }
 
-func (e *Engine) close(p store.DemoPosition, price float64, outcome string) {
+// also adds a remark to a message's line.
+func also(remark string) string {
+	if remark == "" {
+		return ""
+	}
+	return " · " + remark
+}
+
+// close ends a position whose stop or target was reached. when is fill's.
+func (e *Engine) close(p store.DemoPosition, price float64, outcome, when string) {
 	done, err := e.store.CloseDemoPosition(p.Owner, p.ID, price, outcome, e.now(), p.MAE, p.MFE)
 	if err != nil {
 		if !errors.Is(err, store.ErrDemoGone) {
@@ -344,8 +369,8 @@ func (e *Engine) close(p store.DemoPosition, price float64, outcome string) {
 	if outcome == store.DemoHitTP {
 		icon, what = "🎯", "TP"
 	}
-	e.say(p.Owner, fmt.Sprintf("%s Demo %s %s %s %s · %s", icon, notify.Symbol(p.Symbol), p.Side, what,
-		notify.Price(price), money(done.PnL)), map[string]any{"event": outcome, "position": p.ID})
+	e.say(p.Owner, fmt.Sprintf("%s Demo %s %s %s %s · %s%s", icon, notify.Symbol(p.Symbol), p.Side, what,
+		notify.Price(price), money(done.PnL), also(when)), map[string]any{"event": outcome, "position": p.ID})
 }
 
 func (e *Engine) say(owner, text string, data map[string]any) {
@@ -525,14 +550,14 @@ func (e *Engine) Move(owner string, id int64, price, stop, target float64) (stor
 		return o, err
 	}
 	next := o
-	next.Price, next.Stop, next.Target = price, stop, target
+	next.Price, next.Stop, next.Target, next.Changed = price, stop, target, e.now().UTC()
 	if triggered(next, q) {
 		return o, fmt.Errorf("%s emri bu fiyatta hemen dolar; %s", typeName(o.Type), wrongSide(o.Side, o.Type))
 	}
 	if err := checkLevels(o.Side, price, stop, target); err != nil {
 		return o, err
 	}
-	if err := e.store.MoveDemoOrder(owner, id, price, stop, target); err != nil {
+	if err := e.store.MoveDemoOrder(owner, id, price, stop, target, next.Changed); err != nil {
 		return o, err
 	}
 	e.mu.Lock()
@@ -643,13 +668,14 @@ func (e *Engine) Modify(owner string, id int64, stop, target float64) (store.Dem
 	if err := checkLevels(p.Side, q.closeAt(p.Side), stop, target); err != nil {
 		return p, err
 	}
-	if err := e.store.SetDemoLevels(owner, id, stop, target); err != nil {
+	changed := e.now().UTC()
+	if err := e.store.SetDemoLevels(owner, id, stop, target, changed); err != nil {
 		return p, err
 	}
 	e.mu.Lock()
 	for i, x := range e.open[p.Symbol] {
 		if x.ID == id {
-			e.open[p.Symbol][i].Stop, e.open[p.Symbol][i].Target = stop, target
+			e.open[p.Symbol][i].Stop, e.open[p.Symbol][i].Target, e.open[p.Symbol][i].Changed = stop, target, changed
 			p = e.open[p.Symbol][i]
 		}
 	}

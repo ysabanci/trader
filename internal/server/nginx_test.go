@@ -164,3 +164,22 @@ func TestNginxBlocklistStillCloses(t *testing.T) {
 		t.Errorf("sertifika doğrulaması kesiliyor (desen %s)", by)
 	}
 }
+
+// While the program restarts, the visitor gets the page that loads itself
+// again and the panel a status it asks again on; never the panel's
+// error_page, which would ask the absent program for its picture of a 502.
+func TestNginxHasAPageForARestart(t *testing.T) {
+	b, err := os.ReadFile("../../deploy/nginx/trader.conf")
+	if err != nil {
+		t.Fatal(err)
+	}
+	conf := string(b)
+	for _, want := range []string{"error_page 502 504 =503 @away;", "location @away {", "return 503 '<!doctype html>", `http-equiv="refresh"`} {
+		if strings.Count(conf, want) != 1 {
+			t.Errorf("trader.conf'ta %q bir kez olmalı", want)
+		}
+	}
+	if strings.Contains(conf, "proxy_intercept_errors on") {
+		t.Error("uygulamanın kendi hata yanıtları olduğu gibi geçmeli")
+	}
+}

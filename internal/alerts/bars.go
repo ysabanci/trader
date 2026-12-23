@@ -2,6 +2,7 @@ package alerts
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"log"
 	"strings"
@@ -31,8 +32,29 @@ type BarSource func(ctx context.Context, symbol string, iv market.Interval, from
 const barEvery = 15 * time.Second
 
 // wickLookback caps how far back one-minute candles are read after a pause
-// (a restart, a failed read): an older touch is not news any more.
-const wickLookback = 10 * time.Minute
+// (a restart, a failed read): an older touch is not news any more. The message
+// says which minute it was.
+const wickLookback = time.Hour
+
+// closeLookback is the same for the candles a close alert waits for, beyond
+// the few of its own timeframe that are always read.
+const closeLookback = 24 * time.Hour
+
+// lateClose is how old a close may be and still be told without its hour.
+const lateClose = 2 * time.Minute
+
+// lookKey keeps when the candles were last read, so that a run knows what the
+// one before it did not see.
+const lookKey = "alerts.look"
+
+// lastLook is when an earlier run last read the candles; zero on the first.
+func (e *Engine) lastLook() time.Time {
+	var t time.Time
+	if err := e.store.Pref("", lookKey, &t); err != nil && !errors.Is(err, store.ErrNoPref) {
+		log.Printf("alerts: son bakış okunamadı: %v", err)
+	}
+	return t
+}
 
 // barReadTimeout bounds one candle read.
 const barReadTimeout = 30 * time.Second
@@ -80,6 +102,7 @@ func (e *Engine) CheckBars(ctx context.Context) {
 		}
 	}
 	e.mu.Unlock()
+	e.behind = false
 	for sym, list := range touch {
 		if ctx.Err() != nil {
 			return
@@ -91,6 +114,16 @@ func (e *Engine) CheckBars(ctx context.Context) {
 			return
 		}
 		e.checkCloses(ctx, now, key, list)
+	}
+
+	// Once a minute is as often as a candle closes. With a read failed there
+	// are candles left to see, and the mark waits for them.
+	if !e.behind && now.Sub(e.looked) >= time.Minute {
+		if err := e.store.SetPref("", lookKey, now, now); err != nil {
+			log.Printf("alerts: son bakış yazılamadı: %v", err)
+			return
+		}
+		e.looked = now
 	}
 }
 
@@ -116,14 +149,19 @@ func (e *Engine) checkWicks(ctx context.Context, now time.Time, sym string, list
 		return // no candle has closed since the last look
 	}
 	from := newest
-	if seen {
-		from = maxT(done.Add(time.Minute), forming.Add(-wickLookback))
+	switch oldest := forming.Add(-wickLookback); {
+	case seen:
+		from = maxT(done.Add(time.Minute), oldest)
+	case !e.away.IsZero() && e.away.Before(newest):
+		// A run's first look begins with the minute the last run ended in.
+		from = maxT(e.away.Truncate(time.Minute), oldest)
 	}
 	c, cancel := context.WithTimeout(ctx, barReadTimeout)
 	cs, err := e.bars(c, sym, market.Min1, from, forming)
 	cancel()
 	if err != nil {
 		log.Printf("alerts: %s dakika mumları okunamadı: %v", sym, err)
+		e.behind = true
 		return
 	}
 	var hits []barHit
@@ -214,10 +252,11 @@ func touchedIn(a *store.Alert, b market.Candle) (bool, string, float64) {
 	return false, "", 0
 }
 
-// checkCloses fires close alerts of one symbol and timeframe: the last
-// closed candle closed beyond the level the one before it closed short of,
-// or, for a zone, inside it from outside (outside from inside, for an exit
-// alert). A candle that closed before the
+// checkCloses fires close alerts of one symbol and timeframe: a candle closed
+// beyond the level the one before it closed short of, or, for a zone, inside
+// it from outside (outside from inside, for an exit alert). Every candle that
+// closed since the last look is held to the one before it, for a late source
+// or a restart brings more than one at once. A candle that closed before the
 // alert was set does not count; one that was forming then does.
 func (e *Engine) checkCloses(ctx context.Context, now time.Time, key string, list []*store.Alert) {
 	sym, frame, _ := strings.Cut(key, "|")
@@ -227,18 +266,27 @@ func (e *Engine) checkCloses(ctx context.Context, now time.Time, key string, lis
 		return
 	}
 	e.mu.Lock()
-	next := e.closeNext[key]
+	next, after := e.closeNext[key], e.closeDone[key]
 	e.mu.Unlock()
 	if now.Before(next) {
 		return
 	}
-	closed, err := e.closedBars(ctx, now, sym, iv, 6*dur)
+	if after.IsZero() && !e.away.IsZero() {
+		after = e.away.Add(-dur) // what was forming when the last run ended
+	}
+	span := 6 * dur
+	if !after.IsZero() {
+		span = max(span, min(now.Sub(after)+2*dur, closeLookback))
+	}
+
+	closed, err := e.closedBars(ctx, now, sym, iv, span)
 	if err == nil && len(closed) < 2 {
 		// Across a weekend the candle before the last is days back.
 		closed, err = e.closedBars(ctx, now, sym, iv, 4*24*time.Hour)
 	}
 	if err != nil {
 		log.Printf("alerts: %s %s mumları okunamadı: %v", sym, frame, err)
+		e.behind = true
 		e.mu.Lock()
 		e.closeNext[key] = now.Add(time.Minute)
 		e.mu.Unlock()
@@ -253,36 +301,46 @@ func (e *Engine) checkCloses(ctx context.Context, now time.Time, key string, lis
 		e.mu.Unlock()
 		return
 	}
-	p, b := closed[len(closed)-2], closed[len(closed)-1]
-	pAt, bAt := p.Time.Add(dur), b.Time.Add(dur)
-	e.closeDone[key] = b.Time
-	e.closeNext[key] = bAt.Add(dur)
-	for _, a := range list {
-		if !e.armedLocked(a.ID, sym) || expired(a, now) || !bAt.After(a.Created) {
-			continue
+	newest := closed[len(closed)-1]
+	e.closeDone[key] = newest.Time
+	e.closeNext[key] = newest.Time.Add(2 * dur)
+	for i := 1; i < len(closed); i++ {
+		p, b := closed[i-1], closed[i]
+		if !b.Time.After(after) || (after.IsZero() && i < len(closed)-1) {
+			continue // seen before; with nothing to go by, only the newest is news
 		}
-		if !e.firedAtLocked(a).Before(bAt) {
-			continue // this close was reported already
+		pAt, bAt := p.Time.Add(dur), b.Time.Add(dur)
+		for _, a := range list {
+			if !e.armedLocked(a.ID, sym) || expired(a, now) || !bAt.After(a.Created) {
+				continue
+			}
+			if !e.firedAtLocked(a).Before(bAt) {
+				continue // this close was reported already
+			}
+			var ok bool
+			var dir string
+			switch a.Kind {
+			case store.AlertPrice:
+				ok, dir = crossed(a.Cond, p.Close, b.Close, a.Price)
+			case store.AlertLine:
+				// Each close against the line where it stood then.
+				ok, dir = crossed(a.Cond, p.Close-lineAt(a.Points, pAt.Unix()), b.Close-lineAt(a.Points, bAt.Unix()), 0)
+			case store.AlertZone:
+				ok, dir = zoneMet(a.Cond, p.Close, b.Close, a.Points[0].Price, a.Points[1].Price), a.Cond
+			}
+			if !ok {
+				continue
+			}
+			e.lastFire[a.ID] = now
+			if a.Mode == store.ModeOnce {
+				e.disarmLocked(a.ID, sym)
+			}
+			extra := fmt.Sprintf("%s kapanış %s", frameNames[frame], notify.Price(b.Close))
+			if now.Sub(bAt) > lateClose {
+				extra += " (" + bAt.In(trTime).Format("15:04") + ")"
+			}
+			hits = append(hits, barHit{a, dir, b.Close, extra})
 		}
-		var ok bool
-		var dir string
-		switch a.Kind {
-		case store.AlertPrice:
-			ok, dir = crossed(a.Cond, p.Close, b.Close, a.Price)
-		case store.AlertLine:
-			// Each close against the line where it stood then.
-			ok, dir = crossed(a.Cond, p.Close-lineAt(a.Points, pAt.Unix()), b.Close-lineAt(a.Points, bAt.Unix()), 0)
-		case store.AlertZone:
-			ok, dir = zoneMet(a.Cond, p.Close, b.Close, a.Points[0].Price, a.Points[1].Price), a.Cond
-		}
-		if !ok {
-			continue
-		}
-		e.lastFire[a.ID] = now
-		if a.Mode == store.ModeOnce {
-			e.disarmLocked(a.ID, sym)
-		}
-		hits = append(hits, barHit{a, dir, b.Close, fmt.Sprintf("%s kapanış %s", frameNames[frame], notify.Price(b.Close))})
 	}
 	e.mu.Unlock()
 	for _, h := range hits {

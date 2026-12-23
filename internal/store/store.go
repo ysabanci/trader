@@ -153,6 +153,9 @@ func migrate(db *sql.DB) error {
 		// What a lot of the position costs to deal, and whose costs the account
 		// is charged (DemoAccount.Fees).
 		{"demo_positions", "fee", "REAL NOT NULL DEFAULT 0"},
+		// When an order or a position's levels last moved (DemoOrder.Changed).
+		{"demo_positions", "changed", "INTEGER NOT NULL DEFAULT 0"},
+		{"demo_orders", "changed", "INTEGER NOT NULL DEFAULT 0"},
 		{"demo_accounts", "fees", "TEXT NOT NULL DEFAULT ''"},
 		// The address a headline came from, which decides who sees it.
 		{"news", "feed", "TEXT NOT NULL DEFAULT ''"},

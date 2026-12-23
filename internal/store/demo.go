@@ -39,7 +39,8 @@ CREATE TABLE IF NOT EXISTS demo_orders (
   status      TEXT NOT NULL DEFAULT 'pending',
   created     INTEGER NOT NULL,
   done        INTEGER NOT NULL DEFAULT 0,
-  position_id INTEGER NOT NULL DEFAULT 0
+  position_id INTEGER NOT NULL DEFAULT 0,
+  changed     INTEGER NOT NULL DEFAULT 0
 );
 CREATE INDEX IF NOT EXISTS demo_orders_owner ON demo_orders (owner, status);
 CREATE TABLE IF NOT EXISTS demo_positions (
@@ -64,7 +65,8 @@ CREATE TABLE IF NOT EXISTS demo_positions (
   closed_lots REAL NOT NULL DEFAULT 0,
   closed_sum REAL NOT NULL DEFAULT 0,
   realized   REAL NOT NULL DEFAULT 0,
-  fee        REAL NOT NULL DEFAULT 0
+  fee        REAL NOT NULL DEFAULT 0,
+  changed    INTEGER NOT NULL DEFAULT 0
 );
 CREATE INDEX IF NOT EXISTS demo_positions_owner ON demo_positions (owner, outcome);
 `
@@ -130,6 +132,9 @@ type DemoOrder struct {
 	Created    time.Time  `json:"created"`
 	Done       *time.Time `json:"done,omitempty"`
 	PositionID int64      `json:"positionId,omitempty"`
+	// Changed is when it was placed or last moved: a candle that began before
+	// says nothing about it.
+	Changed time.Time `json:"-"`
 }
 
 // DemoPosition is a position, open or closed. Contract and Rate are fixed at
@@ -165,6 +170,9 @@ type DemoPosition struct {
 	ClosedLots float64    `json:"closedLots,omitempty"`
 	ClosedSum  float64    `json:"-"`
 	Realized   float64    `json:"realized,omitempty"`
+	// Changed is when it was opened or its stop and target last moved, as
+	// DemoOrder's.
+	Changed time.Time `json:"-"`
 }
 
 // PnLAt is what the position makes if it closes at price, in the account's
@@ -260,14 +268,15 @@ func (s *Store) ResetDemo(owner string, balance float64, now time.Time) (DemoAcc
 	return s.DemoAccountOf(owner)
 }
 
-const demoOrderColumns = `id, owner, symbol, side, type, lots, price, stop, target, status, created, done, position_id`
+const demoOrderColumns = `id, owner, symbol, side, type, lots, price, stop, target, status, created, done, position_id, changed`
 
 func scanDemoOrder(sc scanner) (DemoOrder, error) {
 	var o DemoOrder
-	var created, done int64
+	var created, done, changed int64
 	err := sc.Scan(&o.ID, &o.Owner, &o.Symbol, &o.Side, &o.Type, &o.Lots, &o.Price, &o.Stop, &o.Target,
-		&o.Status, &created, &done, &o.PositionID)
+		&o.Status, &created, &done, &o.PositionID, &changed)
 	o.Created = time.UnixMilli(created).UTC()
+	o.Changed = time.UnixMilli(max(created, changed)).UTC()
 	if done > 0 {
 		t := time.UnixMilli(done).UTC()
 		o.Done = &t
@@ -276,15 +285,16 @@ func scanDemoOrder(sc scanner) (DemoOrder, error) {
 }
 
 const demoPositionColumns = `id, owner, symbol, side, lots, entry, entry_ts, stop, target, exit, exit_ts,
-	outcome, pnl, contract, rate, journal_id, mae, mfe, closed_lots, closed_sum, realized, fee`
+	outcome, pnl, contract, rate, journal_id, mae, mfe, closed_lots, closed_sum, realized, fee, changed`
 
 func scanDemoPosition(sc scanner) (DemoPosition, error) {
 	var p DemoPosition
-	var entry, exit int64
+	var entry, exit, changed int64
 	err := sc.Scan(&p.ID, &p.Owner, &p.Symbol, &p.Side, &p.Lots, &p.Entry, &entry, &p.Stop, &p.Target,
 		&p.Exit, &exit, &p.Outcome, &p.PnL, &p.Contract, &p.Rate, &p.JournalID,
-		&p.MAE, &p.MFE, &p.ClosedLots, &p.ClosedSum, &p.Realized, &p.Fee)
+		&p.MAE, &p.MFE, &p.ClosedLots, &p.ClosedSum, &p.Realized, &p.Fee, &changed)
 	p.EntryTime = time.UnixMilli(entry).UTC()
+	p.Changed = time.UnixMilli(max(entry, changed)).UTC()
 	if exit > 0 {
 		t := time.UnixMilli(exit).UTC()
 		p.ExitTime = &t
@@ -393,7 +403,7 @@ func (s *Store) AddDemoOrder(o DemoOrder) (DemoOrder, error) {
 	if o.ID, err = res.LastInsertId(); err != nil {
 		return o, err
 	}
-	o.Status = DemoPending
+	o.Status, o.Changed = DemoPending, o.Created
 	return o, tx.Commit()
 }
 
@@ -430,9 +440,9 @@ func (s *Store) CancelDemoOrder(owner string, id int64, now time.Time) error {
 }
 
 // MoveDemoOrder changes a pending order's price, stop and target.
-func (s *Store) MoveDemoOrder(owner string, id int64, price, stop, target float64) error {
-	res, err := s.db.Exec(`UPDATE demo_orders SET price=?, stop=?, target=? WHERE owner=? AND id=? AND status=?`,
-		price, stop, target, owner, id, DemoPending)
+func (s *Store) MoveDemoOrder(owner string, id int64, price, stop, target float64, now time.Time) error {
+	res, err := s.db.Exec(`UPDATE demo_orders SET price=?, stop=?, target=?, changed=? WHERE owner=? AND id=? AND status=?`,
+		price, stop, target, now.UnixMilli(), owner, id, DemoPending)
 	if err != nil {
 		return err
 	}
@@ -490,7 +500,7 @@ func (s *Store) OpenDemoPosition(p DemoPosition, orderID int64) (DemoPosition, e
 			return p, ErrDemoGone
 		}
 	}
-	p.Outcome = DemoOpen
+	p.Outcome, p.Changed = DemoOpen, p.EntryTime
 	return p, tx.Commit()
 }
 
@@ -591,9 +601,9 @@ func lotsText(v float64) string {
 
 // SetDemoLevels moves an open position's stop and target. The journal keeps
 // the stop the trade was opened with: that is the risk R is measured in.
-func (s *Store) SetDemoLevels(owner string, id int64, stop, target float64) error {
-	res, err := s.db.Exec(`UPDATE demo_positions SET stop=?, target=? WHERE owner=? AND id=? AND outcome=?`,
-		stop, target, owner, id, DemoOpen)
+func (s *Store) SetDemoLevels(owner string, id int64, stop, target float64, now time.Time) error {
+	res, err := s.db.Exec(`UPDATE demo_positions SET stop=?, target=?, changed=? WHERE owner=? AND id=? AND outcome=?`,
+		stop, target, now.UnixMilli(), owner, id, DemoOpen)
 	if err != nil {
 		return err
 	}

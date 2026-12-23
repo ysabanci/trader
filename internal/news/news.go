@@ -89,7 +89,8 @@ func DefaultSources() []Source {
 		{Name: "Investing Forex", URL: "https://www.investing.com/rss/news_1.rss", Category: "forex", Tier: TierWire, Enabled: true},
 
 		// Crypto.
-		{Name: "CoinDesk", URL: "https://www.coindesk.com/arc/outboundfeeds/rss/", Category: "kripto", Tier: TierCrypto, Enabled: true},
+		// CoinDesk puts a check for robots before its feed since December 2026.
+		{Name: "CoinDesk", URL: "https://www.coindesk.com/arc/outboundfeeds/rss/", Category: "kripto", Tier: TierCrypto},
 		{Name: "Cointelegraph", URL: "https://cointelegraph.com/rss", Category: "kripto", Tier: TierCrypto, Enabled: true},
 		{Name: "Decrypt", URL: "https://decrypt.co/feed", Category: "kripto", Tier: TierCrypto, Enabled: true},
 		{Name: "CryptoSlate", URL: "https://cryptoslate.com/feed/", Category: "kripto", Tier: TierCrypto, Enabled: true},
@@ -125,15 +126,32 @@ type Collector struct {
 	Health *health.Board
 
 	mu sync.Mutex
-	// refused holds when each feed last answered 401 or 403. A publisher that
-	// refuses automated readers has said so; it is not asked again until
-	// refuseFor has passed — FXStreet had been asked every five minutes for a
-	// month (2,235 refusals, 2026-12-05).
+	// refused holds until when each feed that said no is left alone. A
+	// publisher that refuses automated readers has said so; it is not asked
+	// again until then — FXStreet had been asked every five minutes for a
+	// month (2,235 refusals, 2026-12-05), CoinDesk for as long as it answered
+	// "too many requests" (1,158 in four days, 2026-12-23).
 	refused map[string]time.Time
 }
 
-// refuseFor is how long a feed that refused is left alone.
-const refuseFor = 6 * time.Hour
+// refuseFor is how long a feed that refused is left alone, and restFor one that
+// said it was asked too often.
+const (
+	refuseFor = 6 * time.Hour
+	restFor   = time.Hour
+)
+
+// leaveFor is how long a feed with this answer is left alone, 0 for one worth
+// asking again in the next round.
+func (e statusError) leaveFor() time.Duration {
+	switch int(e) {
+	case http.StatusUnauthorized, http.StatusForbidden:
+		return refuseFor
+	case http.StatusTooManyRequests:
+		return restFor
+	}
+	return 0
+}
 
 // statusError is a feed's answer other than 200.
 type statusError int
@@ -144,8 +162,7 @@ func (e statusError) Error() string { return fmt.Sprintf("http %d", int(e)) }
 func (c *Collector) leftAlone(url string, now time.Time) bool {
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	at, ok := c.refused[url]
-	return ok && now.Sub(at) < refuseFor
+	return now.Before(c.refused[url])
 }
 
 // Refused reports whether url turned the collector away recently and is
@@ -276,15 +293,15 @@ func (c *Collector) Poll(ctx context.Context) int {
 			c.Health.Warn(key, r.err.Error())
 			// One dead feed must not silence the rest.
 			var se statusError
-			if errors.As(r.err, &se) && (se == http.StatusUnauthorized || se == http.StatusForbidden) {
+			if errors.As(r.err, &se) && se.leaveFor() > 0 {
 				c.mu.Lock()
 				if c.refused == nil {
 					c.refused = map[string]time.Time{}
 				}
-				c.refused[r.url] = now
+				c.refused[r.url] = now.Add(se.leaveFor())
 				c.mu.Unlock()
-				log.Printf("news: %s: %v — %s boyunca sorulmayacak", r.name, r.err, refuseFor)
-				c.Health.Warn(key, fmt.Sprintf("%v — %s boyunca sorulmayacak", r.err, refuseFor))
+				log.Printf("news: %s: %v — %s boyunca sorulmayacak", r.name, r.err, se.leaveFor())
+				c.Health.Warn(key, fmt.Sprintf("%v — %s boyunca sorulmayacak", r.err, se.leaveFor()))
 				continue
 			}
 			log.Printf("news: %s: %v", r.name, r.err)

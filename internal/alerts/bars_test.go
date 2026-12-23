@@ -2,6 +2,7 @@ package alerts
 
 import (
 	"context"
+	"errors"
 	"strings"
 	"testing"
 	"time"
@@ -216,5 +217,97 @@ func TestCloseFramesAreValidated(t *testing.T) {
 	s := store.Alert{Symbol: "x", Kind: store.AlertSweep, Close: "15m"}
 	if err := s.Validate(); err != nil || s.Close != "" {
 		t.Fatalf("süpürme alarmı: %v %q", err, s.Close)
+	}
+}
+
+// TestTwoClosesAtOnce: the source was a candle late, so one look finds two new
+// closes. The first of them crossed the level and the second stayed beyond it;
+// comparing the last two alone would never see the crossing.
+func TestTwoClosesAtOnce(t *testing.T) {
+	r, fb, base := barRig(t)
+	const sym = "hl:SP500"
+	id := r.add(store.Alert{Symbol: sym, Kind: store.AlertPrice, Price: 100, Cond: store.CondUp, Close: "1m"})
+	fb.by[market.Min1] = []market.Candle{bar(base, 99, 99.5, 98, 99), bar(base.Add(time.Minute), 99, 99.5, 98, 99)}
+	r.clock = base.Add(2*time.Minute + 5*time.Second)
+	r.e.CheckBars(context.Background())
+	r.clock = base.Add(3*time.Minute + 5*time.Second)
+	r.e.CheckBars(context.Background()) // nothing new from the source yet
+	if r.ph.count() != 0 {
+		t.Fatalf("henüz geçiş yok: %v", r.ph.sent)
+	}
+	fb.by[market.Min1] = append(fb.by[market.Min1],
+		bar(base.Add(2*time.Minute), 99, 101.5, 99, 101), bar(base.Add(3*time.Minute), 101, 102, 100.5, 101.5))
+	r.clock = base.Add(4*time.Minute + 6*time.Second)
+	r.e.CheckBars(context.Background())
+	if r.ph.count() != 1 || r.active(id) || !strings.Contains(r.ph.sent[0], "1 dk kapanış 101") {
+		t.Fatalf("aradaki kapanış bir kez çalmalıydı: %v", r.ph.sent)
+	}
+}
+
+// TestARestartLooksBackToTheLastRun: a level touched, and another closed
+// beyond, while the server was away. The new run reads on from where the last
+// one stopped, and does not tell again what that one told.
+func TestARestartLooksBackToTheLastRun(t *testing.T) {
+	r, fb, base := barRig(t)
+	const sym = "hl:SP500"
+	touch := r.add(store.Alert{Symbol: sym, Kind: store.AlertPrice, Price: 100, Cond: store.CondUp})
+	closed := r.add(store.Alert{Symbol: sym, Kind: store.AlertPrice, Price: 97, Cond: store.CondDown, Close: "5m"})
+	every := r.add(store.Alert{Symbol: sym, Kind: store.AlertPrice, Price: 95, Cond: store.CondDown, Mode: store.ModeEvery})
+	five := base.Truncate(5 * time.Minute).Add(5 * time.Minute)
+
+	fb.by[market.Min1] = []market.Candle{bar(five, 96, 96, 94.8, 96)} // told by the first run
+	fb.by[market.Min5] = []market.Candle{bar(five.Add(-10*time.Minute), 98, 98, 98, 98), bar(five.Add(-5*time.Minute), 98, 98, 98, 98)}
+	r.clock = five.Add(time.Minute + 5*time.Second)
+	r.e.CheckBars(context.Background())
+	if r.ph.count() != 1 {
+		t.Fatalf("ilk çalışma 95'i bildirmeliydi: %v", r.ph.sent)
+	}
+
+	// Away for eighteen minutes: 100 is touched in the third, and a five-minute
+	// candle closes under 97 while another follows it there.
+	next := New(r.st, r.e.hub, r.e.tg, nil, fb.read)
+	next.now = r.e.now
+	next.away = next.lastLook()
+	if !next.away.Equal(r.clock) {
+		t.Fatalf("son bakış %v, %v bekleniyordu", next.away, r.clock)
+	}
+	next.load()
+	fb.by[market.Min1] = append(fb.by[market.Min1],
+		bar(five.Add(3*time.Minute), 99, 100.4, 98, 98.5), bar(five.Add(19*time.Minute), 96, 96.2, 95.9, 96))
+	fb.by[market.Min5] = append(fb.by[market.Min5], bar(five, 98, 98, 98, 98),
+		bar(five.Add(5*time.Minute), 98, 98, 96, 96.5), bar(five.Add(10*time.Minute), 96.5, 96.8, 96, 96.2))
+	r.clock = five.Add(20*time.Minute + 5*time.Second)
+	next.CheckBars(context.Background())
+	if r.active(touch) || r.active(closed) || !r.active(every) || r.ph.count() != 3 {
+		t.Fatalf("aradaki temas ve kapanış birer kez bildirilmeliydi: %v", r.ph.sent)
+	}
+	all := strings.Join(r.ph.sent[1:], "\n")
+	at := func(d time.Duration) string { return five.Add(d).In(trTime).Format("15:04") }
+	if !strings.Contains(all, at(3*time.Minute)+" mumunda") || !strings.Contains(all, "("+at(10*time.Minute)+")") {
+		t.Fatalf("saatleri yazmalıydı: %q", all)
+	}
+}
+
+// TestAFailedReadKeepsTheMark: while a source does not answer, the mark a
+// restart would go by stays where the candles were last read.
+func TestAFailedReadKeepsTheMark(t *testing.T) {
+	r, fb, base := barRig(t)
+	r.add(store.Alert{Symbol: "hl:SP500", Kind: store.AlertPrice, Price: 100, Cond: store.CondUp})
+	r.clock = base.Add(time.Minute + 5*time.Second)
+	r.e.CheckBars(context.Background())
+	read := r.e.lastLook()
+	r.e.bars = func(context.Context, string, market.Interval, time.Time, time.Time) ([]market.Candle, error) {
+		return nil, errors.New("kaynak yanıt vermiyor")
+	}
+	r.clock = base.Add(9 * time.Minute)
+	r.e.CheckBars(context.Background())
+	if got := r.e.lastLook(); read.IsZero() || !got.Equal(read) {
+		t.Fatalf("işaret %v → %v, yerinde kalmalıydı", read, got)
+	}
+	r.e.bars = fb.read
+	r.clock = base.Add(10 * time.Minute)
+	r.e.CheckBars(context.Background())
+	if got := r.e.lastLook(); !got.Equal(r.clock) {
+		t.Fatalf("okuma düzelince işaret %v, %v bekleniyordu", got, r.clock)
 	}
 }
