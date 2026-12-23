@@ -1907,6 +1907,7 @@ td { font-family: var(--mono); font-variant-numeric: tabular-nums; }
   .side-panel .dd-trial i { display: none; }
   .side-panel .dd-trial .gm-sub span { display: block; }
   .side-panel .dd-over-acts .primary { min-height: 40px; }
+
   .watch-cols { grid-template-columns: 1fr 92px 74px 28px; padding: 6px 16px; font-size: 12px; }
   .watch-row { grid-template-columns: 1fr 92px 74px 28px; min-height: 40px; padding: 2px 16px; }
   .watch-row .tick { font-size: 14px; } .watch-row .last { font-size: 14px; } .watch-row .chg { font-size: 13px; }

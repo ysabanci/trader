@@ -11,6 +11,7 @@ import { price } from "./chart.js";
 import { setPane } from "./sidebar.js";
 import { demoName, locked } from "./demotrials.js";
 import { showDemo } from "./demo.js";
+
 const state = { go: null, timer: 0, watch: [], wired: false };
 
 const pct = (v) => (Number.isFinite(v) ? signed(v, (a) => `${a.toFixed(2)}%`) : "—");
@@ -95,6 +96,7 @@ function paint(root, { watch, demo, prop, alerts, news, trades, settings }) {
 const HOME_CACHE = "home.cache:";
 const CACHE_DAYS = 7;
 const CACHE_SHAPE = 2; // raised when the answers kept change shape: a new page cannot draw an old one's
+
 async function cacheKey() {
   const me = await whoAmI().catch(() => null);
   return me?.email ? HOME_CACHE + me.email : null;

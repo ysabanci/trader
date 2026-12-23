@@ -12,6 +12,7 @@ import { openDialog as openTradeDialog } from "./journal.js";
 import { btRows, btGroup, edge, btTargets, btChallenges, btCosts } from "./btmath.js";
 import { PHONE } from "./sidebar.js";
 import { renderTrials } from "./trialstats.js";
+
 const state = {
   tab: "journal",
   filter: "",        // the account shown; "" is every account
@@ -290,6 +291,7 @@ function startFor() {
   const [one, more] = accountsShown();
   return (!more && state.demoStarts[one]) || state.settings.startBalance;
 }
+
 // mixed is several accounts shown together. Their trades add up but their
 // balances do not, so the return, the drawdown and the limits, all taken
 // against one start, wait for an account to be picked.

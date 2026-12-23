@@ -13,6 +13,7 @@ import { onPane, setPane, sidePane, setRailCount } from "./sidebar.js";
 import { costOf } from "./proppick.js";
 import { feeLabel, openFees } from "./demofees.js";
 import { locked, paintDemos, paintTrial, openNew, leave } from "./demotrials.js";
+
 const KEY = "demo.on";
 const TAB_KEY = "demo.tab";
 // One-click trading: SAT and AL on the chart deal at once, at market, with
@@ -107,6 +108,7 @@ export const refresh = guard(async () => {
   const next = Date.parse(state.view.trial?.nextReset || "") - Date.now();
   if (next > -60e3 && next < 26 * 3600e3) state.turnTimer = setTimeout(refresh, Math.max(0, next) + 2000);
 });
+
 // showDemo puts one of the demos before its owner, here and on the server: the
 // chooser's, or one picked on another page.
 export const showDemo = guard(async (id) => {
@@ -199,6 +201,7 @@ function paintQuick() {
   }
   paintValue(sym, ba);
 }
+
 // paintValue writes, while one-click is on, what the lots in the box are
 // worth: a click there deals them at once, and 1 lot is a whole bitcoin. It
 // turns to the warning colour past the balance.
@@ -481,6 +484,7 @@ function renderFigures() {
   }
   paintTrial(state.view, f.equity, refresh);
 }
+
 function renderDock() {
   if (!state.view) return;
   const v = state.view;

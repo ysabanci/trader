@@ -85,9 +85,10 @@ try {
   await shot("trials_failed");
 
   // Again from the first phase, and this time it passes.
-  await js(`[...document.querySelectorAll('#dd-trial button')].find((x) => x.textContent === 'Baştan başla').click()`); await sleep(1800);
+  await js(`(() => { const x = [...document.querySelectorAll('#dd-trial button')].find((x) => x.textContent === 'Baştan başla'); x.click(); x.click(); })()`); await sleep(1800);
   v = await view();
-  check("T10 baştan başladı", v.account.name === "Maven Trading 3-Step 2K · Faz 1 #2" && v.account.state === "open" && v.account.balance === 2000, JSON.stringify(v.account).slice(0, 160));
+  check("T10 iki kez basılınca bir kez baştan başladı", v.account.name === "Maven Trading 3-Step 2K · Faz 1 #2" && v.account.state === "open" && v.account.balance === 2000
+    && v.demos.filter((d) => d.state === "open").length === 2, JSON.stringify(v.demos).slice(0, 260));
   check("T11 AL/SAT açık", await js(`!document.getElementById('dq-sell').disabled && !document.getElementById('dq-buy').disabled`));
   await postJSON("/api/demo/fees", { fees: "none" });
   const won = await tradeThat(true, 61, 38);

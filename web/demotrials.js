@@ -75,6 +75,7 @@ function asks(view) {
 }
 
 let built = null; // what the box holds: {key, best, day, most, goal}
+
 // paintTrial draws the demo's standing with equity on it, or its result.
 // after rereads the account.
 export function paintTrial(view, equity, after) {
@@ -109,15 +110,19 @@ export function paintTrial(view, equity, after) {
   }
 }
 
+let starting = false; // two presses in a row start one demo
+
 // result is what stands in the place of the limits once the demo has ended:
 // how, and the step that follows.
 function result(view, after) {
   const a = view.account, r = a.rules, next = view.trial?.next;
-  const run = (path, body) => guard(async (ev) => {
-    ev.currentTarget.disabled = true;
+  const run = (path, body) => guard(async () => {
+    if (starting) return;
+    starting = true;
     try {
       toast(`${(await post(path, body)).name} başladı`);
     } finally {
+      starting = false;
       await after();
     }
   });
