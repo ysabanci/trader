@@ -166,7 +166,7 @@ export function balanceChart(days, o) {
     title(y0dd, "Drawdown");
     hline(yd(0)); label(yd(0), "0%");
     label(yd(dlo), o.pct(dlo));
-    if (o.maxDD > 0) refLine(marks, LEFT, plotR, yd(-o.maxDD), "bc-limit", "DD limiti");
+    if (o.maxDD > 0) refLine(marks, LEFT, plotR, yd(-o.maxDD), "bc-limit", "Drawdown limiti");
     const dpts = days.map((d, i) => `${X(i).toFixed(1)},${yd(d.dd).toFixed(1)}`);
     marks.append(svg("path", { d: `M${X(0)},${yd(0)}L${dpts.join("L")}L${X(n - 1)},${yd(0)}Z`, class: "bc-dd-area" }));
     marks.append(svg("polyline", { points: dpts.join(" "), class: "bc-dd-line" }));
@@ -195,7 +195,7 @@ export function balanceChart(days, o) {
         el("b", { text: o.day(d.date, true) }),
         el("span", { text: `Bakiye ${o.money(d.balance)}` }),
         el("span", { class: d.pnl === null ? "" : `dir ${d.pnl > 0 ? "pos" : d.pnl < 0 ? "neg" : ""}`, text: `Gün ${d.pnl === null ? "—" : o.signed(d.pnl)}` }),
-        el("span", { text: `DD ${o.pct(d.dd)} · ${d.n} işlem` }),
+        el("span", { text: `Drawdown ${o.pct(d.dd)} · ${d.n} işlem` }),
       );
       tip.hidden = false;
       const tw = tip.offsetWidth;

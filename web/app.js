@@ -38,7 +38,7 @@ let current = "chart";
 
 // GROUPS are the three tabs and the pages inside each, the first its own.
 const GROUPS = {
-  chart: [["chart", "Canlı Chart"], ["chartgo", "ChartGo"], ["saved", "Kayıtlı Chartlar"]],
+  chart: [["chart", "Canlı grafik"], ["chartgo", "ChartGo"], ["saved", "Kayıtlı grafikler"]],
   book: [["book", "Journal"]],
   home: [["home", "Pano"], ["news", "Haberler"]],
 };
@@ -374,7 +374,7 @@ function tierHeaderRow(label, inTier) {
     el("span", { text: label }),
     el("span", {
       class: "tier-toggle",
-      text: allOn ? "tümünü kaldır" : "tümünü seç",
+      text: allOn ? "Tümünü kaldır" : "Tümünü seç",
       onclick: () => {
         // Expand the implicit "all" into an explicit set first, exactly as a
         // single row's checkbox does, so the sources outside this tier keep
@@ -420,7 +420,8 @@ function sourceRow(s) {
         },
       }),
       el("span", { class: "nm", text: s.name, title: s.url }),
-      state ?? el("span", { class: "cat", text: s.category }),
+      // Its kind, unless the group it stands in already says it.
+      state ?? (s.category === s.tier ? null : el("span", { class: "cat", text: s.category })),
       el("span", { class: "ct", text: String(s.count) }),
     ]);
 }
@@ -547,7 +548,7 @@ async function loadNewsList(sources) {
   if (!items.length) {
     newsList.shown = 0;
     count.textContent = "0 başlık";
-    host.replaceChildren(el("p", { class: "empty", text: "Bu filtreyle haber yok. Sağ üstten ↻ ile yenileyebilirsin." }));
+    host.replaceChildren(el("p", { class: "empty", text: "Bu filtreyle haber yok. Kaynaklar'ın yanındaki ↻ ile yenileyebilirsin." }));
     return;
   }
   host.replaceChildren(...items.map(newsRow));
@@ -702,7 +703,7 @@ const loadSnapshots = guard(async () => {
   $("#saved-count").textContent = `${items.length} kayıt`;
   const host = $("#saved-grid");
   if (!items.length) {
-    host.replaceChildren(el("p", { class: "empty", text: "Kayıt yok. Canlı chart'ta ⤓ ile bir görünüm kaydet." }));
+    host.replaceChildren(el("p", { class: "empty", text: "Kayıt yok. Grafikte ⋯ menüsünden Grafiği kaydet'e bas." }));
     return;
   }
   host.replaceChildren(...items.map(snapCard));
@@ -746,7 +747,7 @@ function snapCard(s) {
       // "Aç" needs no extra request either.
       el("div", { class: "snap-actions" }, [
         el("button", {
-          class: "ghost small", text: "Aç", title: "Canlı chart'ta aç",
+          class: "ghost small", text: "Aç", title: "Canlı grafikte aç",
           onclick: () => { show("chart"); openSaved(s); },
         }),
         el("button", {
@@ -810,7 +811,7 @@ const openDetail = guard(async (id) => {
         onclick: () => { dlg.close(); removeSnapshot(s); },
       }),
       el("button", {
-        class: "ghost", text: "Canlı chart'ta aç",
+        class: "ghost", text: "Canlı grafikte aç",
         onclick: () => { dlg.close(); show("chart"); openSaved(s); },
       }),
       el("button", {
@@ -1061,13 +1062,13 @@ initTicker({
   openList: onChart(() => setPane("watch")),
 });
 registerCommands([
-  { label: "Canlı Chart", hint: "Grafik", words: "grafik chart", run: () => show("chart") },
+  { label: "Canlı grafik", hint: "Grafik", words: "grafik chart", run: () => show("chart") },
   { label: "Pano", hint: "Sekme", words: "dashboard özet ana sayfa", run: () => show("home") },
   { label: "Fiyat şeridi", hint: "Göster / gizle", words: "ticker şerit favoriler alt çubuk", run: toggleTicker },
   { label: "Journal", hint: "Sekme", words: "işlem günlüğü istatistik", run: () => show("book") },
   { label: "Haberler", hint: "Sekme", words: "news haber", run: () => show("news") },
   { label: "ChartGo", hint: "Sekme", words: "ict", run: () => show("chartgo") },
-  { label: "Kayıtlı Chartlar", hint: "Sekme", words: "kayıt snapshot", run: () => show("saved") },
+  { label: "Kayıtlı grafikler", hint: "Sekme", words: "kayıt snapshot", run: () => show("saved") },
   { label: "Profil", hint: "Sekme", words: "hesap şifre oturum", run: () => show("profile") },
   { label: "Kılavuz", hint: "Yardım", keys: "?", words: "yardım guide nasıl", run: () => show("guide") },
   ...[["watch", "İzleme listesi", "watchlist liste semboller"], ["demo", "Demo hesap", "pozisyon emir geçmiş"],

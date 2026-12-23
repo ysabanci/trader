@@ -5,7 +5,7 @@
 // list, with the İstatistik and Ayarlar sheets beside it. Demo trades arrive
 // on their own, prices and K/Z filled.
 
-import { $, $$, el, api, post, del, toast, guard, onLive, money, ticker, placeMenu, NUM_LOCALE, undoable, markChange } from "./core.js";
+import { $, $$, el, api, post, del, toast, guard, onLive, money, ticker, placeMenu, NUM_LOCALE, undoable, markChange, minus, signed } from "./core.js";
 import { rows, perf, account, breakdown, fromTR, trParts, DAYS, dayTotals, monthGrid, monthTotals, equityDays, latestAccount } from "./bookmath.js";
 import { balanceChart } from "./bookcharts.js";
 import { openDialog as openTradeDialog } from "./journal.js";
@@ -41,7 +41,7 @@ const COLS = [
   { k: "day", h: "Gün", auto: true },
   { k: "time", h: "Saat (TR)", type: "time", demo: true },
   { k: "account", h: "Hesap", list: "account", demo: true },
-  { k: "symbol", h: "Parite", list: "symbol", free: true, demo: true },
+  { k: "symbol", h: "Sembol", list: "symbol", free: true, demo: true },
   { k: "session", h: "Seans / KZ", list: "session" },
   { k: "side", h: "Yön", fixed: ["Long", "Short"], demo: true },
   { k: "setup", h: "Setup", list: "setup", free: true },
@@ -62,7 +62,7 @@ const COLS = [
   { k: "riskPct", h: "Risk %", auto: true },
   { k: "balance", h: "Bakiye", auto: true },
   { k: "dailyPnl", h: "Günlük K/Z", auto: true },
-  { k: "dd", h: "Zirveden DD %", auto: true },
+  { k: "dd", h: "Zirveden drawdown %", auto: true },
   { k: "rulesOk", h: "Kurallara uydum?", fixed: ["Evet", "Hayır"] },
   { k: "emotion", h: "Duygu", list: "emotion" },
   { k: "lesson", h: "Hata / Ders", type: "text", wide: true },
@@ -78,7 +78,7 @@ const BT_COLS = [
   { k: "date", h: "Tarih", type: "date" },
   { k: "day", h: "Gün", auto: true },
   { k: "time", h: "Saat (TR)", type: "time" },
-  { k: "symbol", h: "Parite", list: "symbol", free: true },
+  { k: "symbol", h: "Sembol", list: "symbol", free: true },
   { k: "session", h: "Seans / KZ", list: "session" },
   { k: "side", h: "Yön", fixed: ["Long", "Short"] },
   { k: "setup", h: "Setup", list: "setup", free: true },
@@ -328,8 +328,8 @@ function render() {
   $("#bk-count").textContent = `${state.rows.length} işlem`;
 }
 
-const fmtN = (v, d = 2) => (v === null || v === undefined || !isFinite(v) ? "" : v.toLocaleString(NUM_LOCALE, { minimumFractionDigits: d, maximumFractionDigits: d }));
-const fmtPct = (v, d = 2) => (v === null || v === undefined || !isFinite(v) ? "" : `${(v * 100).toFixed(d)}%`);
+const fmtN = (v, d = 2) => (v === null || v === undefined || !isFinite(v) ? "" : minus(v.toLocaleString(NUM_LOCALE, { minimumFractionDigits: d, maximumFractionDigits: d })));
+const fmtPct = (v, d = 2) => (v === null || v === undefined || !isFinite(v) ? "" : minus(`${(v * 100).toFixed(d)}%`));
 const sign = (v) => (v > 0 ? "pos" : v < 0 ? "neg" : "");
 
 // cellValue is what an input shows for a column of a row.
@@ -363,7 +363,7 @@ const LIST_COLS = {
   journal: [
     { h: "Tarih", v: (x) => `${dayShort(x.date)} ${x.time || ""}` },
     { h: "Hesap", v: (x) => x.t.account || "—", all: true },
-    { h: "Parite", v: (x) => (x.t.symbol ? ticker(x.t.symbol) : "—") },
+    { h: "Sembol", v: (x) => (x.t.symbol ? ticker(x.t.symbol) : "—") },
     { h: "Yön", v: (x) => sideText(x.t.side), c: (x) => sideCls(x.t.side) },
     { h: "Setup", v: (x) => x.t.setup || "—", wide: true },
     { h: "Seans", v: (x) => x.session || "—", c: () => "muted" },
@@ -373,7 +373,7 @@ const LIST_COLS = {
   ],
   backtest: [
     { h: "Tarih", v: (x) => `${dayShort(x.date)} ${x.time || ""}` },
-    { h: "Parite", v: (x) => (x.t.symbol ? ticker(x.t.symbol) : "—") },
+    { h: "Sembol", v: (x) => (x.t.symbol ? ticker(x.t.symbol) : "—") },
     { h: "Setup", v: (x) => x.t.setup || "—", wide: true },
     { h: "Seans", v: (x) => x.session || "—", c: () => "muted" },
     { h: "Sürüm", v: (x) => x.t.ruleVersion || "—" },
@@ -425,7 +425,7 @@ function fillList() {
   const rowsOut = [];
   for (const d of state.drafts) {
     rowsOut.push(el("tr", { class: "bk-row bk-draft" + (state.selDraft === d ? " sel" : ""), onclick: () => { state.selDraft = d; state.sel = null; fillList(); fillPanel(); panelSheet(true); } },
-      [el("td", { colspan: String(cs.length), class: "muted", text: `Yeni işlem · ${d.symbol || "parite, yön ve giriş bekleniyor"}` })]));
+      [el("td", { colspan: String(cs.length), class: "muted", text: `Yeni işlem · ${d.symbol || "sembol, yön ve giriş bekleniyor"}` })]));
   }
   for (const x of [...state.rows].reverse()) {
     const tr = el("tr", { class: "bk-row" + (x.t.source === "demo" ? " bk-demo" : "") + (state.sel === x.t.id ? " sel" : ""), "data-id": String(x.t.id), tabindex: "0" },
@@ -609,7 +609,7 @@ function addDraft() {
   if (state.view === "list" || state.tab === "backtest") { state.selDraft = state.drafts.at(-1); state.sel = null; }
   render();
   if (state.selDraft) panelSheet(true);
-  toast(state.tab === "backtest" ? "Parite, yön ve giriş fiyatı (ya da manuel R) girilince kaydedilir" : "Parite, yön ve giriş fiyatı girilince kaydedilir");
+  toast(state.tab === "backtest" ? "Sembol, yön ve giriş fiyatı (ya da manuel R) girilince kaydedilir" : "Sembol, yön ve giriş fiyatı girilince kaydedilir");
   const last = $$("#bk-body .dj-card.bk-draft").pop();
   last?.querySelector('[data-k="symbol"] input')?.focus();
 }
@@ -648,8 +648,8 @@ async function removeRow(x, draft) {
 
 const pad2 = (n) => String(n).padStart(2, "0");
 const todayTR = () => trParts(new Date().toISOString()).date;
-const usdText = (v) => (v === null || v === undefined ? "—" : `${v > 0 ? "+" : v < 0 ? "−" : ""}${fmtN(Math.abs(v))} $`);
-const rText = (v) => `${v > 0 ? "+" : v < 0 ? "−" : ""}${Math.abs(v).toFixed(2)}R`;
+const usdText = (v) => (v === null || v === undefined ? "—" : `${signed(v, fmtN)} $`);
+const rText = (v) => `${signed(v, (a) => a.toFixed(2))}R`;
 // The same, short enough for a phone's calendar cell: +846, −1.9K, −0.4R.
 const signOf = (v) => (v > 0 ? "+" : v < 0 ? "−" : "");
 const shortUsd = (v) => {
@@ -673,10 +673,13 @@ function shiftDay(date, k) {
 
 // How the Journal's figures are worked out, for their tips (cTrader's
 // balance strip explains each value under the pointer the same way).
+// A result as the page names it; the workbook's own word stays in the file.
+const RESULT = { Win: "Kazanç", Loss: "Zarar", BE: "BE" };
+
 const TIP = {
   r: "R = K/Z ÷ risk ($); ikisi de yoksa (çıkış − giriş) ÷ (giriş − stop)",
-  result: (be) => `Win: R > ${fmtN(be)} · Loss: R < −${fmtN(be)} · arası BE (Ayarlar'daki BE eşiği)`,
-  noR: "R'siz: stop'u da Risk ($)'ı da olmayan kapanmış işlem. R'si ve sonucu yok, win rate'e ve R toplamlarına girmez; K/Z'si Net K/Z'ye girer.",
+  result: (be) => `Kazanç: R > ${fmtN(be)} · zarar: R < −${fmtN(be)} · arası BE (Ayarlar'daki BE eşiği)`,
+  noR: "R'siz: stop'u da Risk ($)'ı da olmayan kapanmış işlem. R'si ve sonucu yok, kazanma oranına ve R toplamlarına girmez; K/Z'si Net K/Z'ye girer.",
   mixed: "Birden çok hesabın işlemi birlikte gösteriliyor. K/Z'leri toplanır ama bakiyeleri toplanmaz: getiri, drawdown ve limitler için üstten bir hesap seç.",
 };
 
@@ -728,7 +731,7 @@ function renderCalendar(body) {
     kpi("Toplam R", m.n ? rText(m.r) : "—", sign(m.r), m.noR ? `${m.noR} işlem R'siz` : "", `Bu ayın işlemlerinin R toplamı\n${TIP.r}\n${TIP.noR}`),
     kpi("Kazanma oranı", m.winRate === null ? "—" : `${(m.winRate * 100).toFixed(0)}%`, "",
       `${m.n} işlem · ${counts(m)}`,
-      `Kazanma oranı = Win ÷ (Win + Loss), BE sayılmaz\n${TIP.result(state.settings.breakevenR)}\n${TIP.noR}`),
+      `Kazanma oranı = kazanç ÷ (kazanç + zarar), BE sayılmaz\n${TIP.result(state.settings.breakevenR)}\n${TIP.noR}`),
     kpi("En iyi gün", m.best ? usdText(m.best.pnl) : "—", m.best ? sign(m.best.pnl) : "", m.best ? dayShort(m.best.date) : ""),
     kpi("En kötü gün", m.worst ? usdText(m.worst.pnl) : "—", m.worst ? sign(m.worst.pnl) : "", m.worst ? dayShort(m.worst.date) : ""),
   ]);
@@ -891,7 +894,7 @@ function topParts(x, draft) {
   return [
     el("b", { class: "dj-sym", text: t.symbol ? ticker(t.symbol) : "Yeni işlem" }),
     t.side ? el("span", { class: "dj-side " + (t.side === "short" ? "neg" : "pos"), text: t.side === "short" ? "Short" : "Long" }) : null,
-    x.result ? el("span", { class: "dj-res " + ({ Win: "bk-win", Loss: "bk-loss", BE: "bk-be" }[x.result] || ""), text: x.result }) : null,
+    x.result ? el("span", { class: "dj-res " + ({ Win: "bk-win", Loss: "bk-loss", BE: "bk-be" }[x.result] || ""), text: RESULT[x.result] || x.result }) : null,
     el("span", { class: "dj-sum", text: bits.join(" · ") }),
     el("b", { class: "dj-pnl " + sign(t.pnl), text: typeof t.pnl === "number" ? usdText(t.pnl) : "" }),
     detailBtn(x, draft),
@@ -1121,18 +1124,18 @@ function renderStats(body) {
     el("h3", { text: "Performans" }),
     line("R'li işlem", String(p.n), "", "Aşağıdaki bütün oranlar ve R'ler bu işlemlerden"),
     p.noR ? line("R'siz kapanmış işlem", String(p.noR), "", TIP.noR) : null,
-    line("Win / Loss / BE", `${p.win} / ${p.loss} / ${p.be}`),
-    line("Win rate (BE hariç)", P(p.winRate), "", `Win ÷ (Win + Loss)\n${TIP.result(s.breakevenR)}`),
+    line("Kazanç / zarar / BE", `${p.win} / ${p.loss} / ${p.be}`),
+    line("Kazanma oranı (BE hariç)", P(p.winRate), "", `Kazanç ÷ (kazanç + zarar)\n${TIP.result(s.breakevenR)}`),
     line("Ortalama kazanç", R(p.avgWin), "pos", "Kazanan işlemlerin R ortalaması"),
     line("Ortalama kayıp", R(p.avgLoss), "neg", "Kaybeden işlemlerin R ortalaması"),
     line("Beklenti (işlem başı)", R(p.expectancy), sign(p.expectancy), `Beklenti = toplam R ÷ işlem sayısı (BE dahil)\n${TIP.r}`),
     line("Toplam R", R(p.totalR), sign(p.totalR), `R sonucu olan bütün işlemlerin toplamı\n${TIP.r}`),
-    line("Profit factor", p.pf === null ? "—" : fmtN(p.pf), "", "Profit factor = artı R toplamı ÷ eksi R toplamı (mutlak)\n1'in üstü: kazançlar kayıplardan büyük"),
+    line("Kâr faktörü", p.pf === null ? "—" : fmtN(p.pf), "", "Kâr faktörü = artı R toplamı ÷ eksi R toplamı (mutlak)\n1'in üstü: kazançlar kayıplardan büyük"),
     line("En büyük kazanç / kayıp", `${R(p.best)} / ${R(p.worst)}`),
     line("Maks. ardışık kayıp / kazanç", `${p.maxLossRun} / ${p.maxWinRun}`),
     line("Kurallara uyulan işlem", P(p.rulesShare)),
-    line("Win rate — kurallara uyunca", P(p.winRateRuled)),
-    line("Win rate — kuralı bozunca", P(p.winRateBroke)),
+    line("Kazanma oranı — kurallara uyunca", P(p.winRateRuled)),
+    line("Kazanma oranı — kuralı bozunca", P(p.winRateBroke)),
   ]);
   const statusCls = a.status === "Devam" ? "" : a.status === "Kâr hedefi tamam" ? "pos" : "bk-alarm";
   const acctBox = many ? el("section", { class: "bk-card" }, [
@@ -1141,22 +1144,22 @@ function renderStats(body) {
   ]) : el("section", { class: "bk-card" }, [
     el("h3", { text: `Hesap durumu${state.filter ? " · " + state.filter : ""}` }),
     line("Başlangıç bakiyesi", $v(a.start)),
-    line("Toplam K/Z", $v(a.total), sign(a.total), "Bütün işlemlerin K/Z toplamı"),
+    line("Toplam K/Z", usdText(a.total), sign(a.total), "Bütün işlemlerin K/Z toplamı"),
     line("Güncel bakiye", $v(a.balance), "", "Güncel bakiye = başlangıç + toplam K/Z"),
     line("Getiri", P(a.ret), sign(a.ret), "Getiri = toplam K/Z ÷ başlangıç bakiyesi"),
     line("Kâr hedefi / kalan", `${$v(a.target)} / ${$v(a.toTarget)}`, "", `Hedef = başlangıç × %${fmtN(s.profitTarget * 100)}\nKalan = hedef − toplam K/Z (en az 0)`),
     line("Maks. drawdown (zirveden)", a.belowZero ? "— (başlangıç küçük)" : P(a.maxDD), a.belowZero ? "" : a.maxDD < 0 ? "neg" : "", "Her işlemden sonra: bakiye ÷ o ana kadarki en yüksek bakiye − 1\nBunların en kötüsü"),
-    line("DD limitine kalan", P(a.toDDLimit), "", `DD limitine kalan = %${fmtN(s.maxDrawdown * 100)} limit − şu anki drawdown`),
+    line("Drawdown limitine kalan", P(a.toDDLimit), "", `Drawdown limitine kalan = %${fmtN(s.maxDrawdown * 100)} limit − şu anki drawdown`),
     line("En kötü gün / günlük limit", `${$v(a.worstDay)} / −${$v(a.dailyLimit)}`, a.worstDay !== null && a.worstDay <= -a.dailyLimit ? "bk-alarm" : ""),
     line("Ortalama risk / işlem", P(a.avgRisk), "", "Her işlemde: risk ($) ÷ işlemden önceki bakiye; bunların ortalaması"),
     line("Risk hedefini aşan işlem", String(a.overRisk), a.overRisk ? "bk-alarm" : "", `Riski %${fmtN(s.riskTarget * 100)} hedefinin %5 fazlasını aşan işlemler`),
-    line("Win rate — gece taşınan / gün içi", `${P(a.winRateOvernight)} / ${P(a.winRateIntraday)}`),
+    line("Kazanma oranı — gece taşınan / gün içi", `${P(a.winRateOvernight)} / ${P(a.winRateIntraday)}`),
     line("Durum", a.status, statusCls),
   ]);
   const cut = (title, key) => {
     const g = breakdown(rs, key);
     const t = el("table", { class: "bk-cut" }, [el("thead", {}, [el("tr", {}, [
-      el("th", { text: title }), el("th", { class: "r", text: "İşlem" }), el("th", { class: "r", text: "Win %" }),
+      el("th", { text: title }), el("th", { class: "r", text: "İşlem" }), el("th", { class: "r", text: "Kazanma" }),
       el("th", { class: "r", text: "Toplam R" }), el("th", { class: "r", text: "Ort. R" }),
     ])])]);
     const tb = el("tbody");
@@ -1192,16 +1195,16 @@ function renderStats(body) {
   // card says how many of the closed ones it speaks for.
   const scope = p.noR ? `R'li ${p.n} / ${p.n + p.noR} işlem` : `${p.n} işlem`;
   const ddKpi = many
-    ? kpi("Maks. DD", "—", "", "hesap seç", TIP.mixed)
+    ? kpi("Maks. drawdown", "—", "", "hesap seç", TIP.mixed)
     : a.belowZero
-      ? kpi("Maks. DD", "—", "", "başlangıç küçük", `Bakiye sıfırın altına indi: başlangıç bakiyesi ${fmtN(a.start)} $ bu işlemlere göre küçük. Journal ayarlarından düzelt.`)
-      : kpi("Maks. DD", P(a.maxDD), a.maxDD < 0 ? "neg" : "", a.toDDLimit === null ? "" : `Limite kalan ${P(a.toDDLimit)}`, "Zirveden en derin düşüş: her işlemden sonra bakiye ÷ o ana kadarki en yüksek bakiye − 1");
+      ? kpi("Maks. drawdown", "—", "", "başlangıç küçük", `Bakiye sıfırın altına indi: başlangıç bakiyesi ${fmtN(a.start)} $ bu işlemlere göre küçük. Journal ayarlarından düzelt.`)
+      : kpi("Maks. drawdown", P(a.maxDD), a.maxDD < 0 ? "neg" : "", a.toDDLimit === null ? "" : `Limite kalan ${P(a.toDDLimit)}`, "Zirveden en derin düşüş: her işlemden sonra bakiye ÷ o ana kadarki en yüksek bakiye − 1");
   const kpis = el("div", { class: "bk-kpis", id: "bk-stats-kpis" }, [
-    kpi("Net K/Z", $v(a.total), sign(a.total), many ? "getiri: hesap seç" : `Getiri ${P(a.ret)}`,
+    kpi("Net K/Z", usdText(a.total), sign(a.total), many ? "getiri: hesap seç" : `Getiri ${P(a.ret)}`,
       `Bütün işlemlerin K/Z toplamı · Getiri = toplam K/Z ÷ başlangıç bakiyesi${many ? `\n${TIP.mixed}` : ""}`),
-    kpi("Win rate", P(p.winRate), "", counts({ wins: p.win, losses: p.loss, be: p.be, noR: p.noR }), `Win ÷ (Win + Loss), BE sayılmaz\n${TIP.result(s.breakevenR)}\n${TIP.noR}`),
-    kpi("Profit factor", p.pf === null ? "—" : fmtN(p.pf), p.pf === null ? "" : p.pf >= 1 ? "pos" : "neg", scope, `Artı R toplamı ÷ eksi R toplamı (mutlak); 1'in üstü: kazançlar kayıplardan büyük\n${TIP.noR}`),
-    kpi("Toplam R", R(p.totalR), sign(p.totalR), `İşlem başı ${R(p.expectancy)}`, `R sonucu olan işlemlerin toplamı; işlem başı = toplam ÷ işlem sayısı (BE dahil)\n${TIP.r}\n${TIP.noR}`),
+    kpi("Kazanma oranı", P(p.winRate), "", counts({ wins: p.win, losses: p.loss, be: p.be, noR: p.noR }), `Kazanç ÷ (kazanç + zarar), BE sayılmaz\n${TIP.result(s.breakevenR)}\n${TIP.noR}`),
+    kpi("Kâr faktörü", p.pf === null ? "—" : fmtN(p.pf), p.pf === null ? "" : p.pf >= 1 ? "pos" : "neg", scope, `Artı R toplamı ÷ eksi R toplamı (mutlak); 1'in üstü: kazançlar kayıplardan büyük\n${TIP.noR}`),
+    kpi("Toplam R", p.totalR === null ? "—" : rText(p.totalR), sign(p.totalR), p.expectancy === null ? "" : `İşlem başı ${rText(p.expectancy)}`, `R sonucu olan işlemlerin toplamı; işlem başı = toplam ÷ işlem sayısı (BE dahil)\n${TIP.r}\n${TIP.noR}`),
     ddKpi,
   ]);
   // What needs attention is never folded away. An account's rules hold for
@@ -1222,9 +1225,9 @@ function renderStats(body) {
     hero ? el("div", { class: "bk-edge" }, [hero, kpis]) : kpis,
     flags.length ? el("div", { class: "bk-flags" }, flags.map(([t, c]) => el("span", { class: `bk-flag ${c}`, text: t }))) : "",
     el("div", { class: "bk-stats bk-charts" }, [chart, rsR.length > 4 ? spreadCard(rsR) : null].filter(Boolean)),
-    fold("stats", "Ayrıntılar · performans, hesap durumu, seans / parite / setup / gün / yön kırılımları", [
+    fold("stats", "Ayrıntılar · performans, hesap durumu, seans / sembol / setup / gün / yön kırılımları", [
       perfBox, acctBox,
-      cut("Seans", (x) => x.session), cut("Parite", (x) => ticker(x.t.symbol)), cut("Setup", (x) => x.t.setup),
+      cut("Seans", (x) => x.session), cut("Sembol", (x) => ticker(x.t.symbol)), cut("Setup", (x) => x.t.setup),
       cut("Gün", (x) => x.day), cut("Yön", (x) => (x.t.side === "short" ? "Short" : "Long")),
     ]),
   );
@@ -1294,7 +1297,7 @@ function renderAnalysis(body) {
     ["Kurallar sağlandı: Hayır", rs.filter((x) => x.t.rulesOk === "Hayır")],
     ...[...new Set(rs.map((x) => x.t.ruleVersion).filter(Boolean))].map((v) => [`Sürüm: ${v}`, rs.filter((x) => x.t.ruleVersion === v)]),
   ];
-  const rel = table(["Grup", "İşlem", "Win %", "Ort. net R", "Toplam net R", "PF", "Std (R)", "t", "%95 alt sınır", "Karar"],
+  const rel = table(["Grup", "İşlem", "Kazanma", "Ort. net R", "Toplam net R", "Kâr faktörü", "Std. sapma", "t", "%95 alt sınır", "Karar"],
     groups.map(([name, xs]) => {
       const g = btGroup(xs);
       const cls = g.decision === "Anlamlı pozitif kenar" ? "pos" : g.decision === "Kenar yok" ? "neg" : "";
@@ -1305,7 +1308,7 @@ function renderAnalysis(body) {
 
   // 2) Which target would have paid.
   const tp = btTargets(rs);
-  const tpTable = table(["Hedef", "İşlem", "Hedefe ulaşan", "Win %", "Beklenti net R", "Toplam net R", "Gerçekleşenden fark"], [
+  const tpTable = table(["Hedef", "İşlem", "Hedefe ulaşan", "Kazanma", "Beklenti net R", "Toplam net R", "Gerçekleşenden fark"], [
     ...tp.rows.map((r) => el("tr", { class: r.target === tp.best ? "bk-best" : "" }, [td(`${fmtN(r.target, 1)}R`), td(String(r.n), "r"), td(String(r.hits), "r"),
       td(P(r.winRate), "r"), td(R(r.expectancy), "r " + sign(r.expectancy)), td(R(r.total), "r " + sign(r.total)), td(R(r.vsRealized), "r " + sign(r.vsRealized))])),
     el("tr", {}, [td("Gerçekleşen (aynı işlemler)"), td(String(tp.rows[0]?.n ?? 0), "r"), td(""), td(""), td(R(tp.realized), "r " + sign(tp.realized)), td(""), td("")]),
@@ -1316,7 +1319,7 @@ function renderAnalysis(body) {
   const line = (k, v, cls = "") => el("div", { class: "bk-kv" }, [el("span", { text: k }), el("b", { class: cls, text: v })]);
   const chBox = [
     line("İşlem başı risk", fmtPct(s.riskTarget)), line("Kâr hedefi", fmtPct(s.profitTarget)),
-    line("Günlük kayıp limiti", fmtPct(s.dailyLimit)), line("Toplam DD limiti", fmtPct(s.maxDrawdown)),
+    line("Günlük kayıp limiti", fmtPct(s.dailyLimit)), line("Toplam drawdown limiti", fmtPct(s.maxDrawdown)),
     line("Deneme sayısı", String(ch.trials)), line("Geçti", String(ch.passed), ch.passed ? "pos" : ""),
     line("Kaldı", String(ch.failed), ch.failed ? "neg" : ""), line("Sürüyor", String(ch.ongoing)),
     line("Geçme oranı (biten denemeler)", P(ch.passRate)), line("Ort. işlem / biten deneme", ch.perTrial === null ? "—" : fmtN(ch.perTrial, 1)),
@@ -1337,7 +1340,7 @@ function renderAnalysis(body) {
       tp.best === null ? "MFE girilen işlem yok" : `Beklenti ${R(tp.rows.find((r) => r.target === tp.best)?.expectancy)} · ${tp.rows[0]?.n ?? 0} işlem`,
       "MFE'ye göre: hangi sabit hedef en yüksek net beklentiyi verirdi (TP simülasyonu)"),
     kpi("Challenge", !ch.trials ? "—" : ch.passed + ch.failed ? `${ch.passed} / ${ch.passed + ch.failed} geçti` : "Sürüyor", ch.passed ? "pos" : ch.failed ? "neg" : "",
-      ch.trials ? `${ch.ongoing ? `${ch.ongoing} deneme sürüyor` : "Hepsi bitti"}${ch.passRate === null ? "" : ` · %${fmtN(ch.passRate * 100, 0)}`}` : "",
+      ch.trials ? `${ch.ongoing ? `${ch.ongoing} deneme sürüyor` : "Hepsi bitti"}${ch.passRate === null ? "" : ` · ${fmtN(ch.passRate * 100, 0)}%`}` : "",
       "Backtest sırasıyla, Ayarlar'daki risk ve kurallarla oynanan challenge denemeleri"),
     kpi("Maliyetin payı", c.share === null ? "—" : P(c.share), c.share !== null && c.share >= 0.5 ? "neg" : "",
       c.cost === null ? "" : `İşlem başı ${R(c.cost, 3)}`, "Spread + komisyonun brüt beklentiden yediği pay"),
@@ -1387,7 +1390,7 @@ function verdictCard(rs) {
 /* ── Ayarlar ────────────────────────────────────────────────────────── */
 
 const LIST_NAMES = [
-  ["account", "Hesap"], ["symbol", "Parite"], ["session", "Seans"], ["setup", "Setup"],
+  ["account", "Hesap"], ["symbol", "Sembol"], ["session", "Seans"], ["setup", "Setup"],
   ["emotion", "Duygu"], ["tf", "Giriş TF"], ["version", "Kural sürümü"],
 ];
 
@@ -1422,7 +1425,7 @@ function renderSettings(body) {
       el("details", { class: "bk-fold bk-adv" }, [
         el("summary", { text: "Gelişmiş" }),
         field("bs-be", "Breakeven eşiği", s.breakevenR, "R", "Sonucu ±bu değerin içinde kalan işlem BE sayılır."),
-        field("bs-pcost", "Fiyatsız işlem maliyeti", s.pricelessCostR ?? 0.05, "R", "Manuel R girilen ya da paritesinin maliyeti tanımsız backtest işleminden düşülür."),
+        field("bs-pcost", "Fiyatsız işlem maliyeti", s.pricelessCostR ?? 0.05, "R", "Manuel R girilen ya da sembolünün maliyeti tanımsız backtest işleminden düşülür."),
       ]),
     ]),
     el("section", { class: "bk-card bk-chips-card" }, [
@@ -1434,13 +1437,13 @@ function renderSettings(body) {
       ])),
     ]),
     el("section", { class: "bk-card" }, [
-      el("h3", { text: "Parite maliyetleri" }),
+      el("h3", { text: "Sembol maliyetleri" }),
       el("p", { class: "muted bk-note", text: "Spread + komisyon, fiyat biriminde, açılış ve kapanış toplamı (XAUUSD 0.35 = 35 cent). Backtest'in net R'si bunu düşer." }),
       el("table", { class: "bk-cut bk-costs", id: "bs-costs" }, [
-        el("thead", {}, [el("tr", {}, [el("th", { text: "Parite" }), el("th", { class: "r", text: "Maliyet" }), el("th", { "aria-label": "Sil" })])]),
+        el("thead", {}, [el("tr", {}, [el("th", { text: "Sembol" }), el("th", { class: "r", text: "Maliyet" }), el("th", { "aria-label": "Sil" })])]),
         el("tbody"),
         el("tfoot", {}, [el("tr", {}, [
-          el("td", {}, [el("input", { id: "bs-cost-sym", placeholder: "Parite (ör. XAUUSD)", "aria-label": "Yeni parite", onkeydown: (ev) => { if (ev.key === "Enter") { ev.preventDefault(); addCost(); } } })]),
+          el("td", {}, [el("input", { id: "bs-cost-sym", placeholder: "Sembol (ör. XAUUSD)", "aria-label": "Yeni sembol", onkeydown: (ev) => { if (ev.key === "Enter") { ev.preventDefault(); addCost(); } } })]),
           el("td", { class: "r" }, [el("input", { id: "bs-cost-val", type: "number", step: "any", inputmode: "decimal", placeholder: "0.35", "aria-label": "Maliyet", onkeydown: (ev) => { if (ev.key === "Enter") { ev.preventDefault(); addCost(); } } })]),
           el("td", {}, [el("button", { type: "button", class: "ghost small", id: "bs-cost-add", text: "Ekle", onclick: () => addCost() })]),
         ])]),

@@ -116,7 +116,7 @@ const form0 = await js(`({ label: document.querySelector('#alert-pop .alert-form
   sum: document.querySelector('#alert-pop .alert-sum')?.textContent || '', hint: document.querySelector('#alert-pop .alert-hint')?.textContent || '' })`);
 check("form: 'Fiyat', şu andan uzaklık, koşul Gelişmiş'te kapalı, Kur'un üstünde tek cümle",
   form0.label === "Fiyat" && form0.adv === false && /^şu andan [▲▼] \d/.test(form0.hint) &&
-  /^BTCUSDT \S+ seviyesini (yukarı|aşağı) keserse · bir kez · süresiz · yalnız bu sayfa$/.test(form0.sum), JSON.stringify(form0));
+  /^BTCUSDT \S+ (üstüne çıkarsa|altına inerse) · bir kez · süresiz · yalnız bu sayfa$/.test(form0.sum), JSON.stringify(form0));
 await key("Escape", "Escape");
 
 // 3b. An alert on the chart, as on TradingView: its label dragged to a new
@@ -144,7 +144,7 @@ const made = await js(`fetch('/api/alerts', { method: 'POST', headers: { 'Conten
 await js(`import('@/alerts.js').then((m) => m.refresh())`); await sleep(500);
 let yA = await yOf(made.price);
 let lab = await labelAt(yA);
-check("fiyat alarmı grafikte: çizgi, etiket ve ✕, ipucunda koşul", !!lab.rm && / keserse /.test(lab.tip || "") && /sürükle: taşı/.test(lab.tip || "") &&
+check("fiyat alarmı grafikte: çizgi, etiket ve ✕, ipucunda koşul", !!lab.rm && / (üstüne çıkarsa|altına inerse|seviyesini keserse)/.test(lab.tip || "") && /sürükle: taşı/.test(lab.tip || "") &&
   (await alertHere(Math.round(box.width * 0.3), yA)) === made.id, JSON.stringify(lab));
 await shot("01b-grafikte-alarm");
 

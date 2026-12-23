@@ -24,7 +24,7 @@ try {
   await js(`document.querySelector('#bk-mode [data-mode="list"]').click()`); await sleep(500);
   await setFilter("");
   const heads = await js(`[...document.querySelectorAll('.bk-list thead th')].map((t) => t.textContent)`);
-  check("B1 okuma tablosu: 9 sütun (hepsi seçiliyken Hesap da)", heads.join() === "Tarih,Hesap,Parite,Yön,Setup,Seans,R,K/Z,Kural", heads.join());
+  check("B1 okuma tablosu: 9 sütun (hepsi seçiliyken Hesap da)", heads.join() === "Tarih,Hesap,Sembol,Yön,Setup,Seans,R,K/Z,Kural", heads.join());
   const fits = await js(`(() => { const w = document.querySelector('.bk-list-wrap'); return { over: w.scrollWidth - w.clientWidth, inputs: w.querySelectorAll('input, select').length }; })()`);
   check("B2 yatay kaydırma yok, tabloda yazı kutusu yok", fits.over <= 1 && fits.inputs === 0, JSON.stringify(fits));
 
@@ -89,7 +89,7 @@ try {
   await setFilter("Challenge Faz 1");
   const row = await js(`(() => { const r = [...document.querySelectorAll('.bk-list tbody tr')].find((tr) => tr.textContent.includes('XAUUSD')); return r ? [...r.cells].map((c) => c.textContent) : null; })()`);
   const top = (await card())?.top || "";
-  check("B6 satırda +0.94R, +9.40 $, ✓; kartta Win, plan 2.00R, risk 0.10%", row && row.includes("+0.94R") && row.includes("+9.40 $") && row.includes("✓") && /Win/.test(top) && /plan 2\.00R/.test(top) && /risk 0\.10%/.test(top), JSON.stringify({ row, top }));
+  check("B6 satırda +0.94R, +9.40 $, ✓; kartta Kazanç, plan 2.00R, risk 0.10%", row && row.includes("+0.94R") && row.includes("+9.40 $") && row.includes("✓") && /Kazanç/.test(top) && /plan 2\.00R/.test(top) && /risk 0\.10%/.test(top), JSON.stringify({ row, top }));
   const on = await js(`document.querySelector('#bk-panel [data-k="overnight"] select')?.value`);
   check("B7 gece taşındı kendiliğinden Hayır", on === "Hayır", String(on));
   const link = await js(`document.querySelector('#bk-panel [data-k="shot"] a')?.getAttribute('href')`);
@@ -99,9 +99,9 @@ try {
   // Statistics for the filtered account.
   await js(`document.querySelector('.bk-tab[data-page="stats"]').click()`); await sleep(500);
   const stats = await js(`[...document.querySelectorAll('.bk-kv')].map((k) => k.textContent)`);
-  check("B9 istatistik: 1 işlem, win rate 100%, bakiye", stats.some((s) => /R'li işlem1$/.test(s)) && stats.some((s) => /Win rate \(BE hariç\)100(\.0)?%/.test(s)) && stats.some((s) => /Güncel bakiye10,009\.40/.test(s)), stats.slice(0, 4).join(" | "));
+  check("B9 istatistik: 1 işlem, win rate 100%, bakiye", stats.some((s) => /R'li işlem1$/.test(s)) && stats.some((s) => /Kazanma oranı \(BE hariç\)100(\.0)?%/.test(s)) && stats.some((s) => /Güncel bakiye10,009\.40/.test(s)), stats.slice(0, 4).join(" | "));
   const cuts = await js(`[...document.querySelectorAll('.bk-card h3')].map((h) => h.textContent)`);
-  check("B10 kırılımlar", ["Seans bazında", "Parite bazında", "Setup bazında", "Gün bazında", "Yön bazında"].every((h) => cuts.includes(h)), cuts.join(","));
+  check("B10 kırılımlar", ["Seans bazında", "Sembol bazında", "Setup bazında", "Gün bazında", "Yön bazında"].every((h) => cuts.includes(h)), cuts.join(","));
   await shot("book_stats");
 
   // Settings: change the start balance; the balance follows.
@@ -113,7 +113,7 @@ try {
   const bal = await js(`[...document.querySelectorAll('.bk-kv')].map((k) => k.textContent).find((t) => t.startsWith('Güncel bakiye'))`);
   check("B12 bakiye yeni başlangıçtan", bal === "Güncel bakiye25,009.40 $", bal);
   const head = await js(`({ kpis: [...document.querySelectorAll('#bk-stats-kpis .bk-kpi > span')].map((x) => x.textContent), fold: !!document.getElementById('bk-fold-stats'), open: document.getElementById('bk-fold-stats')?.open })`);
-  check("B12b İstatistik 5 sayıyla açılır, ayrıntılar katlı", head.kpis.join("|") === "Net K/Z|Win rate|Profit factor|Toplam R|Maks. DD" && head.fold && head.open === false, JSON.stringify(head));
+  check("B12b İstatistik 5 sayıyla açılır, ayrıntılar katlı", head.kpis.join("|") === "Net K/Z|Kazanma oranı|Kâr faktörü|Toplam R|Maks. drawdown" && head.fold && head.open === false, JSON.stringify(head));
 
   // A trade closed without a stop has a K/Z but no R: the R cards say how
   // many they leave out, and it is not counted open (ux-rapor 1.1).
@@ -125,13 +125,13 @@ try {
   await js(`document.querySelector('.bk-tab[data-page="stats"]').click()`); await sleep(500);
   const kpiText = () => js(`Object.fromEntries([...document.querySelectorAll('#bk-stats-kpis .bk-kpi')].map((k) => [k.querySelector('span').textContent, k.querySelector('small')?.textContent || '']))`);
   const sub = await kpiText();
-  check("B12c stop'suz işlem R'siz sayılır: R'li 1 / 2", /1 R'siz$/.test(sub["Win rate"]) && sub["Profit factor"] === "R'li 1 / 2 işlem", JSON.stringify(sub));
+  check("B12c stop'suz işlem R'siz sayılır: R'li 1 / 2", /1 R'siz$/.test(sub["Kazanma oranı"]) && sub["Kâr faktörü"] === "R'li 1 / 2 işlem", JSON.stringify(sub));
   // Every account at once: their balances do not add up, so the return
   // and the drawdown ask for one.
   await setFilter(""); await sleep(400);
   const all = await kpiText();
   const acct = await js(`[...document.querySelectorAll('.bk-card h3')].find((h) => h.textContent === 'Hesap durumu')?.parentElement.textContent || ''`);
-  check("B12d Tüm hesaplar: getiri ve DD hesap seç der", all["Net K/Z"] === "getiri: hesap seç" && all["Maks. DD"] === "hesap seç" && /hesap seç/.test(acct), JSON.stringify({ all, acct: acct.slice(0, 80) }));
+  check("B12d Tüm hesaplar: getiri ve DD hesap seç der", all["Net K/Z"] === "getiri: hesap seç" && all["Maks. drawdown"] === "hesap seç" && /hesap seç/.test(acct), JSON.stringify({ all, acct: acct.slice(0, 80) }));
   await setFilter("Challenge Faz 1");
   if (noStop?.id) await api(`/api/journal/${noStop.id}`, { method: "DELETE" });
 

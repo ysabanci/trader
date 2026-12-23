@@ -7,6 +7,8 @@
 // Renderers share a small set of primitives (line, box, level ladder, label) so
 // a new instrument is usually a few lines rather than a new drawing routine.
 
+import { signed } from "./core.js";
+
 /* ── primitives ─────────────────────────────────────────────────────── */
 
 const EXT = 1e5; // far enough past any viewport to read as "infinite"
@@ -182,7 +184,7 @@ export function durText(sec) {
 function changeText(env, from, to) {
   const d = to - from;
   const pc = from ? (d / from) * 100 : 0;
-  return `${env.fmt(d)} (${pc.toFixed(2)}%)`;
+  return `${signed(d, env.fmt)} (${signed(pc, (a) => `${a.toFixed(2)}%`)})`;
 }
 
 // spanText is a stretch of time: the bars it covers and how long that is.

@@ -48,8 +48,8 @@ export function showLook(host) {
       ["", [...swatches("green", "red"), "Yeşil · kırmızı"]],
       ["blue", [...swatches("blue", "orange"), "Mavi · turuncu"]],
     ], () => look("rise"), (v) => setLook("rise", v));
-    const candle = choice("Yükselen mum", [["hollow", "İçi boş"], ["full", "Dolu"]],
-      () => look("candle") || (currentTheme() === "tradingview" ? "full" : "hollow"), (v) => setLook("candle", v));
+    const candle = choice("Yükselen mum", [["full", "Dolu"], ["hollow", "İçi boş"]],
+      () => look("candle") || "full", (v) => setLook("candle", v));
     const motion = toggle("Hareketi azalt", () => look("motion") === "less", (on) => setLook("motion", on ? "less" : ""));
     controls = [auto, rise, candle, motion];
     root.append(

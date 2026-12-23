@@ -177,8 +177,8 @@ export function renderWatchlist() {
   }
   const hidden = groups.filter((g) => folded.has(g.key)).reduce((n, g) => n + g.rows.length, 0);
   $("#watch-foot").textContent = hidden
-    ? `${state.watch.length} enstrüman · ${hidden} katlı grupta`
-    : `${state.watch.length} enstrüman`;
+    ? `${state.watch.length} sembol · ${hidden} katlı grupta`
+    : `${state.watch.length} sembol`;
 }
 
 // The star beside the symbol. A favourite is on the price strip and at the
@@ -231,12 +231,12 @@ export function openRecentMenu(anchor) {
 function renderWatchEditor(host) {
   if (!state.watch.length) {
     host.append(el("p", { class: "empty", text: "İzleme listesi boş. + ile sembol ekle." }));
-    $("#watch-foot").textContent = "0 enstrüman";
+    $("#watch-foot").textContent = "0 sembol";
     return;
   }
   host.append(el("p", { class: "watch-hint", text: "Sürükleyerek sırala, − ile çıkar. Tüm liste gösteriliyor." }));
   state.watch.forEach((w, i) => host.append(watchEditRow(w, i)));
-  $("#watch-foot").textContent = `${state.watch.length} enstrüman · düzenleniyor`;
+  $("#watch-foot").textContent = `${state.watch.length} sembol · düzenleniyor`;
 }
 
 let dragFrom = null;

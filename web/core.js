@@ -303,6 +303,17 @@ if (typeof document !== "undefined" && typeof MutationObserver !== "undefined") 
 const nf = (min, max) => new Intl.NumberFormat(NUM_LOCALE, { minimumFractionDigits: min, maximumFractionDigits: max });
 const n0 = nf(0, 0), n1 = nf(0, 1), n2 = nf(2, 2);
 
+// minus writes a formatted figure's sign as a minus and not a hyphen, which
+// is half its width: the same loss was −1.90% on one page and -1.90% on the
+// next. Every figure shown goes through here or is signed by signed().
+export const minus = (text) => String(text).replace(/^-/, "−");
+// signed puts a figure's sign before it, and none before a zero: text writes
+// the size (money, a percentage), v says which way.
+export const signed = (v, text) => {
+  const size = text(Math.abs(v));
+  return /[1-9]/.test(size) ? (v > 0 ? "+" : "−") + size : size;
+};
+
 export const ok = (v) => v !== null && v !== undefined && isFinite(v);
 
 // price picks decimals by magnitude: BTC at 64000 and EURUSD at 1.0834 cannot
@@ -326,10 +337,10 @@ export function digitsFor(v) {
   return 8;
 }
 
-export const money = (v) => (ok(v) ? n2.format(v) : "—");
-export const pct = (v) => (ok(v) ? `${v >= 0 ? "+" : ""}${n2.format(v)}%` : "—");
-export const num1 = (v) => (ok(v) ? n1.format(v) : "—");
-export const num0 = (v) => (ok(v) ? n0.format(v) : "—");
+export const money = (v) => (ok(v) ? minus(n2.format(v)) : "—");
+export const pct = (v) => (ok(v) ? signed(v, (a) => `${n2.format(a)}%`) : "—");
+export const num1 = (v) => (ok(v) ? minus(n1.format(v)) : "—");
+export const num0 = (v) => (ok(v) ? minus(n0.format(v)) : "—");
 export const signClass = (v) => (v > 0 ? "pos" : v < 0 ? "neg" : "");
 
 // compact renders volume the way a market screen does: 1.2M rather than 1200000.
@@ -343,8 +354,8 @@ export function compact(v) {
   return n1.format(v);
 }
 
-const dtDay = new Intl.DateTimeFormat("tr-TR", { day: "2-digit", month: "2-digit" });
-const dtFull = new Intl.DateTimeFormat("tr-TR", { dateStyle: "short", timeStyle: "short" });
+const dtDay = new Intl.DateTimeFormat("tr-TR", { day: "numeric", month: "short" });
+const dtFull = new Intl.DateTimeFormat("tr-TR", { day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" });
 const dtTime = new Intl.DateTimeFormat("tr-TR", { hour: "2-digit", minute: "2-digit" });
 
 export const day = (t) => dtDay.format(new Date(t));

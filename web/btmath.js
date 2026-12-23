@@ -46,7 +46,7 @@ export function btCheck(t, gross, settings) {
   if (mfe !== null && mfe < gross) return "MFE sonuçtan küçük";
   if (mfe === null) return "MFE eksik";
   if (!t.ruleVersion || !t.sample) return "Sürüm/örneklem eksik";
-  if (e && s && typeof settings.costs?.[costKey(t.symbol)] !== "number") return "Parite maliyeti yok";
+  if (e && s && typeof settings.costs?.[costKey(t.symbol)] !== "number") return "Sembol maliyeti yok";
   return "";
 }
 

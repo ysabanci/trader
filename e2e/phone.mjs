@@ -173,7 +173,7 @@ try {
   await sleep(1200);
   const after = await js(`document.querySelectorAll('#sp-alerts .alert-row').length`);
   check("P14 + Fiyat alarmı: form listenin üstünde, sayfa tam boy, özet cümlesi, Kur ile alarm kuruldu",
-    form && form.w >= 350 && sheetFull && !popShown && /seviyesini yukarı keserse · bir kez · süresiz/.test(sum) && kur && kur.h >= 40 && after === before + 1,
+    form && form.w >= 350 && sheetFull && !popShown && /üstüne çıkarsa · bir kez · süresiz/.test(sum) && kur && kur.h >= 40 && after === before + 1,
     JSON.stringify({ form, sheetFull, popShown, sum, kur, before, after }));
   for (const id of await js(`fetch('/api/alerts').then((r) => r.json()).then((l) => (l?.alerts || []).filter((a) => a.kind === 'price').map((a) => a.id))`)) {
     await js(`fetch('/api/alerts?id=${id}', { method: 'DELETE' })`);
@@ -369,7 +369,7 @@ try {
     const opened = await js(`fetch('/api/demo/orders', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ symbol: ${JSON.stringify(sym)}, side: 'long', type: 'market', lots: 0.1, price: 0, stop: 0, target: 0 }) }).then((r) => r.status)`);
     await sleep(2500);
     const line = await strip();
-    check("P22 açık pozisyon grafiğin altında tek satır: yön, lot, canlı K/Z", !before.shown && opened < 300 && line.shown && /^Long 0\.1 lot[+−][\d,.]+ \$/.test(line.text) && line.h === 44 && line.wide && line.overNav === 0 && line.underChart === 0, JSON.stringify({ before, opened, line }));
+    check("P22 açık pozisyon grafiğin altında tek satır: yön, lot, canlı K/Z", !before.shown && opened < 300 && line.shown && /^Long 0\.1 lot[+−]?[\d,.]+ \$/.test(line.text) && line.h === 44 && line.wide && line.overNav === 0 && line.underChart === 0, JSON.stringify({ before, opened, line }));
     await js(`document.getElementById('pos-strip').click()`); await sleep(600);
     const pane = await js(`${b.MOD("sidebar.js")}.then((m) => m.sidePane())`);
     const id = await js(`fetch('/api/demo').then((r) => r.json()).then((v) => v.positions[0]?.id)`);

@@ -6,7 +6,7 @@
 // the chart — entry, stop and target as lines, the stop and target dragged to
 // move them, a pending order dragged to its new price.
 
-import { $, $$, el, api, post, del, toast, guard, onLive, css, quotes, placeMenu, money, compact, stamp, ask, markChange, claimTouch, FINGER } from "./core.js";
+import { $, $$, el, api, post, del, toast, guard, onLive, css, signed, quotes, placeMenu, money, compact, stamp, ask, markChange, claimTouch, FINGER } from "./core.js";
 import { chime } from "./alerts.js";
 import { drawPart } from "./labels.js";
 import { onPane, setPane, sidePane, setRailCount } from "./sidebar.js";
@@ -120,10 +120,10 @@ function bidAsk(symbol) {
 const fmt = (v) => (state.ctx ? state.ctx.price(v) : String(v));
 // Under half a cent is nothing: a float of -0.001 is not a loss to colour red.
 const cent = (v) => (Math.abs(v) < 0.005 ? 0 : v);
-const usd = (v) => `${cent(v) >= 0 ? "+" : "−"}${money(Math.abs(cent(v)))} $`;
+const usd = (v) => `${signed(cent(v), money)} $`;
 const tone = (v) => (cent(v) > 0 ? "pos" : cent(v) < 0 ? "neg" : "");
 const sideName = (s) => (s === "short" ? "Short" : "Long");
-const orderName = (o) => `${o.side === "short" ? "Sell" : "Buy"} ${o.type}`;
+const orderName = (o) => `${o.side === "short" ? "Sat" : "Al"} ${o.type}`;
 const lotsText = (v) => String(+v.toFixed(4));
 
 // pnl is what a position makes at price, as the server books it.
@@ -377,7 +377,7 @@ function syncTicket() {
   const verb = o.side === "short" ? "SAT" : "AL";
   go.textContent = o.type === "market"
     ? `${verb} ${lotsText(o.lots || 0)} · piyasa`
-    : `${o.side === "short" ? "Sell" : "Buy"} ${o.type} ${lotsText(o.lots || 0)} @ ${o.price ? fmt(o.price) : "—"}`;
+    : `${orderName(o)} ${lotsText(o.lots || 0)} @ ${o.price ? fmt(o.price) : "—"}`;
   go.classList.toggle("sell", o.side === "short");
 }
 
@@ -416,13 +416,13 @@ function renderFigures() {
   const box = $("#dd-figs");
   if (!box || !f) return;
   const share = f.total / f.start * 100;
-  const shareText = Math.abs(share) < 0.005 ? "0.00" : `${share > 0 ? "+" : "−"}${Math.abs(share).toFixed(2)}`;
+  const shareText = signed(share, (a) => a.toFixed(2));
   // Built once and then updated in place: it is redrawn on every tick, and
   // a figure that just changed keeps its tint instead of being replaced.
   if (!box.querySelector("[data-f]")) {
     box.innerHTML = `
     <span>Bakiye <b data-f="bal" title="Bakiye = başlangıç + kapanan işlemlerin K/Z'si"></b></span>
-    <span>Equity <b data-f="equity" title="Equity = bakiye + açık K/Z"></b></span>
+    <span>Net değer <b data-f="equity" title="Net değer = bakiye + açık K/Z"></b></span>
     <span>Açık K/Z <b data-f="float" title="Açık pozisyonların canlı fiyatla K/Z'si; long bid'le, short ask'le"></b></span>
     <span>Toplam <b data-f="total"></b> <i data-f="share"></i></span>`;
   }
@@ -435,7 +435,7 @@ function renderFigures() {
   markChange(put("bal", money(f.bal)), "demo.balance", Math.round(f.bal * 100) / 100);
   put("equity", money(f.equity));
   put("float", usd(f.float), f.float);
-  put("total", usd(f.total), f.total).title = `Toplam = equity − başlangıç (${money(f.start)} $)\nYüzde: toplam ÷ başlangıç`;
+  put("total", usd(f.total), f.total).title = `Toplam = net değer − başlangıç (${money(f.start)} $)\nYüzde: toplam ÷ başlangıç`;
   put("share", `${shareText}%`);
 }
 

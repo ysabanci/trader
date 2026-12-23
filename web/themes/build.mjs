@@ -170,9 +170,9 @@ function tokensOf(p) {
     "--head-in": dark ? p.edge : p.mid, "--on-head-in": inkOn(dark ? p.edge : p.mid, [bg, p.ink, "#ffffff"]),
     "--chart-bg": bg, "--chart-text": read(p.t2, [bg]), "--chart-grid": p.grid, "--chart-border": p.hair,
     "--chart-crosshair": p.t3, "--chart-label": dark ? p.edge : p.mid,
-    // A rising candle is hollow, a falling one filled: the shape tells them
-    // apart for an eye that does not tell green from red.
-    "--candle-up": bg, "--candle-down": down, "--candle-edge-up": up, "--candle-edge-down": down,
+    // Both candles are filled; Görünüm has the rising one hollow for whoever
+    // would tell them apart by shape (style.css, data-candle).
+    "--candle-up": up, "--candle-down": down, "--candle-edge-up": up, "--candle-edge-down": down,
     "--last-price": p.ink, "--on-last": bg,
     "--series-1": line(h.blue), "--series-2": line(h.orange), "--series-3": up, "--series-4": line(h.violet),
     "--series-5": down, "--series-6": line(h.cyan), "--series-7": line(h.lime), "--series-8": read(p.t3, [bg]),

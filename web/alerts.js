@@ -344,14 +344,17 @@ function reachText() {
 
 /* ── describing an alert ────────────────────────────────────────────── */
 
-const COND = { up: "yukarı keserse", down: "aşağı keserse", cross: "keserse", enter: "bölgeye girerse", exit: "bölgeden çıkarsa" };
+const COND = { up: "üstüne çıkarsa", down: "altına inerse", cross: "seviyesini keserse", enter: "bölgeye girerse", exit: "bölgeden çıkarsa" };
 // The conditions to choose from, TradingView's: Crossing first, which fires
 // whichever way the price comes; Crossing Up and Down only from below or
 // from above. A zone takes Entering or Exiting.
 const COND_CHOICES = {
-  level: [["cross", "Kesişme"], ["up", "Yukarı kesişme"], ["down", "Aşağı kesişme"]],
-  zone: [["enter", "Bölgeye giriş"], ["exit", "Bölgeden çıkış"]],
+  level: [["cross", "Keserse, hangi yönden olursa"], ["up", "Üstüne çıkarsa"], ["down", "Altına inerse"]],
+  zone: [["enter", "Bölgeye girerse"], ["exit", "Bölgeden çıkarsa"]],
 };
+// condText is a condition after its subject: "Fiyat 48,000 üstüne çıkarsa",
+// "Trend çizgisi kesilirse".
+const condText = (kind, cond) => (kind === "line" && cond === "cross" ? "kesilirse" : COND[cond] || "");
 const MODE = { once: "bir kez", every: "her seferinde" };
 // The timeframes an alert can wait for a candle close on (store.CloseFrames).
 const CLOSE = [["1m", "1 dk"], ["5m", "5 dk"], ["15m", "15 dk"], ["30m", "30 dk"], ["1h", "1 saatlik"], ["4h", "4 saatlik"], ["1d", "Günlük"]];
@@ -384,7 +387,7 @@ function subject(a) {
 function describe(a) {
   if (a.kind === "sweep") return "seviye süpürülünce";
   if (a.kind === "level") return a.cond === "sweep" ? "süpürüp dönünce" : "dokununca";
-  return (COND[a.cond] || "") + (a.close ? ` · ${closeName(a.close)} kapanışta` : "");
+  return condText(a.kind, a.cond) + (a.close ? ` · ${closeName(a.close)} kapanışta` : "");
 }
 
 function when(iso) {
@@ -392,7 +395,7 @@ function when(iso) {
   const now = new Date();
   const sameDay = d.toDateString() === now.toDateString();
   const hm = d.toLocaleTimeString("tr-TR", { hour: "2-digit", minute: "2-digit" });
-  return sameDay ? hm : `${d.toLocaleDateString("tr-TR", { day: "2-digit", month: "2-digit" })} ${hm}`;
+  return sameDay ? hm : `${d.toLocaleDateString("tr-TR", { day: "numeric", month: "short" })} ${hm}`;
 }
 
 /* ── setting an alert ───────────────────────────────────────────────── */
@@ -437,11 +440,11 @@ export function openAlertDialog({ symbol, drawing = null, space = "", at = null,
   const sentence = () => {
     const now = nowPrice(symbol);
     const lv = typed ? level : kind === "line" ? levelOf(shape) : kind === "price" ? level : null;
-    let cond = COND[form.cond] || "";
+    let cond = condText(kind, form.cond);
     // Crossing fires whichever way the price comes; one that fires once
     // crosses the way the price has to go to reach it.
-    if (form.cond === "cross" && form.mode === "once" && lv > 0 && now) cond = lv >= now ? "yukarı keserse" : "aşağı keserse";
-    const what = typed ? `${ticker(symbol)} ${lv > 0 ? fmt(lv) : "…"} seviyesini ${cond}` : `${ticker(symbol)} ${subject(shape)}: ${cond}`;
+    if (form.cond === "cross" && form.mode === "once" && lv > 0 && now) cond = lv >= now ? COND.up : COND.down;
+    const what = typed ? `${ticker(symbol)} ${lv > 0 ? fmt(lv) : "…"} ${cond}` : `${ticker(symbol)} · ${subject(shape)} ${cond}`;
     return [
       what,
       form.close ? `${closeName(form.close)} mum kapanışıyla` : null,
@@ -750,7 +753,7 @@ function listTab(sym) {
           el("span", { class: "alert-dist", "data-dist": a.id, title: "Şu anki fiyattan uzaklık: ▲ fiyat yükselip gelecek, ▼ düşüp gelecek", text: distance(a) }),
         ]),
         el("div", { class: "alert-meta", text: [
-          status(a),
+          a.active ? null : status(a), // the armed ones stand under "Aktif"
           a.kind === "level" && a.mode === "every" ? "her yeni seviyede" : MODE[a.mode],
           a.active && a.triggered ? `son ${when(a.triggered)}` : null,
           a.expires && a.active ? `bitiş ${when(a.expires)}` : null,

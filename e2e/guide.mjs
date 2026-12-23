@@ -143,7 +143,7 @@ const controls = {
   "#ticker-favs": "Fiyat şeridi", "#ticker-menu-btn": "Fiyat şeridini gizle", "#dq-oneclick": "Tek tıkla işlem", "#btn-auto": "Otomatik ölçek", "#btn-realtime": "En yeni bara git",
   "#btn-replay": "Geri oynatma", "#btn-journal": "İşlem kaydet", "#btn-screenshot": "Grafiği kaydet", "#btn-focus": "Odak modu", "#btn-clear-draw": "Çizimleri temizle",
   "#news-refresh": "Yenile", "#news-search": "Başlıklarda arar", "#news-only-fav": "Yalnız favoriler",
-  "#news-symbol": "Enstrüman", "#saved-search": "İsimde, notta", 
+  "#news-symbol": "Sembol", "#saved-search": "İsimde, notta", 
   "#prop-new": "+ Yeni profil", "#pf-save": "Kaydet",
   "#pw-save": "Şifre değiştir", "#ss-others": "Diğer cihazlardan çık", "#jr-resolve": "İşlemi ileri sar",
   "#jr-side-long": "SAT · AL", "#jr-lot-up": "Lotu ben gireyim",     "#prop-preset": "Firma ve hesap", "#prop-mode": "Düşüş türü", "#prop-trail": "Takip başlangıç bakiyesinde dursun",

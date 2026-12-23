@@ -43,7 +43,7 @@ check("sonuç eksik", chk({ exitPrice: 0 }) === "Sonuç eksik (çıkış ya da m
 check("MFE sonuçtan küçük", chk({ mfeR: 1.5 }) === "MFE sonuçtan küçük");
 check("MFE eksik", chk({ mfeR: null }) === "MFE eksik");
 check("sürüm eksik", chk({ ruleVersion: "" }) === "Sürüm/örneklem eksik");
-check("maliyet yok", chk({ symbol: "GBPJPY" }) === "Parite maliyeti yok");
+check("maliyet yok", chk({ symbol: "GBPJPY" }) === "Sembol maliyeti yok");
 
 // Student's t against the tables.
 check("t(0,975; 1) = 12,706", near(tInv2(0.05, 1), 12.7062, 1e-3), String(tInv2(0.05, 1)));

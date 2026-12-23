@@ -31,10 +31,10 @@
        other pages keep a hidden tab of their own, so links to them work. -->
   <nav class="tabs" role="tablist">
     <button class="tab tab-group" role="tab" data-view="home" data-group="home" aria-selected="false" title="Pano · ▾ Haberler"><span class="tab-label">Pano</span><span class="tab-caret" aria-hidden="true">▾</span></button>
-    <button class="tab tab-group" role="tab" data-view="chart" data-group="chart" aria-selected="false" title="Grafik · ▾ ChartGo ve kayıtlı chartlar"><span class="tab-label">Grafik</span><span class="tab-caret" aria-hidden="true">▾</span></button>
+    <button class="tab tab-group" role="tab" data-view="chart" data-group="chart" aria-selected="false" title="Grafik · ▾ ChartGo ve kayıtlı grafikler"><span class="tab-label">Grafik</span><span class="tab-caret" aria-hidden="true">▾</span></button>
     <button class="tab tab-group" role="tab" data-view="book" data-group="book" aria-selected="false" title="Journal · ▾ Günlük ve Araştırma (backtest)"><span class="tab-label">Journal</span><span class="tab-caret" aria-hidden="true">▾</span></button>
     <button class="tab" role="tab" data-view="chartgo" aria-selected="false" hidden>ChartGo</button>
-    <button class="tab" role="tab" data-view="saved" aria-selected="false" hidden>Kayıtlı Chartlar</button>
+    <button class="tab" role="tab" data-view="saved" aria-selected="false" hidden>Kayıtlı grafikler</button>
     <button class="tab" role="tab" data-view="news" aria-selected="false" hidden>Haberler</button>
     <button class="tab" role="tab" data-view="profile" aria-selected="false" hidden>Profil</button>
   </nav>
@@ -85,8 +85,8 @@
       <div class="side-body">
         <input type="search" id="news-search" placeholder="Başlıkta ara…" autocomplete="off">
         <label class="check"><input type="checkbox" id="news-only-fav"> Yalnız favoriler</label>
-        <label class="field-inline">Enstrüman
-          <select id="news-symbol"><option value="">hepsi</option></select>
+        <label class="field-inline">Sembol
+          <select id="news-symbol"><option value="">Hepsi</option></select>
         </label>
       </div>
     </aside>
@@ -214,7 +214,7 @@
         <span class="tb-sep"></span>
         <button class="status-btn" id="btn-pct" title="Yüzde ölçeği: ekrandaki ilk bara göre % değişim">%</button>
         <button class="status-btn" id="btn-log" title="Logaritmik ölçek">log</button>
-        <button class="status-btn" id="btn-auto" title="Otomatik ölçek: fiyatı ekrana sığdırır. Grafiği yukarı-aşağı sürükleyince kapanır.">auto</button>
+        <button class="status-btn" id="btn-auto" title="Otomatik ölçek: fiyatı ekrana sığdırır. Grafiği yukarı-aşağı sürükleyince kapanır.">oto</button>
       </div>
     </div>
 
@@ -238,7 +238,7 @@
           <div id="watch-results" class="watch-results" hidden></div>
         </form>
         <div class="watch-cols" id="watch-cols">
-          <span>Sembol</span><span class="r">Son</span><span class="r" title="Günlük değişim — kripto: 00:00 UTC açılışından; altın, gümüş, petrol (Binance): New York 17:00 açılışından; forex, vadeli ve endeksler: önceki kapanıştan">Değ%</span>
+          <span>Sembol</span><span class="r">Son</span><span class="r" title="Günlük değişim — kripto: 00:00 UTC açılışından; altın, gümüş, petrol (Binance): New York 17:00 açılışından; forex, vadeli ve endeksler: önceki kapanıştan">Değişim</span>
         </div>
         <div id="watch-list" class="watch-list"></div>
         <div class="watch-foot" id="watch-foot"></div>
@@ -286,7 +286,7 @@
 <!-- ══════════════════════ 3 · KAYITLI CHARTLAR ══════════════════════ -->
 <section id="view-saved" class="view" hidden>
   <div class="panel-head">
-    <h2>Kayıtlı chartlar</h2>
+    <h2>Kayıtlı grafikler</h2>
     <div class="panel-tools">
       <input type="search" id="saved-search" placeholder="İsim, not, etiket, sembol…" autocomplete="off">
       <span class="muted" id="saved-count"></span>

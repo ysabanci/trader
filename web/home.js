@@ -3,7 +3,7 @@
 // floors, the next release, the watchlist, the demo account, the last alerts
 // and the latest news. Each section leads to where the thing lives.
 
-import { $, el, api, guard, onLive, quotes, money, ticker, ago, extLink, NUM_LOCALE, markChange, whoAmI } from "./core.js";
+import { $, el, api, guard, onLive, quotes, money, signed, ticker, ago, extLink, NUM_LOCALE, markChange, whoAmI } from "./core.js";
 import { nextReleases } from "./calendar.js";
 import { rows, account, equityDays, latestAccount } from "./bookmath.js";
 import { balanceLine } from "./bookcharts.js";
@@ -12,8 +12,8 @@ import { setPane } from "./sidebar.js";
 
 const state = { go: null, timer: 0, watch: [], wired: false };
 
-const pct = (v) => (!Number.isFinite(v) ? "—" : Math.abs(v) < 0.005 ? "0.00%" : `${v > 0 ? "+" : "−"}${Math.abs(v).toFixed(2)}%`);
-const usd = (v) => (Number.isFinite(v) ? `${v >= 0 ? "+" : "−"}${money(Math.abs(v))} $` : "—");
+const pct = (v) => (Number.isFinite(v) ? signed(v, (a) => `${a.toFixed(2)}%`) : "—");
+const usd = (v) => (Number.isFinite(v) ? `${signed(v, money)} $` : "—");
 const cls = (v) => (v > 0 ? "pos" : v < 0 ? "neg" : "");
 
 // initHome is told how to reach the other pages: go(view), and openSymbol.
@@ -248,7 +248,7 @@ function demoBody(v) {
   return el("div", {}, [
     el("div", { class: "home-figs" }, [
       markFig(fig("Bakiye", `${money(a.balance)} $`, "", "Bakiye = başlangıç + kapanan işlemlerin K/Z'si"), "home.demo.balance", a.balance),
-      fig("Equity", `${money(v.equity)} $`, "", `Equity = bakiye + açık K/Z\n= ${money(a.balance)} ${usd(v.float)}`),
+      fig("Net değer", `${money(v.equity)} $`, "", `Net değer = bakiye + açık K/Z\n= ${money(a.balance)} ${usd(v.float)}`),
       fig("Açık K/Z", usd(v.float), cls(v.float), "Açık pozisyonların canlı fiyatla K/Z'si; long bid'le, short ask'le"),
     ]),
     ...(v.positions || []).slice(0, 3).map((p) => el("div", { class: "home-row" }, [
@@ -293,7 +293,7 @@ function propBody(v) {
     goal > 0 ? el("div", { class: "hp-row goal" }, [
       el("span", { text: "Kâr hedefi" }),
       el("b", { "data-money": "", class: come >= 1 ? "pos" : "", text: come >= 1 ? "✓ tamam" : `${money(st.target - st.balance)} $` }), el("small", { text: come >= 1 ? "" : "kalan" }),
-      el("small", { class: "hp-note", text: `hedef ${money(goal)} $ · %${Math.floor(come * 100)}` }),
+      el("small", { class: "hp-note", text: `hedef ${money(goal)} $ · ${Math.floor(come * 100)}%` }),
       el("i", { class: "hp-bar", style: `--left:${(come * 100).toFixed(1)}%` }),
     ]) : null,
     st.dailyFloor == null && st.maxFloor == null ? fig("Bakiye", `${money(st.balance)} $`) : null,

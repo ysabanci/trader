@@ -6,7 +6,7 @@
 // after it (internal/prop, Stand), and the open journal trades are priced here
 // against the live quotes — so the floors move with the market, tick by tick.
 
-import { $, el, svg, api, post, del, toast, guard, onLive, quotes, money, ticker, ask } from "./core.js";
+import { $, el, svg, api, post, del, toast, guard, onLive, quotes, money, signed, ticker, ask } from "./core.js";
 import { chime } from "./alerts.js";
 
 const state = {
@@ -143,7 +143,7 @@ export function measure(view = state.view) {
     level: st.target, left: st.target - equity,
     done: Math.max(0, Math.min(1, (equity - initial) / (st.target - initial))),
   } : null;
-  return { st, equity, open, unpriced, ifStops, unstopped, daily, overall, binding, target, kind: binding === daily ? "gün" : "toplam" };
+  return { st, equity, open, unpriced, ifStops, unstopped, daily, overall, binding, target, kind: binding === daily ? "günlük" : "toplam" };
 }
 
 // propRisk tells the order ticket what a stop would do to the account: the
@@ -186,7 +186,7 @@ function paintPill(m) {
   // room is read at a glance, the colour says how worried to be.
   const left = Math.max(0, Math.min(1, m.binding.limit > 0 ? m.binding.left / m.binding.limit : 0));
   pill.replaceChildren(shield,
-    el("span", { class: "gp-label", text: m.kind === "gün" ? "gün" : "toplam" }),
+    el("span", { class: "gp-label", text: m.kind }),
     el("span", { class: "gp-val", text }),
     el("span", { class: "gp-bar", "aria-hidden": "true" }, [el("i", { style: `width:${(left * 100).toFixed(1)}%` })]));
   pill.title = [
@@ -262,7 +262,7 @@ function clock(iso) {
   const d = new Date(Date.parse(iso) + state.tz() * 60000);
   return `${pad(d.getUTCHours())}:${pad(d.getUTCMinutes())}`;
 }
-const signed = (v) => (v > 0 ? "+" : "") + money(v);
+const change = (v) => signed(v, money);
 const cls = (v) => (v > 0 ? "pos" : v < 0 ? "neg" : "");
 
 function render() {
@@ -290,9 +290,9 @@ function render() {
       figure("Bakiye", money(st.balance), "", "",
         "Bakiye = girdiğin bakiye + o andan sonra Journal'da kapanan lotlu işlemlerin K/Z'si" +
         `\n= ${money(v.account.balance)} ${plus(st.sinceAnchor || 0)}`),
-      figure("Açık K/Z", signed(m.open), cls(m.open), "",
+      figure("Açık K/Z", change(m.open), cls(m.open), "",
         "Her açık pozisyon: (canlı fiyat − giriş) × lot × kontrat büyüklüğü × kur\nLong bid'le, short ask'le değerlenir (kapatınca alacağın fiyat)"),
-      figure("Bugün kapanan", signed(st.today), cls(st.today), "",
+      figure("Bugün kapanan", change(st.today), cls(st.today), "",
         `Bu prop gününde (${clock(st.nextReset)} sıfırlamasından beri) kapanan işlemlerin K/Z toplamı`),
     ]),
     m.daily ? meter("Günlük zarar", m.daily, `taban ${money(m.daily.floor)} · gün başı ${money(st.dayStart)}`,
@@ -316,7 +316,7 @@ function render() {
     positions(v.positions),
     el("div", { class: "guard-foot muted" }, [
       el("div", { text: `Bakiye ${money(v.account.balance)}, ${stamp(v.account.balanceAt)} girildi` +
-        (st.booked ? ` + sonra kapanan ${st.booked} işlem (${signed(st.sinceAnchor)})` : "") }),
+        (st.booked ? ` + sonra kapanan ${st.booked} işlem (${change(st.sinceAnchor)})` : "") }),
       v.unsized ? el("div", { class: "guard-warn", text: `${v.unsized} canlı işlemde lot yok; hesaba katılamadı.` }) : null,
       el("div", { text: "Gerçek bakiye MT5 köprüsüyle gelecek; şimdilik girdiğin bakiye ve günlük işlemlerin kullanılıyor." }),
     ]),
@@ -393,7 +393,7 @@ function positions(list) {
       el("span", { class: "gp-sym", text: ticker(p.symbol) }),
       el("span", { class: `gp-side ${p.side}`, text: p.side === "short" ? "SAT" : "AL" }),
       el("span", { class: "gp-lots", text: `${p.lots} lot @ ${p.entry}` }),
-      el("span", { class: `gp-pnl ${cls(f)}`, text: f === null ? (p.rate ? "fiyat yok" : "kur yok") : signed(f) }),
+      el("span", { class: `gp-pnl ${cls(f)}`, text: f === null ? (p.rate ? "fiyat yok" : "kur yok") : change(f) }),
     ]);
   }));
 }
@@ -413,7 +413,7 @@ function form() {
   const head = el("div", { class: "pop-head guard-head" }, [
     el("div", {}, [
       el("div", { text: acct ? "Bakiyeyi güncelle" : "Prop hesabını kur" }),
-      el("div", { class: "guard-sub", text: "Platformda gördüğün bakiyeyi gir; sonra kapanan işlemleri günlükten eklerim." }),
+      el("div", { class: "guard-sub", text: "Platformda gördüğün bakiyeyi gir; sonra kapanan işlemler Journal'dan kendiliğinden eklenir." }),
     ]),
     v?.standing ? el("button", { type: "button", class: "ghost small", text: "Vazgeç", onclick: () => { state.editing = false; render(); } }) : null,
   ]);

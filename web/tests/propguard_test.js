@@ -37,13 +37,13 @@ check("açık K/Z doğru taraftan ve kurla", near(m.open, gold + yen), `${m.open
 check("özsermaye = bakiye + açık K/Z", near(m.equity, 100400 + gold + yen), String(m.equity));
 check("günlük kalan özsermayeden", near(m.daily.left, m.equity - 96000), String(m.daily.left));
 check("günlük kullanım gün başından ölçülür", near(m.daily.used, (101000 - m.equity) / 5000), String(m.daily.used));
-check("bağlayan taban günlük", m.kind === "gün" && m.binding === m.daily);
+check("bağlayan taban günlük", m.kind === "günlük" && m.binding === m.daily);
 check("stoplar vurursa", near(m.daily.afterStops, 100400 - 2000 - 666.67 - 96000), String(m.daily.afterStops));
 check("hedefe kalan", near(m.target.left, 110000 - m.equity));
 
 _guard.state.view = view;
 const r = propRisk(1000);
-check("fişte limitten pay", near(r.share, 1000 / m.daily.left) && r.kind === "gün", JSON.stringify(r));
+check("fişte limitten pay", near(r.share, 1000 / m.daily.left) && r.kind === "günlük", JSON.stringify(r));
 check("seviye: yarıdan fazlası duruyor → ok", _guard.level(m) === "ok", _guard.level(m));
 
 // The market drops through the daily floor.

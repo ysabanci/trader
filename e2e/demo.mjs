@@ -94,7 +94,7 @@ try {
   const moved = v.positions[0]?.stop;
   check("D9 SL sürüklenince aşağı taşındı", moved < pos.stop && moved > pos.stop - 2000, `${pos.stop} → ${moved} · ${offered ? "çizgi tutuldu" : "çizgi tutulmadı " + missed}`);
 
-  // Right-click above the price: a sell limit at that price. The point is a
+  // Right-click above the price: a sat limit at that price. The point is a
   // price — 300 over the bid, under the target — not a fixed pixel offset,
   // and it must lie on the plot.
   const yAbove = await js(`Promise.all([${MOD("chart.js")}, ${MOD("core.js")}]).then(([m, c]) => { const q = c.quotes.get('binance:BTCUSDT');
@@ -104,10 +104,10 @@ try {
   await send("Input.dispatchMouseEvent", { type: "mouseReleased", x: X, y: geo.top + yAbove, button: "right", buttons: 0, clickCount: 1 });
   await sleep(600);
   const menu = await js(`[...document.querySelectorAll('.draw-ctx button')].map((b) => b.textContent)`);
-  check("D10 sağ tık menüsünde Sell limit", menu.some((t) => /^Sell limit/.test(t)), JSON.stringify(menu));
-  await js(`[...document.querySelectorAll('.draw-ctx button')].find((b) => /^Sell limit/.test(b.textContent)).click()`); await sleep(600);
+  check("D10 sağ tık menüsünde Sat limit", menu.some((t) => /^Sat limit/.test(t)), JSON.stringify(menu));
+  await js(`[...document.querySelectorAll('.draw-ctx button')].find((b) => /^Sat limit/.test(b.textContent)).click()`); await sleep(600);
   const tk2 = await js(`document.getElementById('dt-go')?.textContent || ''`);
-  check("D11 bilet sell limit fiyatlı", /^Sell limit 0\.1 @ \d/.test(tk2), tk2);
+  check("D11 bilet sat limit fiyatlı", /^Sat limit 0\.1 @ \d/.test(tk2), tk2);
   await js(`document.getElementById('dt-go').click()`); await sleep(1500);
   v = (await api("/api/demo")).body;
   const ord = v.orders[0];

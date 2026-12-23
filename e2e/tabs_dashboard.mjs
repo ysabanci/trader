@@ -94,9 +94,9 @@ try {
   await js(`document.querySelector('.tab[data-group="chart"] .tab-caret').click()`); await sleep(300);
   const chartPages = await js(`[...document.querySelectorAll('.group-menu button')].map((b) => b.textContent)`);
   await menuPick("ChartGo");
-  check("T6 ▾ → ChartGo, sekme 'Grafik · ChartGo'", chartPages.join("|") === "Canlı Chart|ChartGo|Kayıtlı Chartlar" && (await selected())[0] === "Grafik · ChartGo", `${chartPages.join("|")} → ${await selected()}`);
+  check("T6 ▾ → ChartGo, sekme 'Grafik · ChartGo'", chartPages.join("|") === "Canlı grafik|ChartGo|Kayıtlı grafikler" && (await selected())[0] === "Grafik · ChartGo", `${chartPages.join("|")} → ${await selected()}`);
   await js(`document.querySelector('.tab[data-group="chart"]').click()`); await sleep(300);
-  await menuPick("Canlı Chart");
+  await menuPick("Canlı grafik");
 
   await js(`document.querySelector('.tab[data-group="book"]').click()`); await sleep(1500);
   check("T7 Journal → Journal sayfası", (await view()) === "view-book", await view());

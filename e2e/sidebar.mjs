@@ -73,7 +73,7 @@ try {
   await rail("demo"); await sleep(1500);
   s = await state();
   const demo = await js(`({ quick: !document.getElementById('demo-quick').hidden, figs: document.getElementById('dd-figs').textContent.replace(/\\s+/g, ' ').trim(), btn: document.getElementById('btn-demo').classList.contains('on') })`);
-  check("S6 demo ikonu: bölme, bakiye özeti ve grafikte AL/SAT", s.shown.join() === "demo" && demo.quick && demo.btn && /Bakiye/.test(demo.figs) && /Equity/.test(demo.figs), JSON.stringify(demo).slice(0, 160));
+  check("S6 demo ikonu: bölme, bakiye özeti ve grafikte AL/SAT", s.shown.join() === "demo" && demo.quick && demo.btn && /Bakiye/.test(demo.figs) && /Net değer/.test(demo.figs), JSON.stringify(demo).slice(0, 160));
   await shot("sidebar_demo");
 
   await rail("alerts"); await sleep(1200);

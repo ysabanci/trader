@@ -26,7 +26,7 @@ try {
   await page("backtest");
   const heads = await js(`[...document.querySelectorAll('.bk-list thead th')].map((t) => t.textContent)`);
   const empty = await js(`!!document.querySelector('#bk-body .bk-blank')`);
-  check("K1 Backtest boşken tek satır ve düğme", empty || heads.join() === "Tarih,Parite,Setup,Seans,Sürüm,Örneklem,Net R,MFE,", `${empty} ${heads.join()}`);
+  check("K1 Backtest boşken tek satır ve düğme", empty || heads.join() === "Tarih,Sembol,Setup,Seans,Sürüm,Örneklem,Net R,MFE,", `${empty} ${heads.join()}`);
 
   // The workbook's sample row.
   await js(`document.getElementById('bk-new').click()`); await sleep(400);
@@ -39,7 +39,7 @@ try {
   check("K2 satır backtest defterine kaydedildi", saved && saved.ruleVersion === "v1" && saved.sample === "Geliştirme" && saved.mfeR === 2.6, JSON.stringify(saved || {}).slice(0, 200));
   const heads2 = await js(`[...document.querySelectorAll('.bk-list thead th')].map((t) => t.textContent)`);
   const g = { row: await selRow(), top: await top() };
-  check("K3 R tablosu; satırda net +1.94R, uyarı yok; kartta Win ve net", heads2.join() === "Tarih,Parite,Setup,Seans,Sürüm,Örneklem,Net R,MFE," && g.row && g.row.includes("+1.94R") && g.row.at(-1) === "" && /Win/.test(g.top) && /net \+1\.94R/.test(g.top), JSON.stringify({ heads2, ...g }));
+  check("K3 R tablosu; satırda net +1.94R, uyarı yok; kartta sonuç ve net", heads2.join() === "Tarih,Sembol,Setup,Seans,Sürüm,Örneklem,Net R,MFE," && g.row && g.row.includes("+1.94R") && g.row.at(-1) === "" && /Kazanç/.test(g.top) && /net \+1\.94R/.test(g.top), JSON.stringify({ heads2, ...g }));
 
   // A row with no prices: the result typed in as R.
   await js(`document.getElementById('bk-new').click()`); await sleep(400);
@@ -47,7 +47,7 @@ try {
   await fill("", "manualR", "-1"); await sleep(600);
   await fill("EURUSD", "mfeR", "0.3"); await sleep(600);
   const p = { row: await selRow(), top: await top(), rows: await js(`document.querySelectorAll('.bk-list tbody tr').length`) };
-  check("K4 fiyatsız satır: net −1.05R, Loss; iki satır", p.row && p.row.includes("−1.05R") && /Loss/.test(p.top) && p.rows === 2, JSON.stringify(p));
+  check("K4 fiyatsız satır: net −1.05R, Zarar; iki satır", p.row && p.row.includes("−1.05R") && /Zarar/.test(p.top) && p.rows === 2, JSON.stringify(p));
   await shot("backtest_list");
 
   // The journal stays the journal.
