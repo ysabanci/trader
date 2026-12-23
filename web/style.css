@@ -1804,13 +1804,87 @@ td { font-family: var(--mono); font-variant-numeric: tabular-nums; }
     bottom: calc(var(--mnav-h) + env(safe-area-inset-bottom)); width: auto; z-index: 61;
     border-radius: 18px 18px 0 0; box-shadow: 0 -10px 40px rgba(0, 0, 0, .45); animation: sheet-up var(--dur-3) var(--ease);
   }
-  :is(.alert-pop, .alert-inline) .alert-price { font-size: 18px !important; }
-  :is(.alert-pop, .alert-inline) .tf-chip { padding: 8px 12px; font-size: 14px; border-radius: 8px; }
-  :is(.alert-pop, .alert-inline) .tf-chips { gap: 6px; flex-wrap: wrap; }
-  :is(.alert-pop, .alert-inline) .alert-foot .primary, .demo-ticket .primary { min-height: 44px; padding: 0 20px; font-size: 15px; }
-  :is(.alert-pop, .alert-inline) .style-grid { row-gap: 12px; }
-  .sp-pane { overflow: auto; zoom: 1.12; }
-  .side-panel .side-head, .side-panel .pop-head { padding: 4px 16px 10px; font-size: 16px; font-weight: 600; }
+  .demo-ticket .primary { min-height: 44px; padding: 0 20px; font-size: 14px; }
+
+  /* The panes' text on a phone, one scale for the four of them: 16 a pane's
+     name, 14 what is read, 13 what is pressed, 12 what goes with it; a thumb
+     gets 34px and a row 44. (They were drawn 12% larger as a whole, which
+     made the large too large and left the lists small.) A box typed in keeps
+     16, under which an iPhone zooms the page. */
+  .sp-pane { overflow: auto; }
+  .side-panel :is(.side-head, .pop-head), .side-panel .dd-title {
+    padding: 4px 16px 10px; font-size: 16px; font-weight: 600; text-transform: none; letter-spacing: 0; color: var(--text); background: var(--surface-1);
+  }
+  .side-panel :is(.side-head, .pop-head) button { min-height: 34px; padding-block: 0; font-size: 13px; }
+  :is(.side-panel, .alert-pop) .tf-chip { min-height: 34px; padding: 0 12px; font: 13px var(--sans); border-radius: 6px; }
+  :is(.side-panel, .alert-pop) .tf-chips { gap: 6px; }
+
+  .sp-alerts .alert-warn { padding: 8px 16px; font-size: 13px; }
+  .sp-alerts .alert-warn > button { min-height: 34px; padding: 0 12px; border-radius: 6px; font-size: 13px; }
+  .alert-tabs { padding: 0 8px; }
+  .alert-tab { padding: 10px 8px 8px; font-size: 14px; }
+  .sp-alerts .alert-body { padding: 12px 16px; }
+  .alert-scope { padding: 0; }
+  .sp-alerts .alert-group-head { padding: 14px 0 2px; font-size: 12px; text-transform: none; letter-spacing: 0; }
+  .sp-alerts .alert-row { gap: 10px; min-height: 44px; padding: 10px 0; border-bottom: 1px solid var(--border); border-radius: 0; background: none; }
+  /* What an alert waits for is read whole; how far it is follows it. */
+  .sp-alerts .alert-row { align-items: start; }
+  .sp-alerts .alert-dot { margin: 6px 0 0 3px; }
+  .alert-text { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 2px 8px; align-items: baseline; }
+  .alert-main { display: contents; }
+  .alert-what { grid-column: 1 / -1; white-space: normal; font-size: 14px; color: var(--text); }
+  :is(.alert-dist, .alert-meta, .alert-note-text) { font-size: 12px; }
+  .alert-dist:empty + .alert-meta, .alert-note-text { grid-column: 1 / -1; }
+  .alert-meta { grid-column: 2; }
+  .sp-alerts .alert-row .dl-btn { width: 34px; height: 34px; background: none; }
+  .sp-alerts .alert-row .dl-btn + .dl-btn { margin-left: -6px; }
+
+  .alert-inline { margin: 0 0 14px; border: 0; border-bottom: 2px solid var(--text); border-radius: 0; background: none; }
+  .alert-inline .pop-head { position: static; padding: 0 0 8px; }
+  :is(.alert-pop, .alert-inline) .style-grid { row-gap: 12px; font-size: 13px; }
+  .alert-inline :is(.style-grid, .alert-adv) { padding-inline: 0; }
+  .alert-inline .alert-sum { margin-inline: 0; }
+  :is(.alert-pop, .alert-inline) :is(.alert-hint, .alert-adv) { font-size: 12px; }
+  .alert-sum { font-size: 13px; }
+  .alert-inline .alert-foot { padding: 10px 0 14px; }
+  :is(.alert-pop, .alert-inline) .alert-foot .primary { min-height: 44px; padding: 0 24px; font-size: 14px; }
+  .alert-foot > .primary:only-child, .alert-foot-acts:only-child, .alert-foot-acts:only-child > .primary { flex: 1; }
+
+  .sp-alerts .alert-sec { gap: 10px; padding: 14px 0; font-size: 13px; }
+  .alert-sec-title { font-size: 14px; }
+  .alert-q { width: 28px; height: 28px; }
+  .alert-levels .tf-chips:has(.lv-chip) { display: grid; grid-template-columns: 1fr 1fr; }
+  .side-panel .lv-chip { padding: 6px 10px; align-content: start; }
+  .lv-chip b { font-size: 13px; } .lv-chip small { font-size: 12px; }
+  .alert-reach { padding: 0 0 12px; font-size: 13px; }
+  :is(.alert-device, .alert-tg-link, .alert-tg) { font-size: 13px; }
+  .sp-alerts :is(.alert-device, .alert-tg) { padding: 12px 0; }
+  .sp-alerts .alert-device:first-child { border-top: 0; padding-top: 0; }
+  .sp-alerts .alert-body .alert-foot { padding-inline: 0; }
+
+  .side-panel .demo-dock { font-size: 13px; }
+  .side-panel .dd-head { padding: 0 16px 12px; }
+  .side-panel .dd-title { padding: 4px 0 2px; }
+  .side-panel .dd-title small { font-size: 12px; }
+  .side-panel .dd-tab { padding: 10px 8px 8px; font-size: 14px; }
+  .side-panel .dd-tab:first-child { margin-left: -8px; }
+  .side-panel .dd-figs { padding-inline: 0; }
+  .side-panel .dd-figs > span { font-size: 12px; }
+  .side-panel .dd-figs b { font-size: 15px; }
+  .side-panel .dd-card { padding-inline: 16px; }
+
+  .watch-cols { grid-template-columns: 1fr 92px 74px 28px; padding: 6px 16px; font-size: 12px; text-transform: none; letter-spacing: 0; }
+  .watch-row { grid-template-columns: 1fr 92px 74px 28px; min-height: 40px; padding: 2px 16px; }
+  .watch-row .tick { font-size: 14px; } .watch-row .last { font-size: 14px; } .watch-row .chg { font-size: 13px; }
+  .watch-group { padding-inline: 16px; font-size: 12px; text-transform: none; letter-spacing: 0; }
+
+  .sp-cal .cal-filters { padding-inline: 16px; }
+  .sp-cal .cal-day { padding-inline: 16px; font-size: 12px; text-transform: none; letter-spacing: 0; }
+  .sp-cal .cal-row { grid-template-columns: 44px 8px 34px minmax(0, 1fr) auto; min-height: 44px; padding: 6px 16px; font-size: 14px; }
+  .sp-cal :is(.cal-time, .cal-ccy, .cal-left, .cal-nums) { font-size: 12px; }
+  .sp-cal .cal-title { white-space: normal; }
+  .sp-cal .cal-foot { padding-inline: 16px; }
+  .sp-cal .cal-foot .cal-row { min-height: 0; font-size: 12px; }
 
   /* Touch: boxes big enough for a thumb, and 16px text in them so a phone
      does not zoom in on focus. */

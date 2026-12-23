@@ -474,7 +474,7 @@ export function openAlertDialog({ symbol, drawing = null, space = "", at = null,
     placeholder: current ? `şu an ${fmt(current)}` : "Fiyat", "aria-label": "Fiyat",
     class: "alert-price", oninput: (ev) => { level = Number(ev.target.value); update(); },
   }) : null;
-  const note = el("input", { type: "text", class: "alert-note", maxlength: "200", value: alert?.note || "", placeholder: "Not (isteğe bağlı) — ör. Londra'da short ara" });
+  const note = el("input", { type: "text", class: "alert-note", maxlength: "200", value: alert?.note || "", placeholder: "Not (isteğe bağlı)" });
 
   const close = () => {
     state.form = null;

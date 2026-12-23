@@ -377,6 +377,27 @@ try {
     const gone = await strip();
     check("P23 satıra dokunmak demo hesabı açıyor; pozisyon kapanınca satır gidiyor", pane === "demo" && !gone.shown, JSON.stringify({ pane, gone }));
   }
+
+  {
+    // The four panes share one scale: the same name size, what is read no
+    // smaller than what is pressed, and an alert's line read whole.
+    const mine = await js(`fetch('/api/alerts', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ symbol: 'binance:BTCUSDT', kind: 'price', cond: 'down', price: 12345.67, note: '', mode: 'once' }) }).then((r) => r.json()).then((v) => v.id)`);
+    await js(`import('@/alerts.js').then((m) => m.refresh())`);
+    const px = (sel) => js(`(() => { const e = document.querySelector(${JSON.stringify(sel)}); return e && e.offsetParent ? parseFloat(getComputedStyle(e).fontSize) * (e.currentCSSZoom || 1) : 0; })()`);
+    const names = {};
+    for (const [pane, sel] of [["alerts", "#sp-alerts .pop-head span"], ["demo", "#demo-dock .dd-title"], ["watch", '[data-pane="watch"] .side-head'], ["calendar", "#sp-cal .pop-head > div > div"]]) {
+      await js(`${b.MOD("sidebar.js")}.then((m) => m.setPane('${pane}'))`); await sleep(500);
+      names[pane] = await px(sel);
+      if (pane !== "alerts") continue;
+      names.line = await px("#sp-alerts .alert-what"); names.button = await px("#sp-alerts .alert-add");
+      names.cut = await js(`[...document.querySelectorAll('#sp-alerts .alert-what')].filter((n) => n.scrollWidth > n.clientWidth + 1).length`);
+    }
+    // The next suite on this server must not find it.
+    await js(`fetch('/api/alerts?id=${mine}', { method: 'DELETE' }).then((r) => r.status)`);
+    names.left = await js(`fetch('/api/alerts').then((r) => r.json()).then((v) => v.alerts.filter((a) => a.price === 12345.67).length)`);
+    check("P24 telefonda dört panel tek ölçekte: adlar 16, okunan 14, düğme 13 px; alarm satırı kesilmiyor",
+      ["alerts", "demo", "watch", "calendar"].every((k) => names[k] === 16) && names.line === 14 && names.button === 13 && names.cut === 0 && names.left === 0, JSON.stringify(names));
+  }
 } catch (err) {
   check("betik", false, err.message);
 }
