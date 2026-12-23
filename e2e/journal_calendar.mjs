@@ -60,7 +60,7 @@ try {
       d14: m(document.querySelector('.cal-d[data-date="2026-07-14"] .cd-pnl')), tip: k[2].getAttribute('title') || k[2].dataset.tip || '' };
   })()`);
   check("C14 yön renkle birlikte ▲/▼ ile de veriliyor; değer formülünü söylüyor",
-    marks.best.includes("▲") && marks.worst.includes("▼") && marks.d7.includes("▲") && marks.d14.includes("▼") && marks.rate === "none" && marks.tip.includes("Win ÷ (Win + Loss)"),
+    marks.best.includes("▲") && marks.worst.includes("▼") && marks.d7.includes("▲") && marks.d14.includes("▼") && marks.rate === "none" && marks.tip.includes("kazanç ÷ (kazanç + zarar)"),
     JSON.stringify(marks));
   let f = await fits();
   check("C6 takvim ekrana sığıyor, yana kaymıyor", f.sideways <= 0 && f.bottom <= f.vh, JSON.stringify(f));
@@ -141,11 +141,11 @@ try {
     return { svg: !!c.querySelector('svg.bc-svg'), up: c.querySelectorAll('.bc-up').length, down: c.querySelectorAll('.bc-down').length,
       refs: [...c.querySelectorAll('.bc-ref-t')].map((t) => t.textContent), first: c.querySelector('.bc-card .bc-host') !== null && c === document.querySelector('.bk-stats').firstElementChild }; })()`);
   check("C15 istatistikte bakiye grafiği: 3 gün, 2 yukarı 1 aşağı sütun, limitler adlı", bc && bc.svg && bc.first && bc.up === 2 && bc.down === 1 &&
-    ["Başlangıç", "Günlük limit", "DD limiti"].every((r) => bc.refs.includes(r)), JSON.stringify(bc));
+    ["Başlangıç", "Günlük limit", "Drawdown limiti"].every((r) => bc.refs.includes(r)), JSON.stringify(bc));
   const tipText = await js(`(() => { const h = document.querySelector('.bc-hit'); const r = h.getBoundingClientRect();
     h.dispatchEvent(new PointerEvent('pointermove', { clientX: r.right - 3, clientY: r.top + 40, bubbles: true }));
     const t = document.querySelector('.bc-tip'); return t.hidden ? '' : t.textContent; })()`);
-  check("C16 üzerine gelince son günün kutusu: tarih, bakiye, günün kaybı, DD", /14 Temmuz 2026/.test(tipText) && /Bakiye/.test(tipText) && /Gün −/.test(tipText) && /DD [−-]\d/.test(tipText), tipText);
+  check("C16 üzerine gelince son günün kutusu: tarih, bakiye, günün kaybı, DD", /14 Temmuz 2026/.test(tipText) && /Bakiye/.test(tipText) && /Gün −/.test(tipText) && /Drawdown −\d/.test(tipText), tipText);
   await shot("journal_balance_chart");
 
   // A day whose only trade is still open has no result, not a zero one.

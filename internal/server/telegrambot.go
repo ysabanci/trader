@@ -376,8 +376,8 @@ func signedNum(s string) string {
 /* ── the account's own ─────────────────────────────────────────────────── */
 
 var botConds = map[string]string{
-	store.CondUp: "yukarı kesişme", store.CondDown: "aşağı kesişme", store.CondCross: "kesişme",
-	store.CondEnter: "bölgeye giriş", store.CondExit: "bölgeden çıkış",
+	store.CondUp: "üstüne çıkarsa", store.CondDown: "altına inerse", store.CondCross: "seviyesini keserse",
+	store.CondEnter: "bölgeye girerse", store.CondExit: "bölgeden çıkarsa",
 }
 
 // describeAlert is one alert on one line, as the panel's list writes it.

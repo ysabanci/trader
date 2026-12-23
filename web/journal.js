@@ -224,10 +224,10 @@ function renderStats(st) {
     stat("Beklenti", `${sign(st.expectancy)}R`, "kapanan işlem başına", cls(st.expectancy)),
     stat("Toplam R", `${sign(st.totalR)}R`, `${num0(st.closed)} kapalı işlem`, cls(st.totalR)),
     stat("Kazanma oranı", `${st.winRatePct.toFixed(1)}%`, `${num0(st.wins)}K / ${num0(st.losses)}Z / ${num0(st.breakeven)}B`),
-    stat("Ort. kazanç", `${sign(st.avgWinR)}R`, `ort. kayıp ${sign(st.avgLossR)}R`),
+    stat("Ort. kazanç", `${sign(st.avgWinR)}R`, `ort. zarar ${sign(st.avgLossR)}R`),
     stat("Kâr faktörü", pf, "R cinsinden"),
     stat("En iyi / en kötü", `${sign(st.bestR)}R / ${sign(st.worstR)}R`, "tek işlem"),
-    stat("En uzun kayıp serisi", num0(st.maxLossStreak), "üst üste"),
+    stat("En uzun zarar serisi", num0(st.maxLossStreak), "üst üste"),
     unscored,
   ].filter(Boolean));
 }

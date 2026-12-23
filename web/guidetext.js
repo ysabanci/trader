@@ -54,14 +54,14 @@ export const SECTIONS = [
     blocks: [
       {
         items: [
-          { ui: "Grafik ▾", t: "Grafik sekmesi", d: "**Canlı Chart**: ana çalışma ekranı — izleme listesi, grafik, çizimler, göstergeler, alarmlar ve demo hesap. **ChartGo**: aynı grafik, üstünde makinenin ICT okuması (FVG ve CE, EQH/ITH likiditesi, MSS ve BOS, order block, OTE); senin çizimlerin ayrı tutulur. **Kayıtlı Chartlar**: kaydettiğin grafik görünümleri." },
+          { ui: "Grafik ▾", t: "Grafik sekmesi", d: "**Canlı grafik**: ana çalışma ekranı — izleme listesi, grafik, çizimler, göstergeler, alarmlar ve demo hesap. **ChartGo**: aynı grafik, üstünde makinenin ICT okuması (FVG ve CE, EQH/ITH likiditesi, MSS ve BOS, order block, OTE); senin çizimlerin ayrı tutulur. **Kayıtlı grafikler**: kaydettiğin grafik görünümleri." },
           { ui: "Journal ▾", t: "Journal sekmesi", d: "**Journal**: takvim, işlem tablosu, backtest, istatistikler ve ayarlar." },
           { ui: "Pano ▾", t: "Pano sekmesi", d: "**Pano**: net değer ve bakiye çizgisi, prop hesabı, demo hesap, sıradaki haber, son alarmlar, izleme listesi ve son haberler tek sayfada. **Haberler**: piyasa haberleri, kurumların duyuruları ve gündemdeki semboller." },
           { ui: "svg:shield", t: "Prop bekçisi", d: "Canlı prop hesabının en yakın zarar tabanına (günlük ya da toplam) kalan tutarı. Yeşil: limitin yarısından fazlası duruyor; sarı: yarıdan az; kırmızı: beşte birden az ya da **İHLAL**. Tıklayınca hesap paneli açılır; ayrıntılar **Prop bekçisi** bölümünde." },
-          { ui: "● USD CPI 2sa 14dk", t: "Haber geri sayımı", d: "Seçtiğin para birimlerinin bir sonraki önemli haberine kalan süre. Uyarı süresine girince sarıya, haberin öncesi ve sonrasındaki **yasak penceresinde** kırmızıya döner ve işlem açabileceğin ana kadar geri sayar. Tıklayınca haftanın takvimi açılır: grafik ekranında yan panelin Takvim bölmesinde, diğer sayfalarda açılır pencerede; ayrıntılar **Ekonomik takvim** bölümünde." },
+          { ui: "● USD CPI 2 sa 14 dk", t: "Haber geri sayımı", d: "Seçtiğin para birimlerinin bir sonraki önemli haberine kalan süre. Uyarı süresine girince sarıya, haberin öncesi ve sonrasındaki **yasak penceresinde** kırmızıya döner ve işlem açabileceğin ana kadar geri sayar. Tıklayınca haftanın takvimi açılır: grafik ekranında yan panelin Takvim bölmesinde, diğer sayfalarda açılır pencerede; ayrıntılar **Ekonomik takvim** bölümünde." },
           { ui: "● canlı", t: "Bağlantı durumu", d: "**canlı** yazıyorsa fiyatlar akıyor demektir. **bağlanıyor…** ya da **yeniden bağlanıyor…** yazıyorsa bağlantı kuruluyordur; site kendiliğinden yeniden dener, sayfayı yenilemen gerekmez." },
           { ui: "12:00:00 UTC", t: "Saat", d: "Şu anki UTC saati. Grafikteki saatler araç çubuğundaki saat dilimine göre yazılır; bu saat ise hep UTC'dir." },
-          { ui: "svg:user → Görünüm", t: "Görünüm", d: "16 temayı küçük önizlemeleriyle gösterir: açık, göz rahatlığı ve koyu. İlk açılışta **Grafit** gelir. **Sistemle değiştir** açıkken cihazın koyu görünüme geçince gece temasına, açığa dönünce gündüz temasına geçer. **Mavi · turuncu**, yeşille kırmızıyı ayırmakta zorlanan gözler için yükseliş ve düşüşün renklerini değiştirir. Yükselen mum içi boş ya da dolu çizilir; içi boş mumda yön renkten bağımsız da okunur. **TradingView** teması platformun kendi görünüşüdür: siyah çerçeve, beyaz grafik, dolu mumlar. ⌘K'da tema adını yazmak da yeter. Seçimlerin bu tarayıcıda hatırlanır." },
+          { ui: "svg:user → Görünüm", t: "Görünüm", d: "16 temayı küçük önizlemeleriyle gösterir: açık, göz rahatlığı ve koyu. İlk açılışta **Grafit** gelir. **Sistemle değiştir** açıkken cihazın koyu görünüme geçince gece temasına, açığa dönünce gündüz temasına geçer. **Mavi · turuncu**, yeşille kırmızıyı ayırmakta zorlanan gözler için yükseliş ve düşüşün renklerini değiştirir. Yükselen mum dolu çizilir; **İçi boş** seçilirse yön renkten bağımsız da okunur. **TradingView** teması platformun kendi görünüşüdür: siyah çerçeve, beyaz grafik, siyah kenarlı mumlar. ⌘K'da tema adını yazmak da yeter. Seçimlerin bu tarayıcıda hatırlanır." },
           { ui: "svg:user → Tutarları gizle", t: "Gizlilik modu", d: "Ekran paylaşırken ya da yanında biri varken: bakiye, dolar olarak K/Z, risk ($), prop hesabının tutarları ve bakiye grafiğinin dolar ekseni bulanıklaşır; yüzde, R ve fiyatlar görünür kalır. **⌥P** ya da ⌘K ile de açılır; açıkken üst çubukta bir göz durur, tıklayınca tutarlar geri gelir. Tercih hatırlanır." },
           { ui: "?", t: "Kılavuz", d: "Hesap menüsünden ya da her yerden **?** tuşuyla açılır." },
           { ui: "svg:user", t: "Hesap menüsü", d: "E-posta adresin, **Profil** (hesap bilgilerin, şifren, açık oturumların), **Kılavuz**, **Görünüm**, **Tutarları gizle**, **Çıkış yap** (yalnız bu cihazdan) ve **Tüm cihazlardan çık**. Yöneticiysen **Kayıt istekleri** ve **Sistem** de buradadır; bekleyen başvuru sayısı yanında yazar." },
@@ -80,7 +80,7 @@ export const SECTIONS = [
           { ui: "+", t: "Sembol ekle", d: "Arama kutusunu açar. `btc`, `eur`, `altin`, `nasdaq` gibi yazman yeter; sonuçlardan birini seç ya da **Ekle**'ye bas. Kripto paralar, altın, gümüş ve petrol Binance'ten; US500 ve NAS100 Hyperliquid'den; forex ve öteki endeksler Yahoo'dan gelir." },
           { ui: "Düzenle", t: "Düzenle", d: "Sembolleri sürükleyerek sıralarsın, **−** ile listeden çıkarırsın. Düzenleme sırasında listenin tamamı görünür." },
           { ui: "▾ KRİPTO 4 · ▲+3.12%", t: "Gruplar", d: "Semboller türüne göre gruplanır: **Kripto**, **FX**, **Emtia**, **Endeks**, **Hisse**. Başlıkta grubun sembol sayısı ve ortalama değişimi yazar. Başlığa tıklamak grubu katlar ya da açar; katladığın gruplar hatırlanır. XAUUSD (Binance'teki PAXG) Emtia'dadır." },
-          { ui: "Sembol · Son · Değ%", t: "Sütunlar", d: "Sembolün adı, son fiyatı ve günlük yüzde değişimi. Yeşil yükselişi, kırmızı düşüşü gösterir." },
+          { ui: "Sembol · Son · Değişim", t: "Sütunlar", d: "Sembolün adı, son fiyatı ve günlük yüzde değişimi. Yeşil yükselişi, kırmızı düşüşü gösterir." },
           { ui: "☆", t: "Favori", d: "Yıldızladığın semboller listenin başında **Favoriler** grubunda toplanır; o grup da katlanabilir." },
           { ui: "★ Favoriler", t: "Fiyat şeridi", d: "Her sayfanın en altındaki şerit: favorilerin (hiç favori yoksa bütün izleme listesi) canlı fiyatı ve günlük değişimiyle, değişen fiyat bir an yanıp söner. Bir sembole tıklamak onu grafikte açar; soldaki **★ Favoriler** izleme listesini açar, oklar ve fare tekerleği şeridi kaydırır. Bilgisayarda açık, telefonda kapalı başlar; **Hesap menüsü → Fiyat şeridini gizle / göster** ya da ⌘K'da **Fiyat şeridi** açıp kapatır." },
           { ui: "▸", t: "Ayrıntı", d: "İmleç satırın üstündeyken ve seçili satırda görünür. Satırın altında bir gün aralığı çubuğu açar: fiyatın günün dibinden ne kadar yukarıda olduğunu gösterir. Altında açılış, önceki kapanış, değişim ve varsa alış ve satış fiyatları yer alır." },
@@ -115,7 +115,7 @@ export const SECTIONS = [
           { ui: "svg:bell", t: "Alarm", d: "Kurulu alarmlarının listesi. Üzerindeki sayı bu sembolün etkin alarmlarıdır. **⌥A** imlecin altındaki fiyata alarm kurar. Ayrıntısı **Alarmlar** bölümünde." },
           { ui: "svg:replay", t: "Geri oynatma", d: "Grafiğin sağını gizler, barları tek tek açarsın. Ayrıntısı **Geri oynatma** bölümünde." },
           { ui: "⛶", t: "Odak modu", d: "Grafik bütün ekranı kaplar: üst menü ve alt çubuk çekilir, tarayıcı tam ekrana geçer; araç çubuğu ve çizim rayı kalır. **⇧F** ile de açılır, **Esc** ya da aynı tuşla kapanır. Başka sayfaya geçince kendiliğinden kapanır." },
-          { ui: "svg:camera", t: "Grafiği kaydet", d: "Grafiği önizleme, isim, not ve etiketlerle **Kayıtlı Chartlar**'a ekler." },
+          { ui: "svg:camera", t: "Grafiği kaydet", d: "Grafiği önizleme, isim, not ve etiketlerle **Kayıtlı grafikler**'e ekler." },
           { ui: "svg:pencil", t: "İşlem kaydet", d: "**İşlem** düğmesi, kısayolu **J**. İşlem penceresini son barın (geri oynatmadaysan gösterilen son barın) fiyatı ve zamanıyla doldurup açar." },
         ],
       },
@@ -147,11 +147,11 @@ export const SECTIONS = [
     blocks: [
       {
         items: [
-          { ui: "Sürükle", t: "Kaydırmak", d: "Grafiği tutup her yöne çek. Sağa-sola zamanda gezersin; sola, yüklenen en eski barlara yaklaşınca daha eski veri kendiliğinden gelir. Yukarı-aşağı çekmek fiyatı da kaydırır ve **auto**'yu kapatır (TradingView'deki gibi)." },
+          { ui: "Sürükle", t: "Kaydırmak", d: "Grafiği tutup her yöne çek. Sağa-sola zamanda gezersin; sola, yüklenen en eski barlara yaklaşınca daha eski veri kendiliğinden gelir. Yukarı-aşağı çekmek fiyatı da kaydırır ve **oto**'yu kapatır (TradingView'deki gibi)." },
           { ui: "Tekerlek", t: "Yakınlaştırmak", d: "Fare tekerleği ya da iki parmakla yukarı-aşağı; barları büyütür veya küçültür. Sağ kenar yerinde kalır, en yeni barlar ekranda durur." },
           { ui: "⌘ + tekerlek", t: "İmleçte yakınlaştırmak", d: "Ctrl (Mac'te ⌘) basılıyken tekerlek, ya da trackpad'de iki parmakla sıkıştırma: imlecin altındaki bar yerinde kalarak yakınlaştırır." },
           { ui: "⇧ + tekerlek", t: "Tekerlekle kaydırmak", d: "Shift basılıyken tekerlek zamanda sağa-sola kaydırır. Trackpad'de iki parmakla yana kaydırmak da aynısını yapar." },
-          { ui: "auto", t: "Otomatik ölçek", d: "Alt çubukta; açıkken fiyat ekseni görünen barlara göre kendini ayarlar. Grafiği yukarı-aşağı sürükleyince ya da fiyat eksenini çekince kapanır; tıklayınca ya da fiyat eksenine çift tıklayınca geri açılır." },
+          { ui: "oto", t: "Otomatik ölçek", d: "Alt çubukta; açıkken fiyat ekseni görünen barlara göre kendini ayarlar. Grafiği yukarı-aşağı sürükleyince ya da fiyat eksenini çekince kapanır; tıklayınca ya da fiyat eksenine çift tıklayınca geri açılır." },
           { ui: "Basılı tut", t: "Telefonda fiyata bakmak", d: "Parmağını çeyrek saniye basılı tut: imleç belirir ve parmakla gezer, grafik yerinde kalır. Parmağını kaldırınca imleç durur, yeniden sürüklemek onu taşır; boş bir yere dokununca kaybolur." },
           { ui: "svg:replay", t: "En yeni bara git", d: "Geçmişe kaydırınca, ya da son barın sağında grafiğin üçte birinden fazlası boş kalınca, grafiğin sağ altında yuvarlak **»** düğmesi belirir; tıklayınca en yeni bara, normal sağ boşlukla kayar." },
           { ui: "Zaman ekseni", t: "Alttaki tarih şeridi", d: "TradingView'deki gibi yazar: yeni günün yalnız numarası (**28**), yeni ayın adı (**Kas**), yeni yılın kendisi, arada saatler; en önemlisi kalın. Son barın sağındaki boşlukta da gelecek tarihler sürer. İmlecin tarihi **Çar 28 Eki '26  21:00** biçimindedir. Sola-sağa sürüklemek barları sıkıştırır ya da genişletir. **Çift tık**: varsayılan genişliğe ve en yeni barlara döner, fiyat ölçeği yeniden otomatik olur." },
@@ -378,12 +378,12 @@ export const SECTIONS = [
       {
         items: [
           { t: "Fiyat", d: "Alarmın seviyesi; altında şu anki fiyattan uzaklığı yazar (**şu andan ▲ 1.2%**). Çizime kurulan alarmda bunun yerine **Çizim** ya da **Bölge** satırı durur: alarm çizimle gider." },
-          { t: "Koşul", d: "**Gelişmiş** altında; açmazsan Kesişme kalır ve yönü fiyat belirler. TradingView'deki seçenekler. **Kesişme** (varsayılan): fiyat seviyeyi hangi yönden geçerse geçsin. **Yukarı kesişme**: yalnız aşağıdan yukarı geçince; **Aşağı kesişme**: yalnız yukarıdan aşağı geçince. Bir kez çalacak bir alarmda Kesişme yeter, çünkü fiyatın şu an hangi tarafta olduğu yönü zaten belirler; yön seçmek **Her seferinde** tekrarlanan alarmda işe yarar (ör. yalnız kırılımlarda haber ver, geri dönüşlerde verme). Eğimli çizgilerde kesişim, çizginin o anki fiyatına göre hesaplanır. Bölgelerde: **Bölgeye giriş** fiyat dışarıdan bölgeye girince, **Bölgeden çıkış** içeriden dışarı çıkınca." },
+          { t: "Koşul", d: "**Gelişmiş** altında; açmazsan **Keserse** kalır ve yönü fiyat belirler. **Keserse** (varsayılan): fiyat seviyeyi hangi yönden geçerse geçsin. **Üstüne çıkarsa**: yalnız aşağıdan yukarı geçince; **Altına inerse**: yalnız yukarıdan aşağı geçince. Bir kez çalacak bir alarmda Keserse yeter, çünkü fiyatın şu an hangi tarafta olduğu yönü zaten belirler; yön seçmek **Her seferinde** tekrarlanan alarmda işe yarar (ör. yalnız kırılımlarda haber ver, geri dönüşlerde verme). Eğimli çizgilerde kesişim, çizginin o anki fiyatına göre hesaplanır. Bölgelerde: **Bölgeye girerse** fiyat dışarıdan bölgeye girince, **Bölgeden çıkarsa** içeriden dışarı çıkınca." },
           { t: "Tetik", d: "**Gelişmiş** altında. **Dokununca**: fiyat seviyeye gelince. Sunucu canlı fiyatın yanında kapanan her 1 dakikalık mumun yükseğine ve düşüğüne de bakar; iki fiyat örneği arasında seviyeye değip dönen bir fitil de alarmı çalar, mesajda o mumun saati yazar (en fazla bir dakika kadar geç gelir). **… mum kapanışı** (1 dk'dan günlüğe): o periyodun mumu seviyenin ötesinde kapanınca, bir önceki mum berisinde kapandıysa çalar; dokunmalar sayılmaz. Bölgede mum bölgenin içinde kapanınca (çıkışta dışında kapanınca) çalar." },
           { t: "Tekrar", d: "**Bir kez**: tetiklenince kapanır. **Her seferinde**: her kesişimde yeniden haber verir, en fazla dakikada bir." },
           { t: "Süre", d: "**Süresiz**, **1 gün**, **1 hafta** ya da **1 ay**; süre dolunca alarm kapanır." },
           { t: "Not", d: "Bildirimin ikinci satırında görünecek hatırlatma; örneğin “Londra'da short ara”." },
-          { t: "Özet", d: "**Kur**'un üstündeki tek cümle alarmı kurulacağı gibi söyler: **BTCUSDT 48,000.00 seviyesini yukarı keserse · bir kez · süresiz · Telegram + bu sayfa**. Fiyat, seçimler ve canlı fiyat değiştikçe güncellenir." },
+          { t: "Özet", d: "**Kur**'un üstündeki tek cümle alarmı kurulacağı gibi söyler: **BTCUSDT 48,000.00 üstüne çıkarsa · bir kez · süresiz · Telegram + bu sayfa**. Fiyat, seçimler ve canlı fiyat değiştikçe güncellenir." },
         ],
       },
       { h: "Alarm listesi" },
@@ -445,7 +445,7 @@ export const SECTIONS = [
       {
         items: [
           { ui: "Demo hesap", t: "Alt çubuktaki düğme", d: "Grafiğin altındaki çubukta. Grafiğin sol üstüne **SAT / AL** düğmelerini koyar ve yan panelde hesabı açar; bölmedeki ✕ ya da aynı düğme ikisini birden kapatır. Kapalıyken de açık pozisyonların SL/TP'si çalışır." },
-          { t: "Yan paneldeki Demo bölmesi", d: "Sağdaki şeritte kart ikonu. Üstte Bakiye, Equity, Açık K/Z ve Toplam; altında **Pozisyonlar**, **Emirler** ve **Geçmiş** kart kart. Pozisyon kartında SL ve TP yazılarak değiştirilir, **Kapat** piyasa fiyatından kapatır. Başka bir bölmeye geçmek işlemi kapatmaz: SAT / AL grafikte kalır." },
+          { t: "Yan paneldeki Demo bölmesi", d: "Sağdaki şeritte kart ikonu. Üstte Bakiye, Net değer, Açık K/Z ve Toplam; altında **Pozisyonlar**, **Emirler** ve **Geçmiş** kart kart. Pozisyon kartında SL ve TP yazılarak değiştirilir, **Kapat** piyasa fiyatından kapatır. Başka bir bölmeye geçmek işlemi kapatmaz: SAT / AL grafikte kalır." },
           { ui: "SAT 75,798.85 · 0.1 · AL 75,798.86", t: "Al / sat", d: "SAT anlık **bid**, AL anlık **ask** fiyatını gösterir; aradaki kutu lot, altındaki küçük sayı spread'dir. Düğmeye basınca emir bileti açılır." },
           { ui: "⚡", t: "Tek tıkla işlem", d: "AL'ın yanındaki şimşek. Açıkken **SAT** ve **AL** bilet açmadan, aradaki kutudaki lot kadar **piyasadan** anında işlem açar; SL ve TP olmadan (sonra pozisyon çizgisini sürükleyerek koyarsın). Çubuk açıkken sarı çerçevelidir ve lot kutusunun altında o lotun dolar değeri yazar (örneğin **≈88.4K $**); değer bakiyeyi aşarsa sarıya döner. Başlangıçta kapalıdır; bir cihazda ilk açılışta onay sorar. Yalnız demo hesapta vardır." },
         ],
@@ -465,14 +465,14 @@ export const SECTIONS = [
           { ui: "Long 0.1 lot  −0.30 $ ›", t: "Telefonda pozisyon satırı", d: "Demo hesap açıkken grafikteki sembolde pozisyonun varsa grafiğin altında tek satırda yönü, lotu ve canlı K/Z'si durur. Dokununca demo hesabı açar; pozisyon kapanınca gider." },
           { ui: "Long 0.1 · −0.30 $ · ½ · ✕", t: "Pozisyon çizgisi", d: "Düz çizgi giriş fiyatıdır; etiket yönü, lotu ve canlı kâr/zararı gösterir. **½** yarısını, ✕ tamamını piyasa fiyatından kapatır. Fiyat girişin lehine geçince **BE** çıkar: stop'u girişe çeker. SL ya da TP yoksa etikette **SL** / **TP** kutuları çıkar: sürükleyip bırakınca o fiyata konur." },
           { ui: "SL · TP", t: "Stop ve hedef", d: "Kırmızı kesik çizgi SL, yeşil kesik çizgi TP; etiket o fiyatta kapanırsa kaç dolar edeceğini yazar. Çizgiyi sürükleyip bırakmak taşır, ✕ kaldırır. Fiyatın öbür yanına taşınamaz." },
-          { ui: "Sell limit 0.1 · ✕", t: "Bekleyen emir", d: "Noktalı çizgi; sürükleyip bırakmak emri yeni fiyata taşır, ✕ iptal eder." },
-          { ui: "Sağ tık", t: "Fiyata emir", d: "Grafikte boş bir yere sağ tıklayınca (telefonda basılı tutup oynatmadan kaldırınca) alarmın altında o fiyata **Buy limit / Sell stop** (fiyatın altında) ya da **Buy stop / Sell limit** (üstünde) çıkar; bilet o fiyatla açılır." },
+          { ui: "Sat limit 0.1 · ✕", t: "Bekleyen emir", d: "Noktalı çizgi; sürükleyip bırakmak emri yeni fiyata taşır, ✕ iptal eder." },
+          { ui: "Sağ tık", t: "Fiyata emir", d: "Grafikte boş bir yere sağ tıklayınca (telefonda basılı tutup oynatmadan kaldırınca) alarmın altında o fiyata **Al limit / Sat stop** (fiyatın altında) ya da **Al stop / Sat limit** (üstünde) çıkar; bilet o fiyatla açılır." },
         ],
       },
       { h: "Hesap paneli" },
       {
         items: [
-          { t: "Bakiye · Equity · Açık K/Z · Toplam", d: "Bakiye yalnız kapanan işlemlerle değişir; equity açık pozisyonların canlı değeriyle birlikte; toplam başlangıca göre." },
+          { t: "Bakiye · Net değer · Açık K/Z · Toplam", d: "Bakiye yalnız kapanan işlemlerle değişir; net değer açık pozisyonların canlı değeriyle birlikte; toplam başlangıca göre." },
           { t: "Pozisyonlar", d: "Açık pozisyonlar; SL ve TP kutusuna yazıp Enter'a basmak taşır, **Kapat** piyasa fiyatından kapatır. Sembole tıklamak grafiği o sembole götürür." },
           { ui: "BE · ½", t: "Başabaş ve kısmi kapatma", d: "**BE** stop'u giriş fiyatına çeker; fiyat girişin lehine geçmeden çalışmaz. **½** pozisyonun yarısını (lot adımına aşağı yuvarlanır) piyasa fiyatından kapatır: o kısmın K/Z'si hemen bakiyeye işlenir ve kartta **Alınan** olarak görünür, kalan açık kalır. Günlükte işlem tek satırdır; son parça kapanınca çıkış lot ağırlıklı ortalama, K/Z hepsinin toplamı olur." },
           { t: "Emirler", d: "Bekleyen limit ve stop emirleri; **İptal** siler." },
@@ -496,7 +496,7 @@ export const SECTIONS = [
           { t: "Net değer", d: "En son işlem yaptığın hesabın bugünkü değeri; demo hesapta açık pozisyonlar dahildir. Yanında başlangıçtan bu yana kazanç, bugün, açık K/Z ve kâr hedefine kalan (hedef Journal › Ayarlar'da)." },
           { t: "Bakiye çizgisi", d: "İşlem günlerinin sonundaki bakiye: hafta, ay, 3 ay ya da tümü. Düz çizgi başlangıç, kesik çizgi hedeftir; hedef çizgiyi ezecek kadar uzaksa çizilmez. Üzerine gelince o günün rakamları yazar." },
           { t: "Prop hesabı", d: "Günlük ve toplam zarar limitinden ne kaldığı ve kâr hedefi. Her satırın altındaki çizgi kalanla birlikte kısalır, dörtte birin altında kırmızı olur. Prop hesabı tanımlı değilse üst çubuktaki **Prop** düğmesinden girilir." },
-          { t: "Demo hesap", d: "Bakiye, equity, açık kâr/zarar ve açık pozisyonlar. Sembole tıklamak grafiği açar." },
+          { t: "Demo hesap", d: "Bakiye, net değer, açık kâr/zarar ve açık pozisyonlar. Sembole tıklamak grafiği açar." },
           { t: "Sıradaki haber", d: "Takip ettiğin para birimlerinin ilk önemli haberi: geri sayımı, saati, beklenti ve önceki değer; altında sonrakiler. Kırmızı nokta yüksek, turuncu orta etkili. **Takvim ›** haftanın takvimini açar." },
           { t: "Son çalan alarmlar", d: "Son çalan beş alarm; üstte kaç alarmın kurulu olduğu." },
           { t: "İzleme listesi", d: "Listedeki ilk on sembolün canlı fiyatı ve günlük değişimi." },
@@ -515,38 +515,38 @@ export const SECTIONS = [
       {
         items: [
           { ui: "Takvim · Liste", t: "Görünüm", d: "Journal bir ay takvimiyle açılır; **Liste** eski tabloyu (Excel'in Journal sayfası) gösterir. Seçim hatırlanır." },
-          { t: "Gün hücresi", d: "Günün K/Z'si (K/Z girilmemişse R), R'si ve işlem sayısı. Yeşil kazanç, kırmızı kayıp; renk koyuluğu ayın en büyük gününe göre. **!** bir kural bozuldu, **✎** not ya da ders var, **●** açık işlem. Günlük kayıp limitini aşan gün kırmızı çerçevelidir, bugün mavi." },
+          { t: "Gün hücresi", d: "Günün K/Z'si (K/Z girilmemişse R), R'si ve işlem sayısı. Yeşil kazanç, kırmızı zarar; renk koyuluğu ayın en büyük gününe göre. **!** bir kural bozuldu, **✎** not ya da ders var, **●** açık işlem. Günlük zarar limitini aşan gün kırmızı çerçevelidir, bugün mavi." },
           { t: "Hafta ve ay", d: "Satırın sonundaki **Hafta** o haftanın toplamıdır. Üstteki şeritte ayın K/Z'si, toplam R, kazanma oranı, en iyi ve en kötü gün. ‹ › ile ay değişir, **Bugün** bu aya döner." },
-          { ui: "▲ ▼", t: "Yön işareti", d: "Kazanç ▲, kayıp ▼ ile de gösterilir; yeşil ile kırmızı ayırt edilemese de yön okunur. Fiyat değişimlerinde (izleme listesi, grafik başlığı, Pano) de aynıdır. Altı noktalı bir değerin (KPI'lar, İstatistik satırları) üzerine gelince formülü yazar." },
+          { ui: "▲ ▼", t: "Yön işareti", d: "Kazanç ▲, zarar ▼ ile de gösterilir; yeşil ile kırmızı ayırt edilemese de yön okunur. Fiyat değişimlerinde (izleme listesi, grafik başlığı, Pano) de aynıdır. Altı noktalı bir değerin (KPI'lar, İstatistik satırları) üzerine gelince formülü yazar." },
           { t: "Günün sayfası", d: "Bir güne tıklayınca açılır ve ekrana sığar: günün K/Z'si, R'si, işlemleri, günlük limitin ne kadarının kullanıldığı ve gün sonu bakiyesi; altında o günün işlemleri kart kart. Kart önce okunur: yalnız doldurulmuş alanlar, ders ve not; **Düzenle** (ya da çift tık) onu forma çevirir, değiştirdiğin her alan kaydedilir ve özet hemen güncellenir; **Bitti** ya da Esc okumaya döner. **+ İşlem** o güne işlem ekler; ‹ › önceki/sonraki gün, **← Takvim** geri döner." },
         ],
       },
       { h: "Liste" },
       {
         items: [
-          { ui: "Takvim · Liste", t: "Liste", d: "İşlemler en yenisi üstte, okumak için bir tablo: tarih, (bütün hesaplar seçiliyken) hesap, parite, yön, setup, seans, **R**, **K/Z** ve kurallara uyup uymadığın. Bir satıra tıklamak o işlemin kartını sağda açar; düzenleme kartta yapılır ve her alan değişince kaydedilir (alanın yanında kısa bir **✓ kaydedildi** belirir). Klavyeyle: **↑ ↓** satır seçer, **Enter** kartın ilk alanına geçer, kartta **Esc** tabloya döner." },
-          { ui: "+ İşlem", t: "Yeni işlem", d: "Bugünün tarihi ve saatiyle (Türkiye saati) boş bir kart açar. Parite, yön ve giriş fiyatı girilince kaydedilir." },
+          { ui: "Takvim · Liste", t: "Liste", d: "İşlemler en yenisi üstte, okumak için bir tablo: tarih, (bütün hesaplar seçiliyken) hesap, sembol, yön, setup, seans, **R**, **K/Z** ve kurallara uyup uymadığın. Bir satıra tıklamak o işlemin kartını sağda açar; düzenleme kartta yapılır ve her alan değişince kaydedilir (alanın yanında kısa bir **✓ kaydedildi** belirir). Klavyeyle: **↑ ↓** satır seçer, **Enter** kartın ilk alanına geçer, kartta **Esc** tabloya döner." },
+          { ui: "+ İşlem", t: "Yeni işlem", d: "Bugünün tarihi ve saatiyle (Türkiye saati) boş bir kart açar. Sembol, yön ve giriş fiyatı girilince kaydedilir." },
           { ui: "Tüm hesaplar ▾", t: "Hesap süzgeci", d: "Journal, son işlem yaptığın hesapla açılır; bakiye, drawdown ve istatistikler o hesap için hesaplanır. **Tüm hesaplar** listede hepsini gösterir ama bakiye grafiği bir hesap seçmeni ister: farklı hesapların bakiyeleri toplanamaz. Birden çok hesap birlikte gösterilirken getiri, drawdown ve limitler de **hesap seç** der. Gösterilen işlemlerin hepsi Demo'nunsa (seçili olsun olmasın) başlangıç bakiyesi demo hesabınınkidir." },
-          { t: "Kart", d: "İşlemin bütün alanları: tarih, saat, hesap, parite, seans/KZ, yön, setup, HTF bias, lot, risk ($), giriş, stop, TP, çıkış, gece taşındı, K/Z ($, komisyon dahil), kurallara uydum, duygu, hata/ders, not, ekran görüntüsü. Başlığında sonuç (Win/Loss/BE), R, plan R:R ve risk % kendiliğinden hesaplanır. **✎** elle girdiğin işlemi grafikteki işlem penceresinde açar (sonucu mumlardan bulmak için), **✕** siler; birkaç saniye boyunca bildirimdeki **Geri al** silmeyi geri alır." },
+          { t: "Kart", d: "İşlemin bütün alanları: tarih, saat, hesap, sembol, seans/KZ, yön, setup, HTF bias, lot, risk ($), giriş, stop, TP, çıkış, gece taşındı, K/Z ($, komisyon dahil), kurallara uydum, duygu, hata/ders, not, ekran görüntüsü. Başlığında sonuç (Kazanç/Zarar/BE), R, plan R:R ve risk % kendiliğinden hesaplanır. **✎** elle girdiğin işlemi grafikteki işlem penceresinde açar (sonucu mumlardan bulmak için), **✕** siler; birkaç saniye boyunca bildirimdeki **Geri al** silmeyi geri alır." },
           { t: "Demo işlemleri", d: "Solunda bir çizgiyle görünür. Fiyat, lot, K/Z ve tarih demo hesaptan gelir ve kilitlidir; seans, setup, bias, duygu, ders ve not senin." },
           { t: "Excel", d: "Excel'in Journal sayfasındaki bütün sütunlar (MAE/MFE, bakiye, seriler…) dışa ve içe aktarmada aynen durur; ekranda tablo yalnız işlemleri ayırt eden sütunları gösterir." },
         ],
       },
       { h: "İstatistik" },
       { p: "Sayfa **işlem başına beklenen değerle** açılır: işlemlerinin ortalama R'si, altında gerçek değerin %95 ihtimalle içinde olduğu aralık. Aralık sıfırı içeriyorsa sonuç şans da olabilir; sayfa bunu açıkça yazar ve sonuçlar böyle giderse kaç işlem gerektiğini söyler. En az iki R'li işlemden sonra görünür." },
-      { p: "Yanında beş sayı: **Net K/Z** (getiriyle), **Win rate** (K/Z/BE sayısıyla), **Profit factor**, **Toplam R** (işlem başıyla) ve **Maks. DD** (limite kalanla). **R dağılımı** kaç işlemin hangi R'de bittiğini gösterir. Dikkat isteyen durum (günlük limit aşıldı, risk hedefini aşan işlem, challenge bitti) hemen altında işaretlenir, hiç katlanmaz." },
-      { p: "Win rate, profit factor ve beklenti R ile hesaplanır; R için stop ya da **Risk ($)** gerekir. Stop'suz kapattığın bir işlemin R'si ve sonucu yoktur: K/Z'si Net K/Z'ye girer ama oranlara girmez. Kartlar bunu **R'siz** diye sayar (\"R'li 19 / 40 işlem\"). Bakiye sıfırın altına inerse drawdown yazılmaz: başlangıç bakiyesi o işlemlere göre küçüktür, Ayarlar'dan düzelt." },
-      { p: "En üstte **Bakiye ve drawdown** grafiği: işlem günlerinin gün sonu bakiyesi (başlangıç ve kâr hedefi çizgileriyle), her günün K/Z'si (günlük kayıp limiti çizgisiyle) ve zirveden drawdown (DD limiti çizgisiyle), aynı zaman ekseninde. Üzerine gelince o günün tarihi, bakiyesi, K/Z'si, drawdown'ı ve işlem sayısı çıkar. Yalnız K/Z'si girilmiş işlemler bakiyeyi değiştirir; grafik için en az iki böyle gün gerekir." },
-      { p: "**Ayrıntılar** (tıklayınca açılır, açık kaldığını hatırlar): seçili hesap için performans (win rate, ortalama kazanç/kayıp, beklenti, toplam R, profit factor, seriler, kurallara uyunca ve bozunca win rate), hesap durumu (bakiye, getiri, kâr hedefine kalan, maks. drawdown, DD limitine kalan, en kötü gün, ortalama risk, durum) ve seans, parite, setup, gün ve yön bazında kırılımlar." },
+      { p: "Yanında beş sayı: **Net K/Z** (getiriyle), **Kazanma oranı** (K/Z/BE sayısıyla), **Kâr faktörü**, **Toplam R** (işlem başıyla) ve **Maks. drawdown** (limite kalanla). **R dağılımı** kaç işlemin hangi R'de bittiğini gösterir. Dikkat isteyen durum (günlük limit aşıldı, risk hedefini aşan işlem, challenge bitti) hemen altında işaretlenir, hiç katlanmaz." },
+      { p: "Kazanma oranı, kâr faktörü ve beklenti R ile hesaplanır; R için stop ya da **Risk ($)** gerekir. Stop'suz kapattığın bir işlemin R'si ve sonucu yoktur: K/Z'si Net K/Z'ye girer ama oranlara girmez. Kartlar bunu **R'siz** diye sayar (\"R'li 19 / 40 işlem\"). Bakiye sıfırın altına inerse drawdown yazılmaz: başlangıç bakiyesi o işlemlere göre küçüktür, Ayarlar'dan düzelt." },
+      { p: "En üstte **Bakiye ve drawdown** grafiği: işlem günlerinin gün sonu bakiyesi (başlangıç ve kâr hedefi çizgileriyle), her günün K/Z'si (günlük zarar limiti çizgisiyle) ve zirveden drawdown (drawdown limiti çizgisiyle), aynı zaman ekseninde. Üzerine gelince o günün tarihi, bakiyesi, K/Z'si, drawdown'ı ve işlem sayısı çıkar. Yalnız K/Z'si girilmiş işlemler bakiyeyi değiştirir; grafik için en az iki böyle gün gerekir." },
+      { p: "**Ayrıntılar** (tıklayınca açılır, açık kaldığını hatırlar): seçili hesap için performans (kazanma oranı, ortalama kazanç/zarar, beklenti, toplam R, kâr faktörü, seriler, kurallara uyunca ve bozunca kazanma oranı), hesap durumu (bakiye, getiri, kâr hedefine kalan, maks. drawdown, drawdown limitine kalan, en kötü gün, ortalama risk, durum) ve seans, sembol, setup, gün ve yön bazında kırılımlar." },
       { h: "Ayarlar" },
-      { p: "Değişiklikler kendiliğinden kaydedilir: sayı alanı kutudan çıkınca, liste ve maliyet değiştiği anda (✓ Kaydedildi). **Hesap ve kurallar**: başlangıç bakiyesi, işlem başı risk hedefi, günlük kayıp ve toplam drawdown limitleri, kâr hedefi. Bunlar her hesaba ayrı ayrı uygulanır; Demo hesap yalnız başlangıç bakiyesinde kendi başlangıcını kullanır; **Gelişmiş** altında breakeven eşiği ve fiyatsız işlem maliyeti. **Seçenek listeleri** (hesap, parite, seans, setup, duygu, giriş TF, kural sürümü) etiket olarak: yazıp Enter ile eklenir, × ile çıkar. **Parite maliyetleri** bir tablo: parite ve değer yazıp **Ekle**; satırdaki değeri değiştirmek kaydeder, × siler. Varsayılanlar Trade_Journal_v2.xlsx'in Ayarlar sayfasındakilerdir." },
+      { p: "Değişiklikler kendiliğinden kaydedilir: sayı alanı kutudan çıkınca, liste ve maliyet değiştiği anda (✓ Kaydedildi). **Hesap ve kurallar**: başlangıç bakiyesi, işlem başı risk hedefi, günlük zarar ve toplam drawdown limitleri, kâr hedefi. Bunlar her hesaba ayrı ayrı uygulanır; Demo hesap yalnız başlangıç bakiyesinde kendi başlangıcını kullanır; **Gelişmiş** altında breakeven eşiği ve fiyatsız işlem maliyeti. **Seçenek listeleri** (hesap, sembol, seans, setup, duygu, giriş TF, kural sürümü) etiket olarak: yazıp Enter ile eklenir, × ile çıkar. **Sembol maliyetleri** bir tablo: sembol ve değer yazıp **Ekle**; satırdaki değeri değiştirmek kaydeder, × siler. Varsayılanlar Trade_Journal_v2.xlsx'in Ayarlar sayfasındakilerdir." },
       { h: "Backtest" },
-      { p: "Replay (geri oynatma) işlemlerin, Journal'dan ayrı bir defterde. Liste en yenisi üstte: tarih, parite, setup, seans, **kural sürümü**, **örneklem**, **net R** ve **MFE**; satırda **!** varsa o işlemde bir sorun vardır. Satıra tıklamak kartını açar. Grafikte geri oynatma açıkken **İşlem kaydet** ile kaydettiğin işlem buraya düşer; **+ İşlem** ile elle de eklenir. Fiyat girmeden yalnız **Manuel R** ile de kaydedilebilir." },
+      { p: "Replay (geri oynatma) işlemlerin, Journal'dan ayrı bir defterde. Liste en yenisi üstte: tarih, sembol, setup, seans, **kural sürümü**, **örneklem**, **net R** ve **MFE**; satırda **!** varsa o işlemde bir sorun vardır. Satıra tıklamak kartını açar. Grafikte geri oynatma açıkken **İşlem kaydet** ile kaydettiğin işlem buraya düşer; **+ İşlem** ile elle de eklenir. Fiyat girmeden yalnız **Manuel R** ile de kaydedilebilir." },
       {
         items: [
-          { t: "Kart", d: "Tarih, saat, parite, seans/KZ, yön, setup, HTF bias, giriş TF, **kural sürümü** (v1, v2…), **örneklem** (Geliştirme ya da Kör test), giriş, stop, TP, çıkış, manuel R, **MFE (R)** (stop vurulana kadar, en geç gün sonu, lehine gidilen en uzak nokta), tüm kurallar sağlandı mı, ekran görüntüsü, not." },
-          { t: "Hesaplananlar", d: "Plan R:R, **brüt R** (manuel R ya da fiyattan), **maliyet (R)** (Ayarlar'daki parite maliyeti ÷ stop mesafesi; fiyatsız işlemde ve maliyeti tanımsız paritede **fiyatsız işlem maliyeti**), **net R**, sonuç, kümülatif net R, drawdown (R), seriler, challenge simülasyonunun deneme no, deneme ve gün K/Z yüzdesi ve **Geçti/Kaldı**." },
-          { t: "Kontrol", d: "Satırda bir sorun varsa **!** çıkar, üzerine gelince ne olduğunu yazar: stop ya da TP yanlış tarafta, sonuç eksik, MFE sonuçtan küçük, MFE eksik, sürüm/örneklem eksik, parite maliyeti yok. Boş değilse satırı düzelt." },
+          { t: "Kart", d: "Tarih, saat, sembol, seans/KZ, yön, setup, HTF bias, giriş TF, **kural sürümü** (v1, v2…), **örneklem** (Geliştirme ya da Kör test), giriş, stop, TP, çıkış, manuel R, **MFE (R)** (stop vurulana kadar, en geç gün sonu, lehine gidilen en uzak nokta), tüm kurallar sağlandı mı, ekran görüntüsü, not." },
+          { t: "Hesaplananlar", d: "Plan R:R, **brüt R** (manuel R ya da fiyattan), **maliyet (R)** (Ayarlar'daki sembol maliyeti ÷ stop mesafesi; fiyatsız işlemde ve maliyeti tanımsız sembolde **fiyatsız işlem maliyeti**), **net R**, sonuç, kümülatif net R, drawdown (R), seriler, challenge simülasyonunun deneme no, deneme ve gün K/Z yüzdesi ve **Geçti/Kaldı**." },
+          { t: "Kontrol", d: "Satırda bir sorun varsa **!** çıkar, üzerine gelince ne olduğunu yazar: stop ya da TP yanlış tarafta, sonuç eksik, MFE sonuçtan küçük, MFE eksik, sürüm/örneklem eksik, sembol maliyeti yok. Boş değilse satırı düzelt." },
         ],
       },
       { h: "Excel'den al" },
@@ -555,21 +555,21 @@ export const SECTIONS = [
           { ui: "Excel ▾ · Excel'e aktar", t: "Dışa aktarma", d: "Journal, Backtest ve Ayarlar'ı Trade_Journal düzeninde bir Excel dosyası olarak indirir (**Trade_Journal_tarih.xlsx**). Tarih ve saat gerçek Excel tarihidir; Sonuç R ve Sonuç değer olarak yazılır. Dosya **Excel'den al** ile geri okunabilir: hiçbir işlem ikinci kez eklenmez." },
           { ui: "Excel ▾ · Excel'den al…", t: "İçe aktarma", d: "Trade_Journal Excel dosyasını (.xlsx, en fazla 10 MB) seçersin; önce ne bulduğunu gösterir: **Journal** ve **Backtest** sayfalarında kaç yeni işlem var, kaçı zaten kayıtlı, hangi satır neden okunamadı. **İçe aktar** deyince yeni işlemlerin hepsi birlikte kaydedilir." },
           { t: "Sütunlar", d: "Başlık adına göre bulunur, sırası önemli değil. Gri (hesaplanan) sütunlar okunmaz, terminal yeniden hesaplar. Tarih ve saat Türkiye saatidir; dosyada çıkış saati olmadığından çıkış giriş saatine yazılır. Şablonun **ÖRNEK SATIR** notlu satırı atlanır." },
-          { t: "Tekrar aktarmak", d: "Aynı dosyayı büyüdükçe yeniden seçebilirsin: zaten kayıtlı işlemler (aynı defter, parite, yön, dakika ve fiyatlar) ikinci kez eklenmez." },
-          { t: "Ayarlar", d: "İstersen **Ayarlar sayfasını da al** ile bakiye, kurallar, listeler ve parite maliyetleri dosyadakilerle değişir; işaretlemezsen ayarlara dokunulmaz." },
+          { t: "Tekrar aktarmak", d: "Aynı dosyayı büyüdükçe yeniden seçebilirsin: zaten kayıtlı işlemler (aynı defter, sembol, yön, dakika ve fiyatlar) ikinci kez eklenmez." },
+          { t: "Ayarlar", d: "İstersen **Ayarlar sayfasını da al** ile bakiye, kurallar, listeler ve sembol maliyetleri dosyadakilerle değişir; işaretlemezsen ayarlara dokunulmaz." },
         ],
       },
       { h: "BT Analiz" },
       { p: "Önce hüküm: son kural sürümünün kenarı **kanıtlandı mı**. Kör test işlemi varsa ona göre, yoksa bütün işlemlere göre (o zaman daha iyimser olduğu yazılır); 30 işleme kadar \"Henüz kanıtlanmadı\" ve ilerleme çubuğu. Altında üç bilgi: **En iyi hedef**, **Challenge** (geçen / biten deneme) ve **Maliyetin payı**. Dört tablo **Ayrıntılar** altında:" },
       {
         items: [
-          { t: "1) Güvenilirlik", d: "Tümü, Geliştirme, Kör test, kurallara uyulan ve uyulmayan işlemler ve her kural sürümü için: işlem sayısı, win %, ortalama ve toplam net R, profit factor, standart sapma, **t** ve **%95 alt sınır**. **Karar**: 30 işlemden azsa \"Az örnek\"; alt sınır 0'ın üstündeyse \"Anlamlı pozitif kenar\"; ortalama pozitif ama alt sınır değilse \"Pozitif ama şans olabilir\"; değilse \"Kenar yok\". Asıl karar **Kör test** satırına göre verilir." },
+          { t: "1) Güvenilirlik", d: "Tümü, Geliştirme, Kör test, kurallara uyulan ve uyulmayan işlemler ve her kural sürümü için: işlem sayısı, kazanma oranı, ortalama ve toplam net R, kâr faktörü, standart sapma, **t** ve **%95 alt sınır**. **Karar**: 30 işlemden azsa \"Az örnek\"; alt sınır 0'ın üstündeyse \"Anlamlı pozitif kenar\"; ortalama pozitif ama alt sınır değilse \"Pozitif ama şans olabilir\"; değilse \"Kenar yok\". Asıl karar **Kör test** satırına göre verilir." },
           { t: "2) TP simülasyonu", d: "MFE girilen işlemler 1R, 1.5R, 2R, 2.5R, 3R, 4R ve 5R hedeflerle yeniden oynanır: MFE hedefe ulaştıysa +hedef, ulaşmadıysa −1R; maliyet düşülür. En iyi hedef yeşil; gerçekleşen sonuçla farkı yanında." },
           { t: "3) Challenge simülasyonu", d: "Backtest sırasıyla Ayarlar'daki risk ve kurallarla oynanır: kâr hedefine ulaşınca **Geçti**, toplam ya da günlük limite değince **Kaldı**, sonraki işlem yeni deneme başlatır. Deneme sayısı, geçen, kalan, süren, geçme oranı ve deneme başına işlem." },
           { t: "4) Maliyet etkisi", d: "Ortalama brüt R, maliyet ve net R; maliyetin brüt beklentiden yediği pay." },
         ],
       },
-      { tip: "Kuralları başlamadan yaz ve sürüm ver; önce Geliştirme dönemi, kurallar donunca hiç bakmadığın aylarda Kör test. Kazananları değil HER setup'ı kaydet; atladığın kayıplar beklentiyi şişirir. Forward teste geçiş: Kör test ≥ 30 işlem ve %95 alt sınır > 0." },
+      { tip: "Kuralları başlamadan yaz ve sürüm ver; önce Geliştirme dönemi, kurallar donunca hiç bakmadığın aylarda Kör test. Kazananları değil HER setup'ı kaydet; atladığın zararlı işlemler beklentiyi şişirir. Forward teste geçiş: Kör test ≥ 30 işlem ve %95 alt sınır > 0." },
     ],
   },
 
@@ -593,7 +593,7 @@ export const SECTIONS = [
 
   {
     id: "kayitli",
-    title: "Kayıtlı chartlar",
+    title: "Kayıtlı grafikler",
     lead: "Bir analizi, o anki görüntüsü ve çizimleriyle saklamak için.",
     blocks: [
       { h: "Kaydetmek" },
@@ -605,7 +605,7 @@ export const SECTIONS = [
         ],
       },
       { p: "Kayda o an ekranda görünen çizimler ve görünen zaman aralığı yazılır. Gizlediğin ya da başka periyotlara ait çizimler kayda girmez." },
-      { h: "Kayıtlı Chartlar sekmesi" },
+      { h: "Kayıtlı grafikler sayfası" },
       {
         items: [
           { ui: "Ara", t: "Arama", d: "İsimde, notta, etiketlerde ve sembolde arar." },
@@ -613,7 +613,7 @@ export const SECTIONS = [
           { ui: "Aç", t: "Aç", d: "Kaydı canlı grafikte açar." },
           { ui: "Düzenle", t: "Düzenle", d: "İsmi, notu ve etiketleri değiştirir." },
           { ui: "Sil", t: "Sil", d: "Kaydı onay aldıktan sonra siler." },
-          { t: "Ayrıntı penceresi", d: "Büyük resim, kaydedilen zaman aralığı ve **o aralıkta çıkmış haberler**. Buradan da **Canlı chart'ta aç**, **Kaydet** ve **Sil**." },
+          { t: "Ayrıntı penceresi", d: "Büyük resim, kaydedilen zaman aralığı ve **o aralıkta çıkmış haberler**. Buradan da **Canlı grafikte aç**, **Kaydet** ve **Sil**." },
         ],
       },
       { h: "Kayıtlı görünüm" },
@@ -658,11 +658,11 @@ export const SECTIONS = [
     blocks: [
       {
         items: [
-          { t: "Kaynaklar", d: "Kaynaklar dört grupta: **Birincil kaynak** (kurumların kendi duyuruları), **Piyasa masası**, **Ajans** ve **Kripto**. Kutularla kaynak seçersin; grup başlığındaki **tümünü seç / tümünü kaldır** o grubun hepsini birden değiştirir. Yandaki sayı kaynaktaki haber sayısıdır. Sayı artmıyorsa sebebi yazar: **kapalı** (kaynaktan yeni başlık çekilmiyor) ya da **⚠ erişim yok** (kaynak otomatik okuyuculara izin vermiyor; 6 saatte bir yeniden denenir)." },
+          { t: "Kaynaklar", d: "Kaynaklar dört grupta: **Birincil kaynak** (kurumların kendi duyuruları), **Piyasa masası**, **Ajans** ve **Kripto**. Kutularla kaynak seçersin; grup başlığındaki **Tümünü seç / Tümünü kaldır** o grubun hepsini birden değiştirir. Yandaki sayı kaynaktaki haber sayısıdır. Sayı artmıyorsa sebebi yazar: **kapalı** (kaynaktan yeni başlık çekilmiyor) ya da **⚠ erişim yok** (kaynak otomatik okuyuculara izin vermiyor; 6 saatte bir yeniden denenir)." },
           { ui: "↻", t: "Yenile", d: "Kaynakları hemen yeniden tarar." },
           { ui: "Başlıkta ara…", t: "Arama", d: "Başlıklarda arar." },
           { ui: "☐", t: "Yalnız favoriler", d: "Yalnız yıldızladığın haberleri gösterir." },
-          { ui: "hepsi ▾", t: "Enstrüman", d: "Bir enstrümanla ilgili haberleri gösterir." },
+          { ui: "Hepsi ▾", t: "Sembol", d: "Bir sembolle ilgili haberleri gösterir." },
           { t: "Haftanın takvimi", d: "Geniş ekranda başlıkların yanında: bugünden hafta sonuna orta ve yüksek etkili haberler, beklenti ve önceki değerleriyle, takip ettiğin para birimlerinden. Dar ekranda üst çubuktaki geri sayıma dokun." },
           { t: "Birincil şerit", d: "Her birincil kaynağın en son duyurusu, en üstte ve sabit sırada. Bu kurumlar ayda birkaç duyuru yapar ama piyasayı en çok onlar oynatır; zaman sırasında kaybolmasınlar diye ayrı dururlar." },
           { t: "Gündemdeki semboller", d: "Son 7 günde en az 5 haberde geçen, izleme listende olmayan semboller. **Ekle** sembolü listene ekler." },
@@ -682,7 +682,7 @@ export const SECTIONS = [
       { h: "Geri sayım" },
       {
         items: [
-          { ui: "● USD CPI 2sa 14dk", t: "Sıradaki haber", d: "Gri nokta: yaklaşan önemli haber yok. Kırmızı nokta: sıradaki kırmızı haber; turuncu nokta: turuncu haber (yalnız **kırmızı + turuncu** seçiliyse). Aynı dakikadaki birden çok haber tek satırda **+2** gibi sayılır." },
+          { ui: "● USD CPI 2 sa 14 dk", t: "Sıradaki haber", d: "Gri nokta: yaklaşan önemli haber yok. Kırmızı nokta: sıradaki haber yüksek etkili; turuncu nokta: orta etkili (yalnız ⚙ ayarlarında **orta ve yüksek** seçiliyse). Aynı dakikadaki birden çok haber tek satırda **+2** gibi sayılır." },
           { ui: "sarı", t: "Uyarı süresi", d: "Haberden **Uyarı** ayarı kadar önce hap sarıya döner; sayfada bir bildirim ve ses, **Telefona** açıksa Telegram'a ya da bildirim açtığın cihazlara bir mesaj gelir." },
           { ui: "⛔ −0:42", t: "Yasak penceresi", d: "Haberden önceki ve sonraki birkaç dakika (varsayılan ±2 dk). Hap kırmızı yanıp söner; önce habere, yayımlandıktan sonra pencerenin bitişine kalan süreyi sayar. Bu sürede yeni işlem açma." },
         ],
@@ -692,7 +692,7 @@ export const SECTIONS = [
         items: [
           { t: "Günler", d: "Haftanın olayları gün gün, grafiğin saat dilimine göre. Bugün vurgulanır, geçmiş olaylar soluk durur, sıradaki haber vurgulanır ve yanında geri sayım vardır." },
           { t: "Satır", d: "Saat, etki rengi (kırmızı = yüksek, turuncu = orta, sarı = düşük, gri = tatil), para birimi, olayın adı (tıklayınca ForexFactory'de açılır) ve **T** tahmin, **Ö** önceki değer. Saati belli olmayan olaylar **gün boyu** ya da **belirsiz** yazar ve geri sayılmaz." },
-          { ui: "Kırmızı · +Turuncu · Hepsi", t: "Etki süzgeci", d: "Listede hangi etki düzeyinin görüneceği. Yalnız listeyi değiştirir; geri sayımı ve uyarıları ⚙ ayarları belirler." },
+          { ui: "Yüksek · Orta ve yüksek · Hepsi", t: "Etki süzgeci", d: "Listede hangi etki düzeyinin görüneceği. Yalnız listeyi değiştirir; geri sayımı ve uyarıları ⚙ ayarları belirler." },
           { ui: "Hepsi · USD · EUR…", t: "Para birimleri", d: "Hangi ülkelerin haberleri senin için önemli. Seçimin listeyi, geri sayımı, uyarıları ve grafikteki çizgileri birlikte belirler. **Hepsi** her para birimini sayar; IMF, G20 gibi tüm piyasaları ilgilendiren olaylar her seçimde görünür. Başlangıçta USD, EUR ve GBP seçilidir." },
         ],
       },
@@ -712,8 +712,8 @@ export const SECTIONS = [
 
   {
     id: "prop-bekci",
-    title: "Prop bekçisi (günlük kayıp)",
-    lead: "Canlı prop hesabının firmanın günlük ve toplam zarar tabanlarına ne kadar uzak olduğunu anlık gösterir. MT5 köprüsü gelene kadar bakiye senin platformdan okuyup girdiğin bakiyedir; sonrasını günlükteki işlemlerinden ben eklerim, açık işlemlerini canlı fiyatla değerlerim. Panelde bir değerin üzerine gelince formülü, o anki sayılarla yazar (örneğin kalan = özsermaye − taban).",
+    title: "Prop bekçisi (günlük zarar)",
+    lead: "Canlı prop hesabının firmanın günlük ve toplam zarar tabanlarına ne kadar uzak olduğunu anlık gösterir. MT5 köprüsü gelene kadar bakiye senin platformdan okuyup girdiğin bakiyedir; sonrasını günlükteki işlemlerinden ben eklerim, açık işlemlerini canlı fiyatla değerlerim. Panelde bir değerin üzerine gelince formülü, o anki sayılarla yazar (örneğin kalan = net değer − taban).",
     blocks: [
       { h: "Kurmak" },
       {
@@ -727,8 +727,8 @@ export const SECTIONS = [
       { h: "Panel" },
       {
         items: [
-          { t: "Özsermaye · Bakiye · Açık K/Z · Bugün kapanan", d: "Özsermaye = bakiye + açık pozisyonların canlı kâr/zararı (long satış fiyatından, short alış fiyatından). **Bugün kapanan**, firmanın gününde kapanan işlemlerin toplamı." },
-          { t: "Günlük zarar", d: "Firmanın sıfırlama saatindeki bakiyeden (gün başı) başlangıç bakiyesinin yüzdesi kadar aşağısı tabandır. Çubuk kullanılan kısmı gösterir; özsermaye tabanın altına inerse **İHLAL**." },
+          { t: "Net değer · Bakiye · Açık K/Z · Bugün kapanan", d: "Net değer = bakiye + açık pozisyonların canlı kâr/zararı (long satış fiyatından, short alış fiyatından). **Bugün kapanan**, firmanın gününde kapanan işlemlerin toplamı." },
+          { t: "Günlük zarar", d: "Firmanın sıfırlama saatindeki bakiyeden (gün başı) başlangıç bakiyesinin yüzdesi kadar aşağısı tabandır. Çubuk kullanılan kısmı gösterir; net değer tabanın altına inerse **İHLAL**." },
           { t: "Toplam zarar", d: "Statik limitte başlangıç bakiyesinden, takipli limitte ulaşılan zirveden ölçülür. **Başlangıçta durur** seçiliyse taban yukarı kayar ama başlangıç bakiyesini geçmez." },
           { t: "Kâr hedefi", d: "Hedefe kalan tutar ve ilerleme." },
           { t: "Stoplar vurursa", d: "Açık pozisyonların hepsi stop olsa hangi limite ne kalır. Stopsuz pozisyon varsa uyarır: zararı sınırsızdır." },
@@ -756,7 +756,7 @@ export const SECTIONS = [
           { ui: "SAT · AL", t: "Yön", d: "Short ya da long. Pencere canlı grafikten açıldıysa düğmelerin altında satış ve alış fiyatları yazar; long'da giriş alış fiyatından gelir." },
           { t: "Giriş · Stop (SL) · Hedef (TP)", d: "Fiyat seviyeleri. Stop ve hedef isteğe bağlıdır ama stop girilmezse işlem R ile puanlanamaz. Stop yanlış taraftaysa pencere uyarır." },
           { t: "Giriş zamanı", d: "Saniyesine kadar." },
-          { t: "Pozisyon büyüklüğü", d: "Açılır bölüm. **Riskten lot hesapla** seçiliyken hesap bakiyesi, risk yüzdesi ve stoptan lotu hesaplar; **Lotu ben gireyim** seçiliyken lotu sen yazarsın, lot kutusundaki **−** ve **+** lot adımı kadar değiştirir. Stop ve hedefi fiyat yerine pip mesafesiyle de girebilirsin. Altta stop mesafesi, pip değeri, risk tutarı, kâr ve R:R, nominal değer ve teminat görünür. Hesap para birimine çevirmek için gereken kur alınamazsa uyarır. Prop hesabı kuruluysa bakiye alanı canlı özsermayeyle dolar (sen yazmadıysan)." },
+          { t: "Pozisyon büyüklüğü", d: "Açılır bölüm. **Riskten lot hesapla** seçiliyken hesap bakiyesi, risk yüzdesi ve stoptan lotu hesaplar; **Lotu ben gireyim** seçiliyken lotu sen yazarsın, lot kutusundaki **−** ve **+** lot adımı kadar değiştirir. Stop ve hedefi fiyat yerine pip mesafesiyle de girebilirsin. Altta stop mesafesi, pip değeri, risk tutarı, kâr ve R:R, nominal değer ve teminat görünür. Hesap para birimine çevirmek için gereken kur alınamazsa uyarır. Prop hesabı kuruluysa bakiye alanı canlı net değerle dolar (sen yazmadıysan)." },
           { ui: "Limitten %38", t: "Limitten", d: "Prop hesabı kuruluysa: bu stop vurursa, firmanın bugün (ya da toplamda) hâlâ izin verdiği zararın yüzde kaçını harcar. **AŞAR** yazıyorsa bu stop tek başına hesabı kapatır." },
           { t: "Setup", d: "Örneğin FVG, Order block, BOS. Daha önce yazdıkların öneri olarak gelir; günlükteki dağılım tablosu bu alana göre gruplar." },
           { t: "Not", d: "Neden girdiğin, ne öğrendiğin." },
@@ -779,11 +779,11 @@ export const SECTIONS = [
           { t: "Kâr hedefi (%)", d: "Geçmen gereken kâr. 0 = hedef yok (fonlanmış hesap)." },
           { t: "Günlük zarar limiti (%)", d: "Bir günde kaybedebileceğin en fazla tutar. **Sıfırlama saati** ve **saat dilimi** günün ne zaman başladığını belirler." },
           { t: "Toplam zarar limiti (%)", d: "Hesabın toplamda düşebileceği en alt sınır." },
-          { t: "Düşüş türü", d: "**Statik**: başlangıç bakiyesinden ölçülür. **Gün sonu takipli**: en yüksek gün sonu bakiyesini izler. **Anlık takipli**: en yüksek özsermayeyi anında izler. **Takip başlangıç bakiyesinde dursun** seçiliyse takip eden limit başlangıç bakiyesine ulaşınca orada sabitlenir." },
+          { t: "Düşüş türü", d: "**Statik**: başlangıç bakiyesinden ölçülür. **Gün sonu takipli**: en yüksek gün sonu bakiyesini izler. **Anlık takipli**: en yüksek net değeri anında izler. **Takip başlangıç bakiyesinde dursun** seçiliyse takip eden limit başlangıç bakiyesine ulaşınca orada sabitlenir." },
           { t: "Asgari işlem günü", d: "Pozisyon açman gereken en az gün sayısı." },
           { t: "Asgari kârlı gün ve eşik", d: "En az kaç günün, bakiyenin en az yüzde kaçı kadar kârla kapanması gerektiği." },
           { t: "Tutarlılık", d: "En iyi günün toplam kâr içindeki payının üst sınırı. İhlal sayılmaz, ödemeyi bekletir." },
-          { t: "Değerlendirme raporu", d: "Backtest'te ya da günlükte profil seçince çıkar: **Kurallar sağlandı** ya da **Hesap kuralları ihlal etti**; son bakiye, zirve özsermaye, işlem günü, kârlı gün sayısı ve hangi kuralın ne zaman çiğnendiği." },
+          { t: "Değerlendirme raporu", d: "Backtest'te ya da günlükte profil seçince çıkar: **Kurallar sağlandı** ya da **Hesap kuralları ihlal etti**; son bakiye, zirve net değer, işlem günü, kârlı gün sayısı ve hangi kuralın ne zaman çiğnendiği." },
         ],
       },
     ],
@@ -817,7 +817,7 @@ export const SECTIONS = [
   {
     id: "kisayollar",
     title: "Klavye kısayolları",
-    lead: "Kısayollar Canlı Chart'ta çalışır; bir yazı kutusundayken devre dışıdır. **⌘** Windows'ta **Ctrl**, **⌥** Windows'ta **Alt** tuşudur.",
+    lead: "Kısayollar canlı grafikte çalışır; bir yazı kutusundayken devre dışıdır. **⌘** Windows'ta **Ctrl**, **⌥** Windows'ta **Alt** tuşudur.",
     blocks: [
       {
         keys: [
@@ -844,7 +844,7 @@ export const SECTIONS = [
           { k: "→ ←", d: "Grafiği bir bar sağa / sola kaydır (geri oynatmada bir bar ileri / geri)" },
           { k: "⌘ → ←", d: "Grafiği daha uzağa kaydır (ekranın beşte biri)" },
           { k: "⌘ ↑ ↓", d: "Yakınlaştır / uzaklaştır" },
-          { k: "⌥ R", d: "Grafiği sıfırla: auto ölçek, varsayılan bar genişliği, en yeni barlar" },
+          { k: "⌥ R", d: "Grafiği sıfırla: otomatik ölçek, varsayılan bar genişliği, en yeni barlar" },
         ],
       },
     ],
@@ -897,7 +897,7 @@ export const SECTIONS = [
           { t: "CISD", d: "Teslimat değişimi: fiyatı son uca taşıyan aynı yönlü mum dizisinin ilk açılışının ötesinde kapanış; MSS'ten önce gelen dönüş uyarısı." },
           { t: "CRT", d: "Mum aralığı teorisi: üst periyotta bir mumun ucunu süpürüp aralığa geri dönen ikinci mum; hedef aralığın öbür ucu." },
           { t: "Dealing range / EQ", d: "Fiyatın içinde işlem gördüğü aralık: son swing dibinden son swing tepesine. Ortası (EQ, denge) premium'u discount'tan ayırır." },
-          { t: "SMT", d: "İlişkili iki enstrüman arasındaki uyumsuzluk: biri yeni tepe/dip yaparken öteki yapamaz." },
+          { t: "SMT", d: "İlişkili iki sembol arasındaki uyumsuzluk: biri yeni tepe/dip yaparken öteki yapamaz." },
           { t: "EQH / EQL", d: "Eşit tepeler / eşit dipler: birbirine çok yakın tepe ya da diplerin oluşturduğu tek likidite havuzu." },
           { t: "ITH / ITL", d: "Ara vadeli tepe / dip: iki yanında daha alçak (yüksek) kısa vadeli tepe (dip) olan kısa vadeli tepe (dip). Kısa vadeli tepe üç mumluk swing'dir." },
           { t: "CE", d: "Consequent encroachment: FVG'nin (ya da fitilin) %50 noktası; ICT'nin boşluğu okuduğu çizgi." },

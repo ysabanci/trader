@@ -87,7 +87,7 @@ func (s *Server) instrumentSize(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if req.Spec.Symbol == "" {
-		writeErr(w, http.StatusBadRequest, errors.New("enstrüman tanımı gerekli"))
+		writeErr(w, http.StatusBadRequest, errors.New("sembol tanımı gerekli"))
 		return
 	}
 	size, err := instrument.Calculate(req)

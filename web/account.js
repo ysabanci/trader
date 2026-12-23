@@ -95,7 +95,7 @@ function setCount(n) {
   if (n > 0) btn.append(el("span", { class: "dot-badge", title: `${n} kayıt isteği bekliyor` }));
 }
 
-const dateFmt = new Intl.DateTimeFormat("tr-TR", { dateStyle: "short", timeStyle: "short" });
+const dateFmt = new Intl.DateTimeFormat("tr-TR", { dateStyle: "medium", timeStyle: "short" });
 
 // render lists the requests. Everything shown was typed by the applicant, so
 // it goes in as text only — never as markup.

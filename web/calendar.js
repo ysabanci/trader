@@ -11,7 +11,7 @@ import { logicalToX } from "./coords.js";
 import { chime, pushOnHere } from "./alerts.js";
 import { onPane, togglePane, sidePane } from "./sidebar.js";
 
-const IMPACT_LABEL = { high: "Kırmızı", medium: "Turuncu", low: "Düşük", holiday: "Tatil" };
+const IMPACT_LABEL = { high: "Yüksek etkili", medium: "Orta etkili", low: "Düşük etkili", holiday: "Tatil" };
 const VIEW_KEY = "calendar.view";
 
 const state = {
@@ -174,7 +174,7 @@ function countdown(ms) {
   if (ms < 3600e3) return clock(ms);
   const m = Math.floor(ms / 60000);
   const d = Math.floor(m / 1440), h = Math.floor((m % 1440) / 60), mm = m % 60;
-  return d ? `${d}g ${h}sa` : `${h}sa ${mm}dk`;
+  return d ? `${d} g ${h} sa` : `${h} sa ${mm} dk`;
 }
 
 // warn tells the page once when a release enters its warning time and once
@@ -232,14 +232,14 @@ const dayKey = (ms) => zoned(ms).toISOString().slice(0, 10);
 
 function stamp(ms) {
   const d = zoned(ms);
-  return `${DAYS[d.getUTCDay()]} ${d.getUTCDate()} ${MONTHS[d.getUTCMonth()]} ${hm(ms)}`;
+  return `${d.getUTCDate()} ${MONTHS[d.getUTCMonth()]} ${DAYS[d.getUTCDay()]} ${hm(ms)}`;
 }
 
 function dayTitle(key) {
   const today = dayKey(Date.now());
   const tomorrow = dayKey(Date.now() + 86400e3);
   const d = new Date(`${key}T00:00:00Z`);
-  const name = `${DAYS[d.getUTCDay()]} ${d.getUTCDate()} ${MONTHS[d.getUTCMonth()]}`;
+  const name = `${d.getUTCDate()} ${MONTHS[d.getUTCMonth()]} ${DAYS[d.getUTCDay()]}`;
   return key === today ? `Bugün · ${name}` : key === tomorrow ? `Yarın · ${name}` : name;
 }
 
@@ -351,7 +351,7 @@ function render() {
     ]),
     state.settings ? settings() : null,
     el("div", { class: "cal-filters" }, [
-      el("div", { class: "tf-chips", role: "group", "aria-label": "Etki" }, [["high", "Kırmızı"], ["medium", "+Turuncu"], ["all", "Hepsi"]].map(([v, label]) => el("button", {
+      el("div", { class: "tf-chips", role: "group", "aria-label": "Etki" }, [["high", "Yüksek"], ["medium", "Orta ve yüksek"], ["all", "Hepsi"]].map(([v, label]) => el("button", {
         type: "button", class: "tf-chip" + (state.view === v ? " on" : ""), text: label,
         title: "Listede gösterilecek etki düzeyi (yalnız bu liste)",
         onclick: () => { state.view = v; try { localStorage.setItem(VIEW_KEY, v); } catch { /* a preference */ } render(); },
@@ -403,7 +403,7 @@ function row(e, now, st) {
     el("span", { class: "cal-imp", title: IMPACT_LABEL[e.impact] || e.impact }),
     el("span", { class: "cal-ccy", text: e.currency === "ALL" ? "Tümü" : e.currency }),
     el("span", { class: "cal-title", title: e.title }, [e.url ? extLink(e.url, e.title) : document.createTextNode(e.title)]),
-    el("span", { class: "cal-nums", text: nums, title: "T: tahmin · Ö: önceki" }),
+    el("span", { class: "cal-nums", text: nums, title: "Beklenti ve önceki değer" }),
     el("span", { class: "cal-left", text: isNext ? countdown(e.ms - now) : "" }),
   ]);
 }
@@ -453,7 +453,7 @@ function settings() {
     document.createTextNode(" " + label),
   ]);
   return el("div", { class: "cal-settings" }, [
-    el("label", {}, ["Geri sayım ", sel("impact", [["high", "yalnız kırmızı"], ["medium", "kırmızı + turuncu"]], "Hangi haberler geri sayılır, uyarılır ve grafikte gösterilir")]),
+    el("label", {}, ["Geri sayım ", sel("impact", [["high", "yalnız yüksek etkili"], ["medium", "orta ve yüksek etkili"]], "Hangi haberler geri sayılır, uyarılır ve grafikte gösterilir")]),
     el("label", {}, ["Uyarı ", sel("leadMin", [[0, "kapalı"], [5, "5 dk önce"], [10, "10 dk önce"], [15, "15 dk önce"], [30, "30 dk önce"], [60, "1 saat önce"]], "Haberden ne kadar önce haber verilsin")]),
     el("label", {}, ["Yasak penceresi ", sel("windowMin", [[0, "yok"], [1, "±1 dk"], [2, "±2 dk"], [3, "±3 dk"], [5, "±5 dk"], [10, "±10 dk"], [15, "±15 dk"]], "Haberin öncesi ve sonrasında işlem açılmaması gereken süre (FTMO ve çoğu firma ±2 dk)")]),
     check("telegram", "Telefona", state.phone ? "Uyarı Telegram'a ya da bildirim olarak da gitsin" : "Telegram ya da bildirim açık değil — Alarmlar penceresinden aç", !state.phone),

@@ -34,6 +34,24 @@ const faint = () => js(`(() => {
     if (ratio < (px >= 24 || (px >= 18.6 && +cs.fontWeight >= 700) ? 3 : 4.5) - 0.01) out[(e.className || e.tagName) + ' in ' + (e.parentElement.className || e.parentElement.tagName)] = ratio.toFixed(2) + ' ' + text.slice(0, 20);
   }
   return out; })()`);
+// odd lists what breaks the one voice the pages share: a size off the scale
+// (a hero figure has its own), capitals set by style, text cut short, a loss
+// written with a hyphen, a zero with a sign.
+const SCALE = [11, 12, 13, 14, 15, 16, 20, 28, 40];
+const odd = () => js(`(() => {
+  const out = new Set(), walk = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+  for (let n; (n = walk.nextNode());) {
+    const text = n.textContent.replace(/\\s+/g, ' ').trim(), e = n.parentElement;
+    if (!/[\\p{L}\\p{N}]{2}/u.test(text) || !e || e.closest('svg, script, style, option, [hidden], .hh-value, .edge-value') || !e.getClientRects().length) continue;
+    const cs = getComputedStyle(e), size = parseFloat(cs.fontSize) * (e.currentCSSZoom || 1), at = (e.className || e.tagName) + ' «' + text.slice(0, 24) + '»';
+    if (!size || cs.visibility === 'hidden') continue; // written for a wider screen
+    if (!${JSON.stringify(SCALE)}.includes(size)) out.add(size + 'px ' + at);
+    if (cs.textTransform === 'uppercase') out.add('büyük harf ' + at);
+    if (/(^|[\\s(])-\\d/.test(text) && !/UTC|[A-Z]-\\d/.test(text)) out.add('tire ' + at);
+    if (/(^|[\\s(])[+−]0([.,]0+)?(?![\\d.,:])/.test(text)) out.add('işaretli sıfır ' + at);
+    for (let p = e, i = 0; p && i < 2; p = p.parentElement, i++) if (getComputedStyle(p).textOverflow === 'ellipsis' && p.scrollWidth > p.clientWidth + 1 && !p.closest('.cp-label, .home-main, .news-item, .source-row')) out.add('kesik ' + at);
+  }
+  return [...out]; })()`);
 const go = async (path, ms = 900) => { await js(`history.pushState(null, '', '${path}'); dispatchEvent(new PopStateEvent('popstate'))`); await sleep(ms); };
 const pane = (name) => js(`${b.MOD("sidebar.js")}.then((m) => m.setPane('${name}'))`);
 
@@ -52,8 +70,10 @@ await js(`${b.MOD("core.js")}.then((m) => m.setLook('motion', 'less'))`);
 // TradingView's own green, red and blue stay as the platform draws them.
 const themes = (await js(`${b.MOD("themes.js")}.then((m) => m.THEMES.map((t) => t.id))`)).filter((id) => id !== "tradingview");
 let read = 0;
+const voice = {};
 for (const [name, reach] of PLACES) {
   await reach(); await sleep(400);
+  const off = await odd(); if (off.length) voice[name] = off;
   const found = {};
   for (const id of themes) {
     await js(`${b.MOD("core.js")}.then((m) => m.setTheme('${id}'))`); await sleep(60);
@@ -67,6 +87,15 @@ for (const [name, reach] of PLACES) {
   check(`OK ${name}: her temada yazı okunuyor`, !Object.keys(found).length, JSON.stringify(found).slice(0, 700));
 }
 check("OK bütün temalar bütün yerlerde okundu", read === themes.length * PLACES.length && themes.length === 15, `${read}`);
+
+// The same places on a phone.
+await b.send("Emulation.setDeviceMetricsOverride", { width: 390, height: 844, deviceScaleFactor: 1, mobile: true });
+await b.send("Emulation.setTouchEmulationEnabled", { enabled: true, maxTouchPoints: 5 });
+for (const [name, reach] of PLACES) {
+  await reach(); await sleep(400);
+  const off = await odd(); if (off.length) voice[`${name}, telefon`] = off;
+}
+check("OK tek ses: ölçek dışı boyut, büyük harf, kesik yazı, tireli eksi ve işaretli sıfır yok", !Object.keys(voice).length, JSON.stringify(voice).slice(0, 1500));
 
 await pane("");
 const wide = [];

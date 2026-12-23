@@ -131,7 +131,7 @@ try {
     const v = (k) => document.querySelector('#bk-panel [data-k="' + k + '"] input, #bk-panel [data-k="' + k + '"] select')?.value;
     return { cells, date: v('date'), time: v('time'), account: v('account'), session: v('session'), top: document.querySelector('#bk-panel .dj-top')?.textContent };
   })()`);
-  check("E6 Journal satırı: 03.08 10:30 TR, Funded, 2R Win", row && row.date === "2026-08-03" && row.time === "10:30" && row.account === "Funded" && row.cells.includes("+2.00R") && /Win/.test(row.top) && row.session === "London KZ", JSON.stringify(row));
+  check("E6 Journal satırı: 03.08 10:30 TR, Funded, 2R Kazanç", row && row.date === "2026-08-03" && row.time === "10:30" && row.account === "Funded" && row.cells.includes("+2.00R") && /Kazanç/.test(row.top) && row.session === "London KZ", JSON.stringify(row));
 
   await page("backtest");
   const bt = await js(`(() => {
@@ -141,7 +141,7 @@ try {
     r.click();
     return { cells, sym: document.querySelector('#bk-panel [data-k="symbol"] input')?.value, top: document.querySelector('#bk-panel .dj-top')?.textContent };
   })()`);
-  check("E7 Backtest: fiyatsız satır net −1.05R Loss, Kör test", bt && bt.sym === "XAGUSD" && bt.cells.includes("−1.05R") && /Loss/.test(bt.top), JSON.stringify(bt));
+  check("E7 Backtest: fiyatsız satır net −1.05R Zarar, Kör test", bt && bt.sym === "XAGUSD" && bt.cells.includes("−1.05R") && /Zarar/.test(bt.top), JSON.stringify(bt));
 
   // The same file again.
   await choose();

@@ -40,7 +40,7 @@
   --chart-border: #2d2e30;
   --chart-crosshair: #87898b;
   --chart-label: #4b4c4e;
-  --candle-up: #1a1b1d;
+  --candle-up: #4fd1a6;
   --candle-down: #ff5a5a;
   --candle-edge-up: #4fd1a6;
   --candle-edge-down: #ff5a5a;
@@ -109,7 +109,7 @@
   --chart-border: #e7e7e4;
   --chart-crosshair: #6b6b73;
   --chart-label: #3f3f46;
-  --candle-up: #ffffff;
+  --candle-up: #077965;
   --candle-down: #c82a39;
   --candle-edge-up: #077965;
   --candle-edge-down: #c82a39;
@@ -178,7 +178,7 @@
   --chart-border: #dfd9d2;
   --chart-crosshair: #6c6660;
   --chart-label: #3a3530;
-  --candle-up: #f5efe4;
+  --candle-up: #057052;
   --candle-down: #ac181f;
   --candle-edge-up: #057052;
   --candle-edge-down: #ac181f;
@@ -247,7 +247,7 @@
   --chart-border: #d4d9df;
   --chart-crosshair: #62676c;
   --chart-label: #31363a;
-  --candle-up: #eceef1;
+  --candle-up: #026e50;
   --candle-down: #aa171e;
   --candle-edge-up: #026e50;
   --candle-edge-down: #aa171e;
@@ -316,7 +316,7 @@
   --chart-border: #d6dcd3;
   --chart-crosshair: #646961;
   --chart-label: #333830;
-  --candle-up: #edf1ea;
+  --candle-up: #057052;
   --candle-down: #ac191f;
   --candle-edge-up: #057052;
   --candle-edge-down: #ac191f;
@@ -385,7 +385,7 @@
   --chart-border: #e5d8d9;
   --chart-crosshair: #716666;
   --chart-label: #3e3536;
-  --candle-up: #f8eff0;
+  --candle-up: #037052;
   --candle-down: #ad1a20;
   --candle-edge-up: #037052;
   --candle-edge-down: #ad1a20;
@@ -454,7 +454,7 @@
   --chart-border: #e1d1c1;
   --chart-crosshair: #726456;
   --chart-label: #4b3e30;
-  --candle-up: #f2e8d5;
+  --candle-up: #006b4d;
   --candle-down: #ab171e;
   --candle-edge-up: #006b4d;
   --candle-edge-down: #ab171e;
@@ -523,7 +523,7 @@
   --chart-border: #30363b;
   --chart-crosshair: #8b9197;
   --chart-label: #50565b;
-  --candle-up: #23272d;
+  --candle-up: #45c99f;
   --candle-down: #ff7671;
   --candle-edge-up: #45c99f;
   --candle-edge-down: #ff7671;
@@ -592,7 +592,7 @@
   --chart-border: #332d26;
   --chart-crosshair: #957d61;
   --chart-label: #4c463e;
-  --candle-up: #16110a;
+  --candle-up: #a0b340;
   --candle-down: #e06137;
   --candle-edge-up: #a0b340;
   --candle-edge-down: #e06137;
@@ -661,7 +661,7 @@
   --chart-border: #8f8f90;
   --chart-crosshair: #505051;
   --chart-label: #262627;
-  --candle-up: #ffffff;
+  --candle-up: #006446;
   --candle-down: #9e0012;
   --candle-edge-up: #006446;
   --candle-edge-down: #9e0012;
@@ -730,7 +730,7 @@
   --chart-border: #302d2a;
   --chart-crosshair: #86837e;
   --chart-label: #4a4743;
-  --candle-up: #141311;
+  --candle-up: #46caa0;
   --candle-down: #f55152;
   --candle-edge-up: #46caa0;
   --candle-edge-down: #f55152;
@@ -799,7 +799,7 @@
   --chart-border: #242e3d;
   --chart-crosshair: #7b8698;
   --chart-label: #3f4a59;
-  --candle-up: #0e1628;
+  --candle-up: #4acda2;
   --candle-down: #f85354;
   --candle-edge-up: #4acda2;
   --candle-edge-down: #f85354;
@@ -868,7 +868,7 @@
   --chart-border: #24312a;
   --chart-crosshair: #7a8a81;
   --chart-label: #3f4d45;
-  --candle-up: #0f1914;
+  --candle-up: #4acda2;
   --candle-down: #f85455;
   --candle-edge-up: #4acda2;
   --candle-edge-down: #f85455;
@@ -937,7 +937,7 @@
   --chart-border: #342a36;
   --chart-crosshair: #8d818f;
   --chart-label: #4f4552;
-  --candle-up: #1a1220;
+  --candle-up: #49cca1;
   --candle-down: #f75253;
   --candle-edge-up: #49cca1;
   --candle-edge-down: #f75253;
@@ -1006,7 +1006,7 @@
   --chart-border: #2e2e2e;
   --chart-crosshair: #7b7b7b;
   --chart-label: #404040;
-  --candle-up: #000000;
+  --candle-up: #38bf95;
   --candle-down: #e44145;
   --candle-edge-up: #38bf95;
   --candle-edge-down: #e44145;
@@ -1109,6 +1109,7 @@
   --down: #ad4f01;
   --buy: #116cbd;
   --sell: #ad4f01;
+  --candle-up: #116cbd;
   --candle-down: #ad4f01;
   --candle-edge-up: #116cbd;
   --candle-edge-down: #ad4f01;
@@ -1121,6 +1122,7 @@
   --down: #a34400;
   --buy: #0462b1;
   --sell: #a34400;
+  --candle-up: #0462b1;
   --candle-down: #a34400;
   --candle-edge-up: #0462b1;
   --candle-edge-down: #a34400;
@@ -1133,6 +1135,7 @@
   --down: #a24300;
   --buy: #0361b0;
   --sell: #a24300;
+  --candle-up: #0361b0;
   --candle-down: #a24300;
   --candle-edge-up: #0361b0;
   --candle-edge-down: #a24300;
@@ -1145,6 +1148,7 @@
   --down: #a34501;
   --buy: #0462b1;
   --sell: #a34501;
+  --candle-up: #0462b1;
   --candle-down: #a34501;
   --candle-edge-up: #0462b1;
   --candle-edge-down: #a34501;
@@ -1157,6 +1161,7 @@
   --down: #a44500;
   --buy: #0663b2;
   --sell: #a44500;
+  --candle-up: #0663b2;
   --candle-down: #a44500;
   --candle-edge-up: #0663b2;
   --candle-edge-down: #a44500;
@@ -1169,6 +1174,7 @@
   --down: #9e4100;
   --buy: #035eac;
   --sell: #9e4100;
+  --candle-up: #035eac;
   --candle-down: #9e4100;
   --candle-edge-up: #035eac;
   --candle-edge-down: #9e4100;
@@ -1181,6 +1187,7 @@
   --down: #f0852f;
   --buy: #66b8ff;
   --sell: #f0852f;
+  --candle-up: #66b8ff;
   --candle-down: #f0852f;
   --candle-edge-up: #66b8ff;
   --candle-edge-down: #f0852f;
@@ -1193,6 +1200,7 @@
   --down: #d56e00;
   --buy: #63b5ff;
   --sell: #d56e00;
+  --candle-up: #63b5ff;
   --candle-down: #d56e00;
   --candle-edge-up: #63b5ff;
   --candle-edge-down: #d56e00;
@@ -1205,6 +1213,7 @@
   --down: #9c3900;
   --buy: #0057a6;
   --sell: #9c3900;
+  --candle-up: #0057a6;
   --candle-down: #9c3900;
   --candle-edge-up: #0057a6;
   --candle-edge-down: #9c3900;
@@ -1217,6 +1226,7 @@
   --down: #e07718;
   --buy: #6cbdff;
   --sell: #e07718;
+  --candle-up: #6cbdff;
   --candle-down: #e07718;
   --candle-edge-up: #6cbdff;
   --candle-edge-down: #e07718;
@@ -1229,6 +1239,7 @@
   --down: #d66f01;
   --buy: #64b6ff;
   --sell: #d66f01;
+  --candle-up: #64b6ff;
   --candle-down: #d66f01;
   --candle-edge-up: #64b6ff;
   --candle-edge-down: #d66f01;
@@ -1241,6 +1252,7 @@
   --down: #da720d;
   --buy: #67b9ff;
   --sell: #da720d;
+  --candle-up: #67b9ff;
   --candle-down: #da720d;
   --candle-edge-up: #67b9ff;
   --candle-edge-down: #da720d;
@@ -1253,6 +1265,7 @@
   --down: #da720d;
   --buy: #67b9ff;
   --sell: #da720d;
+  --candle-up: #67b9ff;
   --candle-down: #da720d;
   --candle-edge-up: #67b9ff;
   --candle-edge-down: #da720d;
@@ -1265,6 +1278,7 @@
   --down: #d9710a;
   --buy: #66b8ff;
   --sell: #d9710a;
+  --candle-up: #66b8ff;
   --candle-down: #d9710a;
   --candle-edge-up: #66b8ff;
   --candle-edge-down: #d9710a;
@@ -1277,6 +1291,7 @@
   --down: #cb6500;
   --buy: #57a9ff;
   --sell: #cb6500;
+  --candle-up: #57a9ff;
   --candle-down: #cb6500;
   --candle-edge-up: #57a9ff;
   --candle-edge-down: #cb6500;

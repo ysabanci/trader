@@ -6,14 +6,14 @@
 
 import {
   $, $$, el, svg, api, post, css, toast, guard, onLive, quotes,
-  digitsFor, compact, ticker, onBinance, venueTag, venueName, signClass, placeMenu, ICON, ask,
+  signed, digitsFor, compact, ticker, onBinance, venueTag, venueName, signClass, placeMenu, ICON, ask,
   claimTouch, guardTouch, touchSettling, fingerDown, THEMES, THEME_GROUPS, currentTheme, setTheme
 } from "./core.js";
 
 // The chart page writes prices the way the chart's axis does (80,712.04), so
 // the watchlist, the header and the axis never show one number two ways.
 export const price = (v, symbol = state.symbol) => (Number.isFinite(v) ? chartPrice(v, digitsOf(symbol, v)) : "—");
-export const pct = (v) => (Number.isFinite(v) ? `${v >= 0 ? "+" : ""}${v.toFixed(2)}%` : "—");
+export const pct = (v) => (Number.isFinite(v) ? signed(v, (a) => `${a.toFixed(2)}%`) : "—");
 import { TOOLS, DEFAULT_STYLE } from "./tools.js";
 import { DrawingLayer } from "./drawings.js";
 import { Extremes } from "./extremes.js";
@@ -320,8 +320,9 @@ export function seriesColors() {
     // hollow candle's outline, the settings' swatches.
     rise: up || css("--up"),
     fall: down || css("--down"),
-    // The candles' own (themes.css): a rising one hollow, its body the
-    // chart's ground; TradingView's filled, with black outlines and wicks.
+    // The candles' own (themes.css), TradingView's with black outlines and
+    // wicks; a rising one is hollow, its body the chart's ground, when the
+    // trader asked for it (core.js setLook).
     candleUp: up || css("--candle-up"),
     candleDown: down || css("--candle-down"),
     edgeUp: up || css("--candle-edge-up"),
@@ -1437,8 +1438,8 @@ function updateHeaderQuote() {
   // The amount in its own span: a narrow toolbar drops it and keeps the
   // percentage (style.css).
   ch.replaceChildren(
-    el("span", { class: "chg-abs", text: `${q.change >= 0 ? "+" : ""}${chartPrice(q.change, d)} ` }),
-    `(${q.changePct >= 0 ? "+" : ""}${Number(q.changePct || 0).toFixed(2)}%)`,
+    el("span", { class: "chg-abs", text: `${signed(q.change || 0, (a) => chartPrice(a, d))} ` }),
+    `(${pct(Number(q.changePct || 0))})`,
   );
   ch.className = "sym-chg dir " + signClass(q.changePct);
   px.className = "sym-price " + signClass(q.changePct);
@@ -2068,7 +2069,7 @@ function renderLegend(bar = null) {
         el("span", { class: "lg-venue", text: venueName(state.symbol) }),
       ]),
       v("A", fmt(bar.open)), v("Y", fmt(bar.high)), v("D", fmt(bar.low)), v("K", fmt(bar.close ?? bar.value)),
-      el("span", { class: cls, text: `${move >= 0 ? "+" : ""}${fmt(move)} (${chg >= 0 ? "+" : ""}${chg.toFixed(2)}%)` }),
+      el("span", { class: cls, text: `${signed(move, fmt)} (${pct(chg)})` }),
       any ? el("button", {
         type: "button", class: "ind-act ind-hide-all", title: "Göstergeleri gizle (⌥H)", "aria-label": "Göstergeleri gizle",
         onclick: () => toggleAllIndicators(),
