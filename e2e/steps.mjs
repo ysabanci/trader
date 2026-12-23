@@ -30,6 +30,17 @@ try {
   await shot("steps-new");
   check("İA1 yeni hesabın grafiğinde üç adım duruyor, hiçbiri yapılmış değil", fresh?.count === "0/3" && !fresh.done.includes(true) && fresh.bottom > 60, JSON.stringify(fresh));
 
+  // A new account lands on Pano: the steps stand at its head, and one leads to
+  // the chart it is done on.
+  await go("/");
+  await until(`document.querySelectorAll('#view-home > #steps li').length === 3`); await sleep(600);
+  await shot("steps-home");
+  const home = await js(`({ path: location.pathname, over: document.getElementById('steps').getBoundingClientRect().bottom <= document.getElementById('home-root').getBoundingClientRect().top + 1 })`);
+  await js(`document.querySelectorAll('#steps li button')[1].click()`); await sleep(900);
+  const led = await js(`({ chart: !document.getElementById('view-chart').hidden, inChart: !!document.querySelector('#view-chart > #steps'), list: !!document.querySelector('#side-panel:not([hidden]) #sp-alerts .alert-add') })`);
+  check("İA1b yeni hesap Pano'da başlıyor: adımlar sayfanın başında, basınca grafikte yapılacağı yer açılıyor", home.path === "/pano" && home.over && led.chart && led.inChart && led.list, JSON.stringify({ home, led }));
+  await go("/grafik"); await until(`document.querySelectorAll('#steps li').length === 3`);
+
   // Each step opens the place it is done in.
   await js(`document.querySelectorAll('#steps li button')[1].click()`); await sleep(400);
   const list = await js(`document.querySelector('#side-panel:not([hidden]) #sp-alerts .alert-add')?.textContent`);

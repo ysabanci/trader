@@ -31,7 +31,7 @@ try {
   // The shell: the top bar fits on one line, the bottom bar has the five.
   const acct = await box("#account-btn"), mnav = await box("#mobile-nav");
   const labels = await js(`[...document.querySelectorAll('#mobile-nav .mn-btn')].map((b) => b.textContent.trim()).join('|')`);
-  check("P1 üst çubuk sığıyor, sayfa yana kaymıyor; altta beş düğme", acct && acct.r <= 390 && (await sideways()) <= 0 && mnav && mnav.b === 844 && labels === "Grafik|Pozisyon|Alarm|Journal|Pano",
+  check("P1 üst çubuk sığıyor, sayfa yana kaymıyor; altta beş düğme", acct && acct.r <= 390 && (await sideways()) <= 0 && mnav && mnav.b === 844 && labels === "Pano|Grafik|Pozisyon|Alarm|Journal",
     JSON.stringify({ acct, mnav, labels, side: await sideways() }));
 
   // The chart fills the space between the bars; no rail, no drawing tools.
@@ -289,16 +289,18 @@ try {
   // fell inside it now and then. The menu asks first (app.js starts the
   // account before the stream); a question before the refusal may also be
   // the page left behind, whose events CDP no longer reports.
-  const refused = sent.find((s) => s.live);
-  const next = refused && sent.find((s) => s.live && s.at > refused.at);
-  const repeated = refused ? sent.filter((s) => !s.live && s.at >= refused.at && (!next || s.at < next.at)).length : -1;
+  // Counted by the order they left in: the menu's own question can leave in
+  // the same millisecond as the stream it goes before.
+  const cut = sent.findIndex((s) => s.live), refused = sent[cut];
+  const retry = sent.findIndex((s, i) => i > cut && s.live);
+  const repeated = refused ? sent.slice(cut + 1, retry < 0 ? undefined : retry).filter((s) => !s.live).length : -1;
   const timeline = refused ? sent.map((s) => (s.live ? "live " : "me ") + (s.at - refused.at)).join(", ") : "";
   check("P17b akış açılışta koparsa oturum sorusu ikinci kez gitmiyor", refused && repeated === 0,
     JSON.stringify({ refused: !!refused, againBeforeSecondTry: repeated, timeline }));
 
   const offList = ["binance:DOGEUSDT", "binance:LTCUSDT", "binance:ADAUSDT", "binance:LINKUSDT", "binance:DOTUSDT"].find((s) => !watched.includes(s));
-  await js(`localStorage.setItem('last-symbol', ${JSON.stringify(offList)}); localStorage.setItem('view', 'chart')`);
-  await opening("/", barsOf(watched[0]));
+  await js(`localStorage.setItem('last-symbol', ${JSON.stringify(offList)})`);
+  await opening("/grafik", barsOf(watched[0]));
   const ended = await js(`window.terminal.chartState().symbol`);
   check("P18 listeden çıkmış son sembol listenin ilkine yol veriyor", ended === watched[0], JSON.stringify({ offList, ended, first: watched[0] }));
   await send("Network.emulateNetworkConditions", { offline: false, latency: 0, downloadThroughput: -1, uploadThroughput: -1 });

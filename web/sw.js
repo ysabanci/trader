@@ -20,7 +20,7 @@ self.addEventListener("push", (ev) => {
     body: m.body || "",
     tag: m.tag || undefined,
     icon: "/icon-192.png",
-    data: { url: "/" },
+    data: { url: "/grafik" }, // an alert is about the chart, not the home page
   }));
 });
 

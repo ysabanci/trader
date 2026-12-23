@@ -1,6 +1,6 @@
 // e2e_v111: three tabs with their pages under ▾, the dashboard, the account
 // menu's guide and theme, and a top bar that no longer overflows.
-import { open, tally, sleep } from "./lib.mjs";
+import { open, tally, sleep, BASE } from "./lib.mjs";
 
 const { check, print } = tally();
 const b = await open({ width: 1440, height: 900 });
@@ -12,9 +12,24 @@ const DEMO = `[...document.querySelectorAll('#home-root .home-card')].find((c) =
 const menuPick = async (text) => { await js(`[...document.querySelectorAll('.group-menu button')].find((b) => b.textContent === ${JSON.stringify(text)}).click()`); await sleep(1200); };
 
 try {
-  check("T1 üç sekme", JSON.stringify(await tabLabels()) === JSON.stringify(["Grafik", "Journal", "Pano"]), JSON.stringify(await tabLabels()));
+  check("T1 üç sekme", JSON.stringify(await tabLabels()) === JSON.stringify(["Pano", "Grafik", "Journal"]), JSON.stringify(await tabLabels()));
 
-  await js(`document.querySelector('.tab[data-group="home"]').click()`); await sleep(2500);
+  {
+    // The bare address is home: Pano, whatever was open last. A page's own
+    // address opens that page, so a reload stays, and the name leads home.
+    const visit = async (path) => { await b.send("Page.navigate", { url: BASE + path }); await sleep(3500); return { view: await view(), path: await js("location.pathname"), kept: await js("document.documentElement.dataset.first || ''") }; };
+    const onChart = await visit("/grafik/BTCUSDT/15m"), home = await visit("/");
+    await js(`document.querySelector('.tab[data-group="book"]').click()`); await sleep(800);
+    await b.send("Page.reload"); await sleep(3500);
+    const stay = await view();
+    await js(`document.querySelector('.brand').click()`); await sleep(800);
+    const led = { view: await view(), path: await js("location.pathname") };
+    check("T1b site Pano ile açılır; yenilenen sayfa yerinde kalır; Terminal yazısı Pano'ya döner",
+      onChart.view === "view-chart" && home.view === "view-home" && home.path === "/pano" && !home.kept && stay === "view-book" && led.view === "view-home" && led.path === "/pano", JSON.stringify({ onChart, home, stay, led }));
+  }
+
+  await js(`document.querySelector('.tab[data-group="home"]').click()`); await sleep(300);
+  await js(`document.querySelector('.group-menu')?.remove()`); await sleep(2200);
   const cards = await js(`[...document.querySelectorAll('#home-root .home-card h3')].map((h) => h.textContent)`);
   check("T2 Pano 6 bölüm", (await view()) === "view-home" && cards.join("|") === "Prop hesabı|Demo hesap|Sıradaki haber|Son çalan alarmlar|İzleme listesi|Son haberler", `${await view()} ${cards.join("|")}`);
   const top = await js(`(() => { const r = document.getElementById('home-root'); const first = r.firstElementChild;
