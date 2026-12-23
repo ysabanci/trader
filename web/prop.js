@@ -123,7 +123,7 @@ function rulesOf(p) {
 
 const rule = (k, v) => el("div", { class: "pc-rule" }, [
   el("span", { class: "k", text: k }),
-  el("span", { class: "v", text: v, "data-money": /bakiye|özsermaye/i.test(k) ? "" : null }),
+  el("span", { class: "v", text: v, "data-money": /bakiye|net değer/i.test(k) ? "" : null }),
 ]);
 
 function renderSelect() {
@@ -277,7 +277,7 @@ export function renderPropReport(rep, host = $("#prop-report")) {
 
   parts.push(el("div", { class: "prop-summary" }, [
     rule("Son bakiye", money(rep.finalBalance)),
-    rule("Zirve özsermaye", money(rep.peakEquity)),
+    rule("Zirve net değer", money(rep.peakEquity)),
     rule("İşlem günü", num0(rep.tradingDays)),
     rule("Kârlı gün", num0(rep.profitableDays)),
   ]));

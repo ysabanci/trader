@@ -68,7 +68,7 @@ const COLS = [
   { k: "lesson", h: "Hata / Ders", type: "text", wide: true },
   { k: "shot", h: "Ekran görüntüsü", type: "url" },
   { k: "note", h: "Not", type: "text", wide: true },
-  { k: "lossRun", h: "Kayıp serisi", auto: true },
+  { k: "lossRun", h: "Zarar serisi", auto: true },
   { k: "winRun", h: "Kazanç serisi", auto: true },
 ];
 
@@ -102,7 +102,7 @@ const BT_COLS = [
   { k: "rulesOk", h: "Tüm kurallar sağlandı?", fixed: ["Evet", "Hayır"] },
   { k: "shot", h: "Ekran görüntüsü", type: "url" },
   { k: "note", h: "Not", type: "text", wide: true },
-  { k: "lossRun", h: "Kayıp serisi", auto: true },
+  { k: "lossRun", h: "Zarar serisi", auto: true },
   { k: "winRun", h: "Kazanç serisi", auto: true },
   { k: "check", h: "Kontrol", auto: true },
   { k: "trial", h: "Deneme no", auto: true },
@@ -877,8 +877,8 @@ function fillDayKpis(box, rs) {
     many
       ? kpi("Günlük limit", "—", "", "hesap seç", TIP.mixed)
       : kpi("Günlük limit", used === null ? "—" : `${(used * 100).toFixed(0)}%`, used === null ? "" : used >= 1 ? "bad" : used >= 0.5 ? "warn" : "",
-        `kayıp limiti ${fmtN(limit)} $`,
-        `Kullanılan = günün zararı ÷ günlük kayıp limiti\nLimit = başlangıç bakiyesi ${fmtN(startFor())} × %${fmtN(state.settings.dailyLimit * 100)} = ${fmtN(limit)} $`),
+        `zarar limiti ${fmtN(limit)} $`,
+        `Kullanılan = günün zararı ÷ günlük zarar limiti\nLimit = başlangıç bakiyesi ${fmtN(startFor())} × %${fmtN(state.settings.dailyLimit * 100)} = ${fmtN(limit)} $`),
     many
       ? kpi("Gün sonu bakiye", "—", "", "hesap seç", TIP.mixed)
       : kpi("Gün sonu bakiye", d && d.balance !== null ? fmtN(d.balance) : "—", "", "",
@@ -1127,12 +1127,12 @@ function renderStats(body) {
     line("Kazanç / zarar / BE", `${p.win} / ${p.loss} / ${p.be}`),
     line("Kazanma oranı (BE hariç)", P(p.winRate), "", `Kazanç ÷ (kazanç + zarar)\n${TIP.result(s.breakevenR)}`),
     line("Ortalama kazanç", R(p.avgWin), "pos", "Kazanan işlemlerin R ortalaması"),
-    line("Ortalama kayıp", R(p.avgLoss), "neg", "Kaybeden işlemlerin R ortalaması"),
+    line("Ortalama zarar", R(p.avgLoss), "neg", "Kaybeden işlemlerin R ortalaması"),
     line("Beklenti (işlem başı)", R(p.expectancy), sign(p.expectancy), `Beklenti = toplam R ÷ işlem sayısı (BE dahil)\n${TIP.r}`),
     line("Toplam R", R(p.totalR), sign(p.totalR), `R sonucu olan bütün işlemlerin toplamı\n${TIP.r}`),
-    line("Kâr faktörü", p.pf === null ? "—" : fmtN(p.pf), "", "Kâr faktörü = artı R toplamı ÷ eksi R toplamı (mutlak)\n1'in üstü: kazançlar kayıplardan büyük"),
-    line("En büyük kazanç / kayıp", `${R(p.best)} / ${R(p.worst)}`),
-    line("Maks. ardışık kayıp / kazanç", `${p.maxLossRun} / ${p.maxWinRun}`),
+    line("Kâr faktörü", p.pf === null ? "—" : fmtN(p.pf), "", "Kâr faktörü = artı R toplamı ÷ eksi R toplamı (mutlak)\n1'in üstü: kazançlar zararlardan büyük"),
+    line("En büyük kazanç / zarar", `${R(p.best)} / ${R(p.worst)}`),
+    line("Maks. ardışık zarar / kazanç", `${p.maxLossRun} / ${p.maxWinRun}`),
     line("Kurallara uyulan işlem", P(p.rulesShare)),
     line("Kazanma oranı — kurallara uyunca", P(p.winRateRuled)),
     line("Kazanma oranı — kuralı bozunca", P(p.winRateBroke)),
@@ -1203,7 +1203,7 @@ function renderStats(body) {
     kpi("Net K/Z", usdText(a.total), sign(a.total), many ? "getiri: hesap seç" : `Getiri ${P(a.ret)}`,
       `Bütün işlemlerin K/Z toplamı · Getiri = toplam K/Z ÷ başlangıç bakiyesi${many ? `\n${TIP.mixed}` : ""}`),
     kpi("Kazanma oranı", P(p.winRate), "", counts({ wins: p.win, losses: p.loss, be: p.be, noR: p.noR }), `Kazanç ÷ (kazanç + zarar), BE sayılmaz\n${TIP.result(s.breakevenR)}\n${TIP.noR}`),
-    kpi("Kâr faktörü", p.pf === null ? "—" : fmtN(p.pf), p.pf === null ? "" : p.pf >= 1 ? "pos" : "neg", scope, `Artı R toplamı ÷ eksi R toplamı (mutlak); 1'in üstü: kazançlar kayıplardan büyük\n${TIP.noR}`),
+    kpi("Kâr faktörü", p.pf === null ? "—" : fmtN(p.pf), p.pf === null ? "" : p.pf >= 1 ? "pos" : "neg", scope, `Artı R toplamı ÷ eksi R toplamı (mutlak); 1'in üstü: kazançlar zararlardan büyük\n${TIP.noR}`),
     kpi("Toplam R", p.totalR === null ? "—" : rText(p.totalR), sign(p.totalR), p.expectancy === null ? "" : `İşlem başı ${rText(p.expectancy)}`, `R sonucu olan işlemlerin toplamı; işlem başı = toplam ÷ işlem sayısı (BE dahil)\n${TIP.r}\n${TIP.noR}`),
     ddKpi,
   ]);
@@ -1215,7 +1215,7 @@ function renderStats(body) {
     flags.push([`Bakiye sıfırın altına indi: başlangıç bakiyesi (${fmtN(a.start)} $) bu işlemlere göre küçük. Journal ayarlarından düzelt.`, "bad"]);
   } else if (!many) {
     if (a.status && a.status !== "Devam") flags.push([a.status, statusCls === "pos" ? "pos" : "bad"]);
-    if (a.worstDay !== null && a.worstDay <= -a.dailyLimit) flags.push([`Günlük kayıp limiti aşıldı: en kötü gün ${$v(a.worstDay)}`, "bad"]);
+    if (a.worstDay !== null && a.worstDay <= -a.dailyLimit) flags.push([`Günlük zarar limiti aşıldı: en kötü gün ${$v(a.worstDay)}`, "bad"]);
     if (a.overRisk) flags.push([`${a.overRisk} işlemde risk hedefi (%${fmtN(s.riskTarget * 100)}) aşıldı`, "bad"]);
   }
   body.innerHTML = "";
@@ -1319,7 +1319,7 @@ function renderAnalysis(body) {
   const line = (k, v, cls = "") => el("div", { class: "bk-kv" }, [el("span", { text: k }), el("b", { class: cls, text: v })]);
   const chBox = [
     line("İşlem başı risk", fmtPct(s.riskTarget)), line("Kâr hedefi", fmtPct(s.profitTarget)),
-    line("Günlük kayıp limiti", fmtPct(s.dailyLimit)), line("Toplam drawdown limiti", fmtPct(s.maxDrawdown)),
+    line("Günlük zarar limiti", fmtPct(s.dailyLimit)), line("Toplam drawdown limiti", fmtPct(s.maxDrawdown)),
     line("Deneme sayısı", String(ch.trials)), line("Geçti", String(ch.passed), ch.passed ? "pos" : ""),
     line("Kaldı", String(ch.failed), ch.failed ? "neg" : ""), line("Sürüyor", String(ch.ongoing)),
     line("Geçme oranı (biten denemeler)", P(ch.passRate)), line("Ort. işlem / biten deneme", ch.perTrial === null ? "—" : fmtN(ch.perTrial, 1)),
@@ -1419,7 +1419,7 @@ function renderSettings(body) {
         : "Bu kurallar her hesaba ayrı ayrı uygulanır; her hesap bu başlangıç bakiyesinden başlar." }),
       field("bs-start", "Başlangıç bakiyesi", s.startBalance, "$", "Challenge ya da hesap büyüklüğün. Demo hesap bunu değil kendi başlangıcını kullanır."),
       field("bs-risk", "İşlem başı risk hedefi", pct(s.riskTarget), "%", "Bunu aşan işlemler Journal'da kırmızı görünür."),
-      field("bs-daily", "Günlük maks. kayıp", pct(s.dailyLimit), "%", "Firmanın kuralı; başlangıç bakiyesi üzerinden."),
+      field("bs-daily", "Günlük maks. zarar", pct(s.dailyLimit), "%", "Firmanın kuralı; başlangıç bakiyesi üzerinden."),
       field("bs-dd", "Maks. toplam drawdown", pct(s.maxDrawdown), "%", "Zirveden."),
       field("bs-target", "Kâr hedefi", pct(s.profitTarget), "%", "Challenge fazının hedefi."),
       el("details", { class: "bk-fold bk-adv" }, [

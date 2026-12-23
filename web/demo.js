@@ -933,7 +933,7 @@ export function demoMenuItems(price, anchor) {
   if (!state.on || !ba || !(price > 0)) return [];
   const below = price < (ba.bid + ba.ask) / 2;
   return [
-    { label: `Buy ${below ? "limit" : "stop"} ${fmt(price)}`, run: () => openTicket("long", anchor, { type: below ? "limit" : "stop", price }) },
-    { label: `Sell ${below ? "stop" : "limit"} ${fmt(price)}`, run: () => openTicket("short", anchor, { type: below ? "stop" : "limit", price }) },
+    { label: `Al ${below ? "limit" : "stop"} ${fmt(price)}`, run: () => openTicket("long", anchor, { type: below ? "limit" : "stop", price }) },
+    { label: `Sat ${below ? "stop" : "limit"} ${fmt(price)}`, run: () => openTicket("short", anchor, { type: below ? "stop" : "limit", price }) },
   ];
 }

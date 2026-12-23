@@ -98,7 +98,7 @@ func (b *BookSettings) validate() error {
 			continue
 		}
 		if !in(v, 0, 1e6) || len(k) > 40 || len(costs) >= 60 {
-			return errors.New("parite maliyetleri geçersiz")
+			return errors.New("sembol maliyetleri geçersiz")
 		}
 		costs[k] = v
 	}

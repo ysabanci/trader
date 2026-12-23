@@ -951,7 +951,7 @@ function renderBacktest(res) {
     stat("Maks. düşüş", ok(m.maxDrawdownPct) ? `-${money(m.maxDrawdownPct)}%` : "—", "zirveden dip", "neg"),
     stat("Sharpe", money(m.sharpe), `Sortino ${money(m.sortino)}`),
     stat("İşlem", num0(m.trades), `kazanan ${num1(m.winRatePct)}%`),
-    stat("Kâr faktörü", pf, `ort. kazanç ${money(m.avgWin)} / kayıp ${money(m.avgLoss)}`),
+    stat("Kâr faktörü", pf, `ort. kazanç ${money(m.avgWin)} / zarar ${money(m.avgLoss)}`),
     stat("Ödenen komisyon", money(m.feesPaid), `${num1(m.exposurePct)}% süre piyasada`),
     m.rTrades > 0
       ? stat("Beklenti", `${money(m.avgR)}R`,

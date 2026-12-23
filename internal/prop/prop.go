@@ -317,7 +317,7 @@ func checkFloors(p Profile, pt Point, cur *Day, dailyLimit, maxLimit, peak float
 		return &Breach{
 			Rule: "daily_loss", Label: "Günlük zarar limiti",
 			Time: pt.Time, Value: cur.OpenBal - pt.Equity, Limit: dailyLimit,
-			Detail: fmt.Sprintf("%s günü %.2f açıldı, özsermaye %.2f'ye indi (taban %.2f)",
+			Detail: fmt.Sprintf("%s günü %.2f açıldı, net değer %.2f'ye indi (taban %.2f)",
 				cur.Date, cur.OpenBal, pt.Equity, cur.OpenBal-dailyLimit),
 		}
 	}
@@ -327,7 +327,7 @@ func checkFloors(p Profile, pt Point, cur *Day, dailyLimit, maxLimit, peak float
 			return &Breach{
 				Rule: "max_loss", Label: "Toplam zarar limiti",
 				Time: pt.Time, Value: floor + maxLimit - pt.Equity, Limit: maxLimit,
-				Detail: fmt.Sprintf("özsermaye %.2f, taban %.2f (%s)",
+				Detail: fmt.Sprintf("net değer %.2f, taban %.2f (%s)",
 					pt.Equity, floor, modeLabel(p.MaxLossMode)),
 			}
 		}

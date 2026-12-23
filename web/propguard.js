@@ -191,7 +191,7 @@ function paintPill(m) {
     el("span", { class: "gp-bar", "aria-hidden": "true" }, [el("i", { style: `width:${(left * 100).toFixed(1)}%` })]));
   pill.title = [
     `${m.st && state.view.profile.name}`,
-    `Özsermaye ${money(m.equity)}`,
+    `Net değer ${money(m.equity)}`,
     m.daily ? `Günlük kalan ${money(m.daily.left)} (taban ${money(m.daily.floor)})` : null,
     m.overall ? `Toplam kalan ${money(m.overall.left)} (taban ${money(m.overall.floor)})` : null,
   ].filter(Boolean).join("\n");
@@ -213,7 +213,7 @@ function warn(m) {
   state.crossed.set(key, reached);
   const l = LEVELS[reached - 1];
   const text = l >= 1
-    ? `⛔ Günlük zarar limiti aşıldı: özsermaye ${money(m.equity)}, taban ${money(m.daily.floor)}`
+    ? `⛔ Günlük zarar limiti aşıldı: net değer ${money(m.equity)}, taban ${money(m.daily.floor)}`
     : `⚠ Günlük zarar limitinin %${Math.round(l * 100)}${l === 0.5 ? "'si" : "'i"} kullanıldı · kalan ${money(m.daily.left)}`;
   toast(text, l >= 1);
   chime();
@@ -285,8 +285,8 @@ function render() {
       el("button", { type: "button", class: "ghost small", text: "Bakiye", title: "Platformdaki bakiyeyi gir", onclick: () => { state.editing = true; render(); } }),
     ]),
     el("div", { class: "guard-figures" }, [
-      figure("Özsermaye", money(m.equity), "", m.unpriced ? `${m.unpriced} pozisyonun fiyatı yok` : "canlı",
-        `Özsermaye = bakiye + açık K/Z\n= ${money(st.balance)} ${plus(m.open)}`),
+      figure("Net değer", money(m.equity), "", m.unpriced ? `${m.unpriced} pozisyonun fiyatı yok` : "canlı",
+        `Net değer = bakiye + açık K/Z\n= ${money(st.balance)} ${plus(m.open)}`),
       figure("Bakiye", money(st.balance), "", "",
         "Bakiye = girdiğin bakiye + o andan sonra Journal'da kapanan lotlu işlemlerin K/Z'si" +
         `\n= ${money(v.account.balance)} ${plus(st.sinceAnchor || 0)}`),
@@ -296,17 +296,17 @@ function render() {
         `Bu prop gününde (${clock(st.nextReset)} sıfırlamasından beri) kapanan işlemlerin K/Z toplamı`),
     ]),
     m.daily ? meter("Günlük zarar", m.daily, `taban ${money(m.daily.floor)} · gün başı ${money(st.dayStart)}`,
-      `Kalan = özsermaye − günlük taban = ${money(m.equity)} − ${money(m.daily.floor)}` +
+      `Kalan = net değer − günlük taban = ${money(m.equity)} − ${money(m.daily.floor)}` +
       `\nGünlük taban = gün başı bakiye − başlangıç × %${pctOf(p.dailyLossPct)} = ${money(st.dayStart)} − ${money(m.daily.limit)}` +
-      `\nKullanılan = (gün başı − özsermaye) ÷ günlük limit`) : null,
+      `\nKullanılan = (gün başı − net değer) ÷ günlük limit`) : null,
     m.overall ? meter("Toplam zarar", m.overall, `taban ${money(m.overall.floor)} · ${modeLabel(p)}`,
-      `Kalan = özsermaye − toplam taban = ${money(m.equity)} − ${money(m.overall.floor)}\n${floorRule(p)}`) : null,
+      `Kalan = net değer − toplam taban = ${money(m.equity)} − ${money(m.overall.floor)}\n${floorRule(p)}`) : null,
     m.target ? el("div", { class: "guard-meter target" }, [
       el("div", { class: "gm-head" }, [
         el("span", { text: "Kâr hedefi" }),
         el("span", {
           class: "gm-left", text: m.target.left > 0 ? `kalan ${money(m.target.left)}` : "ulaşıldı ✓",
-          title: `Kalan = hedef − özsermaye = ${money(m.target.level)} − ${money(m.equity)}`,
+          title: `Kalan = hedef − net değer = ${money(m.target.level)} − ${money(m.equity)}`,
         }),
       ]),
       el("div", { class: "gm-bar" }, [bar(m.target.done)]),

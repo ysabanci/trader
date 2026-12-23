@@ -164,6 +164,8 @@ try {
   // The form opens in the list, not over it; the price is typed (it never
   // starts at the price now), and the sentence above Kur says the alert.
   const form = await box("#sp-alerts .alert-inline");
+  // The list's own width: a scrollbar takes 9 px of it when the list runs over.
+  const room = await js(`(() => { let p = document.querySelector('#sp-alerts .alert-inline'); while (p && !/auto|scroll/.test(getComputedStyle(p).overflowY)) p = p.parentElement; return p ? p.clientWidth : 0; })()`);
   const popShown = !!(await box("#alert-pop"));
   const sheetFull = await js(`document.getElementById('side-panel').classList.contains('full')`);
   await js(`(() => { const i = document.querySelector('#sp-alerts .alert-inline .alert-price'); const p = import('@/chart.js'); return p.then((m) => { const c = m.chartState(); i.value = String(Math.round(c.candles[c.candles.length - 1].close * 1.01)); i.dispatchEvent(new Event('input')); }); })()`);
@@ -173,8 +175,8 @@ try {
   await sleep(1200);
   const after = await js(`document.querySelectorAll('#sp-alerts .alert-row').length`);
   check("P14 + Fiyat alarmı: form listenin üstünde, sayfa tam boy, özet cümlesi, Kur ile alarm kuruldu",
-    form && form.w >= 350 && sheetFull && !popShown && /üstüne çıkarsa · bir kez · süresiz/.test(sum) && kur && kur.h >= 40 && after === before + 1,
-    JSON.stringify({ form, sheetFull, popShown, sum, kur, before, after }));
+    form && room > 340 && form.w >= room - 33 && sheetFull && !popShown && /üstüne çıkarsa · bir kez · süresiz/.test(sum) && kur && kur.h >= 40 && after === before + 1,
+    JSON.stringify({ form, room, sheetFull, popShown, sum, kur, before, after }));
   for (const id of await js(`fetch('/api/alerts').then((r) => r.json()).then((l) => (l?.alerts || []).filter((a) => a.kind === 'price').map((a) => a.id))`)) {
     await js(`fetch('/api/alerts?id=${id}', { method: 'DELETE' })`);
   }

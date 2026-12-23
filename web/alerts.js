@@ -349,7 +349,7 @@ const COND = { up: "üstüne çıkarsa", down: "altına inerse", cross: "seviyes
 // whichever way the price comes; Crossing Up and Down only from below or
 // from above. A zone takes Entering or Exiting.
 const COND_CHOICES = {
-  level: [["cross", "Keserse, hangi yönden olursa"], ["up", "Üstüne çıkarsa"], ["down", "Altına inerse"]],
+  level: [["cross", "Keserse"], ["up", "Üstüne çıkarsa"], ["down", "Altına inerse"]],
   zone: [["enter", "Bölgeye girerse"], ["exit", "Bölgeden çıkarsa"]],
 };
 // condText is a condition after its subject: "Fiyat 48,000 üstüne çıkarsa",
@@ -547,8 +547,8 @@ export function openAlertDialog({ symbol, drawing = null, space = "", at = null,
         el("select", {
           class: "alert-cond", "aria-label": "Koşul",
           title: isZone
-            ? "Bölgeye giriş: fiyat dışarıdan bölgeye girince. Bölgeden çıkış: içeriden dışarı çıkınca."
-            : "Kesişme: fiyat seviyeyi hangi yönden geçerse geçsin. Yukarı kesişme yalnız aşağıdan yukarı, aşağı kesişme yalnız yukarıdan aşağı geçince çalar.",
+            ? "Bölgeye girerse: fiyat dışarıdan bölgeye girince. Bölgeden çıkarsa: içeriden dışarı çıkınca."
+            : "Keserse: fiyat seviyeyi hangi yönden geçerse geçsin. Üstüne çıkarsa yalnız aşağıdan yukarı, altına inerse yalnız yukarıdan aşağı geçince çalar.",
           onchange: (ev) => { form.cond = ev.target.value; update(); },
         }, conds.map(([v, label]) => el("option", { value: v, text: label, selected: form.cond === v ? "" : null }))),
         el("span", { text: "Tetik" }),

@@ -284,11 +284,11 @@ function propBody(v) {
   const goal = st.target == null || !start ? null : st.target - start;
   const come = goal > 0 ? Math.max(0, Math.min(1, (st.balance - start) / goal)) : 0;
   return el("div", { class: "hp-list" }, [
-    st.dailyFloor == null ? null : line("Günlük kayıp", st.balance - st.dailyFloor, st.dailyLimit, `sınır ${money(st.dailyLimit)} $ · bugün ${usd(st.today)}`,
+    st.dailyFloor == null ? null : line("Günlük zarar", st.balance - st.dailyFloor, st.dailyLimit, `sınır ${money(st.dailyLimit)} $ · bugün ${usd(st.today)}`,
       `Günlük limite = bakiye − günlük taban = ${money(st.balance)} − ${money(st.dailyFloor)}` +
       `\nGünlük taban = gün başı bakiye ${money(st.dayStart)} − günlük limit ${money(st.dailyLimit)}` +
       `\nBugün kapanan: ${usd(st.today)}. Açık pozisyonlar sayılmaz; canlı hali üst çubuktaki Prop panelinde`),
-    st.maxFloor == null ? null : line("Toplam kayıp", st.balance - st.maxFloor, st.maxLimit, `taban ${money(st.maxFloor)} $`,
+    st.maxFloor == null ? null : line("Toplam zarar", st.balance - st.maxFloor, st.maxLimit, `taban ${money(st.maxFloor)} $`,
       `Toplam limite = bakiye − toplam taban = ${money(st.balance)} − ${money(st.maxFloor)}`),
     goal > 0 ? el("div", { class: "hp-row goal" }, [
       el("span", { text: "Kâr hedefi" }),

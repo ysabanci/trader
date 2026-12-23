@@ -253,9 +253,9 @@ const view = await js(`(() => { const p = document.querySelector('#sp-alerts .al
   pastOpen: p ? p.open : null,
   metas: [...document.querySelectorAll('#sp-alerts .alert-meta')].map((m) => m.textContent),
   dists: [...document.querySelectorAll('#sp-alerts .alert-dist')].map((d) => d.textContent) }; })()`);
-check("liste: Aktif üstte, Geçmiş kapalı, durum yazıyla, fiyata uzaklık ▲/▼ %",
+check("liste: Aktif üstte, Geçmiş kapalı ve durumu yazılı, fiyata uzaklık ▲/▼ %",
   /^Aktif \(\d+\)$/.test(view.heads[0] || "") && view.pastOpen !== true && view.metas.length === 2 &&
-  view.metas.every((m) => /^(aktif|çaldı · |durdu)/.test(m)) && view.dists.some((d) => /^[▲▼] \d+\.\d+%$/.test(d)), JSON.stringify(view));
+  /^bir kez/.test(view.metas[0]) && /^çaldı · /.test(view.metas[1]) && view.dists.some((d) => /^[▲▼] \d+\.\d+%$/.test(d)), JSON.stringify(view));
 // From the list, + Fiyat alarmı opens the form atop the list, not over it.
 await js(`document.querySelector('#sp-alerts .alert-add').click()`); await sleep(300);
 const inl = await js(`({ inline: !!document.querySelector('#sp-alerts .alert-inline .alert-price'), pop: !!document.getElementById('alert-pop') && !document.getElementById('alert-pop').hidden,
