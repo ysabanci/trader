@@ -159,6 +159,8 @@ func migrate(db *sql.DB) error {
 		// Which of the owner's demos they belong to (demos).
 		{"demo_positions", "demo_id", "INTEGER NOT NULL DEFAULT 0"},
 		{"demo_orders", "demo_id", "INTEGER NOT NULL DEFAULT 0"},
+		// The first stop a position was given: what was put at risk.
+		{"demo_positions", "first_stop", "REAL NOT NULL DEFAULT 0"},
 		{"demo_accounts", "fees", "TEXT NOT NULL DEFAULT ''"},
 		// The address a headline came from, which decides who sees it.
 		{"news", "feed", "TEXT NOT NULL DEFAULT ''"},

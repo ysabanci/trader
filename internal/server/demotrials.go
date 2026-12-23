@@ -3,7 +3,6 @@ package server
 import (
 	"errors"
 	"fmt"
-	"math"
 	"net/http"
 	"slices"
 	"time"
@@ -251,7 +250,8 @@ type demoRow struct {
 	Wins        int     `json:"wins"`
 	TradingDays int     `json:"tradingDays"`
 	// RiskPct is what a trade put at risk on average, in percent of the size,
-	// over the ones that had a stop; NoStop counts the ones that had none.
+	// over the ones that had a stop; NoStop counts the ones that had none
+	// (DemoPosition.Risk).
 	RiskPct *float64 `json:"riskPct,omitempty"`
 	NoStop  int      `json:"noStop,omitempty"`
 	// Fees is the commission paid, WorstDay and WorstMax the most of each
@@ -331,8 +331,8 @@ func demoRowOf(a store.DemoAccount, trades []store.DemoPosition) demoRow {
 		if t.PnL > 0 {
 			out.Wins++
 		}
-		if t.Stop > 0 {
-			risk += math.Abs(t.Entry-t.Stop) * t.Lots * t.Contract * t.Rate / a.Start * 100
+		if v, ok := t.Risk(); ok {
+			risk += v / a.Start * 100
 			stopped++
 		} else {
 			out.NoStop++

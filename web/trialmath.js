@@ -8,15 +8,18 @@ const clamp = (v) => Math.max(0, Math.min(1, v));
 
 // standing is what equity leaves of each limit and of the target, null for one
 // the phase does not have. The target counts what has been closed: a profit
-// still open passes nothing.
-export function standing(view, equity) {
+// still open passes nothing. best is the highest equity the page has seen since
+// the server last said where the floors are: one that trails it live has gone up
+// with it (prop.MaxFloor).
+export function standing(view, equity, best = equity) {
   const a = view.account, t = view.trial, limits = a.rules;
   const room = (floor, limit) => (floor === null || floor === undefined ? null
     : { floor, limit, left: equity - floor, used: clamp(1 - (equity - floor) / limit) });
-  const target = t.progress.target, made = a.balance - a.start;
+  const target = t.progress.target, made = a.balance - a.start, limit = limits.initialBalance * limits.maxLossPct / 100;
+  const climbed = limits.trailStopsAtInitial ? Math.min(best - limit, limits.initialBalance) : best - limit;
   return {
     day: room(t.dayFloor, t.dayStart - t.dayFloor),
-    most: room(t.maxFloor, limits.initialBalance * limits.maxLossPct / 100),
+    most: room(limits.maxLossMode === "trailing_live" && t.maxFloor !== null ? Math.max(t.maxFloor, climbed) : t.maxFloor, limit),
     goal: target > 0 ? { target, made, left: Math.max(0, target - made), done: clamp(made / target) } : null,
   };
 }

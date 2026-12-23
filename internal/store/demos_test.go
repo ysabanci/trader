@@ -130,6 +130,47 @@ func TestDemosSideBySide(t *testing.T) {
 		t.Fatalf("boşalan numara: %q (%v)", next.Name, err)
 	}
 }
+
+// What was put at risk is the first stop's, however the stop is moved after; a
+// stop given only once the trade was ahead put nothing at risk.
+func TestRiskIsTheFirstStops(t *testing.T) {
+	s := open(t)
+	now := time.Now()
+	a, err := s.ResetDemo("user:1", 10000, now)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, c := range []struct {
+		side        string
+		open, later []float64 // the stop it opens with, and the ones after
+		risk        float64
+		ok          bool
+	}{
+		{"long", []float64{98}, []float64{100, 101}, 4, true},
+		{"long", []float64{0}, []float64{97, 100}, 6, true},
+		{"short", []float64{103}, []float64{100}, 6, true},
+		{"long", []float64{0}, []float64{101}, 0, false},
+		{"long", []float64{0}, nil, 0, false},
+	} {
+		p, err := s.OpenDemoPosition(DemoPosition{Owner: "user:1", DemoID: a.ID, Symbol: "X", Side: c.side, Lots: 2, Entry: 100, EntryTime: now, Stop: c.open[0], Contract: 1, Rate: 1}, 0)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, stop := range c.later {
+			if err := s.SetDemoLevels("user:1", p.ID, stop, 0, now); err != nil {
+				t.Fatal(err)
+			}
+		}
+		done, err := s.CloseDemoPosition("user:1", p.ID, 100, DemoClosed, now, 0, 0)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got, ok := done.Risk(); got != c.risk || ok != c.ok {
+			t.Errorf("%s %v → %v: risk %v %v, %v %v bekleniyordu", c.side, c.open, c.later, got, ok, c.risk, c.ok)
+		}
+	}
+}
+
 func TestDemosAreBounded(t *testing.T) {
 	s := open(t)
 	now := time.Now()

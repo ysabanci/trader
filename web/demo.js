@@ -33,6 +33,7 @@ const state = {
   ticket: null,     // the open ticket's state
   dealing: false,   // a one-click order is on its way
   dockTimer: 0,
+  turnTimer: 0,     // the firm's next day, when the limits are new
 };
 
 /* ── wiring ─────────────────────────────────────────────────────────── */
@@ -100,8 +101,12 @@ export const refresh = guard(async () => {
   renderDock();
   paintQuick();
   state.ctx?.redraw();
+  // The firm's day turns with nothing said: its limit, and whether trades are
+  // taken, are asked for again as it does.
+  clearTimeout(state.turnTimer);
+  const next = Date.parse(state.view.trial?.nextReset || "") - Date.now();
+  if (next > -60e3 && next < 26 * 3600e3) state.turnTimer = setTimeout(refresh, Math.max(0, next) + 2000);
 });
-
 // showDemo puts one of the demos before its owner, here and on the server: the
 // chooser's, or one picked on another page.
 export const showDemo = guard(async (id) => {

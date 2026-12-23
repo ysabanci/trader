@@ -23,6 +23,11 @@ check("kârdayken limit kullanılmamış", s.day.used === 0 && s.most.used === 0
 s = standing({ ...view, trial: { ...view.trial, dayFloor: null, progress: { target: 0 } } }, 100000);
 check("olmayan limit ve hedef", s.day === null && s.goal === null && s.most !== null);
 
+const live = (more) => ({ ...view, account: { ...view.account, rules: { ...view.account.rules, maxLossMode: "trailing_live", ...more } } });
+check("anlık izleyen taban sayfada da yükselir", near(standing(live(), 104000, 106000).most.floor, 96000) && near(standing(live(), 104000, 106000).most.left, 8000));
+check("başlangıçta duran taban orada kalır", near(standing(live({ trailStopsAtInitial: true }), 114000, 115000).most.floor, 100000));
+check("taban inmez", near(standing(live(), 95000).most.floor, 90000));
+
 const at = (d) => `2026-12-${String(d).padStart(2, "0")}T10:00:00Z`;
 const row = (o) => ({ firm: "FTMO", state: "failed", reason: "daily", pnl: 0, trades: 0, wins: 0, tradingDays: 0, noStop: 0, created: at(1), ended: at(3), dayLimit: 5000, maxLimit: 10000, target: 10000, curve: [0], ...o });
 const rows = [

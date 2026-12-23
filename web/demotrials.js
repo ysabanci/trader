@@ -74,8 +74,7 @@ function asks(view) {
   ].filter(Boolean);
 }
 
-let built = null; // what the box holds: {key, day, most, goal}
-
+let built = null; // what the box holds: {key, best, day, most, goal}
 // paintTrial draws the demo's standing with equity on it, or its result.
 // after rereads the account.
 export function paintTrial(view, equity, after) {
@@ -86,7 +85,8 @@ export function paintTrial(view, equity, after) {
   if (fresh) built = { key };
   if (box.hidden) { if (fresh) box.replaceChildren(); return; }
   if (a.state !== "open") { if (fresh) refill(box, result(view, after)); return; }
-  const s = standing(view, equity);
+  built.best = Math.max(built.best ?? equity, equity);
+  const s = standing(view, equity, built.best);
   if (fresh) {
     for (const [k, label, cls] of [["day", "Günlük zarar"], ["most", "Toplam zarar"], ["goal", "Kâr hedefi", "target"]]) if (s[k]) built[k] = gauge(label, cls);
     refill(box,

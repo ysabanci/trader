@@ -68,7 +68,8 @@ CREATE TABLE IF NOT EXISTS demo_positions (
   realized   REAL NOT NULL DEFAULT 0,
   fee        REAL NOT NULL DEFAULT 0,
   changed    INTEGER NOT NULL DEFAULT 0,
-  demo_id    INTEGER NOT NULL DEFAULT 0
+  demo_id    INTEGER NOT NULL DEFAULT 0,
+  first_stop REAL NOT NULL DEFAULT 0
 );
 CREATE INDEX IF NOT EXISTS demo_positions_owner ON demo_positions (owner, outcome);
 `
@@ -166,6 +167,22 @@ type DemoPosition struct {
 	// Changed is when it was opened or its stop and target last moved, as
 	// DemoOrder's.
 	Changed time.Time `json:"-"`
+	// FirstStop is the first stop it was given, at the open or later: what was
+	// put at risk, wherever the stop has been moved since.
+	FirstStop float64 `json:"-"`
+}
+
+// Risk is what the position stood to lose at its first stop, in the account's
+// currency, and false for one that had none, or got it only once it was ahead.
+func (p DemoPosition) Risk() (float64, bool) {
+	move := p.Entry - p.FirstStop
+	if p.Side == "short" {
+		move = -move
+	}
+	if !(p.FirstStop > 0) || move <= 0 {
+		return 0, false
+	}
+	return move * p.Lots * p.Contract * p.Rate, true
 }
 
 // PnLAt is what the position makes if it closes at price, in the account's
@@ -217,14 +234,14 @@ func scanDemoOrder(sc scanner) (DemoOrder, error) {
 }
 
 const demoPositionColumns = `id, owner, symbol, side, lots, entry, entry_ts, stop, target, exit, exit_ts,
-	outcome, pnl, contract, rate, journal_id, mae, mfe, closed_lots, closed_sum, realized, fee, changed, demo_id`
+	outcome, pnl, contract, rate, journal_id, mae, mfe, closed_lots, closed_sum, realized, fee, changed, demo_id, first_stop`
 
 func scanDemoPosition(sc scanner) (DemoPosition, error) {
 	var p DemoPosition
 	var entry, exit, changed int64
 	err := sc.Scan(&p.ID, &p.Owner, &p.Symbol, &p.Side, &p.Lots, &p.Entry, &entry, &p.Stop, &p.Target,
 		&p.Exit, &exit, &p.Outcome, &p.PnL, &p.Contract, &p.Rate, &p.JournalID,
-		&p.MAE, &p.MFE, &p.ClosedLots, &p.ClosedSum, &p.Realized, &p.Fee, &changed, &p.DemoID)
+		&p.MAE, &p.MFE, &p.ClosedLots, &p.ClosedSum, &p.Realized, &p.Fee, &changed, &p.DemoID, &p.FirstStop)
 	p.EntryTime = time.UnixMilli(entry).UTC()
 	p.Changed = time.UnixMilli(max(entry, changed)).UTC()
 	if exit > 0 {
@@ -439,9 +456,9 @@ func (s *Store) OpenDemoPosition(p DemoPosition, orderID int64) (DemoPosition, e
 	if p.JournalID, err = res.LastInsertId(); err != nil {
 		return p, err
 	}
-	res, err = tx.Exec(`INSERT INTO demo_positions (owner, symbol, side, lots, entry, entry_ts, stop, target, contract, rate, journal_id, mae, mfe, fee, demo_id)
-		VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`, p.Owner, p.Symbol, p.Side, p.Lots, p.Entry, at, p.Stop, p.Target, p.Contract, p.Rate, p.JournalID,
-		p.MAE, p.MFE, p.Fee, p.DemoID)
+	res, err = tx.Exec(`INSERT INTO demo_positions (owner, symbol, side, lots, entry, entry_ts, stop, target, contract, rate, journal_id, mae, mfe, fee, demo_id, first_stop)
+		VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`, p.Owner, p.Symbol, p.Side, p.Lots, p.Entry, at, p.Stop, p.Target, p.Contract, p.Rate, p.JournalID,
+		p.MAE, p.MFE, p.Fee, p.DemoID, p.Stop)
 	if err != nil {
 		return p, err
 	}
@@ -458,7 +475,7 @@ func (s *Store) OpenDemoPosition(p DemoPosition, orderID int64) (DemoPosition, e
 			return p, ErrDemoGone
 		}
 	}
-	p.Outcome, p.Changed = DemoOpen, p.EntryTime
+	p.Outcome, p.Changed, p.FirstStop = DemoOpen, p.EntryTime, p.Stop
 	return p, tx.Commit()
 }
 
@@ -560,8 +577,8 @@ func lotsText(v float64) string {
 // SetDemoLevels moves an open position's stop and target. The journal keeps
 // the stop the trade was opened with: that is the risk R is measured in.
 func (s *Store) SetDemoLevels(owner string, id int64, stop, target float64, now time.Time) error {
-	res, err := s.db.Exec(`UPDATE demo_positions SET stop=?, target=?, changed=? WHERE owner=? AND id=? AND outcome=?`,
-		stop, target, now.UnixMilli(), owner, id, DemoOpen)
+	res, err := s.db.Exec(`UPDATE demo_positions SET stop=?, target=?, changed=?, first_stop=CASE WHEN first_stop=0 THEN ? ELSE first_stop END
+		WHERE owner=? AND id=? AND outcome=?`, stop, target, now.UnixMilli(), stop, owner, id, DemoOpen)
 	if err != nil {
 		return err
 	}
