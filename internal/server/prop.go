@@ -41,7 +41,7 @@ func (s *Server) propZones(w http.ResponseWriter, _ *http.Request) {
 	}
 	zones := []zone{
 		{"Europe/Prague", "Prag (CE(S)T) — FTMO"},
-		{"Europe/Berlin", "Berlin (CET/CEST) — Finotive"},
+		{"Europe/Berlin", "Berlin (CET/CEST)"},
 		{"Europe/London", "Londra"},
 		{"Europe/Istanbul", "İstanbul (TSİ)"},
 		{"America/New_York", "New York (ET)"},

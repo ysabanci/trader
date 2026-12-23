@@ -542,8 +542,9 @@ function setupForm(v) {
     formHead(v?.account ? "Hesabı değiştir" : "Prop hesabını kur", "Firmanı, programını ve hesabının boyutunu seç; hedef ve limitler kendiliğinden gelir.",
       v?.standing ? () => { Object.assign(state, { editing: false, choosing: false, preset: null }); render(); } : null),
     el("div", { class: "guard-form" }, [
-      picker.node,
+      // One set up before is a press away, ahead of the questions.
       saved.length ? el("div", { class: "guard-saved" }, [el("span", { text: "Kayıtlı profillerin" }), saves]) : null,
+      picker.node,
       tail,
     ]),
   ];

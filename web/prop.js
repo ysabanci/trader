@@ -2,16 +2,13 @@
 // verdict a simulation gets when one is selected.
 
 import { $, el, refill, api, post, del, toast, guard, money, num0, ok, ask } from "./core.js";
-import { propPicker, profileName, rulesOf as rulesIn, rule, resetTime } from "./proppick.js";
+import { propPicker, profileName, rulesOf, rule, resetTime } from "./proppick.js";
 
 let profiles = [];
 // origin is the ready-made programme and phase the form was filled from; both
 // are empty for rules typed by hand.
 let origin = {};
 let editingID = 0;
-// zoneNames gives a reset zone its short name ("Prag" for Europe/Prague),
-// from the labels the server sends ("Prag (CE(S)T) — FTMO").
-let zoneNames = {};
 
 const F = {
   name: "prop-name", firm: "prop-firm", balance: "prop-balance", currency: "prop-currency",
@@ -51,7 +48,6 @@ export function openProfile(profile, { own = false } = {}) {
 
 export const initProp = guard(async () => {
   const zones = await api("/api/prop/zones");
-  zoneNames = Object.fromEntries(zones.map((z) => [z.id, z.label.split(" (")[0].split(" — ")[0].trim()]));
   $("#prop-zone").replaceChildren(...zones.map((z) =>
     el("option", { value: z.id, text: z.label })));
   await loadProfiles();
@@ -90,8 +86,6 @@ function renderList() {
       ]),
     ])));
 }
-
-const rulesOf = (p) => rulesIn(p, zoneNames);
 
 function renderSelect() {
   const sel = $("#bt-prop");
