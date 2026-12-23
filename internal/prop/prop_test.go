@@ -2,6 +2,7 @@ package prop
 
 import (
 	"math"
+	"strings"
 	"testing"
 	"time"
 )
@@ -365,16 +366,142 @@ func TestValidateRejectsUnusableProfiles(t *testing.T) {
 func TestPresetsAreAllValid(t *testing.T) {
 	seen := map[string]bool{}
 	for _, p := range Presets() {
-		if err := p.Validate(); err != nil {
-			t.Fatalf("%s: %v", p.Name, err)
+		if p.Firm == "" || p.Program == "" || len(p.Phases) == 0 || len(p.Sizes) == 0 || !strings.HasPrefix(p.Source, "https://") {
+			t.Fatalf("eksik hazır profil: %+v", p)
 		}
-		if seen[p.Name] {
-			t.Fatalf("mükerrer hazır profil adı: %s", p.Name)
+		for i := range p.Phases {
+			for _, s := range p.Sizes {
+				q := p.At(i, s.InitialBalance)
+				if err := q.Validate(); err != nil {
+					t.Fatalf("%s: %v", q.Name, err)
+				}
+				if seen[q.Name] || len(q.Name) > 80 {
+					t.Fatalf("mükerrer ya da uzun ad: %s", q.Name)
+				}
+				seen[q.Name] = true
+				// A size without its limits would read as an account with none.
+				if q.MaxLossPct == 0 || (p.Rules.DailyLossPct > 0) != (q.DailyLossPct > 0) {
+					t.Fatalf("%s: limitler eksik: günlük %v, toplam %v", q.Name, q.DailyLossPct, q.MaxLossPct)
+				}
+			}
 		}
-		seen[p.Name] = true
-		if p.Firm == "" {
-			t.Fatalf("%s: firma adı boş", p.Name)
+	}
+}
+
+func preset(t *testing.T, firm, program string, phase int, balance float64) Profile {
+	t.Helper()
+	for _, p := range Presets() {
+		if p.Firm == firm && p.Program == program {
+			return p.At(phase, balance)
 		}
+	}
+	t.Fatalf("hazır profil yok: %s %s", firm, program)
+	return Profile{}
+}
+
+// The firms' own worked examples, as their pages gave them.
+func TestPresetsFollowTheFirmsExamples(t *testing.T) {
+	at := func(s string) time.Time {
+		v, err := time.Parse(time.RFC3339, s)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return v
+	}
+	// stand is an account whose balance was typed the day before, at 100,000,
+	// and that closed trades since.
+	stand := func(p Profile, now string, booked ...Booked) Standing {
+		a, err := Anchor(p, nil, 100000, 0, 0, at("2026-11-02T12:00:00Z"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		_, st, err := Stand(p, a, booked, at(now))
+		if err != nil {
+			t.Fatal(err)
+		}
+		return st
+	}
+	near := func(what string, got *float64, want float64) {
+		t.Helper()
+		if got == nil || math.Abs(*got-want) > 0.01 {
+			t.Errorf("%s: istenen %.2f, bulunan %v", what, want, got)
+		}
+	}
+
+	// FTMO 1-Step: at 115,000 the floor is 105,000. It does not stop at the
+	// deposit, which the preset once said and the page never did.
+	st := stand(preset(t, "FTMO", "1-Step", 0, 100000), "2026-11-04T12:00:00Z", Booked{at("2026-11-03T12:00:00Z"), 15000})
+	near("FTMO 1-Step toplam taban", st.MaxFloor, 105000)
+	near("FTMO 1-Step günlük taban", st.DailyFloor, 112000)
+
+	// Alpha One 10%: 102,000 reached moves the floor to 96,000 at once, and
+	// past 106,000 it stays at the deposit.
+	one := preset(t, "Alpha Capital", "One 10%", 0, 100000)
+	near("Alpha One taban", stand(one, "2026-11-02T14:00:00Z", Booked{at("2026-11-02T13:00:00Z"), 2000}).MaxFloor, 96000)
+	near("Alpha One taban, kilitli", stand(one, "2026-11-02T14:00:00Z", Booked{at("2026-11-02T13:00:00Z"), 9000}).MaxFloor, 100000)
+
+	// Breakout: the day's balance less 3%, taken at 00:30 UTC. 101,000 gives
+	// 97,970. A minute before the turn the old day still holds.
+	brk := preset(t, "Breakout", "1-Step Classic", 0, 100000)
+	won := Booked{at("2026-11-02T13:00:00Z"), 1000}
+	near("Breakout günlük taban", stand(brk, "2026-11-03T00:31:00Z", won).DailyFloor, 97970)
+	near("Breakout, 00:29", stand(brk, "2026-11-03T00:29:00Z", won).DailyFloor, 97000)
+
+	// The5ers tightens High Stakes from 50K up.
+	if p := preset(t, "The5ers", "High Stakes", 0, 25000); p.DailyLossPct != 5 || p.MaxLossPct != 10 {
+		t.Errorf("High Stakes 25K: %v / %v", p.DailyLossPct, p.MaxLossPct)
+	}
+	if p := preset(t, "The5ers", "High Stakes", 0, 50000); p.DailyLossPct != 4 || p.MaxLossPct != 8 {
+		t.Errorf("High Stakes 50K: %v / %v", p.DailyLossPct, p.MaxLossPct)
+	}
+
+	// Topstep's 50K starts with its floor at 48,000 and locks at 50,000.
+	top := preset(t, "Topstep", "Trading Combine", 0, 50000)
+	if f := MaxFloor(top, 50000); f != 48000 {
+		t.Errorf("Topstep ilk taban %.2f", f)
+	}
+	if f := MaxFloor(top, 50500); f != 48500 {
+		t.Errorf("Topstep 50,500 sonrası taban %.2f", f)
+	}
+	if f := MaxFloor(top, 55000); f != 50000 {
+		t.Errorf("Topstep kilitli taban %.2f", f)
+	}
+}
+
+// A limit that only pauses the day is passed over by the verdict and still
+// reported, against the day it was crossed.
+func TestADailyPauseIsNotABreach(t *testing.T) {
+	p := preset(t, "The5ers", "Hyper Growth", 0, 10000)
+	day := time.Date(2026, 11, 3, 12, 0, 0, 0, time.UTC)
+	points := []Point{{day, 10000, 10000}, {day.Add(time.Hour), 9650, 9650}, {day.Add(24 * time.Hour), 11050, 11050}}
+	rep, err := Evaluate(p, points, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if rep.Breach != nil || !rep.Passed {
+		t.Fatalf("durdurma ihlal sayıldı: %+v", rep.Breach)
+	}
+	for _, o := range rep.Objectives {
+		if o.Key == "daily_loss" && (o.OK || o.Hard || o.Value != 350 || o.Limit != 300) {
+			t.Fatalf("günlük durdurma raporu: %+v", o)
+		}
+	}
+	p.DailyPauses = false
+	if rep, _ = Evaluate(p, points, nil); rep.Breach == nil || rep.Breach.Rule != "daily_loss" {
+		t.Fatal("durdurmayan limit ihlal olmalı")
+	}
+}
+
+// Finotive and The5ers count a day's half per cent on the opening deposit.
+func TestAProfitableDayIsMeasuredOnTheDeposit(t *testing.T) {
+	p := preset(t, "Finotive Funding", "Challenge 1-Step", 0, 100000)
+	day := time.Date(2026, 11, 3, 12, 0, 0, 0, time.UTC)
+	rep, err := Evaluate(p, []Point{{day, 108000, 108000}, {day.Add(24 * time.Hour), 108510, 108510}}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if rep.ProfitableDays != 2 {
+		t.Fatalf("510 dolar, 100,000'in %%0.5'ini geçer; sayılan gün %d", rep.ProfitableDays)
 	}
 }
 

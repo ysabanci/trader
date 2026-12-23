@@ -25,8 +25,11 @@ const (
 	// TrailingEOD measures from the highest end-of-day balance. It ratchets
 	// upward as the account books profit and never falls back.
 	TrailingEOD DrawdownMode = "trailing_eod"
+	// TrailingBalance measures from the highest balance the account has closed
+	// a trade at, and moves the moment it does rather than at the day's end.
+	TrailingBalance DrawdownMode = "trailing_balance"
 	// TrailingLive measures from the highest equity ever touched, including
-	// profit that was never closed. It is the harshest of the three.
+	// profit that was never closed. It is the harshest of the four.
 	TrailingLive DrawdownMode = "trailing_live"
 )
 
@@ -48,11 +51,19 @@ type Profile struct {
 	// breached on equity: an open position deep in loss ends the day even though
 	// nothing has been booked yet.
 	DailyLossPct float64 `json:"dailyLossPct"`
-	// ResetHour and ResetZone locate the daily boundary. Firms do not agree on
+	// DailyOfDayStart takes that share of the balance the day opened with
+	// rather than of the opening deposit: 4% of 90,000 on an account that fell
+	// there, not 4% of the 100,000 it began with.
+	DailyOfDayStart bool `json:"dailyOfDayStart"`
+	// DailyPauses says the firm only stops the day's trading at the limit. The
+	// account lives on, so reaching it is not a breach.
+	DailyPauses bool `json:"dailyPauses"`
+	// ResetHour, ResetMinute and ResetZone locate the daily boundary. Firms do not agree on
 	// it — midnight in Prague and 23:00 in Berlin are different instants — and
 	// the boundary decides which side of the limit a loss falls on.
-	ResetHour int    `json:"resetHour"`
-	ResetZone string `json:"resetZone"`
+	ResetHour   int    `json:"resetHour"`
+	ResetMinute int    `json:"resetMinute"`
+	ResetZone   string `json:"resetZone"`
 
 	MaxLossPct  float64      `json:"maxLossPct"`
 	MaxLossMode DrawdownMode `json:"maxLossMode"`
@@ -65,8 +76,8 @@ type Profile struct {
 
 	// MinTradingDays counts days on which at least one position was opened.
 	MinTradingDays int `json:"minTradingDays"`
-	// MinProfitableDays counts days that closed at least ProfitableDayPct above
-	// the balance they opened with. It is a different test from MinTradingDays:
+	// MinProfitableDays counts days that made at least ProfitableDayPct of the
+	// opening deposit. It is a different test from MinTradingDays:
 	// a day can be traded and still not count.
 	MinProfitableDays int     `json:"minProfitableDays"`
 	ProfitableDayPct  float64 `json:"profitableDayPct"`
@@ -103,8 +114,11 @@ func (p *Profile) Validate() error {
 	if p.ResetHour < 0 || p.ResetHour > 23 {
 		return fmt.Errorf("sıfırlama saati 0 ile 23 arasında olmalı")
 	}
+	if p.ResetMinute < 0 || p.ResetMinute > 59 {
+		return fmt.Errorf("sıfırlama dakikası 0 ile 59 arasında olmalı")
+	}
 	switch p.MaxLossMode {
-	case Static, TrailingEOD, TrailingLive, "":
+	case Static, TrailingEOD, TrailingBalance, TrailingLive, "":
 	default:
 		return fmt.Errorf("bilinmeyen düşüş türü %q", p.MaxLossMode)
 	}
@@ -225,10 +239,9 @@ func Evaluate(p Profile, points []Point, entries []Entry) (*Report, error) {
 
 	entryDays := map[string]bool{}
 	for _, e := range entries {
-		entryDays[dayKey(e.Time, p.ResetHour, loc)] = true
+		entryDays[p.dayKey(e.Time, loc)] = true
 	}
 
-	dailyLimit := p.InitialBalance * p.DailyLossPct / 100
 	maxLimit := p.InitialBalance * p.MaxLossPct / 100
 
 	// peak is what a trailing floor hangs from; it never decreases.
@@ -240,7 +253,7 @@ func Evaluate(p Profile, points []Point, entries []Entry) (*Report, error) {
 	openBal := p.InitialBalance
 
 	for _, pt := range points {
-		key := dayKey(pt.Time, p.ResetHour, loc)
+		key := p.dayKey(pt.Time, loc)
 		if cur == nil || key != curKey {
 			if cur != nil {
 				closeDay(cur, p)
@@ -257,7 +270,7 @@ func Evaluate(p Profile, points []Point, entries []Entry) (*Report, error) {
 				Traded: entryDays[key],
 			}
 			if p.DailyLossPct > 0 {
-				cur.LossFloor = openBal - dailyLimit
+				cur.LossFloor = openBal - p.DailyLimit(openBal)
 			}
 		}
 
@@ -268,12 +281,15 @@ func Evaluate(p Profile, points []Point, entries []Entry) (*Report, error) {
 		if p.MaxLossMode == TrailingLive {
 			peak = math.Max(peak, pt.Equity)
 		}
+		if p.MaxLossMode == TrailingBalance {
+			peak = math.Max(peak, pt.Balance)
+		}
 
 		if p.MaxLossPct > 0 {
 			rep.worstMaxLoss = math.Max(rep.worstMaxLoss, MaxFloor(p, peak)+maxLimit-pt.Equity)
 		}
 
-		if b := checkFloors(p, pt, cur, dailyLimit, maxLimit, peak); b != nil {
+		if b := checkFloors(p, pt, cur, maxLimit, peak); b != nil {
 			cur.Breached = true
 			rep.Breach = b
 			rep.Passed = false
@@ -312,8 +328,9 @@ func Evaluate(p Profile, points []Point, entries []Entry) (*Report, error) {
 }
 
 // checkFloors tests the two floors that close an account outright.
-func checkFloors(p Profile, pt Point, cur *Day, dailyLimit, maxLimit, peak float64) *Breach {
-	if p.DailyLossPct > 0 && pt.Equity < cur.OpenBal-dailyLimit {
+func checkFloors(p Profile, pt Point, cur *Day, maxLimit, peak float64) *Breach {
+	dailyLimit := p.DailyLimit(cur.OpenBal)
+	if p.DailyLossPct > 0 && !p.DailyPauses && pt.Equity < cur.OpenBal-dailyLimit {
 		return &Breach{
 			Rule: "daily_loss", Label: "Günlük zarar limiti",
 			Time: pt.Time, Value: cur.OpenBal - pt.Equity, Limit: dailyLimit,
@@ -360,7 +377,7 @@ func MaxFloor(p Profile, peak float64) float64 {
 
 func closeDay(d *Day, p Profile) {
 	d.PnL = d.CloseBal - d.OpenBal
-	threshold := d.OpenBal * p.ProfitableDayPct / 100
+	threshold := p.InitialBalance * p.ProfitableDayPct / 100
 	d.Profitable = d.PnL > 0 && d.PnL >= threshold
 }
 
@@ -378,11 +395,16 @@ func objectives(p Profile, rep *Report, bestDay, positiveTotal, floor float64) [
 		})
 	}
 	if p.DailyLossPct > 0 {
+		loss, limit := worstDayLoss(p, rep.Days)
 		ok := rep.Breach == nil || rep.Breach.Rule != "daily_loss"
+		detail := fmt.Sprintf("%%%.2f, sıfırlama %02d:%02d %s", p.DailyLossPct, p.ResetHour, p.ResetMinute, zoneName(p))
+		if p.DailyPauses {
+			ok = loss <= limit
+			detail += "; aşılan gün işlem durur, hesap kapanmaz"
+		}
 		add(Objective{
-			Key: "daily_loss", Label: "Günlük zarar limiti", Hard: true,
-			Value: worstDayLoss(rep.Days), Limit: p.InitialBalance * p.DailyLossPct / 100, OK: ok,
-			Detail: fmt.Sprintf("%%%.2f, sıfırlama %02d:00 %s", p.DailyLossPct, p.ResetHour, zoneName(p)),
+			Key: "daily_loss", Label: "Günlük zarar limiti", Hard: !p.DailyPauses,
+			Value: loss, Limit: limit, OK: ok, Detail: detail,
 		})
 	}
 	if p.MaxLossPct > 0 {
@@ -423,20 +445,33 @@ func objectives(p Profile, rep *Report, bestDay, positiveTotal, floor float64) [
 	return out
 }
 
-func worstDayLoss(days []Day) float64 {
-	var worst float64
+// worstDayLoss is the day that came nearest its limit: what it lost and what
+// it was allowed to, which differ by day when the limit follows the balance.
+func worstDayLoss(p Profile, days []Day) (loss, limit float64) {
+	limit = p.DailyLimit(p.InitialBalance)
 	for _, d := range days {
-		if l := d.OpenBal - d.LowEquity; l > worst {
-			worst = l
+		l, lim := d.OpenBal-d.LowEquity, p.DailyLimit(d.OpenBal)
+		if l > 0 && l*limit > loss*lim {
+			loss, limit = l, lim
 		}
 	}
-	return worst
+	return loss, limit
+}
+
+// DailyLimit is what a day that opened at open may lose.
+func (p *Profile) DailyLimit(open float64) float64 {
+	if p.DailyOfDayStart {
+		return open * p.DailyLossPct / 100
+	}
+	return p.InitialBalance * p.DailyLossPct / 100
 }
 
 func modeLabel(m DrawdownMode) string {
 	switch m {
 	case TrailingEOD:
 		return "gün sonu takipli"
+	case TrailingBalance:
+		return "bakiye takipli"
 	case TrailingLive:
 		return "anlık takipli"
 	default:
@@ -451,10 +486,10 @@ func zoneName(p Profile) string {
 	return p.ResetZone
 }
 
-// dayKey names the prop day a moment belongs to. A reset hour after midnight
-// means the firm's day runs ahead of the calendar's, so the hour is subtracted
-// before the date is read off.
-func dayKey(t time.Time, resetHour int, loc *time.Location) string {
-	local := t.In(loc).Add(-time.Duration(resetHour) * time.Hour)
+// dayKey names the prop day a moment belongs to. A reset after midnight means
+// the firm's day runs ahead of the calendar's, so it is subtracted before the
+// date is read off.
+func (p *Profile) dayKey(t time.Time, loc *time.Location) string {
+	local := t.In(loc).Add(-time.Duration(p.ResetHour)*time.Hour - time.Duration(p.ResetMinute)*time.Minute)
 	return local.Format("2006-01-02")
 }

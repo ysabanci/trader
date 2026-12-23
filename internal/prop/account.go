@@ -14,11 +14,11 @@ func (p *Profile) DayOf(t time.Time) (key string, start, next time.Time, err err
 		return "", time.Time{}, time.Time{}, err
 	}
 	local := t.In(loc)
-	start = time.Date(local.Year(), local.Month(), local.Day(), p.ResetHour, 0, 0, 0, loc)
+	start = time.Date(local.Year(), local.Month(), local.Day(), p.ResetHour, p.ResetMinute, 0, 0, loc)
 	if start.After(local) {
-		start = time.Date(local.Year(), local.Month(), local.Day()-1, p.ResetHour, 0, 0, 0, loc)
+		start = time.Date(local.Year(), local.Month(), local.Day()-1, p.ResetHour, p.ResetMinute, 0, 0, loc)
 	}
-	next = time.Date(start.Year(), start.Month(), start.Day()+1, p.ResetHour, 0, 0, 0, loc)
+	next = time.Date(start.Year(), start.Month(), start.Day()+1, p.ResetHour, p.ResetMinute, 0, 0, loc)
 	// The key is read off the reset itself rather than by shifting t back by
 	// the reset hour, which lands an hour out on the days the clock changes.
 	return start.Format("2006-01-02"), start.UTC(), next.UTC(), nil
@@ -39,7 +39,7 @@ type Account struct {
 	DayKey   string  `json:"dayKey"`
 	DayStart float64 `json:"dayStart"`
 	// Peak is what a trailing floor hangs from: the highest end-of-day balance
-	// (or, for a live trail, the highest balance seen).
+	// (or, for a live or a balance trail, the highest balance seen).
 	Peak float64 `json:"peak"`
 }
 
@@ -126,14 +126,14 @@ func Stand(p Profile, acct Account, booked []Booked, now time.Time) (Account, St
 			acct.Peak = math.Max(acct.Peak, open)
 		}
 	}
-	if p.MaxLossMode == TrailingLive {
+	if p.MaxLossMode == TrailingLive || p.MaxLossMode == TrailingBalance {
 		acct.Peak = math.Max(acct.Peak, st.Balance)
 	}
 	acct.Peak = math.Max(acct.Peak, p.InitialBalance)
 	st.DayStart, st.Peak = acct.DayStart, acct.Peak
 
 	if p.DailyLossPct > 0 {
-		st.DailyLimit = p.InitialBalance * p.DailyLossPct / 100
+		st.DailyLimit = p.DailyLimit(acct.DayStart)
 		f := acct.DayStart - st.DailyLimit
 		st.DailyFloor = &f
 	}
@@ -182,7 +182,7 @@ func Anchor(p Profile, prev *Account, balance, dayStart, peak float64, now time.
 		a.Peak = math.Max(p.InitialBalance, balance)
 	default:
 		a.Peak = prev.Peak
-		if p.MaxLossMode == TrailingLive {
+		if p.MaxLossMode == TrailingLive || p.MaxLossMode == TrailingBalance {
 			a.Peak = math.Max(a.Peak, balance)
 		}
 	}

@@ -146,7 +146,7 @@ const controls = {
   "#news-symbol": "Sembol", "#saved-search": "İsimde, notta", 
   "#prop-new": "+ Yeni profil", "#pf-save": "Kaydet",
   "#pw-save": "Şifre değiştir", "#ss-others": "Diğer cihazlardan çık", "#jr-resolve": "İşlemi ileri sar",
-  "#jr-side-long": "SAT · AL", "#jr-lot-up": "Lotu ben gireyim",     "#prop-preset": "Firma ve hesap", "#prop-mode": "Düşüş türü", "#prop-trail": "Takip başlangıç bakiyesinde dursun",
+  "#jr-side-long": "SAT · AL", "#jr-lot-up": "Lotu ben gireyim",     "#prop-preset": "Firma ve program", "#prop-ofday": "O günün açılış bakiyesinin yüzdesi", "#prop-pauses": "yalnız o gün işlem durur", "#prop-mode": "Düşüş türü", "#prop-trail": "Takip başlangıç bakiyesinde dursun",
   "#prop-bestday": "Tutarlılık", "#prop-mindays": "Asgari işlem günü", "#prop-daily": "Günlük zarar limiti", "#prop-max": "Toplam zarar limiti",
   "#prop-target": "Kâr hedefi", "#save-tags": "Etiketler", "#jr-setup": "Setup", "#jr-outcome": "Sonucu elle gir",
   "#bk-excel": "Excel ▾", "#bk-import-settings": "Ayarlar sayfasını da al",

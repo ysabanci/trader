@@ -711,18 +711,19 @@
     <h3 id="prop-dlg-title">Prop firma profili</h3>
 
     <div class="prop-top">
-      <label class="wide">Firma ve hesap
+      <label class="wide">Firma ve program
         <select id="prop-preset"><option value="">Kendi kurallarım</option></select>
       </label>
-      <label>Profil adı<input id="prop-name" type="text" required maxlength="80" placeholder="ör. FTMO 100K Faz 1"></label>
+      <!-- The programme's phases and its sizes with their fees (prop.js). -->
+      <div class="prop-pick wide" id="prop-pick" hidden></div>
+      <label class="prop-named">Profil adı<input id="prop-name" type="text" required maxlength="80" placeholder="ör. FTMO 100K Faz 1"></label>
       <label>Başlangıç bakiyesi<input id="prop-balance" type="number" min="1" step="any" value="100000" required></label>
     </div>
 
     <!-- The rules as one line; the fields behind them fold away. A firm picked
          from the list fills them, so most people never need to open it. -->
     <div class="prop-sum" id="prop-sum"></div>
-    <p class="dlg-note" id="prop-preset-note">Hazır kurallar firmaların 18 Ağustos 2026'da yayımladığı
-      kurallardır; geçerli olan her zaman firmanın kendi panelidir.</p>
+    <p class="dlg-note" id="prop-preset-note" hidden></p>
 
     <details class="prop-more" id="prop-more">
       <summary>Kuralları düzenle</summary>
@@ -735,20 +736,28 @@
         <label>Düşüş türü<select id="prop-mode">
           <option value="static">Statik — başlangıç bakiyesinden</option>
           <option value="trailing_eod">Gün sonu takipli — en yüksek kapanış bakiyesinden</option>
+          <option value="trailing_balance">Bakiye takipli — en yüksek kapanan bakiyeden, anında</option>
           <option value="trailing_live">Anlık takipli — en yüksek net değerden</option>
         </select></label>
         <label class="check-line wide" id="prop-trail-row">
           <input id="prop-trail" type="checkbox"> Takip başlangıç bakiyesinde dursun
         </label>
-        <label>Sıfırlama saati<input id="prop-hour" type="number" min="0" max="23" step="1" value="0">
+        <label>Sıfırlama saati<input id="prop-reset" type="time" value="00:00" required>
           <small>günlük limitin yenilendiği saat</small></label>
         <label>Sıfırlama saat dilimi<select id="prop-zone"></select></label>
+        <label class="check-line wide">
+          <input id="prop-ofday" type="checkbox"> Günlük limit, o günün açılış bakiyesinin yüzdesi
+        </label>
+        <label class="check-line wide">
+          <input id="prop-pauses" type="checkbox"> Günlük limit dolunca hesap kapanmaz, yalnız o gün işlem durur
+        </label>
       </div>
       <h4>Gün kuralları <small>0 = kural yok</small></h4>
       <div class="prop-grid">
         <label>Asgari işlem günü<input id="prop-mindays" type="number" min="0" step="1" value="0"></label>
         <label>Asgari kârlı gün<input id="prop-minprofit" type="number" min="0" step="1" value="0"></label>
-        <label>Kârlı gün eşiği (%)<input id="prop-profitpct" type="number" min="0" max="100" step="any" value="0"></label>
+        <label>Kârlı gün eşiği (%)<input id="prop-profitpct" type="number" min="0" max="100" step="any" value="0">
+          <small>başlangıç bakiyesinin yüzdesi</small></label>
         <label>Tutarlılık: en iyi gün payı (%)<input id="prop-bestday" type="number" min="0" max="100" step="any" value="0">
           <small>ihlal sayılmaz, ödemeyi bekletir</small></label>
       </div>

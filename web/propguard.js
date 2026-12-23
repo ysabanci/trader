@@ -165,6 +165,8 @@ function level(m) {
   return frac < 0.2 ? "danger" : frac < 0.5 ? "warn" : "ok";
 }
 
+const pausesDay = (m) => m.binding === m.daily && !!state.view.profile.dailyPauses;
+
 function paintPill(m) {
   const pill = $("#guard-pill");
   if (!pill) return;
@@ -181,7 +183,8 @@ function paintPill(m) {
     pill.title = why || "Prop hesabı: günlük ve toplam zarar limitine kalan. Kurmak için tıkla.";
     return;
   }
-  const text = lv === "breach" ? "İHLAL" : money(m.binding.left);
+  // A limit that only stops the day is no breach: the account lives on.
+  const text = lv !== "breach" ? money(m.binding.left) : pausesDay(m) ? "BUGÜN DUR" : "İHLAL";
   // How much of the nearer limit is left, as a bar under the figure: the
   // room is read at a glance, the colour says how worried to be.
   const left = Math.max(0, Math.min(1, m.binding.limit > 0 ? m.binding.left / m.binding.limit : 0));
@@ -213,7 +216,9 @@ function warn(m) {
   state.crossed.set(key, reached);
   const l = LEVELS[reached - 1];
   const text = l >= 1
-    ? `⛔ Günlük zarar limiti aşıldı: net değer ${money(m.equity)}, taban ${money(m.daily.floor)}`
+    ? state.view.profile.dailyPauses
+      ? "⛔ Günlük zarar limiti doldu: firma bugünlük işlemi durdurur, hesap açık kalır"
+      : `⛔ Günlük zarar limiti aşıldı: net değer ${money(m.equity)}, taban ${money(m.daily.floor)}`
     : `⚠ Günlük zarar limitinin %${Math.round(l * 100)}${l === 0.5 ? "'si" : "'i"} kullanıldı · kalan ${money(m.daily.left)}`;
   toast(text, l >= 1);
   chime();
@@ -297,7 +302,7 @@ function render() {
     ]),
     m.daily ? meter("Günlük zarar", m.daily, `taban ${money(m.daily.floor)} · gün başı ${money(st.dayStart)}`,
       `Kalan = net değer − günlük taban = ${money(m.equity)} − ${money(m.daily.floor)}` +
-      `\nGünlük taban = gün başı bakiye − başlangıç × %${pctOf(p.dailyLossPct)} = ${money(st.dayStart)} − ${money(m.daily.limit)}` +
+      `\nGünlük taban = gün başı bakiye − ${p.dailyOfDayStart ? "gün başı bakiye" : "başlangıç"} × %${pctOf(p.dailyLossPct)} = ${money(st.dayStart)} − ${money(m.daily.limit)}` +
       `\nKullanılan = (gün başı − net değer) ÷ günlük limit`) : null,
     m.overall ? meter("Toplam zarar", m.overall, `taban ${money(m.overall.floor)} · ${modeLabel(p)}`,
       `Kalan = net değer − toplam taban = ${money(m.equity)} − ${money(m.overall.floor)}\n${floorRule(p)}`) : null,
@@ -318,7 +323,7 @@ function render() {
       el("div", { text: `Bakiye ${money(v.account.balance)}, ${stamp(v.account.balanceAt)} girildi` +
         (st.booked ? ` + sonra kapanan ${st.booked} işlem (${change(st.sinceAnchor)})` : "") }),
       v.unsized ? el("div", { class: "guard-warn", text: `${v.unsized} canlı işlemde lot yok; hesaba katılamadı.` }) : null,
-      el("div", { text: "Gerçek bakiye MT5 köprüsüyle gelecek; şimdilik girdiğin bakiye ve günlük işlemlerin kullanılıyor." }),
+      el("div", { text: "Girdiğin bakiye ve Journal'daki işlemlerin kullanılıyor; platformdan saparsa Bakiye'den düzelt." }),
     ]),
   ].filter(Boolean));
 }
@@ -331,9 +336,9 @@ const pctOf = (v) => String(+Number(v).toFixed(2));
 // (prop.MaxFloor on the server).
 function floorRule(p) {
   const limit = `başlangıç × %${pctOf(p.maxLossPct)}`;
-  if (p.maxLossMode === "trailing_eod" || p.maxLossMode === "trailing_live") {
-    const when = p.maxLossMode === "trailing_eod" ? "gün sonu" : "anlık";
-    return `Toplam taban = en yüksek ${when} bakiye − ${limit}` + (p.trailStopsAtInitial ? "; başlangıç bakiyesine ulaşınca orada durur" : "");
+  if (String(p.maxLossMode).startsWith("trailing")) {
+    const when = p.maxLossMode === "trailing_eod" ? "gün sonu bakiyesi" : p.maxLossMode === "trailing_balance" ? "kapanan bakiye" : "anlık bakiye";
+    return `Toplam taban = en yüksek ${when} − ${limit}` + (p.trailStopsAtInitial ? "; başlangıç bakiyesine ulaşınca orada durur" : "");
   }
   return `Toplam taban = başlangıç bakiyesi − ${limit} (sabit)`;
 }
@@ -366,9 +371,8 @@ function meter(label, x, sub, tip = "") {
 }
 
 function modeLabel(p) {
-  if (p.maxLossMode === "trailing_eod") return p.trailStopsAtInitial ? "gün sonu takipli, başlangıçta durur" : "gün sonu takipli";
-  if (p.maxLossMode === "trailing_live") return p.trailStopsAtInitial ? "anlık takipli, başlangıçta durur" : "anlık takipli";
-  return "statik";
+  const mode = { trailing_eod: "gün sonu takipli", trailing_balance: "bakiye takipli", trailing_live: "anlık takipli" }[p.maxLossMode];
+  return mode ? mode + (p.trailStopsAtInitial ? ", başlangıçta durur" : "") : "statik";
 }
 
 // stopsLine answers the question to ask before adding a trade: if every open
@@ -419,7 +423,7 @@ function form() {
   ]);
   if (!profiles.length) {
     return [head, el("div", { class: "guard-form" }, [
-      el("p", { class: "muted", text: "Önce hesabının firmasını seç: hazır FTMO ve Finotive kuralları var, ya da kendi kurallarını gir." }),
+      el("p", { class: "muted", text: "Önce hesabının firmasını seç: FTMO, FundedNext, The5ers ve diğerlerinin kuralları hazır; ya da kendi kurallarını gir." }),
       el("button", { type: "button", class: "primary small", text: "+ Yeni profil", onclick: () => openProfile(null) }),
     ])];
   }

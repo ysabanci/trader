@@ -1522,6 +1522,15 @@ td { font-family: var(--mono); font-variant-numeric: tabular-nums; }
 #prop-form { display: flex; flex-direction: column; gap: var(--space-3); }
 .prop-top { display: grid; gap: 10px; grid-template-columns: 1fr 1fr; }
 .prop-top .wide { grid-column: 1 / -1; }
+#prop-note { field-sizing: content; min-height: 3.2em; max-height: 9em; } /* the firm's note, whole */
+@media (max-width: 720px) { .prop-top .prop-named { grid-column: 1 / -1; } }
+/* a firm's programme: its phases and its sizes, each size over its fee */
+.prop-pick { display: grid; gap: var(--space-3); }
+.prop-pick[hidden] { display: none; }
+.prop-pick-row { display: grid; grid-template-columns: 52px 1fr; gap: var(--space-2); align-items: baseline; font-size: var(--fs-12); color: var(--text-muted); }
+.prop-pick .tf-chip { min-height: 32px; padding: 4px 10px; font-size: var(--fs-13); }
+.prop-pick .tf-chip b { display: block; font-weight: 600; }
+.prop-pick .tf-chip small { display: block; font-size: var(--fs-11); color: var(--text-muted); }
 .prop-sum { display: flex; flex-wrap: wrap; gap: var(--space-2); min-height: 26px; align-items: center; }
 .prop-sum .pc-rule { padding: 3px 8px; border-radius: var(--r); background: var(--surface-2); border: 1px solid var(--border); }
 .prop-more { border-top: 1px solid var(--border); padding-top: var(--space-2); }

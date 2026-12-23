@@ -405,7 +405,7 @@ func (s *Server) guestProp(now time.Time) error {
 	if err != nil {
 		return err
 	}
-	p, err := s.store.SaveProp(guestOwner, prop.Presets()[0])
+	p, err := s.store.SaveProp(guestOwner, prop.Presets()[0].At(0, 100000))
 	if err != nil {
 		return fmt.Errorf("prop profili: %w", err)
 	}
