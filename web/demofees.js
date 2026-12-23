@@ -35,7 +35,7 @@ function about(f, setting) {
   if (!f.costs) return [`${f.firm} komisyonunu açık bir sayfada yazmıyor; bu yüzden kesilmiyor.`];
   const line = costText(f.costs);
   return [
-    line ? `${f.firm}, açılış ve kapanış toplamı: ${line}.` : `${f.firm} komisyon almıyor.`,
+    line ? `${f.firm}, açılış ve kapanış toplamı: ${line}.` : f.costs.note ? null : `${f.firm} komisyon almıyor.`,
     f.free ? "Bunu yalnız fonlanmış hesapta alıyor; değerlendirmede olduğun için kesilmiyor." : null,
     f.costs.note || null,
     f.costs.secondhand ? "Bu sayı firmayı inceleyen sitelerden; kendi panelinle karşılaştır." : null,
@@ -46,8 +46,8 @@ function about(f, setting) {
 // openFees opens the choice beside its button. got is handed the account's new
 // setting once it is saved.
 export async function openFees(anchor, view, got) {
-  $("#demo-fees")?.remove();
   const presets = await loadPresets();
+  $("#demo-fees")?.remove(); // pressed twice, it is still one
   const pick = el("select", { id: "df-firm" });
   const text = el("div", { class: "df-about" });
   const close = () => { node.remove(); document.removeEventListener("pointerdown", outside, true); };
