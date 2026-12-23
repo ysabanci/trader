@@ -1,5 +1,5 @@
 # CI runs the browser suites as parallel jobs, one line each, each job with a
-# server of its own (E2E_SHARD=1..9 in .github/workflows/ci.yml; as many jobs
+# server of its own (E2E_SHARD=1..10 in .github/workflows/ci.yml; as many jobs
 # there as lines here, which run.sh checks). The lines are balanced by the
 # suites' run times on CI (2026-12-21: 95 to 114 s a line, 812 s in all) and
 # keep one order: demo before journal, which reads the demo trade demo
@@ -16,3 +16,4 @@ tradingview focus backtest
 layouts guide journal_calendar excel_import
 alerts push prop steps
 legible rules
+trials

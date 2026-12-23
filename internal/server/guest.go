@@ -201,7 +201,7 @@ func (s *Server) demoPage(w http.ResponseWriter, r *http.Request) {
 var guestReads = map[string]bool{
 	"/api/alerts": false, "/api/alerts/ict": false, "/api/alerts/levels": true,
 	"/api/auth/me": false, "/api/book/export": false, "/api/book/settings": false,
-	"/api/calendar": false, "/api/candles": true, "/api/demo": false, "/api/drawings": false,
+	"/api/calendar": false, "/api/candles": true, "/api/demo": false, "/api/demo/trials": false, "/api/drawings": false,
 	"/api/health": false, "/api/ict": true, "/api/instrument": true,
 	"/api/journal": false, "/api/journal/markers": false, "/api/journal/setups": false, "/api/journal/summary": false,
 	"/api/keylevels": true, "/api/live": false, "/api/meta": false,

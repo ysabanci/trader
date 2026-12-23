@@ -67,7 +67,7 @@ export async function openFees(anchor, view, got) {
   pick.value = view.account.fees.includes("|") ? all.find((o) => o.firm === firm && o.programs.includes(program))?.value || "" : view.account.fees;
   show(view.fees, view.account.fees);
   pick.addEventListener("change", guard(async () => {
-    const setting = pick.value, fees = await post("/api/demo/fees", { fees: setting });
+    const setting = pick.value, fees = await post("/api/demo/fees", { demo: view.account.id, fees: setting });
     show(fees, setting);
     got(setting, fees);
   }));

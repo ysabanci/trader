@@ -1,0 +1,381 @@
+package store
+
+import (
+	"database/sql"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"time"
+
+	"trader/internal/prop"
+)
+
+// An account can run several demos side by side, as people hold evaluations
+// at more than one firm. Each is a row of its own that outlives its end: a
+// demo that reached its target or its loss limit takes no more trades, but
+// what it did is what the statistics are made of.
+//
+// demo_accounts is what stood here before, one account each; the migration
+// "demos" reads it once and nothing does after that.
+const demosSchema = `
+CREATE TABLE IF NOT EXISTS demos (
+  id             INTEGER PRIMARY KEY AUTOINCREMENT,
+  owner          TEXT NOT NULL,
+  name           TEXT NOT NULL DEFAULT 'Demo',
+  currency       TEXT NOT NULL DEFAULT 'USD',
+  start_balance  REAL NOT NULL,
+  balance        REAL NOT NULL,
+  created        INTEGER NOT NULL,
+  picked         INTEGER NOT NULL DEFAULT 0,
+  fees           TEXT NOT NULL DEFAULT '',
+  rules          TEXT NOT NULL DEFAULT '',
+  day_higher     INTEGER NOT NULL DEFAULT 0,
+  price          REAL NOT NULL DEFAULT 0,
+  price_currency TEXT NOT NULL DEFAULT '',
+  price_monthly  INTEGER NOT NULL DEFAULT 0,
+  state          TEXT NOT NULL DEFAULT 'open',
+  reason         TEXT NOT NULL DEFAULT '',
+  ended          INTEGER NOT NULL DEFAULT 0,
+  day_key        TEXT NOT NULL DEFAULT '',
+  day_start      REAL NOT NULL DEFAULT 0,
+  peak           REAL NOT NULL DEFAULT 0,
+  paused         TEXT NOT NULL DEFAULT '',
+  worst_day      REAL NOT NULL DEFAULT 0,
+  worst_max      REAL NOT NULL DEFAULT 0
+);
+CREATE INDEX IF NOT EXISTS demos_owner ON demos (owner, picked);
+`
+
+// The states of a demo. Open takes trades; the others do not.
+const (
+	DemoRunning = "open"
+	DemoPassed  = "passed"
+	DemoFailed  = "failed"
+	DemoLeft    = "left" // given up for a new one, its rules neither met nor broken
+)
+
+// Why a demo failed.
+const (
+	DemoDailyLoss = "daily"
+	DemoMaxLoss   = "max"
+)
+
+// MaxDemos bounds the demos one account can have open at once.
+const MaxDemos = 10
+
+// DemoAccount is one demo: play money, and the firm's rules it is held to.
+type DemoAccount struct {
+	ID       int64     `json:"id"`
+	Owner    string    `json:"-"`
+	Name     string    `json:"name"`
+	Currency string    `json:"currency"`
+	Start    float64   `json:"start"`
+	Balance  float64   `json:"balance"`
+	Created  time.Time `json:"created"`
+	// Fees says whose commission its trades pay: "" the firm whose rules it
+	// runs under, or of the prop account being tracked for a free demo;
+	// DemoNoFees nobody's, else a programme's as "firm|program".
+	Fees string `json:"fees"`
+	// Rules are the firm's as they were when it began, nil for a free demo,
+	// which is held to nothing and never ends by itself. DayHigher says the
+	// firm measures the day from the better of the balance and the equity it
+	// opened with.
+	Rules     *prop.Profile `json:"rules,omitempty"`
+	DayHigher bool          `json:"-"`
+	// Price is what the firm asks for this evaluation, 0 where it is not known.
+	// PriceMonthly is a price paid again every month until it is passed.
+	Price         float64    `json:"price,omitempty"`
+	PriceCurrency string     `json:"priceCurrency,omitempty"`
+	PriceMonthly  bool       `json:"priceMonthly,omitempty"`
+	State         string     `json:"state"`
+	Reason        string     `json:"reason,omitempty"`
+	Ended         *time.Time `json:"ended,omitempty"`
+
+	// DayKey and DayStart are the firm's day and what it opened with, Peak
+	// what a trailing floor hangs from (prop.Account's); Paused is the day a
+	// firm that only stops the day has stopped.
+	DayKey   string  `json:"-"`
+	DayStart float64 `json:"-"`
+	Peak     float64 `json:"-"`
+	Paused   string  `json:"-"`
+	// WorstDay and WorstMax are the most of the daily and the total limit it
+	// ever had used up, 1 being all of it.
+	WorstDay float64 `json:"worstDay,omitempty"`
+	WorstMax float64 `json:"worstMax,omitempty"`
+}
+
+const demoColumns = `id, owner, name, currency, start_balance, balance, created, fees, rules, day_higher, price, price_currency, price_monthly,
+	state, reason, ended, day_key, day_start, peak, paused, worst_day, worst_max`
+
+func scanDemo(sc scanner) (DemoAccount, error) {
+	var a DemoAccount
+	var created, ended int64
+	var rules string
+	err := sc.Scan(&a.ID, &a.Owner, &a.Name, &a.Currency, &a.Start, &a.Balance, &created, &a.Fees, &rules, &a.DayHigher, &a.Price, &a.PriceCurrency, &a.PriceMonthly,
+		&a.State, &a.Reason, &ended, &a.DayKey, &a.DayStart, &a.Peak, &a.Paused, &a.WorstDay, &a.WorstMax)
+	if err != nil {
+		return a, err
+	}
+	a.Created = time.UnixMilli(created).UTC()
+	if ended > 0 {
+		t := time.UnixMilli(ended).UTC()
+		a.Ended = &t
+	}
+	if rules != "" {
+		a.Rules = new(prop.Profile)
+		if err := json.Unmarshal([]byte(rules), a.Rules); err != nil {
+			return a, fmt.Errorf("demo %d kuralları okunamadı: %w", a.ID, err)
+		}
+	}
+	return a, nil
+}
+
+// querier is the database or a transaction on it.
+type querier interface {
+	Query(string, ...any) (*sql.Rows, error)
+}
+
+func queryDemos(q querier, where string, args ...any) ([]DemoAccount, error) {
+	rows, err := q.Query(`SELECT `+demoColumns+` FROM demos WHERE `+where, args...)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := []DemoAccount{}
+	for rows.Next() {
+		a, err := scanDemo(rows)
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, a)
+	}
+	return out, rows.Err()
+}
+
+func oneDemo(list []DemoAccount, err error) (DemoAccount, error) {
+	if err != nil {
+		return DemoAccount{}, err
+	}
+	if len(list) == 0 {
+		return DemoAccount{}, ErrNoDemo
+	}
+	return list[0], nil
+}
+
+// DemoAccountOf returns the demo owner is looking at — the one picked last —
+// and ErrNoDemo if there is none.
+func (s *Store) DemoAccountOf(owner string) (DemoAccount, error) {
+	return oneDemo(queryDemos(s.db, `owner=? ORDER BY picked DESC, id DESC LIMIT 1`, owner))
+}
+
+// Demo returns one of owner's demos.
+func (s *Store) Demo(owner string, id int64) (DemoAccount, error) {
+	return oneDemo(queryDemos(s.db, `owner=? AND id=?`, owner, id))
+}
+
+// Demos returns owner's demos, the newest first.
+func (s *Store) Demos(owner string) ([]DemoAccount, error) {
+	return queryDemos(s.db, `owner=? ORDER BY id DESC`, owner)
+}
+
+// RuledDemos returns every account's running demos that are held to rules.
+func (s *Store) RuledDemos() ([]DemoAccount, error) {
+	return queryDemos(s.db, `state=? AND rules<>'' ORDER BY id`, DemoRunning)
+}
+
+// StartDemo opens a demo with a's name, balance, fees and rules, and puts it
+// before its owner. A name already used gets a number: the Journal files the
+// trades under it.
+func (s *Store) StartDemo(a DemoAccount, now time.Time) (DemoAccount, error) {
+	if !(a.Start > 0) || a.Start > 1e9 {
+		return a, errors.New("bakiye 0 ile 1 milyar arasında olmalı")
+	}
+	tx, err := s.db.Begin()
+	if err != nil {
+		return a, err
+	}
+	defer tx.Rollback()
+	if a, err = startDemo(tx, a, now); err != nil {
+		return a, err
+	}
+	return a, tx.Commit()
+}
+
+func startDemo(tx *sql.Tx, a DemoAccount, now time.Time) (DemoAccount, error) {
+	var running int
+	if err := tx.QueryRow(`SELECT COUNT(*) FROM demos WHERE owner=? AND state=?`, a.Owner, DemoRunning).Scan(&running); err != nil {
+		return a, err
+	}
+	if running >= MaxDemos {
+		return a, fmt.Errorf("aynı anda en fazla %d demo açık olabilir; birini bırak", MaxDemos)
+	}
+	rules := ""
+	if a.Rules != nil {
+		if err := a.Rules.Validate(); err != nil {
+			return a, err
+		}
+		b, err := json.Marshal(a.Rules)
+		if err != nil {
+			return a, err
+		}
+		rules = string(b)
+		// A free demo is "Demo" however many there were; the trades of an
+		// evaluation are told apart by its name.
+		if a.Name, err = freeName(tx, a.Owner, a.Name); err != nil {
+			return a, err
+		}
+	} else if a.Name == "" {
+		a.Name = DemoName
+	}
+	if a.Currency == "" {
+		a.Currency = "USD"
+	}
+	a.Balance, a.State, a.Reason, a.Ended, a.Peak = a.Start, DemoRunning, "", nil, a.Start
+	a.DayKey, a.DayStart, a.Paused, a.WorstDay, a.WorstMax = "", a.Start, "", 0, 0
+	a.Created = now.UTC()
+	res, err := tx.Exec(`INSERT INTO demos (owner, name, currency, start_balance, balance, created, picked, fees, rules, day_higher, price, price_currency, price_monthly, day_start, peak)
+		VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`, a.Owner, a.Name, a.Currency, a.Start, a.Balance, now.UnixMilli(), now.UnixMilli(), a.Fees, rules, a.DayHigher,
+		a.Price, a.PriceCurrency, a.PriceMonthly, a.DayStart, a.Peak)
+	if err != nil {
+		return a, err
+	}
+	a.ID, err = res.LastInsertId()
+	return a, err
+}
+
+// DemoName is a free demo's name, and the account its trades are filed under
+// in the Journal.
+const DemoName = "Demo"
+
+// freeName is name, or name with the first number none of owner's demos has.
+func freeName(tx *sql.Tx, owner, name string) (string, error) {
+	for n := 1; ; n++ {
+		try := name
+		if n > 1 {
+			try = fmt.Sprintf("%s #%d", name, n)
+		}
+		var taken bool
+		if err := tx.QueryRow(`SELECT EXISTS(SELECT 1 FROM demos WHERE owner=? AND name=?)`, owner, try).Scan(&taken); err != nil || !taken {
+			return try, err
+		}
+	}
+}
+
+// PickDemo puts one of owner's demos before them.
+func (s *Store) PickDemo(owner string, id int64, now time.Time) error {
+	return changedOne(s.db.Exec(`UPDATE demos SET picked=? WHERE owner=? AND id=?`, now.UnixMilli(), owner, id))
+}
+
+// SetDemoFees says whose commission one of owner's demos pays from now on.
+func (s *Store) SetDemoFees(owner string, id int64, fees string) error {
+	return changedOne(s.db.Exec(`UPDATE demos SET fees=? WHERE owner=? AND id=?`, fees, owner, id))
+}
+
+func changedOne(res sql.Result, err error) error {
+	if err != nil {
+		return err
+	}
+	if n, _ := res.RowsAffected(); n == 0 {
+		return ErrNoDemo
+	}
+	return nil
+}
+
+// EndDemo closes a demo to trading: passed, failed or left. Its pending orders
+// are cancelled with it. It refuses while a position is open, which nothing
+// would look after any more. One left before its first trade has nothing to
+// keep and goes altogether.
+func (s *Store) EndDemo(id int64, state, reason string, now time.Time) (DemoAccount, error) {
+	tx, err := s.db.Begin()
+	if err != nil {
+		return DemoAccount{}, err
+	}
+	defer tx.Rollback()
+	a, err := oneDemo(queryDemos(tx, `id=?`, id))
+	if err != nil {
+		return a, err
+	}
+	if err := endDemo(tx, id, state, reason, now); err != nil {
+		return a, err
+	}
+	at := now.UTC()
+	a.State, a.Reason, a.Ended = state, reason, &at
+	return a, tx.Commit()
+}
+
+func endDemo(tx *sql.Tx, id int64, state, reason string, now time.Time) error {
+	var trades, open int
+	if err := tx.QueryRow(`SELECT COUNT(*), COALESCE(SUM(outcome=?), 0) FROM demo_positions WHERE demo_id=?`, DemoOpen, id).Scan(&trades, &open); err != nil {
+		return err
+	}
+	if open > 0 {
+		return errors.New("önce açık pozisyonları kapat")
+	}
+	if trades == 0 && state == DemoLeft {
+		if _, err := tx.Exec(`DELETE FROM demo_orders WHERE demo_id=?`, id); err != nil {
+			return err
+		}
+		return changedOne(tx.Exec(`DELETE FROM demos WHERE id=? AND state=?`, id, DemoRunning))
+	}
+	if _, err := tx.Exec(`UPDATE demo_orders SET status=?, done=? WHERE demo_id=? AND status=?`, DemoCancelled, now.UnixMilli(), id, DemoPending); err != nil {
+		return err
+	}
+	return changedOne(tx.Exec(`UPDATE demos SET state=?, reason=?, ended=? WHERE id=? AND state=?`, state, reason, now.UnixMilli(), id, DemoRunning))
+}
+
+// SaveDemoDay writes where a demo's day, its peak and its worst moments stand.
+// The worst ones only ever grow, so that a write overtaken by a later one takes
+// nothing back.
+func (s *Store) SaveDemoDay(a DemoAccount) error {
+	_, err := s.db.Exec(`UPDATE demos SET day_key=?, day_start=?, peak=?, paused=?, worst_day=MAX(worst_day, ?), worst_max=MAX(worst_max, ?) WHERE id=?`,
+		a.DayKey, a.DayStart, a.Peak, a.Paused, a.WorstDay, a.WorstMax, a.ID)
+	return err
+}
+
+// FreeDemo returns owner's running free demo, ErrNoDemo if there is none.
+func (s *Store) FreeDemo(owner string) (DemoAccount, error) { return freeDemo(s.db, owner) }
+
+func freeDemo(q querier, owner string) (DemoAccount, error) {
+	return oneDemo(queryDemos(q, `owner=? AND state=? AND rules='' ORDER BY picked DESC, id DESC LIMIT 1`, owner, DemoRunning))
+}
+
+// ResetDemo starts owner's free demo over at balance and puts it before them.
+// There is one at a time: the one that was running is left, what it did kept,
+// and it refuses while a position is open there. The evaluations go on.
+func (s *Store) ResetDemo(owner string, balance float64, now time.Time) (DemoAccount, error) {
+	if !(balance > 0) || balance > 1e9 {
+		return DemoAccount{}, errors.New("bakiye 0 ile 1 milyar arasında olmalı")
+	}
+	tx, err := s.db.Begin()
+	if err != nil {
+		return DemoAccount{}, err
+	}
+	defer tx.Rollback()
+	next := DemoAccount{Owner: owner, Start: balance}
+	was, err := freeDemo(tx, owner)
+	switch {
+	case errors.Is(err, ErrNoDemo):
+	case err != nil:
+		return DemoAccount{}, err
+	default:
+		next.Fees = was.Fees
+		if err := endDemo(tx, was.ID, DemoLeft, "", now); err != nil {
+			return DemoAccount{}, err
+		}
+	}
+	if next, err = startDemo(tx, next, now); err != nil {
+		return DemoAccount{}, err
+	}
+	return next, tx.Commit()
+}
+
+// DemoTrades returns every closed position of owner's demos, oldest first:
+// what the statistics are made of.
+func (s *Store) DemoTrades(owner string) ([]DemoPosition, error) {
+	return queryDemoPositions(s.db, `owner=? AND outcome<>? ORDER BY exit_ts, id`, owner, DemoOpen)
+}
+
+// DemoTradesOf returns the closed positions of one demo, oldest first.
+func (s *Store) DemoTradesOf(id int64) ([]DemoPosition, error) {
+	return queryDemoPositions(s.db, `demo_id=? AND outcome<>? ORDER BY exit_ts, id`, id, DemoOpen)
+}

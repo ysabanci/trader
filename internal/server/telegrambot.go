@@ -2,10 +2,10 @@ package server
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"log"
 	"math"
+	"slices"
 	"sort"
 	"strings"
 	"time"
@@ -435,12 +435,13 @@ func (s *Server) botAlerts(_ context.Context, c bot.Call) (bot.Reply, error) {
 }
 
 func (s *Server) botPositions(ctx context.Context, c bot.Call) (bot.Reply, error) {
-	acct, err := s.store.DemoAccountOf(c.Owner)
-	if errors.Is(err, store.ErrNoDemo) {
-		return bot.Reply{Text: "Demo hesabın yok. Panelde grafiğin altındaki Demo hesap'tan açabilirsin."}, nil
-	}
+	demos, err := s.store.Demos(c.Owner)
 	if err != nil {
 		return bot.Reply{}, err
+	}
+	demos = slices.DeleteFunc(demos, func(a store.DemoAccount) bool { return a.State != store.DemoRunning })
+	if len(demos) == 0 {
+		return bot.Reply{Text: "Açık demo hesabın yok. Panelde, grafiğin yanındaki Demo hesap bölmesinden başlatabilirsin."}, nil
 	}
 	open, err := s.store.DemoOpen(c.Owner)
 	if err != nil {
@@ -450,55 +451,82 @@ func (s *Server) botPositions(ctx context.Context, c bot.Call) (bot.Reply, error
 	if err != nil {
 		return bot.Reply{}, err
 	}
-	money := func(v float64) string { return chartimg.Price(v, 2) + " " + acct.Currency }
 	var b strings.Builder
-	fmt.Fprintf(&b, "Demo hesap · bakiye %s", money(acct.Balance))
-	if len(open) == 0 {
-		b.WriteString("\nAçık pozisyon yok.")
-	}
-	float := 0.0
-	prices := map[string]float64{}
-	for i, p := range open {
-		if i == 10 {
-			fmt.Fprintf(&b, "\n…ve %d pozisyon daha; hepsi panelde.", len(open)-10)
-			break
+	prices, shown := map[string]float64{}, 0
+	for i, a := range demos {
+		if i > 0 {
+			b.WriteString("\n\n")
 		}
-		price, ok := prices[p.Symbol]
-		if !ok {
-			if v, _, err := s.feed.LastPrice(ctx, p.Symbol); err == nil {
-				price = v
+		money := func(v float64) string { return chartimg.Price(v, 2) + " " + a.Currency }
+		name := a.Name
+		if a.Rules == nil {
+			name = "Demo hesap"
+		}
+		fmt.Fprintf(&b, "%s · bakiye %s", name, money(a.Balance))
+		held, waits, float := 0, 0, 0.0
+		for _, p := range open {
+			if p.DemoID != a.ID {
+				continue
 			}
-			prices[p.Symbol] = price
+			held++
+			price, ok := prices[p.Symbol]
+			if !ok {
+				if v, _, err := s.feed.LastPrice(ctx, p.Symbol); err == nil {
+					price = v
+				}
+				prices[p.Symbol] = price
+			}
+			if price > 0 {
+				float += p.PnLAt(price)
+			}
+			if shown++; shown <= 10 {
+				b.WriteString(describeDemo(p, price, money))
+			}
 		}
-		d := botDigits(p.Symbol, p.Entry)
-		arrow := "▲ LONG"
-		if p.Side == "short" {
-			arrow = "▼ SHORT"
+		for _, o := range pending {
+			if o.DemoID == a.ID {
+				waits++
+			}
 		}
-		fmt.Fprintf(&b, "\n\n%s %s %s lot @ %s", arrow, botSymbolOf(p.Symbol, "").name, trimNum(p.Lots), chartimg.Price(p.Entry, d))
-		if price > 0 {
-			pnl := p.PnLAt(price)
-			float += pnl
-			fmt.Fprintf(&b, "\n   şimdi %s · %s", chartimg.Price(price, d), signedNum(money(pnl)))
+		if held == 0 {
+			b.WriteString("\nAçık pozisyon yok.")
+		} else {
+			fmt.Fprintf(&b, "\n\nAçık kâr/zarar: %s · varlık %s", signedNum(money(float)), money(a.Balance+float))
 		}
-		var risk []string
-		if p.Stop > 0 {
-			risk = append(risk, "SL "+chartimg.Price(p.Stop, d))
-		}
-		if p.Target > 0 {
-			risk = append(risk, "TP "+chartimg.Price(p.Target, d))
-		}
-		if len(risk) > 0 {
-			fmt.Fprintf(&b, "\n   %s", strings.Join(risk, " · "))
+		if waits > 0 {
+			fmt.Fprintf(&b, "\nBekleyen emir: %d", waits)
 		}
 	}
-	if len(open) > 0 {
-		fmt.Fprintf(&b, "\n\nAçık kâr/zarar: %s · varlık %s", signedNum(money(float)), money(acct.Balance+float))
-	}
-	if len(pending) > 0 {
-		fmt.Fprintf(&b, "\nBekleyen emir: %d", len(pending))
+	if shown > 10 {
+		fmt.Fprintf(&b, "\n…ve %d pozisyon daha; hepsi panelde.", shown-10)
 	}
 	return bot.Reply{Text: b.String()}, nil
+}
+
+// describeDemo is an open position in the bot's words; price is 0 when it
+// could not be read.
+func describeDemo(p store.DemoPosition, price float64, money func(float64) string) string {
+	var b strings.Builder
+	d := botDigits(p.Symbol, p.Entry)
+	arrow := "▲ LONG"
+	if p.Side == "short" {
+		arrow = "▼ SHORT"
+	}
+	fmt.Fprintf(&b, "\n\n%s %s %s lot @ %s", arrow, botSymbolOf(p.Symbol, "").name, trimNum(p.Lots), chartimg.Price(p.Entry, d))
+	if price > 0 {
+		fmt.Fprintf(&b, "\n   şimdi %s · %s", chartimg.Price(price, d), signedNum(money(p.PnLAt(price))))
+	}
+	var risk []string
+	if p.Stop > 0 {
+		risk = append(risk, "SL "+chartimg.Price(p.Stop, d))
+	}
+	if p.Target > 0 {
+		risk = append(risk, "TP "+chartimg.Price(p.Target, d))
+	}
+	if len(risk) > 0 {
+		fmt.Fprintf(&b, "\n   %s", strings.Join(risk, " · "))
+	}
+	return b.String()
 }
 
 func trimNum(v float64) string {

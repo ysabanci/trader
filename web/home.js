@@ -9,6 +9,8 @@ import { rows, account, equityDays, latestAccount } from "./bookmath.js";
 import { balanceLine } from "./bookcharts.js";
 import { price } from "./chart.js";
 import { setPane } from "./sidebar.js";
+import { demoName, locked } from "./demotrials.js";
+import { showDemo } from "./demo.js";
 
 const state = { go: null, timer: 0, watch: [], wired: false };
 
@@ -93,6 +95,7 @@ function paint(root, { watch, demo, prop, alerts, news, trades, settings }) {
 // sign-out clears every one (account.js).
 const HOME_CACHE = "home.cache:";
 const CACHE_DAYS = 7;
+const CACHE_SHAPE = 2; // raised when the answers kept change shape: a new page cannot draw an old one's
 
 async function cacheKey() {
   const me = await whoAmI().catch(() => null);
@@ -102,12 +105,12 @@ async function cacheKey() {
 function readCache(key) {
   try {
     const kept = JSON.parse(localStorage.getItem(key) || "null");
-    return kept && Date.now() - kept.at < CACHE_DAYS * 86400e3 ? kept.data : null;
+    return kept?.shape === CACHE_SHAPE && Date.now() - kept.at < CACHE_DAYS * 86400e3 ? kept.data : null;
   } catch { return null; }
 }
 
 function writeCache(key, data) {
-  try { localStorage.setItem(key, JSON.stringify({ at: Date.now(), data })); } catch { /* full: the page still works */ }
+  try { localStorage.setItem(key, JSON.stringify({ at: Date.now(), shape: CACHE_SHAPE, data })); } catch { /* full: the page still works */ }
 }
 
 // How far back the balance line looks, in days.
@@ -121,9 +124,11 @@ function hero(trades, s, demo) {
   const fmt = (v, d = 2) => v.toLocaleString(NUM_LOCALE, { minimumFractionDigits: d, maximumFractionDigits: d });
   if (!s || trades === undefined) return el("span", { hidden: "" });
   // One account, the one last traded, from its own start: balances of
-  // different accounts do not add up.
-  const acct = latestAccount(trades) || (demo?.account ? "Demo" : null);
-  const live = acct === "Demo" && demo?.account ? demo : null;
+  // different accounts do not add up. Of the demos it is the one looked at:
+  // the one last traded may have been passed or lost since.
+  const last = latestAccount(trades);
+  const live = demo?.account && (!last || demo.starts[last]) ? demo : null;
+  const acct = live ? demo.account.name : last;
   const start = live?.account.start || s.startBalance;
   const rs = rows((trades || []).filter((t) => t.book !== "backtest" && (!acct || t.account === acct)), s, start);
   const a = account(rs, s, start);
@@ -131,7 +136,9 @@ function hero(trades, s, demo) {
   const worth = live ? live.equity : a.balance, made = worth - start;
   const today = new Date().toLocaleDateString("sv-SE", { timeZone: "Europe/Istanbul" });
   const day = days.find((d) => d.date === today)?.pnl ?? 0;
-  const left = Math.max(0, a.target - made);
+  // A demo under a firm's rules has the firm's target, none once it is funded.
+  const target = live?.trial ? live.trial.progress.target : a.target;
+  const left = Math.max(0, target - made);
   const at = (d) => new Date(`${d}T00:00:00Z`);
   const date = (o) => new Intl.DateTimeFormat("tr-TR", { timeZone: "UTC", ...o });
   const dayShort = date({ day: "numeric", month: "short" }), dayLong = date({ weekday: "short", day: "numeric", month: "long", year: "numeric" });
@@ -148,7 +155,7 @@ function hero(trades, s, demo) {
     el("div", { class: "hh-stats" }, [
       stat("Bugün", usd(day), cls(day), "Bugün kapanan işlemlerin K/Z toplamı"),
       live ? stat("Açık K/Z", usd(live.float), cls(live.float), "Açık pozisyonların canlı fiyatla K/Z'si; net değere dahildir") : null,
-      a.target > 0 ? stat("Hedefe kalan", left > 0 ? `${fmt(left, 0)} $` : "tamam", left > 0 ? "" : "pos", `Kâr hedefi ${fmt(a.target, 0)} $ (Journal › Ayarlar)`) : null,
+      target > 0 ? stat("Hedefe kalan", left > 0 ? `${fmt(left, 0)} $` : "tamam", left > 0 ? "" : "pos", `Kâr hedefi ${fmt(target, 0)} $ (${live?.trial ? "firmanın kuralı" : "Journal › Ayarlar"})`) : null,
     ]),
   ]);
   if (days.filter((d) => d.pnl !== null).length < 2) {
@@ -175,8 +182,8 @@ function hero(trades, s, demo) {
     if (chosen) try { localStorage.setItem("home.range", range); } catch { /* a preference */ }
     for (const b of buttons) b.setAttribute("aria-pressed", String(b.dataset.range === shown));
     line.replaceChildren(balanceLine(since(shown), {
-      start, goal: a.target > 0 ? start + a.target : 0,
-      startText: `Başlangıç ${fmt(start, 0)} $`, goalText: `Hedef ${fmt(start + a.target, 0)} $`,
+      start, goal: target > 0 ? start + target : 0,
+      startText: `Başlangıç ${fmt(start, 0)} $`, goalText: `Hedef ${fmt(start + target, 0)} $`,
       money: (v) => `${fmt(v)} $`,
       signed: (v) => `${v > 0 ? "+" : v < 0 ? "−" : ""}${fmt(Math.abs(v))} $`,
       day: (d, long) => (long ? dayLong : dayShort).format(at(d)),
@@ -246,8 +253,9 @@ function demoBody(v) {
     el("p", { class: "home-empty", text: "Sanal parayla canlı fiyattan işlem dene; gerçek para gerekmez." }),
     cta("Demo hesabı aç", openDemo),
   ]);
-  const a = v.account;
+  const a = v.account, others = v.demos.filter((d) => d.id !== a.id);
   return el("div", {}, [
+    others.length || a.rules ? el("p", { class: "home-sub", text: demoName(a) }) : null,
     el("div", { class: "home-figs" }, [
       markFig(fig("Bakiye", `${money(a.balance)} $`, "", "Bakiye = başlangıç + kapanan işlemlerin K/Z'si"), "home.demo.balance", a.balance),
       fig("Net değer", `${money(v.equity)} $`, "", `Net değer = bakiye + açık K/Z\n= ${money(a.balance)} ${usd(v.float)}`),
@@ -259,9 +267,14 @@ function demoBody(v) {
       el("b", { class: `home-num ${cls(p.float)}`, text: usd(p.float) }),
     ])),
     v.positions?.length ? null : el("div", { class: "home-line" }, [
-      el("p", { class: "home-empty", text: "Açık pozisyon yok." }),
-      cta("Grafikte işlem aç", openDemo),
+      el("p", { class: "home-empty", text: locked(v) || "Açık pozisyon yok." }),
+      cta(locked(v) ? "Demoya git" : "Grafikte işlem aç", openDemo),
     ]),
+    ...others.map((d) => el("div", { class: "home-row" }, [
+      el("button", { type: "button", class: "home-link", text: demoName(d), title: "Bu demoyu öne al ve grafikte aç", onclick: async () => { await showDemo(d.id); openDemo(); } }),
+      el("span", { class: "home-main" }),
+      el("b", { class: "home-num", "data-money": "", text: `${money(d.equity)} $` }),
+    ])),
   ]);
 }
 

@@ -12,6 +12,7 @@ import { drawPart } from "./labels.js";
 import { onPane, setPane, sidePane, setRailCount } from "./sidebar.js";
 import { costOf } from "./proppick.js";
 import { feeLabel, openFees } from "./demofees.js";
+import { locked, paintDemos, paintTrial, openNew, leave } from "./demotrials.js";
 
 const KEY = "demo.on";
 const TAB_KEY = "demo.tab";
@@ -31,7 +32,9 @@ const state = {
   lines: [],        // draggable lines painted this frame
   drag: null,       // {kind, id, price, base}
   ticket: null,     // the open ticket's state
+  dealing: false,   // a one-click order is on its way
   dockTimer: 0,
+  turnTimer: 0,     // the firm's next day, when the limits are new
 };
 
 /* ── wiring ─────────────────────────────────────────────────────────── */
@@ -47,7 +50,9 @@ export function attachDemo(ctx) {
   // Opening the pane from the rail is asking to trade.
   onPane("demo", (open) => { if (open && !state.on) setOn(true); else if (open) refresh(); });
   $("#dd-close")?.addEventListener("click", () => setOn(false));
-  $("#dd-reset")?.addEventListener("click", guard(reset));
+  $("#dd-reset")?.addEventListener("click", guard(() => (state.view?.account.rules ? leave(state.view, refresh) : reset())));
+  $("#dd-new")?.addEventListener("click", () => openNew(refresh, guard(reset)));
+  $("#dd-demo")?.addEventListener("change", (ev) => showDemo(Number(ev.target.value)));
   $("#dd-fees")?.addEventListener("click", guard((ev) => state.view && openFees(ev.currentTarget, state.view, (setting, fees) => {
     state.view.account.fees = setting;
     state.view.fees = fees;
@@ -95,7 +100,20 @@ export const refresh = guard(async () => {
   state.view = await api("/api/demo");
   for (const p of state.view.positions) state.specs.set(p.symbol, { ...state.specs.get(p.symbol), contract: p.contract, rate: p.rate });
   renderDock();
+  paintQuick();
   state.ctx?.redraw();
+  // The firm's day turns with nothing said: its limit, and whether trades are
+  // taken, are asked for again as it does.
+  clearTimeout(state.turnTimer);
+  const next = Date.parse(state.view.trial?.nextReset || "") - Date.now();
+  if (next > -60e3 && next < 26 * 3600e3) state.turnTimer = setTimeout(refresh, Math.max(0, next) + 2000);
+});
+
+// showDemo puts one of the demos before its owner, here and on the server: the
+// chooser's, or one picked on another page.
+export const showDemo = guard(async (id) => {
+  await post("/api/demo/pick", { id });
+  await refresh();
 });
 
 // demoSymbolChanged follows the chart to another instrument.
@@ -176,6 +194,11 @@ function paintQuick() {
   $("#dq-ask").textContent = ba ? fmt(ba.ask) : "—";
   const spread = ba ? ba.ask - ba.bid : 0;
   $("#dq-spread").textContent = ba && spread > 0 ? fmt(spread).replace(/^0[.,]/, ".") : "";
+  const why = locked(state.view), on = oneClick();
+  for (const [id, one, slip] of [["#dq-sell", "Demo: tek tıkla sat (piyasa)", "Demo: sat"], ["#dq-buy", "Demo: tek tıkla al (piyasa)", "Demo: al"]]) {
+    $(id).disabled = !!why || state.dealing;
+    $(id).title = why || (on ? one : slip);
+  }
   paintValue(sym, ba);
 }
 
@@ -228,8 +251,6 @@ function paintOneClick() {
   b.setAttribute("aria-pressed", on ? "true" : "false");
   b.title = on ? "Tek tıkla işlem: açık — SAT/AL anında piyasadan işler" : "Tek tıkla işlem: kapalı — SAT/AL emir fişini açar";
   $("#demo-quick")?.classList.toggle("armed", on);
-  $("#dq-sell").title = on ? "Demo: tek tıkla sat (piyasa)" : "Demo: sat";
-  $("#dq-buy").title = on ? "Demo: tek tıkla al (piyasa)" : "Demo: al";
   paintQuick();
 }
 
@@ -262,14 +283,15 @@ const quickOrder = guard(async (side) => {
   if (!symbol) return;
   const lots = Number($("#dq-lots").value);
   if (!(lots > 0)) throw new Error("lot gir");
-  const btns = [$("#dq-sell"), $("#dq-buy")];
-  if (btns.some((b) => b.disabled)) return; // the last one is still on its way
-  for (const b of btns) b.disabled = true;
+  if (state.dealing) return; // the last one is still on its way
+  state.dealing = true;
+  paintQuick();
   let got;
   try {
-    got = await post("/api/demo/orders", { symbol, side, type: "market", lots, price: 0, stop: 0, target: 0 });
+    got = await post("/api/demo/orders", { demo: state.view?.account.id, symbol, side, type: "market", lots, price: 0, stop: 0, target: 0 });
   } finally {
-    for (const b of btns) b.disabled = false;
+    state.dealing = false;
+    paintQuick();
   }
   const name = state.ctx.title?.(symbol) || symbol;
   toast(`Demo ${side === "short" ? "SAT" : "AL"} ${lotsText(lots)} ${name}${got?.entry > 0 ? ` @ ${fmt(got.entry)}` : ""}`);
@@ -360,7 +382,7 @@ function ticketOrder() {
   const t = state.ticket, n = t.node;
   const num = (id) => { const v = Number($(id, n).value); return isFinite(v) && v > 0 ? v : 0; };
   return {
-    symbol: t.symbol, side: t.side, type: t.type, lots: num("#dt-lots"),
+    demo: state.view?.account.id, symbol: t.symbol, side: t.side, type: t.type, lots: num("#dt-lots"),
     price: t.type === "market" ? 0 : num("#dt-price"), stop: num("#dt-stop"), target: num("#dt-target"),
   };
 }
@@ -456,7 +478,11 @@ function renderFigures() {
   put("total", usd(f.total), f.total).title = `Toplam = net değer − başlangıç (${money(f.start)} $)\nYüzde: toplam ÷ başlangıç`;
   put("share", `${shareText}%`);
   const fees = $("#dd-fees");
-  if (fees) fees.textContent = feeLabel(state.view);
+  if (fees) {
+    fees.textContent = feeLabel(state.view);
+    fees.hidden = state.view.account.state !== "open";
+  }
+  paintTrial(state.view, f.equity, refresh);
 }
 
 function renderDock() {
@@ -464,7 +490,8 @@ function renderDock() {
   const v = state.view;
   $("#dd-n-pos").textContent = v.positions.length || "";
   $("#dd-n-ord").textContent = v.orders.length || "";
-  setRailCount("demo", v.positions.length);
+  setRailCount("demo", v.demos.reduce((n, d) => n + d.open, 0));
+  paintDemos(v);
   for (const b of $$(".dd-tab")) b.classList.toggle("on", b.dataset.tab === state.tab);
   renderFigures();
   renderRows();
@@ -509,7 +536,7 @@ function renderRows() {
     `<div class="dd-card" data-row="${kind}"><div class="dd-top">${top}</div><div class="dd-fields">${fields}</div>${foot ? `<div class="dd-foot">${foot}</div>` : ""}</div>`;
   let html = "";
   if (state.tab === "positions") {
-    if (!v.positions.length) html = `<p class="dd-empty">Açık pozisyon yok. Grafikteki AL / SAT ile işlem aç.</p>`;
+    if (!v.positions.length) html = `<p class="dd-empty">Açık pozisyon yok.${locked(v) ? "" : " Grafikteki AL / SAT ile işlem aç."}</p>`;
     for (const p of v.positions) {
       const px = closePrice(p), x = px ? pnl(p, px) : p.float;
       const level = (lv, val) => `<label class="dd-f"><span>${lv === "stop" ? "SL" : "TP"}</span><input class="dd-lv" data-pos="${p.id}" data-lv="${lv}" type="number" step="any" value="${val || ""}" placeholder="—"></label>`;
@@ -621,20 +648,21 @@ async function breakeven(id) {
   await post(`/api/demo/positions/${p.id}`, { stop: evenPrice(p), target: p.target });
 }
 
+// reset starts the free demo over: from its own button, or as a new one.
 async function reset() {
-  const v = state.view;
-  if (v?.positions.length) throw new Error("Önce açık pozisyonları kapat.");
+  const a = state.view?.account, here = a && !a.rules && a.state === "open";
+  if (here && state.view.positions.length) throw new Error("Önce açık pozisyonları kapat.");
   const ans = await ask({
-    title: "Demo hesap sıfırlansın mı?",
-    text: "Hesap bu bakiyeyle baştan başlar; bekleyen emirler ve geçmiş silinir, Journal kayıtları kalır.",
-    field: { label: "Başlangıç bakiyesi ($)", type: "number", value: String(v?.account.start || 100000) },
-    ok: "Sıfırla", danger: true,
+    title: here ? "Demo hesap sıfırlansın mı?" : "Serbest demo başlasın mı?",
+    text: "Firma kuralı ve limiti yoktur. Bu bakiyeyle baştan başlar; önceki serbest demonun bekleyen emirleri iptal edilir, işlemleri Journal'da kalır.",
+    field: { label: "Başlangıç bakiyesi ($)", type: "number", value: String((here && a.start) || 100000) },
+    ok: here ? "Sıfırla" : "Başlat", danger: !!here,
   });
   if (ans === null) return;
   const balance = Number(String(ans).replace(/[^\d.]/g, ""));
   await post("/api/demo/reset", { balance });
   await refresh();
-  toast("Demo hesap sıfırlandı");
+  toast(here ? "Demo hesap sıfırlandı" : "Serbest demo başladı");
 }
 
 /* ── on the chart ───────────────────────────────────────────────────── */
@@ -959,7 +987,7 @@ const act = guard(async (hit) => {
 export function demoMenuItems(price, anchor) {
   const sym = state.ctx?.symbol();
   const ba = sym ? bidAsk(sym) : null;
-  if (!state.on || !ba || !(price > 0)) return [];
+  if (!state.on || !ba || !(price > 0) || locked(state.view)) return [];
   const below = price < (ba.bid + ba.ask) / 2;
   return [
     { label: `Al ${below ? "limit" : "stop"} ${fmt(price)}`, run: () => openTicket("long", anchor, { type: below ? "limit" : "stop", price }) },

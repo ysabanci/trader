@@ -135,7 +135,7 @@ func TestBotAccountCommands(t *testing.T) {
 	if !strings.Contains(a, "1 kurulu alarm") || !strings.Contains(a, "BTCUSDT — 91,000.00 üstüne çıkarsa · 15m kapanışı · her seferinde · “kırılım”") || strings.Contains(a, "ETHUSDT") {
 		t.Fatalf("alarmlar:\n%s", a)
 	}
-	if r := botSay(srv, "5", "pozisyonlar"); !strings.Contains(r.Text, "Demo hesabın yok") {
+	if r := botSay(srv, "5", "pozisyonlar"); !strings.Contains(r.Text, "demo hesabın yok") {
 		t.Fatalf("poz: %q", r.Text)
 	}
 	if r := botSay(srv, "5", "İŞLEMLER"); !strings.Contains(r.Text, "Günlüğünde işlem yok") {

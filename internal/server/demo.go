@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"slices"
 	"strings"
 	"time"
 
@@ -61,6 +62,7 @@ func (s *Server) routeDemo(mux *http.ServeMux) {
 	mux.HandleFunc("POST /api/demo/positions/{id}/close", s.demoClose)
 	mux.HandleFunc("POST /api/demo/reset", s.demoReset)
 	mux.HandleFunc("POST /api/demo/fees", s.demoSetFees)
+	s.routeDemoTrials(mux)
 }
 
 // demoPosition is an open position priced at the current quote.
@@ -71,7 +73,14 @@ type demoPosition struct {
 }
 
 type demoView struct {
-	Account   store.DemoAccount    `json:"account"`
+	// Account is the demo being looked at, Demos every one still running and
+	// this one, Trial its standing when it is held to rules.
+	Account store.DemoAccount `json:"account"`
+	Demos   []demoBrief       `json:"demos"`
+	Trial   *demoTrial        `json:"trial,omitempty"`
+	// Starts is what each demo there ever was began with, by the name its
+	// trades carry in the Journal.
+	Starts    map[string]float64   `json:"starts"`
 	Fees      demoFees             `json:"fees"`
 	Equity    float64              `json:"equity"`
 	Float     float64              `json:"float"`
@@ -101,7 +110,20 @@ func (s *Server) demoGet(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, http.StatusInternalServerError, err)
 		return
 	}
-	view := demoView{Account: acct, Fees: s.demoFeesOf(ownerKey, acct.Fees), Positions: []demoPosition{}}
+	view := demoView{Account: acct, Fees: s.demoFeesOf(acct), Positions: []demoPosition{}, Orders: []store.DemoOrder{}, Starts: map[string]float64{}}
+	demos, err := s.store.Demos(ownerKey)
+	if err != nil {
+		writeErr(w, http.StatusInternalServerError, err)
+		return
+	}
+	for _, a := range demos {
+		if _, ok := view.Starts[a.Name]; !ok { // the newest of a name
+			view.Starts[a.Name] = a.Start
+		}
+		if a.State == store.DemoRunning || a.ID == acct.ID {
+			view.Demos = append(view.Demos, demoBrief{ID: a.ID, Name: a.Name, State: a.State, Start: a.Start, Balance: a.Balance, Equity: a.Balance})
+		}
+	}
 	open, err := s.store.DemoOpen(ownerKey)
 	if err != nil {
 		writeErr(w, http.StatusInternalServerError, err)
@@ -116,13 +138,29 @@ func (s *Server) demoGet(w http.ResponseWriter, r *http.Request) {
 				dp.Price = q.Bid
 			}
 			dp.Float = round2(p.PnLAt(dp.Price))
-			view.Float += dp.Float
 		}
-		view.Positions = append(view.Positions, dp)
+		if i := slices.IndexFunc(view.Demos, func(d demoBrief) bool { return d.ID == p.DemoID }); i >= 0 {
+			view.Demos[i].Open++
+			view.Demos[i].Equity = round2(view.Demos[i].Equity + dp.Float)
+		}
+		if p.DemoID == acct.ID {
+			view.Float += dp.Float
+			view.Positions = append(view.Positions, dp)
+		}
 	}
 	view.Float = round2(view.Float)
 	view.Equity = round2(acct.Balance + view.Float)
-	if view.Orders, err = s.store.DemoPending(ownerKey); err != nil {
+	pending, err := s.store.DemoPending(ownerKey)
+	if err != nil {
+		writeErr(w, http.StatusInternalServerError, err)
+		return
+	}
+	for _, o := range pending {
+		if o.DemoID == acct.ID {
+			view.Orders = append(view.Orders, o)
+		}
+	}
+	if view.Trial, err = s.demoTrialOf(acct, view.Positions); err != nil {
 		writeErr(w, http.StatusInternalServerError, err)
 		return
 	}

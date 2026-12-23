@@ -78,12 +78,18 @@ type Engine struct {
 	value Valuer
 	// fee is what one lot worth value dollars costs owner to open and close;
 	// nil, or 0, is free of commission.
-	fee func(owner, symbol string, value float64) float64
+	fee func(owner string, demo int64, symbol string, value float64) float64
 	// tell sends owner a one-line message (Telegram), publish tells owner's
 	// pages something changed. Either may be nil.
 	tell    func(owner, text string)
 	publish func(owner string, data map[string]any)
 	now     func() time.Time
+
+	// deal is held while anything opens or closes and while a trial is judged.
+	// A close moves a position out of open and its result onto the balance, in
+	// the store and in here; judged between the two, a demo that has just taken
+	// a profit would look as if it had never had it. It is taken before mu.
+	deal sync.Mutex
 
 	mu     sync.Mutex
 	orders map[string][]store.DemoOrder    // symbol -> pending
@@ -93,6 +99,8 @@ type Engine struct {
 	// were last written: every quote can move them, so they are written
 	// every flushEvery rather than on every tick.
 	moved map[int64]bool
+	// trials holds the running demos that are held to rules, by id.
+	trials map[int64]*trial
 
 	// bars reads closed candles (ReadBars); barDone is the newest one read for
 	// each symbol, away when an earlier run last read them and looked when this
@@ -113,6 +121,7 @@ func New(st *store.Store, hub *live.Hub, value Valuer) *Engine {
 		store: st, hub: hub, value: value, now: time.Now,
 		orders: map[string][]store.DemoOrder{}, open: map[string][]store.DemoPosition{},
 		quotes: map[string]Quote{}, moved: map[int64]bool{}, barDone: map[string]time.Time{},
+		trials: map[int64]*trial{},
 	}
 }
 
@@ -122,13 +131,15 @@ func (e *Engine) Tell(tell func(owner, text string), publish func(owner string, 
 }
 
 // Charge sets what a lot costs an owner to deal, asked once as it opens.
-func (e *Engine) Charge(fee func(owner, symbol string, value float64) float64) { e.fee = fee }
+func (e *Engine) Charge(fee func(owner string, demo int64, symbol string, value float64) float64) {
+	e.fee = fee
+}
 
 func (e *Engine) feeOf(p store.DemoPosition) float64 {
 	if e.fee == nil {
 		return 0
 	}
-	return max(0, e.fee(p.Owner, p.Symbol, p.Entry*p.Contract*p.Rate))
+	return max(0, e.fee(p.Owner, p.DemoID, p.Symbol, p.Entry*p.Contract*p.Rate))
 }
 
 // Load reads the pending orders and open positions from the store.
@@ -141,8 +152,16 @@ func (e *Engine) Load() error {
 	if err != nil {
 		return err
 	}
+	ruled, err := e.store.RuledDemos()
+	if err != nil {
+		return err
+	}
 	e.mu.Lock()
 	defer e.mu.Unlock()
+	e.trials = map[int64]*trial{}
+	for _, a := range ruled {
+		e.trials[a.ID] = &trial{a: a}
+	}
 	e.orders, e.open = map[string][]store.DemoOrder{}, map[string][]store.DemoPosition{}
 	for _, o := range orders {
 		e.orders[o.Symbol] = append(e.orders[o.Symbol], o)
@@ -164,6 +183,7 @@ func (e *Engine) Run(ctx context.Context) {
 	first, stop := context.WithTimeout(ctx, firstLook)
 	e.CheckBars(first)
 	stop()
+	e.review()
 	go e.barLoop(ctx)
 	events, cancel := e.hub.Subscribe()
 	defer cancel()
@@ -201,7 +221,18 @@ func (e *Engine) Flush() {
 		}
 	}
 	e.moved = map[int64]bool{}
+	var days []store.DemoAccount
+	for _, t := range e.trials {
+		if t.moved {
+			days, t.moved = append(days, t.a), false
+		}
+	}
 	e.mu.Unlock()
+	for _, a := range days {
+		if err := e.store.SaveDemoDay(a); err != nil {
+			log.Printf("demo: %d günü yazılamadı: %v", a.ID, err)
+		}
+	}
 	for _, p := range due {
 		if err := e.store.SetDemoExcursions(p.ID, p.MAE, p.MFE); err != nil {
 			log.Printf("demo: pozisyon %d MAE/MFE yazılamadı: %v", p.ID, err)
@@ -231,7 +262,12 @@ func (e *Engine) quote(symbol string) (Quote, error) {
 
 // OnQuote fills the orders and closes the positions a new price reaches.
 func (e *Engine) OnQuote(symbol string, q Quote) {
+	e.deal.Lock()
 	e.mu.Lock()
+	// A day opens with what stood before this price.
+	for _, t := range e.heldLocked(symbol) {
+		e.turnLocked(t, e.now())
+	}
 	e.quotes[symbol] = q
 	var fills []store.DemoOrder
 	keep := e.orders[symbol][:0]
@@ -263,11 +299,13 @@ func (e *Engine) OnQuote(symbol string, q Quote) {
 	e.open[symbol] = stay
 	e.mu.Unlock()
 
-	for _, o := range fills {
-		e.fill(o, q, "")
-	}
 	for _, h := range hits {
 		e.close(h.p, q.closeAt(h.p.Side), h.outcome, "")
+	}
+	e.judge(symbol)
+	e.deal.Unlock()
+	for _, o := range fills {
+		e.fill(o, q, "")
 	}
 }
 
@@ -325,14 +363,16 @@ func (e *Engine) fill(o store.DemoOrder, q Quote, when string) {
 		return
 	}
 	p := store.DemoPosition{
-		Owner: o.Owner, Symbol: o.Symbol, Side: o.Side, Lots: o.Lots, Entry: q.openAt(o.Side),
+		Owner: o.Owner, DemoID: o.DemoID, Symbol: o.Symbol, Side: o.Side, Lots: o.Lots, Entry: q.openAt(o.Side),
 		EntryTime: e.now().UTC(), Stop: o.Stop, Target: o.Target, Contract: contract, Rate: rate,
 	}
 	p.Fee = e.feeOf(p)
 	p.Stretch(q.closeAt(p.Side))
+	e.deal.Lock()
+	defer e.deal.Unlock()
 	p, err = e.store.OpenDemoPosition(p, o.ID)
 	if err != nil {
-		if !errors.Is(err, store.ErrDemoGone) {
+		if !errors.Is(err, store.ErrDemoGone) && !errors.Is(err, store.ErrDemoOver) {
 			log.Printf("demo: emir %d doldurulamadı: %v", o.ID, err)
 		}
 		return
@@ -340,7 +380,7 @@ func (e *Engine) fill(o store.DemoOrder, q Quote, when string) {
 	e.mu.Lock()
 	e.open[p.Symbol] = append(e.open[p.Symbol], p)
 	e.mu.Unlock()
-	e.say(o.Owner, fmt.Sprintf("📈 Demo %s %s %s @ %s (%s doldu)%s", notify.Symbol(p.Symbol), p.Side, lots(p.Lots),
+	e.say(o.Owner, fmt.Sprintf("📈 %s %s %s %s @ %s (%s doldu)%s", e.nameOf(p.DemoID), notify.Symbol(p.Symbol), p.Side, lots(p.Lots),
 		notify.Price(p.Entry), typeName(o.Type), also(when)), map[string]any{"event": "fill", "order": o.ID, "position": p.ID})
 }
 
@@ -353,6 +393,7 @@ func also(remark string) string {
 }
 
 // close ends a position whose stop or target was reached. when is fill's.
+// e.deal is held.
 func (e *Engine) close(p store.DemoPosition, price float64, outcome, when string) {
 	done, err := e.store.CloseDemoPosition(p.Owner, p.ID, price, outcome, e.now(), p.MAE, p.MFE)
 	if err != nil {
@@ -365,12 +406,14 @@ func (e *Engine) close(p store.DemoPosition, price float64, outcome, when string
 		}
 		return
 	}
+	e.book(p, done.Booked, e.now())
 	icon, what := "🛑", "SL"
 	if outcome == store.DemoHitTP {
 		icon, what = "🎯", "TP"
 	}
-	e.say(p.Owner, fmt.Sprintf("%s Demo %s %s %s %s · %s%s", icon, notify.Symbol(p.Symbol), p.Side, what,
+	e.say(p.Owner, fmt.Sprintf("%s %s %s %s %s %s · %s%s", icon, e.nameOf(p.DemoID), notify.Symbol(p.Symbol), p.Side, what,
 		notify.Price(price), money(done.PnL), also(when)), map[string]any{"event": outcome, "position": p.ID})
+	e.settle(p.DemoID, when)
 }
 
 func (e *Engine) say(owner, text string, data map[string]any) {
@@ -386,6 +429,8 @@ func (e *Engine) say(owner, text string, data map[string]any) {
 // OrderRequest is an order as the page sends it. Type "market" fills now;
 // "limit" and "stop" wait for Price.
 type OrderRequest struct {
+	// Demo is which of the owner's demos it is for, 0 the one before them.
+	Demo   int64   `json:"demo"`
 	Symbol string  `json:"symbol"`
 	Side   string  `json:"side"`
 	Type   string  `json:"type"`
@@ -411,6 +456,16 @@ func (e *Engine) Place(ctx context.Context, owner string, r OrderRequest) (any, 
 	if r.Stop < 0 || r.Target < 0 {
 		return nil, errors.New("SL ve TP negatif olamaz")
 	}
+	a, err := e.store.DemoAccountOf(owner)
+	if r.Demo != 0 {
+		a, err = e.store.Demo(owner, r.Demo)
+	}
+	if err != nil {
+		return nil, err
+	}
+	if err := ended(a); err != nil {
+		return nil, err
+	}
 	q, err := e.quote(r.Symbol)
 	if err != nil {
 		return nil, err
@@ -426,11 +481,16 @@ func (e *Engine) Place(ctx context.Context, owner string, r OrderRequest) (any, 
 			return nil, fmt.Errorf("pozisyon değerlenemedi: %w", err)
 		}
 		p := store.DemoPosition{
-			Owner: owner, Symbol: r.Symbol, Side: r.Side, Lots: r.Lots, Entry: px, EntryTime: e.now().UTC(),
+			Owner: owner, DemoID: a.ID, Symbol: r.Symbol, Side: r.Side, Lots: r.Lots, Entry: px, EntryTime: e.now().UTC(),
 			Stop: r.Stop, Target: r.Target, Contract: contract, Rate: rate,
 		}
 		p.Fee = e.feeOf(p)
 		p.Stretch(q.closeAt(p.Side))
+		e.deal.Lock()
+		defer e.deal.Unlock()
+		if err := e.takes(a.ID); err != nil {
+			return nil, err
+		}
 		p, err = e.store.OpenDemoPosition(p, 0)
 		if err != nil {
 			return nil, err
@@ -438,14 +498,14 @@ func (e *Engine) Place(ctx context.Context, owner string, r OrderRequest) (any, 
 		e.mu.Lock()
 		e.open[p.Symbol] = append(e.open[p.Symbol], p)
 		e.mu.Unlock()
-		e.say(owner, fmt.Sprintf("📈 Demo %s %s %s @ %s", notify.Symbol(p.Symbol), p.Side, lots(p.Lots), notify.Price(p.Entry)),
+		e.say(owner, fmt.Sprintf("📈 %s %s %s %s @ %s", e.nameOf(p.DemoID), notify.Symbol(p.Symbol), p.Side, lots(p.Lots), notify.Price(p.Entry)),
 			map[string]any{"event": "open", "position": p.ID})
 		return p, nil
 	case store.DemoLimit, store.DemoStop:
 		if !(r.Price > 0) {
 			return nil, errors.New("bekleyen emir için fiyat gerekli")
 		}
-		o := store.DemoOrder{Owner: owner, Symbol: r.Symbol, Side: r.Side, Type: r.Type, Lots: r.Lots,
+		o := store.DemoOrder{Owner: owner, DemoID: a.ID, Symbol: r.Symbol, Side: r.Side, Type: r.Type, Lots: r.Lots,
 			Price: r.Price, Stop: r.Stop, Target: r.Target, Created: e.now().UTC()}
 		if triggered(o, q) {
 			// A buy limit above the market, or a buy stop below it, would fill
@@ -453,6 +513,11 @@ func (e *Engine) Place(ctx context.Context, owner string, r OrderRequest) (any, 
 			return nil, fmt.Errorf("%s emri bu fiyatta hemen dolar; %s", typeName(r.Type), wrongSide(r.Side, r.Type))
 		}
 		if err := checkLevels(r.Side, r.Price, r.Stop, r.Target); err != nil {
+			return nil, err
+		}
+		e.deal.Lock()
+		defer e.deal.Unlock()
+		if err := e.takes(a.ID); err != nil {
 			return nil, err
 		}
 		o, err := e.store.AddDemoOrder(o)
@@ -601,6 +666,13 @@ func (e *Engine) Close(owner string, id int64, lots float64) (store.DemoPosition
 	if err != nil {
 		return p, err
 	}
+	e.deal.Lock()
+	defer e.deal.Unlock()
+	e.mu.Lock()
+	if t := e.trials[p.DemoID]; t != nil {
+		e.turnLocked(t, e.now())
+	}
+	e.mu.Unlock()
 	// A hair under the whole position is all of it: what is left would be
 	// float noise nobody could close.
 	if lots > 0 && lots < p.Lots*(1-1e-9) {
@@ -610,14 +682,13 @@ func (e *Engine) Close(owner string, id int64, lots float64) (store.DemoPosition
 	if err != nil {
 		return done, err
 	}
-	e.drop(p.Symbol, id)
-	if e.publish != nil {
-		e.publish(owner, map[string]any{"event": "close", "position": id})
-	}
+	e.book(p, done.Booked, e.now())
+	e.tellPages(owner, map[string]any{"event": "close", "position": id})
+	e.settle(p.DemoID, "")
 	return done, nil
 }
 
-// closePart closes lots of p at price and keeps the rest open.
+// closePart closes lots of p at price and keeps the rest open. e.deal is held.
 func (e *Engine) closePart(p store.DemoPosition, lots, price float64) (store.DemoPosition, error) {
 	left, err := e.store.PartCloseDemoPosition(p.Owner, p.ID, lots, price)
 	if err != nil {
@@ -631,24 +702,11 @@ func (e *Engine) closePart(p store.DemoPosition, lots, price float64) (store.Dem
 			left.MAE, left.MFE = x.MAE, x.MFE
 		}
 	}
+	e.paidLocked(p.DemoID, left.Booked, e.now())
 	e.mu.Unlock()
-	if e.publish != nil {
-		e.publish(p.Owner, map[string]any{"event": "partial", "position": p.ID})
-	}
+	e.tellPages(p.Owner, map[string]any{"event": "partial", "position": p.ID})
+	e.settle(p.DemoID, "")
 	return left, nil
-}
-
-func (e *Engine) drop(symbol string, id int64) {
-	e.mu.Lock()
-	defer e.mu.Unlock()
-	delete(e.moved, id)
-	keep := e.open[symbol][:0]
-	for _, p := range e.open[symbol] {
-		if p.ID != id {
-			keep = append(keep, p)
-		}
-	}
-	e.open[symbol] = keep
 }
 
 // Modify moves an open position's stop and target; 0 removes one. Each must
@@ -686,28 +744,45 @@ func (e *Engine) Modify(owner string, id int64, stop, target float64) (store.Dem
 	return p, nil
 }
 
-// Reset starts owner's account over at balance, refusing while a position is
-// open. The pending orders go with the history.
+// Reset starts owner's free demo over at balance, refusing while a position is
+// open in the one it takes the place of; that one's pending orders go with it.
 func (e *Engine) Reset(owner string, balance float64) (store.DemoAccount, error) {
+	e.deal.Lock()
+	defer e.deal.Unlock()
+	was, err := e.store.FreeDemo(owner)
+	if err != nil && !errors.Is(err, store.ErrNoDemo) {
+		return was, err
+	}
 	a, err := e.store.ResetDemo(owner, balance, e.now())
 	if err != nil {
 		return a, err
 	}
 	e.mu.Lock()
-	e.dropOrders(owner)
+	e.dropOrdersOfLocked(was.ID)
 	e.mu.Unlock()
-	if e.publish != nil {
-		e.publish(owner, map[string]any{"event": "reset"})
-	}
+	e.tellPages(owner, map[string]any{"event": "reset"})
 	return a, nil
 }
 
 // Forget drops owner's pending orders and open positions from memory, once
 // the store no longer has the account they belong to.
 func (e *Engine) Forget(owner string) {
+	e.deal.Lock()
+	defer e.deal.Unlock()
 	e.mu.Lock()
 	defer e.mu.Unlock()
-	e.dropOrders(owner)
+	e.forgetLocked(owner)
+}
+
+func (e *Engine) forgetLocked(owner string) {
+	for sym, os := range e.orders {
+		e.orders[sym] = slices.DeleteFunc(os, func(o store.DemoOrder) bool { return o.Owner == owner })
+	}
+	for id, t := range e.trials {
+		if t.a.Owner == owner {
+			delete(e.trials, id)
+		}
+	}
 	for sym, ps := range e.open {
 		e.open[sym] = slices.DeleteFunc(ps, func(p store.DemoPosition) bool { return p.Owner == owner })
 	}
@@ -716,6 +791,8 @@ func (e *Engine) Forget(owner string) {
 // Adopt takes up owner's pending orders and open positions as the store has
 // them, for an account whose rows were written there directly.
 func (e *Engine) Adopt(owner string) error {
+	e.deal.Lock()
+	defer e.deal.Unlock()
 	orders, err := e.store.DemoPending(owner)
 	if err != nil {
 		return err
@@ -724,9 +801,18 @@ func (e *Engine) Adopt(owner string) error {
 	if err != nil {
 		return err
 	}
-	e.Forget(owner)
+	ruled, err := e.store.RuledDemos()
+	if err != nil {
+		return err
+	}
 	e.mu.Lock()
 	defer e.mu.Unlock()
+	e.forgetLocked(owner)
+	for _, a := range ruled {
+		if a.Owner == owner {
+			e.trials[a.ID] = &trial{a: a}
+		}
+	}
 	for _, o := range orders {
 		e.orders[o.Symbol] = append(e.orders[o.Symbol], o)
 	}
@@ -734,13 +820,6 @@ func (e *Engine) Adopt(owner string) error {
 		e.open[p.Symbol] = append(e.open[p.Symbol], p)
 	}
 	return nil
-}
-
-// dropOrders drops owner's pending orders; e.mu is held.
-func (e *Engine) dropOrders(owner string) {
-	for sym, os := range e.orders {
-		e.orders[sym] = slices.DeleteFunc(os, func(o store.DemoOrder) bool { return o.Owner == owner })
-	}
 }
 
 // Quote returns the price symbol can be dealt at now, for the page.

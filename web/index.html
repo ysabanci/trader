@@ -248,12 +248,16 @@
       <div class="demo-dock sp-pane" id="demo-dock" data-pane="demo" hidden>
         <div class="dd-head">
           <div class="dd-title">Demo hesap <small>sanal para, gerçek fiyatlar</small></div>
+          <button type="button" class="ghost small" id="dd-new" title="Bir prop firmasının kurallarıyla yeni demo başlat" aria-haspopup="dialog">Yeni demo</button>
+          <select id="dd-demo" aria-label="Hangi demo" hidden></select>
           <div class="dd-tabs" role="tablist" aria-label="Demo hesap">
             <button type="button" class="dd-tab" data-tab="positions">Pozisyonlar <i id="dd-n-pos"></i></button>
             <button type="button" class="dd-tab" data-tab="orders">Emirler <i id="dd-n-ord"></i></button>
             <button type="button" class="dd-tab" data-tab="history">Geçmiş</button>
           </div>
           <div class="dd-figs" id="dd-figs"></div>
+          <!-- Its limits and target, or its result (demotrials.js). -->
+          <div class="dd-trial" id="dd-trial" hidden></div>
           <span class="spacer"></span>
           <button type="button" class="status-btn" id="dd-fees" title="Demo işlemlerinden kimin komisyonu kesilsin" aria-haspopup="dialog">Komisyon yok</button>
           <button type="button" class="status-btn" id="dd-reset" title="Bakiyeyi baştan başlat">Sıfırla</button>
@@ -340,6 +344,7 @@
       <button type="button" class="bk-tab" data-page="journal">Journal</button>
       <button type="button" class="bk-tab" data-page="backtest">Backtest</button>
       <button type="button" class="bk-tab" data-page="stats">İstatistik</button>
+      <button type="button" class="bk-tab" data-page="trials">Denemeler</button>
       <button type="button" class="bk-tab" data-page="analysis">BT Analiz</button>
       <button type="button" class="bk-tab" data-page="settings">Ayarlar</button>
     </div>

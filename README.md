@@ -21,7 +21,9 @@ açmadan, hazır verilerle gezilen salt okunur örnek hesap.
 - **Alarm:** fiyat, çizim, anahtar seviye ve ICT olayları; sunucuda izlenir,
   Telegram'a ve cihaz bildirimine sayfa kapalıyken de gider.
 - **Demo hesap:** sanal parayla canlı fiyattan işlem; emirler, SL ve TP sunucuda
-  (`internal/demo`) dolar.
+  (`internal/demo`) dolar. Birkaç demo yan yana sürer; bir prop firmasının
+  kurallarıyla başlatılan, limit dolunca kalır, hedef tamamlanınca geçer ve
+  sonucu Journal › Denemeler'de birikir.
 - **Journal ve prop:** işlemlerin R cinsinden istatistiği, prop firması
   kurallarına uzaklık.
 - **Backtest:** stratejileri maliyetleriyle sınar.
@@ -446,7 +448,7 @@ GitHub Actions (`.github/workflows/ci.yml`) her PR'da ve master'a her push'ta
 `gofmt`, `go vet`, `go test`, web testlerini ve tarayıcı testlerini çalıştırır.
 
 **Tarayıcı testleri** (`e2e/`): gerçek Chrome'da paneli uçtan uca dener —
-demo hesap, Journal, katmanlar ve ⌘K, sekmeler ve Pano, TradingView görünümü,
+demo hesap ve denemeler, Journal, katmanlar ve ⌘K, sekmeler ve Pano, TradingView görünümü,
 gezinme, odak modu, alarmlar, kılavuz, çoklu grafik. `./e2e/run.sh` programı
 derler, boş bir veritabanıyla geçici bir sunucu ve test hesabı açar, setleri
 sırayla çalıştırır ve temizler; `./e2e/run.sh demo journal` yalnız istenenleri.

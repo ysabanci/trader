@@ -39,26 +39,28 @@ func (s *Server) presets() []prop.Preset {
 	return prop.Presets()
 }
 
-// demoFeesOf resolves a DemoAccount.Fees setting. The account follows the
-// prop account unless it was told otherwise, so that practising costs what the
-// evaluation will.
-func (s *Server) demoFeesOf(ownerKey, setting string) demoFees {
+// demoFeesOf resolves a demo's Fees setting. One held to a firm's rules pays
+// that firm's commission, and a free one the prop account's, unless it was
+// told otherwise: practising then costs what the evaluation will.
+func (s *Server) demoFeesOf(a store.DemoAccount) demoFees {
 	var firm, program, phase string
-	switch setting {
-	case store.DemoNoFees:
+	switch {
+	case a.Fees == store.DemoNoFees:
 		return demoFees{}
-	case "":
+	case a.Fees == "" && a.Rules != nil:
+		firm, program, phase = a.Rules.Firm, a.Rules.Program, a.Rules.Phase
+	case a.Fees == "":
 		var acct prop.Account
-		if err := s.store.Pref(ownerKey, propAccountKey, &acct); err != nil {
+		if err := s.store.Pref(a.Owner, propAccountKey, &acct); err != nil {
 			return demoFees{}
 		}
-		p, err := s.store.PropProfile(ownerKey, acct.ProfileID)
+		p, err := s.store.PropProfile(a.Owner, acct.ProfileID)
 		if err != nil {
 			return demoFees{}
 		}
 		firm, program, phase = p.Firm, p.Program, p.Phase
 	default:
-		firm, program, _ = strings.Cut(setting, "|")
+		firm, program, _ = strings.Cut(a.Fees, "|")
 	}
 	var found *prop.Preset
 	for _, p := range s.presets() {
@@ -80,15 +82,15 @@ func (s *Server) demoFeesOf(ownerKey, setting string) demoFees {
 
 // demoFee is the demo engine's: what one lot worth value dollars costs
 // ownerKey to open and close.
-func (s *Server) demoFee(ownerKey, symbol string, value float64) float64 {
-	acct, err := s.store.DemoAccountOf(ownerKey)
+func (s *Server) demoFee(ownerKey string, demoID int64, symbol string, value float64) float64 {
+	acct, err := s.store.Demo(ownerKey, demoID)
 	if err != nil {
 		return 0
 	}
 	if canon, err := s.feed.Canonical(symbol); err == nil {
 		symbol = canon
 	}
-	return s.demoFeesOf(ownerKey, acct.Fees).charged(instrument.Infer(symbol).Class).On(value)
+	return s.demoFeesOf(acct).charged(instrument.Infer(symbol).Class).On(value)
 }
 
 // demoSetFees chooses whose commission is charged from the next trade on. What
@@ -98,20 +100,30 @@ func (s *Server) demoSetFees(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var req struct {
+		Demo int64  `json:"demo"` // 0 is the one being looked at
 		Fees string `json:"fees"`
 	}
 	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 1<<12)).Decode(&req); err != nil {
 		writeErr(w, http.StatusBadRequest, fmt.Errorf("geçersiz istek: %w", err))
 		return
 	}
-	ownerKey := owner(r)
-	if req.Fees != "" && req.Fees != store.DemoNoFees && s.demoFeesOf(ownerKey, req.Fees).Firm == "" {
-		writeErr(w, http.StatusBadRequest, errors.New("bu firma listede yok"))
-		return
+	acct, err := s.store.DemoAccountOf(owner(r))
+	if req.Demo != 0 {
+		acct, err = s.store.Demo(owner(r), req.Demo)
 	}
-	if err := s.store.SetDemoFees(ownerKey, req.Fees); err != nil {
+	if err != nil {
 		writeErr(w, http.StatusBadRequest, err)
 		return
 	}
-	writeJSON(w, http.StatusOK, s.demoFeesOf(ownerKey, req.Fees))
+	acct.Fees = req.Fees
+	fees := s.demoFeesOf(acct)
+	if req.Fees != "" && req.Fees != store.DemoNoFees && fees.Firm == "" {
+		writeErr(w, http.StatusBadRequest, errors.New("bu firma listede yok"))
+		return
+	}
+	if err := s.store.SetDemoFees(acct.Owner, acct.ID, req.Fees); err != nil {
+		writeErr(w, http.StatusBadRequest, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, fees)
 }

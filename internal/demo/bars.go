@@ -136,7 +136,11 @@ func (e *Engine) onBar(symbol string, b market.Candle) {
 	}
 	var fills []fill
 	var hits []hit
+	e.deal.Lock()
 	e.mu.Lock()
+	for _, t := range e.heldLocked(symbol) {
+		e.turnLocked(t, b.Time)
+	}
 	spread := 0.0
 	if q, ok := e.quotes[symbol]; ok {
 		spread = q.Ask - q.Bid
@@ -171,12 +175,14 @@ func (e *Engine) onBar(symbol string, b market.Candle) {
 	e.mu.Unlock()
 
 	when := b.Time.In(trTime).Format("15:04") + " mumunda"
+	for _, h := range hits {
+		e.close(h.p, h.px, h.outcome, when)
+	}
+	e.judgeBar(symbol, b, when)
+	e.deal.Unlock()
 	for _, f := range fills {
 		at := Quote{Bid: f.px, Ask: f.px, At: b.Time}
 		e.fill(f.o, at, when)
-	}
-	for _, h := range hits {
-		e.close(h.p, h.px, h.outcome, when)
 	}
 }
 

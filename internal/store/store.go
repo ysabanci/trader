@@ -89,7 +89,7 @@ func Open(path string) (*Store, error) {
 	}
 	// The driver serializes writes anyway; a small pool avoids SQLITE_BUSY churn.
 	db.SetMaxOpenConns(4)
-	if _, err := db.Exec(schema + terminalSchema + propSchema + propRulesSchema + journalSchema + newsSourceSchema + usersSchema + registrationsSchema + alertsSchema + calendarSchema + demoSchema + outboxSchema + telegramSchema + pushSchema + activitySchema); err != nil {
+	if _, err := db.Exec(schema + terminalSchema + propSchema + propRulesSchema + journalSchema + newsSourceSchema + usersSchema + registrationsSchema + alertsSchema + calendarSchema + demoSchema + demosSchema + outboxSchema + telegramSchema + pushSchema + activitySchema); err != nil {
 		db.Close()
 		return nil, fmt.Errorf("schema: %w", err)
 	}
@@ -156,6 +156,11 @@ func migrate(db *sql.DB) error {
 		// When an order or a position's levels last moved (DemoOrder.Changed).
 		{"demo_positions", "changed", "INTEGER NOT NULL DEFAULT 0"},
 		{"demo_orders", "changed", "INTEGER NOT NULL DEFAULT 0"},
+		// Which of the owner's demos they belong to (demos).
+		{"demo_positions", "demo_id", "INTEGER NOT NULL DEFAULT 0"},
+		{"demo_orders", "demo_id", "INTEGER NOT NULL DEFAULT 0"},
+		// The first stop a position was given: what was put at risk.
+		{"demo_positions", "first_stop", "REAL NOT NULL DEFAULT 0"},
 		{"demo_accounts", "fees", "TEXT NOT NULL DEFAULT ''"},
 		// The address a headline came from, which decides who sees it.
 		{"news", "feed", "TEXT NOT NULL DEFAULT ''"},
@@ -193,6 +198,18 @@ var onceMigrations = []struct {
 	name  string
 	stmts []string
 }{
+	{
+		// The one demo account each had becomes the first of their demos, with
+		// the orders and positions that were in it.
+		name: "demos",
+		stmts: []string{
+			`INSERT INTO demos (owner, name, currency, start_balance, balance, created, picked, fees, day_start, peak)
+			 SELECT owner, 'Demo', currency, start_balance, balance, created, created, fees, balance, MAX(balance, start_balance) FROM demo_accounts
+			 WHERE owner NOT IN (SELECT owner FROM demos)`,
+			`UPDATE demo_positions SET demo_id=COALESCE((SELECT MIN(id) FROM demos d WHERE d.owner=demo_positions.owner), 0) WHERE demo_id=0`,
+			`UPDATE demo_orders SET demo_id=COALESCE((SELECT MIN(id) FROM demos d WHERE d.owner=demo_orders.owner), 0) WHERE demo_id=0`,
+		},
+	},
 	{
 		// Demo trades journalled before the Journal sheet's columns existed:
 		// their account, risk and K/Z are in the demo account's own rows.

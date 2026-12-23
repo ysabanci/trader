@@ -105,9 +105,9 @@ function sourceNote(p, size) {
 }
 
 // propPicker builds the steps. onPick is told after each choice: the profile
-// the four of them make, or null while one is missing. onOwn is told when the
-// firm is not on the list.
-export function propPicker({ onPick = () => {}, onOwn = () => {} } = {}) {
+// the four of them make, or null while one is missing. onOwn, where the rules
+// can be typed in instead, is told when the firm is not on the list.
+export function propPicker({ onPick = () => {}, onOwn = null } = {}) {
   let list = [], program = null, phase = 0, size = -1;
   const firms = el("select", { class: "pp-firm" }, [el("option", { value: "", text: "Yükleniyor…" })]);
   const programs = el("select", { class: "pp-program", disabled: "" }, [el("option", { value: "", text: "Önce firmanı seç" })]);
@@ -120,7 +120,7 @@ export function propPicker({ onPick = () => {}, onOwn = () => {} } = {}) {
     refill(firms, el("option", { value: "", text: "Firmanı seç" }),
       ...MARKETS.map(([id, label]) => el("optgroup", { label }, [...new Set(list.filter((p) => p.market === id).map((p) => p.firm))]
         .map((firm) => el("option", { value: firm, text: firm })))),
-      el("option", { value: "own", text: "Listede yok, kuralları ben gireceğim" }));
+      onOwn ? el("option", { value: "own", text: "Listede yok, kuralları ben gireceğim" }) : null);
   });
 
   function profile() {
