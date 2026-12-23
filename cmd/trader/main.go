@@ -206,6 +206,7 @@ func run(parent context.Context, cfg config) error {
 	srv.SetAlerts(alertEngine)
 	demoEngine := demo.New(st, hub, srv.DemoValue)
 	srv.SetDemo(demoEngine)
+	demoEngine.ReadBars(srv.AlertBars)
 	srv.Resubscribe()
 
 	// The economic calendar is the same for everyone; what each account

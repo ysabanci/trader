@@ -57,6 +57,12 @@ type Engine struct {
 	closeNext map[string]time.Time                    // symbol|timeframe -> when to look again
 
 	reload chan struct{}
+
+	// away is when an earlier run last read the candles, and looked when this
+	// one last wrote that down; behind says a read of this round failed. Only
+	// the candle loop touches them.
+	away, looked time.Time
+	behind       bool
 }
 
 // New returns an engine. tg may be nil; it decides per owner where their
@@ -92,6 +98,7 @@ func (e *Engine) Run(ctx context.Context) {
 	e.load()
 	events, cancel := e.hub.Subscribe()
 	defer cancel()
+	e.away = e.lastLook()
 	// Candles are read apart from the samples: a slow read must not hold up
 	// the prices queued behind it.
 	go e.barLoop(ctx)

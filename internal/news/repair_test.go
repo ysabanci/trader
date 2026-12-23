@@ -6,6 +6,7 @@ import (
 	"strings"
 	"sync"
 	"testing"
+	"time"
 
 	"trader/internal/health"
 	"trader/internal/store"
@@ -27,8 +28,9 @@ func TestParseReadsAFeedsStrayWindowsBytes(t *testing.T) {
 	}
 }
 
-// TestARefusingFeedIsLeftAlone: a feed that answers 403 is not asked again on
-// the next round; one that fails otherwise (500) is, and the others go on.
+// TestARefusingFeedIsLeftAlone: a feed that answers 403, or that it is asked
+// too often, is not asked again on the next round; one that fails otherwise
+// (500) is, and the others go on.
 func TestARefusingFeedIsLeftAlone(t *testing.T) {
 	st, err := store.Open(filepath.Join(t.TempDir(), "news.db"))
 	if err != nil {
@@ -40,6 +42,7 @@ func TestARefusingFeedIsLeftAlone(t *testing.T) {
 	c.Feeds = func() ([]Source, error) {
 		return []Source{
 			{Name: "Ret", URL: "https://refuses.example/rss", Enabled: true},
+			{Name: "Sık", URL: "https://toooften.example/rss", Enabled: true},
 			{Name: "Bozuk", URL: "https://broken.example/rss", Enabled: true},
 			{Name: "Sağlam", URL: "https://fine.example/rss", Enabled: true},
 		}, nil
@@ -53,6 +56,8 @@ func TestARefusingFeedIsLeftAlone(t *testing.T) {
 		switch s.Name {
 		case "Ret":
 			return nil, statusError(403)
+		case "Sık":
+			return nil, statusError(429)
 		case "Bozuk":
 			return nil, statusError(500)
 		}
@@ -60,7 +65,7 @@ func TestARefusingFeedIsLeftAlone(t *testing.T) {
 	}
 	c.Poll(context.Background())
 	c.Poll(context.Background())
-	if asked["Ret"] != 1 || asked["Bozuk"] != 2 || asked["Sağlam"] != 2 {
+	if asked["Ret"] != 1 || asked["Sık"] != 1 || asked["Bozuk"] != 2 || asked["Sağlam"] != 2 {
 		t.Fatalf("sorulma sayıları: %v", asked)
 	}
 
@@ -86,5 +91,29 @@ func TestARefusingFeedIsLeftAlone(t *testing.T) {
 	c.Poll(context.Background())
 	if s := c.Health.Snapshot(); len(s) != 1 || s[0].Name != "Sağlam" {
 		t.Errorf("kapatılan kaynaklar sayfada kaldı: %+v", s)
+	}
+}
+
+// TestARestEnds: a feed that was asked too often is asked again after an hour,
+// one that refused a program not before six.
+func TestARestEnds(t *testing.T) {
+	now := time.Now()
+	c := &Collector{refused: map[string]time.Time{
+		"often": now.Add(statusError(429).leaveFor()), "refused": now.Add(statusError(403).leaveFor()),
+	}}
+	for _, x := range []struct {
+		url   string
+		after time.Duration
+		alone bool
+	}{
+		{"often", 59 * time.Minute, true}, {"often", 61 * time.Minute, false},
+		{"refused", 5 * time.Hour, true}, {"refused", 7 * time.Hour, false}, {"other", 0, false},
+	} {
+		if got := c.leftAlone(x.url, now.Add(x.after)); got != x.alone {
+			t.Errorf("%s, %s sonra: rahat bırakılıyor %v, %v bekleniyordu", x.url, x.after, got, x.alone)
+		}
+	}
+	if statusError(500).leaveFor() != 0 {
+		t.Error("geçici bir hata bir sonraki turda yeniden sorulmalı")
 	}
 }

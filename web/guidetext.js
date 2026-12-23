@@ -439,7 +439,7 @@ export const SECTIONS = [
   {
     id: "demo-hesap",
     title: "Demo hesap",
-    lead: "Sanal parayla canlı fiyattan işlem: gerçek para ve broker yok. Emirler sunucuda dolar, SL ve TP sunucuda tetiklenir; sayfa kapalıyken de çalışır. Açılış bakiyesi 100.000 $'dır.",
+    lead: "Sanal parayla canlı fiyattan işlem: gerçek para ve broker yok. Emirler sunucuda dolar, SL ve TP sunucuda tetiklenir; sayfa kapalıyken de çalışır. İki fiyat arasında kalan bir iğne de kaçmaz: dakika kapanınca mumunun yükseğine ve düşüğüne bakılır. Açılış bakiyesi 100.000 $'dır.",
     blocks: [
       { h: "Açmak" },
       {

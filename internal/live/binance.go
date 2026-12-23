@@ -49,6 +49,10 @@ type Binance struct {
 	// tick on the ticker's price (carry) — Binance's own candles for them cut
 	// the day at midnight UTC.
 	formed map[string]Bar
+
+	// firstWait is the pause before dialling again, doubled while that fails;
+	// held is how long a connection has to have lasted to start it over.
+	firstWait, held time.Duration
 }
 
 // dayBar is a symbol's day so far: TradingView's crypto day, 00:00 UTC.
@@ -59,7 +63,8 @@ type dayBar struct {
 
 // NewBinance returns a collector publishing into hub.
 func NewBinance(hub *Hub) *Binance {
-	return &Binance{hub: hub, prefix: "binance", ws: binanceWSBase, wake: make(chan struct{}, 1), quiet: map[string]bool{}, days: map[string]dayBar{}, formed: map[string]Bar{}}
+	return &Binance{hub: hub, prefix: "binance", ws: binanceWSBase, wake: make(chan struct{}, 1), quiet: map[string]bool{}, days: map[string]dayBar{}, formed: map[string]Bar{},
+		firstWait: time.Second, held: time.Minute}
 }
 
 // NewBinanceFutures returns the collector for the futures market (gold's
@@ -178,7 +183,7 @@ func (b *Binance) current() []string {
 // Run maintains the connection until ctx is cancelled, reconnecting with
 // backoff. It returns only when ctx is done.
 func (b *Binance) Run(ctx context.Context) {
-	backoff := time.Second
+	backoff := b.firstWait
 	for ctx.Err() == nil {
 		streams := b.current()
 		if len(streams) == 0 {
@@ -190,11 +195,18 @@ func (b *Binance) Run(ctx context.Context) {
 			}
 			continue
 		}
+		began := time.Now()
 		err := b.session(ctx, streams)
 		if ctx.Err() != nil {
 			return
 		}
 		if err != nil {
+			// The wait grows while the connection cannot be had. One that held
+			// was had: Binance cuts every stream once a day, and a week of
+			// that must not leave each cut half a minute without prices.
+			if time.Since(began) > b.held {
+				backoff = b.firstWait
+			}
 			b.hub.PublishStatus(Status{Source: b.Name(), Connected: false, Detail: err.Error()})
 			log.Printf("live/binance: %v (yeniden bağlanılıyor %s)", err, backoff)
 			select {
@@ -207,7 +219,7 @@ func (b *Binance) Run(ctx context.Context) {
 			}
 			continue
 		}
-		backoff = time.Second // a clean exit means the stream set changed
+		backoff = b.firstWait // a clean exit means the stream set changed
 	}
 }
 
