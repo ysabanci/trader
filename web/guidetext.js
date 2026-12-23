@@ -50,7 +50,7 @@ export const SECTIONS = [
   {
     id: "ust-cubuk",
     title: "Üst çubuk",
-    lead: "Ekranın en üstündeki şerit, her sekmede aynıdır. Her sayfanın ve sayfanın içindeki yerlerin kendi adresi vardır (/pano, /journal/istatistik, /journal/2026-11-05, /grafik/BTCUSDT/15m, /kilavuz/demo-hesap…): tarayıcının geri ve ileri tuşları bunlar arasında gezer, yenileyince aynı yer açılır, adres paylaşılabilir. Ay, gün ya da periyot değiştirmek ve listede işlem seçmek geçmişe yeni adım yazmaz, yalnız adresi günceller. Üç sekme vardır; her sekmenin içindeki sayfalar yanındaki **▾** menüsündedir (açık sekmeye yeniden tıklamak da menüyü açar). Her sayfaya **⌘K** ile adını yazarak da gidilir.",
+    lead: "Ekranın en üstündeki şerit, her sekmede aynıdır. Site **Pano** ile açılır; soldaki **Terminal** yazısı her yerden oraya döner. Her sayfanın ve sayfanın içindeki yerlerin kendi adresi vardır (/pano, /journal/istatistik, /journal/2026-11-05, /grafik/BTCUSDT/15m, /kilavuz/demo-hesap…): tarayıcının geri ve ileri tuşları bunlar arasında gezer, yenileyince aynı yer açılır, adres paylaşılabilir. Ay, gün ya da periyot değiştirmek ve listede işlem seçmek geçmişe yeni adım yazmaz, yalnız adresi günceller. Üç sekme vardır; her sekmenin içindeki sayfalar yanındaki **▾** menüsündedir (açık sekmeye yeniden tıklamak da menüyü açar). Her sayfaya **⌘K** ile adını yazarak da gidilir.",
     blocks: [
       {
         items: [

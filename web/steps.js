@@ -1,7 +1,7 @@
 // "İlk adımlar": three things that turn a new account into one in use — a
 // symbol of one's own on the chart, an alert on it, and somewhere for the
-// alert to reach. A small card on the chart page, for an account's first two
-// weeks, until all three are done or it is closed. Each step opens the place
+// alert to reach. A card at the head of Pano and a small one on the chart, for
+// an account's first two weeks, until all three are done or it is closed. Each step opens the place
 // it is done in; nothing here does it for the person.
 //
 // What is done is read from the account (its alerts, its Telegram link, this
@@ -17,15 +17,17 @@ const OFF = "steps.off", SYMBOL = "steps.symbol";
 const get = (k) => { try { return localStorage.getItem(k); } catch { return null; } };
 const set = (k) => { try { localStorage.setItem(k, "1"); } catch { /* private window: for this page only */ } };
 
-const state = { first: "", open: true, symbol: false, node: null };
+const state = { toChart: () => {}, first: "", open: true, symbol: false, node: null };
 
 // startSteps shows the card to a new account; me is /api/auth/me's answer.
-export function startSteps(me) {
+export function startSteps(me, { toChart }) {
+  state.toChart = toChart;
   if (me.guest || get(OFF) || !(Date.now() - new Date(me.created) < DAYS * 86400e3)) return;
   state.symbol = get(SYMBOL) === "1";
   state.open = !isPhone(); // a phone gets the line; a touch opens it
   document.addEventListener("chart-symbol", onSymbol);
   document.addEventListener("alerts-read", paint);
+  document.addEventListener("view-shown", paint);
   onPaneChange(paint);
   paint();
 }
@@ -76,15 +78,16 @@ function paint() {
       el("button", { type: "button", class: "ghost small steps-close", title: "Kapat, bir daha gösterme", "aria-label": "İlk adımları kapat", text: "×", onclick: stop }),
     ]),
     state.open ? el("ol", {}, list.map((s, i) => el("li", { class: s.done ? "done" : i === next ? "next" : "" }, [
-      el("button", { type: "button", disabled: s.done ? "" : null, onclick: () => { if (isPhone()) { state.open = false; paint(); } s.go(); } }, [
+      el("button", { type: "button", disabled: s.done ? "" : null, onclick: () => { if (isPhone()) state.open = false; if ($("#view-chart").hidden) state.toChart(); paint(); s.go(); } }, [
         el("i", { class: "steps-mark", "aria-hidden": "true", text: s.done ? "✓" : String(i + 1) }),
         el("span", {}, [el("span", { class: "steps-label", text: s.label }), s.done ? null : el("small", { class: "muted", text: s.note })]),
       ]),
     ]))) : null,
   ]);
   // Under a sheet on the phone there is no room for it.
-  card.hidden = isPhone() && !!sidePane();
-  if (state.node) state.node.replaceWith(card);
-  else $("#view-chart").append(card);
+  const home = !$("#view-home").hidden;
+  card.hidden = !home && isPhone() && !!sidePane();
+  state.node?.remove();
+  if (home) $("#view-home").prepend(card); else $("#view-chart").append(card);
   state.node = card;
 }

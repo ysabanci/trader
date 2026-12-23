@@ -223,7 +223,8 @@ function show(view, how = "push") {
   for (const s of SECTIONS) $(`#view-${s}`).hidden = s !== SECTION[view];
   syncTabs(view);
   syncMobileNav();
-  localStorage.setItem("view", view);
+  delete document.documentElement.dataset.first; // themeboot.js: the page is drawn now
+  document.dispatchEvent(new CustomEvent("view-shown", { detail: view }));
   remember(view, how);
   if (view === "home") loadHome();
   if (view === "news") loadNews();
@@ -289,6 +290,8 @@ $$(".mn-btn").forEach((b) => b.addEventListener("click", () => {
 $("#chart-symbol").addEventListener("click", (ev) => { if (isPhone()) togglePane("watch"); else openSymbolSearch(ev.currentTarget); });
 $("#chart-symbol").addEventListener("keydown", (ev) => { if (ev.key === "Enter" || ev.key === " ") { ev.preventDefault(); ev.currentTarget.click(); } });
 
+// The name is a link home; a plain click goes there without loading again.
+$(".brand").addEventListener("click", (ev) => { if (ev.metaKey || ev.ctrlKey || ev.shiftKey || ev.button) return; ev.preventDefault(); show("home"); });
 $("#help-btn").addEventListener("click", () => show("guide"));
 $("#guide-menu-btn").addEventListener("click", () => { $("#account-menu").hidden = true; show("guide"); });
 $("#look-menu-btn").addEventListener("click", () => { $("#account-menu").hidden = true; show("look"); });
@@ -1021,7 +1024,7 @@ initTheme();
 onTheme(() => refreshChartTheme());
 startClock();
 initAccount();
-whoAmI().then(startSteps).catch(() => { /* account.js says why */ });
+whoAmI().then((me) => startSteps(me, { toChart: () => show("chart") })).catch(() => { /* account.js says why */ });
 connectLive();
 
 try {
@@ -1146,20 +1149,15 @@ initProp();
 subscribeProfiles(fillPropSelect);
 useProfiles({ open: openProfile, subscribe: subscribeProfiles });
 
-// A stored view from an older build — or a renamed one — must not leave every
-// section hidden and the page blank.
-// The old Günlük and Araştırma pages left the menu; one stored from before
-// opens the Journal that replaced them.
-const RETIRED = { journal: "book", research: "book" };
-const stored = RETIRED[localStorage.getItem("view")] || localStorage.getItem("view");
-// An address wins over the page last open; an old #address (from before
-// paths) is read too and rewritten as a path.
+// Pano is the home page: the bare address opens it, whatever was open last. A
+// page of its own address opens itself, so a reload stays where it was; an
+// old #address (from before paths) is read too and rewritten as a path.
 const arrived = routeOf(location.pathname) || routeOf(location.hash);
 if (arrived) {
   arrive(arrived);
   remember(arrived.view, "replace");
 } else {
-  show(SECTION[stored] ? stored : "chart", "replace");
+  show("home", "replace");
 }
 // After the address is read: it may name the instrument to open.
 openFirst();
