@@ -39,6 +39,10 @@ type Profile struct {
 	Name string `json:"name"`
 	Firm string `json:"firm"`
 	Note string `json:"note"`
+	// Program and Phase name the ready-made programme the rules came from and
+	// the stage of it (Preset); empty for rules typed in by hand.
+	Program string `json:"program"`
+	Phase   string `json:"phase"`
 
 	InitialBalance float64 `json:"initialBalance"`
 	Currency       string  `json:"currency"`
@@ -92,6 +96,9 @@ type Profile struct {
 func (p *Profile) Validate() error {
 	if strings.TrimSpace(p.Name) == "" {
 		return fmt.Errorf("profil adı boş olamaz")
+	}
+	if len(p.Program) > 80 || len(p.Phase) > 80 {
+		return fmt.Errorf("program ve aşama adı en fazla 80 karakter olabilir")
 	}
 	if p.InitialBalance <= 0 {
 		return fmt.Errorf("başlangıç bakiyesi pozitif olmalı")

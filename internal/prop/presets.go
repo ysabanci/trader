@@ -22,6 +22,9 @@ const PresetsRead = "2026-12-23"
 type Preset struct {
 	Firm    string `json:"firm"`
 	Program string `json:"program"`
+	// Market is what the firm's accounts trade: "forex" (and the CFDs beside
+	// it), "crypto" or "futures".
+	Market string `json:"market"`
 	// Source is the page the numbers were read on.
 	Source string `json:"source"`
 	// Copied says the firm's site turns automated readers away, so the numbers
@@ -68,7 +71,7 @@ type Size struct {
 func (p Preset) At(phase int, balance float64) Profile {
 	out, ph := p.Rules, p.Phases[phase]
 	out.ProfitTargetPct, out.MinTradingDays, out.MinProfitableDays = ph.ProfitTargetPct, ph.MinTradingDays, ph.MinProfitableDays
-	out.InitialBalance = balance
+	out.InitialBalance, out.Phase = balance, ph.Name
 	for _, s := range p.Sizes {
 		if s.InitialBalance == balance {
 			out.DailyLossPct, out.MaxLossPct = s.DailyLossPct, s.MaxLossPct
@@ -136,7 +139,10 @@ func Presets() []Preset {
 	var out []Preset
 	add := func(firm string, list ...Preset) {
 		for _, p := range list {
-			p.Firm, p.Read, p.Rules.Firm, p.Rules.Currency = firm, PresetsRead, firm, "USD"
+			p.Firm, p.Read, p.Rules.Firm, p.Rules.Program, p.Rules.Currency = firm, PresetsRead, firm, p.Program, "USD"
+			if p.Market = markets[firm]; p.Market == "" {
+				p.Market = "forex"
+			}
 			if p.Rules.MaxLossMode == "" {
 				p.Rules.MaxLossMode = Static
 			}
@@ -511,6 +517,12 @@ type Firm struct {
 	Pages []string
 	// Manual says why no program can read them; an administrator does.
 	Manual string
+}
+
+// markets is the firms whose accounts do not trade forex.
+var markets = map[string]string{
+	"Breakout": "crypto", "Crypto Fund Trader": "crypto", "HyroTrader": "crypto",
+	"Topstep": "futures", "Apex": "futures", "MyFundedFutures": "futures", "TradeDay": "futures",
 }
 
 // feePages is where a firm sells what its rules pages only describe.

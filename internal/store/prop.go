@@ -38,6 +38,8 @@ CREATE TABLE IF NOT EXISTS prop_profiles (
   min_profitable_days   INTEGER NOT NULL DEFAULT 0,
   profitable_day_pct    REAL NOT NULL DEFAULT 0,
   best_day_share_pct    REAL NOT NULL DEFAULT 0,
+  program               TEXT NOT NULL DEFAULT '',
+  phase                 TEXT NOT NULL DEFAULT '',
   created               INTEGER NOT NULL,
   updated               INTEGER NOT NULL,
   UNIQUE (owner, name)
@@ -47,7 +49,7 @@ CREATE TABLE IF NOT EXISTS prop_profiles (
 const propColumns = `id, name, firm, note, initial_balance, currency,
 	profit_target_pct, daily_loss_pct, reset_hour, reset_zone, reset_minute, daily_of_day, daily_pauses,
 	max_loss_pct, max_loss_mode, trail_stops_initial,
-	min_trading_days, min_profitable_days, profitable_day_pct, best_day_share_pct`
+	min_trading_days, min_profitable_days, profitable_day_pct, best_day_share_pct, program, phase`
 
 // ErrProfileNameTaken is returned when a name collides with an existing profile.
 var ErrProfileNameTaken = errors.New("bu isimde bir profil zaten var")
@@ -87,7 +89,7 @@ func scanProfile(sc scanner) (prop.Profile, error) {
 	err := sc.Scan(&p.ID, &p.Name, &p.Firm, &p.Note, &p.InitialBalance, &p.Currency,
 		&p.ProfitTargetPct, &p.DailyLossPct, &p.ResetHour, &p.ResetZone, &p.ResetMinute, &ofDay, &pauses,
 		&p.MaxLossPct, &mode, &trail,
-		&p.MinTradingDays, &p.MinProfitableDays, &p.ProfitableDayPct, &p.BestDaySharePct)
+		&p.MinTradingDays, &p.MinProfitableDays, &p.ProfitableDayPct, &p.BestDaySharePct, &p.Program, &p.Phase)
 	p.MaxLossMode = prop.DrawdownMode(mode)
 	p.TrailStopsAtInitial, p.DailyOfDayStart, p.DailyPauses = trail != 0, ofDay != 0, pauses != 0
 	return p, err
@@ -113,7 +115,7 @@ func (s *Store) SaveProp(owner string, p prop.Profile) (prop.Profile, error) {
 		p.Name, p.Firm, p.Note, p.InitialBalance, p.Currency,
 		p.ProfitTargetPct, p.DailyLossPct, p.ResetHour, p.ResetZone, p.ResetMinute, boolInt(p.DailyOfDayStart), boolInt(p.DailyPauses),
 		p.MaxLossPct, string(p.MaxLossMode), boolInt(p.TrailStopsAtInitial),
-		p.MinTradingDays, p.MinProfitableDays, p.ProfitableDayPct, p.BestDaySharePct,
+		p.MinTradingDays, p.MinProfitableDays, p.ProfitableDayPct, p.BestDaySharePct, p.Program, p.Phase,
 	}
 
 	if p.ID == 0 {
@@ -121,9 +123,9 @@ func (s *Store) SaveProp(owner string, p prop.Profile) (prop.Profile, error) {
 			(name, firm, note, initial_balance, currency,
 			 profit_target_pct, daily_loss_pct, reset_hour, reset_zone, reset_minute, daily_of_day, daily_pauses,
 			 max_loss_pct, max_loss_mode, trail_stops_initial,
-			 min_trading_days, min_profitable_days, profitable_day_pct, best_day_share_pct,
+			 min_trading_days, min_profitable_days, profitable_day_pct, best_day_share_pct, program, phase,
 			 created, updated, owner)
-			VALUES (?,?,?,?,?, ?,?,?,?,?,?,?, ?,?,?, ?,?,?,?, ?,?,?)`,
+			VALUES (?,?,?,?,?, ?,?,?,?,?,?,?, ?,?,?, ?,?,?,?,?,?, ?,?,?)`,
 			append(args, now, now, owner)...)
 		if err != nil {
 			return prop.Profile{}, nameErr(err)
@@ -136,7 +138,7 @@ func (s *Store) SaveProp(owner string, p prop.Profile) (prop.Profile, error) {
 		name=?, firm=?, note=?, initial_balance=?, currency=?,
 		profit_target_pct=?, daily_loss_pct=?, reset_hour=?, reset_zone=?, reset_minute=?, daily_of_day=?, daily_pauses=?,
 		max_loss_pct=?, max_loss_mode=?, trail_stops_initial=?,
-		min_trading_days=?, min_profitable_days=?, profitable_day_pct=?, best_day_share_pct=?,
+		min_trading_days=?, min_profitable_days=?, profitable_day_pct=?, best_day_share_pct=?, program=?, phase=?,
 		updated=? WHERE owner=? AND id=?`, append(args, now, owner, p.ID)...)
 	if err != nil {
 		return prop.Profile{}, nameErr(err)

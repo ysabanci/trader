@@ -718,9 +718,10 @@ export const SECTIONS = [
       { h: "Kurmak" },
       {
         steps: [
-          "Kurulumda hesabının firmasını seç; listede yoksa **+ Yeni profil** ile ekle (FTMO, FundedNext, The5ers, FundingPips, Topstep ve daha birçoğu, toplam 20 firma hazır).",
-          "Üst çubukta kalkan simgeli **Prop**'a tıkla, profili seç ve platformda gördüğün **güncel bakiyeyi** yaz.",
-          "Gün başı bakiyesi bugünkünden farklıysa (bugün işlem yaptıysan) **Gün başı bakiye**'yi de gir; takipli limitte zirve bakiyen başlangıçtan yüksekse **Zirve bakiye**'yi gir.",
+          "Üst çubukta kalkan simgeli **Prop**'a bas ve **Firma**'nı seç. Firmalar türüne göre ayrılmıştır: forex ve CFD, kripto, vadeli.",
+          "**Program** listesi yalnız o firmanınkileri gösterir (il seçince ilçelerin gelmesi gibi); adının yanında kâr hedefi yazar. Sonra **Aşama** ve **Boyut**'u seç: hedef, limitler ve sıfırlama saati kendiliğinden gelir.",
+          "**Güncel bakiye** hesabın boyutuyla dolu gelir. Hesabın yeni değilse platformda gördüğünü yaz; takipli limitte **Bu hesapta daha önce işlem yaptım** altından en yüksek bakiyeni de gir. **Başlat**.",
+          "Firman listede yoksa listenin sonundaki **Listede yok, kuralları ben gireceğim**'i seç.",
           "İşlemlerini **J** ile, **lot** girerek günlüğe kaydet: açık işlemler canlı fiyatla değerlenir, kapattıkların bakiyeye eklenir.",
         ],
       },
@@ -734,6 +735,8 @@ export const SECTIONS = [
           { t: "Stoplar vurursa", d: "Açık pozisyonların hepsi stop olsa hangi limite ne kalır. Stopsuz pozisyon varsa uyarır: zararı sınırsızdır." },
           { t: "Pozisyonlar", d: "Günlükte açık ve lotlu işlemler: sembol, yön, lot, giriş ve canlı kâr/zarar." },
           { ui: "Bakiye", t: "Bakiyeyi güncelle", d: "Platformdaki bakiyeyi yeniden yaz. Yeni bakiye, o ana kadar kapanan işlemleri zaten içerir; gün başı bakiyesi aynı gün içinde değişmez." },
+          { t: "Hesabı değiştir · Kuralları düzenle", d: "**Bakiye**'nin içinde. Başka bir hesaba geçmek firma seçimine döner; daha önce kurdukların **Kayıtlı profillerin** arasında durur. **Hesabı kaldır** yalnız takibi kapatır." },
+          { ui: "Faz 2'ye geçtim", t: "Sonraki aşama", d: "**Bakiye**'nin içinde, hedefe ulaşınca panelde de çıkar. Aynı programın bir sonraki aşamasını aynı boyutla açar, bakiye baştan başlar; son aşamadan sonra **Fonlandım** olur." },
           { t: "Gün dönümü", d: "Firmanın sıfırlama saati gelince gün başı bakiyesi o anki bakiye olur; gün sonu takipli limitte zirve de ona yükselir. Hiçbir şey yapman gerekmez." },
           { t: "Uyarılar", d: "Günlük limitin %50'si, %80'i ve tamamı kullanıldığında sayfada bildirim ve ses. Her eşik günde bir kez." },
         ],
@@ -775,7 +778,7 @@ export const SECTIONS = [
       {
         items: [
           { ui: "+ Yeni profil", t: "Profil eklemek", d: "Profil penceresini açar. **Düzenle** seçili profili açar; pencerede **Sil** de vardır." },
-          { t: "Firma ve program", d: "Listeden firmanın programını seç; adı ve bütün kuralları dolar, kurallar altta tek satır olarak özetlenir, alanlar **Kuralları düzenle** altında katlı durur. **Kendi kurallarım** alanları açar." },
+          { t: "Firma ve program", d: "Önce firmayı, sonra o firmanın programını seç; adı ve bütün kuralları dolar, kurallar altta tek satır olarak özetlenir, alanlar **Kuralları düzenle** altında katlı durur. Firma seçmezsen kurallar sana kalır." },
           { t: "Aşama ve boyut", d: "Değerlendirmenin hangi fazında olduğunu ve hesabın büyüklüğünü seç: hedef, asgari gün ve başlangıç bakiyesi ona göre değişir; bazı firmalarda limitler de boyuta göre sıkılaşır. Boyutun altındaki tutar firmanın **liste ücretidir**, indirimler hariç." },
           { t: "Kaynak satırı", d: "Ücretin tek sefer mi aylık mı olduğunu, kuralların hangi sayfadan ve ne zaman okunduğunu yazar; firmanın yazmadığı bir şey varsayıldıysa onu da söyler. Firmaların sayfaları her gün yeniden okunur: sayılar hâlâ aynıysa son kontrol günü eklenir, firma sayfasını değiştirdiyse sayıların eskimiş olabileceği yazılır. Firmalar kurallarını değiştirebilir; geçerli olan her zaman firmanın kendi panelidir." },
           { t: "Kâr hedefi (%)", d: "Geçmen gereken kâr. 0 = hedef yok (fonlanmış hesap)." },
@@ -798,7 +801,7 @@ export const SECTIONS = [
     blocks: [
       {
         items: [
-          { t: "İlk adımlar", d: "Yeni hesabın grafiğinde ilk iki hafta duran küçük kart: kendi sembolünü aç, bir alarm kur, Telegram'ı bağla. Adıma basınca yapılacağı yer açılır. Üçü bitince ya da **×** ile kapanır." },
+          { t: "İlk adımlar", d: "Yeni hesabın ilk iki haftasında Pano'nun başında duran liste; grafikte yalnız sıradaki adım görünür, başlığına basınca hepsi açılır: prop firmanı seç (yoksa **Prop hesabım yok**), kendi sembolünü aç, bir alarm kur, Telegram'ı bağla. Adıma basınca yapılacağı yer açılır. Hepsi bitince ya da **×** ile kapanır." },
           { t: "Profil", d: "E-posta (giriş ve şifre sıfırlama adresin; buradan değiştirilemez), **Kullanıcı adı** (3–20 karakter: küçük harf, rakam, _ ve .), **Ad**, **Soyad**. **Kaydet** ile kaydedilir." },
           { t: "Şifre değiştir", d: "Mevcut şifren ve iki kez yeni şifren. En az 12 karakter olmalı; kelimelerden kurulmuş bir cümle de olur. Şifre değişince diğer cihazlardaki oturumlar kapanır." },
           { t: "Oturumlar", d: "Hesabının açık olduğu cihazlar. **Diğer cihazlardan çık** bu cihaz dışındaki bütün oturumları kapatır." },

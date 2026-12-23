@@ -12,7 +12,7 @@ import { initChart, loadWatchlist, refreshChartTheme, restoreIndicators, openSav
 import { initTips } from "./tips.js";
 import { initPalette, registerCommands } from "./palette.js";
 import { enterChartGo, leaveChartGo } from "./chartgo.js";
-import { initProp, renderPropReport, subscribeProfiles, openProfile } from "./prop.js";
+import { initProp, renderPropReport, subscribeProfiles, openProfile, loadProfiles } from "./prop.js";
 import { loadJournal, openDialog as openTradeDialog, fillPropSelect } from "./journal.js";
 import { loadBook, onBookRoute, bookRoute, openBookRoute } from "./book.js";
 import { initHome, loadHome } from "./home.js";
@@ -1149,7 +1149,7 @@ document.addEventListener("keydown", (ev) => {
 loadWatchlist();
 initProp();
 subscribeProfiles(fillPropSelect);
-useProfiles({ open: openProfile, subscribe: subscribeProfiles });
+useProfiles({ open: openProfile, subscribe: subscribeProfiles, reload: loadProfiles });
 
 // Pano is the home page: the bare address opens it, whatever was open last. A
 // page of its own address opens itself, so a reload stays where it was; an

@@ -1,0 +1,163 @@
+// Which prop account is yours, asked the way an address asks the province
+// before its districts: the firm, then that firm's programmes, then the phase
+// and the size. Each list holds only what the one before it leaves. The prop
+// panel sets an account up with it and the profile dialog fills a profile with
+// it, so there is one way of saying it.
+
+import { el, refill, api, money, num0, extLink } from "./core.js";
+
+const MARKETS = [["forex", "Forex ve CFD"], ["crypto", "Kripto"], ["futures", "Vadeli (futures)"]];
+const MODE_LABEL = {
+  static: "statik",
+  trailing_eod: "gün sonu takipli",
+  trailing_balance: "bakiye takipli",
+  trailing_live: "anlık takipli",
+};
+
+const two = (v) => String(v || 0).padStart(2, "0");
+export const resetTime = (p) => `${two(p.resetHour)}:${two(p.resetMinute)}`;
+
+// rulesOf says a profile's rules the way the card, the dialog and the panel
+// all show them: only the ones that are set. zones gives a reset zone its
+// short name.
+export function rulesOf(p, zones = {}) {
+  const out = [], zone = zones[p.resetZone] || String(p.resetZone || "").split("/").pop().replace("_", " ");
+  if (p.profitTargetPct > 0) out.push(["Hedef", `${p.profitTargetPct}%`]);
+  if (p.dailyLossPct > 0) out.push(["Günlük", `${p.dailyLossPct}%${p.dailyPauses ? " (günü durdurur)" : ""} · ${resetTime(p)} ${zone}`]);
+  if (p.maxLossPct > 0) out.push(["Toplam", `${p.maxLossPct}% · ${MODE_LABEL[p.maxLossMode] || p.maxLossMode}`]);
+  if (p.minTradingDays > 0) out.push(["Asgari gün", num0(p.minTradingDays)]);
+  if (p.minProfitableDays > 0) out.push(["Kârlı gün", `${num0(p.minProfitableDays)} × ${p.profitableDayPct}%`]);
+  if (p.bestDaySharePct > 0) out.push(["Tutarlılık", `en iyi gün ≤ ${p.bestDaySharePct}%`]);
+  return out;
+}
+
+export const rule = (k, v) => el("div", { class: "pc-rule" }, [
+  el("span", { class: "k", text: k }),
+  el("span", { class: "v", text: v, "data-money": /bakiye|net değer/i.test(k) ? "" : null }),
+]);
+
+// profileName is a profile as a list names it, its firm said once.
+export const profileName = (p) => (p.firm && !p.name.startsWith(p.firm) ? `${p.firm} · ${p.name}` : p.name);
+
+// loadPresets asks each time a form opens: a programme may have been put right
+// since the page did.
+export const loadPresets = () => api("/api/prop/presets");
+
+const sizeName = (s) => `${s.initialBalance / 1000}K`;
+const feeText = (p, fee) => `${money(fee).replace(/\.00$/, "")} ${{ USD: "$", EUR: "€" }[p.feeCurrency] || p.feeCurrency}`;
+const dayText = (iso) => new Date(iso).toLocaleDateString("tr-TR", { day: "numeric", month: "long", year: "numeric" });
+
+// nextPhase is the stage that follows a profile's own in its programme, null
+// at the last one or for rules typed by hand.
+export function nextPhase(list, profile) {
+  const p = (list || []).find((x) => x.firm === profile?.firm && x.program === profile?.program);
+  const i = p ? p.phases.findIndex((x) => x.phase === profile.phase) : -1;
+  return i >= 0 && p.phases[i + 1] ? p.phases[i + 1].phase : null;
+}
+
+// aims says what a programme asks, beside its name in the list: two of a
+// firm's programmes are often told apart by nothing else.
+function aims(p) {
+  const targets = p.phases.map((x) => x.profitTargetPct).filter(Boolean);
+  return targets.length ? `hedef ${targets.map((t) => `${t}%`).join(" + ")}` : "doğrudan fonlanmış";
+}
+
+// sourceNote is where the numbers come from and what a size costs.
+function sourceNote(p, size) {
+  return [
+    size.fee ? `Liste ücreti ${feeText(p, size.fee)}${p.monthly ? ", her ay" : ", tek sefer"}; indirimler hariç. ` : "Ücretini yalnız ödeme sayfasında gösteriyor. ",
+    `Kurallar ${dayText(p.read)}'da okundu${p.checked ? `, ${dayText(p.checked)}'da hâlâ aynıydı` : ""}: `, extLink(p.source, new URL(p.source).hostname.replace(/^www\./, "")), ". ",
+    p.changed ? el("b", { class: "warn", text: "Firma sayfasını o günden sonra değiştirdi, bu sayılar eskimiş olabilir. " }) : null,
+    p.assumedReset ? "Sıfırlama saatini yazmıyor; sunucunun gece yarısı varsayıldı, panelinden kontrol et. " : null,
+    p.copied ? "Bu site otomatik okumaya kapalı, sayılar arama motorundaki kopyasından; satın almadan önce karşılaştır. " : null,
+    "Geçerli olan her zaman firmanın kendi panelidir.",
+  ];
+}
+
+// propPicker builds the steps. onPick is told after each choice: the profile
+// the four of them make, or null while one is missing. onOwn is told when the
+// firm is not on the list.
+export function propPicker({ onPick = () => {}, onOwn = () => {} } = {}) {
+  let list = [], program = null, phase = 0, size = -1;
+  const firms = el("select", { class: "pp-firm" }, [el("option", { value: "", text: "Yükleniyor…" })]);
+  const programs = el("select", { class: "pp-program", disabled: "" }, [el("option", { value: "", text: "Önce firmanı seç" })]);
+  const rest = el("div", { class: "pp-rest" });
+  const note = el("p", { class: "dlg-note pp-note", hidden: "" });
+  const node = el("div", { class: "pp" }, [el("label", {}, ["Firma", firms]), el("label", {}, ["Program", programs]), rest]);
+
+  const ready = loadPresets().then((got) => {
+    list = got;
+    refill(firms, el("option", { value: "", text: "Firmanı seç" }),
+      ...MARKETS.map(([id, label]) => el("optgroup", { label }, [...new Set(list.filter((p) => p.market === id).map((p) => p.firm))]
+        .map((firm) => el("option", { value: firm, text: firm })))),
+      el("option", { value: "own", text: "Listede yok, kuralları ben gireceğim" }));
+  });
+
+  function profile() {
+    if (!program || size < 0) return null;
+    const ph = program.phases[phase], s = program.sizes[size];
+    // The server lays the three over one another the same way (prop.Preset.At).
+    return { ...program.rules, ...ph, ...s, id: 0, name: `${program.firm} ${program.program} ${sizeName(s)}${program.phases.length > 1 ? ` · ${ph.phase}` : ""}` };
+  }
+
+  function choose(p) {
+    program = p;
+    phase = 0;
+    size = p?.sizes.length === 1 ? 0 : -1; // a size is said, never assumed: the limits hang on it
+    paint();
+  }
+
+  // A firm's programmes take the place of the last firm's; one alone is taken.
+  function pickFirm(firm) {
+    firms.value = firm;
+    const own = list.filter((p) => p.firm === firm);
+    programs.disabled = !own.length;
+    refill(programs, own.length === 1 ? null : el("option", { value: "", text: own.length ? "Programını seç" : "Önce firmanı seç" }),
+      ...own.map((p) => el("option", { value: p.program, text: `${p.program} · ${aims(p)}` })));
+    choose(own.length === 1 ? own[0] : null);
+  }
+
+  function pickProgram(name) {
+    programs.value = name;
+    choose(list.find((p) => p.firm === firms.value && p.program === name) || null);
+  }
+
+  const row = (label, items, at, text, pick) => (items.length < 2 ? null : el("div", { class: "pp-row" }, [
+    el("span", { text: label }),
+    el("div", { class: "tf-chips", role: "group", "aria-label": label }, items.map((x, i) => el("button", {
+      type: "button", class: "tf-chip" + (at === i ? " on" : ""), "aria-pressed": String(at === i),
+      onclick: () => { pick(i); paint(); rest.querySelector(`[aria-label="${label}"]`)?.children[i]?.focus(); },
+    }, text(x)))),
+  ]));
+
+  function paint() {
+    refill(rest, ...(program ? [
+      row("Aşama", program.phases, phase, (x) => x.phase, (i) => { phase = i; }),
+      row("Boyut", program.sizes, size, (x) => [el("b", { text: sizeName(x) }), x.fee ? el("small", { text: feeText(program, x.fee) }) : null], (i) => { size = i; }),
+    ] : []));
+    const p = profile();
+    note.hidden = !p;
+    refill(note, ...(p ? sourceNote(program, program.sizes[size]) : []));
+    onPick(p);
+  }
+
+  firms.addEventListener("change", () => {
+    const own = firms.value === "own";
+    pickFirm(own ? "" : firms.value);
+    if (own) { firms.value = "own"; onOwn(); }
+  });
+  programs.addEventListener("change", () => pickProgram(programs.value));
+
+  // set makes the choices a profile was made of, as far as they still exist.
+  function set(p) {
+    if (!list.some((x) => x.firm === p.firm)) return;
+    pickFirm(p.firm);
+    if (!list.some((x) => x.firm === p.firm && x.program === p.program)) return;
+    pickProgram(p.program);
+    phase = Math.max(0, program.phases.findIndex((x) => x.phase === p.phase));
+    size = program.sizes.findIndex((x) => x.initialBalance === p.initialBalance);
+    paint();
+  }
+
+  return { node, note, ready, set, clear: () => pickFirm("") };
+}

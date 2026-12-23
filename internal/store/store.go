@@ -157,6 +157,9 @@ func migrate(db *sql.DB) error {
 		{"prop_profiles", "reset_minute", "INTEGER NOT NULL DEFAULT 0"},
 		{"prop_profiles", "daily_of_day", "INTEGER NOT NULL DEFAULT 0"},
 		{"prop_profiles", "daily_pauses", "INTEGER NOT NULL DEFAULT 0"},
+		// The ready-made programme and its phase the rules came from.
+		{"prop_profiles", "program", "TEXT NOT NULL DEFAULT ''"},
+		{"prop_profiles", "phase", "TEXT NOT NULL DEFAULT ''"},
 		// The timeframe whose candle has to close beyond an alert's level;
 		// empty: the alert fires when the price touches it.
 		{"alerts", "close_tf", "TEXT NOT NULL DEFAULT ''"},
@@ -427,6 +430,8 @@ func rebuildForOwner(db *sql.DB) error {
 				min_profitable_days   INTEGER NOT NULL DEFAULT 0,
 				profitable_day_pct    REAL NOT NULL DEFAULT 0,
 				best_day_share_pct    REAL NOT NULL DEFAULT 0,
+				program               TEXT NOT NULL DEFAULT '',
+				phase                 TEXT NOT NULL DEFAULT '',
 				created               INTEGER NOT NULL,
 				updated               INTEGER NOT NULL,
 				UNIQUE (owner, name)
@@ -435,7 +440,7 @@ func rebuildForOwner(db *sql.DB) error {
 				profit_target_pct, daily_loss_pct, reset_hour, reset_zone, reset_minute, daily_of_day, daily_pauses,
 				max_loss_pct, max_loss_mode, trail_stops_initial,
 				min_trading_days, min_profitable_days, profitable_day_pct,
-				best_day_share_pct, created, updated`,
+				best_day_share_pct, program, phase, created, updated`,
 		},
 	} {
 		// The owner column is the marker: present means this table is already
