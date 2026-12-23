@@ -119,7 +119,8 @@ func evaluation(ownerKey string, p *prop.Preset, phase string, size float64) (st
 	return a, nil
 }
 
-// demoStart opens a firm's evaluation beside the demos already running.
+// demoStart opens an evaluation beside the demos already running: a firm's
+// programme, or one of the owner's own rule sets.
 func (s *Server) demoStart(w http.ResponseWriter, r *http.Request) {
 	if !s.demoReady(w) {
 		return
@@ -129,22 +130,46 @@ func (s *Server) demoStart(w http.ResponseWriter, r *http.Request) {
 		Program string  `json:"program"`
 		Phase   string  `json:"phase"`
 		Size    float64 `json:"size"`
+		Profile int64   `json:"profile"`
 	}
 	if err := decode(w, r, &req, 1<<12); err != nil {
 		writeErr(w, http.StatusBadRequest, err)
 		return
 	}
-	p := s.presetOf(req.Firm, req.Program)
-	if p == nil {
-		writeErr(w, http.StatusBadRequest, errors.New("bu program listede yok"))
-		return
-	}
-	a, err := evaluation(owner(r), p, req.Phase, req.Size)
+	a, err := s.demoAsked(owner(r), req.Profile, req.Firm, req.Program, req.Phase, req.Size)
 	if err != nil {
 		writeErr(w, http.StatusBadRequest, err)
 		return
 	}
 	s.startDemo(w, a)
+}
+
+// demoAsked is the demo a request names, by a profile's id or by programme.
+func (s *Server) demoAsked(ownerKey string, profile int64, firm, program, phase string, size float64) (store.DemoAccount, error) {
+	if profile == 0 {
+		p := s.presetOf(firm, program)
+		if p == nil {
+			return store.DemoAccount{}, errors.New("bu program listede yok")
+		}
+		return evaluation(ownerKey, p, phase, size)
+	}
+	rules, err := s.store.PropProfile(ownerKey, profile)
+	if err != nil {
+		return store.DemoAccount{}, err
+	}
+	if rules.Currency != "USD" {
+		return store.DemoAccount{}, fmt.Errorf("demo dolar hesabıyla çalışır; bu profil %s", rules.Currency)
+	}
+	// A profile made from a programme is that programme: it has its price and
+	// goes on to its next phase. What was changed in it since is what counts.
+	a := store.DemoAccount{Owner: ownerKey, Name: rules.Name, Currency: rules.Currency, Start: rules.InitialBalance}
+	if p := s.presetOf(rules.Firm, rules.Program); p != nil {
+		if same, err := evaluation(ownerKey, p, rules.Phase, rules.InitialBalance); err == nil {
+			a = same
+		}
+	}
+	a.Rules = &rules
+	return a, nil
 }
 
 func (s *Server) startDemo(w http.ResponseWriter, a store.DemoAccount) {

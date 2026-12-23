@@ -21,6 +21,7 @@ import { loadProfile } from "./profile.js";
 import { showLook } from "./look.js";
 import { initCalendar, calendarWeek } from "./calendar.js";
 import { initPropGuard, useProfiles } from "./propguard.js";
+import { openDemo } from "./demo.js";
 import { initSidebar, togglePane, setPane, sidePane, onPaneChange, isPhone } from "./sidebar.js";
 import { initTicker, toggleTicker } from "./ticker.js";
 import { startSteps } from "./steps.js";
@@ -1043,7 +1044,7 @@ initCalendar({
 });
 // Last of the chart's parts: the panes it opens have their modules wired.
 initSidebar();
-initPropGuard({ tz: () => chartState()?.tz ?? -new Date().getTimezoneOffset() });
+initPropGuard({ tz: () => chartState()?.tz ?? -new Date().getTimezoneOffset(), openDemo });
 
 /* ── tips, the command palette, the version ─────────────────────────── */
 
@@ -1083,7 +1084,7 @@ registerCommands([
     run: onChart(() => loadSymbol(chartState()?.symbol, iv)),
   })),
   { label: "Demo hesap: aç / kapat", hint: "Demo", words: "paper işlem al sat", run: onChart(click("#btn-demo")) },
-  { label: "Yeni demo", hint: "Demo", words: "deneme prop firma challenge değerlendirme başlat", run: onChart(() => { if ($("#demo-quick").hidden) $("#btn-demo").click(); $("#dd-new").click(); }) },
+  { label: "Yeni demo", hint: "Demo", words: "deneme prop firma challenge değerlendirme başlat", run: () => { openDemo(); setTimeout(() => $("#dd-new").click(), 120); } },
   { label: "Demo: al", hint: "Demo", words: "buy long emir", run: onChart(() => { if ($("#demo-quick").hidden) $("#btn-demo").click(); $("#dq-buy").click(); }) },
   { label: "Demo: sat", hint: "Demo", words: "sell short emir", run: onChart(() => { if ($("#demo-quick").hidden) $("#btn-demo").click(); $("#dq-sell").click(); }) },
   { label: "Alarmlar", hint: "Grafik", keys: "⌥A", words: "alarm bildirim telegram", run: onChart(click("#btn-alerts")) },

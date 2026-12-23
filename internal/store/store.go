@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"sort"
 	"strings"
+	"sync"
 	"time"
 
 	"trader/internal/market"
@@ -73,6 +74,9 @@ type Store struct {
 	db *sql.DB
 	// path is kept so backups can be named after the database they came from.
 	path string
+	// owned names the tables filed by owner (OwnerRows), read once.
+	owned     []string
+	ownedOnce sync.Once
 }
 
 // Open opens (creating if needed) the database at path and applies the schema.

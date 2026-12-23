@@ -20,6 +20,7 @@ const state = {
   own: false,      // one is being typed
   presets: null,   // the ready-made programmes, once asked for
   crossed: new Map(), // dayKey -> highest warning level already announced
+  openDemo: () => {},  // demo.js's, handed over by app.js
   tz: () => -new Date().getTimezoneOffset(),
   lastPaint: 0,
   trailing: null, // a deferred repaint, at most one
@@ -49,8 +50,9 @@ export function useProfiles({ open, subscribe, reload }) {
   });
 }
 
-export function initPropGuard({ tz } = {}) {
+export function initPropGuard({ tz, openDemo } = {}) {
   if (tz) state.tz = tz;
+  if (openDemo) state.openDemo = openDemo;
   $("#guard-pill")?.addEventListener("click", (ev) => toggle(ev.currentTarget));
   onLive("prop", () => load());
   onLive("resync", () => load());
@@ -348,6 +350,7 @@ function render() {
         (st.booked ? ` + sonra kapanan ${st.booked} işlem (${change(st.sinceAnchor)})` : "") }),
       v.unsized ? el("div", { class: "guard-warn", text: `${v.unsized} canlı işlemde lot yok; hesaba katılamadı.` }) : null,
       el("div", { text: "Girdiğin bakiye ve Journal'daki işlemlerin kullanılıyor; platformdan saparsa Bakiye'den düzelt." }),
+      el("div", {}, ["Demo işlemlerin bu hesaba sayılmaz. ", el("button", { type: "button", class: "linkish", id: "guard-try", text: "Bu kurallarla demo başlat", onclick: tryOnDemo(p) })]),
     ]),
   ].filter(Boolean));
 }
@@ -487,8 +490,19 @@ function changed() {
   document.dispatchEvent(new Event("prop-changed"));
 }
 
-// setupForm asks which account it is, then what stands in it. A new account
-// stands at its size, so the balance is there already.
+// tryOnDemo starts a demo under p's rules: a programme just picked, or a saved
+// profile with whatever was changed in it.
+const tryOnDemo = (p) => guard(async () => {
+  const a = await post("/api/demo/start", p.id ? { profile: p.id } : { firm: p.firm, program: p.program, phase: p.phase, size: p.initialBalance });
+  close();
+  toast(`${a.name} başladı`);
+  document.dispatchEvent(new Event("demo-started"));
+  state.openDemo();
+});
+
+// setupForm asks which account it is, then where it is traded: on the demo here,
+// or on the firm's own platform. The second goes on to what stands in it; a new
+// account stands at its size, so the balance is there already.
 function setupForm(v) {
   const saved = state.profiles || [];
   let chosen = null, typed = false;
@@ -502,6 +516,7 @@ function setupForm(v) {
   const show = (p) => {
     chosen = p;
     tail.hidden = !p;
+    follow(false);
     error.hidden = true;
     for (const b of saves.children) b.classList.toggle("on", !!p?.id && Number(b.dataset.id) === p.id);
     if (!p) return;
@@ -533,13 +548,23 @@ function setupForm(v) {
     reloadProfiles();
   });
   for (const i of nums.all) i.addEventListener("keydown", (ev) => { if (ev.key === "Enter") save(); });
-  const tail = el("div", { class: "guard-fields", hidden: "" }, [sum, edit, picker.note, nums.node, error,
-    el("div", { class: "guard-actions" }, [el("span"), el("button", { type: "button", class: "primary small", id: "guard-start", text: "Başlat", onclick: save })])]);
+  const where = el("div", { class: "guard-where" }, [
+    el("div", { class: "guard-ways" }, [
+      el("button", { type: "button", class: "primary small", id: "guard-demo", text: "Demo başlat", onclick: (ev) => tryOnDemo(chosen)(ev) }),
+      el("button", { type: "button", class: "ghost small", id: "guard-real", text: "Gerçek hesabımı izle", onclick: () => follow(true) }),
+    ]),
+    el("p", { class: "dlg-note", text: "Demo sanal parayla ve temiz bakiyeyle başlar, bu kurallara göre geçer ya da kalır. Gerçek hesabını izlemek firmadaki hesabın içindir; demo işlemlerin ona sayılmaz." }),
+  ]);
+  const real = el("div", { class: "guard-fields", hidden: "" }, [nums.node, error,
+    el("div", { class: "guard-actions" }, [el("span"), el("button", { type: "button", class: "primary small", id: "guard-start", text: "Takibi başlat", onclick: save })])]);
+  const follow = (on) => { where.hidden = on; real.hidden = !on; };
+  const tail = el("div", { class: "guard-fields", hidden: "" }, [sum, edit, picker.note, where, real]);
 
-  if (state.preset) picker.ready.then(() => { if (state.preset) picker.set(state.preset); });
+  // The next phase of an account that is being followed is followed too.
+  if (state.preset) picker.ready.then(() => { if (state.preset) { picker.set(state.preset); follow(true); } });
   else if (state.pick) show(saved.find((p) => p.id === state.pick) || null);
   return [
-    formHead(v?.account ? "Hesabı değiştir" : "Prop hesabını kur", "Firmanı, programını ve hesabının boyutunu seç; hedef ve limitler kendiliğinden gelir.",
+    formHead(v?.account ? "Hesabı değiştir" : "Prop firmanı seç", "Firmanı, programını ve hesabının boyutunu seç; hedef ve limitler kendiliğinden gelir.",
       v?.standing ? () => { Object.assign(state, { editing: false, choosing: false, preset: null }); render(); } : null),
     el("div", { class: "guard-form" }, [
       // One set up before is a press away, ahead of the questions.

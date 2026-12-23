@@ -191,5 +191,5 @@ export function propPicker({ onPick = () => {}, onOwn = null } = {}) {
     paint();
   }
 
-  return { node, note, ready, set, clear: () => pickFirm("") };
+  return { node, note, ready, set, clear: () => pickFirm(""), untouched: () => !firms.value };
 }

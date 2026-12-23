@@ -3,7 +3,7 @@
 // it has ended, and a new one under a firm's programme. The server weighs every
 // price (internal/demo/trial.go) whether this page is open or not.
 
-import { $, el, refill, post, guard, ask, toast, money, signed, stamp, hhmm, goTo } from "./core.js";
+import { $, el, refill, api, post, guard, ask, toast, money, signed, stamp, hhmm, goTo } from "./core.js";
 import { propPicker } from "./proppick.js";
 import { standing } from "./trialmath.js";
 
@@ -21,6 +21,10 @@ export function locked(view) {
   return view.trial?.paused ? "Günlük zarar limiti doldu; bugün yeni işlem yok" : "";
 }
 
+// tallyText says how many trials have been passed and failed, "" before the
+// first has ended.
+export const tallyText = (view) => (view.passed || view.failed ? `${view.passed} geçti · ${view.failed} kaldı` : "");
+
 // paintDemos lists the demos to choose from. The free one alone needs no list.
 export function paintDemos(view) {
   const pick = $("#dd-demo");
@@ -33,6 +37,7 @@ export function paintDemos(view) {
   end.hidden = view.account.state !== "open";
   end.textContent = ruled ? "Bırak" : "Sıfırla";
   end.title = ruled ? "Bu denemeyi sonuçsuz bitir" : "Bakiyeyi baştan başlat";
+  $("#dd-trials").textContent = `${tallyText(view) || "Denemeler"} ›`;
 }
 
 /* ── where it stands ────────────────────────────────────────────────── */
@@ -139,7 +144,6 @@ function result(view, after) {
       a.state === "passed" && next ? el("button", { type: "button", class: "primary small", text: `${next} aşamasını başlat`, onclick: run("/api/demo/next", { id: a.id }) }) : null,
       a.state === "failed" ? el("button", { type: "button", class: "primary small", title: "Aynı firma, program ve boyut; ilk aşamadan", text: "Baştan başla",
         onclick: run("/api/demo/start", { firm: r.firm, program: r.program, size: a.start }) }) : null,
-      r ? el("button", { type: "button", class: "linkish", text: "Denemeler", onclick: () => goTo("/journal/denemeler") }) : null,
     ]),
   ]);
 }
@@ -155,6 +159,8 @@ export function openNew(after, free) {
   let picked = null;
   const go = el("button", { type: "submit", class: "primary", disabled: "", text: "Başlat" });
   const picker = propPicker({ onPick: (p) => { picked = p; go.disabled = !p; } });
+  // The account being tracked is the likeliest: its programme stands chosen.
+  Promise.all([api("/api/prop/account"), picker.ready]).then(([v]) => { if (v.profile && picker.untouched()) picker.set(v.profile); }).catch(() => {});
   const form = el("form", {}, [
     el("h3", { text: "Yeni demo" }),
     el("p", { class: "dlg-note", text: "Firmanı, programını ve boyutunu seç. Demo o firmanın limitleri, hedefi ve komisyonuyla başlar: limit aşılınca kalır, hedef tamamlanınca geçer. Açık demoların da sürer." }),

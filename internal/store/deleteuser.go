@@ -122,9 +122,46 @@ func (s *Store) ClearOwner(owner string) error {
 	return tx.Commit()
 }
 
+// GuestPrefix begins the owner of a visitor's own passing account.
+const GuestPrefix = "guest:"
+
+// ClearGuests deletes every visitor's passing account. Their sessions are kept
+// in memory, so none outlives the service: it is called as that starts.
+func (s *Store) ClearGuests() error {
+	tx, err := s.db.Begin()
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	tables, err := ownerTables(tx)
+	if err != nil {
+		return err
+	}
+	for _, t := range tables {
+		if _, err := tx.Exec(fmt.Sprintf(`DELETE FROM %q WHERE owner >= ? AND owner < ?`, t), GuestPrefix, "guest;"); err != nil {
+			return fmt.Errorf("%s: %w", t, err)
+		}
+	}
+	return tx.Commit()
+}
+
+// OwnerRows is how many rows are filed under owner, over every table.
+func (s *Store) OwnerRows(owner string) (n int, err error) {
+	s.ownedOnce.Do(func() { s.owned, err = ownerTables(s.db) })
+	if err != nil || len(s.owned) == 0 {
+		return 0, fmt.Errorf("sahipli tablolar okunamadı: %w", err)
+	}
+	parts := make([]string, len(s.owned))
+	args := make([]any, len(s.owned))
+	for i, t := range s.owned {
+		parts[i], args[i] = fmt.Sprintf("(SELECT COUNT(*) FROM %q WHERE owner=?)", t), owner
+	}
+	return n, s.db.QueryRow("SELECT "+strings.Join(parts, "+"), args...).Scan(&n)
+}
+
 // ownerTables names every table with an owner column.
-func ownerTables(tx *sql.Tx) ([]string, error) {
-	rows, err := tx.Query(`SELECT m.name FROM sqlite_master m JOIN pragma_table_info(m.name) c
+func ownerTables(q querier) ([]string, error) {
+	rows, err := q.Query(`SELECT m.name FROM sqlite_master m JOIN pragma_table_info(m.name) c
 		WHERE m.type='table' AND c.name='owner' ORDER BY m.name`)
 	if err != nil {
 		return nil, err

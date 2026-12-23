@@ -95,7 +95,8 @@ try {
   v = await until((x) => x.account.state !== "open", 150e3); await sleep(1500);
   check("T12 hedef tamamlanınca geçti", won.status === 200 && v.account.state === "passed" && v.account.balance >= 2060 && v.trial?.next === "Faz 2", JSON.stringify(v.account).slice(0, 260));
   const good = await text("#dd-trial");
-  check("T13 bölmede Geçti ve sıradaki aşama", /^Geçti \+\d/.test(good) && /Faz 2 aşamasını başlat/.test(good), good);
+  const tally = await text("#dd-trials");
+  check("T13 bölmede Geçti ve sıradaki aşama, altında sayılar", /^Geçti \+\d/.test(good) && /Faz 2 aşamasını başlat/.test(good) && tally === "1 geçti · 1 kaldı ›", `${good} | ${tally}`);
   await shot("trials_passed");
   await js(`[...document.querySelectorAll('#dd-trial button')].find((x) => /aşamasını başlat/.test(x.textContent)).click()`); await sleep(1800);
   v = await view();
@@ -139,7 +140,7 @@ try {
   // The Pano names them; the running one can be left without a result.
   await send("Page.navigate", { url: `${process.env.E2E_BASE || "http://127.0.0.1:18750"}/pano` }); await sleep(3500);
   const pano = await js(`[...document.querySelectorAll('.home-card')].find((c) => /Demo hesap/.test(c.innerText))?.innerText.replace(/\\s+/g, ' ')`);
-  check("T22 Pano'da öteki demo da var", /Serbest demo/.test(pano || "") && /Maven Trading 3-Step 2K · Faz 2/.test(pano || ""), pano);
+  check("T22 Pano'da öteki demo ve sayılar da var", /Serbest demo/.test(pano || "") && /Maven Trading 3-Step 2K · Faz 2/.test(pano || "") && /Denemeler 1 geçti · 1 kaldı/.test(pano || ""), pano);
   await shot("trials_pano");
   await js(`[...document.querySelectorAll('.home-card .home-link')].find((x) => /Faz 2/.test(x.textContent)).click()`); await sleep(3000);
   const there = await js(`({ open: !document.getElementById('demo-dock').hidden, demo: document.getElementById('dd-demo').selectedOptions[0]?.textContent, bars: !document.getElementById('dd-trial').hidden })`);

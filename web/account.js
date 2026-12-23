@@ -25,10 +25,15 @@ export function initAccount() {
   };
   whoAmI().then((me) => {
     if (me.guest) {
-      setGuest(true);
-      $("#account-email").textContent = "Örnek hesap · değişiklikler kaydedilmez";
-      btn.title = "Örnek hesap";
-      $("#logout-btn").textContent = "Örnek hesaptan çık";
+      setGuest(me);
+      const name = me.sample ? "Örnek hesap" : "Deneme hesabı";
+      $("#account-email").textContent = me.sample ? `${name} · değişiklikler kaydedilmez` : `${name} · ${new Date(me.sessionExpires).toLocaleString("tr-TR", { weekday: "long", hour: "2-digit", minute: "2-digit" })} silinir`;
+      const pill = $(".guest-pill");
+      pill.firstChild.data = `${name} `;
+      pill.title = me.sample ? "Örnek verili, salt okunur bir hesaptasın; hiçbir şey kaydedilmez"
+        : "Geçici ve sana özel bir hesaptasın. Bir gün sonra, ya da üç saat açmazsan silinir; kalıcı olması için kayıt ol";
+      btn.title = name;
+      $("#logout-btn").textContent = me.sample ? "Örnek hesaptan çık" : "Çık ve denemeyi sil";
       return;
     }
     showWho(me);

@@ -78,6 +78,9 @@ type demoView struct {
 	Account store.DemoAccount `json:"account"`
 	Demos   []demoBrief       `json:"demos"`
 	Trial   *demoTrial        `json:"trial,omitempty"`
+	// Passed and Failed count the evaluations that have ended either way.
+	Passed int `json:"passed"`
+	Failed int `json:"failed"`
 	// Starts is what each demo there ever was began with, by the name its
 	// trades carry in the Journal.
 	Starts    map[string]float64   `json:"starts"`
@@ -119,6 +122,12 @@ func (s *Server) demoGet(w http.ResponseWriter, r *http.Request) {
 	for _, a := range demos {
 		if _, ok := view.Starts[a.Name]; !ok { // the newest of a name
 			view.Starts[a.Name] = a.Start
+		}
+		switch a.State {
+		case store.DemoPassed:
+			view.Passed++
+		case store.DemoFailed:
+			view.Failed++
 		}
 		if a.State == store.DemoRunning || a.ID == acct.ID {
 			view.Demos = append(view.Demos, demoBrief{ID: a.ID, Name: a.Name, State: a.State, Start: a.Start, Balance: a.Balance, Equity: a.Balance})

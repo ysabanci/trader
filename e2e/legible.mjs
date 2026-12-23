@@ -10,7 +10,7 @@ const b = await open({ port: 19305, width: 1440, height: 1000, scale: 1 });
 const { js } = b;
 await js(`fetch('/api/auth/logout', { method: 'POST' })`);
 // The sample account has something on every page; it is built after start.
-for (let i = 0; i < 20 && !(await js(`fetch('/api/auth/guest', { method: 'POST' }).then((r) => r.ok)`)); i++) await sleep(1000);
+for (let i = 0; i < 20 && !(await js(`fetch('/api/auth/guest', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{"sample":true}' }).then((r) => r.ok)`)); i++) await sleep(1000);
 
 // faint lists the text under WCAG AA (4.5:1; 3:1 when large): the element, the
 // ratio and what it says. Dimmed parts are left out — what is past, disabled

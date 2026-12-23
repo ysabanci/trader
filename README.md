@@ -5,7 +5,7 @@ günlüğü. Tek bir Go programı: HTTP API, canlı akış ve gömülü web pane
 SQLite'ta.
 
 **[trader.yigitsabanci.com/demo](https://trader.yigitsabanci.com/demo)** — hesap
-açmadan, hazır verilerle gezilen salt okunur örnek hesap.
+açmadan dene: boş ve geçici bir hesap, firmanı ve demonu kendin seçersin.
 
 ![Altın grafiği: Fibonacci çizimi, fiyat alarmı, demo işlemin giriş ve çıkışı, haber işaretleri](docs/img/grafik.webp)
 
@@ -77,7 +77,7 @@ flowchart LR
   çekirdekli bir sunucuda çalışır; mumlar SQLite'ta önbelleklenir ve yalnız
   eksik parça indirilir. Ölçümler: [Kaç sayfa kaldırır](#kaç-sayfa-kaldırır).
 - **Her satırın bir sahibi var.** Hesapların verisi `owner` sütunuyla ayrılır;
-  örnek hesap ayrı bir izin listesinin arkasındadır.
+  hesapsız ziyaretçiler ayrı bir izin listesinin arkasındadır.
 - **Kurulum kendini geri alır.** `deploy.sh` testleri koşar, yedek alır,
   kurar, doğrular; doğrulama düşerse önceki sürüme döner.
 - **Testler.** Yüzlerce Go testi ve gerçek Chrome'da 22 set
@@ -103,7 +103,7 @@ Bayraklar:
 | `-db`           | `~/.trader/trader.db` | SQLite veritabanı yolu                |
 | `-backup-every` | `24h`                 | Otomatik yedek aralığı; `0` kapatır   |
 | `-backup-keep`  | `7`                   | Tutulacak yedek sayısı                |
-| `-guest`        | `true`                | Giriş sayfasından açılan salt okunur örnek hesap; `-guest=false` kapatır |
+| `-guest`        | `true`                | Giriş sayfasındaki "Hesap açmadan dene" ve örnek hesap; `-guest=false` kapatır |
 | `-markets`      | `live`                | `synthetic`: uydurma fiyatlar, tarayıcı testleri için |
 | `-calendar-url` | ForexFactory haftası  | Ekonomik takvimin XML adresi          |
 
@@ -263,19 +263,21 @@ akışa yetiyor.
   başvurular ve giriş kayıtları tek işlemde silinir; dosyadaki yerleri sıfırla
   yazılır. Yalnız hesabın numarası ve silinme anı kalır (`deleted_accounts`),
   numara bir daha verilmez. Tek yönetici silinemez.
-- **Örnek hesap:** giriş sayfasındaki "Hesap açmadan dene" ya da `/demo`.
-  Bütün misafirler aynı salt okunur hesabı (`guest` sahipli satırlar) gezer.
-  Verisi gerçek 1 saatlik mumlardan iki düz kuralla üretilir, günde bir
-  yenilenir (`internal/server/guestsample.go`). Misafire yalnız
-  `guestReads` ve `guestPosts` listesindeki uçlar açıktır; listeye
-  konmayan yeni bir uç kapalı doğar. Yalnız başlangıç izleme listesinin
-  sembolleri, son 5000 mumla okunur. En çok 40 misafir, bir adresten saatte
-  10; 10 dakika hareketsizlikte ya da 2 saatte biter. Oturum bellektedir,
-  ziyaretçi hakkında veritabanına hiçbir şey yazılmaz.
+- **Hesap açmadan deneme:** giriş sayfasındaki "Hesap açmadan dene" ya da
+  `/demo`. Her ziyaretçi kendine ait, boş bir hesap alır (`guest:` ile başlayan
+  sahip); üç saat açılmazsa, bir gün dolunca, çıkınca ya da servis yeniden
+  başlayınca satırları silinir. Okuma için `guestReads`, yazma için
+  `guestWrites` listesindeki uçlar açıktır; listeye konmayan yeni bir uç kapalı
+  doğar. Yalnız başlangıç izleme listesinin sembolleri, son 5000 mumla açılır;
+  bir ziyaretçi en çok 500 satır yazar. Aynı anda en çok 40 açık sayfa, bir
+  adresten saatte 10. Oturum bellektedir, kim olduğuna dair hiçbir şey yazılmaz.
+  "Dolu hâlini gör" ise herkesin gezdiği salt okunur örnek hesaptır (`guest`);
+  verisi gerçek 1 saatlik mumlardan iki düz kuralla üretilir, günde bir yenilenir
+  (`internal/server/guestsample.go`).
 - **Kullanıcılar:** yöneticinin hesap menüsünde; kim ne zaman geldi, ikinci
   haftasında (kayıttan sonraki 7.–13. gün) kim döndü. `activity` tablosunda
-  hesap başına yalnız gün durur, 180 gün sonra silinir; örnek hesabın
-  açılışları `guest_visits`'te gün başına bir sayıdır.
+  hesap başına yalnız gün durur, 180 gün sonra silinir; hesapsız denemeler
+  `guest_visits`'te gün başına bir sayıdır.
 - **Hesap yönetimi:** `trader user add | passwd | profile | logout-all | delete |
   list | pending | approve | reject | log`. İlk açılan hesap yöneticidir.
   Komut veritabanını açmaz, çalışan servise veritabanının yanındaki

@@ -101,7 +101,10 @@ type Server struct {
 	// reqLimits is every account's request buckets (ratelimit.go).
 	reqLimits *limiter
 
-	// guestReady: the sample account is built and can be shown (guest.go).
+	// guestsOn: visitors may try the panel without an account (guest.go).
+	// guestReady: the sample account is built and can be shown.
+	guestsOn   atomic.Bool
+	guestSweep sync.Mutex // forgetGuests
 	guestReady atomic.Bool
 
 	// liveGzip bounds the live streams compressed at once (livegzip.go).

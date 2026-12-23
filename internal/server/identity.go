@@ -91,11 +91,14 @@ func (s *Server) withOwner(next http.Handler) http.Handler {
 				s.refuse(w, r)
 				return
 			}
-			own := guestOwner
-			if u.Role != roleGuest {
-				own = u.Owner()
-				s.seedOnce(own)
+			own := u.Owner()
+			if u.Role == roleGuest {
+				own = s.sessions.guests.ownerOf(ss.Hash)
+			} else {
 				s.noteActivity(own, s.sessions.now())
+			}
+			if own != guestOwner { // the sample's list is its builder's
+				s.seedOnce(own)
 			}
 			ctx := context.WithValue(r.Context(), ownerCtxKey, own)
 			ctx = context.WithValue(ctx, sessionCtxKey, &authed{user: u, session: ss})
@@ -172,6 +175,13 @@ func (s *Server) seedOnce(owner string) {
 	if !done {
 		s.seedWatchlist(owner)
 	}
+}
+
+// unseed forgets an owner who will not be back.
+func (s *Server) unseed(owner string) {
+	s.seedMu.Lock()
+	defer s.seedMu.Unlock()
+	delete(s.seeded, owner)
 }
 
 // viewerKey identifies one signed-in browser for the live collectors: each
