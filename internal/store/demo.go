@@ -23,7 +23,8 @@ CREATE TABLE IF NOT EXISTS demo_accounts (
   currency      TEXT NOT NULL DEFAULT 'USD',
   start_balance REAL NOT NULL,
   balance       REAL NOT NULL,
-  created       INTEGER NOT NULL
+  created       INTEGER NOT NULL,
+  fees          TEXT NOT NULL DEFAULT ''
 ) WITHOUT ROWID;
 CREATE TABLE IF NOT EXISTS demo_orders (
   id          INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -62,7 +63,8 @@ CREATE TABLE IF NOT EXISTS demo_positions (
   mfe        REAL NOT NULL DEFAULT 0,
   closed_lots REAL NOT NULL DEFAULT 0,
   closed_sum REAL NOT NULL DEFAULT 0,
-  realized   REAL NOT NULL DEFAULT 0
+  realized   REAL NOT NULL DEFAULT 0,
+  fee        REAL NOT NULL DEFAULT 0
 );
 CREATE INDEX IF NOT EXISTS demo_positions_owner ON demo_positions (owner, outcome);
 `
@@ -103,7 +105,15 @@ type DemoAccount struct {
 	Start    float64   `json:"start"`
 	Balance  float64   `json:"balance"`
 	Created  time.Time `json:"created"`
+	// Fees says whose commission its trades pay: "" the firm of the prop
+	// account being tracked, DemoNoFees nobody's, else a programme's as
+	// "firm|program".
+	Fees string `json:"fees"`
 }
+
+// DemoNoFees is the DemoAccount.Fees of an account that trades free of
+// commission.
+const DemoNoFees = "none"
 
 // DemoOrder is a pending limit or stop order.
 type DemoOrder struct {
@@ -124,7 +134,8 @@ type DemoOrder struct {
 
 // DemoPosition is a position, open or closed. Contract and Rate are fixed at
 // the fill: units per lot, and account currency per unit of the quote
-// currency, so P&L = move × lots × contract × rate.
+// currency. Fee is fixed there too: what one lot pays the firm to be opened
+// and closed. So P&L = (move × contract × rate − fee) × lots.
 //
 // MAE and MFE are the worst and the best price it could have closed at while
 // open (the bid for a long, the ask for a short). A part closed early is
@@ -147,6 +158,7 @@ type DemoPosition struct {
 	PnL        float64    `json:"pnl"`
 	Contract   float64    `json:"contract"`
 	Rate       float64    `json:"rate"`
+	Fee        float64    `json:"fee,omitempty"`
 	JournalID  int64      `json:"journalId,omitempty"`
 	MAE        float64    `json:"mae,omitempty"`
 	MFE        float64    `json:"mfe,omitempty"`
@@ -156,13 +168,13 @@ type DemoPosition struct {
 }
 
 // PnLAt is what the position makes if it closes at price, in the account's
-// currency.
+// currency and with the commission for both ways taken off.
 func (p DemoPosition) PnLAt(price float64) float64 {
 	move := price - p.Entry
 	if p.Side == "short" {
 		move = -move
 	}
-	return move * p.Lots * p.Contract * p.Rate
+	return (move*p.Contract*p.Rate - p.Fee) * p.Lots
 }
 
 // Stretch widens the position's MAE and MFE to take in price, a price it
@@ -191,13 +203,25 @@ func (p *DemoPosition) Stretch(price float64) bool {
 func (s *Store) DemoAccountOf(owner string) (DemoAccount, error) {
 	a := DemoAccount{Owner: owner}
 	var created int64
-	err := s.db.QueryRow(`SELECT currency, start_balance, balance, created FROM demo_accounts WHERE owner=?`, owner).
-		Scan(&a.Currency, &a.Start, &a.Balance, &created)
+	err := s.db.QueryRow(`SELECT currency, start_balance, balance, created, fees FROM demo_accounts WHERE owner=?`, owner).
+		Scan(&a.Currency, &a.Start, &a.Balance, &created, &a.Fees)
 	if errors.Is(err, sql.ErrNoRows) {
 		return a, ErrNoDemo
 	}
 	a.Created = time.UnixMilli(created).UTC()
 	return a, err
+}
+
+// SetDemoFees says whose commission owner's demo trades pay from now on.
+func (s *Store) SetDemoFees(owner, fees string) error {
+	res, err := s.db.Exec(`UPDATE demo_accounts SET fees=? WHERE owner=?`, fees, owner)
+	if err != nil {
+		return err
+	}
+	if n, _ := res.RowsAffected(); n == 0 {
+		return ErrNoDemo
+	}
+	return nil
 }
 
 // ResetDemo starts owner's demo account over at balance: the pending orders
@@ -252,14 +276,14 @@ func scanDemoOrder(sc scanner) (DemoOrder, error) {
 }
 
 const demoPositionColumns = `id, owner, symbol, side, lots, entry, entry_ts, stop, target, exit, exit_ts,
-	outcome, pnl, contract, rate, journal_id, mae, mfe, closed_lots, closed_sum, realized`
+	outcome, pnl, contract, rate, journal_id, mae, mfe, closed_lots, closed_sum, realized, fee`
 
 func scanDemoPosition(sc scanner) (DemoPosition, error) {
 	var p DemoPosition
 	var entry, exit int64
 	err := sc.Scan(&p.ID, &p.Owner, &p.Symbol, &p.Side, &p.Lots, &p.Entry, &entry, &p.Stop, &p.Target,
 		&p.Exit, &exit, &p.Outcome, &p.PnL, &p.Contract, &p.Rate, &p.JournalID,
-		&p.MAE, &p.MFE, &p.ClosedLots, &p.ClosedSum, &p.Realized)
+		&p.MAE, &p.MFE, &p.ClosedLots, &p.ClosedSum, &p.Realized, &p.Fee)
 	p.EntryTime = time.UnixMilli(entry).UTC()
 	if exit > 0 {
 		t := time.UnixMilli(exit).UTC()
@@ -447,9 +471,9 @@ func (s *Store) OpenDemoPosition(p DemoPosition, orderID int64) (DemoPosition, e
 	if p.JournalID, err = res.LastInsertId(); err != nil {
 		return p, err
 	}
-	res, err = tx.Exec(`INSERT INTO demo_positions (owner, symbol, side, lots, entry, entry_ts, stop, target, contract, rate, journal_id, mae, mfe)
-		VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)`, p.Owner, p.Symbol, p.Side, p.Lots, p.Entry, at, p.Stop, p.Target, p.Contract, p.Rate, p.JournalID,
-		p.MAE, p.MFE)
+	res, err = tx.Exec(`INSERT INTO demo_positions (owner, symbol, side, lots, entry, entry_ts, stop, target, contract, rate, journal_id, mae, mfe, fee)
+		VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)`, p.Owner, p.Symbol, p.Side, p.Lots, p.Entry, at, p.Stop, p.Target, p.Contract, p.Rate, p.JournalID,
+		p.MAE, p.MFE, p.Fee)
 	if err != nil {
 		return p, err
 	}

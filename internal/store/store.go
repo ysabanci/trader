@@ -150,6 +150,10 @@ func migrate(db *sql.DB) error {
 		{"demo_positions", "closed_lots", "REAL NOT NULL DEFAULT 0"},
 		{"demo_positions", "closed_sum", "REAL NOT NULL DEFAULT 0"},
 		{"demo_positions", "realized", "REAL NOT NULL DEFAULT 0"},
+		// What a lot of the position costs to deal, and whose costs the account
+		// is charged (DemoAccount.Fees).
+		{"demo_positions", "fee", "REAL NOT NULL DEFAULT 0"},
+		{"demo_accounts", "fees", "TEXT NOT NULL DEFAULT ''"},
 		// The address a headline came from, which decides who sees it.
 		{"news", "feed", "TEXT NOT NULL DEFAULT ''"},
 		// A firm's day that turns at half past, a daily limit taken from the

@@ -48,6 +48,30 @@ export const profileName = (p) => (p.firm && !p.name.startsWith(p.firm) ? `${p.f
 // since the page did.
 export const loadPresets = () => api("/api/prop/presets");
 
+// COSTS is what a firm takes for dealing, in the order it is said, with the
+// instrument classes (instrument.Class) each covers.
+const COSTS = [
+  ["forex", "forex", ["forex", "forex_jpy"]], ["metals", "altın ve gümüş", ["metal"]], ["energy", "petrol", ["energy"]],
+  ["indices", "endeks", ["index"]], ["crypto", "kripto", ["crypto"]],
+];
+const share = (v) => `%${String(+v.toFixed(4))}`;
+
+// costOf is what one lot worth value dollars pays, in and out, by the
+// instrument's class. The server charges the same (prop.Cost.On).
+export function costOf(costs, cls, value) {
+  const c = costs?.[(COSTS.find(([, , of]) => of.includes(cls)) || COSTS[3])[0]];
+  return c ? (c.lot || 0) + value * (c.pct || 0) / 100 : 0;
+}
+
+// costText says a firm's commission in a line, "" when it takes none.
+export function costText(costs) {
+  const said = COSTS.map(([k, name]) => {
+    const c = costs?.[k];
+    return c?.lot ? `${name} lot başına ${String(c.lot)} $` : c?.pct ? `${name} ${share(c.pct)}` : "";
+  }).filter(Boolean);
+  return said.length ? said.join(", ") : "";
+}
+
 const sizeName = (s) => `${s.initialBalance / 1000}K`;
 const feeText = (p, fee) => `${money(fee).replace(/\.00$/, "")} ${{ USD: "$", EUR: "€" }[p.feeCurrency] || p.feeCurrency}`;
 const dayText = (iso) => new Date(iso).toLocaleDateString("tr-TR", { day: "numeric", month: "long", year: "numeric" });
@@ -75,6 +99,7 @@ function sourceNote(p, size) {
     p.changed ? el("b", { class: "warn", text: "Firma sayfasını o günden sonra değiştirdi, bu sayılar eskimiş olabilir. " }) : null,
     p.assumedReset ? "Sıfırlama saatini yazmıyor; sunucunun gece yarısı varsayıldı, panelinden kontrol et. " : null,
     p.copied ? "Bu site otomatik okumaya kapalı, sayılar arama motorundaki kopyasından; satın almadan önce karşılaştır. " : null,
+    costText(p.costs) ? `İşlem komisyonu${p.costs.fundedOnly ? " (yalnız fonlanınca)" : ""}: ${costText(p.costs)}; demo hesabın da bunu keser. ` : null,
     "Geçerli olan her zaman firmanın kendi panelidir.",
   ];
 }
@@ -101,8 +126,10 @@ export function propPicker({ onPick = () => {}, onOwn = () => {} } = {}) {
   function profile() {
     if (!program || size < 0) return null;
     const ph = program.phases[phase], s = program.sizes[size];
-    // The server lays the three over one another the same way (prop.Preset.At).
-    return { ...program.rules, ...ph, ...s, id: 0, name: `${program.firm} ${program.program} ${sizeName(s)}${program.phases.length > 1 ? ` · ${ph.phase}` : ""}` };
+    // The server lays the three over one another the same way (prop.Preset.At):
+    // a phase's own limits, where it has them, go over the size's.
+    const own = Object.fromEntries(["dailyLossPct", "maxLossPct"].filter((k) => ph[k]).map((k) => [k, ph[k]]));
+    return { ...program.rules, ...ph, ...s, ...own, id: 0, name: `${program.firm} ${program.program} ${sizeName(s)}${program.phases.length > 1 ? ` · ${ph.phase}` : ""}` };
   }
 
   function choose(p) {

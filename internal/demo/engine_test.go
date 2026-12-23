@@ -444,3 +444,62 @@ func TestForgetDropsOneOwner(t *testing.T) {
 		t.Fatalf("öteki hesabın TP'si işlemedi: %v", a.Balance)
 	}
 }
+
+// A lot pays its firm to be opened and closed. The position is down by that
+// much from the start, and the balance, the journal and a part closed early
+// all have it taken off.
+func TestCommission(t *testing.T) {
+	r := newRig(t)
+	r.e.Charge(func(owner, symbol string, value float64) float64 {
+		if owner != me || symbol != "binance:BTCUSDT" {
+			t.Errorf("asked for %s %s", owner, symbol)
+		}
+		return 2 + value*0.01 // $2 a lot and 1% of what it is worth
+	})
+	r.at(100)
+	got, err := r.e.Place(context.Background(), me, OrderRequest{Symbol: "binance:BTCUSDT", Side: "long", Type: "market", Lots: 4})
+	if err != nil {
+		t.Fatal(err)
+	}
+	p := got.(store.DemoPosition)
+	if want := 2 + p.Entry*0.01; math.Abs(p.Fee-want) > 1e-9 {
+		t.Fatalf("fee a lot %v, want %v", p.Fee, want)
+	}
+	if want := -4 * p.Fee; math.Abs(p.PnLAt(p.Entry)-want) > 1e-9 {
+		t.Errorf("at its entry it makes %v, want %v", p.PnLAt(p.Entry), want)
+	}
+	r.at(200)
+	part, err := r.e.Close(me, p.ID, 1)
+	if err != nil {
+		t.Fatal(err)
+	}
+	exit := part.ClosedSum
+	if want := exit - p.Entry - p.Fee; math.Abs(part.Realized-want) > 0.005 {
+		t.Errorf("one lot of four made %v, want %v", part.Realized, want)
+	}
+	done, err := r.e.Close(me, p.ID, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := 4 * (exit - p.Entry - p.Fee)
+	if math.Abs(done.PnL-want) > 0.02 || done.Fee != p.Fee {
+		t.Errorf("made %v at fee %v, want %v at %v", done.PnL, done.Fee, want, p.Fee)
+	}
+	a, _ := r.st.DemoAccountOf(me)
+	if math.Abs(a.Balance-10000-want) > 0.02 {
+		t.Errorf("balance %v, want %v", a.Balance, 10000+want)
+	}
+	trades, _ := r.st.JournalTrades(me, store.JournalQuery{})
+	if len(trades) != 1 || trades[0].PnL == nil || math.Abs(*trades[0].PnL-done.PnL) > 0.005 {
+		t.Errorf("the journal says %+v", trades)
+	}
+	// An order that fills later pays too.
+	if _, err := r.e.Place(context.Background(), me, OrderRequest{Symbol: "binance:BTCUSDT", Side: "long", Type: "limit", Lots: 1, Price: 150}); err != nil {
+		t.Fatal(err)
+	}
+	r.at(140)
+	open, _ := r.st.DemoOpen(me)
+	if len(open) != 1 || !(open[0].Fee > 2) {
+		t.Errorf("the filled order: %+v", open)
+	}
+}

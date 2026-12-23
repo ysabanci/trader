@@ -372,6 +372,9 @@ func summary(r Report, list []prop.Preset, firm string) string {
 	if n := len(r.Added) + len(r.Removed); n > 0 {
 		out = append(out, fmt.Sprintf("%d kural satırı", n))
 	}
+	if len(r.Costs) > 0 {
+		out = append(out, "komisyon")
+	}
 	return strings.Join(out, ", ")
 }
 
@@ -417,7 +420,32 @@ func (w *Watcher) read(ctx context.Context, f prop.Firm, pause time.Duration) (D
 		}
 		out = merge(out, Read(body))
 	}
-	return out, nil
+	if f.CostPage != "" && wait(ctx, pause) {
+		out.Lacks = w.costs(ctx, f)
+	}
+	return out, ctx.Err()
+}
+
+// costs is what f's commission page has stopped saying. A page that does not
+// answer today says nothing either way; one that is gone says none of it.
+func (w *Watcher) costs(ctx context.Context, f prop.Firm) []string {
+	u, err := url.Parse(f.CostPage)
+	if err != nil {
+		return nil
+	}
+	if ok, err := w.allowed(ctx, u); err != nil || !ok {
+		return nil
+	}
+	body, code, err := w.get(ctx, f.CostPage)
+	switch {
+	case err != nil:
+		return nil
+	case code == http.StatusOK:
+		return lacks(body, f.CostSays)
+	case code == http.StatusNotFound || code == http.StatusGone:
+		return f.CostSays
+	}
+	return nil
 }
 
 func (w *Watcher) get(ctx context.Context, page string) (string, int, error) {
@@ -459,6 +487,7 @@ type Status struct {
 	Firm      string    `json:"firm"`
 	State     string    `json:"state"`
 	Pages     []string  `json:"pages"`
+	CostPage  string    `json:"costPage,omitempty"`
 	Manual    string    `json:"manual,omitempty"`
 	Confirmed time.Time `json:"confirmed,omitzero"`
 	Checked   time.Time `json:"checked,omitzero"`
@@ -495,7 +524,7 @@ func (w *Watcher) List() (firms []Status, running bool) {
 
 func (w *Watcher) status(f prop.Firm, list []prop.Preset, now time.Time) Status {
 	st := w.firms[f.Name]
-	s := Status{Firm: f.Name, State: Same, Pages: f.Pages, Manual: f.Manual,
+	s := Status{Firm: f.Name, State: Same, Pages: f.Pages, CostPage: f.CostPage, Manual: f.Manual,
 		Confirmed: st.Confirmed, Checked: st.Checked, Failing: st.Failing, Err: st.Err}
 	if read := readOn(prop.Presets(), f.Name); read.After(s.Confirmed) {
 		s.Confirmed = read

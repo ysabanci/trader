@@ -229,6 +229,46 @@ try {
   for (const p of v?.positions || []) await api(`/api/demo/positions/${p.id}/close`, { method: "POST", body: "{}" });
   await sleep(1200);
 
+  {
+    // The firm's commission: nobody's until one is chosen, then FTMO's 0.065% of
+    // a coin's worth — in the ticket before the trade, and off the balance after.
+    const feeButton = () => js(`document.getElementById('dd-fees').textContent`);
+    const pickFirm = async (value) => { await js(`(() => { const s = document.getElementById('df-firm'); s.value = ${JSON.stringify(value)}; s.dispatchEvent(new Event('change')); })()`); await sleep(500); };
+    const unset = await feeButton();
+    await js(`document.getElementById('dd-fees').click()`);
+    for (let i = 0; i < 30 && !(await js(`document.querySelectorAll('#df-firm optgroup').length`)); i++) await sleep(150);
+    const offered = await js(`[...document.querySelectorAll('#df-firm optgroup')].map((g) => [...g.children].map((o) => o.textContent))`);
+    const sorted = offered.every((g) => g.every((x, i) => !i || g[i - 1].toLowerCase() <= x.toLowerCase()));
+    const ftmo = await js(`[...document.querySelectorAll('#df-firm option')].find((o) => o.textContent === 'FTMO').value`);
+    await pickFirm(ftmo);
+    const said = await js(`({ button: document.getElementById('dd-fees').textContent, about: document.querySelector('.df-about').innerText })`);
+    await shot("demo_fees");
+    check("D22 komisyon seçilene kadar yok; firmalar ada göre sıralı; seçince düğme ve açıklama firmayı söylüyor",
+      unset === "Komisyon yok" && offered.length === 2 && offered[0].length > 30 && sorted && said.button === "Komisyon: FTMO" && /forex lot başına 5 \$.*kripto %0\.065/.test(said.about),
+      JSON.stringify({ unset, n: offered.map((g) => g.length), sorted, said }));
+    await js(`document.querySelector('#demo-fees .pop-head button').click()`);
+    await js(`document.getElementById('dq-buy').click()`); await sleep(500);
+    await js(`(() => { const i = document.querySelector('#demo-ticket #dt-lots'); i.value = '0.1'; i.dispatchEvent(new Event('input', { bubbles: true })); })()`); await sleep(700);
+    const quoted = await js(`document.getElementById('dt-read').textContent`);
+    await js(`document.getElementById('dt-go').click()`); await sleep(1500);
+    v = (await api("/api/demo")).body;
+    const paid = v.positions[0], start = v.account.balance, due = paid ? paid.entry * 0.1 * 0.00065 : 0;
+    await js(`document.querySelector('.dd-tab[data-tab="positions"]').click()`); await sleep(300);
+    const onCard = await js(`document.querySelector('.dd-card')?.innerText.replace(/\\s+/g, ' ') || ''`);
+    await api(`/api/demo/positions/${paid?.id}/close`, { method: "POST", body: "{}" }); await sleep(900);
+    v = (await api("/api/demo")).body;
+    const past = v.history[0], move = past ? (past.exit - past.entry) * 0.1 : 0;
+    check("D23 komisyon fişte önceden yazıyor, pozisyonun kartında duruyor, kapanınca bakiyeden düşmüş",
+      /komisyon \d/.test(quoted) && Math.abs(paid.fee * 0.1 - due) < 0.001 && /Komisyon \d/.test(onCard) && Math.abs(past.pnl - (move - due)) < 0.011 && Math.abs(v.account.balance - start - past.pnl) < 0.011,
+      JSON.stringify({ quoted, onCard, fee: paid?.fee, due, pnl: past?.pnl, move }));
+    await js(`document.getElementById('dd-fees').click()`); for (let i = 0; i < 30 && !(await js(`document.querySelectorAll('#df-firm optgroup').length`)); i++) await sleep(150);
+    const kept = await js(`document.getElementById('df-firm').value`);
+    await pickFirm("none");
+    const free = await feeButton();
+    await js(`document.querySelector('#demo-fees .pop-head button').click()`);
+    check("D24 seçim hatırlanıyor, komisyonsuza dönülebiliyor", kept === ftmo && free === "Komisyon yok", JSON.stringify({ kept, ftmo, free }));
+  }
+
   // Off again: the panel goes, the chart has its room back.
   await js(`document.getElementById('dd-close').click()`); await sleep(500);
   const off = await js(`({ dock: document.getElementById('demo-dock').hidden, quick: document.getElementById('demo-quick').hidden })`);

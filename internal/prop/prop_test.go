@@ -2,9 +2,12 @@ package prop
 
 import (
 	"math"
+	"slices"
 	"strings"
 	"testing"
 	"time"
+
+	"trader/internal/instrument"
 )
 
 var prague = mustLoad("Europe/Prague")
@@ -578,6 +581,70 @@ func TestTrailingMaxLossObjectiveTracksThePeak(t *testing.T) {
 	for _, o := range rep.Objectives {
 		if o.Key == "max_loss" && math.Abs(o.Value-7000) > 1e-9 {
 			t.Fatalf("takipli referanstan uzaklık 7000 olmalı, %.2f bulundu", o.Value)
+		}
+	}
+}
+
+// The firms stand by name, each one's programmes together, and every one says
+// what it takes for dealing or is known not to be known.
+func TestPresetsByFirm(t *testing.T) {
+	unknown := map[string]bool{"Ment Funding": true, "Mubite": true}
+	last, seen := "", map[string]bool{}
+	for _, p := range Presets() {
+		if p.Firm != last {
+			if seen[p.Firm] {
+				t.Errorf("%s stands in two places", p.Firm)
+			}
+			if strings.ToLower(p.Firm) < strings.ToLower(last) {
+				t.Errorf("%s after %s", p.Firm, last)
+			}
+			last, seen[p.Firm] = p.Firm, true
+		}
+		if (p.Costs == nil) != unknown[p.Firm] {
+			t.Errorf("%s %s: costs %+v", p.Firm, p.Program, p.Costs)
+		}
+		if p.Market == "" {
+			t.Errorf("%s has no market", p.Firm)
+		}
+	}
+	for name := range costs {
+		firm, program, one := strings.Cut(name, "/")
+		if !slices.ContainsFunc(Presets(), func(p Preset) bool { return p.Firm == firm && (!one || p.Program == program) }) {
+			t.Errorf("costs for %s, which is not offered", name)
+		}
+	}
+	for firm := range browserOnly {
+		if !seen[firm] {
+			t.Errorf("browserOnly names %s, which is not offered", firm)
+		}
+	}
+}
+
+func TestPhaseLimits(t *testing.T) {
+	for _, p := range Presets() {
+		if p.Firm != "Audacity Capital" || p.Program != "Ability Challenge" {
+			continue
+		}
+		if a := p.At(0, 100000); a.DailyLossPct != 7.5 || a.MaxLossPct != 15 {
+			t.Errorf("phase 1: %v/%v", a.DailyLossPct, a.MaxLossPct)
+		}
+		if a := p.At(1, 100000); a.DailyLossPct != 5 || a.MaxLossPct != 10 {
+			t.Errorf("phase 2: %v/%v", a.DailyLossPct, a.MaxLossPct)
+		}
+		return
+	}
+	t.Error("not on offer")
+}
+
+func TestCostsByClass(t *testing.T) {
+	c := costs["FTMO"]
+	gold := c.Of(instrument.Infer("binance:XAUUSDT").Class).On(400000) // 100 oz at 4,000
+	if math.Abs(gold-5.6) > 1e-9 {
+		t.Errorf("a lot of gold pays %v, want 5.6", gold)
+	}
+	for symbol, want := range map[string]float64{"yahoo:EURUSD=X": 5, "yahoo:USDJPY=X": 5, "hl:XYZ100": 0, "hl:SP500": 0} {
+		if got := c.Of(instrument.Infer(symbol).Class).On(100000); got != want {
+			t.Errorf("%s pays %v, want %v", symbol, got, want)
 		}
 	}
 }

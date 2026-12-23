@@ -5,6 +5,7 @@
 // Loaded when it is first opened; the server answers only an administrator.
 
 import { el, refill, api, post, put, del, toast, guard, ask, money, extLink } from "./core.js";
+import { costText } from "./proppick.js";
 
 const ORDER = ["changed", "failing", "due", "unread", "same", "manual"];
 const STATE = {
@@ -113,7 +114,7 @@ function firmNode(f) {
 
 function changes(f) {
   const r = f.report, n = (r.added?.length || 0) + (r.removed?.length || 0);
-  return [r.gone && `${r.gone.length} ücret`, r.new && `${r.new.length} yeni fiyat`, n && `${n} kural satırı`].filter(Boolean).join(", ");
+  return [r.gone && `${r.gone.length} ücret`, r.new && `${r.new.length} yeni fiyat`, n && `${n} kural satırı`, r.costs && "komisyon"].filter(Boolean).join(", ");
 }
 
 // reportNodes is what differs, each part only when there is something in it.
@@ -139,7 +140,8 @@ function reportNodes(f) {
     el("ul", {}, [...arr.slice(0, 20).map((t) => el("li", { class: cls, text: `${mark} ${t}` })),
       arr.length > 20 ? el("li", { class: "muted", text: `${arr.length - 20} satır daha` }) : null]),
   ]) : null);
-  out.push(lines("Sayfada artık yazmıyor", "gone", "−", r.removed), lines("Sayfada yeni yazıyor", "came", "+", r.added));
+  out.push(lines("Sayfada artık yazmıyor", "gone", "−", r.removed), lines("Sayfada yeni yazıyor", "came", "+", r.added),
+    lines("Komisyon sayfasında artık yazmıyor", "gone", "−", r.costs));
   if (f.manual) out.push(el("p", { class: "rl-line", text: `Bu firmaya elle bakılıyor: ${f.manual}. Sayfayı aç, aşağıdaki sayılarla karşılaştır.` }));
   else if (r.unread) out.push(el("p", { class: "rl-line", text: `Sayfanın düz halinde görünmeyen ${r.unread.length} ücret var; onlara ayda bir elle bak.` }));
   if (f.error && f.state !== "failing") out.push(el("p", { class: "rl-line", text: `Son okuma olmadı: ${f.error}` }));
@@ -152,7 +154,7 @@ function actions(f) {
     el("button", { type: "button", class: "small rl-ok" + ((f.state === "changed" && !f.report.gone) || f.state === "due" ? " primary" : " ghost"), text: "Sayılar doğru",
       title: "Sayfaya baktım; bizdeki sayılar doğru", onclick: settle(() => post("/api/admin/prop-rules/confirm", { firm: f.firm }), `${f.firm} onaylandı`) }),
     f.manual ? null : el("button", { type: "button", class: "ghost small rl-read", text: "Şimdi oku", onclick: settle(() => post("/api/admin/prop-rules/check", { firm: f.firm })) }),
-    el("span", { class: "rl-pages" }, f.pages.map((u) => extLink(u, u.replace(/^https:\/\/(www\.)?/, "").replace(/\/$/, "")))),
+    el("span", { class: "rl-pages" }, [...f.pages, f.costPage].filter(Boolean).map((u) => extLink(u, u.replace(/^https:\/\/(www\.)?/, "").replace(/\/$/, "")))),
   ]);
 }
 
@@ -163,6 +165,7 @@ function programs(f) {
       p.edited ? el("span", { class: "rl-edited", text: `düzeltildi ${since(p.read)}` }) : null,
       el("div", { class: "muted", text: said(p) }),
       el("div", { class: "muted", text: p.sizes.map((s) => `${sizeName(s.initialBalance)} ${s.fee ? fee(p, s.fee) : "?"}`).join(" · ") }),
+      p.costs ? el("div", { class: "muted", text: `Komisyon: ${costText(p.costs) || "yok"}` }) : null,
     ]),
     el("div", { class: "rl-tools" }, [
       el("button", { type: "button", class: "ghost small", text: "Düzelt", onclick: () => { editing = keyOf(p); open.add(f.firm); render(); list.querySelector(".rl-edit input")?.focus(); } }),
@@ -193,7 +196,8 @@ function table(cls, columns, rows, fresh, addText) {
   const add = (row) => {
     const inputs = columns.map(([key, label, text]) => (text ? el("input", { type: "text", maxlength: "30", value: row[key] || "", "aria-label": label }) : num(row[key], label)));
     const line = el("div", { class: "rl-row" }, [...inputs, el("button", { type: "button", class: "ghost small", text: "✕", title: "Satırı çıkar", "aria-label": "Satırı çıkar", onclick: () => line.remove() })]);
-    line.read = () => Object.fromEntries(columns.map(([key, , text], i) => [key, text ? inputs[i].value.trim() : Number(inputs[i].value) || 0]));
+    // What the row holds beside its columns (a phase's own limits) stays.
+    line.read = () => ({ ...row, ...Object.fromEntries(columns.map(([key, , text], i) => [key, text ? inputs[i].value.trim() : Number(inputs[i].value) || 0])) });
     body.append(line);
   };
   rows.forEach(add);
