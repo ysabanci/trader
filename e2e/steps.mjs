@@ -24,11 +24,16 @@ try {
   await js(`fetch('/api/auth/logout', { method: 'POST' })`);
   await js(`localStorage.clear()`);
   await js(`fetch('/api/auth/login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ login: '${EMAIL}', password: '${PASSWORD}' }) }).then((r) => r.status)`);
+  // Over the chart only the next step stands, so the card covers little of
+  // it; its title opens the rest.
+  const all = async () => { await until(`document.getElementById('steps')`); if ((await js(`document.querySelectorAll('#steps li').length`)) !== 4) await js(`document.querySelector('#steps .steps-head').click()`); await until(`document.querySelectorAll('#steps li').length === 4`); };
   await go("/grafik");
-  await until(`document.querySelectorAll('#steps li').length === 4`);
-  const fresh = await card();
+  await until(`document.querySelectorAll('#steps li').length === 1`);
+  const next = await card();
   await shot("steps-new");
-  check("İA1 yeni hesabın grafiğinde dört adım duruyor, hiçbiri yapılmış değil", fresh?.count === "0/4" && !fresh.done.includes(true) && fresh.bottom > 60, JSON.stringify(fresh));
+  await all();
+  const fresh = await card();
+  check("İA1 yeni hesabın grafiğinde yalnız sıradaki adım duruyor; başlık dördünü açıyor, hiçbiri yapılmış değil", next?.count === "0/4" && next.done.length === 1 && next.h < 150 && fresh?.done.length === 4 && !fresh.done.includes(true) && fresh.bottom > 60, JSON.stringify({ next, fresh }));
 
   // A new account lands on Pano: the steps stand at its head, and one leads to
   // the chart it is done on.
@@ -51,7 +56,7 @@ try {
   await step(2); await sleep(900);
   const led = await js(`({ chart: !document.getElementById('view-chart').hidden, inChart: !!document.querySelector('#view-chart > #steps'), list: !!document.querySelector('#side-panel:not([hidden]) #sp-alerts .alert-add') })`);
   check("İA1b yeni hesap Pano'da başlıyor: adımlar sayfanın başında, basınca grafikte yapılacağı yer açılıyor", home.path === "/pano" && home.over && led.chart && led.inChart && led.list, JSON.stringify({ home, led }));
-  await go("/grafik"); await until(`document.querySelectorAll('#steps li').length === 4`);
+  await go("/grafik"); await all();
 
   // No prop account is an answer too.
   await js(`document.querySelector('#steps .steps-skip').click()`); await sleep(200);
@@ -73,7 +78,7 @@ try {
   await js(`import('@/alerts.js').then((m) => m.refresh())`);
   await until(`document.querySelectorAll('#steps li.done').length === 3`);
   const two = await card();
-  await go("/grafik");
+  await go("/grafik"); await all();
   await until(`document.querySelectorAll('#steps li.done').length === 3`);
   const kept = await card();
   await shot("steps-two");

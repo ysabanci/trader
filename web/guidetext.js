@@ -801,7 +801,7 @@ export const SECTIONS = [
     blocks: [
       {
         items: [
-          { t: "İlk adımlar", d: "Yeni hesabın grafiğinde ilk iki hafta duran küçük kart: prop firmanı seç (yoksa **Prop hesabım yok**), kendi sembolünü aç, bir alarm kur, Telegram'ı bağla. Adıma basınca yapılacağı yer açılır. Hepsi bitince ya da **×** ile kapanır." },
+          { t: "İlk adımlar", d: "Yeni hesabın ilk iki haftasında Pano'nun başında duran liste; grafikte yalnız sıradaki adım görünür, başlığına basınca hepsi açılır: prop firmanı seç (yoksa **Prop hesabım yok**), kendi sembolünü aç, bir alarm kur, Telegram'ı bağla. Adıma basınca yapılacağı yer açılır. Hepsi bitince ya da **×** ile kapanır." },
           { t: "Profil", d: "E-posta (giriş ve şifre sıfırlama adresin; buradan değiştirilemez), **Kullanıcı adı** (3–20 karakter: küçük harf, rakam, _ ve .), **Ad**, **Soyad**. **Kaydet** ile kaydedilir." },
           { t: "Şifre değiştir", d: "Mevcut şifren ve iki kez yeni şifren. En az 12 karakter olmalı; kelimelerden kurulmuş bir cümle de olur. Şifre değişince diğer cihazlardaki oturumlar kapanır." },
           { t: "Oturumlar", d: "Hesabının açık olduğu cihazlar. **Diğer cihazlardan çık** bu cihaz dışındaki bütün oturumları kapatır." },

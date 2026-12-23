@@ -1,9 +1,10 @@
 // "İlk adımlar": what turns a new account into one in use — which prop firm it
 // is held to, a symbol of one's own on the chart, an alert on it, and
-// somewhere for the alert to reach. A card at the head of Pano and a small one
-// on the chart, for an account's first two weeks, until all are done or it is
-// closed. Each step opens the place it is done in; nothing here does it for
-// the person.
+// somewhere for the alert to reach. The whole list heads Pano; over the chart,
+// where a card covers what is under it, only the next step stands (on a phone
+// only the title) until it is opened. For an account's first two weeks, until
+// all are done or it is closed. Each step opens the place it is done in;
+// nothing here does it for the person.
 //
 // What is done is read from the account (its prop account, its alerts, its
 // Telegram link, this device's notifications), so a step taken anywhere
@@ -19,14 +20,14 @@ const OFF = "steps.off", SYMBOL = "steps.symbol", NO_PROP = "steps.noprop";
 const get = (k) => { try { return localStorage.getItem(k); } catch { return null; } };
 const set = (k) => { try { localStorage.setItem(k, "1"); } catch { /* private window: for this page only */ } };
 
-const state = { toChart: () => {}, first: "", open: true, symbol: false, node: null };
+const state = { toChart: () => {}, first: "", home: true, chart: false, symbol: false, node: null };
 
 // startSteps shows the card to a new account; me is /api/auth/me's answer.
 export function startSteps(me, { toChart }) {
   state.toChart = toChart;
   if (me.guest || get(OFF) || !(Date.now() - new Date(me.created) < DAYS * 86400e3)) return;
   state.symbol = get(SYMBOL) === "1";
-  state.open = !isPhone(); // a phone gets the line; a touch opens it
+  state.home = !isPhone(); // a phone gets the line; a touch opens it
   document.addEventListener("chart-symbol", onSymbol);
   document.addEventListener("alerts-read", paint);
   document.addEventListener("prop-read", paint);
@@ -77,24 +78,25 @@ function paint() {
     return;
   }
   const next = list.findIndex((s) => !s.done);
-  const card = el("section", { id: "steps", class: "steps panel" + (state.open ? " open" : ""), "aria-label": "İlk adımlar" }, [
+  const at = $("#view-home").hidden ? "chart" : "home", open = state[at];
+  const shown = open ? list : at === "chart" && !isPhone() ? list.slice(next, next + 1) : [];
+  const card = el("section", { id: "steps", class: "steps panel" + (shown.length ? " open" : ""), "aria-label": "İlk adımlar" }, [
     el("header", {}, [
-      el("button", { type: "button", class: "steps-head", "aria-expanded": String(state.open), onclick: () => { state.open = !state.open; paint(); } }, [
+      el("button", { type: "button", class: "steps-head", "aria-expanded": String(open), title: open ? null : "Bütün adımları göster", onclick: () => { state[at] = !open; paint(); } }, [
         el("b", { text: "İlk adımlar" }), el("span", { class: "muted", text: `${done}/${list.length}` })]),
       el("button", { type: "button", class: "ghost small steps-close", title: "Kapat, bir daha gösterme", "aria-label": "İlk adımları kapat", text: "×", onclick: stop }),
     ]),
-    state.open ? el("ol", {}, list.map((s, i) => el("li", { class: s.done ? "done" : i === next ? "next" : "" }, [
-      el("button", { type: "button", disabled: s.done ? "" : null, onclick: () => { if (isPhone()) state.open = false; if (!s.anywhere && $("#view-chart").hidden) state.toChart(); paint(); s.go(); } }, [
-        el("i", { class: "steps-mark", "aria-hidden": "true", text: s.done ? "✓" : String(i + 1) }),
+    shown.length ? el("ol", {}, shown.map((s) => el("li", { class: s.done ? "done" : s === list[next] ? "next" : "" }, [
+      el("button", { type: "button", disabled: s.done ? "" : null, onclick: () => { if (isPhone()) state[at] = false; if (!s.anywhere && $("#view-chart").hidden) state.toChart(); paint(); s.go(); } }, [
+        el("i", { class: "steps-mark", "aria-hidden": "true", text: s.done ? "✓" : String(list.indexOf(s) + 1) }),
         el("span", {}, [el("span", { class: "steps-label", text: s.label }), s.done ? null : el("small", { class: "muted", text: s.note })]),
       ]),
       s.skip && !s.done ? el("button", { type: "button", class: "steps-skip", text: s.skip.text, onclick: s.skip.go }) : null,
     ]))) : null,
   ]);
   // Under a sheet on the phone there is no room for it.
-  const home = !$("#view-home").hidden;
-  card.hidden = !home && isPhone() && !!sidePane();
+  card.hidden = at === "chart" && isPhone() && !!sidePane();
   state.node?.remove();
-  if (home) $("#view-home").prepend(card); else $("#view-chart").append(card);
+  if (at === "home") $("#view-home").prepend(card); else $("#view-chart").append(card);
   state.node = card;
 }
