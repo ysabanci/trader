@@ -93,7 +93,8 @@ const inPlot = await S(`const o = document.getElementById('draw-layer'), sc = o.
   put('ray', [{ time: t(-30), price }, { time: t(-10), price }]);
   const ray = { plot: at(paneW - 6, y), axis: at(paneW + axisW / 2, y) };
   put('horizontal', [{ time: t(-10), price }]);
-  const level = { plot: at(paneW - 6, y), axis: at(paneW + axisW - 6, y) };
+  // Where the label begins: it is as wide as its price, and the axis as its widest one (100,000 beside 98,000).
+  const level = { plot: at(paneW - 6, y), axis: at(paneW + 3, y) };
   S.layer.items = kept; S.layer.hidden = hidden; S.layer.redraw();
   return { ray, level };`);
 const pink = (p) => p[0] > 200 && p[1] < 60 && p[2] > 200 && p[3] > 200;
