@@ -17,6 +17,13 @@
     for (const key of ["rise", "candle", "motion"]) if (kept(`look.${key}`)) root.dataset[key] = kept(`look.${key}`);
   } catch { /* storage blocked: the default theme */ }
   root.dataset.theme = theme || "grafit";
+  // A language asked for in the address is on by now and kept (language.go): a
+  // reload later should open in the last one chosen, not in this one.
+  if (/[?&]lang=/.test(location.search)) {
+    const here = new URL(location.href);
+    here.searchParams.delete("lang");
+    history.replaceState(null, "", here);
+  }
   // Opened from an iPhone's home screen, the page lies under the clock.
   if (navigator.standalone) root.classList.add("ios-app");
   // The page's markup opens on the chart; at another address its frame is

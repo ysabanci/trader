@@ -3,7 +3,7 @@
 // floors, the next release, the watchlist, the demo account, the last alerts
 // and the latest news. Each section leads to where the thing lives.
 
-import { $, el, amend, paced, api, guard, onLive, quotes, money, signed, ticker, ago, hhmm, extLink, NUM_LOCALE, markChange, whoAmI, goTo } from "./core.js";
+import { $, el, amend, paced, api, guard, onLive, quotes, money, signed, ticker, ago, hhmm, extLink, NUM_LOCALE, markChange, whoAmI, goTo, pageLang } from "./core.js";
 import { nextReleases } from "./calendar.js";
 import { rows, account, equityDays, latestAccount } from "./bookmath.js";
 import { balanceLine } from "./bookcharts.js";
@@ -118,6 +118,7 @@ function paint(root, { watch, demo, prop, alerts, news, trades, settings }) {
 const HOME_CACHE = "home.cache:";
 const CACHE_DAYS = 7;
 const CACHE_SHAPE = 3; // raised when the answers kept change shape: a new page cannot draw an old one's
+const SHAPE = `${CACHE_SHAPE}${pageLang}`; // nor one language's page the other's words
 
 async function cacheKey() {
   const me = await whoAmI().catch(() => null);
@@ -127,12 +128,12 @@ async function cacheKey() {
 function readCache(key) {
   try {
     const kept = JSON.parse(localStorage.getItem(key) || "null");
-    return kept?.shape === CACHE_SHAPE && Date.now() - kept.at < CACHE_DAYS * 86400e3 ? kept.data : null;
+    return kept?.shape === SHAPE && Date.now() - kept.at < CACHE_DAYS * 86400e3 ? kept.data : null;
   } catch { return null; }
 }
 
 function writeCache(key, data) {
-  try { localStorage.setItem(key, JSON.stringify({ at: Date.now(), shape: CACHE_SHAPE, data })); } catch { /* full: the page still works */ }
+  try { localStorage.setItem(key, JSON.stringify({ at: Date.now(), shape: SHAPE, data })); } catch { /* full: the page still works */ }
 }
 
 // How far back the balance line looks, in days.

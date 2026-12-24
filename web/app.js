@@ -6,7 +6,7 @@ import {
   $, $$, el, refill, extLink, api, post, patch, del, toast, guard, onLive, placeMenu,
   initTheme, onTheme, setTheme, THEMES, connectLive, startClock,
   price, pct, money, num0, num1, signClass, ago, stamp, isSet, ticker, ok, undoable,
-  privacyOn, setPrivacy, whoAmI,
+  privacyOn, setPrivacy, whoAmI, pageLang, setLang, LANGS,
 } from "./core.js";
 import { initChart, loadWatchlist, refreshChartTheme, restoreIndicators, openSaved, chartState, liveQuote, chartFocused, setFocus, loadSymbol, LAYERS, toggleLayer, startOn, openFirst, openSymbolSearch, zoneClock } from "./chart.js";
 import { initTips } from "./tips.js";
@@ -1095,6 +1095,7 @@ registerCommands([
   { label: "Görünüm", hint: "Sekme", words: "tema renk mum koyu açık gece ayar", run: () => show("look") },
   { label: "Koyu / açık tema", hint: "Görünüm", words: "tema değiştir dark light gece gündüz", run: click("#theme-toggle") },
   ...THEMES.map((t) => ({ label: `Tema: ${t.name}`, hint: "Görünüm", words: `tema theme ${t.sub}`, run: () => setTheme(t.id) })),
+  ...LANGS.filter(([code]) => code !== pageLang).map(([code, name]) => ({ label: `Dil: ${name}`, hint: "Görünüm", words: "dil language english türkçe ingilizce", run: () => setLang(code) })),
   { label: "Tutarları gizle / göster", hint: "⌥P", words: "gizlilik privacy bakiye para ekran paylaş", run: () => togglePrivacy() },
 ]);
 

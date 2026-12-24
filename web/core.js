@@ -250,7 +250,7 @@ async function requestOnce(path, opts) {
   try {
     res = await fetch(path, {
       ...opts,
-      headers: opts.body ? { "Content-Type": "application/json", ...(opts.headers || {}) } : opts.headers,
+      headers: { "X-Lang": pageLang, ...(opts.body ? { "Content-Type": "application/json" } : {}), ...opts.headers },
     });
   } catch (err) {
     if (err?.name === "AbortError") throw err;
@@ -627,6 +627,15 @@ const keep = (key, value) => {
   try { if (value) localStorage.setItem(key, value); else localStorage.removeItem(key); } catch { /* storage blocked: it lasts as long as the page */ }
 };
 
+// The page's language is the server's doing: another one is another page. What a
+// page asks for comes back in its own, whatever another tab has turned to.
+export const pageLang = page?.lang || "tr";
+export const LANGS = Object.entries({ tr: "Türkçe", en: "English" });
+export function setLang(code) {
+  const to = new URL(location.href);
+  to.searchParams.set("lang", code);
+  location.assign(to);
+}
 export const currentTheme = () => themeOf(page.dataset.theme).id;
 let themeLabel = () => {};
 
@@ -896,7 +905,7 @@ export function connectLive() {
 
   const open = () => {
     source?.close(); // one stream a page, whichever path opens it again
-    source = new EventSource("/api/live");
+    source = new EventSource(`/api/live?lang=${pageLang}`);
 
     source.onopen = () => { retry = 1000; setState("live", "canlı"); };
 

@@ -2,7 +2,7 @@
 // everywhere — and, for an admin, the sign-up requests waiting for review
 // and the Sistem page: how each part of the service last fared.
 
-import { $, el, api, post, guard, toast, ask, whoAmI, setGuest } from "./core.js";
+import { $, el, api, post, guard, toast, ask, whoAmI, setGuest, pageLang, setLang, LANGS } from "./core.js";
 
 export function initAccount() {
   const btn = $("#account-btn");
@@ -50,6 +50,11 @@ export function initAccount() {
     close();
     document.querySelector('.tab[data-view="profile"]')?.click();
   });
+
+  // The other language, by its own name.
+  const [code, name] = LANGS.find(([c]) => c !== pageLang);
+  $("#lang-btn").textContent = name;
+  $("#lang-btn").addEventListener("click", () => setLang(code));
 
   $("#logout-btn").addEventListener("click", guard(async () => {
     await post("/api/auth/logout", {});
