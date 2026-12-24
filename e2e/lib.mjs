@@ -55,7 +55,7 @@ export const ownPort = (port) => port + (Number(new URL(BASE).port) || 18750) - 
 
 export async function open({ port = 19291, width = 1440, height = 810, scale = 2, theme = "grafit" } = {}) {
   port = ownPort(port);
-  const chrome = spawn(process.env.E2E_CHROME || "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome", ["--headless=new", "--disable-gpu", "--no-first-run",
+  const chrome = spawn(process.env.E2E_CHROME || "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome", ["--headless=new", "--disable-gpu", "--no-first-run", "--accept-lang=tr-TR",
     `--remote-debugging-port=${port}`, `--user-data-dir=${TMP}/chrome-kl-${Date.now()}`, `--window-size=${width},${height}`, "about:blank"], { stdio: "ignore" });
   let target;
   // Up to 30 s: on a fresh CI runner the first Chrome or two took over the
