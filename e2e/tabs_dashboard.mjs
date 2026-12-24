@@ -72,7 +72,7 @@ try {
     check("T3c demo yanıtı gelmeyince Pano son rakamları koruyor, 'hesap aç' demiyor", /Bakiye/.test(kept) && !/hesabı aç/.test(kept), kept.slice(0, 90));
     await js(failing(["/api/demo"], 1));
     await reload();
-    const second = await js(`({ tries: window.__tries['/api/demo'], text: ${DEMO}.textContent.slice(0, 40) })`);
+    const second = await js(`({ tries: window.__tries['/api/demo'], text: ${DEMO}.textContent.slice(0, 90) })`);
     check("T3d bir kez düşen okuma kendiliğinden yeniden soruluyor", second.tries === 1 && /Bakiye/.test(second.text), JSON.stringify(second));
     // Never seen on this device: the card says so and asks again on a press.
     await js(`Object.keys(localStorage).filter((k) => k.startsWith('home.cache:')).forEach((k) => localStorage.removeItem(k))`);

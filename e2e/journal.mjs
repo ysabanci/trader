@@ -7,7 +7,7 @@ const { check, print } = tally();
 const b = await open({ width: 1600, height: 900 });
 const { js, shot, issues } = b;
 const api = (path, opts = {}) => js(`fetch(${JSON.stringify(path)}, ${JSON.stringify({ headers: { "Content-Type": "application/json" }, ...opts })}).then(async (r) => ({ status: r.status, body: await r.json().catch(() => null) }))`);
-const setFilter = async (v) => { await js(`document.getElementById('bk-filter').value = ${JSON.stringify(v)}; document.getElementById('bk-filter').dispatchEvent(new Event('change'))`); await sleep(400); };
+const setFilter = async (v) => { await js(`[...document.querySelectorAll('#bk-accounts .bk-acct')].find((b) => b.dataset.account === ${JSON.stringify(v)})?.click()`); await sleep(400); };
 const card = () => js(`(() => { const c = document.querySelector('#bk-panel .dj-card'); if (!c) return null;
   return { id: c.dataset.id, draft: c.classList.contains('bk-draft'), demo: c.classList.contains('bk-demo'), top: c.querySelector('.dj-top').textContent }; })()`);
 
@@ -126,12 +126,12 @@ try {
   const kpiText = () => js(`Object.fromEntries([...document.querySelectorAll('#bk-stats-kpis .bk-kpi')].map((k) => [k.querySelector('span').textContent, k.querySelector('small')?.textContent || '']))`);
   const sub = await kpiText();
   check("B12c stop'suz işlem R'siz sayılır: R'li 1 / 2", /1 R'siz$/.test(sub["Kazanma oranı"]) && sub["Kâr faktörü"] === "R'li 1 / 2 işlem", JSON.stringify(sub));
-  // Every account at once: their balances do not add up, so the return
-  // and the drawdown ask for one.
+  // Every account at once: their balances do not add up, what they made does.
   await setFilter(""); await sleep(400);
   const all = await kpiText();
   const acct = await js(`[...document.querySelectorAll('.bk-card h3')].find((h) => h.textContent === 'Hesap durumu')?.parentElement.textContent || ''`);
-  check("B12d Tüm hesaplar: getiri ve DD hesap seç der", all["Net K/Z"] === "getiri: hesap seç" && all["Maks. drawdown"] === "hesap seç" && /hesap seç/.test(acct), JSON.stringify({ all, acct: acct.slice(0, 80) }));
+  const line = await js(`document.querySelector('.bc-head h3')?.textContent || ''`);
+  check("B12d Toplam: K/Z'ler toplanır, çizgisi sıfırdan; hesap durumu bir hesap ister", /^\d+ hesabın toplamı$/.test(all["Net K/Z"]) && all["Zirveden düşüş"] === "hesaplar birlikte" && /^Toplam K\/Z · \d+ hesap$/.test(line) && /bir hesap seç/.test(acct), JSON.stringify({ all, line, acct: acct.slice(0, 80) }));
   await setFilter("Challenge Faz 1");
   if (noStop?.id) await api(`/api/journal/${noStop.id}`, { method: "DELETE" });
 

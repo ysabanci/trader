@@ -111,6 +111,10 @@ func run(parent context.Context, cfg config) error {
 		return fmt.Errorf("veritabanı açılamadı: %w", err)
 	}
 	defer st.Close()
+	// Visitors' passing accounts end with the run that let them in.
+	if err := st.ClearGuests(); err != nil {
+		return fmt.Errorf("ziyaretçilerin kayıtları silinemedi: %w", err)
+	}
 
 	assets, err := fs.Sub(web.Assets, ".")
 	if err != nil {

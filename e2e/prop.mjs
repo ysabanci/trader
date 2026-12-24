@@ -42,8 +42,11 @@ try {
   const mid = await steps(PANEL);
   await chip(PANEL, "Boyut", "25K");
   s = await steps(PANEL);
-  check("P0c program aşamayı ve boyutu açar; boyut seçilmeden bakiye sorulmaz, seçilince kurallar ve bakiye hazır",
-    mid.rows.join() === "Aşama,Boyut" && mid.on.join() === "Faz 1" && mid.balance === null && s.on.join() === "Faz 1,25K 199.99 $" && s.balance === "25000" && s.sum.length === 4 && /199\.99 \$, tek sefer/.test(s.note) && s.link.startsWith("https://fundednext.com/"), JSON.stringify({ mid, s }));
+  const ways = await js(`[...document.querySelectorAll('${PANEL} .guard-ways button')].filter((x) => x.getClientRects().length).map((x) => x.textContent).join()`);
+  await press(PANEL, "Gerçek hesabımı izle");
+  const real = await steps(PANEL);
+  check("P0c program aşamayı ve boyutu açar; boyut seçilince kurallar hazır, demo mu gerçek mi sorulur; bakiye yalnız gerçek hesapta",
+    mid.rows.join() === "Aşama,Boyut" && mid.on.join() === "Faz 1" && ways === "Demo başlat,Gerçek hesabımı izle" && s.on.join() === "Faz 1,25K 199.99 $" && s.balance === null && real.balance === "25000" && s.sum.length === 4 && /199\.99 \$, tek sefer/.test(s.note) && s.link.startsWith("https://fundednext.com/"), JSON.stringify({ mid, s, ways, real: real.balance }));
   await b.shot("prop_panel_pick");
   // One name for a place, here as in the dialog.
   await choose(PANEL, "pp-firm", "FTMO"); await choose(PANEL, "pp-program", "1-Step"); await chip(PANEL, "Boyut", "10K");
@@ -59,10 +62,10 @@ try {
   const again = await steps(PANEL);
   check("P0d firma değişince eski seçimler kalkar; tek programlı firmada program seçili gelir", top.program === "Trading Combine" && top.balance === null && top.rows.join() === "Boyut" && again.program === "" && !again.rows.length && again.balance === null, JSON.stringify({ top, again }));
 
-  await choose(PANEL, "pp-program", "Stellar 2-Step"); await chip(PANEL, "Boyut", "25K");
+  await choose(PANEL, "pp-program", "Stellar 2-Step"); await chip(PANEL, "Boyut", "25K"); await press(PANEL, "Gerçek hesabımı izle");
   await js(`document.getElementById('guard-start').click()`); await sleep(1200);
   let acct = (await api("/api/prop/account")).body;
-  check("P0e Başlat: profil ve hesap tek adımda kurulur", acct.profile?.name === "FundedNext Stellar 2-Step 25K · Faz 1" && acct.profile.program === "Stellar 2-Step" && acct.profile.phase === "Faz 1" && acct.standing?.balance === 25000 && /FundedNext Stellar 2-Step 25K · Faz 1/.test(await panel()), JSON.stringify(acct.profile));
+  check("P0e Takibi başlat: profil ve hesap tek adımda kurulur", acct.profile?.name === "FundedNext Stellar 2-Step 25K · Faz 1" && acct.profile.program === "Stellar 2-Step" && acct.profile.phase === "Faz 1" && acct.standing?.balance === 25000 && /FundedNext Stellar 2-Step 25K · Faz 1/.test(await panel()), JSON.stringify(acct.profile));
 
   // The phase passed: the same account's next one, its balance starting again.
   await js(`document.getElementById('guard-pill').click()`); await sleep(200); await js(`document.getElementById('guard-pill').click()`); await sleep(900);
@@ -76,6 +79,7 @@ try {
   await press(PANEL, "Hesabı değiştir"); await ready(PANEL);
   const kept = await js(`[...document.querySelectorAll('.guard-saved .tf-chip')].map((x) => x.textContent)`);
   await js(`document.querySelector('.guard-saved .tf-chip').click()`); await sleep(200);
+  await press(PANEL, "Gerçek hesabımı izle");
   s = await steps(PANEL);
   check("P0g Hesabı değiştir kayıtlı profilleri de sunar; seçilince kuralları ve bakiyesi hazır", last.join() === "Hesabı değiştir,Kuralları düzenle,Fonlandım" && kept.join() === "FundedNext Stellar 2-Step 25K · Faz 1,FundedNext Stellar 2-Step 25K · Faz 2" && s.balance === "25000" && s.sum.length === 4, JSON.stringify({ last, kept, s }));
   await press(PANEL, "Vazgeç");
@@ -91,6 +95,28 @@ try {
   const mine = await js(`({ open: !document.getElementById('guard-pop').hidden, on: document.querySelector('.guard-saved .on')?.textContent, balance: document.getElementById('guard-balance')?.value })`);
   check("P0h listede olmayan firma: kurallar elle girilir, kurulum onunla sürer", d.open && !d.picker && d.more && mine.open && mine.on === "Kendi firmam" && mine.balance === "40000", JSON.stringify({ d, mine }));
   await js(`document.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }))`);
+
+  // The same rules on the demo: from the followed account's panel, and from the
+  // choice itself. Either starts it at the size and goes to its pane, and
+  // neither touches the account that is followed.
+  const demo = async () => { await sleep(1800); const v = (await api("/api/demo")).body; return { name: v.account.name, balance: v.account.balance, day: v.trial?.dayFloor, at: await js(`location.pathname`), pane: await js(`!document.getElementById('demo-dock').hidden`), shut: await js(`document.getElementById('guard-pop').hidden`), firm: (await api("/api/prop/account")).body.profile?.name }; };
+  await b.send("Page.navigate", { url: `${process.env.E2E_BASE || "http://127.0.0.1:18750"}/pano` }); await sleep(3500);
+  await js(`document.getElementById('guard-pill').click()`); await sleep(900);
+  await press(PANEL, "Bu kurallarla demo başlat");
+  const one = await demo();
+  check("P0i izlenen hesabın panelinden demo: aynı kurallar, temiz bakiye, grafikte bölmesi açık", one.name === "FundedNext Stellar 2-Step 25K · Faz 2" && one.balance === 25000 && one.day === 23750 && one.at.startsWith("/grafik") && one.pane && one.shut && one.firm === one.name, JSON.stringify(one));
+  await js(`document.getElementById('dd-new').click()`); await ready("#demo-new"); await sleep(700);
+  const chosen = await steps("#demo-new");
+  await js(`document.getElementById('demo-new').close()`);
+  check("P0j Yeni demo, izlenen hesabın programı seçili açılıyor", chosen.firm === "FundedNext" && chosen.program === "Stellar 2-Step" && chosen.on.join() === "Faz 2,25K 199.99 $", JSON.stringify(chosen.on));
+  await js(`document.getElementById('guard-pill').click()`); await sleep(900);
+  await press(PANEL, "Bakiye"); await press(PANEL, "Hesabı değiştir"); await ready(PANEL);
+  await choose(PANEL, "pp-firm", "Breakout"); await choose(PANEL, "pp-program", "1-Step Turbo"); await chip(PANEL, "Boyut", "5K");
+  await b.shot("prop_panel_where");
+  await press(PANEL, "Demo başlat");
+  const two = await demo();
+  check("P0k firma seçilince Demo başlat: 5K temiz demo, izlenen hesap değişmedi", two.name === "Breakout 1-Step Turbo 5K" && two.balance === 5000 && two.pane && two.shut && two.firm === one.firm, JSON.stringify(two));
+  for (const d of (await api("/api/demo")).body.demos.filter((d) => d.name !== "Demo")) await api("/api/demo/leave", { method: "POST", body: JSON.stringify({ id: d.id }) });
   await api("/api/prop/account", { method: "DELETE" });
   for (const p of (await api("/api/prop/profiles")).body || []) await api(`/api/prop/profiles/${p.id}`, { method: "DELETE" });
   await js(`location.reload()`); await sleep(3000);

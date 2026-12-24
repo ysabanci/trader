@@ -85,11 +85,12 @@ func (t *trial) weigh(equity float64, at time.Time) string {
 	if peak > t.a.Peak {
 		t.a.Peak, t.since, t.moved = peak, at, true
 	}
-	return t.broken(equity)
+	return t.broken(equity, true)
 }
 
-// broken is weigh's judgement alone.
-func (t *trial) broken(equity float64) string {
+// broken is weigh's judgement alone. The day's limit is left out where equity is
+// not of the day that is open.
+func (t *trial) broken(equity float64, today bool) string {
 	p := t.a.Rules
 	day, most := t.floors()
 	rule, at := "", 0.0
@@ -100,7 +101,7 @@ func (t *trial) broken(equity float64) string {
 			rule, at = store.DemoMaxLoss, *most
 		}
 	}
-	if day != nil && t.a.Paused == "" {
+	if day != nil && today && t.a.Paused == "" {
 		t.worst(&t.a.WorstDay, (t.a.DayStart-equity)/(t.a.DayStart-*day))
 		// With both broken, the one that stood higher went first.
 		if equity < *day && (rule == "" || *day > at) {
@@ -218,7 +219,7 @@ func (e *Engine) judgeBar(symbol string, b market.Candle, when string) {
 			return equity
 		}
 		low, high := worth(b.Low), worth(b.High)
-		rule := t.broken(min(low, high))
+		rule := t.broken(min(low, high), true)
 		if rule == "" {
 			continue
 		}

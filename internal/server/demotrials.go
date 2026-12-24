@@ -14,6 +14,7 @@ import (
 
 func (s *Server) routeDemoTrials(mux *http.ServeMux) {
 	mux.HandleFunc("POST /api/demo/start", s.demoStart)
+	mux.HandleFunc("POST /api/demo/count", s.demoCount)
 	mux.HandleFunc("POST /api/demo/pick", s.demoPick)
 	mux.HandleFunc("POST /api/demo/next", s.demoNext)
 	mux.HandleFunc("POST /api/demo/leave", s.demoLeave)
@@ -29,6 +30,25 @@ type demoBrief struct {
 	Balance float64 `json:"balance"`
 	Equity  float64 `json:"equity"`
 	Open    int     `json:"open"`
+	Trades  int     `json:"trades"` // positions it has had, open or closed
+}
+
+// demoBook is what the Journal holds a demo's own trades to.
+type demoBook struct {
+	State string `json:"state"`
+	// Target, DayLimit and MaxLimit are the firm's, in money; a free demo has
+	// none.
+	Target   float64 `json:"target,omitempty"`
+	DayLimit float64 `json:"dayLimit,omitempty"`
+	MaxLimit float64 `json:"maxLimit,omitempty"`
+}
+
+func demoBookOf(a store.DemoAccount) demoBook {
+	out := demoBook{State: a.State}
+	if p := a.Rules; p != nil {
+		out.Target, out.DayLimit, out.MaxLimit = a.Start*p.ProfitTargetPct/100, p.DailyLimit(a.Start), a.Start*p.MaxLossPct/100
+	}
+	return out
 }
 
 // demoTrial is where the demo being looked at stands against its firm's rules.
@@ -119,32 +139,93 @@ func evaluation(ownerKey string, p *prop.Preset, phase string, size float64) (st
 	return a, nil
 }
 
-// demoStart opens a firm's evaluation beside the demos already running.
+// demoStart opens an evaluation beside the demos already running: a firm's
+// programme, or one of the owner's own rule sets.
 func (s *Server) demoStart(w http.ResponseWriter, r *http.Request) {
-	if !s.demoReady(w) {
+	if a, ok := s.demoAsked(w, r); ok {
+		s.startDemo(w, a)
+	}
+}
+
+// demoCount makes the evaluation asked for out of the free demo: the trades
+// already in it are held to its rules (demo.Engine.Count).
+func (s *Server) demoCount(w http.ResponseWriter, r *http.Request) {
+	like, ok := s.demoAsked(w, r)
+	if !ok {
 		return
+	}
+	done, err := s.demo.Count(like.Owner, like)
+	if err != nil {
+		writeErr(w, http.StatusBadRequest, err)
+		return
+	}
+	out := map[string]any{"account": done[len(done)-1]}
+	passed, failed := 0, 0
+	for _, a := range done {
+		switch a.State {
+		case store.DemoPassed:
+			passed++
+		case store.DemoFailed:
+			failed++
+		}
+	}
+	out["passed"], out["failed"] = passed, failed
+	writeJSON(w, http.StatusOK, out)
+}
+
+// demoAsked reads which evaluation a request is for: a profile by its id, or a
+// firm's programme, phase and size. It answers the request itself when there is
+// none such.
+func (s *Server) demoAsked(w http.ResponseWriter, r *http.Request) (store.DemoAccount, bool) {
+	if !s.demoReady(w) {
+		return store.DemoAccount{}, false
 	}
 	var req struct {
 		Firm    string  `json:"firm"`
 		Program string  `json:"program"`
 		Phase   string  `json:"phase"`
 		Size    float64 `json:"size"`
+		Profile int64   `json:"profile"`
 	}
-	if err := decode(w, r, &req, 1<<12); err != nil {
-		writeErr(w, http.StatusBadRequest, err)
-		return
+	err := decode(w, r, &req, 1<<12)
+	var a store.DemoAccount
+	switch {
+	case err != nil:
+	case req.Profile != 0:
+		a, err = s.ownEvaluation(owner(r), req.Profile)
+	default:
+		if p := s.presetOf(req.Firm, req.Program); p != nil {
+			a, err = evaluation(owner(r), p, req.Phase, req.Size)
+		} else {
+			err = errors.New("bu program listede yok")
+		}
 	}
-	p := s.presetOf(req.Firm, req.Program)
-	if p == nil {
-		writeErr(w, http.StatusBadRequest, errors.New("bu program listede yok"))
-		return
-	}
-	a, err := evaluation(owner(r), p, req.Phase, req.Size)
 	if err != nil {
 		writeErr(w, http.StatusBadRequest, err)
-		return
+		return a, false
 	}
-	s.startDemo(w, a)
+	return a, true
+}
+
+// ownEvaluation is a demo under one of the owner's saved rule sets.
+func (s *Server) ownEvaluation(ownerKey string, profile int64) (store.DemoAccount, error) {
+	rules, err := s.store.PropProfile(ownerKey, profile)
+	if err != nil {
+		return store.DemoAccount{}, err
+	}
+	if rules.Currency != "USD" {
+		return store.DemoAccount{}, fmt.Errorf("demo dolar hesabıyla çalışır; bu profil %s", rules.Currency)
+	}
+	// A profile made from a programme is that programme: it has its price and
+	// goes on to its next phase. What was changed in it since is what counts.
+	a := store.DemoAccount{Owner: ownerKey, Name: rules.Name, Currency: rules.Currency, Start: rules.InitialBalance}
+	if p := s.presetOf(rules.Firm, rules.Program); p != nil {
+		if same, err := evaluation(ownerKey, p, rules.Phase, rules.InitialBalance); err == nil {
+			a = same
+		}
+	}
+	a.Rules = &rules
+	return a, nil
 }
 
 func (s *Server) startDemo(w http.ResponseWriter, a store.DemoAccount) {

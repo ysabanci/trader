@@ -6,7 +6,7 @@
 // the chart — entry, stop and target as lines, the stop and target dragged to
 // move them, a pending order dragged to its new price.
 
-import { $, $$, el, api, post, del, toast, guard, onLive, css, signed, quotes, placeMenu, money, compact, stamp, ask, markChange, claimTouch, FINGER } from "./core.js";
+import { $, $$, el, api, post, del, toast, guard, onLive, css, signed, quotes, placeMenu, money, compact, stamp, ask, markChange, claimTouch, FINGER, goTo } from "./core.js";
 import { chime } from "./alerts.js";
 import { drawPart } from "./labels.js";
 import { onPane, setPane, sidePane, setRailCount } from "./sidebar.js";
@@ -51,7 +51,8 @@ export function attachDemo(ctx) {
   onPane("demo", (open) => { if (open && !state.on) setOn(true); else if (open) refresh(); });
   $("#dd-close")?.addEventListener("click", () => setOn(false));
   $("#dd-reset")?.addEventListener("click", guard(() => (state.view?.account.rules ? leave(state.view, refresh) : reset())));
-  $("#dd-new")?.addEventListener("click", () => openNew(refresh, guard(reset)));
+  $("#dd-new")?.addEventListener("click", () => openNew(state.view, refresh, guard(reset)));
+  $("#dd-trials")?.addEventListener("click", () => goTo("/journal/denemeler"));
   $("#dd-demo")?.addEventListener("change", (ev) => showDemo(Number(ev.target.value)));
   $("#dd-fees")?.addEventListener("click", guard((ev) => state.view && openFees(ev.currentTarget, state.view, (setting, fees) => {
     state.view.account.fees = setting;
@@ -86,6 +87,12 @@ function setOn(on) {
   else if (sidePane() === "demo") setPane("");
   apply();
   if (on) refresh();
+}
+
+// openDemo goes to the chart, from any page, with the demo on and its pane open.
+export function openDemo() {
+  if ($("#view-chart").hidden) goTo("/grafik");
+  setTimeout(() => setOn(true), 80);
 }
 
 function apply() {

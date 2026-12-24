@@ -122,7 +122,7 @@ try {
 
   // The imported trade on the list, then its card.
   await js(`document.querySelector('#bk-mode [data-mode="list"]').click()`); await sleep(400);
-  await js(`(() => { const f = document.getElementById('bk-filter'); f.value = ''; f.dispatchEvent(new Event('change')); })()`); await sleep(400);
+  await js(`document.querySelector('#bk-accounts [data-account=""]').click()`); await sleep(400);
   const row = await js(`(() => {
     const r = [...document.querySelectorAll('.bk-list tbody tr')].find((tr) => tr.textContent.includes('XAGUSD') && tr.textContent.includes('Long'));
     if (!r) return null;
@@ -154,7 +154,7 @@ try {
   const after = (await api("/api/book/settings")).body;
   check("E10 ayarlar alındı, işlem eklenmedi", after.startBalance === 12345 && (await ours()).length === 3, `${after.startBalance}`);
   await page("stats");
-  await js(`(() => { const f = document.getElementById('bk-filter'); f.value = 'Funded'; f.dispatchEvent(new Event('change')); })()`); await sleep(500);
+  await js(`document.querySelector('#bk-accounts [data-account="Funded"]').click()`); await sleep(500);
   const bal = await js(`[...document.querySelectorAll('.bk-kv')].map((k) => k.textContent).find((t) => t.startsWith('Güncel bakiye'))`);
   check("E11 sayfa yeni bakiyeyle hesaplıyor", typeof bal === "string" && bal.startsWith("Güncel bakiye12,"), bal);
 } catch (err) {

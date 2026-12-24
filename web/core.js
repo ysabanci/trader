@@ -106,11 +106,15 @@ export function whoAmI() {
   return meAsk;
 }
 
-// The sample account a visitor looks around without one of their own
-// (internal/server/guest.go). The server refuses every change; the page
-// shows it as a class on <html> and leaves out what needs an account.
-export const isGuest = () => document.documentElement.classList.contains("guest");
-export const setGuest = (on) => document.documentElement.classList.toggle("guest", !!on);
+// Someone without an account (internal/server/guest.go): in a passing one of
+// their own, which starts empty and takes what they do, or in the sample, which
+// takes nothing. The page carries it as a class on <html> and leaves out what
+// needs an account.
+export const inSample = () => document.documentElement.classList.contains("sample");
+export function setGuest(me) {
+  document.documentElement.classList.toggle("guest", !!me.guest);
+  document.documentElement.classList.toggle("sample", !!me.sample);
+}
 
 // Privacy mode: amounts of money blur (balances, P/L in dollars, the
 // balance chart's scale) for a screen shared or watched; percentages and R
@@ -310,7 +314,8 @@ const n0 = nf(0, 0), n1 = nf(0, 1), n2 = nf(2, 2);
 // minus writes a formatted figure's sign as a minus and not a hyphen, which
 // is half its width: the same loss was −1.90% on one page and -1.90% on the
 // next. Every figure shown goes through here or is signed by signed().
-export const minus = (text) => String(text).replace(/^-/, "−");
+// What rounds to nothing has no sign: −0.001 is 0.00.
+export const minus = (text) => String(text).replace(/^-(?=0(\.0+)?%?$)/, "").replace(/^-/, "−");
 // signed puts a figure's sign before it, and none before a zero: text writes
 // the size (money, a percentage), v says which way.
 export const signed = (v, text) => {

@@ -6,7 +6,7 @@
 // it, otherwise it falls through untouched and the chart pans and zooms as
 // normal. That keeps chart navigation intact without a mode switch.
 
-import { api, put, del, uid, toast, guard, css, claimTouch, isGuest } from "./core.js";
+import { api, put, del, uid, toast, guard, css, claimTouch, inSample } from "./core.js";
 import { TOOLS, DEFAULT_STYLE } from "./tools.js";
 // logicalFromTime is fractional between bars and past the last one; the
 // library's own conversion answers 0 there (coords.js).
@@ -174,11 +174,11 @@ export class DrawingLayer {
     });
   }
 
-  // guestNote keeps a visitor's drawing on the page alone: every tool works
-  // on the sample account, and what they draw goes when the page does. Said
+  // guestNote keeps a drawing on the sample account on the page alone: every tool
+  // works there, and what they draw goes when the page does. Said
   // once, rather than refused by the server at every stroke.
   guestNote() {
-    if (!isGuest()) return false;
+    if (!inSample()) return false;
     if (!guestTold) toast("Çizimin bu sayfada kalır; kaydetmek için kayıt ol.");
     guestTold = true;
     return true;

@@ -25,12 +25,14 @@ const state = { toChart: () => {}, first: "", home: true, chart: false, symbol: 
 // startSteps shows the card to a new account; me is /api/auth/me's answer.
 export function startSteps(me, { toChart }) {
   state.toChart = toChart;
-  if (me.guest || get(OFF) || !(Date.now() - new Date(me.created) < DAYS * 86400e3)) return;
+  state.guest = !!me.guest;
+  if (me.sample || get(OFF) || !(Date.now() - new Date(me.created) < DAYS * 86400e3)) return;
   state.symbol = get(SYMBOL) === "1";
   state.home = !isPhone(); // a phone gets the line; a touch opens it
   document.addEventListener("chart-symbol", onSymbol);
   document.addEventListener("alerts-read", paint);
   document.addEventListener("prop-read", paint);
+  document.addEventListener("demo-started", onDemo);
   document.addEventListener("view-shown", paint);
   onPaneChange(paint);
   paint();
@@ -45,14 +47,22 @@ function onSymbol(ev) {
   paint();
 }
 
+// A demo under a firm's rules answers which firm it is as well as an account.
+function onDemo() {
+  set(NO_PROP);
+  paint();
+}
+
 function steps() {
   const a = alertsState();
   return [
-    { done: propAccount().tracked || get(NO_PROP) === "1", label: "Prop firmanı seç", note: "Firma, program ve boyut; zarar limitine kalan üst çubukta canlı durur.",
+    { done: propAccount().tracked || get(NO_PROP) === "1", label: "Prop firmanı seç", note: "Firma, program ve boyut; kurallarını demoda dene ya da gerçek hesabını izle.",
       anywhere: true, go: () => $("#guard-pill")?.click(), skip: { text: "Prop hesabım yok", go: () => { set(NO_PROP); paint(); } } },
     { done: state.symbol, label: "Kendi sembolünü aç", note: "Grafiğin sol üstündeki ada bas: XAUUSD, EURUSD, BTC…",
       go: () => $("#chart-symbol")?.click() },
     { done: a.count > 0, label: "Bir alarm kur", note: "Fiyat oraya gelince haber verir.", go: () => openAlertTab("list") },
+    // A visitor's alarms have nowhere to go; what they lack is an account.
+    state.guest ? { label: "Kayıt ol", note: "Bu hesap geçicidir; beğendiysen kendininkini aç.", anywhere: true, go: () => location.assign("/register") } :
     { done: a.reaches, label: a.telegram ? "Telegram'ı bağla" : "Bildirimi aç",
       note: a.telegram ? "Alarm sayfa kapalıyken de gelsin. İstersen bu cihazın bildirimini aç." : "Alarm sayfa kapalıyken de bu cihaza gelsin.",
       go: () => openAlertTab("notify") },
@@ -64,6 +74,7 @@ function stop() {
   document.removeEventListener("chart-symbol", onSymbol);
   document.removeEventListener("alerts-read", paint);
   document.removeEventListener("prop-read", paint);
+  document.removeEventListener("demo-started", onDemo);
   state.node?.remove();
   state.node = null;
   state.off = true;

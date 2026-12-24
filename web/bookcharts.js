@@ -73,9 +73,11 @@ const clean = (v) => (Math.abs(v) < 1e-9 ? 0 : v);
 
 // balanceChart returns the card. days come from equityDays(); o carries the
 // account's start balance, its limits in dollars and fractions, and the
-// page's formatters.
+// page's formatters. With o.sum they come from totalDays(): several accounts,
+// whose line is what they made together, from nothing.
 export function balanceChart(days, o) {
   const card = el("section", { class: "bk-card bc-card" });
+  const NAME = o.sum ? "Toplam K/Z" : "Bakiye", DROP = o.sum ? "Zirveden düşüş" : "Drawdown";
   const head = el("div", { class: "bc-head" }, [
     el("h3", { text: o.title || "Bakiye ve drawdown" }),
     el("span", { class: "bc-sub", text: "işlem günleri · K/Z'si girilmiş işlemler" }),
@@ -114,7 +116,7 @@ export function balanceChart(days, o) {
     const y0eq = H.top, y0pnl = y0eq + H.eq + H.gap, y0dd = y0pnl + H.pnl + H.gap;
     const total = y0dd + H.dd + H.axis;
     const root = svg("svg", { width: W, height: total, class: "bc-svg", role: "img",
-      "aria-label": `Bakiye ${n} işlem günü boyunca ${o.money(days[0].balance)} → ${o.money(days.at(-1).balance)}; en kötü drawdown ${o.pct(Math.min(...days.map((d) => d.dd)))}` });
+      "aria-label": `${NAME} ${n} işlem günü boyunca ${o.money(days[0].balance)} → ${o.money(days.at(-1).balance)}; en kötü ${DROP.toLowerCase()} ${o.pct(Math.min(...days.map((d) => d.dd)))}` });
     const grid = svg("g", { class: "bc-grid" });
     const marks = svg("g");
     root.append(grid, marks);
@@ -128,7 +130,7 @@ export function balanceChart(days, o) {
     const bals = days.map((d) => d.balance);
     const lo = Math.min(o.start, ...bals), hi = Math.max(o.start, targetBal ?? -Infinity, ...bals);
     const ye = scale(lo, hi, y0eq, H.eq);
-    title(y0eq, "Bakiye");
+    title(y0eq, NAME);
     // The start is always on the axis; a round tick too close to it gives way.
     for (const v of ticks(lo, hi)) {
       hline(ye(v));
@@ -136,7 +138,7 @@ export function balanceChart(days, o) {
     }
     label(ye(o.start), o.compact(o.start));
     const names = [];
-    refLine(marks, LEFT, plotR, ye(o.start), "bc-start", "Başlangıç", names);
+    refLine(marks, LEFT, plotR, ye(o.start), "bc-start", o.sum ? "" : "Başlangıç", names);
     if (targetBal !== null) refLine(marks, LEFT, plotR, ye(targetBal), "bc-target", "Kâr hedefi", names);
     const pts = days.map((d, i) => `${X(i).toFixed(1)},${ye(d.balance).toFixed(1)}`);
     const floor = y0eq + H.eq;
@@ -163,8 +165,8 @@ export function balanceChart(days, o) {
     const dds = days.map((d) => d.dd);
     const dlo = Math.min(...dds, -(o.maxDD || 0)), dhi = 0;
     const yd = scale(dlo, dhi, y0dd, H.dd, 0.04);
-    title(y0dd, "Drawdown");
-    hline(yd(0)); label(yd(0), "0%");
+    title(y0dd, DROP);
+    hline(yd(0)); label(yd(0), o.sum ? "0" : "0%");
     label(yd(dlo), o.pct(dlo));
     if (o.maxDD > 0) refLine(marks, LEFT, plotR, yd(-o.maxDD), "bc-limit", "Drawdown limiti");
     const dpts = days.map((d, i) => `${X(i).toFixed(1)},${yd(d.dd).toFixed(1)}`);
@@ -193,9 +195,9 @@ export function balanceChart(days, o) {
       dot.setAttribute("cx", x); dot.setAttribute("cy", ye(d.balance)); dot.setAttribute("visibility", "visible");
       tip.replaceChildren(
         el("b", { text: o.day(d.date, true) }),
-        el("span", { text: `Bakiye ${o.money(d.balance)}` }),
+        el("span", { text: `${NAME} ${o.money(d.balance)}` }),
         el("span", { class: d.pnl === null ? "" : `dir ${d.pnl > 0 ? "pos" : d.pnl < 0 ? "neg" : ""}`, text: `Gün ${d.pnl === null ? "—" : o.signed(d.pnl)}` }),
-        el("span", { text: `Drawdown ${o.pct(d.dd)} · ${d.n} işlem` }),
+        el("span", { text: `${DROP} ${o.pct(d.dd)} · ${d.n} işlem` }),
       );
       tip.hidden = false;
       const tw = tip.offsetWidth;

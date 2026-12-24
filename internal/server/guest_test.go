@@ -13,21 +13,35 @@ import (
 	"testing"
 	"time"
 
+	"trader/internal/auth"
 	"trader/internal/demo"
 	"trader/internal/feed"
 	"trader/internal/market"
+	"trader/internal/prop"
 	"trader/internal/store"
 )
 
-func (e *authEnv) guest(ip string) (int, *http.Cookie) {
+// guest lets a visitor in, to an account of their own; sample to the shared one.
+func (e *authEnv) guest(ip string) (int, *http.Cookie)  { return e.letIn(ip, "{}") }
+func (e *authEnv) sample(ip string) (int, *http.Cookie) { return e.letIn(ip, `{"sample":true}`) }
+
+func (e *authEnv) letIn(ip, body string) (int, *http.Cookie) {
 	e.t.Helper()
-	w := e.do("POST", "/api/auth/guest", reqOpts{body: "{}", https: true, xff: ip})
+	w := e.do("POST", "/api/auth/guest", reqOpts{body: body, https: true, xff: ip})
 	for _, c := range w.Result().Cookies() {
 		if c.Value != "" {
 			return w.Code, c
 		}
 	}
 	return w.Code, nil
+}
+
+// guestEnv is an environment that lets visitors in, the sample built.
+func guestEnv(t *testing.T) *authEnv {
+	e := newAuthEnv(t)
+	e.srv.guestsOn.Store(true)
+	e.srv.guestReady.Store(true)
+	return e
 }
 
 func code(body string) string {
@@ -59,24 +73,29 @@ func routes(t *testing.T) [][2]string {
 	return out
 }
 
-// A guest reads what is listed and changes nothing: every other endpoint
-// answers with the guest's refusal before its handler runs.
+// A guest reads what is listed and changes what is listed for an account of
+// their own, nothing in the sample: every other endpoint answers with the
+// guest's refusal before its handler runs.
 func TestGuestIsRefusedEverythingNotListed(t *testing.T) {
-	e := newAuthEnv(t)
-	e.srv.guestReady.Store(true)
-	_, c := e.guest("198.51.100.7")
+	e := guestEnv(t)
+	_, own := e.guest("198.51.100.7")
+	_, sample := e.sample("198.51.100.8")
 	known := map[string]bool{}
 	for _, rt := range routes(t) {
 		method, path := rt[0], rt[1]
 		known[method+" "+path] = true
-		open := publicPaths[path] || (method == "GET" && hasKey(guestReads, path)) || (method == "POST" && guestPosts[path])
-		if open {
+		if publicPaths[path] || (method == "GET" && hasKey(guestReads, path)) || (method == "POST" && guestPosts[path]) {
 			continue
 		}
-		e.srv.reqLimits = newLimiter()
-		w := e.do(method, strings.ReplaceAll(path, "{id}", "1"), reqOpts{cookie: c, https: true, body: "{}"})
-		if w.Code != http.StatusForbidden || code(w.Body.String()) != CodeGuest {
-			t.Errorf("%s %s misafire açık: %d %s", method, path, w.Code, w.Body)
+		for name, c := range map[string]*http.Cookie{"ziyaretçi": own, "örnek hesap": sample} {
+			if name == "ziyaretçi" && guestWrites[method+" "+path] {
+				continue
+			}
+			e.srv.reqLimits = newLimiter()
+			w := e.do(method, strings.ReplaceAll(path, "{id}", "1"), reqOpts{cookie: c, https: true, body: "{}"})
+			if w.Code != http.StatusForbidden || code(w.Body.String()) != CodeGuest {
+				t.Errorf("%s %s açık (%s): %d %s", method, path, name, w.Code, w.Body)
+			}
 		}
 	}
 	for p := range guestReads {
@@ -89,14 +108,18 @@ func TestGuestIsRefusedEverythingNotListed(t *testing.T) {
 			t.Errorf("guestPosts'ta olmayan uç: %s", p)
 		}
 	}
+	for p := range guestWrites {
+		if !known[p] {
+			t.Errorf("guestWrites'ta olmayan uç: %s", p)
+		}
+	}
 }
 
 func hasKey(m map[string]bool, k string) bool { _, ok := m[k]; return ok }
 
-// The guest's own rows are the sample's, never an account's.
+// The sample shows the sample's rows, never an account's.
 func TestGuestSeesOnlyTheSample(t *testing.T) {
-	e := newAuthEnv(t)
-	e.srv.guestReady.Store(true)
+	e := guestEnv(t)
 	users, _ := e.st.Users()
 	if err := e.st.AddWatch(users[0].Owner(), "binance:PEPEUSDT"); err != nil {
 		t.Fatal(err)
@@ -104,12 +127,12 @@ func TestGuestSeesOnlyTheSample(t *testing.T) {
 	if err := e.st.AddWatch(guestOwner, "binance:BTCUSDT"); err != nil {
 		t.Fatal(err)
 	}
-	_, c := e.guest("198.51.100.7")
+	_, c := e.sample("198.51.100.7")
 	w := e.do("GET", "/api/watchlist", reqOpts{cookie: c, https: true})
 	if w.Code != 200 || strings.Contains(w.Body.String(), "PEPE") || !strings.Contains(w.Body.String(), "BTCUSDT") {
 		t.Fatalf("izleme listesi: %d %s", w.Code, w.Body)
 	}
-	if w := e.do("GET", "/api/auth/me", reqOpts{cookie: c, https: true}); w.Code != 200 || !strings.Contains(w.Body.String(), `"guest":true`) || strings.Contains(w.Body.String(), testEmail) {
+	if w := e.do("GET", "/api/auth/me", reqOpts{cookie: c, https: true}); w.Code != 200 || !strings.Contains(w.Body.String(), `"sample":true`) || strings.Contains(w.Body.String(), testEmail) {
 		t.Fatalf("me: %d %s", w.Code, w.Body)
 	}
 	if w := e.do("GET", "/api/admin/health", reqOpts{cookie: c, https: true}); w.Code != http.StatusForbidden {
@@ -117,11 +140,120 @@ func TestGuestSeesOnlyTheSample(t *testing.T) {
 	}
 }
 
+// A visitor's account is empty as a new one is, takes what they do, is seen by
+// nobody else and is gone when they are.
+func TestAGuestHasAnAccountOfTheirOwn(t *testing.T) {
+	e := guestEnv(t)
+	if _, err := e.st.SaveProp(guestOwner, prop.Presets()[0].At(0, prop.Presets()[0].Sizes[0].InitialBalance)); err != nil {
+		t.Fatal(err)
+	}
+	_, one := e.guest("198.51.100.7")
+	_, two := e.guest("198.51.100.8")
+	ask := func(c *http.Cookie, method, path, body string) (int, string) {
+		t.Helper()
+		w := e.do(method, path, reqOpts{cookie: c, https: true, body: body})
+		return w.Code, w.Body.String()
+	}
+	for _, p := range []string{"/api/prop/profiles", "/api/journal", "/api/alerts"} {
+		if st, body := ask(one, "GET", p, ""); st != 200 || strings.Contains(body, `"id"`) {
+			t.Errorf("%s boş değil: %d %.200s", p, st, body)
+		}
+	}
+	if st, body := ask(one, "GET", "/api/watchlist", ""); st != 200 || !strings.Contains(body, "BTCUSDT") {
+		t.Fatalf("başlangıç listesi yok: %d %.200s", st, body)
+	}
+	if st, body := ask(one, "GET", "/api/auth/me", ""); st != 200 || !strings.Contains(body, `"sample":false`) || !strings.Contains(body, `"created"`) {
+		t.Fatalf("me: %d %s", st, body)
+	}
+
+	trade := `{"symbol":"binance:BTCUSDT","side":"long","entryTime":"2026-09-28T10:00:00Z","entryPrice":100,"stopPrice":90,"note":"benim işlemim"}`
+	if st, body := ask(one, "POST", "/api/journal", trade); st != 200 {
+		t.Fatalf("işlem kaydedilmedi: %d %s", st, body)
+	}
+	if st, body := ask(one, "GET", "/api/journal", ""); st != 200 || !strings.Contains(body, "benim işlemim") {
+		t.Fatalf("kendi işlemi: %d %s", st, body)
+	}
+	_, sample := e.sample("198.51.100.9")
+	for name, c := range map[string]*http.Cookie{"başka ziyaretçi": two, "örnek hesap": sample} {
+		if _, body := ask(c, "GET", "/api/journal", ""); strings.Contains(body, "benim işlemim") {
+			t.Errorf("%s işlemi gördü", name)
+		}
+	}
+	if st, body := ask(sample, "POST", "/api/journal", trade); st != 403 || code(body) != CodeGuest {
+		t.Errorf("örnek hesap değişti: %d %s", st, body)
+	}
+
+	// Only the list's symbols, however they are named, and only so much of it.
+	for _, x := range [][2]string{
+		{"/api/watchlist", `{"symbol":"binance:PEPEUSDT"}`}, {"/api/alerts", `{"symbol":"binance:PEPEUSDT","kind":"price","cond":"up","price":1}`},
+		{"/api/journal", strings.Replace(trade, "BTCUSDT", "PEPEUSDT", 1)},
+		{"/api/watchlist", `{"symbol":"binance:PEPEUSDT"} x`}, {"/api/watchlist", `{"symbol":"binance:BTCUSDT","SYMBOL":"binance:PEPEUSDT"}`},
+	} {
+		if st, body := ask(one, "POST", x[0], x[1]); st != 403 || !strings.Contains(body, "izleme listesindeki") {
+			t.Errorf("%s listede olmayan sembolü aldı: %d %s", x[0], st, body)
+		}
+	}
+	if st, _ := ask(one, "POST", "/api/journal", `{"note":"`+strings.Repeat("a", maxGuestBody)+`"}`); st != http.StatusRequestEntityTooLarge {
+		t.Errorf("uzun kayıt: %d", st)
+	}
+	own := e.srv.sessions.guests.ownerOf(auth.HashToken(one.Value))
+	if own == guestOwner || !strings.HasPrefix(own, guestPrefix) {
+		t.Fatalf("ziyaretçinin sahibi %q", own)
+	}
+	for n, _ := e.st.OwnerRows(own); n < guestRows; n++ {
+		if err := e.st.SetPref(own, fmt.Sprintf("dolgu%d", n), 1, e.clock); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if st, body := ask(one, "POST", "/api/journal", trade); st != 403 || !strings.Contains(body, "yer kalmadı") {
+		t.Errorf("sınır tutmadı: %d %s", st, body)
+	}
+	if st, body := ask(one, "DELETE", "/api/journal/1", ""); st == 403 {
+		t.Errorf("dolu hesapta silinemiyor: %s", body)
+	}
+
+	// Gone with the guest: signed out, or away too long.
+	if st, _ := ask(one, "POST", "/api/auth/logout", "{}"); st != 204 {
+		t.Fatalf("çıkış: %d", st)
+	}
+	e.srv.forgetGuests()
+	if n, err := e.st.OwnerRows(own); err != nil || n != 0 {
+		t.Fatalf("giden ziyaretçinin %d kaydı duruyor (%v)", n, err)
+	}
+	away := e.srv.sessions.guests.ownerOf(auth.HashToken(two.Value))
+	e.clock = e.clock.Add(guestIdle + time.Minute)
+	e.srv.forgetGuests()
+	if n, _ := e.st.OwnerRows(away); n != 0 {
+		t.Fatalf("dönmeyen ziyaretçinin %d kaydı duruyor", n)
+	}
+	if st, _ := ask(two, "GET", "/api/auth/me", ""); st != 401 {
+		t.Fatalf("süresi dolan oturum açık: %d", st)
+	}
+}
+
+// Whatever a visitor left when the service stopped goes as it starts again, and
+// nobody else's.
+func TestClearGuestsLeavesAccountsAlone(t *testing.T) {
+	e := guestEnv(t)
+	for _, own := range []string{"guest:abc", "guest", "user:1"} {
+		if err := e.st.AddWatch(own, "binance:BTCUSDT"); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := e.st.ClearGuests(); err != nil {
+		t.Fatal(err)
+	}
+	for own, want := range map[string]int{"guest:abc": 0, "guest": 1, "user:1": 1} {
+		if n, err := e.st.OwnerRows(own); err != nil || n != want {
+			t.Errorf("%s: %d kayıt, %d bekleniyordu (%v)", own, n, want, err)
+		}
+	}
+}
+
 // Prices come only for the sample's symbols, and only so far back: nothing a
 // visitor names is downloaded and kept.
 func TestGuestPricesAreBounded(t *testing.T) {
-	e := newAuthEnv(t)
-	e.srv.guestReady.Store(true)
+	e := guestEnv(t)
 	_, c := e.guest("198.51.100.7")
 	get := func(path string) (int, string) {
 		w := e.do("GET", path, reqOpts{cookie: c, https: true})
@@ -172,11 +304,15 @@ func TestGuestWindow(t *testing.T) {
 	}
 }
 
-// Guests are bounded in number, per address and in time, and leave nothing
-// in the database.
+// Guests are bounded in number, per address and in time, and no session of
+// theirs is in the database.
 func TestGuestSessionsAreFewAndForgotten(t *testing.T) {
 	e := newAuthEnv(t)
 	if st, _ := e.guest("198.51.100.7"); st != http.StatusServiceUnavailable {
+		t.Fatalf("deneme kapalıyken %d", st)
+	}
+	e.srv.guestsOn.Store(true)
+	if st, _ := e.sample("198.51.100.7"); st != http.StatusServiceUnavailable {
 		t.Fatalf("örnek hesap kurulmadan %d", st)
 	}
 	e.srv.guestReady.Store(true)
@@ -198,31 +334,52 @@ func TestGuestSessionsAreFewAndForgotten(t *testing.T) {
 	me := func(c *http.Cookie) int {
 		return e.do("GET", "/api/auth/me", reqOpts{cookie: c, https: true}).Code
 	}
-	e.clock = e.clock.Add(guestIdle - time.Minute)
-	if me(last) != 200 {
-		t.Fatal("açık sayfanın oturumu düştü")
-	}
-	e.clock = e.clock.Add(2 * time.Minute)
-	if me(last) != 200 {
-		t.Fatal("kullanılan oturum düştü")
-	}
+	// A closed page makes room, and its guest can still come back to it.
+	e.clock = e.clock.Add(guestLive + time.Second)
 	if st, _ := e.guest("203.0.113.200"); st != http.StatusNoContent {
 		t.Fatalf("kapananların yeri açılmadı: %d", st)
 	}
-	for end := e.clock.Add(guestMaxAge); e.clock.Before(end); e.clock = e.clock.Add(5 * time.Minute) {
+	if e.clock = e.clock.Add(guestIdle - 10*time.Minute); me(last) != 200 {
+		t.Fatal("dönen ziyaretçinin oturumu düştü")
+	}
+	for end := e.clock.Add(guestMaxAge); e.clock.Before(end); e.clock = e.clock.Add(time.Hour) {
 		me(last)
 	}
 	if me(last) != 401 {
-		t.Fatal("misafir süresinden uzun kaldı")
+		t.Fatal("ziyaretçi süresinden uzun kaldı")
+	}
+	// The sample goes with its page.
+	_, seen := e.sample("203.0.113.201")
+	if e.clock = e.clock.Add(sampleIdle + time.Second); me(seen) != 401 {
+		t.Fatal("kapanan örnek hesap oturumu açık")
 	}
 	if list, _ := e.st.SessionsFor(-1); len(list) != 0 {
 		t.Fatal("misafir oturumu veritabanına yazıldı")
 	}
 }
 
+// Kept guests are bounded too: past the bound the one longest away goes.
+func TestTheLongestAwayGuestGivesWay(t *testing.T) {
+	d := newGuestDesk()
+	now := time.Date(2026, 12, 24, 12, 0, 0, 0, time.UTC)
+	var first string
+	for i := range maxGuestKept + 1 {
+		tok, _, err := d.open(fmt.Sprintf("10.0.%d.%d", i/200, i%200), false, now)
+		if err != nil {
+			t.Fatalf("%d: %v", i, err)
+		}
+		if i == 0 {
+			first = auth.HashToken(tok)
+		}
+		now = now.Add(20 * time.Second)
+	}
+	if _, _, ok := d.resolve(first, now); ok || len(d.guests) != maxGuestKept || len(d.left(now)) != 1 {
+		t.Fatalf("%d ziyaretçi tutuluyor", len(d.guests))
+	}
+}
+
 func TestGuestSignsOutAndIn(t *testing.T) {
-	e := newAuthEnv(t)
-	e.srv.guestReady.Store(true)
+	e := guestEnv(t)
 	if w := e.do("GET", "/demo", reqOpts{https: true}); w.Code != 302 || w.Header().Get("Location") != "/login?demo" {
 		t.Fatalf("/demo: %d %s", w.Code, w.Header().Get("Location"))
 	}
@@ -249,8 +406,7 @@ func TestGuestSignsOutAndIn(t *testing.T) {
 
 // The button is no way to lose a real session.
 func TestGuestButtonKeepsASignedInAccount(t *testing.T) {
-	e := newAuthEnv(t)
-	e.srv.guestReady.Store(true)
+	e := guestEnv(t)
 	_, c := e.login(reqOpts{https: true})
 	w := e.do("POST", "/api/auth/guest", reqOpts{cookie: c, https: true, body: "{}"})
 	if w.Code != 204 || len(w.Result().Cookies()) != 0 {

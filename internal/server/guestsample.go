@@ -38,8 +38,11 @@ type guestBuilt struct {
 	At time.Time `json:"at"`
 }
 
-// RunGuest keeps the sample account built and fresh until ctx ends.
+// RunGuest lets visitors in without an account until ctx ends: it keeps the
+// sample account built and fresh, and clears up after the others.
 func (s *Server) RunGuest(ctx context.Context) {
+	s.guestsOn.Store(true)
+	go s.guestHousekeeping(ctx)
 	for {
 		wait, now := guestRefresh, time.Now()
 		var b guestBuilt
@@ -422,16 +425,20 @@ func (s *Server) guestProp(now time.Time) error {
 	return s.store.SetPref(guestOwner, propAccountKey, a, now)
 }
 
-// guestCheck is the sample account's line on the Sistem page.
+// guestCheck is the visitors' line on the Sistem page, the sample's age with it.
 func (s *Server) guestCheck(now time.Time) health.Check {
-	c := health.Check{Key: "guest", Group: health.GroupAccounts, Name: "Örnek hesap", State: health.Off, Detail: "kapalı ya da henüz kurulmadı"}
-	if s.sessions == nil || !s.guestReady.Load() {
+	c := health.Check{Key: "guest", Group: health.GroupAccounts, Name: "Hesap açmadan deneme", State: health.Off, Detail: "kapalı"}
+	if s.sessions == nil || !s.guestsOn.Load() {
 		return c
 	}
-	c.State, c.Detail = health.OK, fmt.Sprintf("%d misafir içeride (en çok %d)", s.sessions.guests.count(s.sessions.now()), maxGuests)
+	c.State, c.Detail = health.OK, fmt.Sprintf("%d ziyaretçi içeride (en çok %d)", s.sessions.guests.count(s.sessions.now()), maxGuests)
+	if !s.guestReady.Load() {
+		c.Detail += " · örnek hesap henüz kurulmadı"
+		return c
+	}
 	var b guestBuilt
 	if err := s.store.Pref(guestOwner, guestBuiltKey, &b); err == nil {
-		c.Detail += " · " + health.Ago(now.Sub(b.At)) + " önce kuruldu"
+		c.Detail += " · örnek hesap " + health.Ago(now.Sub(b.At)) + " önce kuruldu"
 		if now.Sub(b.At) > 2*guestRefresh {
 			c.State, c.Err = health.Warn, "örnek veri iki gündür yenilenemedi; mumlar okunamıyor olabilir"
 		}

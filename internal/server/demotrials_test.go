@@ -136,6 +136,10 @@ func TestDemoTrialsAndTheNextPhase(t *testing.T) {
 		t.Fatalf("sıradaki aşama: %v", next)
 	}
 
+	if _, v = do(t, h, "GET", "/api/demo", ""); num(t, v, "passed") != 1 || num(t, v, "failed") != 1 {
+		t.Fatalf("sayılar: %v geçti, %v kaldı", v["passed"], v["failed"])
+	}
+
 	r, rows := doList(t, h, "GET", "/api/demo/trials")
 	wantStatus(t, r, http.StatusOK)
 	if len(rows) != 3 || rows[0]["state"] != "open" || rows[1]["state"] != "passed" || rows[2]["state"] != "failed" {
@@ -145,6 +149,69 @@ func TestDemoTrialsAndTheNextPhase(t *testing.T) {
 	if f["reason"] != "daily" || num(t, f, "trades") != 2 || num(t, f, "wins") != 0 || num(t, f, "noStop") != 1 || num(t, f, "worstDay") != 1 ||
 		num(t, f, "riskPct") != 1 || num(t, f, "price") <= 0 || num(t, f, "loss", "pnl") >= -5000 || num(t, f, "dayLimit") != 5000 || num(t, f, "maxLimit") != 10000 || num(t, f, "target") != 10000 || len(f["curve"].([]any)) != 3 {
 		t.Fatalf("kalan deneme: %v", f)
+	}
+}
+
+// A saved profile starts a demo with the rules as they were left, and is still
+// the programme it came from: its price and its next phase.
+func TestDemoFromASavedProfile(t *testing.T) {
+	h, _ := demoServer(t)
+	save := func(body string) float64 {
+		t.Helper()
+		w, p := do(t, h, "POST", "/api/prop/profiles", body)
+		wantStatus(t, w, http.StatusOK)
+		return num(t, p, "id")
+	}
+	mine := save(`{"name":"FTMO benimki","firm":"FTMO","program":"2-Step","phase":"Faz 1","initialBalance":100000,"currency":"USD","profitTargetPct":10,"dailyLossPct":3,"resetZone":"Europe/Prague","maxLossPct":10,"maxLossMode":"static"}`)
+	w, a := do(t, h, "POST", "/api/demo/start", fmt.Sprintf(`{"profile":%v}`, mine))
+	wantStatus(t, w, http.StatusOK)
+	_, v := do(t, h, "GET", "/api/demo", "")
+	if a["name"] != "FTMO 2-Step 100K · Faz 1" || num(t, a, "price") <= 0 || num(t, v, "trial", "dayFloor") != 97000 {
+		t.Fatalf("profilden demo: %v %v", a, v["trial"])
+	}
+	typed := save(`{"name":"Kendi kurallarım","initialBalance":40000,"currency":"USD","dailyLossPct":5,"maxLossPct":10,"maxLossMode":"static"}`)
+	if w, a = do(t, h, "POST", "/api/demo/start", fmt.Sprintf(`{"profile":%v}`, typed)); a["name"] != "Kendi kurallarım" || num(t, a, "balance") != 40000 || a["price"] != nil {
+		t.Fatalf("elle yazılan kurallardan demo: %d %v", w.Code, a)
+	}
+	euro := save(`{"name":"Avro","initialBalance":40000,"currency":"EUR","dailyLossPct":5,"maxLossPct":10,"maxLossMode":"static"}`)
+	for _, id := range []float64{euro, 999} {
+		w, _ = do(t, h, "POST", "/api/demo/start", fmt.Sprintf(`{"profile":%v}`, id))
+		wantStatus(t, w, http.StatusBadRequest)
+	}
+}
+
+// Counting makes evaluations of the free demo's trades, and the Journal knows
+// each by its name and its firm's limits.
+func TestDemoCountsTheFreeOne(t *testing.T) {
+	h, e := demoServer(t)
+	do(t, h, "GET", "/api/demo", "")
+	w, _ := do(t, h, "POST", "/api/demo/reset", `{"balance":5000}`)
+	wantStatus(t, w, http.StatusOK)
+	const turbo = `{"firm":"Breakout","program":"1-Step Turbo","size":5000}`
+	w, _ = do(t, h, "POST", "/api/demo/count", turbo)
+	wantStatus(t, w, http.StatusBadRequest) // nothing to count yet
+	btcAt(e, 75000)
+	do(t, h, "POST", "/api/demo/fees", `{"fees":"none"}`)
+	_, p := do(t, h, "POST", "/api/demo/orders", `{"symbol":"binance:BTCUSDT","side":"long","type":"market","lots":0.1}`)
+	btcAt(e, 80000)
+	w, _ = do(t, h, "POST", fmt.Sprintf("/api/demo/positions/%v/close", p["id"]), "")
+	wantStatus(t, w, http.StatusOK)
+	do(t, h, "POST", "/api/demo/orders", `{"symbol":"binance:BTCUSDT","side":"short","type":"market","lots":0.01}`)
+	_, v := do(t, h, "GET", "/api/demo", "")
+	if num(t, v["demos"].([]any)[0].(map[string]any), "trades") != 2 {
+		t.Fatalf("işlem sayısı: %v", v["demos"])
+	}
+	w, _ = do(t, h, "POST", "/api/demo/count", `{"firm":"Breakout","program":"1-Step Turbo","size":10000}`)
+	wantStatus(t, w, http.StatusBadRequest)
+	w, got := do(t, h, "POST", "/api/demo/count", turbo)
+	wantStatus(t, w, http.StatusOK)
+	if num(t, got, "passed") != 1 || num(t, got, "failed") != 0 || got["account"].(map[string]any)["name"] != "Breakout 1-Step Turbo 5K #2" {
+		t.Fatalf("sayım: %v", got)
+	}
+	_, v = do(t, h, "GET", "/api/demo", "")
+	if len(v["positions"].([]any)) != 1 || num(t, v, "account", "balance") != 5000 || num(t, v, "passed") != 1 ||
+		num(t, v, "books", "Breakout 1-Step Turbo 5K", "target") != 450 || num(t, v, "books", "Breakout 1-Step Turbo 5K #2", "dayLimit") != 150 {
+		t.Fatalf("sayımdan sonra: %v", v)
 	}
 }
 

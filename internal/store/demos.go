@@ -323,6 +323,91 @@ func endDemo(tx *sql.Tx, id int64, state, reason string, now time.Time) error {
 	return changedOne(tx.Exec(`UPDATE demos SET state=?, reason=?, ended=? WHERE id=? AND state=?`, state, reason, now.UnixMilli(), id, DemoRunning))
 }
 
+// DemoPart is one of the demos a free one is divided into: how it is to stand,
+// and the positions that are its.
+type DemoPart struct {
+	Account   DemoAccount
+	Positions []int64
+}
+
+// DivideDemo has parts take the place of a free demo, in order: the first keeps
+// its row, the others are new, and the last is put before its owner. The
+// positions go with their part, in the Journal too, and the pending orders to
+// the last, unless that has ended.
+func (s *Store) DivideDemo(free DemoAccount, parts []DemoPart, now time.Time) ([]DemoAccount, error) {
+	tx, err := s.db.Begin()
+	if err != nil {
+		return nil, err
+	}
+	defer tx.Rollback()
+	was, err := freeDemo(tx, free.Owner)
+	if err != nil {
+		return nil, err
+	}
+	var held int
+	if err := tx.QueryRow(`SELECT COUNT(*) FROM demo_positions WHERE demo_id=?`, free.ID).Scan(&held); err != nil {
+		return nil, err
+	}
+	for _, p := range parts {
+		held -= len(p.Positions)
+	}
+	if was.ID != free.ID || held != 0 || len(parts) == 0 {
+		return nil, errors.New("serbest demo bu sırada değişti; yeniden dene")
+	}
+	out := make([]DemoAccount, len(parts))
+	for i, part := range parts {
+		a := part.Account
+		a.Owner = free.Owner
+		if a.Name, err = freeName(tx, a.Owner, a.Name); err != nil {
+			return nil, err
+		}
+		if i == 0 {
+			a.ID, a.Created = free.ID, free.Created
+		} else {
+			res, err := tx.Exec(`INSERT INTO demos (owner, start_balance, balance, created) VALUES (?,?,?,?)`, a.Owner, a.Start, a.Balance, a.Created.UnixMilli())
+			if err != nil {
+				return nil, err
+			}
+			if a.ID, err = res.LastInsertId(); err != nil {
+				return nil, err
+			}
+		}
+		rules, err := json.Marshal(a.Rules)
+		if err != nil {
+			return nil, err
+		}
+		var ended int64
+		if a.Ended != nil {
+			ended = a.Ended.UnixMilli()
+		}
+		if _, err := tx.Exec(`UPDATE demos SET name=?, currency=?, balance=?, picked=?, fees='', rules=?, day_higher=?, price=?, price_currency=?, price_monthly=?,
+			state=?, reason=?, ended=?, day_key=?, day_start=?, peak=?, worst_day=?, worst_max=? WHERE id=?`,
+			a.Name, a.Currency, a.Balance, now.UnixMilli()+int64(i), string(rules), a.DayHigher, a.Price, a.PriceCurrency, a.PriceMonthly,
+			a.State, a.Reason, ended, a.DayKey, a.DayStart, a.Peak, a.WorstDay, a.WorstMax, a.ID); err != nil {
+			return nil, err
+		}
+		for _, id := range part.Positions {
+			if err := changedOne(tx.Exec(`UPDATE demo_positions SET demo_id=? WHERE id=? AND owner=? AND demo_id=?`, a.ID, id, a.Owner, free.ID)); err != nil {
+				return nil, err
+			}
+			if _, err := tx.Exec(`UPDATE journal_trades SET account=? WHERE owner=? AND source=? AND id=(SELECT journal_id FROM demo_positions WHERE id=?)`,
+				a.Name, a.Owner, SourceDemo, id); err != nil {
+				return nil, err
+			}
+		}
+		out[i] = a
+	}
+	last := out[len(out)-1]
+	move, args := `UPDATE demo_orders SET demo_id=? WHERE demo_id=? AND status=?`, []any{last.ID, free.ID, DemoPending}
+	if last.State != DemoRunning {
+		move, args = `UPDATE demo_orders SET status=?, done=? WHERE demo_id=? AND status=?`, []any{DemoCancelled, now.UnixMilli(), free.ID, DemoPending}
+	}
+	if _, err := tx.Exec(move, args...); err != nil {
+		return nil, err
+	}
+	return out, tx.Commit()
+}
+
 // SaveDemoDay writes where a demo's day, its peak and its worst moments stand.
 // The worst ones only ever grow, so that a write overtaken by a later one takes
 // nothing back.
@@ -367,6 +452,26 @@ func (s *Store) ResetDemo(owner string, balance float64, now time.Time) (DemoAcc
 		return DemoAccount{}, err
 	}
 	return next, tx.Commit()
+}
+
+// DemoTradeCounts is how many positions, open or closed, each of owner's demos
+// has had.
+func (s *Store) DemoTradeCounts(owner string) (map[int64]int, error) {
+	rows, err := s.db.Query(`SELECT demo_id, COUNT(*) FROM demo_positions WHERE owner=? GROUP BY demo_id`, owner)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := map[int64]int{}
+	for rows.Next() {
+		var id int64
+		var n int
+		if err := rows.Scan(&id, &n); err != nil {
+			return nil, err
+		}
+		out[id] = n
+	}
+	return out, rows.Err()
 }
 
 // DemoTrades returns every closed position of owner's demos, oldest first:

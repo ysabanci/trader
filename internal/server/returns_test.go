@@ -36,7 +36,7 @@ func TestSecondWeek(t *testing.T) {
 // administrator's alone, and counts the sample account's openings.
 func TestReturnsFollowTheDays(t *testing.T) {
 	e := newAuthEnv(t)
-	e.srv.guestReady.Store(true)
+	e.srv.guestsOn.Store(true)
 	users, _ := e.st.Users()
 	if err := e.st.SetRole(users[0].ID, store.RoleAdmin); err != nil {
 		t.Fatal(err)

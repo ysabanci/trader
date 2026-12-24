@@ -116,20 +116,22 @@ form.addEventListener("submit", async (ev) => {
   submit.textContent = "Giriş yap";
 });
 
-/* ── the sample account ──────────────────────────────────────────────── */
+/* ── without an account ──────────────────────────────────────────────── */
 
-// "Hesap açmadan dene" opens the sample account (internal/server/guest.go);
-// /demo, the address to share, lands here with ?demo and does it at once.
-const guest = document.getElementById("login-guest");
-async function openGuest() {
+// "Hesap açmadan dene" opens an empty, passing account of the visitor's own
+// (internal/server/guest.go), and "dolu hâlini gör" the sample one. /demo, the
+// address to share, lands here with ?demo and does the first at once.
+const guest = document.getElementById("login-guest"), sample = document.getElementById("login-sample");
+async function openGuest(filled) {
   showError("");
-  guest.disabled = true;
-  guest.textContent = "Örnek hesap açılıyor…";
+  const pressed = filled ? sample : guest, said = pressed.textContent;
+  guest.disabled = sample.disabled = true;
+  pressed.textContent = "Açılıyor…";
   try {
     const res = await fetch("/api/auth/guest", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: "{}",
+      body: JSON.stringify({ sample: filled }),
       credentials: "same-origin",
     });
     if (res.ok) {
@@ -137,12 +139,13 @@ async function openGuest() {
       return;
     }
     const data = await res.json().catch(() => ({}));
-    showError(data.error || "Örnek hesap açılamadı");
+    showError(data.error || "Deneme hesabı açılamadı");
   } catch {
     showError("Sunucuya ulaşılamadı, bağlantınızı kontrol edin");
   }
-  guest.disabled = false;
-  guest.textContent = "Hesap açmadan dene";
+  guest.disabled = sample.disabled = false;
+  pressed.textContent = said;
 }
-guest.addEventListener("click", openGuest);
-if (new URLSearchParams(location.search).has("demo")) openGuest();
+guest.addEventListener("click", () => openGuest(false));
+sample.addEventListener("click", () => openGuest(true));
+if (new URLSearchParams(location.search).has("demo")) openGuest(false);

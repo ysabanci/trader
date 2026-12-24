@@ -42,7 +42,7 @@
     <!-- The next release that matters, counted down; red inside the window a
          prop firm forbids opening trades in. Opens the week's calendar. -->
     <!-- How far the live prop account is from its nearest loss floor. -->
-    <a class="guest-pill guest-only" href="/register" title="Örnek verili, salt okunur bir hesaptasın; hiçbir şey kaydedilmez">Örnek hesap <b>Kayıt ol</b></a>
+    <a class="guest-pill guest-only" href="/register" title="Hesap açmadan deniyorsun">Deneme hesabı <b>Kayıt ol</b></a>
     <button type="button" class="guard-pill idle" id="guard-pill" aria-haspopup="dialog"><svg class="gp-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"><path d="M12 3l7 3v5.5c0 4.4-3 8-7 9.5-4-1.5-7-5.1-7-9.5V6z"/></svg><span class="gp-label">Prop</span></button>
     <button type="button" class="cal-pill idle" id="cal-pill" aria-haspopup="dialog"><span class="cp-dot"></span><span class="cp-label">Takvim</span></button>
     <!-- Privacy mode is on: amounts are blurred; a click shows them again. -->
@@ -259,7 +259,10 @@
           <!-- Its limits and target, or its result (demotrials.js). -->
           <div class="dd-trial" id="dd-trial" hidden></div>
           <span class="spacer"></span>
-          <button type="button" class="status-btn" id="dd-fees" title="Demo işlemlerinden kimin komisyonu kesilsin" aria-haspopup="dialog">Komisyon yok</button>
+          <div class="dd-links">
+            <button type="button" class="status-btn" id="dd-fees" title="Demo işlemlerinden kimin komisyonu kesilsin" aria-haspopup="dialog">Komisyon yok</button>
+            <button type="button" class="status-btn" id="dd-trials" title="Firma kurallarıyla başlattığın demoların sonuçları (Journal › Denemeler)">Denemeler ›</button>
+          </div>
           <button type="button" class="status-btn" id="dd-reset" title="Bakiyeyi baştan başlat">Sıfırla</button>
           <button type="button" class="status-btn" id="dd-close" title="Demo hesabı gizle">✕</button>
         </div>
@@ -354,7 +357,6 @@
         <button type="button" data-mode="calendar">Takvim</button>
         <button type="button" data-mode="list">Liste</button>
       </div>
-      <select id="bk-filter" aria-label="Hesap"></select>
       <span class="muted" id="bk-count"></span>
       <!-- One button for the workbook both ways: Excel'den al, Excel'e aktar. -->
       <button class="ghost small" id="bk-excel" type="button" aria-haspopup="menu" title="Trade_Journal Excel dosyası: içe ya da dışa aktar">Excel ▾</button>
@@ -362,6 +364,8 @@
       <button class="primary small" id="bk-new" type="button">+ İşlem</button>
     </div>
   </div>
+  <!-- A journal of its own for each demo and account, and their total. -->
+  <div id="bk-accounts" class="bk-accounts" role="group" aria-label="Hesap" hidden></div>
   <div id="bk-body" class="bk-body"></div>
 </section>
 

@@ -334,6 +334,7 @@ func (s *Server) logout(w http.ResponseWriter, r *http.Request) {
 	noStore(w)
 	if isGuest(r) {
 		s.sessions.guests.drop(authedOf(r).session.Hash)
+		go s.forgetGuests()
 	} else if a := authedOf(r); a != nil {
 		s.store.DeleteSession(a.session.Hash)
 		s.store.LogAuthEvent(store.AuthEvent{Time: time.Now(), UserID: a.user.ID, Email: a.user.Email, Kind: "logout",
@@ -375,8 +376,8 @@ func (s *Server) me(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if isGuest(r) {
-		writeJSON(w, http.StatusOK, map[string]any{"guest": true, "role": roleGuest, "email": "",
-			"sessionExpires": a.session.Expires})
+		writeJSON(w, http.StatusOK, map[string]any{"guest": true, "sample": inSample(r), "role": roleGuest, "email": "",
+			"sessionExpires": a.session.Expires, "created": a.session.Created})
 		return
 	}
 	out := map[string]any{

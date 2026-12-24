@@ -3,14 +3,14 @@
 // floors, the next release, the watchlist, the demo account, the last alerts
 // and the latest news. Each section leads to where the thing lives.
 
-import { $, el, api, guard, onLive, quotes, money, signed, ticker, ago, extLink, NUM_LOCALE, markChange, whoAmI } from "./core.js";
+import { $, el, api, guard, onLive, quotes, money, signed, ticker, ago, extLink, NUM_LOCALE, markChange, whoAmI, goTo } from "./core.js";
 import { nextReleases } from "./calendar.js";
 import { rows, account, equityDays, latestAccount } from "./bookmath.js";
 import { balanceLine } from "./bookcharts.js";
 import { price } from "./chart.js";
 import { setPane } from "./sidebar.js";
-import { demoName, locked } from "./demotrials.js";
-import { showDemo } from "./demo.js";
+import { demoName, locked, tallyText } from "./demotrials.js";
+import { openDemo, showDemo } from "./demo.js";
 
 const state = { go: null, timer: 0, watch: [], wired: false };
 
@@ -136,8 +136,8 @@ function hero(trades, s, demo) {
   const worth = live ? live.equity : a.balance, made = worth - start;
   const today = new Date().toLocaleDateString("sv-SE", { timeZone: "Europe/Istanbul" });
   const day = days.find((d) => d.date === today)?.pnl ?? 0;
-  // A demo under a firm's rules has the firm's target, none once it is funded.
-  const target = live?.trial ? live.trial.progress.target : a.target;
+  // A demo has its firm's target, none once it is funded or without a firm.
+  const target = live ? live.trial?.progress.target || 0 : a.target;
   const left = Math.max(0, target - made);
   const at = (d) => new Date(`${d}T00:00:00Z`);
   const date = (o) => new Intl.DateTimeFormat("tr-TR", { timeZone: "UTC", ...o });
@@ -155,7 +155,7 @@ function hero(trades, s, demo) {
     el("div", { class: "hh-stats" }, [
       stat("Bugün", usd(day), cls(day), "Bugün kapanan işlemlerin K/Z toplamı"),
       live ? stat("Açık K/Z", usd(live.float), cls(live.float), "Açık pozisyonların canlı fiyatla K/Z'si; net değere dahildir") : null,
-      target > 0 ? stat("Hedefe kalan", left > 0 ? `${fmt(left, 0)} $` : "tamam", left > 0 ? "" : "pos", `Kâr hedefi ${fmt(target, 0)} $ (${live?.trial ? "firmanın kuralı" : "Journal › Ayarlar"})`) : null,
+      target > 0 ? stat("Hedefe kalan", left > 0 ? `${fmt(left, 0)} $` : "tamam", left > 0 ? "" : "pos", `Kâr hedefi ${fmt(target, 0)} $ (${live ? "firmanın kuralı" : "Journal › Ayarlar"})`) : null,
     ]),
   ]);
   if (days.filter((d) => d.pnl !== null).length < 2) {
@@ -192,12 +192,6 @@ function hero(trades, s, demo) {
   draw(rangeKept(), false);
   box.append(el("div", { class: "hh-chart" }, [el("div", { class: "hh-ranges", role: "group", "aria-label": "Bakiye çizgisinin süresi" }, buttons), line]));
   return box;
-}
-
-// openDemo goes to the chart with the demo account's buttons on.
-function openDemo() {
-  state.go("chart");
-  setTimeout(() => { if (document.getElementById("demo-quick")?.hidden) document.getElementById("btn-demo")?.click(); }, 80);
 }
 
 // cta is the one button an empty card offers: the step that fills it.
@@ -275,6 +269,11 @@ function demoBody(v) {
       el("span", { class: "home-main" }),
       el("b", { class: "home-num", "data-money": "", text: `${money(d.equity)} $` }),
     ])),
+    tallyText(v) ? el("div", { class: "home-row" }, [
+      el("button", { type: "button", class: "home-link", text: "Denemeler", title: "Firma kurallarıyla başlattığın demoların sonuçları", onclick: () => goTo("/journal/denemeler") }),
+      el("span", { class: "home-main" }),
+      el("span", { class: "home-num muted", text: tallyText(v) }),
+    ]) : null,
   ]);
 }
 

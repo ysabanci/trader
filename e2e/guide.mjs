@@ -162,7 +162,7 @@ for (const opt of await js(`[...document.querySelectorAll('#chart-type option')]
 for (const t of await js(`[...document.querySelectorAll('.rail-btn')].map((b) => (b.title || b.getAttribute('aria-label') || '').replace(/\\s*\\(.*\\)\\s*$/, '').trim()).filter(Boolean)`)) if (!has(t)) missing.push(`ray: ${t}`);
 for (const l of ["Tek grafik", "2 · yan yana", "2 · alt alta", "3 · bir büyük, iki küçük", "4 · 2 × 2", "İmleç eşitle", "Zaman eşitle"]) if (!has(l)) missing.push(`düzen: ${l}`);
 for (const l of ["Alarm kur…", "Ayarlar…", "Metni düzenle", "Kopyala", "Çoğalt", "Öne getir", "Arkaya gönder", "Kilitle", "Gizle", "Sil"]) if (!has(l)) missing.push(`sağ tık: ${l}`);
-for (const l of ["Firma", "Program", "Aşama", "Boyut", "Güncel bakiye", "Başlat", "Listede yok, kuralları ben gireceğim", "Bu hesapta daha önce işlem yaptım", "Hesabı değiştir", "Kuralları düzenle", "Faz 2'ye geçtim", "Hesabı kaldır", "Prop hesabım yok"]) if (!has(l)) missing.push(`prop: ${l}`);
+for (const l of ["Firma", "Program", "Aşama", "Boyut", "Güncel bakiye", "Demo başlat", "Gerçek hesabımı izle", "Takibi başlat", "Bu kurallarla demo başlat", "Listede yok, kuralları ben gireceğim", "Bu hesapta daha önce işlem yaptım", "Hesabı değiştir", "Kuralları düzenle", "Faz 2'ye geçtim", "Hesabı kaldır", "Prop hesabım yok"]) if (!has(l)) missing.push(`prop: ${l}`);
 for (const l of ["Keserse", "Üstüne çıkarsa", "Altına inerse", "Bölgeye girerse", "Bölgeden çıkarsa", "Bir kez", "Her seferinde", "Süresiz", "Deneme bildirimi"]) if (!has(l)) missing.push(`alarm: ${l}`);
 check("G11 sitedeki her tıklanabilir öğe kılavuzda anlatılıyor", missing.length === 0, missing.join(" | "));
 

@@ -281,6 +281,8 @@ body.chart-focus .topbar, body.chart-focus .chart-status { display: none; }
 .guard-saved { display: grid; gap: 4px; font-size: 12px; color: var(--text-muted); }
 .guard-acct { display: grid; gap: 4px; }
 .guard-next { margin-top: 6px; justify-self: start; }
+.guard-ways { display: flex; flex-wrap: wrap; gap: 8px; }
+.guard-where .dlg-note { margin-top: 8px; }
 .guard-actions { display: flex; justify-content: space-between; align-items: center; }
 @media (max-width: 520px) { .guard-figures { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 
@@ -1999,6 +2001,7 @@ html:not(.guest) .guest-only, html.guest .no-guest { display: none !important; }
 .login-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 .login-field small { font-size: 11px; }
 .login-field input[aria-invalid="true"] { border-color: var(--down); box-shadow: 0 0 0 3px color-mix(in srgb, var(--down) 20%, transparent); }
+.login-sample { align-self: center; font-size: 13px; }
 .login-links { margin: 2px 0 0; display: flex; justify-content: space-between; gap: 12px; font-size: 13px; }
 .login-links a { color: var(--accent); text-decoration: var(--link-line); text-underline-offset: 3px; }
 .login-links a:hover { text-decoration: underline; }
@@ -2452,11 +2455,11 @@ html:not(.guest) .guest-only, html.guest .no-guest { display: none !important; }
 .demo-dock[hidden] { display: none; }
 .dd-head {
   display: grid; grid-template-columns: minmax(0, 1fr) auto auto;
-  grid-template-areas: "title new new" "which which which" "tabs reset close" "figs figs figs" "trial trial trial" "fees fees fees";
+  grid-template-areas: "title new new" "which which which" "tabs reset close" "figs figs figs" "trial trial trial" "links links links";
   align-items: center; gap: 4px 4px; padding: 2px 6px 8px; flex: none; border-bottom: 1px solid var(--border);
 }
 .dd-head .spacer { display: none; }
-#dd-fees { grid-area: fees; justify-self: start; }
+.dd-links { grid-area: links; display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 8px; }
 .dd-tabs { grid-area: tabs; display: flex; gap: 2px; }
 .dd-title { grid-area: title; padding: 6px 2px 0; font-weight: 600; color: var(--text); }
 .dd-title small { font-size: var(--fs-11); font-weight: 400; color: var(--text-muted); margin-left: 4px; }
@@ -2633,6 +2636,20 @@ html:not(.guest) .guest-only, html.guest .no-guest { display: none !important; }
 .bk-mode button.on { background: var(--surface-3); color: var(--text); font-weight: 600; }
 .bk-body.bk-fill { display: flex; flex-direction: column; }
 
+/* The Journal's accounts as tabs: the total, then each demo and account with how
+   it stands. More than fit scroll sideways. */
+.bk-accounts { display: flex; gap: 4px; flex: none; overflow-x: auto; scrollbar-width: none; padding: 10px var(--gutter, 0) 0; }
+.bk-accounts::-webkit-scrollbar { display: none; }
+.bk-acct {
+  display: grid; gap: 1px; flex: none; padding: 6px 12px 8px; border: 1px solid var(--border); border-radius: var(--r-2);
+  background: none; color: var(--text-2); font: var(--fs-13)/1.35 var(--sans); text-align: left; cursor: pointer; white-space: nowrap;
+}
+.bk-acct:hover { background: var(--surface-2); }
+.bk-acct.on { border-color: var(--text); color: var(--text); }
+.bk-acct b { font-weight: 600; }
+.bk-acct small { font-size: var(--fs-11); color: var(--text-muted); font-variant-numeric: tabular-nums; }
+.bk-acct .pos { color: var(--up); }
+.bk-acct .neg { color: var(--down); }
 .bk-kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 0 24px; flex: none; }
 /* A figure under a rule, with no box round it. */
 .bk-kpi { display: flex; flex-direction: column; gap: 2px; min-width: 0; padding: 10px 0 12px; border-top: 1px solid var(--border); }
@@ -2758,6 +2775,7 @@ h2.cal-title { margin: 0 var(--space-2); font: 600 var(--fs-16) var(--sans); }
 .bk-im-note { margin: 0; color: var(--text-2); }
 .dlg .check-line { flex-direction: row; align-items: flex-start; gap: var(--space-3); color: var(--text-2); cursor: pointer; }
 .dlg .check-line input { width: auto; margin: var(--space-1) 0 0; }
+.dlg .check-line small { display: block; margin-top: 2px; }
 
 .bk-stats { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(330px, 100%), 1fr)); gap: 32px 40px; padding-top: 24px; }
 .bk-charts { grid-template-columns: minmax(0, 1fr); }

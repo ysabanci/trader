@@ -4,8 +4,8 @@
 // A demo is one phase, so one row here is one phase tried. The sums are
 // trialmath.js's; the free demo is held to nothing and is not here.
 
-import { $, el, refill, api, money, num0, signed, day, ticker, goTo } from "./core.js";
-import { showDemo } from "./demo.js";
+import { $, el, refill, api, money, num0, signed, day, ticker } from "./core.js";
+import { openDemo, showDemo } from "./demo.js";
 import { costOfAll, byFirm, habits, apart, whyFailed, linePoints, ENOUGH } from "./trialmath.js";
 const usd = (v) => `${signed(Math.abs(v) < 0.005 ? 0 : v, money)} $`;
 const tone = (v) => (v > 0.005 ? "pos" : v < -0.005 ? "neg" : "");
@@ -26,17 +26,11 @@ export async function renderTrials(body, stays, toJournal) {
   if (stays()) paint(body, toJournal);
 }
 
-// openPane goes to the chart with the demo's pane open.
-function openPane(then = () => {}) {
-  goTo("/grafik");
-  setTimeout(() => { if ($("#demo-quick")?.hidden) $("#btn-demo")?.click(); then(); }, 120);
-}
-
 function paint(body, toJournal) {
   if (!rows.length) {
     refill(body, el("div", { class: "bk-blank" }, [
       el("p", { text: "Henüz deneme yok. Demo hesabı bir prop firmasının kurallarıyla başlat: hedefi tamamlayınca geçer, zarar limiti dolunca kalır, sonucu burada birikir." }),
-      el("button", { type: "button", class: "primary small", text: "Yeni demo başlat", onclick: () => openPane(() => $("#dd-new")?.click()) }),
+      el("button", { type: "button", class: "primary small", text: "Yeni demo başlat", onclick: () => { openDemo(); setTimeout(() => $("#dd-new").click(), 120); } }),
     ]));
     return;
   }
@@ -153,7 +147,7 @@ function rowOf(t, why, toJournal) {
     lineOf(t),
     el("div", { class: "tr-end" }, [
       el("b", { class: `dir ${tone(t.pnl)}`, "data-money": "", text: usd(t.pnl) }),
-      t.state === "open" ? el("button", { type: "button", class: "ghost small", text: "Grafikte aç", onclick: async () => { await showDemo(t.id); openPane(); } })
+      t.state === "open" ? el("button", { type: "button", class: "ghost small", text: "Grafikte aç", onclick: async () => { await showDemo(t.id); openDemo(); } })
         : t.trades ? el("button", { type: "button", class: "ghost small", text: "İşlemleri", title: "Bu denemenin işlemlerini Journal'da göster", onclick: () => toJournal(t.name) }) : null,
     ]),
   ]);

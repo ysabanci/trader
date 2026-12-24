@@ -3,7 +3,7 @@
 // it has ended, and a new one under a firm's programme. The server weighs every
 // price (internal/demo/trial.go) whether this page is open or not.
 
-import { $, el, refill, post, guard, ask, toast, money, signed, stamp, hhmm, goTo } from "./core.js";
+import { $, el, refill, api, post, guard, ask, toast, money, signed, stamp, hhmm, goTo } from "./core.js";
 import { propPicker } from "./proppick.js";
 import { standing } from "./trialmath.js";
 
@@ -21,6 +21,10 @@ export function locked(view) {
   return view.trial?.paused ? "Günlük zarar limiti doldu; bugün yeni işlem yok" : "";
 }
 
+// tallyText says how many trials have been passed and failed, "" before the
+// first has ended.
+export const tallyText = (view) => (view.passed || view.failed ? `${view.passed} geçti · ${view.failed} kaldı` : "");
+
 // paintDemos lists the demos to choose from. The free one alone needs no list.
 export function paintDemos(view) {
   const pick = $("#dd-demo");
@@ -33,6 +37,7 @@ export function paintDemos(view) {
   end.hidden = view.account.state !== "open";
   end.textContent = ruled ? "Bırak" : "Sıfırla";
   end.title = ruled ? "Bu denemeyi sonuçsuz bitir" : "Bakiyeyi baştan başlat";
+  $("#dd-trials").textContent = `${tallyText(view) || "Denemeler"} ›`;
 }
 
 /* ── where it stands ────────────────────────────────────────────────── */
@@ -139,7 +144,6 @@ function result(view, after) {
       a.state === "passed" && next ? el("button", { type: "button", class: "primary small", text: `${next} aşamasını başlat`, onclick: run("/api/demo/next", { id: a.id }) }) : null,
       a.state === "failed" ? el("button", { type: "button", class: "primary small", title: "Aynı firma, program ve boyut; ilk aşamadan", text: "Baştan başla",
         onclick: run("/api/demo/start", { firm: r.firm, program: r.program, size: a.start }) }) : null,
-      r ? el("button", { type: "button", class: "linkish", text: "Denemeler", onclick: () => goTo("/journal/denemeler") }) : null,
     ]),
   ]);
 }
@@ -148,17 +152,32 @@ function result(view, after) {
 
 let dlg = null;
 
-// openNew asks which firm's programme the new demo runs under. free starts the
-// one without rules over.
-export function openNew(after, free) {
+// openNew asks which firm's programme the new demo runs under. The trades
+// already made in the free demo can be counted into it, where that began with
+// the same balance. free starts the one without rules over.
+export function openNew(view, after, free) {
   dlg?.remove();
   let picked = null;
+  const old = view?.demos.find((d) => d.name === FREE && d.state === "open" && d.trades > 0);
+  const tick = el("input", { type: "checkbox", id: "dn-count" });
+  const count = old && el("label", { class: "check-line", hidden: "" }, [tick, el("span", {}, [
+    `Serbest demomdaki ${old.trades} işlemi de bu kurallarla say`,
+    el("small", { class: "dlg-note", text: "Sırayla kurallara vurulur: hedefi tutturduğu ya da limiti aştığı yerde o deneme biter, sonraki işlemler yeni denemeye yazılır. Serbest demonun yerini bunlar alır." }),
+  ])]);
   const go = el("button", { type: "submit", class: "primary", disabled: "", text: "Başlat" });
-  const picker = propPicker({ onPick: (p) => { picked = p; go.disabled = !p; } });
+  const picker = propPicker({ onPick: (p) => {
+    picked = p;
+    go.disabled = !p;
+    if (!count) return;
+    count.hidden = p?.initialBalance !== old.start;
+    if (count.hidden) tick.checked = false;
+  } });
+  // The account being tracked is the likeliest: its programme stands chosen.
+  Promise.all([api("/api/prop/account"), picker.ready]).then(([v]) => { if (v.profile && picker.untouched()) picker.set(v.profile); }).catch(() => {});
   const form = el("form", {}, [
     el("h3", { text: "Yeni demo" }),
     el("p", { class: "dlg-note", text: "Firmanı, programını ve boyutunu seç. Demo o firmanın limitleri, hedefi ve komisyonuyla başlar: limit aşılınca kalır, hedef tamamlanınca geçer. Açık demoların da sürer." }),
-    picker.node, picker.note,
+    picker.node, picker.note, count,
     el("div", { class: "dlg-actions" }, [
       el("button", { type: "button", class: "linkish", text: "Kuralsız, serbest demo", onclick: () => { dlg.close(); free(); } }),
       el("span", { class: "dlg-spacer" }),
@@ -171,9 +190,9 @@ export function openNew(after, free) {
     go.disabled = true;
     guard(async () => {
       try {
-        const a = await post("/api/demo/start", { firm: picked.firm, program: picked.program, phase: picked.phase, size: picked.initialBalance });
+        const res = await post(tick.checked ? "/api/demo/count" : "/api/demo/start", { firm: picked.firm, program: picked.program, phase: picked.phase, size: picked.initialBalance });
         dlg.close();
-        toast(`${a.name} başladı`);
+        toast(tick.checked ? `${old.trades} işlem sayıldı: ${res.passed} geçti, ${res.failed} kaldı` : `${res.name} başladı`);
         await after();
       } finally {
         go.disabled = false;
