@@ -314,7 +314,8 @@ const n0 = nf(0, 0), n1 = nf(0, 1), n2 = nf(2, 2);
 // minus writes a formatted figure's sign as a minus and not a hyphen, which
 // is half its width: the same loss was −1.90% on one page and -1.90% on the
 // next. Every figure shown goes through here or is signed by signed().
-export const minus = (text) => String(text).replace(/^-/, "−");
+// What rounds to nothing has no sign: −0.001 is 0.00.
+export const minus = (text) => String(text).replace(/^-(?=0(\.0+)?%?$)/, "").replace(/^-/, "−");
 // signed puts a figure's sign before it, and none before a zero: text writes
 // the size (money, a percentage), v says which way.
 export const signed = (v, text) => {

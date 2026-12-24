@@ -261,7 +261,7 @@ function renderFilter() {
     type: "button", class: "bk-acct" + (name === state.filter ? " on" : ""), "data-account": name, "aria-pressed": String(name === state.filter),
     onclick: () => { state.filter = name; render(); },
   }, [el("b", { text }), el("small", {}, parts.filter(Boolean))]);
-  const sum = (v) => (v === null ? null : el("span", { class: sign(Math.round(v * 100)), "data-money": "", text: usdText(v) }));
+  const sum = (v) => (v === null ? null : el("span", { class: sign(cents(v)), "data-money": "", text: usdText(v) }));
   state.tabs = list.length > 1;
   refill($("#bk-accounts"),
     tab("", "Toplam", [`${all.length} işlem `, sum(made.length ? made.reduce((n, a) => n + a.pnl, 0) : null)]),
@@ -360,6 +360,7 @@ function render() {
 const fmtN = (v, d = 2) => (v === null || v === undefined || !isFinite(v) ? "" : minus(v.toLocaleString(NUM_LOCALE, { minimumFractionDigits: d, maximumFractionDigits: d })));
 const fmtPct = (v, d = 2) => (v === null || v === undefined || !isFinite(v) ? "" : minus(`${(v * 100).toFixed(d)}%`));
 const sign = (v) => (v > 0 ? "pos" : v < 0 ? "neg" : "");
+const cents = (v) => Math.round(v * 100); // as it is written: 0.00 is neither
 
 // cellValue is what an input shows for a column of a row.
 function inputValue(c, x) {
@@ -1188,7 +1189,7 @@ function renderStats(body) {
     const tb = el("tbody");
     for (const x of g) {
       tb.append(el("tr", {}, [el("td", { text: x.name }), el("td", { class: "r", text: String(x.n) }), el("td", { class: "r", text: P(x.winRate) }),
-        el("td", { class: "r " + sign(x.totalR), text: fmtN(x.totalR) }), el("td", { class: "r " + sign(x.avgR), text: fmtN(x.avgR) })]));
+        el("td", { class: "r " + sign(cents(x.totalR)), text: fmtN(x.totalR) }), el("td", { class: "r " + sign(cents(x.avgR)), text: fmtN(x.avgR) })]));
     }
     if (!g.length) tb.append(el("tr", {}, [el("td", { colspan: "5", class: "muted", text: "—" })]));
     t.append(tb);
