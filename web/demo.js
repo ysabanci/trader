@@ -108,6 +108,7 @@ export const refresh = guard(async () => {
   for (const p of state.view.positions) state.specs.set(p.symbol, { ...state.specs.get(p.symbol), contract: p.contract, rate: p.rate });
   renderDock();
   paintQuick();
+  document.dispatchEvent(new CustomEvent("demo-read", { detail: state.view })); // the figure in the top bar is its (propguard.js)
   state.ctx?.redraw();
   // The firm's day turns with nothing said: its limit, and whether trades are
   // taken, are asked for again as it does.
@@ -446,16 +447,22 @@ const submit = guard(async () => {
 
 /* ── the account panel ──────────────────────────────────────────────── */
 
-function figures() {
-  const v = state.view;
-  if (!v) return null;
-  let float = 0;
-  for (const p of v.positions) {
+// atQuotes is a demo's view with its open trades at the price they would close at
+// now; one without a quote keeps the server's figure.
+export function atQuotes(v) {
+  if (!v?.account) return v;
+  const positions = (v.positions || []).map((p) => {
     const px = closePrice(p);
-    float += px ? pnl(p, px) : (p.float || 0);
-  }
-  const bal = v.account.balance;
-  return { bal, float, equity: bal + float, total: bal + float - v.account.start, start: v.account.start };
+    return px ? { ...p, float: pnl(p, px) } : p;
+  });
+  const float = positions.reduce((sum, p) => sum + (p.float || 0), 0);
+  return { ...v, positions, float, equity: v.account.balance + float };
+}
+
+function figures() {
+  if (!state.view) return null;
+  const { account: a, float, equity } = atQuotes(state.view);
+  return { bal: a.balance, float, equity, total: equity - a.start, start: a.start };
 }
 
 function renderFigures() {
