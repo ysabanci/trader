@@ -1,0 +1,53 @@
+# Strings that look Turkish and that nobody reads in English (complete_test.go).
+
+# addresses of the pages, and the keys records are found by
+app.js haberler
+app.js profil
+app.js denemeler
+app.js ayarlar
+app.js takvim
+app.js liste
+app.js birincil
+app.js ajans
+app.js kripto
+app.js bt-analiz
+app.js /journal/liste${b.sel ? `/${b.sel}` : ""}
+app.js /journal/takvim/${b.month}
+themeboot.js grafit
+themes.js koyu
+themes.js grafit
+
+# a language keeps its own name
+* language english turkish türkçe
+
+# classes, and what a figure is kept under
+* bk-alarm
+* sym-chg dir
+* chg dir
+* wg-avg dir
+book.js kpi|${state.tab}|${state.view === "day" ? state.day : state.month}|${state.filter}|${label}
+
+# panics, log lines, and errors that only another error is made of
+auth/password.go tanınmayan şifre özeti
+auth/password.go desteklenmeyen argon2 sürümü
+auth/password.go argon2 parametreleri sınır dışında
+auth/password.go bozuk özet
+bot/bot.go bot: komut adı a-z0-9_ olmalı:
+bot/bot.go için Run yok
+bot/bot.go bot: iki komut aynı adı kullanıyor:
+bot/bot.go bot: %s komutu yapılamadı: %v
+levels/levels.go seansını içermiyor
+server/admin.go %s bir soket değil, silinmedi
+store/backup.go *
+store/deleteuser.go UPDATE auth_events SET agent=REPLACE(agent, ?, 'silinmiş hesap') WHERE INSTR(agent, ?) > 0
+
+# the made-up prices the tests run on
+market/synthetic.go *
+
+# words looked for in a headline, in a workbook, in what was typed
+news/news.go türk lirası
+news/news.go gümüş
+server/bookimport.go örnek satır
+server/bookimport.go satış
+server/bookimport.go günlük maks
+server/bookimport.go giriş tf

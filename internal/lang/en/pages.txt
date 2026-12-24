@@ -1,0 +1,714 @@
+# The pages themselves (html)
+
+# login.html
+
+Terminal · Giriş
+Terminal · Sign in
+
+Canlı grafik, çizim araçları, demo hesap, fiyat alarmları ve işlem günlüğü. Ücretsiz; hesap açmadan denenir.
+Live charts, drawing tools, a demo account, price alerts and a trading journal. Free; try it without an account.
+
+tr_TR
+en_GB
+
+Terminal: canlı grafik, demo hesap ve işlem günlüğü
+Terminal: live charts, demo account and trading journal
+
+Ücretsiz. Hesap açmadan dene.
+Free. Try it without an account.
+
+Terminal
+
+Grafik, demo işlem ve günlük tek yerde
+Charts, demo trading and journal in one place
+
+Canlı fiyatlarla çizim yap, sanal parayla işlem dene, sonucunu günlüğünde gör. Ücretsiz.
+Draw on live prices, try trades with play money and see your results in your journal. Free.
+
+Hesap açmadan dene
+Try it without an account
+
+Örnek işlemlerle dolu, salt okunur bir hesap açılır
+Opens a read-only account filled with sample trades
+
+ya da dolu hâlini gör
+or see it filled in
+
+Sana boş bir deneme hesabı açılır, e-posta istenmez. Ertesi gün kendiliğinden silinir.
+You get an empty trial account, no email needed. It deletes itself the next day.
+
+Altın grafiği: Fibonacci çizimi, fiyat alarmı ve demo işlemin giriş ve çıkışı
+Gold chart: a Fibonacci drawing, a price alert and the entry and exit of a demo trade
+
+Kripto, altın, forex ve endeksler canlı
+Crypto, gold, forex and indices, live
+
+İstersen bir prop firmasının kurallarıyla demo
+Demo with a prop firm's rules if you like
+
+Fiyat alarmı tarayıcına ya da Telegram'ına gelir
+Price alerts reach your browser or Telegram
+
+E-posta veya kullanıcı adı
+Email or username
+
+Şifre
+Password
+
+Şifremi unuttum
+Forgot password?
+
+Yatırım tavsiyesi değildir. Grafikler
+Not investment advice. Charts are drawn with
+
+Lightweight Charts™ ile çizilir.
+Lightweight Charts™.
+
+Kaynak kodu
+Source code
+
+herkese açık.
+is public.
+
+# register.html
+
+Terminal · Kayıt ol
+Terminal · Sign up
+
+Ücretsiz. Başvurular elle onaylanır; onaylanınca hesabını açacağın bağlantı e-postana gelir.
+Free. Requests are approved by hand; once approved, a link to open your account arrives by email.
+
+Ad
+First name
+
+Soyad
+Last name
+
+Kullanıcı adı
+Username
+
+3–20 karakter: küçük harf, rakam, _ ve .
+3–20 characters: lowercase letters, digits, _ and .
+
+E-posta
+Email
+
+En az 12 karakter. Kelimelerden bir cümle de olur.
+At least 12 characters. A sentence of words works too.
+
+Şifre (tekrar)
+Confirm password
+
+Web sitesi
+Website
+
+Başvur
+Request access
+
+Zaten hesabın var mı? Giriş yap
+Already have an account? Sign in
+
+Giriş sayfasına dön
+Back to sign in
+
+# activate.html
+
+Terminal · Hesabı etkinleştir
+Terminal · Activate account
+
+Başvurun onaylandı. Hesabını açmak için etkinleştir.
+Your request was approved. Activate to open your account.
+
+Hesabımı etkinleştir
+Activate my account
+
+Yeniden başvur
+Request again
+
+# forgot.html
+
+Terminal · Şifremi unuttum
+Terminal · Forgot password
+
+Hesabının e-posta adresini yaz, sıfırlama bağlantısı gönderelim.
+Enter your account's email address and we'll send you a reset link.
+
+Bağlantı gönder
+Send link
+
+# reset.html
+
+Terminal · Yeni şifre
+Terminal · New password
+
+Yeni şifreni belirle. Bütün cihazlardaki oturumların kapanacak.
+Set your new password. You'll be signed out on all your devices.
+
+Yeni şifre
+New password
+
+Yeni şifre (tekrar)
+Confirm new password
+
+Şifreyi değiştir
+Change password
+
+Yeni bağlantı iste
+Request a new link
+
+# index.html
+
+Pano · ▾ Haberler
+Dashboard · ▾ News
+
+Grafik · ▾ ChartGo ve kayıtlı grafikler
+Chart · ▾ ChartGo and saved charts
+
+Journal · ▾ Günlük ve Araştırma (backtest)
+Journal · ▾ Journal and research (backtest)
+
+Hesap açmadan deniyorsun
+You're trying it without an account
+
+Tutarlar gizli · göstermek için tıkla (⌥P)
+Amounts hidden · click to show (⌥P)
+
+Canlı bağlantı durumu
+Live connection status
+
+bağlanıyor…
+connecting…
+
+Grafiğin saat dilimindeki saat
+Time in the chart's time zone
+
+Kılavuz (?)
+Guide (?)
+
+Tema değiştir
+Change theme
+
+Kayıt istekleri
+Sign-up requests
+
+Kullanıcılar
+Users
+
+Sistem
+System
+
+Çıkış yap
+Sign out
+
+Tüm cihazlardan çık
+Sign out of all devices
+
+Kaynaklar ve filtre
+Sources and filter
+
+Kaynaklar
+Sources
+
+Şimdi yenile
+Refresh now
+
+Haberleri yenile
+Refresh news
+
+Filtre
+Filter
+
+Başlıkta ara…
+Search headlines…
+
+Yalnız favoriler
+Favorites only
+
+Haber akışı
+News feed
+
+Haftanın takvimi
+This week's calendar
+
+Sembol ara — ya da grafikte bir harf yaz
+Search symbol — or type a letter on the chart
+
+Grafik tipi
+Chart type
+
+Mum
+Candles
+
+İçi boş mum
+Hollow candles
+
+Heikin Ashi
+
+Bar (OHLC)
+Bars (OHLC)
+
+Alan
+Area
+
+Taban çizgisi
+Baseline
+
+Göstergeler · ⌥H: hepsini gizle/göster
+Indicators · ⌥H: hide/show all
+
+Katmanlar: anahtar seviyeler, seans tablosu ve kutuları, haber bayrakları, göstergeler
+Layers: key levels, session table and boxes, news flags, indicators
+
+ICT seans kutuları, 30 dakika ve altında (Asya, Londra, NY AM, NY öğle, NY PM)
+ICT session boxes, on 30m and lower (Asia, London, NY AM, NY lunch, NY PM)
+
+Odak modu: grafik bütün ekranı kaplar (⇧F) · çıkmak için Esc
+Focus mode: the chart fills the whole screen (⇧F) · Esc to exit
+
+Diğer: çoklu grafik, odak modu, ekran görüntüsü, işlem kaydı, grafik ayarları
+More: multi-chart layout, focus mode, screenshot, log a trade, chart settings
+
+Bu bardan işlem kaydet (J)
+Log trade from this bar (J)
+
+Tek tıkla işlem: kapalı
+One-click trading: off
+
+Tek tıkla işlem
+One-click trading
+
+En yeni bara git
+Go to the latest bar
+
+Açık pozisyon, demo hesabı açar
+Open positions, opens the demo account
+
+Demo hesap: grafikte AL/SAT, yan panelde pozisyonlar
+Demo account: BUY/SELL on the chart, positions in the side panel
+
+Bu grafikteki tüm çizimleri sil
+Delete all drawings on this chart
+
+Çizimleri temizle
+Clear drawings
+
+Grafiğin saati; basınca saat dilimi
+Chart time; click for the time zone
+
+Yüzde ölçeği: ekrandaki ilk bara göre % değişim
+Percent scale: % change from the first bar on screen
+
+Logaritmik ölçek
+Log scale
+
+log
+
+Otomatik ölçek: fiyatı ekrana sığdırır. Grafiği yukarı-aşağı sürükleyince kapanır.
+Auto scale: fits the price to the screen. Turns off when you drag the chart up or down.
+
+oto
+auto
+
+Paneli kapat
+Close panel
+
+Sırala ve çıkar
+Sort and remove
+
+ara: btc, eur, altin, nasdaq…
+search: btc, eur, gold, nasdaq…
+
+Günlük değişim — kripto: 00:00 UTC açılışından; altın, gümüş, petrol (Binance): New York 17:00 açılışından; forex, vadeli ve endeksler: önceki kapanıştan
+Daily change — crypto: from the 00:00 UTC open; gold, silver, oil (Binance): from the New York 17:00 open; forex, futures and indices: from the previous close
+
+sanal para, gerçek fiyatlar
+play money, real prices
+
+Bir prop firmasının kurallarıyla yeni demo başlat
+Start a new demo with a prop firm's rules
+
+Hangi demo
+Which demo
+
+Pozisyonlar
+Positions
+
+Emirler
+Orders
+
+Geçmiş
+History
+
+Demo işlemlerinden kimin komisyonu kesilsin
+Whose commission is deducted from demo trades
+
+Firma kurallarıyla başlattığın demoların sonuçları (Journal › Denemeler)
+Results of demos you started with firm rules (Journal › Attempts)
+
+Denemeler ›
+Attempts ›
+
+Demo hesabı gizle
+Hide demo account
+
+İzleme listesi (W)
+Watchlist (W)
+
+Demo hesap: pozisyonlar, emirler, geçmiş
+Demo account: positions, orders, history
+
+Çizim ayarı
+Drawing settings
+
+İsim, not, etiket, sembol…
+Name, note, tag, symbol…
+
+İşlem günlüğü
+Trade log
+
+Prop profili
+Prop profile
+
+Varsayılan risk %
+Default risk %
+
+Kırılım
+Breakdown
+
+setup, seans ve sembole göre
+by setup, session and symbol
+
+Backtest
+
+BT Analiz
+Backtest analysis
+
+Liste
+List
+
+Trade_Journal Excel dosyası: içe ya da dışa aktar
+Trade_Journal Excel file: import or export
+
+Excel ▾
+
+Excel'den içe aktar
+Import from Excel
+
+Ayarlar sayfasını da al (bakiye, kurallar, listeler, maliyetler: şimdiki ayarların yerine geçer)
+Also import the Settings sheet (balance, rules, lists, costs: replaces your current settings)
+
+İçe aktar
+Import
+
+Kripto doğrudan (BTCUSDT), diğerleri
+Crypto as is (BTCUSDT), others with the
+
+yahoo:
+
+önekiyle
+prefix
+
+Geçmiş (gün)
+History (days)
+
+Strateji
+Strategy
+
+Gelişmiş: sermaye, komisyon, kayma, risk
+Advanced: capital, commission, slippage, risk
+
+Başlangıç sermayesi
+Starting capital
+
+Komisyon (bps / işlem)
+Commission (bps / trade)
+
+Kayma (bps / işlem)
+Slippage (bps / trade)
+
+Açığa satışa izin ver
+Allow short selling
+
+Stop (ATR katı, 0 = yok)
+Stop (ATR multiple, 0 = none)
+
+Hedef (R, 0 = yok)
+Target (R, 0 = none)
+
+İşlem başı risk % (0 = tüm sermaye)
+Risk per trade % (0 = all capital)
+
+Maks. kaldıraç
+Max leverage
+
+Sınav dönemi % (0 = yok)
+Test period % (0 = none)
+
+Stop ATR ile ölçülür ve sinyal barının kapanışındaki ATR kullanılır. Aynı bar hem stop'a hem hedefe değerse stop sayılır. Sınav dönemi, verinin son kısmını ayrı raporlar: parametreler yalnız geçmişe uyuyorsa orada görünür.
+The stop is measured in ATR, using the ATR at the close of the signal bar. If one bar hits both the stop and the target, it counts as the stop. The test period reports the last part of the data separately: if the parameters only fit the past, it shows there.
+
+Prop firma profili
+Prop firm profile
+
+Seçilirse simülasyon bu firmanın kurallarına karşı da yargılanır
+If one is chosen, the simulation is also judged against that firm's rules
+
+Backtest çalıştır
+Run backtest
+
+Prop firma profilleri
+Prop firm profiles
+
++ Yeni profil
++ New profile
+
+Backtest metrikleri
+Backtest metrics
+
+İşlem listesi
+Trade list
+
+Giriş ve şifre sıfırlama adresi; buradan değiştirilemez.
+Sign-in and password-reset address; it can't be changed here.
+
+Şifre değiştir
+Change password
+
+Diğer cihazlardaki oturumlar kapanır
+Sessions on other devices will be signed out
+
+Mevcut şifre
+Current password
+
+Oturumlar
+Sessions
+
+Diğer cihazlardan çık
+Sign out of other devices
+
+Hakkında
+About
+
+Yatırım tavsiyesi değildir.
+Not investment advice.
+
+Bu uygulama bir analiz ve kayıt aracıdır. Gösterilen fiyatlar, seviyeler ve işaretler gecikmeli, eksik ya da hatalı olabilir; işlem kararları ve sonuçları yalnızca sana aittir.
+This app is an analysis and record-keeping tool. The prices, levels and marks shown may be delayed, incomplete or wrong; trading decisions and their results are yours alone.
+
+Fiyatlar: Binance (kripto; altın, gümüş ve petrol vadelileri), Hyperliquid (US500, NAS100) ve Yahoo Finance (forex, öteki endeksler, borsa vadelileri — bazıları 10 dakika gecikmeli).
+Prices: Binance (crypto; gold, silver and oil futures), Hyperliquid (US500, NAS100) and Yahoo Finance (forex, other indices, exchange futures — some delayed 10 minutes).
+
+Grafikler
+Charts are drawn with
+
+'in açık kaynak kütüphanesiyle çizilir: TradingView Lightweight Charts™ · Copyright © 2026 TradingView, Inc. · Apache 2.0 lisansı.
+'s open-source library: TradingView Lightweight Charts™ · Copyright © 2026 TradingView, Inc. · Apache 2.0 license.
+
+Hesabı sil
+Delete account
+
+Geri alınamaz.
+This can't be undone.
+
+Hesabın ve içindeki her şey hemen silinir: izleme listen, alarmların, çizimlerin, kayıtlı grafiklerin, demo hesabın, Journal'ın, prop profillerin ve ayarların. Yedeklerdeki kopyalar yaklaşık 30 gün içinde kendiliğinden silinir.
+Your account and everything in it is deleted right away: your watchlist, alerts, drawings, saved charts, demo account, Journal, prop profiles and settings. Copies in backups are deleted automatically within about 30 days.
+
+İşlemlerini saklamak istersen önce
+If you want to keep your trades, first
+
+Journal'ını Excel olarak indir
+download your Journal as Excel
+
+Silmek için şifren
+Your password to confirm
+
+Hesabımı kalıcı olarak sil
+Permanently delete my account
+
+İzleme listesini aç
+Open watchlist
+
+Sola kaydır
+Scroll left
+
+Sağa kaydır
+Scroll right
+
+Yenile
+Refresh
+
+SEMBOL ara…
+Search SYMBOL…
+
+tf
+
+Stop (SL)
+
+isteğe bağlı
+optional
+
+Hedef (TP)
+Target (TP)
+
+Giriş zamanı
+Entry time
+
+Pozisyon büyüklüğü / risk hesabı
+Position size / risk calculator
+
+Hacim (lot)
+Volume (lots)
+
+Hesap bakiyesi
+Account balance
+
+Riskten lot hesapla
+Calculate lots from risk
+
+Lotu ben gireyim
+I'll enter the lots
+
+SL mesafe (pip)
+SL distance (pips)
+
+TP mesafe (pip)
+TP distance (pips)
+
+FVG, Order block, BOS…
+
+Neden girdin, ne öğrendin
+Why you entered, what you learned
+
+▶ İşlemi ileri sar
+▶ Fast-forward the trade
+
+Mumları tarayıp çıkışı ve en kötü fiyatı kendisi bulur. Stop gerektirir.
+Scans the candles and finds the exit and the worst price itself. Needs a stop.
+
+Sonucu elle gir
+Enter the result manually
+
+Hedefte kapandı
+Closed at target
+
+Stop oldu
+Stopped out
+
+Elle kapatıldı
+Closed manually
+
+Çıkış zamanı
+Exit time
+
+En kötü fiyat (MAE)
+Worst price (MAE)
+
+Profil adı
+Profile name
+
+ör. FTMO 100K Faz 1
+e.g. FTMO 100K Phase 1
+
+Limitler
+Limits
+
+Kâr hedefi (%)
+Profit target (%)
+
+0 = hedef yok (fonlanmış hesap)
+0 = no target (funded account)
+
+Günlük zarar limiti (%)
+Daily loss limit (%)
+
+Toplam zarar limiti (%)
+Max loss limit (%)
+
+Düşüş türü
+Drawdown type
+
+Statik — başlangıç bakiyesinden
+Static — from the starting balance
+
+Gün sonu takipli — en yüksek kapanış bakiyesinden
+End-of-day trailing — from the highest closing balance
+
+Bakiye takipli — en yüksek kapanan bakiyeden, anında
+Balance trailing — from the highest closed balance, instantly
+
+Anlık takipli — en yüksek net değerden
+Equity trailing — from the highest equity
+
+Sıfırlama saati
+Reset time
+
+günlük limitin yenilendiği saat
+when the daily limit renews
+
+Sıfırlama saat dilimi
+Reset time zone
+
+Günlük limit, o günün açılış bakiyesinin yüzdesi
+The daily limit is a percentage of that day's opening balance
+
+Günlük limit dolunca hesap kapanmaz, yalnız o gün işlem durur
+Hitting the daily limit doesn't close the account, it only stops trading for that day
+
+Gün kuralları
+Day rules
+
+0 = kural yok
+0 = no rule
+
+Asgari işlem günü
+Minimum trading days
+
+Asgari kârlı gün
+Minimum profitable days
+
+Kârlı gün eşiği (%)
+Profitable day threshold (%)
+
+başlangıç bakiyesinin yüzdesi
+percent of the starting balance
+
+Tutarlılık: en iyi gün payı (%)
+Consistency: best day share (%)
+
+ihlal sayılmaz, ödemeyi bekletir
+not a violation, holds the payout back
+
+FTMO
+
+Para birimi
+Currency
+
++ Not ekle
++ Add note
+
+Bu profil hakkında hatırlatma
+A reminder about this profile
+
+Chart'ı kaydet
+Save chart
+
+Kaydedilecek grafiğin önizlemesi
+Preview of the chart to be saved
+
+ör. EURUSD Londra seansı FVG
+e.g. EURUSD London session FVG
+
+Ne gördün, tez neydi?
+What did you see, what was the thesis?
+
+fvg, ob, killzone (virgülle)
+fvg, ob, killzone (comma-separated)
+
+Ana gezinme
+Main navigation
+
+Son
+Last
+
+https://trader.yigitsabanci.com/og.jpg
+https://trader.yigitsabanci.com/og.jpg?lang=en

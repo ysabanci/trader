@@ -1,0 +1,2532 @@
+# Demo account, prop firms, journal, backtest
+
+# book.js
+
+No
+#
+
+Tarih
+Date
+
+Gün
+Day
+
+Saat (TR)
+Time (TR)
+
+Sembol
+Symbol
+
+Seans / KZ
+Session / KZ
+
+Setup
+
+HTF Bias
+
+Nötr
+Neutral
+
+Lot
+Lots
+
+Risk ($)
+
+TP
+
+Gece taşındı?
+Held overnight?
+
+Evet
+Yes
+
+Hayır
+No
+
+komisyon dahil
+commission included
+
+Plan R:R
+
+Sonuç R
+Result R
+
+Sonuç
+Result
+
+MAE (R)
+
+Açıkken gidilen en kötü nokta, R olarak: (en kötü fiyat − giriş) ÷ (giriş − stop)\nDemo işlemlerinde sunucu ölçer (long bid'le, short ask'le)
+Worst point reached while the trade was open, in R: (worst price − entry) ÷ (entry − stop)\nFor demo trades the server measures it (long at bid, short at ask)
+
+MFE (R)
+
+Açıkken gidilen en iyi nokta, R olarak: (en iyi fiyat − giriş) ÷ (giriş − stop)\nSonuç R'den büyükse aradaki fark masada kalan
+Best point reached while the trade was open, in R: (best price − entry) ÷ (entry − stop)\nIf it's above Result R, the difference is what was left on the table
+
+Risk %
+
+Bakiye
+Balance
+
+Günlük K/Z
+Daily P&L
+
+Zirveden drawdown %
+Drawdown from peak %
+
+Kurallara uydum?
+Followed the rules?
+
+Duygu
+Emotion
+
+Hata / Ders
+Mistake / Lesson
+
+Ekran görüntüsü
+Screenshot
+
+Zarar serisi
+Losing streak
+
+Kazanç serisi
+Winning streak
+
+Giriş TF
+Entry TF
+
+Kural sürümü
+Rule version
+
+Örneklem
+Sample
+
+Geliştirme
+Development
+
+Kör test
+Blind test
+
+Manuel R
+Manual R
+
+fiyatsız işlemde sonuç, R olarak
+result of a trade without prices, in R
+
+stop vurulana kadar (en geç gün sonu) lehine gidilen en uzak nokta
+furthest point in your favor before the stop was hit (end of day at the latest)
+
+Brüt R
+Gross R
+
+Maliyet (R)
+Cost (R)
+
+Net R
+
+Kümülatif net R
+Cumulative net R
+
+Drawdown (R)
+
+Tüm kurallar sağlandı?
+All rules met?
+
+Kontrol
+Check
+
+Deneme no
+Attempt #
+
+Deneme K/Z %
+Attempt P&L %
+
+Gün K/Z % (deneme içi)
+Day P&L % (in attempt)
+
+Challenge
+
+geçti
+passed
+
+kaldı
+failed
+
+bırakıldı
+abandoned
+
+Toplam
+Total
+
+`${all.length} işlem`
+`${all.length} trade${all.length === 1 ? "" : "s"}`
+
+`${DEMO_STATE[a.state] || `${a.n} işlem`}`
+`${DEMO_STATE[a.state] || `${a.n} trade${a.n === 1 ? "" : "s"}`}`
+
+`${state.rows.length} işlem`
+`${state.rows.length} trade${state.rows.length === 1 ? "" : "s"}`
+
+Seans
+Session
+
+Kural
+Rule
+
+Sürüm
+Version
+
+MFE
+
+Henüz backtest işlemi yok. Geri oynatmada kaydettiğin işlemler de buraya düşer.
+No backtest trades yet. Trades you save in Replay show up here too.
+
+Henüz işlem yok. Demo hesapta açtığın işlemler buraya kendiliğinden düşer.
+No trades yet. Trades you open on the demo account show up here on their own.
+
++ Backtest işlemi
++ Backtest trade
+
++ İşlem
++ Trade
+
+`Yeni işlem · ${d.symbol || "sembol, yön ve giriş bekleniyor"}`
+`New trade · ${d.symbol || "waiting for symbol, side and entry"}`
+
+Ayrıntısını görmek ve düzenlemek için bir işlem seç.
+Select a trade to see its details and edit it.
+
+← Liste
+← List
+
+İşlem kaydedildi
+Trade saved
+
+Sembol, yön ve giriş fiyatı (ya da manuel R) girilince kaydedilir
+Saved once you enter a symbol, side and entry price (or manual R)
+
+Sembol, yön ve giriş fiyatı girilince kaydedilir
+Saved once you enter a symbol, side and entry price
+
+`${what} işlemi silindi`
+`${what} trade deleted`
+
+Kazanç
+Win
+
+Zarar
+Loss
+
+BE
+
+R = K/Z ÷ risk ($); ikisi de yoksa (çıkış − giriş) ÷ (giriş − stop)
+R = P&L ÷ risk ($); if either is missing, (exit − entry) ÷ (entry − stop)
+
+`Kazanç: R > ${fmtN(be)} · zarar: R < −${fmtN(be)} · arası BE (Ayarlar'daki BE eşiği)`
+`Win: R > ${fmtN(be)} · loss: R < −${fmtN(be)} · in between is BE (BE threshold in Settings)`
+
+R'siz: stop'u da Risk ($)'ı da olmayan kapanmış işlem. R'si ve sonucu yok, kazanma oranına ve R toplamlarına girmez; K/Z'si Net K/Z'ye girer.
+No R: a closed trade with neither a stop nor Risk ($). It has no R and no result, so it stays out of the win rate and R totals; its P&L still counts toward Net P&L.
+
+Birden çok hesabın işlemi birlikte gösteriliyor. K/Z'leri toplanır ama bakiyeleri toplanmaz: getiri, drawdown ve limitler için üstteki sekmelerden bir hesap seç.
+Trades from several accounts are shown together. Their P&L adds up but their balances don't: pick one account from the tabs above for return, drawdown and limits.
+
+`${c.wins}K / ${c.losses}Z${c.be ? ` / ${c.be}BE` : ""}${c.open ? ` · ${c.open} açık` : ""}${c.noR ? ` · ${c.noR} R'siz` : ""}`
+`${c.wins}W / ${c.losses}L${c.be ? ` / ${c.be}BE` : ""}${c.open ? ` · ${c.open} open` : ""}${c.noR ? ` · ${c.noR} no R` : ""}`
+
+Önceki ay
+Previous month
+
+Sonraki ay
+Next month
+
+Bugün
+Today
+
+Ay K/Z
+Month P&L
+
+Bu ay girilen işlemlerin K/Z toplamı (K/Z'si yazılı olanlar)
+Total P&L of the trades entered this month (those with a P&L)
+
+Toplam R
+Total R
+
+`${m.noR} işlem R'siz`
+`${m.noR} trade${m.noR === 1 ? "" : "s"} with no R`
+
+`Bu ayın işlemlerinin R toplamı\n${TIP.r}\n${TIP.noR}`
+`Total R of this month's trades\n${TIP.r}\n${TIP.noR}`
+
+Kazanma oranı
+Win rate
+
+`${m.n} işlem · ${counts(m)}`
+`${m.n} trade${m.n === 1 ? "" : "s"} · ${counts(m)}`
+
+`Kazanma oranı = kazanç ÷ (kazanç + zarar), BE sayılmaz\n${TIP.result(state.settings.breakevenR)}\n${TIP.noR}`
+`Win rate = wins ÷ (wins + losses), BE not counted\n${TIP.result(state.settings.breakevenR)}\n${TIP.noR}`
+
+En iyi gün
+Best day
+
+En kötü gün
+Worst day
+
+Hafta
+Week
+
+Bir kural bozuldu
+A rule was broken
+
+Not ya da ders var
+Has a note or lesson
+
+`${d.open} açık işlem`
+`${d.open} open trade${d.open === 1 ? "" : "s"}`
+
+`${dayShort(c.date)} · ${d.n} işlem${d.pnl !== null ? ` · ${usdText(d.pnl)}` : ""}${d.scored ? ` · ${rText(d.r)}` : ""}`
+`${dayShort(c.date)} · ${d.n} trade${d.n === 1 ? "" : "s"}${d.pnl !== null ? ` · ${usdText(d.pnl)}` : ""}${d.scored ? ` · ${rText(d.r)}` : ""}`
+
+açık
+open
+
+`${d.pnl !== null && d.scored ? rText(d.r) + " · " : ""}${d.n} işlem`
+`${d.pnl !== null && d.scored ? rText(d.r) + " · " : ""}${d.n} trade${d.n === 1 ? "" : "s"}`
+
+`${w.pnl !== null ? rText(w.r) + " · " : ""}${w.n} işlem`
+`${w.pnl !== null ? rText(w.r) + " · " : ""}${w.n} trade${w.n === 1 ? "" : "s"}`
+
+Bir güne tıkla: o günün sayfası açılır. Renk koyuluğu günün büyüklüğü · ! kural bozuldu · ✎ not var · ● açık işlem · kırmızı çerçeve günlük limit aşıldı.
+Click a day to open its page. Shade = size of the day · ! rule broken · ✎ has a note · ● open trade · red border = daily limit exceeded.
+
+← Takvim
+← Calendar
+
+Önceki gün
+Previous day
+
+Sonraki gün
+Next day
+
+Bu gün işlem yok. “+ İşlem” ile ekle.
+No trades on this day. Add one with “+ Trade”.
+
+Bitti
+Done
+
+Okuma görünümüne dön
+Back to read view
+
+Bu işlemi düzenle
+Edit this trade
+
+Ekran görüntüsü ↗
+Screenshot ↗
+
+Ayrıntı girilmemiş: setup, seans, duygu ve dersi Düzenle'den ekleyebilirsin.
+No details entered: you can add setup, session, emotion and lesson with Edit.
+
+Günün K/Z
+Day P&L
+
+Bu gün girilen işlemlerin K/Z toplamı (K/Z'si yazılı olanlar)
+Total P&L of the trades entered on this day (those with a P&L)
+
+`Bu günün işlemlerinin R toplamı\n${TIP.r}\n${TIP.noR}`
+`Total R of this day's trades\n${TIP.r}\n${TIP.noR}`
+
+İşlemler
+Trades
+
+Günlük limit
+Daily limit
+
+hesap seç
+pick an account
+
+`zarar limiti ${fmtN(limit)} $`
+`loss limit $${fmtN(limit)}`
+
+`Kullanılan = günün zararı ÷ günlük zarar limiti\nLimit = başlangıç bakiyesi ${fmtN(startFor())} × %${fmtN(state.settings.dailyLimit * 100)} = ${fmtN(limit)} $`
+`Used = the day's loss ÷ daily loss limit\nLimit = starting balance ${fmtN(startFor())} × ${fmtN(state.settings.dailyLimit * 100)}% = $${fmtN(limit)}`
+
+Gün sonu bakiye
+End-of-day balance
+
+`Başlangıç bakiyesi ${fmtN(startFor())} + o günün son işlemine kadar bütün K/Z`
+`Starting balance ${fmtN(startFor())} + all P&L up to the day's last trade`
+
+`plan ${fmtN(x.planRR)}R`
+
+Yeni işlem
+New trade
+
+Taslağı sil
+Delete draft
+
+İşlemi sil
+Delete trade
+
+Ayrıntı: sonucu mumlardan bul, periyot, en kötü fiyat
+Details: find the outcome from candles, timeframe, worst price
+
+Excel'den al…
+Import from Excel…
+
+içe aktar
+import
+
+Excel'e aktar
+Export to Excel
+
+dosya okunamadı
+couldn't read the file
+
+dosya en fazla 10 MB olabilir
+file must be 10 MB or smaller
+
+Sayfa
+Sheet
+
+Yeni
+New
+
+Zaten var
+Already there
+
+Okunamadı
+Unreadable
+
+sayfa yok
+no such sheet
+
+`Şablonun örnek satırı atlandı (${samples}).`
+`Template sample row skipped (${samples}).`
+
+`${s.name}${e.row ? ` ${e.row}. satır` : ""}: ${e.msg}`
+`${s.name}${e.row ? ` row ${e.row}` : ""}: ${e.msg}`
+
+`${s.name} ${w.row}. satır: ${w.msg}`
+`${s.name} row ${w.row}: ${w.msg}`
+
+`${s.name}: ${hidden} satır daha okunamadı`
+`${s.name}: ${hidden} more row${hidden === 1 ? "" : "s"} couldn't be read`
+
+Okunamayan satırlar aktarılmaz; Excel'de düzeltip dosyayı yeniden seçebilirsin.
+Rows that can't be read aren't imported; fix them in Excel and pick the file again.
+
+`Ayarlar okunamadı: ${rep.settingsError}`
+`Couldn't read settings: ${rep.settingsError}`
+
+`${n} işlemi aktar${withSettings ? " + ayarlar" : ""}`
+`Import ${n} trade${n === 1 ? "" : "s"}${withSettings ? " + settings" : ""}`
+
+Ayarları al
+Import settings
+
+Aktarılacak yeni işlem yok
+No new trades to import
+
+Journal'a
+Journal
+
+Backtest'e
+Backtest
+
+`${parts.join(", ")} işlem aktarıldı${rep.settingsSaved ? "; ayarlar alındı" : ""}`
+`Imported trades: ${parts.join(", ")}${rep.settingsSaved ? "; settings imported" : ""}`
+
+Ayarlar alındı
+Settings imported
+
+`${state.filter} hesabında henüz işlem yok.`
+`No trades in the ${state.filter} account yet.`
+
+Henüz işlem yok. İstatistikler ilk işlemle başlar.
+No trades yet. Statistics start with your first trade.
+
+İlk işlemini ekle
+Add your first trade
+
+Performans
+Performance
+
+R'li işlem
+Trades with R
+
+Aşağıdaki bütün oranlar ve R'ler bu işlemlerden
+All ratios and R figures below come from these trades
+
+R'siz kapanmış işlem
+Closed trades without R
+
+Kazanç / zarar / BE
+Wins / losses / BE
+
+Kazanma oranı (BE hariç)
+Win rate (excl. BE)
+
+`Kazanç ÷ (kazanç + zarar)\n${TIP.result(s.breakevenR)}`
+`Wins ÷ (wins + losses)\n${TIP.result(s.breakevenR)}`
+
+Ortalama kazanç
+Average win
+
+Kazanan işlemlerin R ortalaması
+Average R of winning trades
+
+Ortalama zarar
+Average loss
+
+Kaybeden işlemlerin R ortalaması
+Average R of losing trades
+
+Beklenti (işlem başı)
+Expectancy (per trade)
+
+`Beklenti = toplam R ÷ işlem sayısı (BE dahil)\n${TIP.r}`
+`Expectancy = total R ÷ number of trades (BE included)\n${TIP.r}`
+
+`R sonucu olan bütün işlemlerin toplamı\n${TIP.r}`
+`Total of all trades that have an R result\n${TIP.r}`
+
+Kâr faktörü = artı R toplamı ÷ eksi R toplamı (mutlak)\n1'in üstü: kazançlar zararlardan büyük
+Profit factor = sum of positive R ÷ sum of negative R (absolute)\nAbove 1: gains outweigh losses
+
+En büyük kazanç / zarar
+Largest win / loss
+
+Maks. ardışık zarar / kazanç
+Max consecutive losses / wins
+
+Kurallara uyulan işlem
+Trades that followed the rules
+
+Kazanma oranı — kurallara uyunca
+Win rate — rules followed
+
+Kazanma oranı — kuralı bozunca
+Win rate — rules broken
+
+Devam
+In progress
+
+Kâr hedefi tamam
+Profit target met
+
+Hesap durumu
+Account status
+
+`Hesap durumu${state.filter ? " · " + state.filter : ""}`
+`Account status${state.filter ? " · " + state.filter : ""}`
+
+Başlangıç bakiyesi
+Starting balance
+
+Toplam K/Z
+Total P&L
+
+Bütün işlemlerin K/Z toplamı
+Total P&L of all trades
+
+Güncel bakiye
+Current balance
+
+Güncel bakiye = başlangıç + toplam K/Z
+Current balance = starting balance + total P&L
+
+Getiri = toplam K/Z ÷ başlangıç bakiyesi
+Return = total P&L ÷ starting balance
+
+Kâr hedefi / kalan
+Profit target / remaining
+
+`Hedef = başlangıç × %${fmtN(s.profitTarget * 100)}\nKalan = hedef − toplam K/Z (en az 0)`
+`Target = starting balance × ${fmtN(s.profitTarget * 100)}%\nRemaining = target − total P&L (at least 0)`
+
+Maks. drawdown (zirveden)
+Max drawdown (from peak)
+
+— (başlangıç küçük)
+— (start too small)
+
+Her işlemden sonra: bakiye ÷ o ana kadarki en yüksek bakiye − 1\nBunların en kötüsü
+After each trade: balance ÷ highest balance so far − 1\nThe worst of these
+
+Drawdown limitine kalan
+Room to drawdown limit
+
+`Drawdown limitine kalan = %${fmtN(s.maxDrawdown * 100)} limit − şu anki drawdown`
+`Room to drawdown limit = ${fmtN(s.maxDrawdown * 100)}% limit − current drawdown`
+
+En kötü gün / günlük limit
+Worst day / daily limit
+
+Ortalama risk / işlem
+Average risk / trade
+
+Her işlemde: risk ($) ÷ işlemden önceki bakiye; bunların ortalaması
+For each trade: risk ($) ÷ balance before the trade; the average of these
+
+Risk hedefini aşan işlem
+Trades over the risk target
+
+`Riski %${fmtN(s.riskTarget * 100)} hedefinin %5 fazlasını aşan işlemler`
+`Trades that exceed the ${fmtN(s.riskTarget * 100)}% risk target by more than 5% of it`
+
+Kazanma oranı — gece taşınan / gün içi
+Win rate — held overnight / intraday
+
+Durum
+Status
+
+Kazanma
+Win rate
+
+Ort. R
+Avg. R
+
+`${title} bazında`
+`By ${title}`
+
+`Toplam K/Z · ${accountsShown().size} hesap`
+`Total P&L · ${accountsShown().size} account${accountsShown().size === 1 ? "" : "s"}`
+
+`Bakiye ve drawdown · ${state.filter}`
+`Balance and drawdown · ${state.filter}`
+
+`R'li ${p.n} / ${p.n + p.noR} işlem`
+`${p.n} of ${p.n + p.noR} trade${p.n + p.noR === 1 ? "" : "s"} with R`
+
+`${p.n} işlem`
+`${p.n} trade${p.n === 1 ? "" : "s"}`
+
+Zirveden düşüş
+Drawdown
+
+hesaplar birlikte
+accounts combined
+
+Toplam K/Z'nin en yüksek yerinden en derin düşüşü. Yüzde olarak drawdown bir hesabın kendisine göredir: üstteki sekmelerden bir hesap seç.
+Deepest drop from the peak of total P&L. Drawdown in percent is relative to a single account: pick an account from the tabs above.
+
+Maks. drawdown
+Max drawdown
+
+başlangıç küçük
+start too small
+
+`Bakiye sıfırın altına indi: başlangıç bakiyesi ${fmtN(a.start)} $ bu işlemlere göre küçük. Journal ayarlarından düzelt.`
+`Balance dropped below zero: the starting balance of $${fmtN(a.start)} is too small for these trades. Fix it in Journal settings.`
+
+`Limite kalan ${P(a.toDDLimit)}`
+`${P(a.toDDLimit)} left to the limit`
+
+Zirveden en derin düşüş: her işlemden sonra bakiye ÷ o ana kadarki en yüksek bakiye − 1
+Deepest drop from the peak: after each trade, balance ÷ highest balance so far − 1
+
+Net K/Z
+Net P&L
+
+`${accountsShown().size} hesabın toplamı`
+`Total of ${accountsShown().size} account${accountsShown().size === 1 ? "" : "s"}`
+
+`Getiri ${P(a.ret)}`
+`Return ${P(a.ret)}`
+
+`Bütün işlemlerin K/Z toplamı · Getiri = toplam K/Z ÷ başlangıç bakiyesi${many ? `\n${TIP.mixed}` : ""}`
+`Total P&L of all trades · Return = total P&L ÷ starting balance${many ? `\n${TIP.mixed}` : ""}`
+
+`Kazanç ÷ (kazanç + zarar), BE sayılmaz\n${TIP.result(s.breakevenR)}\n${TIP.noR}`
+`Wins ÷ (wins + losses), BE not counted\n${TIP.result(s.breakevenR)}\n${TIP.noR}`
+
+`Artı R toplamı ÷ eksi R toplamı (mutlak); 1'in üstü: kazançlar zararlardan büyük\n${TIP.noR}`
+`Sum of positive R ÷ sum of negative R (absolute); above 1: gains outweigh losses\n${TIP.noR}`
+
+`İşlem başı ${rText(p.expectancy)}`
+`${rText(p.expectancy)} per trade`
+
+`R sonucu olan işlemlerin toplamı; işlem başı = toplam ÷ işlem sayısı (BE dahil)\n${TIP.r}\n${TIP.noR}`
+`Total of the trades with an R result; per trade = total ÷ number of trades (BE included)\n${TIP.r}\n${TIP.noR}`
+
+`Bakiye sıfırın altına indi: başlangıç bakiyesi (${fmtN(a.start)} $) bu işlemlere göre küçük. Journal ayarlarından düzelt.`
+`Balance dropped below zero: the starting balance ($${fmtN(a.start)}) is too small for these trades. Fix it in Journal settings.`
+
+`Günlük zarar limiti aşıldı: en kötü gün ${$v(a.worstDay)}`
+`Daily loss limit exceeded: worst day ${$v(a.worstDay)}`
+
+`${a.overRisk} işlemde risk hedefi (%${fmtN(s.riskTarget * 100)}) aşıldı`
+`Risk target (${fmtN(s.riskTarget * 100)}%) exceeded in ${a.overRisk} trade${a.overRisk === 1 ? "" : "s"}`
+
+Ayrıntılar · performans, hesap durumu, seans / sembol / setup / gün / yön kırılımları
+Details · performance, account status, breakdowns by session / symbol / setup / day / side
+
+Umut verici, ama erken.
+Promising, but early.
+
+`Aralık sıfırın üstünde; ${MIN_TRADES} işlemden azıyla buna güvenilmez.`
+`The interval is above zero, but with fewer than ${MIN_TRADES} trades you can't rely on it.`
+
+Anlamlı.
+Significant.
+
+Aralık sıfırın üstünde: bu sonuç şansla kolay açıklanmaz.
+The interval is above zero: chance alone is unlikely to explain this result.
+
+Anlamlı biçimde eksi.
+Significantly negative.
+
+`Bu haliyle her işlem ortalama ${fmtN(Math.abs(e.mean))}R götürüyor.`
+`As it stands, each trade loses ${fmtN(Math.abs(e.mean))}R on average.`
+
+Henüz anlamlı değil.
+Not significant yet.
+
+`Aralık sıfırı içeriyor; sonuçlar böyle giderse kenarın gerçek olduğunu söylemek için yaklaşık ${fmtN(e.need, 0)} işlem gerekir.`
+`The interval includes zero; if results keep up like this, you'd need about ${fmtN(e.need, 0)} trades to say the edge is real.`
+
+Kenar görünmüyor.
+No edge in sight.
+
+Ortalama eksi, ama aralık sıfırı içeriyor: kötü şans da olabilir.
+The average is negative, but the interval includes zero: it could be bad luck.
+
+İşlem başına beklenen değer
+Expected value per trade
+
+`%95 güven aralığı ${r(e.low)} ile ${r(e.high)} arası`
+`95% confidence interval: ${r(e.low)} to ${r(e.high)}`
+
+`%95 güven aralığı ${r(e.low)} ile ${r(e.high)} arası · ${e.n} işlem${e.t === null ? "" : ` · t = ${fmtN(e.t)}`}`
+`95% confidence interval: ${r(e.low)} to ${r(e.high)} · ${e.n} trade${e.n === 1 ? "" : "s"}${e.t === null ? "" : ` · t = ${fmtN(e.t)}`}`
+
+Ortalama ± t × standart hata. t: ortalamanın sıfırdan kaç standart hata uzakta olduğu; kabaca 2'nin üstü şansla kolay açıklanmaz.
+Mean ± t × standard error. t: how many standard errors the average is from zero; roughly, a t above 2 isn't easily explained by chance.
+
+R dağılımı
+R distribution
+
+`${n}R: ${bins[i]} işlem`
+`${n}R: ${bins[i]} trade${bins[i] === 1 ? "" : "s"}`
+
+Tümü
+All
+
+Örneklem: Geliştirme
+Sample: Development
+
+Örneklem: Kör test
+Sample: Blind test
+
+Kurallar sağlandı: Evet
+Rules followed: Yes
+
+Kurallar sağlandı: Hayır
+Rules followed: No
+
+`Sürüm: ${v}`
+`Version: ${v}`
+
+Ort. net R
+Avg. net R
+
+Toplam net R
+Total net R
+
+Std. sapma
+Std. dev.
+
+%95 alt sınır
+95% lower bound
+
+Karar
+Verdict
+
+Anlamlı pozitif kenar
+Significant positive edge
+
+Kenar yok
+No edge
+
+Hedefe ulaşan
+Target hits
+
+Beklenti net R
+Net R expectancy
+
+Gerçekleşenden fark
+vs. actual
+
+Gerçekleşen (aynı işlemler)
+Actual (same trades)
+
+İşlem başı risk
+Risk per trade
+
+Kâr hedefi
+Profit target
+
+Günlük zarar limiti
+Daily loss limit
+
+Toplam drawdown limiti
+Max drawdown limit
+
+Deneme sayısı
+Attempts
+
+Geçti
+Passed
+
+Kaldı
+Failed
+
+Sürüyor
+In progress
+
+Geçme oranı (biten denemeler)
+Pass rate (finished attempts)
+
+Ort. işlem / biten deneme
+Avg. trades / finished attempt
+
+Ortalama brüt R
+Average gross R
+
+Ortalama maliyet (R)
+Average cost (R)
+
+Ortalama net R
+Average net R
+
+Maliyetin brüt beklentiden yediği pay
+Share of gross expectancy eaten by costs
+
+Brüt beklenti ≤ 0
+Gross expectancy ≤ 0
+
+En iyi hedef
+Best target
+
+MFE girilen işlem yok
+No trades with MFE entered
+
+`Beklenti ${R(tp.rows.find((r) => r.target === tp.best)?.expectancy)} · ${tp.rows[0]?.n ?? 0} işlem`
+`Expectancy ${R(tp.rows.find((r) => r.target === tp.best)?.expectancy)} · ${tp.rows[0]?.n ?? 0} trade${(tp.rows[0]?.n ?? 0) === 1 ? "" : "s"}`
+
+MFE'ye göre: hangi sabit hedef en yüksek net beklentiyi verirdi (TP simülasyonu)
+By MFE: which fixed target would have given the highest net expectancy (TP simulation)
+
+`${ch.passed} / ${ch.passed + ch.failed} geçti`
+`${ch.passed} / ${ch.passed + ch.failed} passed`
+
+`${ch.ongoing ? `${ch.ongoing} deneme sürüyor` : "Hepsi bitti"}${ch.passRate === null ? "" : ` · ${fmtN(ch.passRate * 100, 0)}%`}`
+`${ch.ongoing ? `${ch.ongoing} attempt${ch.ongoing === 1 ? "" : "s"} in progress` : "All finished"}${ch.passRate === null ? "" : ` · ${fmtN(ch.passRate * 100, 0)}%`}`
+
+Backtest sırasıyla, Ayarlar'daki risk ve kurallarla oynanan challenge denemeleri
+Challenge attempts played in backtest order, with the risk and rules from Settings
+
+Maliyetin payı
+Cost share
+
+`İşlem başı ${R(c.cost, 3)}`
+`${R(c.cost, 3)} per trade`
+
+Spread + komisyonun brüt beklentiden yediği pay
+Share of gross expectancy eaten by spread + commission
+
+Ayrıntılar · güvenilirlik tablosu, TP simülasyonu, challenge, maliyet
+Details · reliability table, TP simulation, challenge, costs
+
+1) Güvenilirlik — beklenti gerçek mi, şans mı?
+1) Reliability — is the expectancy real, or luck?
+
+t: ortalama R'nin kaç standart hatayla sıfırdan uzak olduğu; kabaca t > 2 şansla açıklanmaz. %95 alt sınır: gerçek beklentinin %95 ihtimalle bundan büyük olduğu değer; 0'ın üstünde değilse kenar kanıtlanmamıştır. Asıl karar Kör test satırına göre: Geliştirme'deki sonuç her zaman iyimserdir.
+t: how many standard errors the average R is from zero; roughly, t > 2 isn't explained by chance. 95% lower bound: the value your true expectancy exceeds with 95% confidence; if it isn't above 0, the edge isn't proven. The real verdict is the Blind test row: results on Development are always optimistic.
+
+2) TP simülasyonu — hangi hedef en iyi?
+2) TP simulation — which target is best?
+
+MFE girilen işlemler: MFE ≥ hedef ise +hedef, değilse −1R (temkinli); hepsinden maliyet düşülür. En iyi hedef yeşil. Az işlemle (≲50) çıkan en iyi hedef çoğunlukla gürültüdür; Kör testte doğrula.
+Trades with MFE entered: if MFE ≥ target, +target, otherwise −1R (conservative); costs are deducted from all of them. Best target in green. A best target from few trades (≲50) is mostly noise; confirm it on the Blind test.
+
+3) Challenge simülasyonu
+3) Challenge simulation
+
+Backtest sırasıyla, Ayarlar'daki risk ve kurallarla oynanır; geçince ya da kalınca yeni deneme başlar. Günlük limit gün içi kapanan K/Z ile ölçülür (işlem içi dalgalanma görünmez).
+Played in backtest order with the risk and rules from Settings; a new attempt starts when one passes or fails. The daily limit is measured on P&L closed within the day (swings inside a trade aren't visible).
+
+4) Maliyet etkisi
+4) Cost impact
+
+`Kural seti ${last}`
+`Rule set ${last}`
+
+Kural seti
+Rule set
+
+Henüz karar için işlem yok
+No trades to decide on yet
+
+Henüz kanıtlanmadı
+Not proven yet
+
+Kenar kanıtlandı
+Edge proven
+
+Pozitif, ama şans olabilir
+Positive, but could be luck
+
+`${g.n} işlem · ortalama ${R(g.mean)} · %95 alt sınır ${R(g.lower)}`
+`${g.n} trade${g.n === 1 ? "" : "s"} · average ${R(g.mean)} · 95% lower bound ${R(g.lower)}`
+
+Backtest'e işlem girdikçe burada karar çıkar.
+A verdict appears here as you add backtest trades.
+
+Kör teste göre.
+Based on the Blind test.
+
+Kör test işlemi yok: bu, Geliştirme dahil bütün işlemlere göre; gerçekte daha iyimser.
+No Blind test trades: this is based on all trades, Development included, so it reads more optimistic than reality.
+
+`Güvenilir karar için en az ${MIN_TRADES} işlem`
+`At least ${MIN_TRADES} trades for a reliable verdict`
+
+`${g.n}/${MIN_TRADES} işlem`
+`${g.n}/${MIN_TRADES} trades`
+
+Değişiklikler kendiliğinden kaydedilir.
+Changes are saved automatically.
+
+Hesap ve kurallar
+Account and rules
+
+`Bu kurallar her hesaba ayrı ayrı uygulanır: Challenge, Funded ve diğerleri bu başlangıç bakiyesinden başlar. ${demos.length > 1 ? "Demoların işlemleri kendi başlangıçlarından" : `Demo hesabın işlemleri kendi başlangıcından (${fmtN(demos[0])} $)`} hesaplanır.`
+`These rules apply to each account separately: Challenge, Funded and the rest all start from this starting balance. ${demos.length > 1 ? "Demo trades are calculated from their own starting balances" : `Demo account trades are calculated from its own starting balance ($${fmtN(demos[0])})`}.`
+
+Bu kurallar her hesaba ayrı ayrı uygulanır; her hesap bu başlangıç bakiyesinden başlar.
+These rules apply to each account separately; every account starts from this starting balance.
+
+Challenge ya da hesap büyüklüğün. Demo hesap bunu değil kendi başlangıcını kullanır.
+Your challenge or account size. The demo account uses its own starting balance, not this one.
+
+İşlem başı risk hedefi
+Risk target per trade
+
+Bunu aşan işlemler Journal'da kırmızı görünür.
+Trades above this show in red in the Journal.
+
+Günlük maks. zarar
+Max daily loss
+
+Firmanın kuralı; başlangıç bakiyesi üzerinden.
+The firm's rule; measured on the starting balance.
+
+Maks. toplam drawdown
+Max total drawdown
+
+Zirveden.
+From the peak.
+
+Challenge fazının hedefi.
+Target of the challenge phase.
+
+Gelişmiş
+Advanced
+
+Breakeven eşiği
+Breakeven threshold
+
+Sonucu ±bu değerin içinde kalan işlem BE sayılır.
+A trade whose result stays within ± this value counts as BE.
+
+Fiyatsız işlem maliyeti
+Cost of trades without prices
+
+Manuel R girilen ya da sembolünün maliyeti tanımsız backtest işleminden düşülür.
+Deducted from backtest trades that have a manual R or a symbol with no cost defined.
+
+Seçenek listeleri
+Dropdown lists
+
+Kartlardaki açılır listelerde çıkanlar. Yön, HTF Bias ve Evet/Hayır sabittir; hesaplar onları okur.
+What shows in the dropdowns on the cards. Side, HTF Bias and Yes/No are fixed; the calculations read them.
+
+Sembol maliyetleri
+Symbol costs
+
+Spread + komisyon, fiyat biriminde, açılış ve kapanış toplamı (XAUUSD 0.35 = 35 cent). Backtest'in net R'si bunu düşer.
+Spread + commission in price units, opening and closing combined (XAUUSD 0.35 = 35 cents). The backtest's net R deducts it.
+
+Maliyet
+Cost
+
+Sembol (ör. XAUUSD)
+Symbol (e.g. XAUUSD)
+
+Yeni sembol
+New symbol
+
++ Ekle
++ Add
+
+`${LIST_NAMES.find((x) => x[0] === k)[1]} ekle`
+`Add to ${LIST_NAMES.find((x) => x[0] === k)[1]}`
+
+`${v} kaldır`
+`Remove ${v}`
+
+Kaldır
+Remove
+
+`${sym} maliyeti`
+`${sym} cost`
+
+`${sym} sil`
+`Delete ${sym}`
+
+Henüz maliyet yok: backtest net R'si fiyatsız işlem maliyetini düşer.
+No costs yet: the backtest's net R deducts the cost of trades without prices.
+
+✓ Kaydedildi
+✓ Saved
+
+`Kaydedilemedi: ${err.message}`
+`Couldn't save: ${err.message}`
+
+`Ayarlar kaydedilemedi: ${err.message}`
+`Couldn't save settings: ${err.message}`
+
+# bookcharts.js
+
+Drawdown
+
+Bakiye ve drawdown
+Balance and drawdown
+
+işlem günleri · K/Z'si girilmiş işlemler
+trading days · trades with a P&L
+
+Grafik için K/Z'si girilmiş en az iki işlem günü gerekiyor.
+The chart needs at least two trading days with a P&L.
+
+`${NAME} ${n} işlem günü boyunca ${o.money(days[0].balance)} → ${o.money(days.at(-1).balance)}; en kötü ${DROP.toLowerCase()} ${o.pct(Math.min(...days.map((d) => d.dd)))}`
+`${NAME} over ${n} trading day${n === 1 ? "" : "s"}, ${o.money(days[0].balance)} → ${o.money(days.at(-1).balance)}; worst ${DROP.toLowerCase()} ${o.pct(Math.min(...days.map((d) => d.dd)))}`
+
+Başlangıç
+Start
+
+Drawdown limiti
+Drawdown limit
+
+`Gün ${d.pnl === null ? "—" : o.signed(d.pnl)}`
+`Day ${d.pnl === null ? "—" : o.signed(d.pnl)}`
+
+`${DROP} ${o.pct(d.dd)} · ${d.n} işlem`
+`${DROP} ${o.pct(d.dd)} · ${d.n} trade${d.n === 1 ? "" : "s"}`
+
+`Bakiye ${n} işlem gününde ${o.money(days[0].balance)} → ${o.money(days.at(-1).balance)}`
+`Balance over ${n} trading day${n === 1 ? "" : "s"}, ${o.money(days[0].balance)} → ${o.money(days.at(-1).balance)}`
+
+`Bakiye ${o.money(d.balance)}`
+`Balance ${o.money(d.balance)}`
+
+`${d.n} işlem`
+`${d.n} trade${d.n === 1 ? "" : "s"}`
+
+# bookmath.js
+
+Çar
+Wed
+
+Asya
+Asia
+
+London KZ
+
+NY AM KZ
+
+NY PM
+
+Killzone dışı
+Off session
+
+Loss
+
+Günlük limit aşıldı
+Daily limit exceeded
+
+Drawdown limiti aşıldı
+Drawdown limit exceeded
+
+# btmath.js
+
+Stop yanlış tarafta
+Stop on the wrong side
+
+TP yanlış tarafta
+TP on the wrong side
+
+Sonuç eksik (çıkış ya da manuel R)
+Result missing (exit or manual R)
+
+MFE sonuçtan küçük
+MFE below result
+
+MFE eksik
+MFE missing
+
+Sürüm/örneklem eksik
+Version/sample missing
+
+Sembol maliyeti yok
+No symbol cost
+
+Veri yok
+No data
+
+`Az örnek (${n}/30)`
+`Small sample (${n}/30)`
+
+Pozitif ama şans olabilir
+Positive, but could be luck
+
+# demo.js
+
+Sat
+Sell
+
+Al
+Buy
+
+Demo: tek tıkla sat (piyasa)
+Demo: one-click sell (market)
+
+Demo: tek tıkla al (piyasa)
+Demo: one-click buy (market)
+
+`${lotsText(lots)} lot ≈ ${money(value)} $ değerinde`
+`${lotsText(lots)} lot${lots === 1 ? "" : "s"} ≈ $${money(value)} worth`
+
+`· bakiyeye oranı %${Math.round((value / bal) * 100)}`
+`· ${Math.round((value / bal) * 100)}% of balance`
+
+`· komisyon ${money(fee)} $`
+`· commission $${money(fee)}`
+
+Tek tıkla işlem: açık — SAT/AL anında piyasadan işler
+One-click trading: on — SELL/BUY executes instantly at market
+
+Tek tıkla işlem: kapalı — SAT/AL emir fişini açar
+One-click trading: off — SELL/BUY opens the order ticket
+
+Tek tıkla işlem açılsın mı?
+Turn on one-click trading?
+
+Açıkken grafikteki SAT ve AL, emir fişini açmadan, yanındaki lot kadar piyasadan anında işlem açar; SL ve TP olmadan.
+When on, SELL and BUY on the chart open a market trade instantly for the lots set next to them, without opening the order ticket; no SL or TP.
+
+Yalnız demo hesapta çalışır. ⚡ ile istediğin an kapatırsın.
+Works on the demo account only. Turn it off any time with ⚡.
+
+Tek tıkla işlem açık
+One-click trading on
+
+Tek tıkla işlem kapalı
+One-click trading off
+
+lot gir
+Enter lots
+
+`Demo ${side === "short" ? "SAT" : "AL"} ${lotsText(lots)} ${name}${got?.entry > 0 ? ` @ ${fmt(got.entry)}` : ""}`
+`Demo ${side === "short" ? "SELL" : "BUY"} ${lotsText(lots)} ${name}${got?.entry > 0 ? ` @ ${fmt(got.entry)}` : ""}`
+
+SAT
+SELL
+
+AL
+BUY
+
+Demo emir
+Demo order
+
+`\n    <div class="pop-head"><span>Demo emir · <b class="dt-sym"></b></span><button class="ghost small" data-act="close" title="Kapat">✕</button></div>\n    <div class="dt-body">\n      <div class="dt-sides">\n        <button type="button" class="dt-side sell" data-side="short"><span>SAT</span><b class="dt-bid">—</b></button>\n        <button type="button" class="dt-side buy" data-side="long"><span>AL</span><b class="dt-ask">—</b></button>\n      </div>\n      <div class="dt-types" role="group" aria-label="Emir türü">\n        <button type="button" data-type="market">Piyasa</button>\n        <button type="button" data-type="limit">Limit</button>\n        <button type="button" data-type="stop">Stop</button>\n      </div>\n      <label class="dt-row dt-price">Fiyat<input type="number" step="any" id="dt-price"></label>\n      <label class="dt-row">Lot<input type="number" step="any" min="0" id="dt-lots"></label>\n      <label class="dt-row">Stop loss<input type="number" step="any" min="0" id="dt-stop" placeholder="yok"></label>\n      <label class="dt-row">Take profit<input type="number" step="any" min="0" id="dt-target" placeholder="yok"></label>\n      <div class="dt-read" id="dt-read"></div>\n      <button type="button" class="primary dt-go" id="dt-go"></button>\n      <p class="dt-note">Demo: gerçek para yok. Emir sunucuda canlı fiyatla dolar; sayfa kapalıyken de SL/TP çalışır.</p>\n    </div>`
+`\n    <div class="pop-head"><span>Demo order · <b class="dt-sym"></b></span><button class="ghost small" data-act="close" title="Close">✕</button></div>\n    <div class="dt-body">\n      <div class="dt-sides">\n        <button type="button" class="dt-side sell" data-side="short"><span>SELL</span><b class="dt-bid">—</b></button>\n        <button type="button" class="dt-side buy" data-side="long"><span>BUY</span><b class="dt-ask">—</b></button>\n      </div>\n      <div class="dt-types" role="group" aria-label="Order type">\n        <button type="button" data-type="market">Market</button>\n        <button type="button" data-type="limit">Limit</button>\n        <button type="button" data-type="stop">Stop</button>\n      </div>\n      <label class="dt-row dt-price">Price<input type="number" step="any" id="dt-price"></label>\n      <label class="dt-row">Lots<input type="number" step="any" min="0" id="dt-lots"></label>\n      <label class="dt-row">Stop loss<input type="number" step="any" min="0" id="dt-stop" placeholder="none"></label>\n      <label class="dt-row">Take profit<input type="number" step="any" min="0" id="dt-target" placeholder="none"></label>\n      <div class="dt-read" id="dt-read"></div>\n      <button type="button" class="primary dt-go" id="dt-go"></button>\n      <p class="dt-note">Demo: no real money. The order fills on the server at the live price; SL/TP keep working while the page is closed.</p>\n    </div>`
+
+`<span class="muted">değer ${money(worth)} $ · fiyat %1 oynarsa ±${money(worth / 100)} $</span>`
+`<span class="muted">value $${money(worth)} · if price moves 1%, ±$${money(worth / 100)}</span>`
+
+`<span class="muted" title="${state.view.fees.firm}: açılış ve kapanış toplamı; SL ve TP sonuçlarından düşüldü">komisyon ${money(pos.fee * o.lots)} $</span>`
+`<span class="muted" title="${state.view.fees.firm}: opening and closing combined; deducted from SL and TP results">commission $${money(pos.fee * o.lots)}</span>`
+
+`${verb} ${lotsText(o.lots || 0)} · piyasa`
+`${verb} ${lotsText(o.lots || 0)} · market`
+
+`\n    <span>Bakiye <b data-f="bal" title="Bakiye = başlangıç + kapanan işlemlerin K/Z'si"></b></span>\n    <span>Net değer <b data-f="equity" title="Net değer = bakiye + açık K/Z"></b></span>\n    <span>Açık K/Z <b data-f="float" title="Açık pozisyonların canlı fiyatla K/Z'si; long bid'le, short ask'le, komisyon düşülmüş"></b></span>\n    <span>Toplam <b data-f="total"></b> <i data-f="share"></i></span>`
+`\n    <span>Balance <b data-f="bal" title="Balance = starting balance + P&L of closed trades"></b></span>\n    <span>Equity <b data-f="equity" title="Equity = balance + open P&L"></b></span>\n    <span>Open P&L <b data-f="float" title="P&L of open positions at the live price; long at bid, short at ask, commission deducted"></b></span>\n    <span>Total <b data-f="total"></b> <i data-f="share"></i></span>`
+
+`Toplam = net değer − başlangıç (${money(f.start)} $)\nYüzde: toplam ÷ başlangıç`
+`Total = equity − starting balance ($${money(f.start)})\nPercent: total ÷ starting balance`
+
+`<p class="dd-empty">Açık pozisyon yok.${locked(v) ? "" : " Grafikteki AL / SAT ile işlem aç."}</p>`
+`<p class="dd-empty">No open positions.${locked(v) ? "" : " Use BUY / SELL on the chart to open a trade."}</p>`
+
+SL
+
+Komisyon
+Commission
+
+`<div class="dd-f"><span>Alınan</span><b class="${tone(p.realized)}" title="Kısmi kapatılan ${lotsText(p.closedLots || 0)} lotun K/Z'si; bakiyeye işlendi">${usd(p.realized)}</b></div>`
+`<div class="dd-f"><span>Realized</span><b class="${tone(p.realized)}" title="P&L of the ${lotsText(p.closedLots || 0)} lot${(p.closedLots || 0) === 1 ? "" : "s"} closed partially; added to the balance">${usd(p.realized)}</b></div>`
+
+`<span>Açılış ${stamp(p.entryTime)}</span><span class="dd-act">`
+`<span>Opened ${stamp(p.entryTime)}</span><span class="dd-act">`
+
+`<button class="ghost small" data-be="${p.id}" title="Stop'u başabaşa çek: giriş, komisyon varsa onu da çıkaran fiyat">BE</button>`
+`<button class="ghost small" data-be="${p.id}" title="Move the stop to break-even: the entry price, adjusted for commission if there is any">BE</button>`
+
+`<button class="ghost small" data-half="${p.id}" title="Yarısını piyasa fiyatından kapat">½</button>`
+`<button class="ghost small" data-half="${p.id}" title="Close half at market price">½</button>`
+
+`<button class="ghost small" data-close="${p.id}" title="Piyasa fiyatından kapat">Kapat</button></span>`
+`<button class="ghost small" data-close="${p.id}" title="Close at market price">Close</button></span>`
+
+`<span>Verildi ${stamp(o.created)}</span><button class="ghost small" data-cancel="${o.id}">İptal</button>`
+`<span>Placed ${stamp(o.created)}</span><button class="ghost small" data-cancel="${o.id}">Cancel</button>`
+
+`<p class="dd-empty">Kapanmış işlem yok.</p>`
+`<p class="dd-empty">No closed trades.</p>`
+
+Elle
+Manual
+
+Ort. çıkış
+Avg. exit
+
+· kısmi
+· partial
+
+En kötü
+Worst
+
+En iyi
+Best
+
+`<span>Kapanış ${stamp(p.exitTime)}</span>`
+`<span>Closed ${stamp(p.exitTime)}</span>`
+
+`${lotsText(p.lots)} lot yarıya bölünemez (lot adımı ${lotsText(step)})`
+`${lotsText(p.lots)} lot${p.lots === 1 ? "" : "s"} can't be split in half (lot step ${lotsText(step)})`
+
+`${lotsText(half)} lot kapatıldı, ${lotsText(p.lots - half)} lot açık`
+`${lotsText(half)} lot${half === 1 ? "" : "s"} closed, ${lotsText(p.lots - half)} lot${p.lots - half === 1 ? "" : "s"} open`
+
+Başabaş için fiyat, komisyonu da çıkaracak kadar lehine geçmiş olmalı
+For break-even, the price must have moved far enough in your favor to cover commission too
+
+Başabaş için fiyat girişin lehine geçmiş olmalı
+For break-even, the price must have moved in your favor from entry
+
+Önce açık pozisyonları kapat.
+Close open positions first.
+
+Demo hesap sıfırlansın mı?
+Reset the demo account?
+
+Serbest demo başlasın mı?
+Start a practice demo?
+
+Firma kuralı ve limiti yoktur. Bu bakiyeyle baştan başlar; önceki serbest demonun bekleyen emirleri iptal edilir, işlemleri Journal'da kalır.
+It has no firm rules or limits. It starts over from this balance; pending orders of the previous practice demo are canceled, and its trades stay in the Journal.
+
+Başlangıç bakiyesi ($)
+Starting balance ($)
+
+Sıfırla
+Reset
+
+Başlat
+Start
+
+Demo hesap sıfırlandı
+Demo account reset
+
+Serbest demo başladı
+Practice demo started
+
+Demo pozisyon: yön ve lot. Düz çizgi giriş fiyatı.
+Demo position: side and lots. The solid line is the entry price.
+
+Şu an kapatılsa kâr/zarar
+P&L if closed now
+
+Stop loss koymak için aşağı ya da yukarı sürükle
+Drag down or up to set a stop loss
+
+Take profit koymak için sürükle
+Drag to set a take profit
+
+Stop'u başabaşa çek
+Move the stop to break-even
+
+Yarısını piyasa fiyatından kapat
+Close half at market price
+
+Pozisyonu piyasa fiyatından kapat
+Close the position at market price
+
+`${kind === "stop" ? "Stop loss" : "Take profit"}: taşımak için sürükle`
+`${kind === "stop" ? "Stop loss" : "Take profit"}: drag to move`
+
+Bu seviyede kapanırsa kâr/zarar
+P&L if closed at this level
+
+`${kind === "stop" ? "Stop loss" : "Take profit"}'u kaldır`
+`Remove ${kind === "stop" ? "stop loss" : "take profit"}`
+
+Bekleyen demo emir: fiyatını değiştirmek için sürükle
+Pending demo order: drag to change its price
+
+Emri iptal et
+Cancel order
+
+Bekleyen demo emir: sürükleyerek taşı
+Pending demo order: drag to move
+
+Stop loss: sürükleyerek taşı
+Stop loss: drag to move
+
+Take profit: sürükleyerek taşı
+Take profit: drag to move
+
+`Al ${below ? "limit" : "stop"} ${fmt(price)}`
+`Buy ${below ? "limit" : "stop"} ${fmt(price)}`
+
+limit
+
+`Sat ${below ? "stop" : "limit"} ${fmt(price)}`
+`Sell ${below ? "stop" : "limit"} ${fmt(price)}`
+
+# demofees.js
+
+Forex ve CFD
+Forex and CFDs
+
+`Komisyon: ${f.firm}`
+`Commission: ${f.firm}`
+
+Komisyon yok
+No commission
+
+Demo işlemlerinden komisyon kesilmiyor.
+No commission is charged on demo trades.
+
+Prop panelinde hesabını seçersen firmanın komisyonu buradan da kesilir. Şimdilik komisyon yok.
+If you pick your account in the Prop panel, the firm's commission is charged here too. No commission for now.
+
+`${f.firm} komisyonunu açık bir sayfada yazmıyor; bu yüzden kesilmiyor.`
+`${f.firm} doesn't publish its commission on an open page, so none is charged.`
+
+`${f.firm}, açılış ve kapanış toplamı: ${line}.`
+`${f.firm}, opening and closing combined: ${line}.`
+
+`${f.firm} komisyon almıyor.`
+`${f.firm} charges no commission.`
+
+Bunu yalnız fonlanmış hesapta alıyor; değerlendirmede olduğun için kesilmiyor.
+It charges this only on a funded account; you're in an evaluation, so it isn't charged.
+
+Bu sayı firmayı inceleyen sitelerden; kendi panelinle karşılaştır.
+This figure comes from sites that review the firm; compare it with your own panel.
+
+Yeni açılan işlemlerden, açılışta kesilir; açık olanlar değişmez.
+Charged on newly opened trades, at open; trades already open don't change.
+
+Demo komisyonu
+Demo commission
+
+Kimin komisyonu kesilsin
+Whose commission to charge
+
+`Prop hesabımın firması (${own})`
+`My prop account's firm (${own})`
+
+Prop hesabımın firması
+My prop account's firm
+
+Komisyonsuz
+No commission
+
+# demotrials.js
+
+Serbest demo
+Practice demo
+
+`Bu demo ${ENDED[view.account.state]}; yeni işlem için yeni demo başlat`
+`This demo ${ENDED[view.account.state]}; start a new demo to trade`
+
+Günlük zarar limiti doldu; bugün yeni işlem yok
+Daily loss limit reached; no new trades today
+
+`${view.passed} geçti · ${view.failed} kaldı`
+`${view.passed} passed · ${view.failed} failed`
+
+`${d.open} açık`
+`${d.open} open`
+
+Bırak
+Abandon
+
+Bu denemeyi sonuçsuz bitir
+End this attempt with no result
+
+Bakiyeyi baştan başlat
+Restart the balance
+
+tamam ✓
+done ✓
+
+`işlem günü ${p.tradingDays}/${r.minTradingDays}`
+`trading days ${p.tradingDays}/${r.minTradingDays}`
+
+`kârlı gün ${p.profitableDays}/${r.minProfitableDays}`
+`profitable days ${p.profitableDays}/${r.minProfitableDays}`
+
+`en iyi gün payı ${Math.round(p.bestDayPct)}%, en çok ${r.bestDaySharePct}%`
+`best day share ${Math.round(p.bestDayPct)}%, max ${r.bestDaySharePct}%`
+
+Günlük zarar
+Daily loss
+
+Toplam zarar
+Total loss
+
+`Günlük zarar limiti doldu. ${stamp(t.nextReset)} itibarıyla yeniden işlem açılabilir.`
+`Daily loss limit reached. New trades can open again from ${stamp(t.nextReset)}.`
+
+Fonlanmış hesap: hedef yok, limitler geçerli.
+Funded account: no target, limits apply.
+
+`Kalan = net değer − günlük taban = ${money(equity)} − ${money(s.day.floor)}\nGünlük taban = gün başı ${money(t.dayStart)} − günlük limit ${money(s.day.limit)}`
+`Remaining = equity − daily floor = ${money(equity)} − ${money(s.day.floor)}\nDaily floor = day start ${money(t.dayStart)} − daily limit ${money(s.day.limit)}`
+
+`Kalan = net değer − toplam taban = ${money(equity)} − ${money(s.most.floor)}`
+`Remaining = equity − max loss floor = ${money(equity)} − ${money(s.most.floor)}`
+
+açık pozisyon kapanınca geçer
+passes once the open position closes
+
+`Hedef kapanan işlemlerden sayılır: ${usd(s.goal.made)} / ${money(s.goal.target)} $`
+`The target counts closed trades: ${usd(s.goal.made)} / $${money(s.goal.target)}`
+
+`${(await post(path, body)).name} başladı`
+`${(await post(path, body)).name} started`
+
+`${a.reason === "daily" ? "Günlük" : "Toplam"} zarar limiti doldu.`
+`${a.reason === "daily" ? "Daily" : "Max"} loss limit reached.`
+
+Sonuçsuz bitirildi.
+Ended with no result.
+
+Son aşaması da tamam.
+All phases complete.
+
+Bırakıldı
+Abandoned
+
+`${why} ${stamp(a.ended)} itibarıyla bu demo yeni işlem almıyor.`
+`${why} As of ${stamp(a.ended)} this demo takes no new trades.`
+
+`${next} aşamasını başlat`
+`Start ${next}`
+
+Aynı firma, program ve boyut; ilk aşamadan
+Same firm, program and size; from the first phase
+
+Baştan başla
+Start over
+
+`Serbest demomdaki ${old.trades} işlemi de bu kurallarla say`
+`Also count the ${old.trades} trade${old.trades === 1 ? "" : "s"} from my practice demo under these rules`
+
+Sırayla kurallara vurulur: hedefi tutturduğu ya da limiti aştığı yerde o deneme biter, sonraki işlemler yeni denemeye yazılır. Serbest demonun yerini bunlar alır.
+They're run through the rules in order: the attempt ends where it hits the target or breaches the limit, and later trades go into a new attempt. These replace the practice demo.
+
+Firmanı, programını ve boyutunu seç. Demo o firmanın limitleri, hedefi ve komisyonuyla başlar: limit aşılınca kalır, hedef tamamlanınca geçer. Açık demoların da sürer.
+Pick your firm, program and size. The demo starts with that firm's limits, target and commission: it fails when a limit is breached and passes when the target is reached. Your open demos keep running too.
+
+Kuralsız, serbest demo
+Practice demo, no rules
+
+`${old.trades} işlem sayıldı: ${res.passed} geçti, ${res.failed} kaldı`
+`${old.trades} trade${old.trades === 1 ? "" : "s"} counted: ${res.passed} passed, ${res.failed} failed`
+
+`${res.name} başladı`
+`${res.name} started`
+
+Bu deneme bırakılsın mı?
+Abandon this attempt?
+
+`${view.account.name} biter ve yeniden açılmaz. İşlemleri Journal'da, kendisi Denemeler'de "bırakıldı" diye kalır.`
+`${view.account.name} ends and won't reopen. Its trades stay in the Journal, and it stays in Attempts as "abandoned".`
+
+`${view.account.name} hiç işlem açılmadığı için silinir.`
+`${view.account.name} is deleted because no trades were opened.`
+
+# journal.js
+
+Açık
+Open
+
+`${trades.length} işlem`
+`${trades.length} trade${trades.length === 1 ? "" : "s"}`
+
+stop yok, R'ye girmedi
+no stop, left out of R
+
+kapanan işlem başına
+per closed trade
+
+`${num0(st.closed)} kapalı işlem`
+`${num0(st.closed)} closed trade${num0(st.closed) === "1" ? "" : "s"}`
+
+Ort. kazanç
+Avg. win
+
+`ort. zarar ${sign(st.avgLossR)}R`
+`avg. loss ${sign(st.avgLossR)}R`
+
+R cinsinden
+in R
+
+En iyi / en kötü
+Best / worst
+
+tek işlem
+single trade
+
+En uzun zarar serisi
+Longest losing streak
+
+üst üste
+in a row
+
+Henüz işlem yok. Grafikte geri oynatmayı açıp ✎ ile o bardan işlem kaydedebilirsin.
+No trades yet. Turn on Replay on the chart and use ✎ to log a trade from that bar.
+
+Plan
+
+R yok
+no R
+
+Stop girilmediği için R hesaplanamıyor
+R can't be calculated because no stop was entered
+
+Bu işlem silinsin mi?
+Delete this trade?
+
+İşlem silindi
+Trade deleted
+
+İşlemi düzenle
+Edit trade
+
+İşlem kaydet
+Log trade
+
+Zamanlar UTC'dir.
+Times are UTC.
+
+Stop yok: işlem kaydedilir, R ile puanlanmaz
+No stop: the trade is saved but not scored in R
+
+(beklenti, kâr faktörü ve prop değerlendirmesinin dışında kalır).
+(it stays out of expectancy, profit factor and the prop evaluation).
+
+Stop girişin altında olmalı.
+Stop must be below entry.
+
+Stop girişin üstünde olmalı.
+Stop must be above entry.
+
+`Risk mesafesi ${unit.toPrecision(6)}`
+`Risk distance ${unit.toPrecision(6)}`
+
+`plan ${((target - entry) * dir / unit).toFixed(2)}R`
+
+`gerçekleşen ${((exit - entry) * dir / unit).toFixed(2)}R`
+`actual ${((exit - entry) * dir / unit).toFixed(2)}R`
+
+İleri sarma için sembol, giriş zamanı, giriş fiyatı ve stop gerekli —
+Fast-forward needs a symbol, entry time, entry price and stop —
+
+tarama hangi seviyeye önce ulaşıldığına bakıyor.
+the scan checks which level is reached first.
+
+Taranıyor…
+Scanning…
+
+Ne stop ne hedef görüldü — işlem açık
+Neither stop nor target was seen — trade is open
+
+`${OUTCOME_LABEL[r.outcome]} · ${r.bars} bar`
+`${OUTCOME_LABEL[r.outcome]} · ${r.bars} bar${r.bars === 1 ? "" : "s"}`
+
+`en kötü ${r.maePrice}`
+`worst ${r.maePrice}`
+
+`en iyi ${r.mfePrice}`
+`best ${r.mfePrice}`
+
+`${r.resolvedOn} çözünürlükte`
+`at ${r.resolvedOn} resolution`
+
+— aynı bar hem stop hem hedefi içeriyor, stop varsayıldı
+— the same bar contains both the stop and the target; stop assumed
+
+Giriş zamanı gerekli
+Entry time is required
+
+İşlem güncellendi
+Trade updated
+
+değerlendirme yok
+no evaluation
+
+# prop.js
+
+Henüz profil yok. Hazır bir firmadan başlayabilirsin.
+No profiles yet. You can start from a ready-made firm.
+
+Profil silinsin mi?
+Delete profile?
+
+Profil silindi
+Profile deleted
+
+Profili düzenle
+Edit profile
+
+Yeni prop firma profili
+New prop firm profile
+
+Kural yok: hedef ve limitler 0.
+No rules: target and limits are 0.
+
+Kurallar sağlandı
+Rules met
+
+Hesap kuralları ihlal etti
+Account rules breached
+
+Prop firma değerlendirmesi
+Prop firm evaluation
+
+`${num0(rep.days?.length || 0)} işlem günü`
+`${num0(rep.days?.length || 0)} trading day${num0(rep.days?.length || 0) === "1" ? "" : "s"}`
+
+Son bakiye
+Final balance
+
+Zirve net değer
+Peak equity
+
+İşlem günü
+Trading days
+
+Kârlı gün
+Profitable days
+
+`${num0(o.value)} / ${num0(o.limit)} gün`
+`${num0(o.value)} / ${num0(o.limit)} days`
+
+Bu profil
+This profile
+
+Profil adı boş olamaz
+Profile name can't be empty
+
+Profil güncellendi
+Profile updated
+
+# propguard.js
+
+gerçek
+live
+
+Prop
+
+Prop hesabı: günlük ve toplam zarar limitine kalan. Kurmak için tıkla.
+Prop account: room left to the daily and max loss limits. Click to set it up.
+
+BUGÜN DUR
+STOP FOR TODAY
+
+İHLAL
+BREACH
+
+Demo ·
+
+`Net değer ${money(m.equity)}`
+`Equity ${money(m.equity)}`
+
+`Günlük kalan ${money(m.daily.left)} (taban ${money(m.daily.floor)})`
+`Daily left ${money(m.daily.left)} (floor ${money(m.daily.floor)})`
+
+`Toplam kalan ${money(m.overall.left)} (taban ${money(m.overall.floor)})`
+`Max loss left ${money(m.overall.left)} (floor ${money(m.overall.floor)})`
+
+⛔ Günlük zarar limiti doldu: firma bugünlük işlemi durdurur, hesap açık kalır
+⛔ Daily loss limit reached: the firm halts trading for today, the account stays open
+
+`⛔ Günlük zarar limiti aşıldı: net değer ${money(m.equity)}, taban ${money(m.daily.floor)}`
+`⛔ Daily loss limit breached: equity ${money(m.equity)}, floor ${money(m.daily.floor)}`
+
+`⚠ ${v.trial ? "Demo: günlük" : "Günlük"} zarar limitinin %${Math.round(l * 100)}${l === 0.5 ? "'si" : "'i"} kullanıldı · kalan ${money(m.daily.left)}`
+`⚠ ${v.trial ? "Demo: daily" : "Daily"} loss limit ${Math.round(l * 100)}% used · ${money(m.daily.left)} left`
+
+`${demo ? "demo hesabın" : "gerçek hesabın"}${p.currency === "USD" ? "" : ` · ${p.currency}`} · günlük limitin yenilenmesi ${clock(st.nextReset)}`
+`${demo ? "your demo account" : "your live account"}${p.currency === "USD" ? "" : ` · ${p.currency}`} · daily limit resets ${clock(st.nextReset)}`
+
+Platformdaki bakiyeyi gir
+Enter the balance shown on your platform
+
+Hangi hesap
+Which account
+
+`${m.unpriced} pozisyonun fiyatı yok`
+`${m.unpriced} position${m.unpriced === 1 ? "" : "s"} without a price`
+
+`Net değer = bakiye + açık K/Z\n= ${money(st.balance)} ${plus(m.open)}`
+`Equity = balance + open P&L\n= ${money(st.balance)} ${plus(m.open)}`
+
+`Bakiye = başlangıç + kapanan işlemler\n= ${money(v.account.balance)} ${plus(st.balance - v.account.balance)}`
+`Balance = starting balance + closed trades\n= ${money(v.account.balance)} ${plus(st.balance - v.account.balance)}`
+
+Bakiye = girdiğin bakiye + o andan sonra Journal'da kapanan lotlu işlemlerin K/Z'si
+Balance = the balance you entered + P&L of trades with lots that closed in the Journal since then
+
+`Her açık pozisyon: (canlı fiyat − giriş) × lot × kontrat büyüklüğü × kur${demo ? " − komisyon" : ""}`
+`Each open position: (live price − entry) × lots × contract size × rate${demo ? " − commission" : ""}`
+
+\nLong bid'le, short ask'le değerlenir (kapatınca alacağın fiyat)
+\nLong is valued at bid, short at ask (the price you'd get on closing)
+
+Bugün kapanan
+Closed today
+
+`Bu prop gününde (${clock(st.nextReset)} sıfırlamasından beri) kapanan işlemlerin K/Z toplamı`
+`Total P&L of trades closed in this prop day (since the ${clock(st.nextReset)} reset)`
+
+`taban ${money(m.daily.floor)} · gün başı ${money(st.dayStart)}`
+`floor ${money(m.daily.floor)} · day start ${money(st.dayStart)}`
+
+`Kalan = net değer − günlük taban = ${money(m.equity)} − ${money(m.daily.floor)}`
+`Remaining = equity − daily floor = ${money(m.equity)} − ${money(m.daily.floor)}`
+
+`\nGünlük taban = gün başı${demo ? "" : " bakiye"} − ${p.dailyOfDayStart ? `gün başı${demo ? "" : " bakiye"}` : "başlangıç"} × %${pctOf(p.dailyLossPct)} = ${money(st.dayStart)} − ${money(m.daily.limit)}`
+`\nDaily floor = day start${demo ? "" : " balance"} − ${p.dailyOfDayStart ? `day start${demo ? "" : " balance"}` : "starting balance"} × ${pctOf(p.dailyLossPct)}% = ${money(st.dayStart)} − ${money(m.daily.limit)}`
+
+`\nKullanılan = (gün başı − net değer) ÷ günlük limit`
+`\nUsed = (day start − equity) ÷ daily limit`
+
+`taban ${money(m.overall.floor)} · ${modeLabel(p)}`
+`floor ${money(m.overall.floor)} · ${modeLabel(p)}`
+
+`Kalan = net değer − toplam taban = ${money(m.equity)} − ${money(m.overall.floor)}\n${floorRule(p)}`
+`Remaining = equity − max loss floor = ${money(m.equity)} − ${money(m.overall.floor)}\n${floorRule(p)}`
+
+`kalan ${money(m.target.left)}`
+`${money(m.target.left)} left`
+
+ulaşıldı ✓
+reached ✓
+
+`Kalan = hedef bakiye − bakiye = ${money(m.target.level)} − ${money(st.balance)}\nAçık işlemler kapanınca sayılır`
+`Remaining = target balance − balance = ${money(m.target.level)} − ${money(st.balance)}\nCounts once open trades close`
+
+`Kalan = hedef bakiye − net değer = ${money(m.target.level)} − ${money(m.equity)}`
+`Remaining = target balance − equity = ${money(m.target.level)} − ${money(m.equity)}`
+
+`hedef ${money(m.target.level - p.initialBalance)} · bakiye ${money(m.target.level)} olunca`
+`target ${money(m.target.level - p.initialBalance)} · at a balance of ${money(m.target.level)}`
+
+Demoda açık pozisyon yok.
+No open positions in the demo.
+
+Açık pozisyon yok. Journal'da açık duran, lotu yazılı işlemlerin burada görünür.
+No open positions. Trades that are open in the Journal with lots entered show up here.
+
+Demoda işlem açtıkça bu rakamlar kendiliğinden değişir.
+These figures update on their own as you trade on the demo.
+
+Demoyu aç
+Open the demo
+
+Gerçek hesabımı izle
+Track my live account
+
+`Girdiğin bakiye ${money(v.account.balance)} (${stamp(v.account.balanceAt)})`
+`Balance you entered ${money(v.account.balance)} (${stamp(v.account.balanceAt)})`
+
+`+ sonra kapanan ${st.booked} işlem (${change(st.sinceAnchor)})`
+`+ ${st.booked} trade${st.booked === 1 ? "" : "s"} closed since (${change(st.sinceAnchor)})`
+
+`${v.unsized} canlı işlemde lot yok; hesaba katılamadı.`
+`${v.unsized} open trade${v.unsized === 1 ? "" : "s"} with no lots; not counted.`
+
+Firmadaki gerçek hesabını izler; demo işlemlerin buna sayılmaz. Platformdan saparsa Bakiye'den düzelt.
+Tracks your real account at the firm; your demo trades don't count toward it. If it drifts from the platform, correct it under Balance.
+
+Bu kurallarla demo başlat
+Start a demo with these rules
+
+`başlangıç × %${pctOf(p.maxLossPct)}`
+`starting balance × ${pctOf(p.maxLossPct)}%`
+
+gün sonu bakiyesi
+end-of-day balance
+
+kapanan bakiye
+closed balance
+
+anlık bakiye
+live balance
+
+`Toplam taban = en yüksek ${when} − ${limit}`
+`Max loss floor = highest ${when} − ${limit}`
+
+; başlangıç bakiyesine ulaşınca orada durur
+; stops once it reaches the starting balance
+
+`Toplam taban = başlangıç bakiyesi − ${limit} (sabit)`
+`Max loss floor = starting balance − ${limit} (fixed)`
+
+`İHLAL · ${money(-x.left)} aşıldı`
+`BREACH · ${money(-x.left)} over`
+
+`kalan ${money(x.left)}`
+`${money(x.left)} left`
+
+`${Math.round(frac * 100)}% kullanıldı · limit ${money(x.limit)} · ${sub}`
+`${Math.round(frac * 100)}% used · limit ${money(x.limit)} · ${sub}`
+
+gün sonu takipli
+end-of-day trailing
+
+bakiye takipli
+balance trailing
+
+anlık takipli
+live trailing
+
+, başlangıçta durur
+, stops at the starting balance
+
+`${m.unstopped} pozisyonun stopu yok — zararı sınırsız`
+`${m.unstopped} position${m.unstopped === 1 ? "" : "s"} without a stop — loss is unlimited`
+
+`Stoplar vurursa ${m.kind} limiti ${money(-after)} aşılır`
+`If stops are hit, the ${m.kind} limit is breached by ${money(-after)}`
+
+`Stoplar vurursa ${m.kind} limitine ${money(after)} kalır`
+`If stops are hit, ${money(after)} is left to the ${m.kind} limit`
+
+`${p.lots} lot @ ${p.entry}`
+`${p.lots} lot${p.lots === 1 ? "" : "s"} @ ${p.entry}`
+
+fiyat yok
+no price
+
+kur yok
+no rate
+
+`${days} gün önce ${clock(iso)}`
+`${days} day${days === 1 ? "" : "s"} ago ${clock(iso)}`
+
+Bu hesapta daha önce işlem yaptım
+I've traded this account before
+
+ör. 101250
+e.g. 101250
+
+boşsa güncel bakiye
+if empty, current balance
+
+boşsa başlangıç ya da güncel bakiye
+if empty, starting or current balance
+
+Gördüğün en yüksek bakiye (takipli limit için)
+Highest balance you've seen (for a trailing limit)
+
+Bugünün başındaki bakiye
+Balance at the start of today
+
+`${a.name} başladı`
+`${a.name} started`
+
+Kuralları düzenle
+Edit rules
+
+Bakiye gerekli
+Balance required
+
+Demo başlat
+Start demo
+
+Demo sanal parayla ve temiz bakiyeyle başlar, bu kurallara göre geçer ya da kalır. Gerçek hesabını izlemek firmadaki hesabın içindir; demo işlemlerin ona sayılmaz.
+The demo starts with virtual money and a clean balance, and passes or fails by these rules. Tracking your live account is for your account at the firm; demo trades don't count toward it.
+
+Takibi başlat
+Start tracking
+
+Hesabı değiştir
+Change account
+
+Firmanı, programını ve hesabının boyutunu seç; hedef ve limitler kendiliğinden gelir.
+Pick your firm, program and account size; the target and limits fill in on their own.
+
+Kayıtlı profillerin
+Your saved profiles
+
+Gün başını ya da en yüksek bakiyeyi de düzelt
+Also correct the day start or the highest balance
+
+Bakiye güncellendi
+Balance updated
+
+Bakiyeyi güncelle
+Update balance
+
+Platformda gördüğün bakiyeyi gir; sonra kapanan işlemler Journal'dan kendiliğinden eklenir.
+Enter the balance you see on the platform; trades closed after that are added from the Journal on their own.
+
+Hesabı kaldır
+Remove account
+
+Prop hesabı takibi kaldırılsın mı?
+Stop tracking this prop account?
+
+Profil ve günlük kayıtları durur; yalnız takip kapanır.
+The profile and daily records stop; only the tracking is turned off.
+
+Fonlanmış
+Funded
+
+Fonlandım
+I'm funded
+
+`${next}'${/[2]$/.test(next) ? "ye" : "e"} geçtim`
+`I moved up to ${next}`
+
+# proppick.js
+
+Vadeli (futures)
+Futures
+
+Londra
+London
+
+İstanbul
+Istanbul
+
+New York
+
+`${p.dailyLossPct}%${p.dailyPauses ? " (günü durdurur)" : ""} · ${resetTime(p)} ${zone}`
+`${p.dailyLossPct}%${p.dailyPauses ? " (pauses the day)" : ""} · ${resetTime(p)} ${zone}`
+
+Asgari gün
+Min. days
+
+Tutarlılık
+Consistency
+
+`en iyi gün ≤ ${p.bestDaySharePct}%`
+`best day ≤ ${p.bestDaySharePct}%`
+
+altın ve gümüş
+gold and silver
+
+`${name} lot başına ${String(c.lot)} $`
+`${name} $${String(c.lot)} per lot`
+
+doğrudan fonlanmış
+funded directly
+
+`Liste ücreti ${feeText(p, size.fee)}${p.monthly ? ", her ay" : ", tek sefer"}; indirimler hariç.`
+`List fee ${feeText(p, size.fee)}${p.monthly ? ", every month" : ", one-time"}; discounts not included.`
+
+Ücretini yalnız ödeme sayfasında gösteriyor.
+It shows the fee only on the checkout page.
+
+`Kurallar ${dayText(p.read)}'da okundu${p.checked ? `, ${dayText(p.checked)}'da hâlâ aynıydı` : ""}:`
+`Rules read on ${dayText(p.read)}${p.checked ? `, still the same on ${dayText(p.checked)}` : ""}:`
+
+Firma sayfasını o günden sonra değiştirdi, bu sayılar eskimiş olabilir.
+The firm changed its page after that day; these numbers may be out of date.
+
+Sıfırlama saatini yazmıyor; sunucunun gece yarısı varsayıldı, panelinden kontrol et.
+It doesn't state the reset time; server midnight is assumed, so check it in your panel.
+
+Bu site otomatik okumaya kapalı, sayılar arama motorundaki kopyasından; satın almadan önce karşılaştır.
+This site blocks automatic reading; the numbers come from a search engine copy. Compare them before you buy.
+
+`İşlem komisyonu${p.costs.fundedOnly ? " (yalnız fonlanınca)" : ""}: ${costText(p.costs)}; demo hesabın da bunu keser.`
+`Trade commission${p.costs.fundedOnly ? " (funded only)" : ""}: ${costText(p.costs)}; your demo account charges it too.`
+
+Geçerli olan her zaman firmanın kendi panelidir.
+What counts is always the firm's own panel.
+
+Önce firmanı seç
+Pick your firm first
+
+Firma
+Firm
+
+Program
+
+Firmanı seç
+Pick your firm
+
+Listede yok, kuralları ben gireceğim
+Not listed, I'll enter the rules myself
+
+Programını seç
+Pick your program
+
+Aşama
+Phase
+
+Boyut
+Size
+
+# proprules.js
+
+değişti
+changed
+
+okunamıyor
+unreadable
+
+elle bakılacak
+check by hand
+
+henüz okunmadı
+not read yet
+
+sayfasıyla aynı
+matches its page
+
+elle izleniyor
+watched by hand
+
+`${days} gün önce`
+`${days} day${days === 1 ? "" : "s"} ago`
+
+Prop firma kuralları
+Prop firm rules
+
+Firmaların sayfaları günde bir okunur; bizdeki sayılarla uyuşmayan firma üste çıkar. Düzelttiğin program yeni profil açan herkese hemen öyle gelir, kayıtlı profiller değişmez.
+Firm pages are read once a day; a firm whose numbers don't match ours moves to the top. A program you correct reaches everyone who opens a new profile right away; saved profiles don't change.
+
+`${data.firms.length} firma · ${look ? `${look} firmaya bakılacak` : "bakılacak bir şey yok"}`
+`${data.firms.length} firm${data.firms.length === 1 ? "" : "s"} · ${look ? `${look} firm${look === 1 ? "" : "s"} to check` : "nothing to check"}`
+
+Okunuyor…
+Reading…
+
+Hepsini oku
+Read all
+
+`bakıldı: ${since(f.confirmed)}`
+`checked: ${since(f.confirmed)}`
+
+`değişti: ${changes(f)}`
+`changed: ${changes(f)}`
+
+`${r.gone.length} ücret`
+`${r.gone.length} fee${r.gone.length === 1 ? "" : "s"}`
+
+`${r.new.length} yeni fiyat`
+`${r.new.length} new price${r.new.length === 1 ? "" : "s"}`
+
+`${n} kural satırı`
+`${n} rule line${n === 1 ? "" : "s"}`
+
+Yeni ücreti programa yaz
+Write the new fee into the program
+
+`${fee(p, v)} yap`
+`Set to ${fee(p, v)}`
+
+Ücret güncellendi
+Fee updated
+
+sayfada artık yok; aşağıdan düzelt
+no longer on the page; fix it below
+
+`Fiyatların arasında yeni: ${r.new.map((v) => money(v).replace(/\.00$/, "")).join(", ")}. Bir boyutun ücreti değişmiş ya da yeni bir boyut gelmiş olabilir.`
+`New among the prices: ${r.new.map((v) => money(v).replace(/\.00$/, "")).join(", ")}. A size's fee may have changed, or a new size may have been added.`
+
+`${arr.length - 20} satır daha`
+`${arr.length - 20} more line${arr.length - 20 === 1 ? "" : "s"}`
+
+Sayfada artık yazmıyor
+No longer on the page
+
+Sayfada yeni yazıyor
+New on the page
+
+Komisyon sayfasında artık yazmıyor
+No longer on the commission page
+
+`Bu firmaya elle bakılıyor: ${f.manual}. Sayfayı aç, aşağıdaki sayılarla karşılaştır.`
+`This firm is watched by hand: ${f.manual}. Open the page and compare it with the numbers below.`
+
+`Sayfanın düz halinde görünmeyen ${r.unread.length} ücret var; onlara ayda bir elle bak.`
+`The page's plain text hides ${r.unread.length} fee${r.unread.length === 1 ? "" : "s"}; check by hand once a month.`
+
+`Son okuma olmadı: ${f.error}`
+`The last read failed: ${f.error}`
+
+Sayılar doğru
+Numbers are correct
+
+Sayfaya baktım; bizdeki sayılar doğru
+I checked the page; our numbers are correct
+
+`${f.firm} onaylandı`
+`${f.firm} confirmed`
+
+Şimdi oku
+Read now
+
+`düzeltildi ${since(p.read)}`
+`corrected ${since(p.read)}`
+
+`Komisyon: ${costText(p.costs) || "yok"}`
+`Commission: ${costText(p.costs) || "none"}`
+
+Düzelt
+Fix
+
+İlk haline dön
+Restore original
+
+Düzeltme geri alınsın mı?
+Undo the correction?
+
+`${p.firm} ${p.program} programın kendi sayılarına döner.`
+`${p.firm} ${p.program} goes back to the program's own numbers.`
+
+İlk haline döndü
+Restored to original
+
+`günlük ${span("dailyLossPct")}`
+`daily ${span("dailyLossPct")}`
+
+Satırı çıkar
+Remove row
+
+Boyut (K)
+Size (K)
+
+Ücret
+Fee
+
+Günlük %
+Daily %
+
+Toplam %
+Max %
+
++ Boyut
++ Size
+
+Hedef %
+Target %
+
++ Aşama
++ Phase
+
+En iyi gün payı
+Best day share
+
+Kârlı gün eşiği
+Profitable day threshold
+
+`${p.firm} ${p.program} güncellendi`
+`${p.firm} ${p.program} updated`
+
+Toplam limitin türü
+Max loss type
+
+Gün ne zaman dönüyor
+When the day rolls over
+
+En iyi gün payı % (0: kural yok)
+Best day share % (0: no rule)
+
+Kârlı gün eşiği %
+Profitable day threshold %
+
+Takip başlangıç bakiyesinde dursun
+Stop trailing at the starting balance
+
+Günlük limit o günün açılış bakiyesinden
+Daily limit from that day's opening balance
+
+Günlük limit yalnız günü durdurur
+Daily limit only pauses the day
+
+Not (formda görünür)
+Note (shown on the form)
+
+# ticket.js
+
+`sözleşme ${money(spec.contractSize)}`
+`contract ${money(spec.contractSize)}`
+
+`pip ${spec.pipSize}`
+
+`lot ${spec.lotMin}–${spec.lotMax} adım ${spec.lotStep}`
+`lots ${spec.lotMin}–${spec.lotMax} step ${spec.lotStep}`
+
+`${size.lots.toFixed(2)} lot · ${money(size.riskAmount)} risk`
+`${size.lots.toFixed(2)} lots · ${money(size.riskAmount)} risk`
+
+`${spec.quoteCurrency}/hesap kuru alınamadı — lot hesabı bu kur olmadan yanlış olur.`
+`Couldn't get the ${spec.quoteCurrency}/account rate — the lot calculation would be wrong without it.`
+
+Birim
+Units
+
+`${size.stopPips.toFixed(1)} pip`
+`${size.stopPips.toFixed(1)} pips`
+
+Pip değeri
+Pip value
+
+lot başına
+per lot
+
+Risk
+
+Limitten
+Of limit
+
+AŞAR
+OVER
+
+`${pr.kind} kalanı ${money(pr.left)}`
+`${pr.kind} left ${money(pr.left)}`
+
+Nominal
+Notional
+
+Teminat
+Margin
+
+aynı para birimi
+same currency
+
+`Kur kaynağı: ${rateSource} = ${rate.toPrecision(6)}`
+`Rate source: ${rateSource} = ${rate.toPrecision(6)}`
+
+# trialstats.js
+
+Henüz deneme yok. Demo hesabı bir prop firmasının kurallarıyla başlat: hedefi tamamlayınca geçer, zarar limiti dolunca kalır, sonucu burada birikir.
+No attempts yet. Start the demo account with a prop firm's rules: it passes when it hits the target, fails when the loss limit is reached, and the results pile up here.
+
+Yeni demo başlat
+Start a new demo
+
+Geçen
+Passed
+
+`${over} biten denemeden${over >= 5 ? ` · ${share(passed.length / over)}` : ""}`
+`of ${over} finished attempt${over === 1 ? "" : "s"}${over >= 5 ? ` · ${share(passed.length / over)}` : ""}`
+
+henüz biten yok
+none finished yet
+
+Kalan
+Failed
+
+`${why.daily} günlük`
+`${why.daily} daily`
+
+`${why.max} toplam`
+`${why.max} max loss`
+
+limitten
+limit breaches
+
+`${of("left").length} bırakıldı`
+`${of("left").length} abandoned`
+
+Gerçekte ödeyeceğin
+What you'd actually pay
+
+`liste fiyatı${cost.unknown ? ` · ${cost.unknown} denemenin fiyatı bilinmiyor` : ""}`
+`list price${cost.unknown ? ` · price unknown for ${cost.unknown} attempt${cost.unknown === 1 ? "" : "s"}` : ""}`
+
+Bu denemeleri firmalardan alsaydın ödeyeceğin toplam; indirimler hariç. Aylık ücret alan firmada başlayan her ay ayrı sayılır. Sıradaki aşamalar için ayrıca ücret alınmaz.
+What you'd pay in total if you had bought these attempts from the firms; discounts not included. A firm that charges a monthly fee counts each month that starts separately. Later phases carry no extra fee.
+
+Bütün denemeler
+All attempts
+
+Firma bazında
+By firm
+
+`Kaldıklarında işlem başına ${risk(f.risk)} risk almışsın, geçtiklerinde ${risk(p.risk)}.`
+`When you failed you risked ${risk(f.risk)} per trade; when you passed, ${risk(p.risk)}.`
+
+`Kaldıklarında günde ${n1(f.perDay)} işlem açmışsın, geçtiklerinde ${n1(p.perDay)}.`
+`When you failed you opened ${n1(f.perDay)} trades a day; when you passed, ${n1(p.perDay)}.`
+
+`Kaldıklarında işlemlerin ${share(f.noStop)} kadarı stopsuz, geçtiklerinde ${share(p.noStop)}.`
+`When you failed, ${share(f.noStop)} of your trades had no stop; when you passed, ${share(p.noStop)}.`
+
+`Kıyas için iki taraftan da en az ${ENOUGH} biten deneme gerekir; şimdiki fark şans olabilir.`
+`To compare, you need at least ${ENOUGH} finished attempts on both sides; the current gap could be chance.`
+
+Risk, işlem sayısı ve stop kullanımı iki tarafta birbirine yakın.
+Risk, trade count and stop use are close on both sides.
+
+Geçenler ve kalanlar
+Passed vs. failed
+
+`Geçen (${p.n})`
+`Passed (${p.n})`
+
+`Kalan (${f.n})`
+`Failed (${f.n})`
+
+İşlem başına risk
+Risk per trade
+
+Stoplu işlemlerde giriş ile stop arası, hesabın yüzdesi olarak
+Distance from entry to stop on trades with a stop, as a % of the account
+
+Günde işlem
+Trades per day
+
+İşlem sayısı ÷ işlem yapılan gün
+Number of trades ÷ days traded
+
+Kârla kapanan işlemler ÷ bütün işlemler
+Trades closed in profit ÷ all trades
+
+Stopsuz işlem
+Trades without a stop
+
+Kapanırken stopu olmayan işlemler
+Trades that had no stop when closed
+
+Deneme başına, işlem yapılan gün
+Days traded, per attempt
+
+Neden kaldın
+Why you failed
+
+Toplam zarar limiti
+Max loss limit
+
+Limitin yarısını tek işlem götürdü
+One trade took half the limit
+
+Kalan denemelerde en büyük tek zararın, dolan limitteki payı yarıya ulaşanlar
+Among failed attempts, those where the single largest loss reached half of the limit that was breached
+
+En ağır zararın sembolü
+Symbol of the worst loss
+
+`Kâr ve zararın gidişi, sonunda ${usd(t.pnl)}`
+`P&L curve, ending at ${usd(t.pnl)}`
+
+`Üst kenar hedef${t.target ? ` (${whole(t.target)} $)` : " (yok)"}, alt kenar toplam limit (${whole(t.maxLimit || 0)} $), kesik çizgi başlangıç`
+`Top edge is the target${t.target ? ` ($${whole(t.target)})` : " (none)"}, bottom edge is the max loss limit ($${whole(t.maxLimit || 0)}), dashed line is the start`
+
+`${t.reason === "daily" ? "günlük" : "toplam"} limit doldu${t.loss ? `; en ağır zarar ${ticker(t.loss.symbol)} ${usd(t.loss.pnl)}, limitin ${used(why.share(t))} kadarı` : ""}`
+`${t.reason === "daily" ? "daily" : "max loss"} limit reached${t.loss ? `; worst loss ${ticker(t.loss.symbol)} ${usd(t.loss.pnl)}, ${used(why.share(t))} of the limit` : ""}`
+
+`en çok günlük limitin ${used(t.worstDay)}, toplam limitin ${used(t.worstMax)} kadarı kullanıldı`
+`peak use: ${used(t.worstDay)} of the daily limit, ${used(t.worstMax)} of the max loss limit`
+
+`${from}${to && to !== from ? ` – ${to}` : ""} · ${t.trades ? `${t.trades} işlem · ${t.tradingDays} işlem günü` : "işlem yok"}`
+`${from}${to && to !== from ? ` – ${to}` : ""} · ${t.trades ? `${t.trades} trade${t.trades === 1 ? "" : "s"} · ${t.tradingDays} trading day${t.tradingDays === 1 ? "" : "s"}` : "no trades"}`
+
+Grafikte aç
+Open on chart
+
+İşlemleri
+Trades
+
+Bu denemenin işlemlerini Journal'da göster
+Show this attempt's trades in the Journal
+
+.xlsx indir
+download .xlsx
+
+Puanlanmayan
+Unscored
+
+`${num0(st.wins)}K / ${num0(st.losses)}Z / ${num0(st.breakeven)}B`
+`${num0(st.wins)}W / ${num0(st.losses)}L / ${num0(st.breakeven)}BE`
+
+`<span class="neg">SL'de ${usd(v)}${share(v)}</span>`
+`<span class="neg">${usd(v)}${share(v)} at SL</span>`
+
+`<span class="pos">TP'de ${usd(v)}${share(v)}</span>`
+`<span class="pos">${usd(v)}${share(v)} at TP</span>`
+
+Long bid'le, short ask'le değerlenir (kapatınca alacağın fiyat)
+Longs are valued at the bid, shorts at the ask (the price you would get by closing)
+
+`${signed(cent(v), money)} $`
+`${signed(cent(v), (x) => "$" + money(x))}`
+
+`${signed(Math.abs(v) < 0.005 ? 0 : v, money)} $`
+`${signed(Math.abs(v) < 0.005 ? 0 : v, (x) => "$" + money(x))}`
+
+`${signed(v, money)} $`
+`${signed(v, (x) => "$" + money(x))}`
+
+`${signed(v, fmtN)} $`
+`${signed(v, (x) => "$" + fmtN(x))}`
+
+`${fmtN(v)} $`
+`${v < 0 ? "−" : ""}$${fmtN(Math.abs(v))}`
+
+`${fmtN(v, 0)} $`
+`${v < 0 ? "−" : ""}$${fmtN(Math.abs(v), 0)}`
+
+`${fmt(v)} $`
+`${v < 0 ? "−" : ""}$${fmt(Math.abs(v))}`
+
+`${v > 0 ? "+" : v < 0 ? "−" : ""}${fmtN(Math.abs(v))} $`
+`${v > 0 ? "+" : v < 0 ? "−" : ""}$${fmtN(Math.abs(v))}`
+
+`${v > 0 ? "+" : v < 0 ? "−" : ""}${fmt(Math.abs(v))} $`
+`${v > 0 ? "+" : v < 0 ? "−" : ""}$${fmt(Math.abs(v))}`
+
+`${fmt(worth(d))} $`
+`$${fmt(worth(d))}`
+
+`${fmt(left)} $`
+`$${fmt(left)}`
+
+`${money(a.balance)} $`
+`$${money(a.balance)}`
+
+`${money(d.equity)} $`
+`$${money(d.equity)}`
+
+`${money(x.left)} $`
+`$${money(x.left)}`
+
+`${money(st.balance)} $`
+`$${money(st.balance)}`
+
+`${money(p.fee * (p.lots + (p.closedLots || 0)))} $`
+`$${money(p.fee * (p.lots + (p.closedLots || 0)))}`
+
+`${money(p.fee * p.lots)} $`
+`$${money(p.fee * p.lots)}`
+
+`≈${compact(value)} $`
+`≈$${compact(value)}`
+
+Demo emir ·
+Demo order ·
+
+Emir türü
+Order type
+
+Piyasa
+Market
+
+Demo: gerçek para yok. Emir sunucuda canlı fiyatla dolar; sayfa kapalıyken de SL/TP çalışır.
+Demo: no real money. Orders fill on the server at live prices; SL/TP work even with the page closed.
+
+Bakiye = başlangıç + kapanan işlemlerin K/Z'si
+Balance = start + P&L of closed trades
+
+Net değer = bakiye + açık K/Z
+Equity = balance + open P&L
+
+Açık pozisyonların canlı fiyatla K/Z'si; long bid'le, short ask'le, komisyon düşülmüş
+P&L of open positions at live prices; longs at the bid, shorts at the ask, commission deducted
+
+`${here.length} pozisyon`
+`${here.length} position${here.length === 1 ? "" : "s"}`
+
+Bekleyen emir yok.
+No pending orders.
+
+`${r.phase} tamam.`
+`${r.phase} complete.`
+
+statik
+static
+
+Prag
+Prague
+
+Sidney
+Sydney
+
+`hedef ${targets.map((t) => `${t}%`).join(" + ")}`
+`target ${targets.map((t) => `${t}%`).join(" + ")}`
+
+`okundu: ${since(f.checked)}`
+`read: ${since(f.checked)}`
+
+`toplam ${span("maxLossPct")} ${MODE[p.rules.maxLossMode] || ""}`
+`max ${span("maxLossPct")} ${MODE[p.rules.maxLossMode] || ""}`
+
+Kâr / R:R
+Profit / R:R
+
+`taban ${cash(s.day.floor)}`
+`floor ${cash(s.day.floor)}`
+
+`taban ${cash(s.most.floor)}`
+`floor ${cash(s.most.floor)}`
+
+`yenilenme ${hhmm(t.nextReset)}`
+`resets ${hhmm(t.nextReset)}`
+
+`hedef ${cash(s.goal.target)}`
+`target ${cash(s.goal.target)}`
+
+`%${String(+v.toFixed(4))}`
+`${String(+v.toFixed(4))}%`
+
+`${signed(tr.pnl, money)} $`
+`${signed(tr.pnl, (x) => "$" + money(x))}`
+
+`${signed(Math.round(f.pnl), num0)} $`
+`${signed(Math.round(f.pnl), (x) => "$" + num0(x))}`
+
+`${money(v)}\u00a0$`
+`$${money(v)}`
+
+`${money(fee).replace(/\.00$/, "")} ${{ USD: "$", EUR: "€" }[p.feeCurrency] || p.feeCurrency}`
+`${{ USD: "$", EUR: "€" }[p.feeCurrency] || p.feeCurrency + " "}${money(fee).replace(/\.00$/, "")}`
+
+`${money(v).replace(/\.00$/, "")} ${{ USD: "$", EUR: "€" }[p.feeCurrency] || p.feeCurrency}`
+`${{ USD: "$", EUR: "€" }[p.feeCurrency] || p.feeCurrency + " "}${money(v).replace(/\.00$/, "")}`
+
+`${whole(v)} ${SIGN[cur] || cur}`
+`${SIGN[cur] || cur + " "}${whole(v)}`
+
+K/Z
+P&L
+
+K/Z ($)
+P&L ($)

@@ -1,0 +1,101 @@
+# Words that are data: they are kept and compared as they are, whoever wrote
+# them, and are written in the reader's language on the way out. Each English
+# has to lead back to one Turkish (words_test.go).
+
+# journal
+
+Evet
+Yes
+
+Hayır
+No
+
+Nötr
+Neutral
+
+Geliştirme
+Development
+
+Kör test
+Blind test
+
+Sakin
+Calm
+
+Odaklı
+Focused
+
+İntikam
+Revenge
+
+Yorgun
+Tired
+
+Aşırı güven
+Overconfident
+
+Kararsız
+Hesitant
+
+Diğer
+Other
+
+Kişisel
+Personal
+
+Challenge Faz 1
+Challenge Phase 1
+
+Challenge Faz 2
+Challenge Phase 2
+
+Killzone dışı
+Off session
+
+# sessions
+
+Asya
+Asia
+
+Londra
+London
+
+NY öğle
+NY lunch
+
+seans dışı
+off session
+
+# phases of an evaluation
+
+Faz 1
+Phase 1
+
+Faz 2
+Phase 2
+
+Faz 3
+Phase 3
+
+Değerlendirme
+Evaluation
+
+Fonlanmış
+Funded
+
+# news sources
+
+Fed Para Politikası
+Fed monetary policy
+
+Fed Konuşmalar
+Fed speeches
+
+ABD Göstergeler
+US indicators
+
+EIA Enerji
+EIA Energy
+
+Bazzi Crypto Topluluğu
+Bazzi Crypto community

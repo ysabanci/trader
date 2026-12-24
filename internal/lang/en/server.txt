@@ -1,0 +1,2728 @@
+# What the server says: errors, alerts, the Telegram bot, mail, the rule notes.
+# A line is a format; "(s)" is settled when its number is known.
+
+# alerts/bars.go
+
+1 dk
+1m
+
+5 dk
+5m
+
+15 dk
+15m
+
+30 dk
+30m
+
+1 saatlik
+1h
+
+4 saatlik
+4h
+
+günlük
+daily
+
+%s kapanış %s
+%s close %s
+
+# alerts/engine.go
+
+Yatay çizgi
+Horizontal line
+
+Yatay ışın
+Horizontal ray
+
+Likidite
+Liquidity
+
+Seviye
+Level
+
+Fiyat etiketi
+Price label
+
+Trend çizgisi
+Trend line
+
+Işın
+Ray
+
+Sonsuz çizgi
+Extended line
+
+Bilgi çizgisi
+Info line
+
+Ok
+Arrow
+
+Dikdörtgen
+Rectangle
+
+bölgesine girdi
+entered the zone
+
+bölgesinden çıktı
+left the zone
+
+Çizgi
+Line
+
+Asya yükseği
+Asia high
+
+Asya düşüğü
+Asia low
+
+Londra yükseği
+London high
+
+Londra düşüğü
+London low
+
+Gece yarısı açılışı
+Midnight open
+
+%s %s süpürüldü
+%s %s swept
+
+yukarı kırıldı
+crossed above
+
+aşağı kırıldı
+crossed below
+
+# auth/password.go
+
+şifre eşleşmiyor
+password doesn't match
+
+şifre çok uzun
+password is too long
+
+şifre en az %d karakter olmalı
+password must be at least %d characters
+
+bu şifre çok yaygın, tahmin listelerinin başında
+this password is too common; it's near the top of guessing lists
+
+şifre tek bir karakterin ya da kısa bir kalıbın tekrarı olamaz
+password can't be a single character or a short pattern repeated
+
+şifre e-posta adresini içeremez
+password can't contain your email address
+
+# auth/profile.go
+
+kullanıcı adı 3–20 karakter olmalı; harf, rakam, _ ve . içerebilir, harf ya da rakamla başlayıp bitmeli
+username must be 3–20 characters; it can contain letters, digits, _ and ., and must start and end with a letter or digit
+
+kullanıcı adında noktalar ve alt çizgiler art arda gelemez
+a username can't have two dots or underscores in a row
+
+bu kullanıcı adı ayrılmış, başka bir ad seçin
+this username is reserved, choose another
+
+%s 2–50 karakter olmalı
+%s must be 2–50 characters
+
+%s yalnız harflerden oluşmalı
+%s must contain letters only
+
+# backtest/engine.go
+
+komisyon (bps)
+commission (bps)
+
+kayma (bps)
+slippage (bps)
+
+ATR periyodu
+ATR period
+
+hedef (R)
+target (R)
+
+işlem başı risk (%)
+risk per trade (%)
+
+maks. kaldıraç
+max leverage
+
+sınav dönemi (%)
+test period (%)
+
+%s %g ile %g arasında olmalı, %g verildi
+%s must be between %g and %g, got %g
+
+risk yüzdesiyle boyutlamak için stop (ATR) gerekli
+sizing by risk percentage needs a stop (ATR)
+
+R cinsinden hedef için stop (ATR) gerekli
+a target in R needs a stop (ATR)
+
+# backtest/strategy.go
+
+%s (%s) %g ile %g arasında olmalı, %g verildi
+%s (%s) must be between %g and %g, got %g
+
+Al ve Tut
+Buy and Hold
+
+İlk bardan itibaren tam pozisyon. Diğer stratejiler için referans çizgisi.
+Full position from the first bar. A reference line for the other strategies.
+
+SMA Kesişimi
+SMA Crossover
+
+Hızlı SMA yavaş SMA'nın üstündeyken long, altındayken flat (veya short).
+Long while the fast SMA is above the slow SMA, flat (or short) while it is below.
+
+Hızlı periyot
+Fast period
+
+Yavaş periyot
+Slow period
+
+EMA Kesişimi
+EMA Crossover
+
+SMA kesişiminin üssel hareketli ortalama ile daha tepkili hâli.
+A more responsive version of the SMA crossover, using an exponential moving average.
+
+RSI Ortalamaya Dönüş
+RSI Mean Reversion
+
+RSI aşırı satım eşiğinin altına inince long açar, aşırı alım eşiğini geçince kapatır.
+Goes long when RSI falls below the oversold level, closes when it rises above the overbought level.
+
+RSI periyodu
+RSI period
+
+Aşırı satım
+Oversold
+
+Aşırı alım
+Overbought
+
+Donchian Kırılımı
+Donchian Breakout
+
+Fiyat son N barın en yükseğini aşınca long, son M barın en düşüğüne inince çıkar.
+Goes long when price breaks the highest high of the last N bars, exits when it falls to the lowest low of the last M bars.
+
+Giriş periyodu
+Entry period
+
+Çıkış periyodu
+Exit period
+
+Bollinger Bandı Dönüşü
+Bollinger Band Reversion
+
+Fiyat alt bandın altına sarkınca long, orta banda (SMA) dönünce kapatır.
+Goes long when price drops below the lower band, closes when it returns to the middle band (SMA).
+
+Periyot
+Period
+
+Std sapma katsayısı
+Std. dev. multiplier
+
+# bot/args.go
+
+Hangi sembol? Ör. btc, eth, xauusd, us500.
+Which symbol? E.g. btc, eth, xauusd, us500.
+
+“%s” okunamadı: önce sembol, sonra isteğe bağlı periyot (%s).
+Couldn't read “%s”: symbol first, then an optional timeframe (%s).
+
+# bot/bot.go
+
+“%s” diye bir komut yok. Komutların listesi için /yardim yaz.
+There's no command called “%s”. Type /help for the list of commands.
+
+Biraz yavaş: birkaç saniye sonra yeniden dene.
+A little too fast: try again in a few seconds.
+
+Bu komut sohbetin bir hesaba bağlı olmasını ister. %s
+This command needs the chat to be linked to an account. %s
+
+Kullanım: %s
+Usage: %s
+
+Şu an yapılamadı, biraz sonra yeniden dene.
+Couldn't do that right now, try again in a bit.
+
+Örnek: %s
+Example: %s
+
+%s (kısa: %s)
+%s (short: %s)
+
+ör. %s
+e.g. %s
+
+Komutlar — eğik çizgi şart değil, büyük/küçük harf fark etmez:
+Commands — the slash is optional, capitalization doesn't matter:
+
+Hesabınla:
+With your account:
+
+# calendar/calendar.go
+
+kaynak istek sınırına takıldı, %s sonra tekrar
+the source's rate limit was hit, try again in %s
+
+takvim boş geldi
+the calendar came back empty
+
+takvim çözümlenemedi: %w
+couldn't parse the calendar: %w
+
+# calendar/prefs.go
+
+bilinmeyen para birimi %q
+unknown currency %q
+
+etki düzeyi high ya da medium olmalı
+impact level must be high or medium
+
+uyarı süresi 0 ile 240 dakika arasında olmalı
+warning time must be between 0 and 240 minutes
+
+yasak penceresi 0 ile 30 dakika arasında olmalı
+no-trade window must be between 0 and 30 minutes
+
+# calendar/warn.go
+
+📅 %d dk sonra haber · %s (TR)
+📅 News in %d min · %s (TR)
+
+önceki %s
+previous %s
+
+⛔ İşlem açma: %s–%s
+⛔ Don't open trades: %s–%s
+
+# chartimg/chartimg.go
+
+çizilecek mum yok
+no candles to draw
+
+yazı tipi: %w
+font: %w
+
+Oca
+Jan
+
+Şub
+Feb
+
+Mar
+
+Nis
+Apr
+
+May
+
+Haz
+Jun
+
+Tem
+Jul
+
+Ağu
+Aug
+
+Eyl
+Sep
+
+Eki
+Oct
+
+Kas
+Nov
+
+Ara
+Dec
+
+# demo/count.go
+
+sayılacak serbest demo yok
+no practice demo to count
+
+serbest demon %.0f $ ile başladı; aynı boyutu seç
+your practice demo started with $%.0f; pick the same size
+
+serbest demoda sayılacak işlem yok
+no trades in the practice demo to count
+
+işlemler bakiyeyi tutmuyor (%.2f / %.2f); sayılmadı
+trades don't add up to the balance (%.2f / %.2f); not counted
+
+# demo/engine.go
+
+bu sembolün canlı fiyatı yok; grafiği açıp birkaç saniye sonra tekrar dene
+this symbol has no live price; open the chart and try again in a few seconds
+
+fiyat akışı durmuş; canlı fiyat gelmeden işlem yapılamaz
+the price feed has stopped; you can't trade until a live price arrives
+
+📈 %s %s %s %s @ %s (%s doldu)%s
+📈 %s %s %s %s @ %s (%s filled)%s
+
+sembol gerekli
+symbol is required
+
+yön long ya da short olmalı
+side must be long or short
+
+lot sıfırdan büyük olmalı
+lots must be greater than zero
+
+SL ve TP negatif olamaz
+SL and TP can't be negative
+
+pozisyon değerlenemedi: %w
+couldn't value the position: %w
+
+bekleyen emir için fiyat gerekli
+a pending order needs a price
+
+%s emri bu fiyatta hemen dolar; %s
+a %s order would fill right away at this price; %s
+
+bilinmeyen emir türü %q
+unknown order type %q
+
+long'da SL fiyatın (%s) altında olmalı
+on a long, SL must be below the price (%s)
+
+long'da TP fiyatın (%s) üstünde olmalı
+on a long, TP must be above the price (%s)
+
+short'ta SL fiyatın (%s) üstünde olmalı
+on a short, SL must be above the price (%s)
+
+short'ta TP fiyatın (%s) altında olmalı
+on a short, TP must be below the price (%s)
+
+buy limit fiyatın altında olmalı
+a buy limit must be below the price
+
+buy stop fiyatın üstünde olmalı
+a buy stop must be above the price
+
+sell limit fiyatın üstünde olmalı
+a sell limit must be above the price
+
+sell stop fiyatın altında olmalı
+a sell stop must be below the price
+
+fiyat sıfırdan büyük, SL ve TP negatif olmamalı
+price must be greater than zero; SL and TP must not be negative
+
+lot negatif olamaz
+lots can't be negative
+
+# demo/trial.go
+
+⏸ %s bugünlük durdu: günlük zarar limiti doldu%s
+⏸ %s paused for today: daily loss limit reached%s
+
+toplam
+max
+
+⛔ %s kaldı: %s zarar limiti doldu · %s%s
+⛔ %s failed: %s loss limit reached · %s%s
+
+🏁 %s geçti: %s · %d işlem günü
+🏁 %s passed: %s · %d trading day(s)
+
+bu demo hedefini geçti; yeni işlem için yeni demo başlat
+this demo reached its target; start a new demo to trade again
+
+bu demo zarar limitini doldurdu; yeni işlem için yeni demo başlat
+this demo hit its loss limit; start a new demo to trade again
+
+zarar limiti doldu; bu demo yeni işlem almıyor
+loss limit reached; this demo takes no new trades
+
+günlük zarar limiti doldu; %s itibarıyla yeniden işlem açılabilir
+daily loss limit reached; you can open trades again from %s
+
+# feed/feed.go
+
+desteklenmeyen periyot %q
+unsupported timeframe %q
+
+başlangıç bitişten önce olmalı
+start must be before end
+
+önbelleğe yazılamadı: %w
+couldn't write to the cache: %w
+
+önbellek aralığı yazılamadı: %w
+couldn't write the cache range: %w
+
+%q için fiyat verisi yok
+no price data for %q
+
+# health/health.go
+
+Sunucu
+Server
+
+Veri
+Data
+
+Bildirim
+Notifications
+
+Haberler
+News
+
+Hesaplar
+Accounts
+
+son başarı %s önce
+last success %s ago
+
+son yükleme %s önce
+last upload %s ago
+
+son tetik %s önce
+last trigger %s ago
+
+son okuma %s önce
+last read %s ago
+
+%d dk
+%dm
+
+%d gün
+%d day(s)
+
+# ict/ict22.go
+
+Asya
+Asia
+
+Londra
+London
+
+# ict/setups.go
+
+CRT
+
+# ictalert/ictalert.go
+
+⚡ %s %s MSS %s %s%s
+
+⚡ %s %s CISD %s %s
+
+⚡ %s %s SMT %s: %s
+
+⚡ %s %s CRT %s: %s süpürüldü, hedef %s
+⚡ %s %s CRT %s: %s swept, target %s
+
+(%s %s alındı)
+(%s %s taken)
+
+(%s alındı)
+(%s taken)
+
+%s yeni %s %s, %s yapmadı
+%s made a new %s %s, %s didn't
+
+%s yeni %s yaptı, %s yapmadı (%s)
+%[1]s made a new %[2]s, %[3]s didn't (%[4]s)
+
+# instrument/instrument.go
+
+sözleşme büyüklüğü pozitif olmalı
+contract size must be positive
+
+pip büyüklüğü pozitif olmalı
+pip size must be positive
+
+lot adımı pozitif olmalı
+lot step must be positive
+
+lot sınırları tutarsız
+lot limits are inconsistent
+
+giriş ve stop fiyatı gerekli
+entry and stop prices are required
+
+stop giriş fiyatına eşit olamaz
+stop can't equal the entry price
+
+long işlemde stop girişin altında olmalı
+on a long trade, stop must be below entry
+
+short işlemde stop girişin üstünde olmalı
+on a short trade, stop must be above entry
+
+stop mesafesi hesaplanamadı
+couldn't work out the stop distance
+
+ya lot ya da bakiye ve risk yüzdesi gerekli
+either lots, or balance and risk percentage, are required
+
+Lot üst sınıra indirildi (%.2f)
+Lots reduced to the maximum (%.2f)
+
+Hesaplanan lot asgari lotun (%.2f) altında — bu stop mesafesinde bu risk yüzdesi taşınamıyor
+The calculated lot is below the minimum lot (%.2f) — this risk percentage can't be carried at this stop distance
+
+Hedef, işlemin kâr yönünde değil
+Target is not in the profit direction of the trade
+
+Gereken teminat bakiyeyi aşıyor
+Required margin exceeds the balance
+
+# journal/journal.go
+
+sembol boş olamaz
+symbol can't be empty
+
+yön long veya short olmalı
+side must be long or short
+
+giriş fiyatı pozitif olmalı
+entry price must be positive
+
+stop fiyatı negatif olamaz
+stop price can't be negative
+
+giriş zamanı gerekli
+entry time is required
+
+risk yüzdesi 0 ile 100 arasında olmalı
+risk percentage must be between 0 and 100
+
+kapanan işlemde çıkış fiyatı gerekli
+a closed trade needs an exit price
+
+kapanan işlemde çıkış zamanı gerekli
+a closed trade needs an exit time
+
+çıkış zamanı girişten önce olamaz
+exit time can't be before entry
+
+bilinmeyen sonuç %q
+unknown outcome %q
+
+bilinmeyen defter %q
+unknown ledger %q
+
+kural sürümü ve örneklem en fazla 30 karakter
+rule version and sample can be at most 30 characters
+
+manuel R −20 ile 100 arasında olmalı
+manual R must be between −20 and 100
+
+MFE (R) 0 ile 100 arasında olmalı
+MFE (R) must be between 0 and 100
+
+hesap
+account
+
+gece taşındı
+held overnight
+
+kurallara uydum
+followed the rules
+
+%s en fazla 60 karakter
+%s can be at most 60 characters
+
+not ve ders en fazla 2000 karakter
+note and lesson can be at most 2000 characters
+
+ekran görüntüsü http(s) ile başlayan bir bağlantı olmalı
+screenshot must be a link starting with http(s)
+
+MFE negatif olamaz
+MFE can't be negative
+
+risk ($) negatif olamaz
+risk ($) can't be negative
+
+NY öğle
+NY lunch
+
+seans dışı
+off session
+
+# levels/levels.go
+
+Asya H
+Asia H
+
+Asya L
+Asia L
+
+Gün açılışı
+Day open
+
+Londra H
+London H
+
+Londra L
+London L
+
+mum yok
+no candles
+
+o ana kadar mum yok
+no candles up to that moment
+
+gün bulunamadı
+day not found
+
+# live/binance.go
+
+bağlanılamadı: %w
+couldn't connect: %w
+
+%d akış
+%d stream(s)
+
+bağlantı kapandı
+connection closed
+
+okuma: %w
+read: %w
+
+# live/manager.go
+
+izlenen sembol yok
+no symbols being watched
+
+%d/%d sembol okunamadı — %v
+Symbols not read: %d/%d — %v
+
+1 sembol
+1 symbol
+
+%d sembol
+%d symbols
+
+# mail/mail.go
+
+günlük e-posta sınırına ulaşıldı
+daily email limit reached
+
+günlük sınır (%d) doldu
+daily limit (%d) reached
+
+e-posta kuyruğu dolu
+email queue is full
+
+Merhaba
+Hello
+
+Düğme çalışmazsa bu adresi tarayıcına yapıştır:
+If the button doesn't work, paste this address into your browser:
+
+Terminal hesabın onaylandı
+Your Terminal account is approved
+
+Terminal başvurun onaylandı. Hesabını kullanmaya başlamak için etkinleştir.
+Your Terminal request has been approved. Activate your account to start using it.
+
+Hesabımı etkinleştir
+Activate my account
+
+Bağlantı 7 gün geçerli ve tek kullanımlık.
+The link is valid for 7 days and can be used once.
+
+Bu başvuruyu sen yapmadıysan bu e-postayı yok say; bağlantı kullanılmazsa hesap açılmaz.
+If you didn't make this request, ignore this email; if the link isn't used, no account is created.
+
+Terminal şifre sıfırlama
+Terminal password reset
+
+Terminal hesabın için şifre sıfırlama istendi.
+A password reset was requested for your Terminal account.
+
+Yeni şifre belirle
+Set a new password
+
+Bağlantı 30 dakika geçerli ve tek kullanımlık.
+The link is valid for 30 minutes and can be used once.
+
+Bunu sen istemediysen bu e-postayı yok say; şifren değişmez.
+If you didn't ask for this, ignore this email; your password won't change.
+
+# market/binance.go
+
+exchangeInfo: işlem gören sembol yok
+exchangeInfo: no tradable symbols
+
+%q periyodu desteklenmiyor
+timeframe %q isn't supported
+
+# market/hyperliquid.go
+
+%s Hyperliquid'de yok
+%s is not on Hyperliquid
+
+%s fiyatı okunamadı: %q
+couldn't read the price of %s: %q
+
+# market/market.go
+
+sembol çok uzun (%d karakter, en fazla %d)
+symbol is too long (%d characters, at most %d)
+
+sembol yazdırılamayan karakter içeriyor
+symbol contains non-printable characters
+
+sembol boş
+symbol is empty
+
+bilinmeyen sağlayıcı %q
+unknown provider %q
+
+%q için sağlayıcı bulunamadı
+no provider found for %q
+
+# market/quote.go
+
+%s kotasyon uçu sunmuyor
+%s offers no quote endpoint
+
+kotasyon %s: veri yok
+quote %s: no data
+
+kotasyon %s: fiyat yok
+quote %s: no price
+
+# market/search.go
+
+Altın (XAUUSD)
+Gold (XAUUSD)
+
+Gümüş (XAGUSD)
+Silver (XAGUSD)
+
+Ham petrol WTI (USOIL)
+Crude oil WTI (USOIL)
+
+Brent petrol (UKOIL)
+Brent oil (UKOIL)
+
+Doğalgaz (NATGAS)
+Natural gas (NATGAS)
+
+Bakır (COPPER)
+Copper (COPPER)
+
+Platin (XPTUSD)
+Platinum (XPTUSD)
+
+Altın vadeli COMEX (GC=F)
+Gold futures COMEX (GC=F)
+
+Gümüş vadeli COMEX (SI=F)
+Silver futures COMEX (SI=F)
+
+WTI vadeli NYMEX (CL=F)
+WTI futures NYMEX (CL=F)
+
+Brent vadeli (BZ=F)
+Brent futures (BZ=F)
+
+Doğalgaz vadeli (NG=F)
+Natural gas futures (NG=F)
+
+Bakır vadeli (HG=F)
+Copper futures (HG=F)
+
+S&P 500 nakit endeks (SPX)
+S&P 500 cash index (SPX)
+
+Nasdaq 100 nakit endeks (NDX)
+Nasdaq 100 cash index (NDX)
+
+Dolar endeksi (DXY)
+Dollar index (DXY)
+
+ABD 10 yıllık tahvil (US10Y)
+US 10-year Treasury (US10Y)
+
+# market/yahoo.go
+
+Yahoo %q periyodunu sunmuyor
+Yahoo doesn't offer timeframe %q
+
+# news/guard.go
+
+iç ağ adresine istek atılmaz
+requests to internal network addresses are not allowed
+
+çok fazla yönlendirme
+too many redirects
+
+desteklenmeyen yönlendirme şeması %q
+unsupported redirect scheme %q
+
+adres çözümlenemedi
+couldn't resolve the address
+
+adres http:// veya https:// ile başlamalı
+address must start with http:// or https://
+
+adreste sunucu adı yok
+address has no host name
+
+adreste kullanıcı bilgisi olamaz
+address can't contain user info
+
+# news/news.go
+
+Fed Para Politikası
+Fed Monetary Policy
+
+Fed Konuşmalar
+Fed Speeches
+
+ABD Göstergeler
+US Indicators
+
+EIA Enerji
+EIA Energy
+
+Bazzi Crypto Topluluğu
+Bazzi Crypto Community
+
+%v — %s boyunca sorulmayacak
+%v — won't ask again for %s
+
+%d başlık
+%d headline(s)
+
+çözümlenemedi: %w
+couldn't parse: %w
+
+# notify/outbox.go
+
+bildirim kuyruğu dolu
+notification queue is full
+
+# notify/telegram.go
+
+bilinmeyen bildirim türü %q
+unknown notification type %q
+
+⏱ Gecikmeli · %s'de oluştu\n%s
+⏱ Delayed · created at %s (TR)\n%s
+
+yeniden denenecek (%d. deneme): %s
+will retry (attempt %d): %s
+
+grup süper gruba taşındı: %d
+group moved to a supergroup: %d
+
+# notify/updates.go
+
+telegram kurulu değil
+telegram is not set up
+
+%s: beklenmeyen yanıt: %s
+%s: unexpected response: %s
+
+# portfolio/portfolio.go
+
+%s: güncel fiyat alınamadı, maliyet üzerinden değerlendi
+%s: couldn't get the current price, valued at cost
+
+# prop/account.go
+
+bakiye girilmemiş
+balance not entered
+
+bakiye pozitif olmalı
+balance must be positive
+
+gün başı bakiyesi ve zirve negatif olamaz
+start-of-day balance and peak can't be negative
+
+# prop/costs.go
+
+Raw (ham spread) hesabın komisyonu; Standard hesapta komisyon yok, spread daha geniştir.
+Commission of the Raw (raw spread) account; the Standard account has no commission but a wider spread.
+
+Komisyon kontrat başına alınır; demo hesap kontratla değil lotla işlem yaptığı için burada sayılmaz.
+Commission is charged per contract; since the demo account trades in lots, not contracts, it isn't counted here.
+
+Endekste de lot başına komisyon alıyor; lotunun büyüklüğünü yazmadığı için burada sayılmaz.
+It also charges a per-lot commission on indices; its lot size isn't published, so it isn't counted here.
+
+Açık pozisyondan ayrıca günde %0.033 swap alır; burada sayılmaz.
+It also charges a daily swap on open positions (0.033%); not counted here.
+
+Match-Trader, MT5 ve kendi terminalinde; Bybit hesabında Bybit'in komisyonu geçerli.
+Applies on Match-Trader, MT5 and its own terminal; on a Bybit account, Bybit's commission applies.
+
+Raw (ham spread) hesabın komisyonu; Standard hesapta komisyon yok, spread daha geniştir. Kriptoda coin başına komisyonu burada sayılmaz.
+Commission of the Raw (raw spread) account; the Standard account has no commission but a wider spread. Per-coin commission on crypto isn't counted here.
+
+Gecelik swap almıyor.
+No overnight swap.
+
+Endeks ve kriptoda da lot başına 7 $ alıyor; lotunun büyüklüğünü yazmadığı için burada sayılmaz.
+It also charges $7 per lot on indices and crypto; its lot size isn't published, so it isn't counted here.
+
+Swing ya da swapsız ek seçeneğinde forex ve metal 10 $.
+On the swing or swap-free add-on, forex and metals cost $10.
+
+Raw hesabın komisyonu; All-In hesapta yok. Endekste de lot başına 6 $ alıyor; lotunun büyüklüğünü yazmadığı için burada sayılmaz.
+Commission of the Raw account; the All-In account has none. It also charges $6 per lot on indices; its lot size isn't published, so it isn't counted here.
+
+Bybit'in piyasa emri komisyonunu benzetiyor (her yönde %0.055).
+Simulates Bybit's market-order commission (each way, 0.055%).
+
+RAW hesabın komisyonu; komisyonsuz hesapta yok. Endekste lot başına 2 $ alıyor; lotunun büyüklüğünü yazmadığı için burada sayılmaz.
+Commission of the RAW account; the no-commission account has none. It charges $2 per lot on indices; its lot size isn't published, so it isn't counted here.
+
+Endeks ve kriptoda da lot başına 4 $ alıyor; lotunun büyüklüğünü yazmadığı için burada sayılmaz.
+It also charges $4 per lot on indices and crypto; its lot size isn't published, so it isn't counted here.
+
+ThinkTrader'da komisyon almıyor, payını spread'den alıyor.
+No commission on ThinkTrader; it takes its share from the spread.
+
+Endekste de lot başına 4 $ alıyor; lotunun büyüklüğünü yazmadığı için burada sayılmaz.
+It also charges $4 per lot on indices; its lot size isn't published, so it isn't counted here.
+
+$2.5 per lot
+
+$4 per lot round turn on FX; 0.0007% on metals; none on indices and energy; 0.025% on crypto
+
+$2.5 per lot per side
+
+0.005% per lot per side
+
+$3 per lot
+
+$5 per lot on FX; 0.0014% per volume on metals
+
+$7 per lot (round turn)
+
+$5 per lot on FX and energy (1 Step and 2 Steps), $7 per lot on 2 Steps Lite; 0.0016%
+
+https://support.funderpro.com/en/articles/378183-where-to-view-live-spreads-commissions-per-lot
+
+$5/lot
+
+$7/lot
+
+$3/lot
+
+none or $5 per lot on FX and metals; none or $2 per lot on indices and energy
+
+$4 per lot round trip on FX and metals; none on indices, energy, crypto and stocks
+
+$4 per 1 lot on FX; 0.0014% on metals; none on indices, energy and stocks; 0.05% on crypto
+
+$4 per lot on FX; 0.0008% per lot on metals; none on indices; 0.03% per lot on energy and crypto
+
+$2 per lot per side
+
+$3 per lot on FX, metals and energy; no commission on indices and crypto
+
+# prop/presets.go
+
+Faz 1
+Phase 1
+
+Faz 2
+Phase 2
+
+Faz 3
+Phase 3
+
+Değerlendirme
+Evaluation
+
+Fonlanmış
+Funded
+
+Günlük limit gün başındaki bakiyenin ya da net değerin yükseğinden ölçülür; gece açık kârla girdiysen gerçek taban daha yukarıdadır.
+The daily limit is measured from the higher of the start-of-day balance and equity; if you held open profit overnight, the real floor is higher.
+
+site otomatik okumayı geri çeviriyor
+the site refuses automatic reading
+
+fiyatları ancak tarayıcıda çıkıyor
+its prices only show up in a browser
+
+en az bir aşama ve bir boyut gerekli
+at least one phase and one size are required
+
+%s iki kez yazılmış
+%s is written twice
+
+ücret negatif olamaz
+fee can't be negative
+
+aşamanın adı boş olamaz
+phase name can't be empty
+
+# prop/presets_forex.go
+
+Swing hesabında (17 Aralık 2026'dan sonra, bazı ülkelerde) günlük limit %3, Faz 2 hedefi %6.
+On a Swing account (after December 17, 2026, in some countries), the daily limit is 3%, Phase 2 target 6%.
+
+Taban en yüksek gün sonu bakiyesini izler ve başlangıçta durmaz. En iyi gün, toplam kârın %50'sini geçemez (12 Ekim 2026'dan sonraki hesaplar).
+The floor follows the highest end-of-day balance and doesn't stop at the starting balance. The best day can't be more than half of total profit (accounts after October 12, 2026).
+
+Üç adım, her adımda hesap büyür; hedef ve limit aynıdır. Ücret ilk adımda bir kez ödenir. Fonlanınca toplam limit %4'e iner ve %3 günlük durdurma gelir.
+Three steps, the account grows at each step; target and limit stay the same. The fee is paid once, at the first step. Once funded, the max loss limit drops to 4%, and a daily stop applies at 3%.
+
+Satın alırken %3 günlük limit seçtiysen aşağıdan değiştir. Günlük limit gün başındaki bakiyenin ya da net değerin yükseğinden ölçülür; gece açık kârla girdiysen gerçek taban daha yukarıdadır.
+If the daily limit you chose when buying is 3%, change it below. The daily limit is measured from the higher of the start-of-day balance and equity; if you held open profit overnight, the real floor is higher.
+
+Hazır ayar budur. Toplam limiti satın alırken değiştirdiysen günlük limit ve hedef de değişir: %4 ile %3 ve %6, %8 ile %5.3 ve %12, %10 ile %6.6 ve %15, %14 ile %9.2 ve %21.
+This is the preset. If you changed the max loss limit when buying, the daily limit and target change too (max loss → daily limit / target): 4% → 3% / 6%, 8% → 5.3% / 12%, 10% → 6.6% / 15%, 14% → 9.2% / 21%.
+
+Günlük limitsiz seçeneği de var (daha pahalı); onu aldıysan günlük limiti 0 yap. Günlük limit gün başındaki bakiyenin ya da net değerin yükseğinden ölçülür; gece açık kârla girdiysen gerçek taban daha yukarıdadır.
+There is also a no-daily-limit option (more expensive); if you bought it, set the daily limit to 0. The daily limit is measured from the higher of the start-of-day balance and equity; if you held open profit overnight, the real floor is higher.
+
+Ödeme sayfasında %2 günlük limit seçtiysen aşağıdan değiştir.
+If the daily limit you chose at checkout is 2%, change it below.
+
+Tek fikirde en çok %1 risk kuralı var; bu profil onu izlemez. Günlük limit gün başındaki bakiyenin ya da net değerin yükseğinden ölçülür; gece açık kârla girdiysen gerçek taban daha yukarıdadır.
+Risk per idea is capped at 1%; this profile doesn't track it. The daily limit is measured from the higher of the start-of-day balance and equity; if you held open profit overnight, the real floor is higher.
+
+Günlük limit yok. Ödeme alınca taban da çekilen tutar kadar iner.
+No daily limit. When a payout is taken, the floor also drops by the amount withdrawn.
+
+Fonlanınca toplam limit %8 olur.
+Once funded, the max loss limit becomes 8%.
+
+Her sembolde açık zarar ayrıca sınırlıdır (%2, Instant'ta %1.5); bu profil onu izlemez.
+Open loss is also capped per symbol (2%; Instant: 1.5%); this profile doesn't track it.
+
+# prop/presets_forex_more.go
+
+Günlük limit gece yarısındaki net değerden ölçülür; gece açık kârla girdiysen gerçek taban daha yukarıdadır.
+The daily limit is measured from the midnight equity; if you held open profit overnight, the real floor is higher.
+
+Fonlanınca en iyi gün toplam kârın %50'sini geçemez.
+Once funded, the best day can't be more than half of total profit.
+
+Açık pozisyonların toplam riski %3'ü geçemez; bu profil onu izlemez.
+Total risk of open positions can't exceed 3%; this profile doesn't track it.
+
+Açık pozisyonların toplam riski %3'ü geçemez; bu profil onu izlemez. Süre 60 gün.
+Total risk of open positions can't exceed 3%; this profile doesn't track it. Time limit: 60 days.
+
+Sitesinde yıl boyu büyük indirim var; liste fiyatının dörtte birine kadar iniyor. Günlük limit gün başındaki bakiyenin ya da net değerin yükseğinden ölçülür; gece açık kârla girdiysen gerçek taban daha yukarıdadır.
+The site runs a big discount all year; it goes down to a quarter of the list price. The daily limit is measured from the higher of the start-of-day balance and equity; if you held open profit overnight, the real floor is higher.
+
+Fonlanınca tek işlemde en çok %2 risk alınabilir; bu profil onu izlemez.
+Once funded, risk per trade is capped at 2%; this profile doesn't track it.
+
+Günlük limit gün başındaki net değerden ölçülür. Tek işlemde en çok %2 risk alınabilir; bu profil onu izlemez.
+The daily limit is measured from the start-of-day equity. Risk per trade is capped at 2%; this profile doesn't track it.
+
+Günlük limit gün sonu net değerinden ölçülür.
+The daily limit is measured from the end-of-day equity.
+
+Açık zarar %2'yi geçemez; bu profil onu izlemez.
+Open loss can't exceed 2%; this profile doesn't track it.
+
+Tek sembolde açık zarar %1'i geçemez; bu profil onu izlemez.
+Open loss on a single symbol can't exceed 1%; this profile doesn't track it.
+
+Günlük limit yok.
+No daily limit.
+
+İlk ödemeden sonra taban başlangıç bakiyesine çıkar.
+After the first payout, the floor rises to the starting balance.
+
+# prop/presets_other.go
+
+Tek bir gün, kâr hedefinin en çok %40'ı kadar sayılır.
+A single day's contribution is capped at 40% (of the profit target).
+
+Günlük limit gece yarısındaki net değerden ölçülür.
+The daily limit is measured from the midnight equity.
+
+Günlük limit gece yarısındaki net değerden ölçülür. Toplam limiti %10'a çıkaran ek seçeneği aldıysan aşağıdan değiştir.
+The daily limit is measured from the midnight equity. If you bought the add-on that raises the max loss limit to 10%, change it below.
+
+Geçince $149 etkinleştirme ücreti var. En iyi gün kâr hedefinin %55'ini geçerse hedef büyür. Günlük limit isteğe bağlıdır ve yalnız o günü durdurur; aldıysan aşağıya ekle.
+After passing there's a $149 activation fee. If the best day goes above 55% (of the profit target), the target grows. The daily limit is optional and only pauses that day; if you have one, add it below.
+
+Tek ücret, 30 gün süre.
+Single fee, 30-day term.
+
+Taban açık kârı da izler. Tek ücret, 30 gün süre.
+The floor also follows open profit. Single fee, 30-day term.
+
+Tek ücret.
+Single fee.
+
+Günlük limit (50K'da $1,000) hesabı kapatmaz, yalnız günü durdurur; istersen aşağıya ekle. 50K'da $1,500 düşüşlü seçenek de var.
+The daily limit ($1,000 on 50K) doesn't close the account, it only pauses the day; add it below if you want. There's also a $1,500 drawdown option on 50K.
+
+Fonlanınca düşüş gün içi takibe döner.
+Once funded, the drawdown switches to intraday tracking.
+
+Günlük limit yok. Daha pahalı Fast Pass'te 3 gün yeter ve en iyi gün payı %45'tir.
+No daily limit. On the more expensive Fast Pass, 3 days are enough and the best-day share is 45%.
+
+# prop/prop.go
+
+profil adı boş olamaz
+profile name can't be empty
+
+program ve aşama adı en fazla 80 karakter olabilir
+program and phase names can be at most 80 characters
+
+başlangıç bakiyesi pozitif olmalı
+starting balance must be positive
+
+günlük zarar
+daily loss
+
+toplam zarar
+max loss
+
+kâr hedefi
+profit target
+
+kârlı gün eşiği
+profitable-day threshold
+
+en iyi gün payı
+best-day share
+
+%s yüzdesi 0 ile 100 arasında olmalı
+%s percentage must be between 0 and 100
+
+en az bir zarar limiti tanımlanmalı
+at least one loss limit must be defined
+
+sıfırlama saati 0 ile 23 arasında olmalı
+reset hour must be between 0 and 23
+
+sıfırlama dakikası 0 ile 59 arasında olmalı
+reset minute must be between 0 and 59
+
+bilinmeyen düşüş türü %q
+unknown drawdown type %q
+
+gün sayısı negatif olamaz
+number of days can't be negative
+
+bilinmeyen saat dilimi %q
+unknown time zone %q
+
+Günlük zarar limiti
+Daily loss limit
+
+%s günü %.2f açıldı, net değer %.2f'ye indi (taban %.2f)
+On %s the day opened at %.2f, equity fell to %.2f (floor %.2f)
+
+Toplam zarar limiti
+Max loss limit
+
+net değer %.2f, taban %.2f (%s)
+equity %.2f, floor %.2f (%s)
+
+Kâr hedefi
+Profit target
+
+bakiye %.2f / hedef %.2f
+balance %.2f / target %.2f
+
+%%%.2f, sıfırlama %02d:%02d %s
+%.2f%%, reset %02d:%02d %s
+
+%s; aşılan gün işlem durur, hesap kapanmaz
+%s; trading stops on a day it's exceeded, the account doesn't close
+
+%s, güncel taban %.2f
+%s, current floor %.2f
+
+Asgari işlem günü
+Minimum trading days
+
+pozisyon açılan gün sayısı
+days a position was opened
+
+Asgari kârlı gün
+Minimum profitable days
+
+gün başına en az %%%.2f kazanç
+at least %.2f%% gain per day
+
+Tutarlılık (en iyi gün payı)
+Consistency (best-day share)
+
+ihlal değil; sağlanana kadar ödeme bekler
+not a breach; payout waits until it is met
+
+gün sonu takipli
+end-of-day trailing
+
+bakiye takipli
+balance trailing
+
+anlık takipli
+live trailing
+
+# propwatch/robots.go
+
+%s yanıt vermiyor: %s
+%s isn't responding: %s
+
+%s/robots.txt okunamadı
+couldn't read %s/robots.txt
+
+# propwatch/watch.go
+
+%s; elle bakılıyor
+%s; checked by hand
+
+firma bulunamadı: %s
+firm not found: %s
+
+Prop kuralları değişmiş olabilir:
+Prop firm rules may have changed:
+
+Sistem → Prop firma kuralları
+System → Prop firm rules
+
+sayfa beklenen içerikle gelmedi (engel ya da boş sayfa)
+the page didn't come with the expected content (blocked or empty page)
+
+%sücreti %g
+%sfee %g
+
+%sücreti %g → %g
+%sfee %g → %g
+
+%sücreti %g sayfada yok
+%sfee %g not on the page
+
+%d ücret daha
+%d more fee(s)
+
+%d yeni fiyat
+%d new price(s)
+
+%d kural satırı
+%d rule line(s)
+
+komisyon
+commission
+
+%s bu sayfayı otomatik okumaya kapatmış (robots.txt)
+%s has blocked automated reading of this page (robots.txt)
+
+%s isteği geri çevirdi (HTTP %d)
+%s refused the request (HTTP %d)
+
+program bulunamadı: %s %s
+program not found: %s %s
+
+Prop firma kuralları
+Prop firm rules
+
+%d firma %s
+%d firm(s) %s
+
+%d firma değişti
+%d firm(s) changed
+
+%s değişti
+%s changed
+
+değişti
+changed
+
+%d firma okunamıyor
+%d firm(s) can't be read
+
+%s okunamıyor
+%s can't be read
+
+okunamıyor
+can't be read
+
+%d firma elle bakılacak
+%d firm(s) to check by hand
+
+%s elle bakılacak
+%s to check by hand
+
+elle bakılacak
+to check by hand
+
+%d firma aynı
+%d firm(s) unchanged
+
+%d firma henüz okunamadı
+%d firm(s) not read yet
+
+%d firma elle izleniyor
+%d firm(s) watched by hand
+
+ilk okuma birkaç dakika içinde
+first read within a few minutes
+
+sayfalar %s önce okundu, sonrası yok
+pages were last read %s ago, none since
+
+hiçbir firmanın sayfası okunamıyor
+no firm's page can be read
+
+# server/admin.go
+
+geçersiz istek
+invalid request
+
+Ad
+First name
+
+Soyad
+Last name
+
+hesap açıldı: %s (%s)
+account created: %s (%s)
+
+hesap açıldı ama eski veriler taşınamadı: %w
+account created, but the old data could not be moved: %w
+
+👤 Trader: hesap açıldı\n%s
+👤 Trader: account created\n%s
+
+profil güncellendi: %s
+profile updated: %s
+
+onaylandı, etkinleştirme bağlantısı gönderildi: %v
+approved, activation link sent: %v
+
+🔑 Trader: şifre değiştirildi, %d oturum kapatıldı\n%s
+🔑 Trader: password changed, %d session(s) closed\n%s
+
+şifre değişti, %d oturum kapatıldı
+password changed, %d session(s) closed
+
+🔒 Trader: tüm oturumlar sunucudan kapatıldı (%d)\n%s
+🔒 Trader: all sessions closed on the server (%d)\n%s
+
+%d oturum kapatıldı
+%d session(s) closed
+
+hesap ve bütün verileri silindi: %s (#%d)
+account and all its data deleted: %s (#%d)
+
+bilinmeyen komut %q
+unknown command %q
+
+taşınacak eski veri yoktu
+no old data to move
+
+eski veriler bu hesaba taşındı: %s
+old data moved to this account: %s
+
+istek çok büyük
+request too large
+
+# server/alerts.go
+
+bu çizime alarm kurulamaz
+can't set an alert on this drawing
+
+bitiş zamanı geçmişte
+end time is in the past
+
+geçerli bir alarm id gerekli
+a valid alert id is required
+
+🔔 trader bağlandı — seçtiğin bildirimler buraya gelecek.
+🔔 Terminal is connected — the notifications you chose will arrive here.
+
+# server/book.go
+
+Killzone dışı
+Off session
+
+Diğer
+Other
+
+Demo
+
+Challenge Faz 1
+Challenge Phase 1
+
+Challenge Faz 2
+Challenge Phase 2
+
+Kişisel
+Personal
+
+Sakin
+Calm
+
+Odaklı
+Focused
+
+İntikam
+Revenge
+
+Yorgun
+Tired
+
+Aşırı güven
+Overconfident
+
+Kararsız
+Indecisive
+
+başlangıç bakiyesi 1 ile 1 milyar arasında olmalı
+starting balance must be between 1 and 1 billion
+
+oranlar 0 ile 1 arasında yazılır (1% = 0.01)
+rates are written between 0 and 1 (1% = 0.01)
+
+breakeven eşiği 0 ile 5R arasında olmalı
+break-even threshold must be between 0 and 5R
+
+fiyatsız işlem maliyeti 0 ile 5R arasında olmalı
+cost of a trade without prices must be between 0 and 5R
+
+liste değeri en fazla 60 karakter: %q
+list value can be 60 characters at most: %q
+
+bir listede en fazla 40 seçenek olur
+a list can have 40 options at most
+
+sembol maliyetleri geçersiz
+invalid symbol costs
+
+geçersiz istek: %w
+invalid request: %w
+
+# server/bookexport.go
+
+Tarih
+Date
+
+Giriş saati (TR)
+Entry time (TR)
+
+Hesap
+Account
+
+Parite
+Symbol
+
+Seans / KZ
+Session / KZ
+
+Yön
+Side
+
+Setup
+
+HTF Bias
+
+Lot
+Lots
+
+Risk ($)
+
+Giriş
+Entry
+
+Stop
+
+Çıkış
+Exit
+
+Gece taşındı?
+Held overnight?
+
+Sonuç R
+Result R
+
+Sonuç
+Result
+
+Kurallara uydum?
+Followed the rules?
+
+Duygu
+Emotion
+
+Hata / Ders
+Mistake / Lesson
+
+Ekran görüntüsü (link)
+Screenshot (link)
+
+Saat (TR)
+Time (TR)
+
+Giriş TF
+Entry TF
+
+Kural sürümü
+Rule version
+
+Örneklem
+Sample
+
+Manuel R (fiyatsız)
+Manual R (no prices)
+
+Tüm kurallar sağlandı?
+All rules met?
+
+Ayarlar
+Settings
+
+Hesap ayarları
+Account settings
+
+Başlangıç bakiyesi ($)
+Starting balance ($)
+
+İşlem başı risk hedefi
+Risk target per trade
+
+Günlük maks. kayıp limiti
+Daily max loss limit
+
+Maks. toplam drawdown limiti
+Max total drawdown limit
+
+Breakeven eşiği (R)
+Break-even threshold (R)
+
+Fiyatsız işlem maliyeti (R)
+Cost of a trade without prices (R)
+
+Açılır listeler
+Dropdown lists
+
+Seans
+Session
+
+Parite maliyetleri (Backtest net R için)
+Symbol costs (for Backtest net R)
+
+Spread + komisyon
+Spread + commission
+
+# server/bookimport.go
+
+dosya okunamadı
+could not read the file
+
+dosya en fazla 10 MB olabilir
+the file can be 10 MB at most
+
+dosyada okunabilir bir Ayarlar sayfası yok
+the file has no readable Settings sheet
+
+aktarılacak yeni işlem yok
+no new trades to import
+
+bir seferde en fazla %d işlem aktarılır
+at most %d trade(s) can be imported at a time
+
+dosyada Journal, Backtest ya da Ayarlar sayfası yok: Trade_Journal şablonu mu?
+the file has no Journal, Backtest or Settings sheet: is it the Trade_Journal template?
+
+başlık satırı bulunamadı (Tarih ve Parite sütunları gerekli)
+heading row not found (Date and Symbol columns are required)
+
+Yön sütunu yok
+Side column missing
+
+%s sayı değil: %q
+%s is not a number: %q
+
+tarih yok
+date missing
+
+tarih okunamadı: %q (gün.ay.yıl ya da yıl-ay-gün)
+could not read the date: %q (day.month.year or year-month-day)
+
+tarih okunamadı: %q
+could not read the date: %q
+
+saat okunamadı: %q
+could not read the time: %q
+
+saat okunamadı: %q (ss:dd)
+could not read the time: %q (hh:mm)
+
+parite yok
+symbol missing
+
+parite en fazla 40 karakter
+symbol can be 40 characters at most
+
+yön yok (Long ya da Short)
+side missing (Long or Short)
+
+yön Long ya da Short olmalı: %q
+side must be Long or Short: %q
+
+lot ve fiyatlar negatif olamaz
+lots and prices can't be negative
+
+ekran görüntüsü bir web bağlantısı değil, alınmadı
+screenshot is not a web link, skipped
+
+Ayarlar %d. satır: %s sayı değil
+Settings, row %d: %s is not a number
+
+Ayarlar sayfasında hesap ayarları bulunamadı
+no account settings found on the Settings sheet
+
+Ayarlar: %w
+Settings: %w
+
+# server/demo.go
+
+%s için %s→USD kuru %s
+%[2]s→USD rate for %[1]s: %[3]s
+
+demo hesap kapalı
+demo account is closed
+
+# server/demofees.go
+
+bu firma listede yok
+this firm is not in the list
+
+# server/demotrials.go
+
+%s %s programında %q aşaması yok
+%s %s has no %q phase in its program
+
+%s %s programında bu boyut yok
+%s %s has no such size in its program
+
+bu program listede yok
+this program is not in the list
+
+demo dolar hesabıyla çalışır; bu profil %s
+the demo runs in dollars; this profile is %s
+
+sıradaki aşama ancak geçilen demodan sonra başlar
+the next phase starts only after a passed demo
+
+bu programın sıradaki aşaması yok
+this program has no next phase
+
+# server/errcode.go
+
+Sunucuda bir sorun oldu; biraz sonra tekrar dene.
+Something went wrong on the server; try again in a bit.
+
+Veri kaynağına şu an ulaşılamıyor; biraz sonra tekrar dene.
+The data source can't be reached right now; try again in a bit.
+
+# server/guest.go
+
+Örnek hesapta değişiklik yapılamaz; kendi hesabını açınca her şey açılır.
+You can't change the sample account; everything opens up once you create your own account.
+
+Bunun için hesap gerekir; kayıt olunca açılır.
+You need an account for this; it opens up when you sign up.
+
+Deneme hesabında yer kalmadı; kayıt olunca bu sınır kalkar.
+The trial account is full; this limit goes away when you sign up.
+
+Hesap açmadan yalnız izleme listesindeki semboller açılır; hepsi için kayıt ol.
+Without an account, only the symbols in the watchlist open; sign up for all of them.
+
+Hesap açmadan bu kadar geriye gidilmez; kayıt olunca bütün geçmiş açılır.
+You can't go back this far without an account; sign up to open the whole history.
+
+şu an çok fazla ziyaretçi var; birkaç dakika sonra tekrar dene
+there are a lot of visitors right now; try again in a few minutes
+
+bu bağlantıdan çok fazla deneme oturumu açıldı; bir saat sonra tekrar dene
+too many trial sessions were opened from this connection; try again in an hour
+
+hesap açmadan deneme şu an kapalı; biraz sonra tekrar dene
+trying without an account is off right now; try again in a bit
+
+örnek hesap şu an hazır değil; biraz sonra tekrar dene
+the sample account isn't ready right now; try again in a bit
+
+# server/guestsample.go
+
+Trend takibi
+Trend following
+
+Geri dönüş
+Reversal
+
+hiçbir sembolün mumu okunamadı
+no symbol's candles could be read
+
+Evet
+Yes
+
+Hayır
+No
+
+Örnek işlem: girişi bir kural seçti, sonucu gerçek mumlardan.
+Sample trade: a rule picked the entry; the result comes from real candles.
+
+Örnek işlem: son altı saatin tersine girildi, sonucu gerçek mumlardan.
+Sample trade: entered against the last six hours' move; the result comes from real candles.
+
+Haftanın tepesi
+Week's high
+
+Direnç
+Resistance
+
+Dünün dibi alınırsa
+If yesterday's low is swept
+
+örnek hesabın prop programı listede yok
+the sample account's prop program is not in the list
+
+prop profili: %w
+prop profile: %w
+
+Hesap açmadan deneme
+Try without an account
+
+kapalı
+off
+
+%d ziyaretçi içeride (en çok %d)
+visitors inside: %d (max %d)
+
+%s · örnek hesap henüz kurulmadı
+%s · sample account not set up yet
+
+%s · örnek hesap %s önce kuruldu
+%s · sample account set up %s ago
+
+örnek veri iki gündür yenilenemedi; mumlar okunamıyor olabilir
+sample data could not be refreshed for two days; candles may be unreadable
+
+# server/healthalerts.go
+
+🟢 %s düzeldi · %s sürdü
+🟢 %s recovered · lasted %s
+
+# server/ict.go
+
+symbol gerekli
+symbol is required
+
+geçersiz periyot
+invalid timeframe
+
+geçersiz an
+invalid time
+
+%s aralık tepesi
+%s range high
+
+%s aralık dibi
+%s range low
+
+%s CRT hedefi
+%s CRT target
+
+# server/ictalerts.go
+
+%s tanınmadı
+%s not recognized
+
+ICT alarmı en fazla %d sembolde izlenir
+ICT alerts can watch at most %d symbol(s)
+
+bilinmeyen %s %q
+unknown %s %q
+
+periyot
+timeframe
+
+# server/identity.go
+
+kimlik doğrulama yapılandırılmamış
+authentication is not configured
+
+oturum gerekli
+sign-in required
+
+# server/instrument.go
+
+aynı para birimi
+same currency
+
+stablecoin ≈ USD
+
+bulunamadı
+not found
+
+sembol tanımı gerekli
+symbol definition is required
+
+# server/journal.go
+
+sembol, giriş zamanı, giriş fiyatı ve stop gerekli
+symbol, entry time, entry price and stop are required
+
+giriş zamanı gelecekte olamaz
+entry time can't be in the future
+
+geçersiz id
+invalid id
+
+geçersiz profil id
+invalid profile id
+
+# server/profile.go
+
+profil kaydedilemedi
+could not save the profile
+
+Bu kullanıcı adı alınmış
+That username is taken
+
+Çok fazla hatalı deneme, biraz sonra tekrar deneyin
+Too many failed attempts, try again in a bit
+
+sunucu meşgul, biraz sonra tekrar deneyin
+server is busy, try again in a bit
+
+Mevcut şifre yanlış
+Current password is wrong
+
+Yeni şifre eskisiyle aynı olamaz
+New password can't be the same as the old one
+
+şifre değiştirilemedi
+could not change the password
+
+🔑 Trader: şifre değiştirildi, diğer oturumlar kapatıldı\n%s\nIP: %s
+🔑 Trader: password changed, other sessions closed\n%s\nIP: %s
+
+şifre değişti, yeniden giriş yapın
+password changed, sign in again
+
+hesap silinemedi
+could not delete the account
+
+🗑 Trader: bir hesap silindi (#%d)
+🗑 Trader: an account was deleted (#%d)
+
+bilinmeyen cihaz
+unknown device
+
+# server/prop.go
+
+Prag (CE(S)T) — FTMO
+Prague (CE(S)T) — FTMO
+
+İstanbul (TSİ)
+Istanbul (TRT)
+
+Sidney
+Sydney
+
+# server/propaccount.go
+
+Bu hesabın prop profili silinmiş; yeni bir profil seç.
+This account's prop profile was deleted; pick a new profile.
+
+# server/proprules.go
+
+prop kurallarını izleme kapalı
+tracking of prop rules is off
+
+# server/push.go
+
+Bildirimler bu sunucuda kapalı
+Notifications are off on this server
+
+Önce giriş yapın
+Sign in first
+
+Bu tarayıcının bildirim servisi tanınmıyor
+This browser's notification service isn't recognized
+
+Tarayıcının bildirim anahtarı okunamadı
+Couldn't read the browser's notification key
+
+🔔 Bildirimler açık\nAlarmların bu cihaza da gelecek.
+🔔 Notifications are on\nYour alerts will reach this device too.
+
+Bu cihazın aboneliği artık geçersiz; bildirimleri yeniden aç
+This device's subscription is no longer valid; turn notifications on again
+
+Bildirim servisi şu an kabul etmedi, biraz sonra yeniden deneyin
+The notification service didn't accept it just now, try again in a bit
+
+Bu cihazda bildirim açık değil
+Notifications aren't on for this device
+
+# server/ratelimit.go
+
+Çok fazla istek; %d saniye sonra tekrar deneyin
+Too many requests; try again in %d seconds
+
+# server/server.go
+
+beklenmeyen Host başlığı %q
+unexpected Host header %q
+
+{"error":"yanıt oluşturulamadı","code":"internal"}
+{"error":"could not build the response","code":"internal"}
+
+Altın vadeli (Yahoo)
+Gold futures (Yahoo)
+
+Ham petrol vadeli (Yahoo)
+Crude oil futures (Yahoo)
+
+Gümüş vadeli (Yahoo)
+Silver futures (Yahoo)
+
+days: pozitif tam sayı olmalı
+days: must be a positive integer
+
+days en fazla %d olabilir (istenen %d)
+days can be %d at most (requested %d)
+
+aralık çok geniş: %s periyodunda ~%d bar isteniyor, üst sınır %d — daha kısa aralık veya daha büyük periyot seçin
+range too wide: ~%[2]d bars requested on the %[1]s timeframe, the limit is %[3]d — pick a shorter range or a larger timeframe
+
+tarih çözümlenemedi: %q (örn. 2024-01-31)
+could not parse the date: %q (e.g. 2024-01-31)
+
+symbol ve strategy gerekli
+symbol and strategy are required
+
+side "buy" veya "sell" olmalı
+side must be "buy" or "sell"
+
+qty ve price pozitif olmalı
+qty and price must be positive
+
+fee negatif olamaz
+fee can't be negative
+
+# server/session.go
+
+E-posta veya şifre hatalı
+Wrong email or password
+
+giriş kapalı
+sign-in is off
+
+giriş şu an yapılamıyor
+can't sign in right now
+
+Çok fazla deneme, %d saniye sonra tekrar deneyin
+Too many attempts, try again in %d seconds
+
+oturum açılamadı
+could not sign in
+
+🔓 Trader'a giriş yapıldı\n%s\nIP: %s%s\nTarayıcı: %s
+🔓 Signed in to Trader\n%s\nIP: %s%s\nBrowser: %s
+
+🔒 Trader: tüm oturumlar kapatıldı (%d)\n%s\nIP: %s
+🔒 Trader: all sessions closed (%d)\n%s\nIP: %s
+
+⚠️ Trader: son 1 saatte %d başarısız giriş denemesi (%d farklı IP)
+⚠️ Trader: %d failed sign-in attempt(s) in the last hour (%d different IP(s))
+
+bilinmeyen tarayıcı
+unknown browser
+
+# server/signup.go
+
+Çok fazla deneme, lütfen daha sonra tekrar deneyin
+Too many attempts, try again later
+
+Başvurun alındı. Onaylanınca hesabını açacağın bağlantı e-postana gelecek; spam klasörüne de bak.
+Request received. Once it's approved, the link to open your account will arrive by email; check your spam folder too.
+
+kayıt kapalı
+sign-up is closed
+
+geçerli bir e-posta adresi girin
+enter a valid email address
+
+başvuru alınamadı
+could not submit the request
+
+⚠️ Trader: bekleyen başvuru listesi dolu (%d). Karar verilene kadar yeni başvuru alınmıyor.
+⚠️ Trader: the pending request list is full (%d). No new requests are taken until you decide.
+
+Şu an çok fazla başvuru bekliyor. Yarın tekrar dene.
+Too many requests are waiting right now. Try again tomorrow.
+
+📝 Trader: yeni kayıt başvurusu #%d\n%s %s (@%s)\n%s
+📝 Trader: new sign-up request #%d\n%s %s (@%s)\n%s
+
+Bağlantı geçersiz ya da süresi dolmuş
+Link is invalid or has expired
+
+Bu bilgilerle zaten bir hesap var, giriş yapın
+An account with these details already exists, sign in
+
+hesap açılamadı
+could not create the account
+
+hesap açıldı ama oturum başlatılamadı, giriş yapın
+account created, but the session could not be started; sign in
+
+Bu adrese kayıtlı bir hesap varsa şifre sıfırlama bağlantısı gönderildi. Gelen kutunu (ve spam klasörünü) kontrol et.
+If an account is registered to this address, a password reset link has been sent. Check your inbox (and spam folder).
+
+Bağlantı geçersiz ya da süresi dolmuş, yeni bir sıfırlama bağlantısı iste
+Link is invalid or has expired, request a new reset link
+
+🔑 Trader: şifre sıfırlandı, %d oturum kapatıldı\n%s\nIP: %s
+🔑 Trader: password reset, %d session(s) closed\n%s\nIP: %s
+
+Şifren değişti. Yeni şifrenle giriş yapabilirsin.
+Your password has been changed. You can sign in with your new password.
+
+bu işlem yalnız yöneticiye açık
+this action is for the administrator only
+
+e-posta gönderimi yapılandırılmamış
+email sending is not configured
+
+# server/syshealth.go
+
+Dış yedek
+Off-site backup
+
+kurulu değil
+not set up
+
+sonuç yok — kurulu değil ya da henüz çalışmadı
+no result — not set up or hasn't run yet
+
+Sunucu hataları (5xx)
+Server errors (5xx)
+
+son 24 saatte yok
+none in the last 24 hours
+
+son 24 saatte %d · en son %s
+%d in the last 24 hours · latest: %s
+
+Sürüm
+Version
+
+v%s · %s · %s önce açıldı
+v%s · %s · started %s ago
+
+bağlantı %s önce kuruldu
+connected %s ago
+
+%s · bağlantı %s önce kuruldu
+%s · connected %s ago
+
+Kayıt istekleri
+Sign-up requests
+
+bekleyen yok
+none pending
+
+%d başvuru onay bekliyor
+%d request(s) waiting for approval
+
+Alarmlar
+Alerts
+
+%d kurulu
+%d active
+
+%s · son tetik %s önce
+%s · last triggered %s ago
+
+Ekonomik takvim
+Economic calendar
+
+henüz okunmadı
+not read yet
+
+%s · son okuma %s önce
+%s · last read %s ago
+
+Binance spot akışı
+Binance spot stream
+
+Binance vadeli akışı
+Binance futures stream
+
+# server/telegrambot.go
+
+Bağlamak için panelde Alarmlar → Telegram'ı bağla.
+To link it, go to Alerts → Connect Telegram in the panel.
+
+<sembol> [periyot]
+<symbol> [timeframe]
+
+Grafik resmi; periyot yazılmazsa 15m
+Chart image; 15m if you don't give a timeframe
+
+fiyat
+price
+
+Son fiyat ve günün değişimi; periyot yazılırsa o periyodun son mumu
+Last price and the day's change; give a timeframe to get that timeframe's last candle
+
+alarm
+alert
+
+Kurulu alarmların
+Your alerts
+
+Demo hesabın: bakiye ve açık pozisyonlar
+Your demo account: balance and open positions
+
+Günlüğündeki son işlemler
+The latest trades in your journal
+
+Bu sohbet hangi hesaba bağlı, bildirimler nereye gidiyor
+Which account this chat is linked to and where notifications go
+
+Komutların listesi
+List of commands
+
+Bu sohbetin hesapla bağlantısını kaldırır
+Unlinks this chat from your account
+
+Merhaba! Ben panelin botuyum: alarmların, demo işlemlerin ve takvim uyarıların buraya gelir; fiyat ve grafik de sorabilirsin.
+Hi! I'm the panel's bot: your alerts, demo trades and calendar reminders arrive here, and you can ask me for prices and charts too.
+
+bağlama kodu okunamadı: %w
+could not read the link code: %w
+
+Bu bağlantının süresi dolmuş ya da kullanılmış. Panelde Alarmlar → Telegram'ı bağla'ya yeniden basın.
+This link has expired or was already used. In the panel, press Alerts → Connect Telegram again.
+
+%s bağlanamadı: %w
+%s could not be linked: %w
+
+✅ Bağlandı. Alarmların, demo işlemlerin ve takvim uyarıların artık buraya gelecek. Neler sorabileceğin için /yardim, ayırmak için /stop.
+✅ Connected. Your alerts, demo trades and calendar reminders will now arrive here. Send /help to see what you can ask, /disconnect to unlink.
+
+bağlantı kaldırılamadı: %w
+could not remove the link: %w
+
+Bu sohbet bir hesaba bağlı değil.
+This chat isn't linked to an account.
+
+Bağlantı kaldırıldı; bu sohbete artık bildirim gelmeyecek.
+Unlinked; this chat will no longer get notifications.
+
+Bu sohbet bir hesaba bağlı değil: fiyat ve grafik sorabilirsin, alarm ve işlemler için bağlaman gerekir. Bağlamak için panelde Alarmlar → Telegram'ı bağla.
+This chat isn't linked to an account: you can ask for prices and charts, but alerts and trades need a link. To link it, go to Alerts → Connect Telegram in the panel.
+
+%s (yönetici)
+%s (administrator)
+
+Bu sohbet %s hesabına bağlı; hesabın bildirimleri buraya gelir.
+This chat is linked to %s; its notifications arrive here.
+
+Kurulu alarm: %d
+Active alerts: %d
+
+Bildirim açık tarayıcı: %d
+Browsers with notifications on: %d
+
+Binance vadeli
+Binance futures
+
+“%s” bulunamadı. Ör. btc, eth, sol, xauusd, eurusd, us500.
+“%s” not found. E.g. btc, eth, sol, xauusd, eurusd, us500.
+
+%s için veri şu an alınamadı. Sembolü kontrol et ya da biraz sonra yeniden dene.
+No data for %s right now. Check the symbol or try again in a bit.
+
+Gün: A %s · Y %s · D %s
+Day: O %s · H %s · L %s
+
+%s mum: A %s · Y %s · D %s · K %s
+%s candle: O %s · H %s · L %s · C %s
+
+#%d %s — %s üstüne çıkarsa
+#%d %s — crosses above %s
+
+#%d %s — %s, üstüne çıkarsa
+#%d %s — %s, crosses above
+
+#%d %s — %s altına inerse
+#%d %s — crosses below %s
+
+#%d %s — %s, altına inerse
+#%d %s — %s, crosses below
+
+#%d %s — %s seviyesini keserse
+#%d %s — crosses %s
+
+#%d %s — %s, seviyesini keserse
+#%d %s — %s, crosses
+
+#%d %s — %s bölgeye girerse
+#%d %s — enters zone %s
+
+#%d %s — %s, bölgeye girerse
+#%d %s — %s, enters the zone
+
+#%d %s — %s bölgeden çıkarsa
+#%d %s — leaves zone %s
+
+#%d %s — %s, bölgeden çıkarsa
+#%d %s — %s, leaves the zone
+
+%s kapanışı
+%s close
+
+her seferinde
+every time
+
+Kurulu alarmın yok. Grafikte bir seviyeye sağ tıklayıp Alarm kur… ile kurabilirsin.
+You have no active alerts. Right-click a level on the chart and choose Set alert… to set one.
+
+🔔 %d kurulu alarm:
+🔔 %d active alert(s):
+
+…ve %d tane daha; hepsi panelde Alarmlar'da.
+…and %d more; all of them are under Alerts in the panel.
+
+Açık demo hesabın yok. Panelde, grafiğin yanındaki Demo hesap bölmesinden başlatabilirsin.
+You have no open demo account. Start one from the Demo account section next to the chart in the panel.
+
+Demo hesap
+Demo account
+
+%s · bakiye %s
+%s · balance %s
+
+Açık pozisyon yok.
+No open positions.
+
+Açık kâr/zarar: %s · varlık %s
+Open P&L: %s · equity %s
+
+Bekleyen emir: %d
+Pending orders: %d
+
+…ve %d pozisyon daha; hepsi panelde.
+…and %d more position(s); all in the panel.
+
+%s %s %s lot @ %s
+%s %s %s lot(s) @ %s
+
+şimdi %s · %s
+now %s · %s
+
+Günlüğünde işlem yok. Panelde Journal'dan ekleyebilir ya da Excel'den içe aktarabilirsin.
+Your journal has no trades. You can add some from the Journal in the panel or import them from Excel.
+
+Son %d işlem
+Last %d trade(s)
+
+açık
+open
+
+Son %d işlemde %d kapalı · kazanma %%%d · toplam %sR
+Last %d trade(s): %d closed · win rate %d%% · total %sR
+
+hedef
+target
+
+elle
+manual
+
+# server/telegramlink.go
+
+Telegram bu sunucuda kurulu değil
+Telegram isn't set up on this server
+
+Telegram'a şu an ulaşılamıyor, biraz sonra yeniden deneyin
+Telegram can't be reached right now, try again in a bit
+
+Bu sohbetin panelle bağlantısı kaldırıldı; buraya artık bildirim gelmeyecek.
+This chat's link to the panel was removed; it will no longer get notifications here.
+
+# server/terminal.go
+
+canlı akış kapalı
+live stream is off
+
+akış desteklenmiyor
+streaming isn't supported
+
+Bu hesap en fazla %d sayfada canlı izlenebilir. Açık sayfalardan birini kapat.
+This account can be watched live on at most %d page(s). Close one of the open pages.
+
+en fazla %d chart açık olabilir
+at most %d chart(s) can be open
+
+Bu sembol için fiyat bulunamadı. Yazımını kontrol et ya da listeden seç.
+No price found for this symbol. Check the spelling or pick one from the list.
+
+name gerekli
+name is required
+
+haber toplayıcı kapalı
+the news collector is off
+
+id veya symbol gerekli
+id or symbol is required
+
+kayda bir isim gerekiyor
+a save needs a name
+
+başka bir siteden gelen istek reddedildi
+request from another site rejected
+
+geçersiz istek: gövde application/json olmalı
+invalid request: body must be application/json
+
+görüntü PNG olmalı
+image must be a PNG
+
+görüntü çözümlenemedi: %w
+could not decode the image: %w
+
+# store/alerts.go
+
+alarm için sembol gerekli
+an alert needs a symbol
+
+not en fazla 200 karakter
+note can be 200 characters at most
+
+bilinmeyen alarm sıklığı %q
+unknown alert frequency %q
+
+mum kapanışı için bilinmeyen periyot %q
+unknown timeframe %q for candle close
+
+alarm fiyatı sıfırdan büyük olmalı
+alert price must be greater than zero
+
+fiyat alarmı için koşul up/down/cross olmalı, %q geldi
+for a price alert the condition must be up/down/cross, got %q
+
+çizgi alarmı iki ayrı zamanda iki nokta ister
+a line alert needs two points at two different times
+
+çizgi alarmı için koşul up/down/cross olmalı, %q geldi
+for a line alert the condition must be up/down/cross, got %q
+
+bölge alarmı iki farklı fiyat ister
+a zone alert needs two different prices
+
+bilinmeyen seviye %q
+unknown level %q
+
+seviye alarmı için koşul cross/sweep olmalı, %q geldi
+for a level alert the condition must be cross/sweep, got %q
+
+bu seviye süpürülmez; dokununca seçilebilir
+this level can't be swept; it can be set to trigger on touch
+
+bilinmeyen alarm türü %q
+unknown alert type %q
+
+alarm noktalarının fiyatı sıfırdan büyük olmalı
+alert point prices must be greater than zero
+
+en fazla %d alarm kurulabilir; eskilerden silin
+at most %d alert(s) can be set; delete some old ones
+
+alarm bulunamadı
+alert not found
+
+bu alarmın fiyatı çizimiyle birlikte değişir
+this alert's price changes along with its drawing
+
+çizim bulunamadı
+drawing not found
+
+# store/calendar.go
+
+ayar yok
+no setting
+
+ayar çok büyük
+setting too large
+
+# store/deleteuser.go
+
+tek yönetici hesabı silinemez; önce başka bir hesabı yönetici yap
+the only administrator account can't be deleted; make another account an administrator first
+
+bir hesabın kayıtları böyle silinmez: %q
+an account's records aren't deleted this way: %q
+
+sahipli tablolar okunamadı: %w
+could not read the owned tables: %w
+
+# store/demo.go
+
+demo hesap yok
+no demo account
+
+emir ya da pozisyon artık açık değil
+the order or position is no longer open
+
+bu demo bitti; yeni işlem için yeni demo başlat
+this demo is over; start a new demo for new trades
+
+en fazla %d açık emir ve pozisyon olabilir
+at most %d open order(s) and position(s) are allowed
+
+kısmi kapatma 0 ile %s lot arasında olmalı
+partial close must be between 0 and %s lots
+
+# store/demos.go
+
+demo %d kuralları okunamadı: %w
+could not read the rules of demo %d: %w
+
+bakiye 0 ile 1 milyar arasında olmalı
+balance must be between 0 and 1 billion
+
+aynı anda en fazla %d demo açık olabilir; birini bırak
+at most %d demo(s) can be open at the same time; leave one
+
+önce açık pozisyonları kapat
+close the open positions first
+
+serbest demo bu sırada değişti; yeniden dene
+the practice demo changed in the meantime; try again
+
+# store/journal.go
+
+işlem
+trades
+
+işlem bulunamadı: %d
+trade not found: %d
+
+# store/newssrc.go
+
+bu isimde bir kaynak zaten var
+a source with this name already exists
+
+en fazla %d haber kaynağı eklenebilir; önce birini silin
+at most %d news source(s) can be added; delete one first
+
+kaynağa isim ve adres gerekiyor
+a source needs a name and an address
+
+kaynak bulunamadı: %q
+source not found: %q
+
+# store/prop.go
+
+bu isimde bir profil zaten var
+a profile with this name already exists
+
+profil bulunamadı: %d
+profile not found: %d
+
+prop profili
+prop profiles
+
+# store/registrations.go
+
+başvuru bulunamadı ya da süresi dolmuş
+request not found or expired
+
+bağlantı geçersiz ya da süresi dolmuş
+link is invalid or has expired
+
+# store/room.go
+
+Bir hesapta en fazla %d %s saklanabilir. Yer açmak için eskilerden sil.
+An account can hold at most %d %s. Delete older ones to make room.
+
+%d MB'lık %s yerin doldu. Yer açmak için eskilerden sil.
+Your %d MB of space for %s is full. Delete older ones to make room.
+
+# store/store.go
+
+%s yeniden kurulamadı: %w
+could not rebuild %s: %w
+
+drawings yeniden kurulamadı: %w
+could not rebuild drawings: %w
+
+trade %d not found
+
+# store/terminal.go
+
+izleme listesine en fazla %d sembol eklenebilir; önce birini çıkarın
+at most %d symbol(s) can be added to the watchlist; remove one first
+
+%q izleme listesinde değil
+%q is not in the watchlist
+
+haber bulunamadı
+news item not found
+
+çizim id, symbol ve tool gerektirir
+a drawing needs id, symbol and tool
+
+çizim
+drawings
+
+çizim id'si başka bir alanda kullanılıyor: %s
+this drawing id is used in another space: %s
+
+alan adı gerekli
+space name is required
+
+kayıtlı grafik
+saved charts
+
+kayıt bulunamadı
+saved chart not found
+
+bu kaydın görüntüsü yok
+this saved chart has no image
+
+# store/users.go
+
+kullanıcı bulunamadı
+user not found
+
+bu e-posta ile bir hesap zaten var
+an account with this email already exists
+
+bu kullanıcı adı alınmış
+this username is taken
+
+oturum yok ya da süresi dolmuş
+no session, or it has expired
+
+geçerli bir e-posta gerekiyor
+a valid email is required
+
+bilinmeyen rol
+unknown role
+
+geçersiz sahip devri
+invalid ownership transfer
+
+# xlsx/xlsx.go
+
+dosya bir Excel çalışma kitabı (.xlsx) değil
+the file is not an Excel workbook (.xlsx)
+
+%s çok büyük
+%s is too large
+
+çalışma kitabı okunamadı: %w
+could not read the workbook: %w
+
+%s sayfası okunamadı: %w
+could not read the %s sheet: %w
+
+metin tablosu okunamadı: %w
+could not read the text table: %w
+
+en fazla %d satır okunur
+at most %d row(s) are read
+
+metin tablosunda olmayan bir metne işaret ediyor
+points to text that isn't in the text table
+
+💥 %s %s likidasyon bölgesine girdi: %s–%s
+💥 %s entered the %s liquidation zone: %s–%s
+
+%sR (%s)
+
+# cmd/trader
+
+Yerel yedek
+Local backup
+
+Disk ve veritabanı
+Disk and database
+
+Fiyat okuyucu (Yahoo · Hyperliquid)
+Price reader (Yahoo · Hyperliquid)
+
+E-posta
+Email
+
+Tarayıcı bildirimi (push)
+Browser notifications (push)
+
+kapalı (--backup-every 0)
+off (--backup-every 0)
+
+TRADER_TELEGRAM_TOKEN yok
+TRADER_TELEGRAM_TOKEN is not set
+
+TRADER_RESEND_KEY yok
+TRADER_RESEND_KEY is not set
+
+bildirim anahtarı yüklenemedi
+couldn't load the notification key
+
+eski yedekler temizlenemedi: %s
+couldn't clean up old backups: %s
+
+disk doluluğu okunamadı: %w
+couldn't read how full the disk is: %w
+
+veritabanı %d MB
+database %d MB
+
+veritabanı %d MB (sınır %d MB)
+database %d MB (limit %d MB)
+
+disk %%%.0f dolu
+disk %.0f%% full
+
+disk %%%.0f dolu (sınır %%%.0f)
+disk %.0f%% full (limit %.0f%%)
+
+%s, disk %%%.0f dolu (sınır %%%.0f)
+%s, disk %.0f%% full (limit %.0f%%)
+
+%d sn
+%ds
+
+%d sa
+%dh
+
+%s önce
+%s ago
+
+K/Z ($)
+P&L ($)

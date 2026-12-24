@@ -1,0 +1,263 @@
+# One word with two meanings: what it is in one place.
+
+## account.js
+
+Alarm
+Alerts
+
+hata
+error
+
+iyi
+ok
+
+İşlem
+Trades
+
+## alerts.js
+
+`${what} ${cond}`
+`Price ${cond} ${what}`
+
+aktif
+active
+
+durdu
+paused
+
+bildirim
+notification
+
+## alerts.js:text
+
+Kapat
+Turn off
+
+## demo.js
+
+Aç
+Turn on
+
+## demotrials.js
+
+kalan
+remaining
+
+## guidetext.js
+
+Giriş
+Sign in
+
+## home.js
+
+Beklenti
+Forecast
+
+## indmath.js
+
+Gün
+Days
+
+Orta
+Middle
+
+ortalama
+average
+
+basit
+simple
+
+bant
+band
+
+kanal
+channel
+
+stokastik
+stochastic
+
+## profile.js
+
+Kapat
+Sign out
+
+## proppick.js
+
+Günlük
+Daily loss
+
+Toplam
+Max loss
+
+petrol
+oil
+
+metal
+
+endeks
+indices
+
+kripto
+crypto
+
+## style.css
+
+Deneme
+Trial
+
+✓ kaydedildi
+✓ saved
+
+## themes.js
+
+Açık
+Light
+
+## tools.js
+
+Not
+Notes
+
+metin
+text
+
+## tools.js:prompt
+
+Not
+Note
+
+## trialstats.js
+
+Süren
+In progress
+
+## calendar.js
+
+takvim
+calendar
+
+belirsiz
+tentative
+
+## chart.js
+
+Oca
+Jan
+
+Şub
+Feb
+
+Mar
+
+Nis
+Apr
+
+May
+
+Haz
+Jun
+
+Tem
+Jul
+
+Ağu
+Aug
+
+Eyl
+Sep
+
+Eki
+Oct
+
+Kas
+Nov
+
+Ara
+Dec
+
+Paz
+Sun
+
+Pzt
+Mon
+
+Sal
+Tue
+
+Çar
+Wed
+
+Per
+Thu
+
+Cum
+Fri
+
+Cmt
+Sat
+
+## proprules.js
+
+komisyon
+commission
+
+## look.js
+
+gece
+night
+
+## ict.js:unit
+
+bar
+bars
+
+## guide.js:localeCompare()
+
+tr
+en
+
+## trialmath.js:localeCompare()
+
+tr
+en
+
+## indmath.js:toLocaleLowerCase()
+
+tr
+en
+
+## palette.js:toLocaleLowerCase()
+
+tr
+en
+
+## chart.js:v()
+
+A
+O
+
+Y
+H
+
+D
+L
+
+K
+C
+
+## chart.js:label
+
+1G
+1D
+
+5G
+5D
+
+1A
+1M
+
+3A
+3M
+
+6A
+6M

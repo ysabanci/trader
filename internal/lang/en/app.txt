@@ -1,0 +1,2187 @@
+# The frame around it: menus, news, calendar, account, administration
+
+# account.js
+
+`Hesap: ${me.email}`
+`Account: ${me.email}`
+
+Örnek hesap
+Sample account
+
+Deneme hesabı
+Trial account
+
+`${name} · değişiklikler kaydedilmez`
+`${name} · changes aren't saved`
+
+`${name} · ${new Date(me.sessionExpires).toLocaleString("tr-TR", { weekday: "long", hour: "2-digit", minute: "2-digit" })} silinir`
+`${name} · deletes ${new Date(me.sessionExpires).toLocaleString("en-GB", { weekday: "long", hour: "2-digit", minute: "2-digit" })}`
+
+Örnek verili, salt okunur bir hesaptasın; hiçbir şey kaydedilmez
+You're in a read-only account with sample data; nothing is saved
+
+Geçici ve sana özel bir hesaptasın. Bir gün sonra, ya da üç saat açmazsan silinir; kalıcı olması için kayıt ol
+This is a temporary account just for you. It's deleted after a day, or after three hours without a visit; sign up to keep it
+
+Örnek hesaptan çık
+Exit sample account
+
+Çık ve denemeyi sil
+Exit and delete trial
+
+Bütün oturumlar kapatılsın mı?
+End all sessions?
+
+Bu cihaz dahil her yerden çıkış yapılır; yeniden giriş gerekir.
+This signs you out everywhere, including this device; you'll need to sign in again.
+
+Hepsini kapat
+End all
+
+`${res.ended} oturum kapatıldı`
+`${res.ended} session${res.ended === 1 ? "" : "s"} ended`
+
+`${n} kayıt isteği bekliyor`
+`${n} sign-up request${n === 1 ? "" : "s"} waiting`
+
+Bekleyen kayıt isteği yok.
+No pending sign-up requests.
+
+`${dateFmt.format(new Date(r.created))} · IP ${r.ip || "?"}`
+
+`⚠ Bu adresle ${r.sameEmail} başvuru daha var — biri adres sahibi olmayabilir.`
+`⚠ ${r.sameEmail} more request${r.sameEmail === 1 ? "" : "s"} came in for this address — one may not be from the owner.`
+
+Onayla
+Approve
+
+`Onaylandı — ${r.email} adresine etkinleştirme bağlantısı gönderildi`
+`Approved — activation link sent to ${r.email}`
+
+Reddet
+Reject
+
+Başvuru reddedilsin mi?
+Reject request?
+
+`${r.firstName} ${r.lastName} (@${r.username}). Kişiye e-posta gitmez.`
+`${r.firstName} ${r.lastName} (@${r.username}). They won't be emailed.`
+
+Başvuru reddedildi
+Request rejected
+
+döndü
+returned
+
+dönmedi
+didn't return
+
+sürüyor
+in progress
+
+UTC
+
+`${others.length} hesap (yönetici hariç)`
+`${others.length} account${others.length === 1 ? "" : "s"} (excluding administrators)`
+
+`ikinci haftasına gelen ${past.length} hesaptan ${back} tanesi döndü`
+`${back} of ${past.length} account${past.length === 1 ? "" : "s"} that reached their second week came back`
+
+ikinci haftasını gören hesap henüz yok
+no account has reached its second week yet
+
+`örnek hesap son 7 günde ${res.guests.week}, son 28 günde ${res.guests.month} kez açıldı`
+`sample account opened ${res.guests.week} time${res.guests.week === 1 ? "" : "s"} in the last 7 days, ${res.guests.month} in the last 28 days`
+
+Hesap
+Account
+
+Kayıt
+Signed up
+
+Son geliş
+Last seen
+
+2. hafta
+Week 2
+
+Son 28 gün
+Last 28 days
+
+Alarm
+Alert
+
+İşlem
+Trades
+
+Telegram
+
+hiç
+never
+
+bugün
+today
+
+yönetici
+administrator
+
+`son 28 günün ${a.days.filter(Boolean).length} gününde geldi`
+`active on ${a.days.filter(Boolean).length} of the last 28 days`
+
+bağlı
+connected
+
+iyi
+OK
+
+uyarı
+warning
+
+kapalı
+off
+
+henüz bilgi yok
+no data yet
+
+`${Math.floor(s)} sn önce`
+`${Math.floor(s)}s ago`
+
+`${Math.floor(s / 60)} dk önce`
+`${Math.floor(s / 60)}m ago`
+
+`${Math.floor(s / 3600)} sa önce`
+`${Math.floor(s / 3600)}h ago`
+
+`${Math.floor(s / 86400)} gün önce`
+`${Math.floor(s / 86400)} days ago`
+
+`son başarı ${ago(c.lastOk)}`
+`last success ${ago(c.lastOk)}`
+
+`son hata ${ago(c.lastErr)}`
+`last error ${ago(c.lastErr)}`
+
+Aç
+Open
+
+`${c.name}: aç`
+`${c.name}: open`
+
+`${count.ok} iyi · ${count.warn} uyarı · ${count.fail} hata · ${t}`
+`${count.ok} OK · ${count.warn} warning${count.warn === 1 ? "" : "s"} · ${count.fail} error${count.fail === 1 ? "" : "s"} · ${t}`
+
+# alerts.js
+
+`Telegram bağlandı${d.name ? ` · ${d.name}` : ""}`
+`Telegram connected${d.name ? ` · ${d.name}` : ""}`
+
+Telegram bağlantısı kaldırıldı
+Telegram disconnected
+
+Alarm durduruldu — Alarmlar listesinden yeniden kurulur
+Alert paused — you can set it again from the Alerts list
+
+`Alarm silindi · ${subject(a)}`
+`Alert deleted · ${subject(a)}`
+
+`${n} alarm kurulu · ⌥A: imleçteki fiyata alarm`
+`${n} alert${n === 1 ? "" : "s"} set · ⌥A: alert at the cursor price`
+
+Alarmlar · ⌥A: imleçteki fiyata alarm
+Alerts · ⌥A: alert at the cursor price
+
+Deneme bildirimi geldi ✓
+Test notification received ✓
+
+Bildirimler bu sunucuda kapalı
+Notifications are turned off on this server
+
+Bildirim izni verilmedi — tarayıcının site ayarlarından açılabilir
+Notification permission wasn't granted — you can allow it in your browser's site settings
+
+Bildirimler bu cihazda açık — deneme gönderildi
+Notifications are on for this device — test sent
+
+Bu cihaza bildirim artık gelmez
+This device will no longer get notifications
+
+iPhone'da bildirim için: Paylaş → Ana Ekrana Ekle, sonra oradan aç
+For notifications on iPhone: Share → Add to Home Screen, then open it from there
+
+Bu cihaza bildirim açık
+Notifications are on for this device
+
+Kapat
+Close
+
+Bu cihaz artık bildirim almaz
+This device will stop receiving notifications
+
+Bildirim izni kapalı — tarayıcının site ayarlarından aç
+Notification permission is off — turn it on in your browser's site settings
+
+Bu cihaza bildirim aç
+Turn on notifications for this device
+
+Alarmlar bu cihaza bildirim olarak da gelir, sayfa kapalıyken bile
+Alerts also reach this device as notifications, even when the page is closed
+
+Telegram'a, bildirime ve bu sayfaya gelir
+Reaches you on Telegram, as a notification and on this page
+
+Telegram'a ve bu sayfaya gelir
+Reaches you on Telegram and on this page
+
+Bildirime ve bu sayfaya gelir
+Reaches you as a notification and on this page
+
+Telegram ya da bildirim açık değil — yalnız bu sayfada
+Telegram and notifications are off — this page only
+
+üstüne çıkarsa
+crosses above
+
+altına inerse
+crosses below
+
+seviyesini keserse
+crosses
+
+bölgeye girerse
+enters
+
+bölgeden çıkarsa
+leaves
+
+Keserse
+Crosses
+
+Üstüne çıkarsa
+Crosses above
+
+Altına inerse
+Crosses below
+
+Bölgeye girerse
+Enters zone
+
+Bölgeden çıkarsa
+Exits zone
+
+bir kez
+once
+
+her seferinde
+every time
+
+1 dk
+1m
+
+5 dk
+5m
+
+15 dk
+15m
+
+30 dk
+30m
+
+1 saatlik
+1h
+
+4 saatlik
+4h
+
+Günlük
+Daily
+
+PDH
+
+PDL
+
+PWH
+
+PWL
+
+Asya H
+Asia H
+
+Asya L
+Asia L
+
+Londra H
+London H
+
+Londra L
+London L
+
+Gece yarısı açılışı
+Midnight open
+
+dünün yükseği
+yesterday's high
+
+dünün düşüğü
+yesterday's low
+
+geçen haftanın yükseği
+last week's high
+
+geçen haftanın düşüğü
+last week's low
+
+Fiyat
+Price
+
+Çizgi
+Line
+
+`${name || "Bölge"} ${price(Math.min(p.price, q.price))}–${price(Math.max(p.price, q.price))}`
+`${name || "Zone"} ${price(Math.min(p.price, q.price))}–${price(Math.max(p.price, q.price))}`
+
+Bölge
+Zone
+
+ChartGo süpürme
+ChartGo sweep
+
+`${subject(a)} seviye süpürülünce`
+`${subject(a)} of a level`
+
+süpürüp dönünce
+on a sweep
+
+`· ${closeName(a.close)} kapanışta`
+`· on ${closeName(a.close)} close`
+
+Süresiz
+No expiry
+
+1 gün
+1 day
+
+1 hafta
+1 week
+
+1 ay
+1 month
+
+`bitiş ${when(alert.expires)}`
+`expires ${when(alert.expires)}`
+
+`${closeName(form.close)} mum kapanışıyla`
+`on ${closeName(form.close)} candle close`
+
+süresiz
+no expiry
+
+`şu andan ${distanceText(level, now)}`
+`${distanceText(level, now)} from the current price`
+
+Grafikte bir seviyeye tıkla ya da fiyatı yaz
+Click a level on the chart or type a price
+
+`şu an ${fmt(current)}`
+`now ${fmt(current)}`
+
+Not (isteğe bağlı)
+Note (optional)
+
+Geçerli bir fiyat gir
+Enter a valid price
+
+Alarm güncellendi
+Alert updated
+
+Alarm güncellendi ve yeniden kuruldu
+Alert updated and set again
+
+`Alarm kuruldu${state.telegram ? " · Telegram'a da gelecek" : state.push?.devices ? " · bildirim olarak da gelecek" : ""}`
+`Alert set${state.telegram ? " · it'll reach Telegram too" : state.push?.devices ? " · it'll arrive as a notification too" : ""}`
+
+Sil
+Delete
+
+Durdur
+Pause
+
+Kaydet
+Save
+
+Kaydet ve kur
+Save and set
+
+Kur
+Set
+
+`${editing ? "Alarmı düzenle" : "Alarm"} · ${ticker(symbol)}`
+`${editing ? "Edit alert" : "Alert"} · ${ticker(symbol)}`
+
+Çizim
+Drawing
+
+Tekrar
+Repeat
+
+Bir kez
+Once
+
+Her seferinde
+Every time
+
+Süre
+Duration
+
+Not
+Note
+
+Gelişmiş: koşul ve tetik
+Advanced: condition and trigger
+
+Koşul
+Condition
+
+Bölgeye girerse: fiyat dışarıdan bölgeye girince. Bölgeden çıkarsa: içeriden dışarı çıkınca.
+Enters zone: when price moves into the zone from outside. Exits zone: when it moves out from inside.
+
+Keserse: fiyat seviyeyi hangi yönden geçerse geçsin. Üstüne çıkarsa yalnız aşağıdan yukarı, altına inerse yalnız yukarıdan aşağı geçince çalar.
+Crosses: whichever direction price passes the level. Crosses above fires only when it passes from below to above, crosses below only from above to below.
+
+Tetik
+Trigger
+
+Dokununca: fiyat seviyeye gelince. Kapanış: o periyodun mumu seviyenin ötesinde kapanınca.
+Touch: when price reaches the level. Close: when that timeframe's candle closes beyond the level.
+
+Dokununca
+Touch
+
+`${label} mum kapanışı`
+`${label} candle close`
+
+Enter
+
+`${to.join(" + ")} + bu sayfa`
+`${to.join(" + ")} + this page`
+
+yalnız bu sayfa
+this page only
+
+Alarmlar
+Alerts
+
+Otomatik
+Automatic
+
+Bildirimler
+Notifications
+
+`çaldı · ${when(a.triggered)}`
+`triggered · ${when(a.triggered)}`
+
++ Fiyat alarmı
++ Price alert
+
+Alarmlar şu an yalnız bu sayfa açıkken gelir.
+Alerts only reach you while this page is open.
+
+`${lead} Tarayıcı bildirimleri engelliyor: adres çubuğundaki site ayarlarından Bildirimler → İzin ver.`
+`${lead} The browser is blocking notifications: in the site settings in your address bar, set Notifications → Allow.`
+
+İzin ver
+Allow
+
+Bu cihaza bildirim açar; alarmlar sayfa kapalıyken de gelir
+Turns on notifications for this device; alerts arrive even when the page is closed
+
+`${lead} iPhone'da bildirim için: Paylaş → Ana Ekrana Ekle, sonra oradan aç.`
+`${lead} For notifications on iPhone: Share → Add to Home Screen, then open it from there.`
+
+Bu sembol
+This symbol
+
+Hepsi
+All
+
+Alarm yok. + Fiyat alarmı ile kur; grafikte çizime sağ tıkla → Alarm kur, ya da imleç bir fiyattayken ⌥A.
+No alerts. Set one with + Price alert; right-click a drawing on the chart → Set alert, or press ⌥A while the cursor is on a price.
+
+Notu kısalt
+Shorten note
+
+Notun tamamı
+Full note
+
+Şu anki fiyattan uzaklık: ▲ fiyat yükselip gelecek, ▼ düşüp gelecek
+Distance from the current price: ▲ price has to rise to it, ▼ has to fall to it
+
+her yeni seviyede
+on every new level
+
+`son ${when(a.triggered)}`
+`last ${when(a.triggered)}`
+
+`bitiş ${when(a.expires)}`
+`expires ${when(a.expires)}`
+
+Düzenle
+Edit
+
+Yeniden kur
+Set again
+
+`Aktif (${armed.length})`
+`Active (${armed.length})`
+
+Kurulu alarm yok.
+No alerts set.
+
+`Geçmiş (${past.length})`
+`History (${past.length})`
+
+Süpürme: fiyatın bir seviyeyi kısa süreliğine aşıp geri dönmesi; oradaki stoplar alınmıştır. Kutu işaretliyse bu sembolün dünkü ve geçen haftaki yüksek/düşüğünden ya da son Asya seansının yüksek/düşüğünden biri süpürülünce haber gelir.
+Sweep: price briefly goes past a level and comes back; the stops there have been taken. If checked, you're notified when this symbol's high/low from yesterday or last week, or the last Asia session's high/low, is swept.
+
+PDH / PDL: dünün yükseği ve düşüğü. PWH / PWL: geçen haftanınki. Asya ve Londra: o seansın yükseği (H) ve düşüğü (L). Gece yarısı açılışı: New York 00:00 fiyatı. Dokununca: fiyat seviyeye gelince çalar. Süpürüp dönünce: seviyenin ötesine geçip 15 dakikalık mumla geri kapanınca. Alarm her gün yeni seviyeye kendisi geçer.
+PDH / PDL: yesterday's high and low. PWH / PWL: last week's. Asia and London: that session's high (H) and low (L). Midnight open: the New York 00:00 price. Touch: triggers when price reaches the level. Sweeps and returns: price goes past the level and closes back on a 15-minute candle. The alert moves to the new level on its own each day.
+
+MSS: likidite alındıktan sonra kısa vadeli swing'in güçlü bir mumla kırılması (piyasa yapısı kırılımı). CISD: fiyatı son tepeye (dibe) taşıyan mum dizisinin açılışının ötesinde kapanış; yön değişiminin ilk işareti. SMT: BTC ile ETH'den biri yeni tepe (dip) yapar, öteki yapmaz. CRT: bir mum öncekinin tepesini (dibini) süpürüp içeride kapanır. Killzone: işlemlerin yoğunlaştığı seans saatleri; seçersen olaylar yalnız o saatlerde gelir. Bu alarmlar Telegram'a ve bildirime gelir.
+MSS: after liquidity is taken, a short-term swing is broken by a strong candle (market structure shift). CISD: a close beyond the open of the run of candles that carried price to the last high (low); the first sign of a change in direction. SMT: one of BTC and ETH makes a new high (low) and the other doesn't. CRT: a candle sweeps the previous candle's high (low) and closes back inside. Killzone: the session hours when trading is busiest; if you choose some, events arrive only in those hours. These alerts go to Telegram and notifications.
+
+Ne demek?
+What does this mean?
+
+`${title}: ne demek?`
+`${title}: what does this mean?`
+
+Süpürme
+Sweep
+
+`${ticker(sym)}: PDH/PDL, Asya ve hafta seviyeleri süpürülünce haber ver`
+`${ticker(sym)}: notify me when PDH/PDL, Asia and weekly levels are swept`
+
+Seviye alarmları
+Level alerts
+
+ICT alarmları
+ICT alerts
+
+Deneme bildirimi
+Test notification
+
+Telegram'da sana ve gruba
+Telegram (you and the group)
+
+Telegram'a
+Telegram
+
+bildirim olarak
+notification
+
+`Deneme ${to.join(" ve ")} gönderildi`
+`Test sent via ${to.join(" and ")}`
+
+Bu sayfaya gönderildi; Telegram ya da bildirim açık değil
+Sent to this page only; Telegram and notifications are off
+
+Çalsın:
+Trigger on:
+
+Süpürüp dönünce
+Sweeps and returns
+
+Seviyenin ötesine geçip geri kapanınca (15 dk mumla)
+When price goes past the level and closes back (on a 15m candle)
+
+Fiyat seviyeye gelince
+When price reaches the level
+
+henüz yok
+none yet
+
+`Şu an ${price(l.price)}`
+`Now ${price(l.price)}`
+
+Bugün henüz oluşmadı
+Not formed yet today
+
+süpürüldü
+swept
+
+Açılış süpürülmez; Dokununca ile kur
+An open can't be swept; set it with Touch
+
+`Kurulu: ${touched(on)} · tıkla, kaldır`
+`Set: ${touched(on)} · click to remove`
+
+Tıkla, kur · her gün yeni seviyeye geçer
+Click to set · moves to the new level each day
+
+MSS
+
+CISD
+
+SMT
+
+CRT
+
+Yükleniyor…
+Loading…
+
+tüm olaylar
+all events
+
+Seçim
+Selection
+
+Telegram ya da bildirim açık değil — ICT alarmları yalnız oralara gelir.
+Telegram and notifications are off — ICT alerts only go there.
+
+`Semboller · izleme listen, en fazla ${d.max}`
+`Symbols · your watchlist, up to ${d.max}`
+
+`En fazla ${d.max} sembol`
+`Up to ${d.max} symbols`
+
+İzleme listen boş
+Your watchlist is empty
+
+Periyot
+Timeframe
+
+Olaylar
+Events
+
+En az bir olay seç
+Pick at least one event
+
+Killzone · seçmezsen her saat
+Killzone · every hour if none selected
+
+Telegram bu sunucuda kurulu değil
+Telegram isn't set up on this server
+
+Telegram bağlı
+Telegram connected
+
+Telegram bağlı değil
+Telegram not connected
+
+`Telegram: ${l.name || "bağlı"}`
+`Telegram: ${l.name || "connected"}`
+
+Ayır
+Unlink
+
+Bu hesabın bildirimleri artık Telegram'a gitmez
+This account's notifications will no longer go to Telegram
+
+Telegram'da aç
+Open in Telegram
+
+→ Başlat'a bas (10 dk)
+→ Press Start (10 min)
+
+Telegram'ı bağla
+Connect Telegram
+
+Telegram'da botu açar; Başlat'a basınca bu hesabın alarmları oraya da gelir
+Opens the bot in Telegram; once you press Start, this account's alerts arrive there too
+
+Fiyat ve çizim alarmları
+Price and drawing alerts
+
+Süpürme alarmları
+Sweep alerts
+
+ICT olayları (MSS, CISD, SMT, CRT)
+ICT events (MSS, CISD, SMT, CRT)
+
+BTC likidasyon bölgeleri
+BTC liquidation zones
+
+Demo hesap: dolan emir, SL, TP, geçti ya da kaldı
+Demo account: filled orders, SL, TP, passed or failed
+
+Haber uyarıları
+News warnings
+
+Giriş ve güvenlik
+Sign-in and security
+
+Sunucu: disk doluluğu, Sistem ekranındaki hatalar
+Server: disk usage, errors on the System screen
+
+Grup ayarlı değil (sunucuda TRADER_TELEGRAM_GROUP)
+Group isn't set up (TRADER_TELEGRAM_GROUP on the server)
+
+Giriş bildirimleri e-posta ve IP içerir; gruptaki herkes görür
+Sign-in notifications include email and IP; everyone in the group sees them
+
+Bana
+Me
+
+Grup
+Group
+
+çıkış
+exit
+
+giriş
+entry
+
+Alarmı sil
+Delete alert
+
+`Alarm · ${told(a)}`
+`Alert · ${told(a)}`
+
+`${what} · sürükle: taşı · tıkla: düzenle · sağ tık: seçenekler`
+`${what} · drag: move · click: edit · right-click: options`
+
+`${what} · tıkla: düzenle · sağ tık: seçenekler`
+`${what} · click: edit · right-click: options`
+
+Alarmı düzenle…
+Edit alert…
+
+`Alarm taşındı · ${price(was)} → ${price(d.price)}`
+`Alert moved · ${price(was)} → ${price(d.price)}`
+
+# app.js
+
+Canlı grafik
+Live chart
+
+ChartGo
+
+Kayıtlı grafikler
+Saved charts
+
+Journal
+
+Pano
+Dashboard
+
+Haberler
+News
+
+Grafik
+Chart
+
+Kayıtlı
+Saved
+
+Profil
+Profile
+
+Görünüm
+Appearance
+
+Kılavuz
+Guide
+
+Tutarları göster
+Show amounts
+
+Tutarları gizle
+Hide amounts
+
+Tutarlar gizlendi (⌥P ile göster)
+Amounts hidden (⌥P to show)
+
+Tutarlar görünüyor
+Amounts visible
+
+Birincil kaynak
+Primary source
+
+Piyasa masası
+Market desk
+
+Ajans
+News agency
+
+Kripto
+Crypto
+
+Diğer
+Other
+
+Tümünü kaldır
+Remove all
+
+Tümünü seç
+Select all
+
+Bu kaynak kapalı: yeni başlık çekilmiyor. Eldeki başlıklar 60 gün durur.
+This source is off: no new headlines are fetched. Existing headlines are kept for 60 days.
+
+⚠ erişim yok
+⚠ no access
+
+Kaynak otomatik okuyuculara izin vermiyor (401/403). 6 saatte bir yeniden deneniyor.
+This source doesn't allow automated readers (401/403). Retrying every 6 hours.
+
+`${t.count} haberde`
+`in ${t.count} stor${t.count === 1 ? "y" : "ies"}`
+
+Ekle
+Add
+
+`${ticker(t.symbol)} izleme listesine eklendi`
+`${ticker(t.symbol)} added to the watchlist`
+
+0 başlık
+0 headlines
+
+Seçili kaynak yok.
+No source selected.
+
+yükleniyor…
+loading…
+
+Bu filtreyle haber yok. Kaynaklar'ın yanındaki ↻ ile yenileyebilirsin.
+No news with this filter. You can refresh with the ↻ next to Sources.
+
+`${items.length}${more ? "+" : ""} başlık`
+`${items.length}${more ? "+" : ""} headline${items.length === 1 && !more ? "" : "s"}`
+
+Daha eski başlıklar yükleniyor…
+Loading older headlines…
+
+Favoriden çıkar
+Remove from favorites
+
+Favorile
+Favorite
+
+`${s} grafiğine git`
+`Go to the ${s} chart`
+
+`${res.added} yeni başlık`
+`${res.added} new headline${res.added === 1 ? "" : "s"}`
+
+Yeni başlık yok
+No new headlines
+
+`${items.length} kayıt`
+`${items.length} saved`
+
+Kayıt yok. Grafikte ⋯ menüsünden Grafiği kaydet'e bas.
+Nothing saved. Use Save chart in the chart's ⋯ menu.
+
+`"${s.name}" silindi`
+`"${s.name}" deleted`
+
+görüntü yok
+no image
+
+Canlı grafikte aç
+Open in live chart
+
+İsim, not ve etiketleri düzenle
+Edit name, note and tags
+
+Kaydı sil
+Delete saved chart
+
+`Bu aralıktaki haberler (${items.length})`
+`News in this range (${items.length})`
+
+`kayıt: ${stamp(s.created)}`
+`saved ${stamp(s.created)}`
+
+İsim
+Name
+
+Etiketler
+Tags
+
+Güncellendi
+Updated
+
+hepsi
+all
+
+Veri indiriliyor ve simülasyon çalışıyor…
+Downloading data and running the simulation…
+
+`${res.metrics.bars} bar simüle edildi.`
+`${res.metrics.bars} bars simulated.`
+
+Toplam getiri
+Total return
+
+Son sermaye
+Final capital
+
+`başlangıç ${money(res.config.initialCash)}`
+`start ${money(res.config.initialCash)}`
+
+Yıllık (CAGR)
+Annualized (CAGR)
+
+Maks. düşüş
+Max drawdown
+
+zirveden dip
+peak to trough
+
+`kazanan ${num1(m.winRatePct)}%`
+`${num1(m.winRatePct)}% winners`
+
+Kâr faktörü
+Profit factor
+
+`ort. kazanç ${money(m.avgWin)} / zarar ${money(m.avgLoss)}`
+`avg win ${money(m.avgWin)} / loss ${money(m.avgLoss)}`
+
+Ödenen komisyon
+Commission paid
+
+`${num1(m.exposurePct)}% süre piyasada`
+`${num1(m.exposurePct)}% of the time in the market`
+
+Beklenti
+Expectancy
+
+`toplam ${num1(m.totalR)}R · stop ${num0(m.stopExits)} / hedef ${num0(m.targetExits)}`
+`total ${num1(m.totalR)}R · stop ${num0(m.stopExits)} / target ${num0(m.targetExits)}`
+
+`${res.trades.length} tur işlem`
+`${res.trades.length} round-trip trade${res.trades.length === 1 ? "" : "s"}`
+
+Strateji hiç işlem açmadı.
+The strategy never opened a trade.
+
+Yön
+Side
+
+Giriş
+Entry
+
+Çıkış
+Exit
+
+Giriş fiyatı
+Entry price
+
+Çıkış fiyatı
+Exit price
+
+Neden
+Reason
+
+Getiri
+Return
+
+Bar
+Bars
+
+Long
+
+Short
+
+Sinyal
+Signal
+
+Stop
+
+Hedef
+Target
+
+Açık (son bar)
+Open (last bar)
+
+Hesap battı
+Account blown
+
+`${num0(m.trades)} işlem`
+`${num0(m.trades)} trade${num0(m.trades) === "1" ? "" : "s"}`
+
+`${money(m.avgR)}R ort.`
+`${money(m.avgR)}R avg.`
+
+`düşüş -${money(m.maxDrawdownPct)}%`
+`drawdown -${money(m.maxDrawdownPct)}%`
+
+Geliştirme dönemi
+Development period
+
+`Sınav dönemi (${stamp(split.time)} sonrası)`
+`Test period (after ${stamp(split.time)})`
+
+`Hata: ${ev.message}`
+`Error: ${ev.message}`
+
+`Hata: ${ev.reason?.message || ev.reason}`
+`Error: ${ev.reason?.message || ev.reason}`
+
+`Grafik başlatılamadı: ${err.message}`
+`Couldn't start the chart: ${err.message}`
+
+`Terminal v${h.version}`
+
+grafik chart
+chart
+
+Sekme
+Tab
+
+dashboard özet ana sayfa
+dashboard overview home
+
+Fiyat şeridi
+Price ticker
+
+Göster / gizle
+Show / hide
+
+ticker şerit favoriler alt çubuk
+ticker strip favorites bottom bar
+
+işlem günlüğü istatistik
+journal trade log statistics
+
+Denemeler
+Attempts
+
+demo prop challenge değerlendirme geçti kaldı
+demo prop challenge evaluation passed failed
+
+news haber
+news
+
+kayıt snapshot
+saved snapshot
+
+hesap şifre oturum
+account password session
+
+Yardım
+Help
+
+yardım guide nasıl
+help guide how
+
+İzleme listesi
+Watchlist
+
+watchlist liste semboller
+watchlist list symbols
+
+Demo hesap
+Demo account
+
+pozisyon emir geçmiş
+position order history
+
+alarm bildirim
+alert notification
+
+Ekonomik takvim
+Economic calendar
+
+haber takvim
+news calendar
+
+`${label} paneli`
+`${label} panel`
+
+Yan panel
+Side panel
+
+`yan panel ${words}`
+`side panel ${words}`
+
+`${l.label}: aç / kapat`
+`${l.label}: on / off`
+
+Katman
+Layer
+
+`katman ${l.hint}`
+`layer ${l.hint}`
+
+`Periyot ${iv}`
+`Timeframe ${iv}`
+
+`zaman dilimi timeframe ${iv}`
+`timeframe interval ${iv}`
+
+Demo hesap: aç / kapat
+Demo account: open / close
+
+Demo
+
+paper işlem al sat
+paper trade buy sell
+
+Yeni demo
+New demo
+
+deneme prop firma challenge değerlendirme başlat
+trial prop firm challenge evaluation start
+
+Demo: al
+Demo: buy
+
+buy long emir
+buy long order
+
+Demo: sat
+Demo: sell
+
+sell short emir
+sell short order
+
+alarm bildirim telegram
+alert notification telegram
+
+Gösterge ekle
+Add indicator
+
+indicator rsi ema macd
+
+Odak modu
+Focus mode
+
+tam ekran focus
+fullscreen focus
+
+Grafiği kaydet
+Save chart
+
+ekran görüntüsü screenshot
+screenshot
+
+Geri oynatma
+Replay
+
+replay
+
+tema renk mum koyu açık gece ayar
+theme color candle dark light night settings
+
+Koyu / açık tema
+Dark / light theme
+
+tema değiştir dark light gece gündüz
+switch theme dark light night day
+
+`Tema: ${t.name}`
+`Theme: ${t.name}`
+
+`tema theme ${t.sub}`
+`theme ${t.sub}`
+
+Tutarları gizle / göster
+Hide / show amounts
+
+gizlilik privacy bakiye para ekran paylaş
+privacy balance money screen share
+
+Önce bir grafik aç
+Open a chart first
+
+`Son bar: ${st.symbol} ${st.interval}, ${when.slice(0, 16).replace("T", " ")} UTC`
+`Last bar: ${st.symbol} ${st.interval}, ${when.slice(0, 16).replace("T", " ")} UTC`
+
+`Geri oynatma barı: ${st.symbol} ${st.interval}, ${when.slice(0, 16).replace("T", " ")} UTC`
+`Replay bar: ${st.symbol} ${st.interval}, ${when.slice(0, 16).replace("T", " ")} UTC`
+
+# authpages.js
+
+Şifreyi göster
+Show password
+
+Şifreyi gizle
+Hide password
+
+Ad ve soyad gerekli
+First and last name are required
+
+Kullanıcı adı gerekli
+Username is required
+
+E-posta gerekli
+Email is required
+
+Şifre en az 12 karakter olmalı
+Password must be at least 12 characters
+
+Şifreler eşleşmiyor
+Passwords don't match
+
+Başvuru gönderilemedi
+Couldn't submit your request
+
+İstek gönderilemedi
+Couldn't send the request
+
+Bu bağlantı eksik. E-postadaki bağlantıyı yeniden aç ya da yeni bağlantı iste.
+This link is incomplete. Open the link in the email again or request a new one.
+
+Şifre değiştirilemedi
+Couldn't change the password
+
+Bu bağlantı eksik. E-postadaki bağlantıyı yeniden aç.
+This link is incomplete. Open the link in the email again.
+
+Hesap etkinleştirilemedi
+Couldn't activate the account
+
+Gönderiliyor…
+Sending…
+
+Sunucuya ulaşılamadı, bağlantını kontrol et
+Couldn't reach the server; check your connection
+
+# calendar.js
+
+Yüksek etkili
+High impact
+
+Orta etkili
+Medium impact
+
+Düşük etkili
+Low impact
+
+Tatil
+Holiday
+
+Takvim
+Calendar
+
+`Ekonomik takvim · son indirme hatası: ${state.error}`
+`Economic calendar · last download failed: ${state.error}`
+
+Ekonomik takvim · yaklaşan önemli haber yok
+Economic calendar · no important news coming up
+
+⛔ yayımlandı ·
+⛔ released ·
+
+`\nİşlem açma: ±${state.prefs.windowMin} dk`
+`\nNo new trades: ±${state.prefs.windowMin}m`
+
+`${d} g ${h} sa`
+`${d}d ${h}h`
+
+`${h} sa ${mm} dk`
+`${h}h ${mm}m`
+
+`📅 ${Math.round(lead / 60000)} dk sonra: ${headline(g)}`
+`📅 In ${Math.round(lead / 60000)}m: ${headline(g)}`
+
+`⛔ Haber penceresi: ${headline(g)} · ${state.prefs.windowMin} dk işlem açma`
+`⛔ News window: ${headline(g)} · ${state.prefs.windowMin}m with no new trades`
+
+Pazar
+Sunday
+
+Salı
+Tuesday
+
+Çarşamba
+Wednesday
+
+Perşembe
+Thursday
+
+Cuma
+Friday
+
+Şubat
+February
+
+Mayıs
+May
+
+Ağustos
+August
+
+Eylül
+September
+
+Kasım
+November
+
+Aralık
+December
+
+`UTC${m >= 0 ? "+" : "−"}${Math.abs(h)}${r ? ":" + pad(r) : ""}`
+
+`Bugün · ${name}`
+`Today · ${name}`
+
+`Yarın · ${name}`
+`Tomorrow · ${name}`
+
+Bu süzgeçle gösterilecek olay yok.
+No events to show with this filter.
+
+`Takvim indirilemedi: ${state.error}`
+`Couldn't download the calendar: ${state.error}`
+
+Takvim henüz indirilmedi; birkaç dakika içinde gelir.
+The calendar hasn't been downloaded yet; it should arrive within a few minutes.
+
+Uyarı ayarları
+Warning settings
+
+Etki
+Impact
+
+Yüksek
+High
+
+Orta ve yüksek
+Medium and high
+
+Listede gösterilecek etki düzeyi (yalnız bu liste)
+Impact level shown in the list (this list only)
+
+Takvim haftalık yayımlanır; gelecek haftanınki pazar günü gelir.
+The calendar is published weekly; next week's arrives on Sunday.
+
+yüksek etki
+high impact
+
+orta etki
+medium impact
+
+`güncellendi ${ago(now - state.updated)}`
+`updated ${ago(now - state.updated)}`
+
+`saatler ${tzLabel()}`
+`times in ${tzLabel()}`
+
+`son deneme: ${state.error}`
+`last attempt: ${state.error}`
+
+az önce
+just now
+
+`${m} dk önce`
+`${m}m ago`
+
+`${h} sa önce`
+`${h}h ago`
+
+`${Math.round(h / 24)} gün önce`
+`${Math.round(h / 24)} days ago`
+
+gün boyu
+all day
+
+`Beklenti ${e.forecast}`
+`Forecast ${e.forecast}`
+
+`Önceki ${e.previous}`
+`Previous ${e.previous}`
+
+ALL
+
+Beklenti ve önceki değer
+Forecast and previous value
+
+Para birimleri
+Currencies
+
+Her para biriminin haberi geri sayıma girer
+News for every currency counts toward the countdown
+
+Bu para biriminin haberleri geri sayıma, uyarılara ve grafiğe girer
+News for this currency counts toward the countdown, warnings and the chart
+
+Geri sayım
+Countdown
+
+yalnız yüksek etkili
+high impact only
+
+orta ve yüksek etkili
+medium and high impact
+
+Hangi haberler geri sayılır, uyarılır ve grafikte gösterilir
+Which news is counted down, warned about and shown on the chart
+
+Uyarı
+Warn
+
+5 dk önce
+5m before
+
+10 dk önce
+10m before
+
+15 dk önce
+15m before
+
+30 dk önce
+30m before
+
+1 saat önce
+1 hour before
+
+Haberden ne kadar önce haber verilsin
+How long before a release to warn you
+
+Yasak penceresi
+No-trade window
+
+yok
+none
+
+±1 dk
+±1m
+
+±2 dk
+±2m
+
+±3 dk
+±3m
+
+±5 dk
+±5m
+
+±10 dk
+±10m
+
+±15 dk
+±15m
+
+Haberin öncesi ve sonrasında işlem açılmaması gereken süre (FTMO ve çoğu firma ±2 dk)
+Time before and after a release when you shouldn't open trades (FTMO and most firms ±2m)
+
+Telefona
+To phone
+
+Uyarı Telegram'a ya da bildirim olarak da gitsin
+Also send the warning to Telegram or as a notification
+
+Telegram ya da bildirim açık değil — Alarmlar penceresinden aç
+Telegram and notifications are off — turn them on in the Alerts window
+
+Grafikte işaret
+Chart marks
+
+Haberler gün içi grafiklerin altında para birimi rozetiyle görünsün
+Show news under intraday charts with a currency badge
+
+şimdi
+now
+
+# core.js
+
+Bağlantı kurulamadı; internet bağlantını kontrol et.
+Couldn't connect; check your internet connection.
+
+Sunucuya şu an ulaşılamıyor; biraz sonra tekrar dene.
+The server can't be reached right now; try again in a moment.
+
+Çok hızlı istek geldi; birkaç saniye sonra tekrar dene.
+Too many requests; try again in a few seconds.
+
+oturum sona erdi
+session expired
+
+`İstek yapılamadı (HTTP ${res.status})`
+`Request failed (HTTP ${res.status})`
+
+`${d} gün`
+`${d} day${d === 1 ? "" : "s"}`
+
+XAUUSD
+
+XAGUSD
+
+XPTUSD
+
+USOIL
+
+UKOIL
+
+NATGAS
+
+COPPER
+
+PAXG
+
+GC·vadeli
+GC·futures
+
+SI·vadeli
+SI·futures
+
+HG·vadeli
+HG·futures
+
+CL·vadeli
+CL·futures
+
+BZ·vadeli
+BZ·futures
+
+NG·vadeli
+NG·futures
+
+US500
+
+NAS100
+
+SPX
+
+NDX
+
+US30
+
+US10Y
+
+BIN
+
+FX
+
+Binance vadeli
+Binance futures
+
+Binance
+
+Hyperliquid
+
+Yahoo
+
+`${themeOf(currentTheme()).name} · tıkla: ${other().name}`
+`${themeOf(currentTheme()).name} · click: ${other().name}`
+
+Geri al
+Undo
+
+Geri alındı
+Undone
+
+Tamam
+OK
+
+Vazgeç
+Cancel
+
+`Canlı bağlantı: ${text}`
+`Live connection: ${text}`
+
+canlı
+live
+
+yeniden bağlanıyor…
+reconnecting…
+
+# guide.js
+
+basılı tutup çiz
+press and hold to draw
+
+çok nokta · çift tıkla bitir
+multi-point · double-click to finish
+
+`${def.points} tık`
+`${def.points} click${def.points === 1 ? "" : "s"}`
+
+alt panel
+separate pane
+
+fiyat panelinde
+on the price pane
+
+`Varsayılan: ${params}`
+`Default: ${params}`
+
+Dikkat
+Caution
+
+İpucu
+Tip
+
+`${shown} sonuç`
+`${shown} result${shown === 1 ? "" : "s"}`
+
+Bu aramayla eşleşen bir şey yok. Daha kısa ya da başka bir kelime dene.
+Nothing matches this search. Try a shorter or different word.
+
+Kılavuzda ara — alarm, FVG, kısayol…
+Search the guide — alert, FVG, shortcut…
+
+Kılavuzda ara
+Search the guide
+
+İçindekiler
+Contents
+
+# home.js
+
+Prop hesabı
+Prop account
+
+Ayrıntı
+Details
+
+Grafiğe git
+Go to chart
+
+Sıradaki haber
+Next news
+
+Son çalan alarmlar
+Recently triggered alerts
+
+Son haberler
+Latest news
+
+Tüm haberler
+All news
+
+Ay
+Month
+
+3 Ay
+3 months
+
+`Net değer · ${acct ? `${acct} hesabı` : "hesabın"} · ${date({ weekday: "long", day: "numeric", month: "long" }).format(at(today))}`
+`Equity · ${acct ? `${acct} account` : "your account"} · ${date({ weekday: "long", day: "numeric", month: "long" }).format(at(today))}`
+
+`başlangıç ${date({ day: "numeric", month: "long" }).format(at(days[0].date))}`
+`since ${date({ day: "numeric", month: "long" }).format(at(days[0].date))}`
+
+Bugün kapanan işlemlerin K/Z toplamı
+Total P&L of trades closed today
+
+Açık K/Z
+Open P&L
+
+Açık pozisyonların canlı fiyatla K/Z'si; net değere dahildir
+P&L of open positions at live prices; included in equity
+
+Hedefe kalan
+Left to target
+
+tamam
+done
+
+`Kalan = hedef − bakiye = ${fmt(start + target)} − ${fmt(closed)}\nHedef ${fmt(target, 0)} $ kâr (${live ? "firmanın kuralı" : "Journal › Ayarlar"}); açık işlemler kapanınca sayılır`
+`Left = target − balance = ${fmt(start + target)} − ${fmt(closed)}\nTarget $${fmt(target, 0)} profit (${live ? "the firm's rule" : "Journal › Settings"}); counted once open trades close`
+
+Bakiye çizgisi, K/Z'si girilmiş ikinci işlem gününden sonra burada görünür.
+The balance line appears here after your second day with P&L entered.
+
+Journal'a işlem ekle
+Add a trade to Journal
+
+`Başlangıç ${fmt(start, 0)} $`
+`Start $${fmt(start, 0)}`
+
+`Hedef ${fmt(start + target, 0)} $`
+`Target $${fmt(start + target, 0)}`
+
+Bakiye çizgisinin süresi
+Balance line range
+
+Yaklaşan önemli haber yok.
+No important news coming up.
+
+`· +${g.events.length - 1} haber`
+`· +${g.events.length - 1} more`
+
+`${next.high ? "Yüksek" : "Orta"} etki · ${e.currency} · ${when}`
+`${next.high ? "High" : "Medium"} impact · ${e.currency} · ${when}`
+
+Orta
+Medium
+
+Önceki
+Previous
+
+Şu an yüklenemedi.
+Couldn't load right now.
+
+Yeniden dene
+Try again
+
+Sanal parayla canlı fiyattan işlem dene; gerçek para gerekmez.
+Trade at live prices with play money; no real money needed.
+
+Demo hesabı aç
+Open demo account
+
+Bakiye = başlangıç + kapanan işlemlerin K/Z'si
+Balance = starting balance + P&L of closed trades
+
+Net değer
+Equity
+
+`Net değer = bakiye + açık K/Z\n= ${money(a.balance)} ${usd(d.float)}`
+`Equity = balance + open P&L\n= ${money(a.balance)} ${usd(d.float)}`
+
+Açık pozisyonların canlı fiyatla K/Z'si; long bid'le, short ask'le
+P&L of open positions at live prices; longs at the bid, shorts at the ask
+
+Açık pozisyon yok.
+No open positions.
+
+Demoya git
+Go to demo
+
+Grafikte işlem aç
+Open a trade on the chart
+
+Bu demoyu öne al ve grafikte aç
+Bring this demo to the front and open it on the chart
+
+Firma kurallarıyla başlattığın demoların sonuçları
+Results of demos you started with firm rules
+
+Prop hesabının günlük ve toplam zarar limitine ne kadar kaldığını burada ve üst çubukta izle.
+Track how much of your prop account's daily and max loss limits is left, here and in the top bar.
+
+Prop firmanı seç
+Choose your prop firm
+
+✓ tamam
+✓ done
+
+kalan
+left
+
+`Kalan = net değer − ${key === "daily" ? "günlük" : "toplam"} taban = ${money(m.equity)} − ${money(floor)}${tip || ""}`
+`Left = equity − ${key === "daily" ? "daily" : "max loss"} floor = ${money(m.equity)} − ${money(floor)}${tip || ""}`
+
+günlük
+daily
+
+toplam
+max loss
+
+`${v.trial ? "Demo" : "Gerçek hesap"} · ${v.profile.name}`
+`${v.trial ? "Demo" : "Live account"} · ${v.profile.name}`
+
+Gerçek hesap
+Live account
+
+`sınır ${money(x.limit)} $ · bugün ${usd(st.today)}`
+`limit $${money(x.limit)} · today ${usd(st.today)}`
+
+`\nGünlük taban = gün başı ${money(st.dayStart)} − günlük limit ${money(m.daily.limit)}\nBu firma gününde (yenilenme ${hhmm(st.nextReset)}) kapanan: ${usd(st.today)}`
+`\nDaily floor = day start ${money(st.dayStart)} − daily limit ${money(m.daily.limit)}\nClosed in this firm day (renews ${hhmm(st.nextReset)}): ${usd(st.today)}`
+
+`taban ${money(x.floor)} $`
+`floor $${money(x.floor)}`
+
+`hedef ${money(t.level - start)} $ · ${Math.floor(t.done * 100)}%`
+`target $${money(t.level - start)} · ${Math.floor(t.done * 100)}%`
+
+`Kalan = hedef bakiye − bakiye = ${money(t.level)} − ${money(st.balance)}\nAçık işlemler kapanınca sayılır`
+`Left = target balance − balance = ${money(t.level)} − ${money(st.balance)}\nCounted once open trades close`
+
+`Kalan = hedef bakiye − net değer = ${money(t.level)} − ${money(equity)}`
+`Left = target balance − equity = ${money(t.level)} − ${money(equity)}`
+
+`${active} alarm kurulu`
+`${active} alert${active === 1 ? "" : "s"} set`
+
+Henüz tetiklenen alarm yok.
+No alerts triggered yet.
+
+Haber yok.
+No news.
+
+İzleme listen boş.
+Your watchlist is empty.
+
+Sembol ekle
+Add symbol
+
+# login.js
+
+Hesabın ve bütün verilerin silindi.
+Your account and all your data have been deleted.
+
+Oturumun doldu, yeniden giriş yap.
+Your session expired; sign in again.
+
+Giriş yap
+Sign in
+
+`${left} sn bekle`
+`Wait ${left}s`
+
+E-posta/kullanıcı adı ve şifre gerekli
+Email/username and password are required
+
+Giriş yapılıyor…
+Signing in…
+
+Çok fazla deneme, biraz bekle
+Too many attempts; wait a bit
+
+Giriş yapılamadı
+Couldn't sign in
+
+Açılıyor…
+Opening…
+
+Deneme hesabı açılamadı
+Couldn't open the trial account
+
+# look.js
+
+Sistemle değiştir
+Follow the system
+
+Yükseliş ve düşüş renkleri
+Up and down colors
+
+Yeşil · kırmızı
+Green · red
+
+Mavi · turuncu
+Blue · orange
+
+Yükselen mum
+Up candle
+
+Dolu
+Filled
+
+İçi boş
+Hollow
+
+Hareketi azalt
+Reduce motion
+
+Seçenekler
+Options
+
+Cihazın koyu görünüme geçince gece temasına, açığa dönünce gündüz temasına geçer. Açıkken koyu bir tema seçersen gecenin, açık bir tema seçersen gündüzün teması olur.
+When your device switches to dark mode it moves to your night theme, and back to your day theme in light mode. While this is on, picking a dark theme sets the night theme and picking a light theme sets the day theme.
+
+Yükseliş ve düşüş
+Up and down
+
+Mavi · turuncu, kırmızıyla yeşili ayırmakta zorlanan gözler için.
+Blue · orange is for eyes that struggle to tell red from green.
+
+İçi boş mumda yön renkten bağımsız da okunur.
+With hollow candles, direction can be read without color.
+
+Fiyat parlamaları ve geçişler durur.
+Price flashes and transitions stop.
+
+gündüz
+day
+
+# profile.js
+
+`Son etkinlik ${dateFmt.format(new Date(s.lastSeen))} · IP ${s.ip || "?"}`
+`Last active ${dateFmt.format(new Date(s.lastSeen))} · IP ${s.ip || "?"}`
+
+bu cihaz
+this device
+
+Kaydedilemedi
+Couldn't save
+
+Profil kaydedildi
+Profile saved
+
+Mevcut şifre gerekli
+Current password is required
+
+Yeni şifre en az 12 karakter olmalı
+New password must be at least 12 characters
+
+`Şifre değişti, ${r.data.ended} cihazdaki oturum kapatıldı`
+`Password changed; ${r.data.ended} session${r.data.ended === 1 ? "" : "s"} on other devices signed out`
+
+Şifre değişti
+Password changed
+
+Şifre gerekli
+Password is required
+
+Hesabın silinsin mi?
+Delete your account?
+
+Hesabın ve bütün verilerin şimdi silinir. Geri alınamaz.
+Your account and all your data will be deleted now. This can't be undone.
+
+Kalıcı olarak sil
+Delete permanently
+
+Hesap silinemedi
+Couldn't delete the account
+
+Öteki oturumlar kapatılsın mı?
+End other sessions?
+
+Bu cihaz dışındaki her yerden çıkış yapılır.
+This signs you out everywhere except this device.
+
+`${r.ended} oturum kapatıldı`
+`${r.ended} session${r.ended === 1 ? "" : "s"} ended`
+
+# steps.js
+
+Sınavını geçene sermaye veren firma. Kurallarını demoda dene ya da atla.
+A firm that gives you capital once you pass its evaluation. Try its rules on the demo, or skip.
+
+Prop hesabım yok
+I don't have a prop account
+
+Kendi sembolünü aç
+Open your own symbol
+
+Grafiğin sol üstündeki ada bas: XAUUSD, EURUSD, BTC…
+Click the name at the top left of the chart: XAUUSD, EURUSD, BTC…
+
+Bir alarm kur
+Set an alert
+
+Fiyat oraya gelince haber verir.
+It tells you when price gets there.
+
+Kayıt ol
+Sign up
+
+Bu deneme hesabı yarın silinir, işlemlerin yeni hesaba taşınmaz. Beğendiysen kendininkini aç.
+This trial account is deleted tomorrow and your trades won't carry over to a new account. If you like it, open your own.
+
+Bildirimi aç
+Turn on notifications
+
+Alarm sayfa kapalıyken de gelsin. İstersen bu cihazın bildirimini aç.
+Get alerts even when the page is closed. If you like, turn on notifications for this device.
+
+Alarm sayfa kapalıyken de bu cihaza gelsin.
+Get alerts on this device even when the page is closed.
+
+İlk adımlar tamam: alarmların artık sana ulaşıyor.
+First steps done: your alerts now reach you.
+
+İlk adımlar
+First steps
+
+Bütün adımları göster
+Show all steps
+
+Kapat, bir daha gösterme
+Close, don't show again
+
+İlk adımları kapat
+Close first steps
+
+# ticker.js
+
+Fiyat şeridini gizle
+Hide price ticker
+
+Fiyat şeridini göster
+Show price ticker
+
+Favoriler
+Favorites
+
+`${name} — grafikte aç`
+`${name} — open on chart`
+
+İzleme listesi boş
+Watchlist is empty
+
+# watchlist.js
+
+Emtia
+Commodities
+
+Endeks
+Indices
+
+Hisse
+Stocks
+
+`Gruptaki ${symbols.length} sembolün ortalama değişimi`
+`Average change of the ${symbols.length} symbol${symbols.length === 1 ? "" : "s"} in the group`
+
+`${g.label} grubunu aç`
+`Expand ${g.label} group`
+
+`${g.label} grubunu katla`
+`Collapse ${g.label} group`
+
+İzleme listesi boş. + ile sembol ekle.
+Watchlist is empty. Add a symbol with +.
+
+`${state.watch.length} sembol · ${hidden} katlı grupta`
+`${state.watch.length} symbol${state.watch.length === 1 ? "" : "s"} · ${hidden} in collapsed groups`
+
+Favorilerden çıkar
+Remove from favorites
+
+Favorilere ekle
+Add to favorites
+
+İzleme listesine ve favorilere ekle
+Add to watchlist and favorites
+
+`${ticker(sym)} favorilerden çıkarıldı`
+`${ticker(sym)} removed from favorites`
+
+`${ticker(sym)} favorilere eklendi`
+`${ticker(sym)} added to favorites`
+
+0 sembol
+0 symbols
+
+Sürükleyerek sırala, − ile çıkar. Tüm liste gösteriliyor.
+Drag to reorder, − to remove. The whole list is showing.
+
+`${state.watch.length} sembol · düzenleniyor`
+`${state.watch.length} symbol${state.watch.length === 1 ? "" : "s"} · editing`
+
+`${ticker(w.symbol)} sembolünü listeden çıkar`
+`Remove ${ticker(w.symbol)} from the list`
+
+Ayrıntıyı kapat
+Hide details
+
+Ayrıntıyı aç
+Show details
+
+Fiyat bekleniyor…
+Waiting for price…
+
+`Gün aralığı — dipten %${posPct.toFixed(0)} yukarıda`
+`Day range — ${posPct.toFixed(0)}% above the low`
+
+Önc. kapanış
+Prev. close
+
+Değişim
+Change
+
+Alış
+Bid
+
+Satış
+Ask
+
+Hacim (kotasyon)
+Volume (quote)
+
+dokununca
+on touch
+
+kesilirse
+crosses
+
+`${name || "Fiyat"} ${price(a.price)}`
+`${name ? name + " " : ""}${price(a.price)}`
+
+`${ticker(symbol)} ${lv > 0 ? fmt(lv) : "…"} ${cond}`
+`${ticker(symbol)} ${cond} ${lv > 0 ? fmt(lv) : "…"}`
+
+`${ticker(symbol)} · ${subject(shape)} ${cond}`
+`${ticker(symbol)} ${cond} ${subject(shape)}`
+
+`${days.find(([v]) => v === form.days)?.[1]} boyunca`
+`for ${days.find(([v]) => v === form.days)?.[1]}`
+
+`${d.getUTCDate()} ${MONTHS[d.getUTCMonth()]} ${DAYS[d.getUTCDay()]} ${hm(ms)}`
+`${DAYS[d.getUTCDay()]} ${d.getUTCDate()} ${MONTHS[d.getUTCMonth()]} ${hm(ms)}`
+
+`${d.getUTCDate()} ${MONTHS[d.getUTCMonth()]} ${DAYS[d.getUTCDay()]}`
+`${DAYS[d.getUTCDay()]} ${d.getUTCDate()} ${MONTHS[d.getUTCMonth()]}`
+
+`al-tut ${pct(m.buyHoldPct)}`
+`buy & hold ${pct(m.buyHoldPct)}`
+
+`${data.error} (kod ${ref})`
+`${data.error} (code ${ref})`
+
+beklemede
+paused
+
+tr-TR
+en-GB
+
+`${list.length} bekleyen`
+`${list.length} pending`
+
+Ocak
+January
+
+Mart
+March
+
+Nisan
+April
+
+Haziran
+June
+
+Temmuz
+July
+
+Ekim
+October
+
+Pazartesi
+Monday
+
+Cumartesi
+Saturday
+
+`${Math.floor(s / 60)} dk`
+`${Math.floor(s / 60)}m`
+
+`${Math.floor(s / 3600)} sa`
+`${Math.floor(s / 3600)}h`
+
+`${state.watch.length} sembol`
+`${state.watch.length} symbol${state.watch.length === 1 ? "" : "s"}`
+
+Pzt
+Mon
+
+Sal
+Tue
+
+Çar
+Wed
+
+Per
+Thu
+
+Cum
+Fri
+
+Cmt
+Sat
+
+Paz
+Sun
+
+Dil
+Language
+
+Sayfaların ve sana gelen bildirimlerin dili.
+The language of the pages and of the messages sent to you.
+
+`Dil: ${name}`
+`Language: ${name}`
+
+dil language english türkçe ingilizce
+language english turkish türkçe
+
+English
+
+Türkçe

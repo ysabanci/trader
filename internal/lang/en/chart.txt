@@ -1,0 +1,1498 @@
+# The chart, its tools, indicators and alerts
+
+# chart.js
+
+JPY
+
+UTC+3 (TR)
+
+UTC-5 (NY)
+
+UTC-4 (NY yaz)
+UTC-4 (NY DST)
+
+UTC+1 (LDN)
+
+UTC+2
+
+UTC+4
+
+UTC+8
+
+UTC+9 (TYO)
+
+Şub
+Feb
+
+Ağu
+Aug
+
+Eki
+Oct
+
+Kas
+Nov
+
+Ara
+Dec
+
+`${n} çizim`
+`${n} drawing${n === 1 ? "" : "s"}`
+
+Hacim
+Volume
+
+Hacim çubukları ve 10/30 ortalaması
+Volume bars and 10/30 average
+
+`Çizimler yüklenemedi: ${err.message}`
+`Couldn't load drawings: ${err.message}`
+
+`${state.interval} için o tarihte veri yok — en eski veri gösteriliyor`
+`No ${state.interval} data for that date — showing the oldest data`
+
+veri yok
+no data
+
+hafta sonu fiyatı
+weekend price
+
+piyasa kapalı
+market closed
+
+Piyasa kapalı. Bu fiyat hafta sonu da süren vadeli kontratın; grafik cuma kapanışında durur, pazar 17:00'de (New York) yeniden başlar.
+Market closed. This is the price of a futures contract that keeps trading over the weekend; the chart stops at Friday's close and resumes Sunday at 17:00 (New York).
+
+Piyasa pazar 17:00'de (New York) açılır.
+The market opens Sunday at 17:00 (New York).
+
+`⚠ ${ageText(age)} önce güncellendi`
+`⚠ updated ${ageText(age)} ago`
+
+⚠ canlı fiyat yok
+⚠ no live price
+
+`⚠ ${state.interval} barlar düz (%${pct}) · ${better}'ye geç`
+`⚠ ${state.interval} bars are flat (${pct}%) · switch to ${better}`
+
+`⚠ barlar düz geldi (%${pct})`
+`⚠ bars came in flat (${pct}%)`
+
+`Sağlayıcı bu sembolü ${state.interval}'de bar başına tek fiyatla veriyor: fitil ve gövde yok. ${better} ve üstünde barlar gerçek hareketi taşır. Tıkla: ${better}'ye geç.`
+`The provider gives this symbol on ${state.interval} with a single price per bar: no wicks or body. Bars on ${better} and above carry the real movement. Click to switch to ${better}.`
+
+Görünen barların çoğu sağlayıcıdan gövdesiz/fitilsiz (O=H=L=C) geldi — bu periyotta gerçek fiyat hareketi kaybolmuş olabilir
+Most visible bars came from the provider without a body or wicks (O=H=L=C) — real price movement may be lost on this timeframe
+
+1 saniye
+1 second
+
+1 dakika
+1 minute
+
+5 dakika
+5 minutes
+
+15 dakika
+15 minutes
+
+30 dakika
+30 minutes
+
+1 saat
+1 hour
+
+4 saat
+4 hours
+
+Diğer periyotlar
+More timeframes
+
+Anahtar seviyeler
+Key levels
+
+Önceki gün/hafta yüksek-düşük, açılışlar
+Previous day/week high-low, opens
+
+Seans tablosu
+Session table
+
+Asya, Londra, NY aralıkları ve istatistikleri
+Asia, London and NY ranges and statistics
+
+Seans kutuları
+Session boxes
+
+ICT killzone kutuları, 30 dakika ve altında
+ICT killzone boxes, on 30m and lower
+
+Haber bayrakları
+News flags
+
+Yüksek etkili haberler grafiğin altında
+High-impact news under the chart
+
+Göstergeler
+Indicators
+
+Eklediğin bütün göstergeler (⌥H)
+Every indicator you've added (⌥H)
+
+İşlem okları
+Trade arrows
+
+Journal'daki ve demo hesaptaki işlemlerinin giriş ve çıkışları
+Entries and exits of your trades in Journal and the demo account
+
+Katmanlar
+Layers
+
+Çoklu grafik düzeni
+Multi-chart layout
+
+Odak modundan çık
+Exit focus mode
+
+Grafiği kaydet (ekran görüntüsü)
+Save chart (screenshot)
+
+Bu bardan işlem kaydet
+Log trade from this bar
+
+Grafik ayarları
+Chart settings
+
+Komut çubuğu
+Command bar
+
+`${TOOLS[item.tool]?.name || "Çizim"} · sürükle: taşı · sağ tık: seçenekler`
+`${TOOLS[item.tool]?.name || "Drawing"} · drag: move · right-click: options`
+
+1 gün (1m)
+1 day (1m)
+
+5 gün (5m)
+5 days (5m)
+
+1 ay (30m)
+1 month (30m)
+
+3 ay (1h)
+3 months (1h)
+
+6 ay (4h)
+6 months (4h)
+
+YTD
+
+Yılbaşından bugüne (1d)
+Year to date (1d)
+
+1 yıl (1d)
+1 year (1d)
+
+Yüklenen bütün geçmiş (1w)
+All loaded history (1w)
+
+`·  hacim ${compact(vol.value)}`
+`·  volume ${compact(vol.value)}`
+
+Bu bar
+This bar
+
+Göstergeleri gizle (⌥H)
+Hide indicators (⌥H)
+
+Göstergeleri gizle
+Hide indicators
+
+Izgara çizgileri
+Grid lines
+
+Grafiğin arkasındaki yatay ve dikey çizgiler
+Horizontal and vertical lines behind the chart
+
+En yüksek ve en düşük fiyat
+High and low price
+
+Ekrandaki en yüksek ve en düşük fiyatın etiketi
+Labels for the highest and lowest price on screen
+
+Bar kapanış sayacı
+Bar close timer
+
+Son fiyatın altında, barın kapanmasına kalan süre
+Time left until the bar closes, under the last price
+
+Tema
+Theme
+
+Saat dilimi
+Time zone
+
+`${label} mum rengi`
+`${label} candle color`
+
+Yükselen
+Up
+
+Düşen
+Down
+
+Temanın renkleri
+Theme colors
+
+Mum renkleri
+Candle colors
+
+`${n} çizim silinsin mi?`
+`Delete ${n} drawing${n === 1 ? "" : "s"}?`
+
+`${ticker(state.symbol)} üzerindeki bütün çizimler, bütün periyotlarda. ⌘Z hepsini geri getirir.`
+`All drawings on ${ticker(state.symbol)}, on every timeframe. ⌘Z brings them all back.`
+
+Hepsini sil
+Delete all
+
+`${gone} çizim silindi · geri al ⌘Z`
+`${gone} drawing${gone === 1 ? "" : "s"} deleted · ⌘Z to undo`
+
+Sembol ara — BTC, EURUSD, altın…
+Search symbol — BTC, EURUSD, gold…
+
+Sembol ara
+Search symbol
+
+Eşleşen sembol yok
+No matching symbols
+
+↵ aç · ↑↓ seç · Esc kapat · listeye eklemek için izleme listesinin +'sı
+↵ open · ↑↓ select · Esc close · to add to a list, use the + on the watchlist
+
+eşleşme yok
+no matches
+
+Geri oynatma: → ileri, ← geri, Esc çık
+Replay: → forward, ← back, Esc exit
+
+`${ticker(state.symbol)} · ${state.interval} · ${new Date().toISOString().slice(0, 16).replace("T", " ")} UTC`
+
+Chart kaydedildi
+Chart saved
+
+`${state.interval} verisi kaydın başına kadar uzanmıyor — en eski veri gösteriliyor`
+`${state.interval} data doesn't reach back to the start of the saved chart — showing the oldest data`
+
+Canlı çizimler geri geldi
+Live drawings restored
+
+Kayıtlı görünüm
+Saved view
+
+Canlı çizimlere dön
+Back to live drawings
+
+# drawings.js
+
+Çizimin bu sayfada kalır; kaydetmek için kayıt ol.
+Your drawing stays on this page; sign up to save it.
+
+çizim hatası
+drawing error
+
+`Çizim kaydedilemedi: ${err.message}`
+`Couldn't save drawing: ${err.message}`
+
+Metin
+Text
+
+Kayıtlı görünüm salt okunur — düzenlemek için canlı çizimlere dön
+Saved view is read-only — go back to live drawings to edit
+
+# drawui.js
+
+İmleç (Esc)
+Cursor (Esc)
+
+Seçili çizimin ayarı
+Selected drawing settings
+
+Geri al (⌘Z)
+Undo (⌘Z)
+
+İleri al (⇧⌘Z)
+Redo (⇧⌘Z)
+
+Çizim listesi
+Drawing list
+
+Seçiliyi sil (⌫)
+Delete selected (⌫)
+
+Mıknatıs (çizimi OHLC'ye yapıştırır)
+Magnet (snaps the drawing to OHLC)
+
+Çizimleri kilitle (kazara taşımayı engeller)
+Lock drawings (prevents accidental moves)
+
+Çizimleri gizle (tekrar basınca geri gelir)
+Hide drawings (press again to bring them back)
+
+`${TOOLS[item.tool]?.name || "Çizim"} silindi · geri al ⌘Z`
+`${TOOLS[item.tool]?.name || "Drawing"} deleted · ⌘Z to undo`
+
+`${TOOLS[clip.tool]?.name || "Çizim"} kopyalandı · yapıştır ⌘V`
+`${TOOLS[clip.tool]?.name || "Drawing"} copied · ⌘V to paste`
+
+Kopyala
+Copy
+
+Alarm kur…
+Set alert…
+
+Ayarlar…
+Settings…
+
+Metni düzenle
+Edit text
+
+çift tık
+double-click
+
+Çoğalt
+Duplicate
+
+Öne getir
+Bring to front
+
+Arkaya gönder
+Send to back
+
+Kilidi aç
+Unlock
+
+Kilitle
+Lock
+
+Gizle
+Hide
+
+`Alarm kur · ${price(at)}`
+`Set alert · ${price(at)}`
+
+`Çizimler · ${items.length}`
+`Drawings · ${items.length}`
+
+Çizim yok
+No drawings
+
+`Yalnız ${item.visible.join(", ")} periyotlarında`
+`Only on ${item.visible.join(", ")} timeframes`
+
+Göster
+Show
+
+`${def.name}: basılı tutup çiz`
+`${def.name}: press and hold to draw`
+
+`${def.name}: noktaları tıkla, bitirmek için çift tıkla`
+`${def.name}: click the points, double-click to finish`
+
+`${def.name}: ${n} nokta seç`
+`${def.name}: pick ${n} point${n === 1 ? "" : "s"}`
+
+Önce bir çizim seç
+Select a drawing first
+
+`Bu çizim artık yalnız ${visible.join(", ")} periyotlarında görünüyor`
+`This drawing now shows only on ${visible.join(", ")} timeframes`
+
+Renk
+Color
+
+Kalınlık
+Width
+
+düz
+solid
+
+Dolgu
+Fill
+
+Yazı
+Text
+
+Her periyotta göster
+Show on every timeframe
+
+Şu an bakılan periyot
+Current timeframe
+
+# ict.js
+
+FVG
+
+IFVG
+
+BOS
+
+Yükseliş
+Bullish
+
+Düşüş
+Bearish
+
+`${top.frame} kırılım ${ARROW[b.dir]}`
+`${top.frame} break ${ARROW[b.dir]}`
+
+altında
+below
+
+üstünde
+above
+
+`Yön: ${m.dir ? `${ARROW[m.dir]} ${DIR_NAME[m.dir]}` : "yok"}${m.frame ? ` · ${m.frame}` : ""}`
+`Direction: ${m.dir ? `${ARROW[m.dir]} ${DIR_NAME[m.dir]}` : "none"}${m.frame ? ` · ${m.frame}` : ""}`
+
+`Neden: ${why.join(" · ")}`
+`Why: ${why.join(" · ")}`
+
+`Geçersiz: ${fmt(m.invalid.price)} ${m.invalid.side} ${m.frame} kapanışı`
+`Invalid on ${m.frame} close ${m.invalid.side} ${fmt(m.invalid.price)}`
+
+`Kapanış: ${m.closes.map((c) => `${c.frame} ${countdown(c.left)}`).join(" · ")}`
+`Closes: ${m.closes.map((c) => `${c.frame} in ${countdown(c.left)}`).join(" · ")}`
+
+okunamadı
+couldn't read
+
+OB
+
+MT
+
+OTE
+
+Her nesne ICT'nin tanımıyla çizilir. MSS: önce likidite alınmış, sonra kısa vadeli swing displacement'lı kapanışla kırılmış. Kriptoda ölçülen: PDH/PDL, ITH ve EQH değince çoğu zaman kırılır; CE ve OB'nin MT çizgisi zayıf destek/direnç verir.
+Every object is drawn by ICT's definition. MSS: liquidity is taken first, then a short-term swing is broken by a close with displacement. Measured on crypto: PDH/PDL, ITH and EQH usually break when touched; CE and the OB's MT line give weak support/resistance.
+
+`ICT: ${title}`
+
+ICT
+
+ICT okuması — ayarlar
+ICT reading — settings
+
+Ayarlar
+Settings
+
+`FVG · CE · EQH/EQL · ITH/ITL · MSS · BOS · OB/MT${HOUR_UP.has(d.interval) ? " · OTE" : ""}`
+
+Geri oynatılan anın okuması
+Reading at the replayed moment
+
+`Çizilenler: ${drawn}`
+`Drawn: ${drawn}`
+
+`Periyotlar: yön ${d.ladder.bias || d.ladder.setup} · grafik ${d.ladder.chart}`
+`Timeframes: direction ${d.ladder.bias || d.ladder.setup} · chart ${d.ladder.chart}`
+
+BOS swing gücü
+BOS swing strength
+
+BOS'un kırdığı tepe/dibin her iki yanında kaç bar daha alçak/yüksek olmalı. MSS, likidite, order block ve OTE ICT tanımıyla sabittir (3 mumluk swing).
+How many bars on each side of the high/low that BOS breaks must be lower/higher. MSS, liquidity, order block and OTE are fixed by ICT's definition (3-candle swing).
+
+Günlük swing
+Daily swing
+
+Yönü veren günlük yapının swing gücü.
+Swing strength of the daily structure that sets the direction.
+
+En küçük FVG
+Min FVG size
+
+× ATR
+
+Bundan küçük boşluklar gürültü sayılır, gösterilmez.
+Gaps smaller than this count as noise and are not shown.
+
+Hareket mumu
+Displacement candle
+
+BOS mumunun gövdesi en az bu kadarsa kırılım güçlü (displacement) sayılır, düz çizilir.
+If the BOS candle's body is at least this large, the break counts as strong (displacement) and is drawn solid.
+
+ICT okuması
+ICT reading
+
+Hepsi yalnız kapanmış barlardan okunur ve sonradan değişmez. MSS, EQH/ITH, order block ve OTE ICT'nin tanımıyla sabittir; bu ayarlar FVG, BOS ve yönü etkiler.
+All of it is read from closed bars only and never changes afterward. MSS, EQH/ITH, order block and OTE are fixed by ICT's definition; these settings affect FVG, BOS and the direction.
+
+Varsayılan
+Default
+
+# indicators.js
+
+Göstergeleri göster (⌥H)
+Show indicators (⌥H)
+
+`ƒx ${this.list.length + this.extras.filter(shownExtra).length} gösterge gizli · göster`
+`ƒx ${this.list.length + this.extras.filter(shownExtra).length} indicator${this.list.length + this.extras.filter(shownExtra).length === 1 ? "" : "s"} hidden · show`
+
+`${def.title} — ayarlar`
+`${def.title} — settings`
+
+`${x.name} — ayarlar`
+`${x.name} — settings`
+
+`${x.name}: ayarlar`
+`${x.name}: settings`
+
+`${x.name}: kapat`
+`${x.name}: turn off`
+
+· alt panel
+· separate pane
+
+Gösterge ara — RSI, ortalama, ATR…
+Search indicator — RSI, average, ATR…
+
+Eşleşen gösterge yok
+No matching indicators
+
+↵ ekle · ↑↓ seç · Esc kapat · ⌥H tümünü gizle
+↵ add · ↑↓ select · Esc close · ⌥H hide all
+
+# indmath.js
+
+Bantlar
+Bands
+
+Osilatörler
+Oscillators
+
+Oynaklık
+Volatility
+
+Kaynak
+Source
+
+Kapanış
+Close
+
+Açılış
+Open
+
+Düşük
+Low
+
+Gün başı
+Day start
+
+17:00 New York (forex)
+
+00:00 New York
+
+00:00 UTC (kripto)
+00:00 UTC (crypto)
+
+EMA
+
+Üssel hareketli ortalama
+Exponential moving average
+
+Ortalamalar
+Moving averages
+
+üssel
+exponential
+
+Uzunluk
+Length
+
+`EMA ${p.length}${srcLabel(p)}`
+
+SMA
+
+Basit hareketli ortalama
+Simple moving average
+
+`SMA ${p.length}${srcLabel(p)}`
+
+WMA
+
+Ağırlıklı hareketli ortalama
+Weighted moving average
+
+ağırlıklı
+weighted
+
+`WMA ${p.length}${srcLabel(p)}`
+
+VWAP
+
+Hacim ağırlıklı ortalama fiyat
+Volume-weighted average price
+
+volume weighted average price
+
+hacim ağırlıklı
+volume weighted
+
+Bollinger
+
+Bollinger bantları
+Bollinger Bands
+
+bollinger bands
+
+standart sapma
+standard deviation
+
+Sapma çarpanı
+Std. dev. multiplier
+
+Üst
+Upper
+
+Alt
+Lower
+
+`BB ${p.length} ${p.mult}`
+`BB ${p.length} ${p.mult}`
+
+Keltner
+
+Keltner kanalı
+Keltner Channel
+
+keltner channel
+
+ATR çarpanı
+ATR multiplier
+
+`KC ${p.length} ${p.mult}`
+`KC ${p.length} ${p.mult}`
+
+Donchian
+
+Donchian kanalı (en yüksek/en düşük)
+Donchian Channel (highest high/lowest low)
+
+donchian channel
+
+en yüksek
+highest
+
+en düşük
+lowest
+
+`DC ${p.length}`
+
+RSI
+
+Göreceli güç endeksi
+Relative strength index
+
+göreceli güç
+relative strength
+
+`RSI ${p.length}${srcLabel(p)}`
+
+MACD
+
+Hareketli ortalama yakınsama/ıraksama
+Moving average convergence/divergence
+
+yakınsama
+convergence
+
+ıraksama
+divergence
+
+Hızlı
+Fast
+
+Yavaş
+Slow
+
+Histogram
+
+`MACD ${p.fast} ${p.slow} ${p.signal}`
+`MACD ${p.fast} ${p.slow} ${p.signal}`
+
+Stoch
+
+Stokastik osilatör
+Stochastic oscillator
+
+%K uzunluk
+%K length
+
+%K yumuşatma
+%K smoothing
+
+`Stoch ${p.length} ${p.smoothK} ${p.smoothD}`
+`Stoch ${p.length} ${p.smoothK} ${p.smoothD}`
+
+CCI
+
+Emtia kanal endeksi
+Commodity channel index
+
+kanal endeksi
+channel index
+
+`CCI ${p.length}`
+
+ATR
+
+Ortalama gerçek aralık
+Average true range
+
+average true range
+
+gerçek aralık
+true range
+
+oynaklık
+volatility
+
+`ATR ${p.length}`
+
+ADR
+
+Ortalama günlük aralık ve bugünkü aralık
+Average daily range and today's range
+
+average daily range
+
+günlük aralık
+daily range
+
+`ADR ${p.length}`
+
+# keylevels.js
+
+PD
+
+Haftalık
+Weekly
+
+PW
+
+Aylık
+Monthly
+
+PM
+
+Çeyrek
+Quarterly
+
+Yıllık
+Yearly
+
+DO
+
+Daily Open
+
+Prev Day High
+
+Prev Day Low
+
+PDM
+
+Prev Day Mid
+
+WO
+
+Weekly Open
+
+Prev Week High
+
+Prev Week Low
+
+PWM
+
+Prev Week Mid
+
+MO
+
+Monthly Open
+
+PMH
+
+Prev Month High
+
+PML
+
+Prev Month Low
+
+PMM
+
+Prev Month Mid
+
+QO
+
+Quarterly Open
+
+YO
+
+Yearly Open
+
+AsH
+
+Asia High
+
+AsL
+
+Asia Low
+
+Önceki yüksek/düşük
+Previous high/low
+
+Önceki orta
+Previous mid
+
+Son seansın yüksek/düşüğü
+Last session's high/low
+
+`${NY(s.from)}–${NY(s.to)} NY`
+
+`Son ${st.n} seans: ortalama ${fmt(st.avgRange)} · medyan ${fmt(st.medianRange)}`
+`Last ${st.n} session${st.n === 1 ? "" : "s"}: avg range ${fmt(st.avgRange)} · median ${fmt(st.medianRange)}`
+
+Henüz yeterli geçmiş yok.
+Not enough history yet.
+
+`Son ${st.hitN} seansta ${hits} kez seansın ${side} seans bittikten sonra, bir sonraki ${def.name} başlamadan alındı (%${pctOf(hits, st.hitN)}).`
+`In the last ${st.hitN} session${st.hitN === 1 ? "" : "s"}, the session ${side} was taken ${hits} time${hits === 1 ? "" : "s"} after the session ended and before the next ${def.name} session began (${pctOf(hits, st.hitN)}%).`
+
+`\nSeans sürüyor (${side} şimdilik ${fmt(price)}); alınıp alınmadığı seans bitince sayılır.`
+`\nSession in progress (${side} so far ${fmt(price)}); whether it was taken is counted once the session ends.`
+
+`\nBu seansın ${side} ${fmt(price)}: ${hit ? "alındı ✓" : "henüz alınmadı"}.`
+`\nThis session's ${side} ${fmt(price)}: ${hit ? "taken ✓" : "not taken yet"}.`
+
+`${def.name} · ${window}${r?.active ? " · şu an sürüyor" : ""}`
+`${def.name} · ${window}${r?.active ? " · in progress" : ""}`
+
+`${r?.active ? "Süren" : "Son"} ${def.name} seansının aralığı: ${range === null ? "–" : fmt(range)}\n${avg}${over ? "\nBu seans ortalamanın üstünde." : ""}`
+`${r?.active ? "Current" : "Last"} ${def.name} session range: ${range === null ? "–" : fmt(range)}\n${avg}${over ? "\nThis session is above average." : ""}`
+
+Süren
+Current
+
+yükseği
+high
+
+düşüğü
+low
+
+günde
+days
+
+önceki günün
+previous day's
+
+bugünün
+today's
+
+önceki haftanın
+previous week's
+
+Bu hafta
+This week
+
+bu haftanın
+this week's
+
+önceki ayın
+previous month's
+
+Bu ay
+This month
+
+bu ayın
+this month's
+
+`Son ${st.n} ${w.in} ortalama aralık ${fmt(st.avgRange)} · medyan ${fmt(st.medianRange)}`
+`Last ${st.n} ${w.in}: avg range ${fmt(st.avgRange)} · median ${fmt(st.medianRange)}`
+
+`Son ${st.hitN} ${w.in} ${hits} kez ${w.prev} ${side} (${name}) aşıldı (%${pctOf(hits, st.hitN)}).`
+`In the last ${st.hitN} ${w.in}, the ${w.prev} ${side} (${name}) was exceeded ${hits} time${hits === 1 ? "" : "s"} (${pctOf(hits, st.hitN)}%).`
+
+`\n${w.now}: ${name} ${fmt(price)} ${on ? "aşıldı ✓" : "henüz aşılmadı"}.`
+`\n${w.now}: ${name} ${fmt(price)} ${on ? "exceeded ✓" : "not exceeded yet"}.`
+
+`${meta.row} · ${w.prev} yükseği/düşüğü ve ${w.nowOf} aralığı`
+`${meta.row} · ${w.prev} high/low and ${w.nowOf} range`
+
+`${w.now} şu ana kadarki aralık: ${range === null ? "–" : fmt(range)}\n${avg}${over ? "\nOrtalamanın üstünde." : ""}`
+`${w.now}'s range so far: ${range === null ? "–" : fmt(range)}\n${avg}${over ? "\nAbove average." : ""}`
+
+Seans istatistikleri
+Session statistics
+
+`Seans tablosu: ${S.error}`
+`Session table: ${S.error}`
+
+Seans tablosu yükleniyor…
+Session table loading…
+
+İstatistik
+Statistics
+
+Seans tablosunu aç
+Open session table
+
+Tabloyu katla
+Collapse table
+
+Range
+
+Aralık: seans satırlarında son seansın, PD/PW/PM satırlarında bugünün, bu haftanın, bu ayın aralığı
+Range: last session's range on session rows; today's, this week's or this month's range on PD/PW/PM rows
+
+High
+
+Yükseğin sonradan alınma oranı
+How often the high was taken afterward
+
+Low
+
+Düşüğün sonradan alınma oranı
+How often the low was taken afterward
+
+Seviyeler
+Levels
+
+Günlük/haftalık/aylık açılış, önceki gün ve hafta yüksek/düşük/orta
+Daily/weekly/monthly open, previous day and week high/low/mid
+
+Killzone ve gün/hafta/ay aralıkları, yüksek/düşük alınma oranları
+Killzone and day/week/month ranges, how often highs/lows were taken
+
+Etiket
+Label
+
+Etikette fiyatı da yaz
+Include the price in the label
+
+Gün NY 17:00'de başlar (forex/metal günlük mumu); hafta sonu Pazartesiye sayılır.
+The day starts at 17:00 NY (forex/metals daily candle); the weekend counts toward Monday.
+
+Gün 00:00 UTC'de başlar (kriptonun günlük mumu).
+The day starts at 00:00 UTC (crypto's daily candle).
+
+Satırlar
+Rows
+
+Konum
+Position
+
+Sağ üst
+Top right
+
+Sağ alt
+Bottom right
+
+Sol alt
+Bottom left
+
+Örnek
+Preview
+
+Aralık: son seansın / bugünün aralığı. Yüksek-Düşük: son N örnekte o seviyenin sonradan alınma oranı. Renkli hücre: bu sefer de alındı ya da aralık ortalamayı geçti.
+Range: last session's / today's range. High-Low: how often that level was taken afterward over the last N samples. Colored cell: taken this time too, or the range beat the average.
+
+# layout.js
+
+Tek grafik
+Single chart
+
+2 · yan yana
+2 · side by side
+
+2 · alt alta
+2 · stacked
+
+3 · bir büyük, iki küçük
+3 · one large, two small
+
+Bağlantı rengi
+Link color
+
+Aynı renkteki grafikler aynı sembolü gösterir: birinde sembolü değiştirince ötekiler de değişir.
+Charts with the same color show the same symbol: change the symbol in one and the others follow.
+
+`${ticker(to.symbol)} ${to.interval} ana grafikte`
+`${ticker(to.symbol)} ${to.interval} is now the main chart`
+
+Grafik düzeni
+Chart layout
+
+İmleç eşitle
+Sync crosshair
+
+Zaman eşitle (sağ kenar)
+Sync time (right edge)
+
+Yan grafiğin başlığındaki renk noktası: mavi ana grafiği izler, aynı renktekiler aynı sembolü gösterir. ⤢ ya da başlığa çift tık: o grafiği ana grafik yapar.
+The color dot in a side chart's title: blue follows the main chart, charts with the same color show the same symbol. ⤢ or double-click the title: make that chart the main chart.
+
+# minichart.js
+
+Mavi — ana grafiği izler
+Blue — follows the main chart
+
+Turuncu — turuncular birlikte
+Orange — oranges move together
+
+Mor — morlar birlikte
+Purple — purples move together
+
+Bağsız — kendi sembolü
+Unlinked — its own symbol
+
+Ana grafik yap — çizim araçları burada çalışsın (başlığa çift tık)
+Make main chart — drawing tools work here (double-click the title)
+
+`Bağlantı rengi: ${l.name}. Değiştirmek için tıkla`
+`Link color: ${l.name}. Click to change`
+
+`Bağlantı rengi: ${l.name}`
+`Link color: ${l.name}`
+
+# palette.js
+
+Sembol ya da komut ara…  (BTC, journal, seans kutuları, 15m)
+Search symbol or command…  (BTC, journal, session boxes, 15m)
+
+Komut ara
+Search commands
+
+↑↓ seç · ↵ aç · Esc kapat
+↑↓ select · ↵ open · Esc close
+
+Son bakılan
+Recently viewed
+
+Komut
+Command
+
+Sonuç yok
+No results
+
+# recent.js
+
+Son bakılanlar
+Recently viewed
+
+Henüz başka sembol açılmadı
+No other symbol opened yet
+
+# sessions.js
+
+ASIA
+
+LNDN
+
+NY AM
+
+NYAM
+
+NY öğle
+NY lunch
+
+NYL
+
+NYPM
+
+# themes.js
+
+Kâğıt
+Paper
+
+Beyaz, sade
+White, plain
+
+Krem
+Cream
+
+Sıcak, gün ışığında
+Warm, for daylight
+
+Taş
+Stone
+
+Serin gri, parlamaz
+Cool gray, no glare
+
+Adaçayı
+Sage
+
+Hafif yeşil, sakin
+Soft green, calm
+
+Pudra
+Blush
+
+Hafif pembe, yumuşak
+Soft pink, gentle
+
+TradingView
+
+Siyah çerçeve, beyaz grafik
+Black frame, white chart
+
+Sepya
+Sepia
+
+Kahve mürekkep, düşük parlama
+Coffee ink, low glare
+
+Loş
+Dim
+
+Koyu gri, yumuşak kontrast
+Dark gray, soft contrast
+
+Kehribar
+Amber
+
+Gece okuması, az mavi ışık
+Night reading, less blue light
+
+Yüksek kontrast
+High contrast
+
+En net okuma
+Sharpest reading
+
+Grafit
+Graphite
+
+Nötr koyu gri, varsayılan
+Neutral dark gray, default
+
+Gece
+Night
+
+Koyu, sıcak
+Dark, warm
+
+Lacivert
+Navy
+
+Koyu, serin
+Dark, cool
+
+Orman
+Forest
+
+Koyu yeşil
+Dark green
+
+Mürdüm
+Plum
+
+Koyu mor
+Dark purple
+
+OLED
+
+Tam siyah, pil dostu
+Pure black, easy on battery
+
+Göz rahatlığı
+Easy on the eyes
+
+Koyu
+Dark
+
+# tools.js
+
+`${d}g ${h}sa`
+`${d}d ${h}h`
+
+`${h}sa ${m}dk`
+`${h}h ${m}m`
+
+Trend çizgisi
+Trend line
+
+Çizgiler
+Lines
+
+Işın
+Ray
+
+Sonsuz çizgi
+Extended line
+
+Yatay çizgi
+Horizontal line
+
+Yatay ışın
+Horizontal ray
+
+Dikey çizgi
+Vertical line
+
+Artı çizgi
+Cross line
+
+Ok
+Arrow
+
+Bilgi çizgisi
+Info line
+
+Paralel kanal
+Parallel channel
+
+Kanallar
+Channels
+
+Düz kanal
+Flat channel
+
+Ayrık kanal
+Disjoint channel
+
+Regresyon kanalı
+Regression channel
+
+Andrews çatalı
+Andrews' pitchfork
+
+Çatal
+Pitchforks
+
+Schiff çatalı
+Schiff pitchfork
+
+Değiştirilmiş Schiff
+Modified Schiff
+
+İç çatal
+Inside pitchfork
+
+Fib düzeltme
+Fib retracement
+
+Fibonacci
+
+Fib uzantı
+Fib extension
+
+Fib izdüşüm
+Fib projection
+
+Fib yelpaze
+Fib fan
+
+Fib yay
+Fib arcs
+
+Fib zaman dilimi
+Fib time zones
+
+Fib kanal
+Fib channel
+
+Fib hız direnci
+Fib speed resistance
+
+Fib çember
+Fib circles
+
+Gann kutusu
+Gann box
+
+Gann
+
+Gann yelpazesi
+Gann fan
+
+Gann karesi
+Gann square
+
+Dikdörtgen
+Rectangle
+
+Şekiller
+Shapes
+
+Elips
+Ellipse
+
+Üçgen
+Triangle
+
+Çoklu çizgi
+Polyline
+
+Kapalı alan
+Polygon
+
+Eğri
+Curve
+
+Long pozisyon
+Long position
+
+Pozisyon
+Position
+
+Short pozisyon
+Short position
+
+Ölçüm
+Measure
+
+Fiyat aralığı
+Price range
+
+Tarih aralığı
+Date range
+
+Tarih + fiyat
+Date and price range
+
+Elliott itki (1-5)
+Elliott impulse (1-5)
+
+Dalga
+Waves
+
+Elliott düzeltme (ABC)
+Elliott correction (ABC)
+
+Elliott üçgen (ABCDE)
+Elliott triangle (ABCDE)
+
+Döngü çizgileri
+Cycle lines
+
+Zaman döngüsü
+Time cycles
+
+FVG (adil değer boşluğu)
+FVG (fair value gap)
+
+ICT / SMC
+
+Order block
+
+Breaker block
+
+Seviye
+Level
+
+Likidite (BSL/SSL)
+Liquidity (BSL/SSL)
+
+Eşit tepe/dip
+Equal highs/lows
+
+EQ
+
+Yapı kırılımı (BOS/CHoCH)
+Break of structure (BOS/CHoCH)
+
+Balon not
+Callout
+
+Fiyat etiketi
+Price label
+
+Bayrak
+Flag
+
+Fırça
+Brush
+
+Fosforlu
+Highlighter
+
+Temanın rengi
+Theme color
+
+Mavi
+Blue
+
+Yeşil
+Green
+
+Kırmızı
+Red
+
+Sarı
+Yellow
+
+Mor
+Purple
+
+Camgöbeği
+Cyan
+
+Fıstık
+Pistachio
+
+Gri
+Gray
+
+# trademarks.js
+
+`${+tr.lots.toFixed(4)} lot`
+`${+tr.lots.toFixed(4)} lot${+tr.lots.toFixed(4) === 1 ? "" : "s"}`
+
+`Giriş ${fmt(tr.entryPrice)} · açık`
+`Entry ${fmt(tr.entryPrice)} · open`
+
+`${ticker(m.symbol)} eklendi`
+`${ticker(m.symbol)} added`
+
+Eklendi
+Added
+
+okunuyor…
+loading…
+
+`A ${f(bar.open)}`
+`O ${f(bar.open)}`
+
+`Y ${f(bar.high)}`
+`H ${f(bar.high)}`
+
+`D ${f(bar.low)}`
+`L ${f(bar.low)}`
+
+`K ${f(bar.close)}`
+`C ${f(bar.close)}`
+
+`${Math.floor(s / 60)} dk`
+`${Math.floor(s / 60)}m`
+
+`${Math.floor(s / 3600)} sa`
+`${Math.floor(s / 3600)}h`
+
+`${s} sn`
+`${s}s`
+
+`${mm} dk`
+`${mm}m`
+
+`${h}sa`
+`${h}h`
+
+`${m}dk`
+`${m}m`
+
+ayda
+months
+
+<1 dk
+<1m
