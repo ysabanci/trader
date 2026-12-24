@@ -1,6 +1,7 @@
 package server
 
 import (
+	"context"
 	"encoding/base64"
 	"encoding/json"
 	"errors"
@@ -12,6 +13,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	"trader/internal/live"
@@ -115,6 +117,38 @@ func (s *Server) routeTerminal(mux *http.ServeMux) {
 
 // live streams market events as Server-Sent Events. SSE rather than a WebSocket
 // because the flow is one-way and it reconnects on its own.
+// maxStreams is how many live streams one account may hold open: a page each,
+// on every device a person has. Streams are outside the request limits
+// (ratelimit.go), since one lasts as long as its page.
+const maxStreams = 20
+
+// streamCount counts the open streams by account.
+type streamCount struct {
+	mu sync.Mutex
+	n  map[string]int
+}
+
+func (c *streamCount) enter(owner string) bool {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if c.n[owner] >= maxStreams {
+		return false
+	}
+	if c.n == nil {
+		c.n = map[string]int{}
+	}
+	c.n[owner]++
+	return true
+}
+
+func (c *streamCount) leave(owner string) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if c.n[owner]--; c.n[owner] <= 0 {
+		delete(c.n, owner)
+	}
+}
+
 func (s *Server) live(w http.ResponseWriter, r *http.Request) {
 	if s.hub == nil {
 		writeErr(w, http.StatusServiceUnavailable, errors.New("canlı akış kapalı"))
@@ -125,6 +159,12 @@ func (s *Server) live(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, http.StatusInternalServerError, say("akış desteklenmiyor"))
 		return
 	}
+	if !s.streams.enter(owner(r)) {
+		w.Header().Set("Retry-After", "30")
+		writeErr(w, http.StatusTooManyRequests, fmt.Errorf("Bu hesap en fazla %d sayfada canlı izlenebilir. Açık sayfalardan birini kapat.", maxStreams))
+		return
+	}
+	defer s.streams.leave(owner(r))
 	h := w.Header()
 	h.Set("Content-Type", "text/event-stream; charset=utf-8")
 	h.Set("Cache-Control", "no-cache, no-transform")
@@ -376,6 +416,10 @@ func (s *Server) watchAdd(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, http.StatusBadRequest, err)
 		return
 	}
+	if err := s.priced(r.Context(), canon); err != nil {
+		writeErr(w, http.StatusBadRequest, err)
+		return
+	}
 	if err := s.store.AddWatch(owner(r), canon); err != nil {
 		code := http.StatusInternalServerError
 		if errors.Is(err, store.ErrWatchlistFull) {
@@ -386,6 +430,24 @@ func (s *Server) watchAdd(w http.ResponseWriter, r *http.Request) {
 	}
 	s.liveSymbolsChanged(owner(r))
 	writeJSON(w, http.StatusCreated, map[string]string{"symbol": canon})
+}
+
+// priced reports whether canon has a price: a listed name that has none would
+// be asked for on everyone's behalf from then on (live.Poller). One this server
+// has read before needs no asking.
+func (s *Server) priced(ctx context.Context, canon string) error {
+	if known, err := s.store.HasCandles(canon); err == nil && known {
+		return nil
+	}
+	ctx, cancel := context.WithTimeout(ctx, 10*time.Second)
+	defer cancel()
+	if q, err := s.feed.Quote(ctx, canon); err == nil && q.Price > 0 {
+		return nil
+	}
+	if p, _, err := s.feed.LastPrice(ctx, canon); err == nil && p > 0 {
+		return nil
+	}
+	return errors.New("Bu sembol için fiyat bulunamadı. Yazımını kontrol et ya da listeden seç.")
 }
 
 func (s *Server) watchRemove(w http.ResponseWriter, r *http.Request) {

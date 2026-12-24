@@ -229,6 +229,19 @@ func clientIP(r *http.Request) string {
 	return host
 }
 
+// clientNet is what the limits count by: the address, and for IPv6 the network
+// it is in. A home or a phone is handed a whole /64 and may send from any
+// address of it; counted one by one, each would have an allowance of its own.
+func clientNet(r *http.Request) string { return netOf(clientIP(r)) }
+
+func netOf(addr string) string {
+	ip := net.ParseIP(addr)
+	if ip == nil || ip.To4() != nil {
+		return addr
+	}
+	return ip.Mask(net.CIDRMask(64, 128)).String() + "/64"
+}
+
 // secureRequest reports whether the browser reached us over HTTPS. Only
 // loopback — nginx — is believed about it, for the same reason as clientIP.
 func secureRequest(r *http.Request) bool {

@@ -53,6 +53,8 @@ type Server struct {
 	// which need no store read.
 	accountWake, chartWake wakeups
 
+	streams streamCount // open live streams by account (terminal.go)
+
 	// Identity (identity.go). sessions is set by EnableSessions and is the
 	// only mode main installs; soleOwner exists for handler tests. With
 	// neither, every request is refused.
@@ -264,6 +266,12 @@ func writeJSON(w http.ResponseWriter, code int, v any) {
 
 // writeErr answers with an error and its code (errcode.go).
 func writeErr(w http.ResponseWriter, code int, err error) {
+	// An account out of room is told so whatever the handler makes of a store
+	// that refused: it is neither a bad request nor a fault.
+	var full *store.FullError
+	if errors.As(err, &full) {
+		code, err = http.StatusConflict, full
+	}
 	writeJSON(w, code, errorBody(code, err))
 }
 

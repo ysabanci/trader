@@ -109,6 +109,7 @@ func (s *Server) confirmPassword(ctx context.Context, w http.ResponseWriter, r *
 			return false
 		}
 		m.byAccount.Fail(key, now)
+		m.byAccount.Fail(here(key, r), now)
 		s.store.LogAuthEvent(store.AuthEvent{Time: now, UserID: a.user.ID, Email: a.user.Email, Kind: failed,
 			IP: clientIP(r), Agent: r.UserAgent()})
 		writeJSON(w, http.StatusBadRequest, fieldError{Error: "Mevcut şifre yanlış", Field: "current"})

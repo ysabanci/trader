@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"log"
+	"slices"
 	"sort"
 	"strings"
 	"sync"
@@ -61,9 +62,13 @@ const (
 	// its entry fresh through the event stream (KeepChart, once a minute), so
 	// only a closed tab or a dead session ages out.
 	chartIdle = 5 * time.Minute
-	// maxCharts bounds how many distinct candle streams viewers can make the
-	// server hold open at once. Past it the least recently seen are dropped.
-	maxCharts = 50
+	// maxCharts bounds how many distinct charts viewers can make the server
+	// keep moving at once. Past it the least recently seen are dropped: their
+	// candles stand still until they are read again.
+	maxCharts = 200
+	// maxPolledCharts is the same for the charts without a stream, each of
+	// which costs the provider requests of its own.
+	maxPolledCharts = 60
 	// MaxViewerCharts is how many charts one viewer's layout may stream: the
 	// largest layout has four.
 	MaxViewerCharts = 4
@@ -433,6 +438,9 @@ func polledCharts(charts []chartSub, streamed map[string]*Binance) []chartRef {
 			continue
 		}
 		out = append(out, chartRef{symbol: c.symbol, interval: iv})
+		if len(out) == maxPolledCharts { // charts come most recently seen first
+			break
+		}
 	}
 	sort.Slice(out, func(i, j int) bool {
 		if out[i].symbol != out[j].symbol {
@@ -466,8 +474,25 @@ type Poller struct {
 	// a day of candles just to learn yesterday's close.
 	daily map[string]dailyContext
 
+	// resting holds the symbols that keep failing while others answer: one
+	// that does not exist, or no longer trades. Each is asked again less and
+	// less often instead of holding up the rest every round.
+	resting map[string]rest
+
 	health *health.Board // SetHealth; nil reports nowhere
 }
+
+type rest struct {
+	misses int
+	until  time.Time
+}
+
+const (
+	freeMisses = 3                // misses in a row before a symbol rests
+	maxRest    = 10 * time.Minute // the longest it is left alone
+	pollers    = 4                // quotes asked for at once, when there are many
+	perPoller  = 10               // symbols that are worth one more
+)
 
 // chartRef is one open chart the poller keeps moving.
 type chartRef struct {
@@ -546,23 +571,49 @@ func (p *Poller) round(ctx context.Context) {
 	connected := false
 	failed := 0
 	var lastErr error
-	// Sequential on purpose, like the bar polls before it: a handful of symbols
-	// against a rate-limited public endpoint does not want a burst of parallel
-	// requests.
-	for _, ref := range symbols {
-		if ctx.Err() != nil {
-			return
-		}
-		q, err := p.quote(ctx, ref)
-		if err != nil {
-			log.Printf("live/poller: %s: %v", ref, err)
-			failed++
-			lastErr = fmt.Errorf("%s: %w", ref, err)
-			continue
-		}
-		connected = true
-		p.hub.PublishQuote(q)
+	var missed, answered []string
+	// One after another while they are few: a rate-limited public endpoint does
+	// not want a burst. With many, a few at a time, or the round would outlast
+	// the pause between rounds and every price would come later and later.
+	var mu sync.Mutex
+	var wg sync.WaitGroup
+	next := make(chan string)
+	for range min(pollers, 1+len(symbols)/perPoller) {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			for ref := range next {
+				q, err := p.quote(ctx, ref)
+				mu.Lock()
+				if err != nil {
+					failed++
+					lastErr = fmt.Errorf("%s: %w", ref, err)
+					missed = append(missed, ref)
+				} else {
+					connected = true
+					answered = append(answered, ref)
+				}
+				mu.Unlock()
+				if err != nil {
+					log.Printf("live/poller: %s: %v", ref, err)
+					continue
+				}
+				p.hub.PublishQuote(q)
+			}
+		}()
 	}
+	for _, ref := range p.awake(symbols) {
+		if ctx.Err() != nil {
+			break
+		}
+		next <- ref
+	}
+	close(next)
+	wg.Wait()
+	if ctx.Err() != nil {
+		return
+	}
+	p.rest(missed, answered, symbols)
 	switch {
 	case failed == 0:
 		p.health.OK(PollerHealthKey, pluralSymbols(len(symbols)))
@@ -575,6 +626,51 @@ func (p *Poller) round(ctx context.Context) {
 		Source: "poller", Connected: connected,
 		Detail: pluralSymbols(len(symbols)),
 	})
+}
+
+// awake is symbols without the ones resting.
+func (p *Poller) awake(symbols []string) []string {
+	now := p.now()
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	out := make([]string, 0, len(symbols))
+	for _, ref := range symbols {
+		if r, ok := p.resting[ref]; !ok || !now.Before(r.until) {
+			out = append(out, ref)
+		}
+	}
+	return out
+}
+
+// rest takes a round's misses into account. When nothing at all answered it is
+// the provider that is away, not the symbols: none is put to rest, so that all
+// of them are back with it.
+func (p *Poller) rest(missed, answered, symbols []string) {
+	now := p.now()
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	if p.resting == nil {
+		p.resting = map[string]rest{}
+	}
+	for _, ref := range answered {
+		delete(p.resting, ref)
+	}
+	if len(answered) == 0 {
+		return
+	}
+	for _, ref := range missed {
+		r := p.resting[ref]
+		r.misses++
+		if over := r.misses - freeMisses; over > 0 {
+			r.until = now.Add(min(maxRest, time.Minute<<min(over-1, 8)))
+		}
+		p.resting[ref] = r
+	}
+	for ref := range p.resting {
+		if !slices.Contains(symbols, ref) {
+			delete(p.resting, ref) // nobody watches it any more
+		}
+	}
 }
 
 // barLookback is how many bars back each chart poll asks for: enough to hold

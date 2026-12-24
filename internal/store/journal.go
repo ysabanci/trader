@@ -150,6 +150,9 @@ func (s *Store) SaveJournalTrade(owner string, t journal.Trade) (journal.Trade, 
 	args := journalArgs(t)
 
 	if t.ID == 0 {
+		if err := s.room("journal_trades", "", owner, "", 1, MaxJournalTrades, 0, 0, "işlem"); err != nil {
+			return journal.Trade{}, err
+		}
 		id, err := insertJournalTrade(s.db, owner, args, time.Now().UTC())
 		if err != nil {
 			return journal.Trade{}, err
@@ -213,6 +216,9 @@ func insertJournalTrade(db execer, owner string, args []any, now time.Time) (int
 // none when one fails. An import that stopped halfway would leave the trader
 // to work out which rows made it.
 func (s *Store) ImportJournalTrades(owner string, ts []journal.Trade) error {
+	if err := s.room("journal_trades", "", owner, "", len(ts), MaxJournalTrades, 0, 0, "işlem"); err != nil {
+		return err
+	}
 	tx, err := s.db.Begin()
 	if err != nil {
 		return err
