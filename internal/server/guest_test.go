@@ -187,6 +187,7 @@ func TestAGuestHasAnAccountOfTheirOwn(t *testing.T) {
 	for _, x := range [][2]string{
 		{"/api/watchlist", `{"symbol":"binance:PEPEUSDT"}`}, {"/api/alerts", `{"symbol":"binance:PEPEUSDT","kind":"price","cond":"up","price":1}`},
 		{"/api/journal", strings.Replace(trade, "BTCUSDT", "PEPEUSDT", 1)},
+		{"/api/watchlist", `{"symbol":"binance:PEPEUSDT"} x`}, {"/api/watchlist", `{"symbol":"binance:BTCUSDT","SYMBOL":"binance:PEPEUSDT"}`},
 	} {
 		if st, body := ask(one, "POST", x[0], x[1]); st != 403 || !strings.Contains(body, "izleme listesindeki") {
 			t.Errorf("%s listede olmayan sembolü aldı: %d %s", x[0], st, body)

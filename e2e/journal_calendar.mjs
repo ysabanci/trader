@@ -32,7 +32,7 @@ try {
   await js(`document.querySelector('.bk-tab[data-page="journal"]').click()`); await sleep(400);
   // The Journal opens on the account last traded (another suite's, here);
   // this one's trades are E2E's.
-  await js(`(() => { const f = document.getElementById('bk-filter'); f.value = 'E2E'; f.dispatchEvent(new Event('change')); })()`); await sleep(400);
+  await js(`document.querySelector('#bk-accounts [data-account="E2E"]').click()`); await sleep(400);
   await js(`document.querySelector('#bk-mode button[data-mode="calendar"]').click()`); await sleep(600);
   // To July 2026.
   for (let i = 0; i < 24 && (await text(".cal-title")) !== "Temmuz 2026"; i++) {
@@ -135,7 +135,7 @@ try {
 
   // İstatistik opens on the balance chart: three trading days, a column each
   // (two up, the 14th down through the daily limit), the limits named.
-  await js(`(() => { const f = document.getElementById('bk-filter'); f.value = 'E2E'; f.dispatchEvent(new Event('change')); })()`); await sleep(400);
+  await js(`document.querySelector('#bk-accounts [data-account="E2E"]').click()`); await sleep(400);
   await js(`document.querySelector('.bk-tab[data-page="stats"]').click()`); await sleep(700);
   const bc = await js(`(() => { const c = document.querySelector('.bc-card'); if (!c) return null;
     return { svg: !!c.querySelector('svg.bc-svg'), up: c.querySelectorAll('.bc-up').length, down: c.querySelectorAll('.bc-down').length,

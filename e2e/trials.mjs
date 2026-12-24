@@ -112,15 +112,16 @@ try {
   await send("Page.navigate", { url: `${process.env.E2E_BASE || "http://127.0.0.1:18750"}/journal/denemeler` }); await sleep(3500);
   const page = await js(`({ tiles: [...document.querySelectorAll('#tr-kpis .bk-kpi')].map((n) => n.innerText.replace(/\\s+/g, ' ')), rows: document.querySelectorAll('.tr-row').length,
     chips: [...document.querySelectorAll('.tr-row .bk-flag')].map((n) => n.textContent), firm: document.querySelector('#tr-firms tbody')?.innerText.replace(/\\s+/g, ' '), why: document.querySelector('#tr-why')?.innerText.replace(/\\s+/g, ' '),
-    say: document.querySelector('.tr-say')?.textContent, filter: document.getElementById('bk-filter').hidden, tab: document.querySelector('.bk-tab.on')?.textContent })`);
+    say: document.querySelector('.tr-say')?.textContent, filter: document.getElementById('bk-accounts').hidden, tab: document.querySelector('.bk-tab.on')?.textContent })`);
   check("T16 sayfa: üç deneme, durumlarıyla", page.tab === "Denemeler" && page.rows === 3 && page.chips.join() === "sürüyor,geçti,kaldı" && page.filter, JSON.stringify(page.chips));
   check("T17 rakamlar", /^Geçen 1 1?/.test(page.tiles[0]) && /2 biten denemeden/.test(page.tiles[0]) && /^Kalan 1 1 günlük limitten/.test(page.tiles[1]) && /^Süren 1/.test(page.tiles[2]) && /^Gerçekte ödeyeceğin \d+ [$€]/.test(page.tiles[3]), JSON.stringify(page.tiles));
   check("T18 firma bazında ve neden", /^Maven Trading 1 1 1 /.test(page.firm || "") && /Günlük zarar limiti 1/.test(page.why || "") && /BTCUSDT/.test(page.why || ""), `${page.firm} | ${page.why}`);
   check("T19 az denemeyle hüküm vermiyor", /en az 3 biten deneme/.test(page.say || ""), page.say);
   await shot("trials_page");
   await js(`[...document.querySelectorAll('.tr-row')][2].querySelector('button').click()`); await sleep(1500);
-  const led = await js(`({ at: location.pathname, filter: document.getElementById('bk-filter').value, rows: document.querySelectorAll('#bk-list-body tr.bk-row').length })`);
+  const led = await js(`({ at: location.pathname, filter: document.querySelector('#bk-accounts .on')?.dataset.account, tabs: [...document.querySelectorAll('.bk-acct')].map((b) => b.innerText.replace(/\\s+/g, ' ').trim()), rows: document.querySelectorAll('#bk-list-body tr.bk-row').length })`);
   check("T20 İşlemleri, Journal'da o demoyu açtı", /^\/journal\/liste/.test(led.at) && led.filter === "Maven Trading 3-Step 2K · Faz 1" && led.rows === 1, JSON.stringify(led));
+  check("T20b her demonun kendi Journal'ı, başta toplam", /^Toplam \d+ işlem/.test(led.tabs[0]) && led.tabs.some((x) => /^Maven Trading 3-Step 2K · Faz 1 #2 geçti \+/.test(x)) && led.tabs.some((x) => /^Maven Trading 3-Step 2K · Faz 1 kaldı −/.test(x)) && led.tabs.some((x) => /^Maven Trading 3-Step 2K · Faz 2 sürüyor/.test(x)), JSON.stringify(led.tabs));
 
   // On a phone nothing sticks out, and the pane leaves the positions in reach.
   await send("Emulation.setDeviceMetricsOverride", { width: 390, height: 844, deviceScaleFactor: 2, mobile: true });
@@ -151,6 +152,26 @@ try {
   v = await view();
   check("T24 işlemsiz deneme sorulup silindi, serbest demo önde", /bırakılsın mı/.test(asked) && /silinir/.test(asked) && v.account.id === free && v.demos.length === 1
     && await js(`document.getElementById('dd-demo').hidden && document.getElementById('dd-trial').hidden`), `${asked} | ${v.account.name}`);
+  // Trades made in the free demo are counted into a firm's evaluation: the one
+  // that makes the target passes it, and what is open after goes on in the next.
+  await postJSON("/api/demo/reset", { balance: 2000 }); await postJSON("/api/demo/fees", { fees: "none" }); await js(`location.reload()`); await sleep(5000);
+  const plain = await tradeThat(true, 62, 1000);
+  v = await until((x) => x.positions.length === 0 && x.history.length === 1, 150e3);
+  const after = await postJSON("/api/demo/orders", { symbol: SYM, side: "long", type: "market", lots: 0.001 }); await sleep(1500);
+  await click("#dd-new", 1500);
+  await pick(".pp-firm", "Maven Trading"); await pick(".pp-program", "3-Step"); await sleep(200);
+  const box = async (size) => { await js(`[...document.querySelectorAll('#demo-new [aria-label="Boyut"] button')].find((x) => x.textContent.startsWith('${size}')).click()`); await sleep(200); return js(`(() => { const n = document.querySelector('#demo-new .check-line'); return n.hidden ? '' : n.innerText.replace(/\\s+/g, ' '); })()`); };
+  const other = await box("5K"), same = await box("2K");
+  await shot("trials_count");
+  await js(`document.getElementById('dn-count').click()`);
+  await click("#demo-new button.primary", 2000);
+  v = await view();
+  const books = Object.entries(v.books).map(([n, x]) => `${n}: ${x.state}`);
+  check("T26 serbest demodaki işlemler sayıldı: geçen deneme ayrıldı, açık işlem yenisinde", plain.status === 200 && after.status === 200 && other === "" && /Serbest demomdaki 2 işlemi/.test(same)
+    && v.account.name === "Maven Trading 3-Step 2K · Faz 1 #4" && v.account.balance === 2000 && v.positions.length === 1 && v.books["Maven Trading 3-Step 2K · Faz 1 #3"]?.state === "passed" && !v.demos.some((d) => d.name === "Demo"),
+    JSON.stringify({ other, same, name: v.account.name, books }));
+  await postJSON(`/api/demo/positions/${v.positions[0]?.id}/close`, {});
+
   check("T25 konsolda hata yok", issues.filter((x) => !/400|favicon/.test(x)).length === 0, JSON.stringify(issues.slice(0, 4)));
 } catch (e) {
   check("beklenmedik hata", false, e.stack || String(e));

@@ -3,7 +3,7 @@
 // The Journal page's grey columns against the trader's workbook: its sample
 // row (XAUUSD short, risk 10 $, K/Z 9.4 $ → 0.94R, Win) and a short series
 // for the running figures.
-import { rows, perf, account, breakdown, trParts, fromTR, planRR, resultR, moveR, overnightOf, dayTotals, monthGrid, monthTotals, equityDays, latestAccount } from "../bookmath.js";
+import { rows, perf, account, breakdown, trParts, fromTR, planRR, resultR, moveR, overnightOf, dayTotals, monthGrid, monthTotals, equityDays, totalDays, accountBook, latestAccount } from "../bookmath.js";
 
 let failed = 0;
 const check = (name, ok, detail = "") => {
@@ -136,6 +136,19 @@ check("gün bazında", by.length === 3 && by.find((g) => g.name === "Sal")?.n ==
   check("bakiye sıfırın altında: başlangıç küçük", small.belowZero && small.maxDD < -1, JSON.stringify({ belowZero: small.belowZero, dd: small.maxDD }));
   const big = account(rows(trades, settings, 100000), settings, 100000);
   check("demo'nun kendi başlangıcıyla gerçek drawdown", !big.belowZero && big.maxDD > -0.2 && big.maxDD < 0, JSON.stringify({ belowZero: big.belowZero, dd: big.maxDD }));
+}
+
+// Two demos and a real account side by side: the total runs from nothing, and
+// each has its tab, the one just started first.
+{
+  const t = (id, account, day, pnl, more = {}) => ({ id, account, symbol: "X", side: "long", entryTime: fromTR(day, "10:00"), exitTime: fromTR(day, "11:00"), entryPrice: 100, pnl, ...more });
+  const list = [t(1, "A", "2026-12-01", 100), t(2, "B", "2026-12-02", -300), t(3, "A", "2026-12-03", 50), t(4, "", "2026-12-04", 10), t(5, "C", "2026-12-05", 5, { book: "backtest" })];
+  const days = totalDays(rows(list.filter((x) => x.book !== "backtest"), settings, 10000), 10000);
+  check("toplam sıfırdan başlar, düşüş para cinsinden", days.map((d) => d.balance).join() === "100,-200,-150,-140" && days.map((d) => d.dd).join() === "0,-300,-250,-240", JSON.stringify(days));
+  const tabs = accountBook(list, { "Yeni": { state: "open", maxLimit: 150 }, Demo: { state: "open" }, B: { state: "failed", maxLimit: 150 } });
+  check("her hesabın sekmesi, son işlem yapılan önde", tabs.map((a) => `${a.name}:${a.n}:${a.pnl}:${a.state}`).join(" ") === "Yeni:0:null:open A:2:150: B:1:-300:failed", JSON.stringify(tabs));
+  const none = account(rows([list[0]], settings, 10000), { ...settings, dailyLimit: 0, maxDrawdown: 0, profitTarget: 0 }, 10000);
+  check("limiti ve hedefi olmayan hesap yalnız sürer", none.status === "Devam", none.status);
 }
 
 console.log(failed ? `${failed} hata` : "hepsi geçti");

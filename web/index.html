@@ -259,8 +259,10 @@
           <!-- Its limits and target, or its result (demotrials.js). -->
           <div class="dd-trial" id="dd-trial" hidden></div>
           <span class="spacer"></span>
-          <button type="button" class="status-btn" id="dd-fees" title="Demo işlemlerinden kimin komisyonu kesilsin" aria-haspopup="dialog">Komisyon yok</button>
-          <button type="button" class="status-btn" id="dd-trials" title="Firma kurallarıyla başlattığın demoların sonuçları (Journal › Denemeler)">Denemeler ›</button>
+          <div class="dd-links">
+            <button type="button" class="status-btn" id="dd-fees" title="Demo işlemlerinden kimin komisyonu kesilsin" aria-haspopup="dialog">Komisyon yok</button>
+            <button type="button" class="status-btn" id="dd-trials" title="Firma kurallarıyla başlattığın demoların sonuçları (Journal › Denemeler)">Denemeler ›</button>
+          </div>
           <button type="button" class="status-btn" id="dd-reset" title="Bakiyeyi baştan başlat">Sıfırla</button>
           <button type="button" class="status-btn" id="dd-close" title="Demo hesabı gizle">✕</button>
         </div>
@@ -355,7 +357,6 @@
         <button type="button" data-mode="calendar">Takvim</button>
         <button type="button" data-mode="list">Liste</button>
       </div>
-      <select id="bk-filter" aria-label="Hesap"></select>
       <span class="muted" id="bk-count"></span>
       <!-- One button for the workbook both ways: Excel'den al, Excel'e aktar. -->
       <button class="ghost small" id="bk-excel" type="button" aria-haspopup="menu" title="Trade_Journal Excel dosyası: içe ya da dışa aktar">Excel ▾</button>
@@ -363,6 +364,8 @@
       <button class="primary small" id="bk-new" type="button">+ İşlem</button>
     </div>
   </div>
+  <!-- A journal of its own for each demo and account, and their total. -->
+  <div id="bk-accounts" class="bk-accounts" role="group" aria-label="Hesap" hidden></div>
   <div id="bk-body" class="bk-body"></div>
 </section>
 

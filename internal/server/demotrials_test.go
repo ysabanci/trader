@@ -180,6 +180,41 @@ func TestDemoFromASavedProfile(t *testing.T) {
 	}
 }
 
+// Counting makes evaluations of the free demo's trades, and the Journal knows
+// each by its name and its firm's limits.
+func TestDemoCountsTheFreeOne(t *testing.T) {
+	h, e := demoServer(t)
+	do(t, h, "GET", "/api/demo", "")
+	w, _ := do(t, h, "POST", "/api/demo/reset", `{"balance":5000}`)
+	wantStatus(t, w, http.StatusOK)
+	const turbo = `{"firm":"Breakout","program":"1-Step Turbo","size":5000}`
+	w, _ = do(t, h, "POST", "/api/demo/count", turbo)
+	wantStatus(t, w, http.StatusBadRequest) // nothing to count yet
+	btcAt(e, 75000)
+	do(t, h, "POST", "/api/demo/fees", `{"fees":"none"}`)
+	_, p := do(t, h, "POST", "/api/demo/orders", `{"symbol":"binance:BTCUSDT","side":"long","type":"market","lots":0.1}`)
+	btcAt(e, 80000)
+	w, _ = do(t, h, "POST", fmt.Sprintf("/api/demo/positions/%v/close", p["id"]), "")
+	wantStatus(t, w, http.StatusOK)
+	do(t, h, "POST", "/api/demo/orders", `{"symbol":"binance:BTCUSDT","side":"short","type":"market","lots":0.01}`)
+	_, v := do(t, h, "GET", "/api/demo", "")
+	if num(t, v["demos"].([]any)[0].(map[string]any), "trades") != 2 {
+		t.Fatalf("işlem sayısı: %v", v["demos"])
+	}
+	w, _ = do(t, h, "POST", "/api/demo/count", `{"firm":"Breakout","program":"1-Step Turbo","size":10000}`)
+	wantStatus(t, w, http.StatusBadRequest)
+	w, got := do(t, h, "POST", "/api/demo/count", turbo)
+	wantStatus(t, w, http.StatusOK)
+	if num(t, got, "passed") != 1 || num(t, got, "failed") != 0 || got["account"].(map[string]any)["name"] != "Breakout 1-Step Turbo 5K #2" {
+		t.Fatalf("sayım: %v", got)
+	}
+	_, v = do(t, h, "GET", "/api/demo", "")
+	if len(v["positions"].([]any)) != 1 || num(t, v, "account", "balance") != 5000 || num(t, v, "passed") != 1 ||
+		num(t, v, "books", "Breakout 1-Step Turbo 5K", "target") != 450 || num(t, v, "books", "Breakout 1-Step Turbo 5K #2", "dayLimit") != 150 {
+		t.Fatalf("sayımdan sonra: %v", v)
+	}
+}
+
 // The free demo starts over by itself: the evaluation beside it goes on.
 func TestResetLeavesTheEvaluationAlone(t *testing.T) {
 	h, _ := demoServer(t)

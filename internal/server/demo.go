@@ -81,9 +81,10 @@ type demoView struct {
 	// Passed and Failed count the evaluations that have ended either way.
 	Passed int `json:"passed"`
 	Failed int `json:"failed"`
-	// Starts is what each demo there ever was began with, by the name its
-	// trades carry in the Journal.
+	// Starts is what each demo there ever was began with, and Books how it
+	// stands and what it is held to, by the name its trades carry in the Journal.
 	Starts    map[string]float64   `json:"starts"`
+	Books     map[string]demoBook  `json:"books"`
 	Fees      demoFees             `json:"fees"`
 	Equity    float64              `json:"equity"`
 	Float     float64              `json:"float"`
@@ -113,15 +114,20 @@ func (s *Server) demoGet(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, http.StatusInternalServerError, err)
 		return
 	}
-	view := demoView{Account: acct, Fees: s.demoFeesOf(acct), Positions: []demoPosition{}, Orders: []store.DemoOrder{}, Starts: map[string]float64{}}
+	view := demoView{Account: acct, Fees: s.demoFeesOf(acct), Positions: []demoPosition{}, Orders: []store.DemoOrder{}, Starts: map[string]float64{}, Books: map[string]demoBook{}}
 	demos, err := s.store.Demos(ownerKey)
+	if err != nil {
+		writeErr(w, http.StatusInternalServerError, err)
+		return
+	}
+	counts, err := s.store.DemoTradeCounts(ownerKey)
 	if err != nil {
 		writeErr(w, http.StatusInternalServerError, err)
 		return
 	}
 	for _, a := range demos {
 		if _, ok := view.Starts[a.Name]; !ok { // the newest of a name
-			view.Starts[a.Name] = a.Start
+			view.Starts[a.Name], view.Books[a.Name] = a.Start, demoBookOf(a)
 		}
 		switch a.State {
 		case store.DemoPassed:
@@ -130,7 +136,7 @@ func (s *Server) demoGet(w http.ResponseWriter, r *http.Request) {
 			view.Failed++
 		}
 		if a.State == store.DemoRunning || a.ID == acct.ID {
-			view.Demos = append(view.Demos, demoBrief{ID: a.ID, Name: a.Name, State: a.State, Start: a.Start, Balance: a.Balance, Equity: a.Balance})
+			view.Demos = append(view.Demos, demoBrief{ID: a.ID, Name: a.Name, State: a.State, Start: a.Start, Balance: a.Balance, Equity: a.Balance, Trades: counts[a.ID]})
 		}
 	}
 	open, err := s.store.DemoOpen(ownerKey)

@@ -159,6 +159,36 @@ export function equityDays(rs) {
   return days;
 }
 
+// totalDays is equityDays for several accounts together. Their balances do not
+// add up but what they made does, so the days run from nothing, and dd is how far
+// in money the sum had fallen from its best.
+export function totalDays(rs, start) {
+  let best = 0;
+  return equityDays(rs).map((d) => {
+    const made = d.balance - start;
+    best = Math.max(best, made);
+    return { ...d, balance: made, dd: made - best };
+  });
+}
+
+// accountBook lists the journal's accounts for their tabs: the running demos and
+// every account a trade was filed under, the one traded last first. books are
+// the demos' (/api/demo), by name.
+export function accountBook(trades, books = {}) {
+  const by = new Map();
+  const at = (name) => by.get(name) || by.set(name, { name, n: 0, pnl: null, last: "", state: books[name]?.state || "" }).get(name);
+  for (const [name, b] of Object.entries(books)) if (b.state === "open" && b.maxLimit > 0) at(name);
+  for (const t of trades) {
+    if (t.book === "backtest" || !t.account) continue;
+    const a = at(t.account), pnl = num(t.pnl);
+    a.n++;
+    if (pnl !== null) a.pnl = (a.pnl || 0) + pnl;
+    if (String(t.entryTime) > a.last) a.last = String(t.entryTime);
+  }
+  // One just started has no trade to be dated by, and is what is looked for.
+  return [...by.values()].sort((a, b) => (a.last && b.last ? b.last.localeCompare(a.last) : a.last ? 1 : b.last ? -1 : 0));
+}
+
 /* ── the calendar ───────────────────────────────────────────────────── */
 
 // dayTotals folds computed rows into their Türkiye days: what each day made
@@ -292,9 +322,10 @@ export function account(rs, settings, start = settings.startBalance) {
     return w + l ? w / (w + l) : null;
   };
   let status = "Devam";
-  if (worstDay !== null && worstDay <= -dailyLimit) status = "Günlük limit aşıldı";
-  if (maxDD <= -settings.maxDrawdown) status = "Drawdown limiti aşıldı";
-  else if (total >= target && status === "Devam") status = "Kâr hedefi tamam";
+  // A firm need not set each of them: 0 is no limit, and no target.
+  if (worstDay !== null && dailyLimit > 0 && worstDay <= -dailyLimit) status = "Günlük limit aşıldı";
+  if (settings.maxDrawdown > 0 && maxDD <= -settings.maxDrawdown) status = "Drawdown limiti aşıldı";
+  else if (target > 0 && total >= target && status === "Devam") status = "Kâr hedefi tamam";
   return {
     start, total, balance, ret: total / start,
     // A balance below zero is no drawdown but a start too small for these

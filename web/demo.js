@@ -51,7 +51,7 @@ export function attachDemo(ctx) {
   onPane("demo", (open) => { if (open && !state.on) setOn(true); else if (open) refresh(); });
   $("#dd-close")?.addEventListener("click", () => setOn(false));
   $("#dd-reset")?.addEventListener("click", guard(() => (state.view?.account.rules ? leave(state.view, refresh) : reset())));
-  $("#dd-new")?.addEventListener("click", () => openNew(refresh, guard(reset)));
+  $("#dd-new")?.addEventListener("click", () => openNew(state.view, refresh, guard(reset)));
   $("#dd-trials")?.addEventListener("click", () => goTo("/journal/denemeler"));
   $("#dd-demo")?.addEventListener("change", (ev) => showDemo(Number(ev.target.value)));
   $("#dd-fees")?.addEventListener("click", guard((ev) => state.view && openFees(ev.currentTarget, state.view, (setting, fees) => {

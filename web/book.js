@@ -5,8 +5,8 @@
 // list, with the İstatistik and Ayarlar sheets beside it. Demo trades arrive
 // on their own, prices and K/Z filled.
 
-import { $, $$, el, api, post, del, toast, guard, onLive, money, ticker, placeMenu, NUM_LOCALE, undoable, markChange, minus, signed, isSet } from "./core.js";
-import { rows, perf, account, breakdown, fromTR, trParts, DAYS, dayTotals, monthGrid, monthTotals, equityDays, latestAccount } from "./bookmath.js";
+import { $, $$, el, refill, api, post, del, toast, guard, onLive, money, ticker, placeMenu, NUM_LOCALE, undoable, markChange, minus, signed, isSet } from "./core.js";
+import { rows, perf, account, accountBook, breakdown, fromTR, trParts, DAYS, dayTotals, monthGrid, monthTotals, equityDays, totalDays, latestAccount } from "./bookmath.js";
 import { balanceChart } from "./bookcharts.js";
 import { openDialog as openTradeDialog } from "./journal.js";
 import { btRows, btGroup, edge, btTargets, btChallenges, btCosts } from "./btmath.js";
@@ -19,6 +19,8 @@ const state = {
   trades: [],
   settings: null,
   demoStarts: {},    // what each demo began with, by the account its trades carry
+  demoBooks: {},     // how it stands and the firm's limits, by the same
+  tabs: false,       // there is more than one account to choose from
   drafts: [],        // new rows not yet complete enough to save
   sel: null,         // the trade the list's side panel shows (its id)
   selDraft: null,    // or the draft it shows
@@ -133,7 +135,7 @@ export const loadBook = guard(async () => {
   state.trades = trades || [];
   state.settings = settings;
   state.demoStarts = demo?.starts || {};
-  renderFilter();
+  state.demoBooks = demo?.books || {};
   render();
   // The page it opened on (the last one used, unless an address said) is
   // now known: the address follows it.
@@ -188,7 +190,6 @@ function wire() {
     openBookRoute({ page: b.dataset.page });
     moved("push");
   });
-  $("#bk-filter").addEventListener("change", (ev) => { state.filter = ev.target.value; render(); });
   $("#bk-new").addEventListener("click", addDraft);
   $("#bk-import-file").addEventListener("change", guard(pickImport));
   $("#bk-import-cancel").addEventListener("click", () => $("#bk-import-dialog").close());
@@ -234,27 +235,38 @@ function softReload() {
   clearTimeout(reloadTimer);
   reloadTimer = setTimeout(async () => {
     if ($("#bk-body")?.contains(document.activeElement)) { softReload(); return; }
-    try { state.trades = await api("/api/journal"); render(); } catch { /* the next event retries */ }
+    try {
+      const [trades, demo] = await Promise.all([api("/api/journal"), api("/api/demo")]);
+      Object.assign(state, { trades: trades || [], demoStarts: demo.starts || {}, demoBooks: demo.books || {} });
+      render();
+    } catch { /* the next event retries */ }
   }, 600);
 }
 
+// renderFilter draws the accounts as tabs: the total of them all, then one for
+// each demo and each other account, with how it stands. A journal of one account
+// needs none.
+const DEMO_STATE = { open: "sürüyor", passed: "geçti", failed: "kaldı", left: "bırakıldı" };
 function renderFilter() {
-  const sel = $("#bk-filter");
-  const seen = new Set(state.settings.lists.account || []);
-  for (const t of state.trades) if (t.account) seen.add(t.account);
+  const list = accountBook(state.trades, state.demoBooks);
   // The Journal opens on one account, the one last traded, when there are
   // several: balances and drawdowns of different accounts do not add up.
   if (!state.filterInit) {
     state.filterInit = true;
-    const used = new Set(state.trades.filter((t) => t.book !== "backtest" && t.account).map((t) => t.account));
-    if (used.size > 1) state.filter = latestAccount(state.trades) || "";
+    if (list.length > 1) state.filter = latestAccount(state.trades) || "";
   }
-  const keep = state.filter;
-  sel.innerHTML = "";
-  sel.append(el("option", { value: "", text: "Tüm hesaplar" }));
-  for (const a of seen) sel.append(el("option", { value: a, text: a }));
-  sel.value = [...seen].includes(keep) ? keep : "";
-  state.filter = sel.value;
+  if (!list.some((a) => a.name === state.filter)) state.filter = "";
+  const all = state.trades.filter((t) => t.book !== "backtest"), made = list.filter((a) => a.pnl !== null);
+  const tab = (name, text, parts) => el("button", {
+    type: "button", class: "bk-acct" + (name === state.filter ? " on" : ""), "data-account": name, "aria-pressed": String(name === state.filter),
+    onclick: () => { state.filter = name; render(); },
+  }, [el("b", { text }), el("small", {}, parts.filter(Boolean))]);
+  const sum = (v) => (v === null ? null : el("span", { class: sign(Math.round(v * 100)), "data-money": "", text: usdText(v) }));
+  state.tabs = list.length > 1;
+  refill($("#bk-accounts"),
+    tab("", "Toplam", [`${all.length} işlem `, sum(made.length ? made.reduce((n, a) => n + a.pnl, 0) : null)]),
+    ...list.map((a) => tab(a.name, a.name, [`${DEMO_STATE[a.state] || `${a.n} işlem`} `, sum(a.pnl)])));
+  $("#bk-accounts .on")?.scrollIntoView({ block: "nearest", inline: "nearest" });
 }
 
 /* ── rendering ──────────────────────────────────────────────────────── */
@@ -267,13 +279,12 @@ function shown() {
 }
 
 function computeRows() {
-  return isBT() ? btRows(shown(), state.settings) : rows(shown(), state.settings, startFor());
+  return isBT() ? btRows(shown(), state.settings) : rows(shown(), settingsNow(), startFor());
 }
 
 // showAccount opens the Journal's list on one account's trades.
 function showAccount(name) {
   Object.assign(state, { filter: name, tab: "journal", view: "list", sel: null });
-  renderFilter();
   render();
   moved("push");
 }
@@ -284,12 +295,20 @@ function accountsShown() {
 }
 
 // startFor is the balance the shown rows run from: a demo's own when the
-// trades shown are all of that demo — picked or not; Tüm hesaplar over a
+// trades shown are all of that demo — picked or not; the total of a
 // demo-only journal ran 100,000 $ of trades from a 10,000 $ start and drew
 // −113.9% — and the settings' otherwise.
 function startFor() {
   const [one, more] = accountsShown();
   return (!more && state.demoStarts[one]) || state.settings.startBalance;
+}
+
+// settingsNow is the rules the shown trades are held to: the firm's, when they
+// are all of one demo run under it, and the settings' otherwise.
+function settingsNow() {
+  const [one, more] = accountsShown(), b = state.demoBooks[one], start = state.demoStarts[one];
+  if (more || !(b?.maxLimit > 0) || !start) return state.settings;
+  return { ...state.settings, profitTarget: (b.target || 0) / start, dailyLimit: (b.dayLimit || 0) / start, maxDrawdown: b.maxLimit / start };
 }
 
 // mixed is several accounts shown together. Their trades add up but their
@@ -302,11 +321,12 @@ function mixed() {
 // dayLimit is the daily loss limit in dollars, 0 when there is none to hold
 // the shown trades to.
 function dayLimit() {
-  return mixed() ? 0 : startFor() * state.settings.dailyLimit;
+  return mixed() ? 0 : startFor() * settingsNow().dailyLimit;
 }
 
 function render() {
   if (!state.settings) return;
+  renderFilter();
   for (const b of $$(".bk-tab")) b.classList.toggle("on", b.dataset.page === state.tab);
   $("#bk-new").hidden = state.tab !== "journal" && state.tab !== "backtest";
   $("#bk-excel").hidden = state.tab === "stats" || state.tab === "trials" || state.tab === "analysis";
@@ -314,7 +334,7 @@ function render() {
   $("#bk-count").hidden = !(state.tab === "backtest" || (state.tab === "journal" && state.view === "list"));
   $("#bk-mode").hidden = state.tab !== "journal";
   for (const b of $$("#bk-mode button")) b.classList.toggle("on", b.dataset.mode === (state.view === "list" ? "list" : "calendar"));
-  $("#bk-filter").hidden = isBT() || state.tab === "trials" || state.tab === "settings";
+  $("#bk-accounts").hidden = !state.tabs || (state.tab !== "journal" && state.tab !== "stats");
   state.rows = computeRows();
   const body = $("#bk-body");
   // A new page (another tab, view, day or account) settles in; a refresh of
@@ -557,7 +577,6 @@ async function edit(x, c, raw, draft) {
       state.drafts = state.drafts.filter((d) => d !== draft);
       if (state.selDraft === draft) { state.selDraft = null; state.sel = saved.id; }
       state.trades.push(saved);
-      renderFilter();
       render();
       toast("İşlem kaydedildi");
     }
@@ -575,7 +594,7 @@ async function edit(x, c, raw, draft) {
     render(); // put the cell back as it was
     throw err;
   }
-  if (c.k === "account") renderFilter();
+  if (c.k === "account" || c.k === "pnl") renderFilter();
   refreshAuto();
 }
 
@@ -685,7 +704,7 @@ const TIP = {
   r: "R = K/Z ÷ risk ($); ikisi de yoksa (çıkış − giriş) ÷ (giriş − stop)",
   result: (be) => `Kazanç: R > ${fmtN(be)} · zarar: R < −${fmtN(be)} · arası BE (Ayarlar'daki BE eşiği)`,
   noR: "R'siz: stop'u da Risk ($)'ı da olmayan kapanmış işlem. R'si ve sonucu yok, kazanma oranına ve R toplamlarına girmez; K/Z'si Net K/Z'ye girer.",
-  mixed: "Birden çok hesabın işlemi birlikte gösteriliyor. K/Z'leri toplanır ama bakiyeleri toplanmaz: getiri, drawdown ve limitler için üstten bir hesap seç.",
+  mixed: "Birden çok hesabın işlemi birlikte gösteriliyor. K/Z'leri toplanır ama bakiyeleri toplanmaz: getiri, drawdown ve limitler için üstteki sekmelerden bir hesap seç.",
 };
 
 // counts is a set of trades by result, as a line under a figure: 3K / 1Z /
@@ -1083,7 +1102,6 @@ async function commitImport() {
   state.trades = trades || [];
   state.settings = s;
   state.drafts = [];
-  renderFilter();
   render();
   const to = { Journal: "Journal'a", Backtest: "Backtest'e" };
   const parts = rep.sheets.filter((x) => x.new).map((x) => `${to[x.name] || x.name} ${x.new}`);
@@ -1118,13 +1136,13 @@ function renderStats(body) {
     return;
   }
   const p = perf(rs);
-  const a = account(rs, state.settings, startFor());
+  const a = account(rs, settingsNow(), startFor());
   const many = mixed();
   const R = (v) => (v === null ? "—" : `${fmtN(v)}R`);
   const P = (v) => (v === null ? "—" : fmtPct(v, 1));
   const $v = (v) => (v === null ? "—" : `${fmtN(v)} $`);
   const line = (k, v, cls = "", tip = "") => el("div", { class: "bk-kv" }, [el("span", { text: k }), el("b", { class: cls, text: v, title: tip || null, "data-money": /\$/.test(v) ? "" : null })]);
-  const s = state.settings;
+  const s = settingsNow();
   const perfBox = el("section", { class: "bk-card" }, [
     el("h3", { text: "Performans" }),
     line("R'li işlem", String(p.n), "", "Aşağıdaki bütün oranlar ve R'ler bu işlemlerden"),
@@ -1155,7 +1173,7 @@ function renderStats(body) {
     line("Kâr hedefi / kalan", `${$v(a.target)} / ${$v(a.toTarget)}`, "", `Hedef = başlangıç × %${fmtN(s.profitTarget * 100)}\nKalan = hedef − toplam K/Z (en az 0)`),
     line("Maks. drawdown (zirveden)", a.belowZero ? "— (başlangıç küçük)" : P(a.maxDD), a.belowZero ? "" : a.maxDD < 0 ? "neg" : "", "Her işlemden sonra: bakiye ÷ o ana kadarki en yüksek bakiye − 1\nBunların en kötüsü"),
     line("Drawdown limitine kalan", P(a.toDDLimit), "", `Drawdown limitine kalan = %${fmtN(s.maxDrawdown * 100)} limit − şu anki drawdown`),
-    line("En kötü gün / günlük limit", `${$v(a.worstDay)} / −${$v(a.dailyLimit)}`, a.worstDay !== null && a.worstDay <= -a.dailyLimit ? "bk-alarm" : ""),
+    line("En kötü gün / günlük limit", `${$v(a.worstDay)} / −${$v(a.dailyLimit)}`, a.worstDay !== null && a.dailyLimit > 0 && a.worstDay <= -a.dailyLimit ? "bk-alarm" : ""),
     line("Ortalama risk / işlem", P(a.avgRisk), "", "Her işlemde: risk ($) ÷ işlemden önceki bakiye; bunların ortalaması"),
     line("Risk hedefini aşan işlem", String(a.overRisk), a.overRisk ? "bk-alarm" : "", `Riski %${fmtN(s.riskTarget * 100)} hedefinin %5 fazlasını aşan işlemler`),
     line("Kazanma oranı — gece taşınan / gün içi", `${P(a.winRateOvernight)} / ${P(a.winRateIntraday)}`),
@@ -1178,34 +1196,32 @@ function renderStats(body) {
   };
   const dayFmt = new Intl.DateTimeFormat("tr-TR", { day: "numeric", month: "short", timeZone: "UTC" });
   const dayLong = new Intl.DateTimeFormat("tr-TR", { weekday: "short", day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
-  // A balance belongs to one account: with several shown together the chart
-  // asks for one instead of adding balances that do not add up.
-  const accounts = new Set(rs.map((x) => x.t.account).filter(Boolean));
-  const chart = !state.filter && accounts.size > 1
-    ? el("section", { class: "bk-card bc-card" }, [
-      el("div", { class: "bc-head" }, [el("h3", { text: "Bakiye ve drawdown" })]),
-      el("p", { class: "bc-empty", text: `Bakiye her hesabın kendisine göre çizilir. Üstten bir hesap seç (${[...accounts].join(", ")}).` }),
-    ])
-    : balanceChart(equityDays(rs), {
-      title: state.filter ? `Bakiye ve drawdown · ${state.filter}` : null,
-      start: a.start, target: a.target, dailyLimit: a.dailyLimit, maxDD: s.maxDrawdown,
-      money: (v) => `${fmtN(v)} $`,
-      signed: (v) => `${v > 0 ? "+" : v < 0 ? "−" : ""}${fmtN(Math.abs(v))} $`,
-      pct: (v) => fmtPct(v, 1),
-      compact: (v) => fmtN(v, 0),
-      day: (d, long) => (long ? dayLong : dayFmt).format(utcDay(d)),
+  // A balance belongs to one account: several shown together are drawn as what
+  // they made, from nothing, since that does add up.
+  const paper = {
+    money: (v) => `${fmtN(v)} $`,
+    signed: (v) => `${v > 0 ? "+" : v < 0 ? "−" : ""}${fmtN(Math.abs(v))} $`,
+    compact: (v) => fmtN(v, 0),
+    day: (d, long) => (long ? dayLong : dayFmt).format(utcDay(d)),
+  };
+  const days = many ? totalDays(rs, startFor()) : equityDays(rs);
+  const chart = many
+    ? balanceChart(days, { ...paper, sum: true, title: `Toplam K/Z · ${accountsShown().size} hesap`, start: 0, pct: (v) => `${fmtN(v, 0)} $` })
+    : balanceChart(days, {
+      ...paper, title: state.filter ? `Bakiye ve drawdown · ${state.filter}` : null,
+      start: a.start, target: a.target, dailyLimit: a.dailyLimit, maxDD: s.maxDrawdown, pct: (v) => fmtPct(v, 1),
     });
   // Five figures answer "how am I doing"; everything else is a click away.
   // The R figures count only the trades with an R; when some have none the
   // card says how many of the closed ones it speaks for.
   const scope = p.noR ? `R'li ${p.n} / ${p.n + p.noR} işlem` : `${p.n} işlem`;
   const ddKpi = many
-    ? kpi("Maks. drawdown", "—", "", "hesap seç", TIP.mixed)
+    ? kpi("Zirveden düşüş", usdText(Math.min(0, ...days.map((d) => d.dd))), days.some((d) => d.dd < 0) ? "neg" : "", "hesaplar birlikte", "Toplam K/Z'nin en yüksek yerinden en derin düşüşü. Yüzde olarak drawdown bir hesabın kendisine göredir: üstteki sekmelerden bir hesap seç.")
     : a.belowZero
       ? kpi("Maks. drawdown", "—", "", "başlangıç küçük", `Bakiye sıfırın altına indi: başlangıç bakiyesi ${fmtN(a.start)} $ bu işlemlere göre küçük. Journal ayarlarından düzelt.`)
       : kpi("Maks. drawdown", P(a.maxDD), a.maxDD < 0 ? "neg" : "", a.toDDLimit === null ? "" : `Limite kalan ${P(a.toDDLimit)}`, "Zirveden en derin düşüş: her işlemden sonra bakiye ÷ o ana kadarki en yüksek bakiye − 1");
   const kpis = el("div", { class: "bk-kpis", id: "bk-stats-kpis" }, [
-    kpi("Net K/Z", usdText(a.total), sign(a.total), many ? "getiri: hesap seç" : `Getiri ${P(a.ret)}`,
+    kpi("Net K/Z", usdText(a.total), sign(a.total), many ? `${accountsShown().size} hesabın toplamı` : `Getiri ${P(a.ret)}`,
       `Bütün işlemlerin K/Z toplamı · Getiri = toplam K/Z ÷ başlangıç bakiyesi${many ? `\n${TIP.mixed}` : ""}`),
     kpi("Kazanma oranı", P(p.winRate), "", counts({ wins: p.win, losses: p.loss, be: p.be, noR: p.noR }), `Kazanç ÷ (kazanç + zarar), BE sayılmaz\n${TIP.result(s.breakevenR)}\n${TIP.noR}`),
     kpi("Kâr faktörü", p.pf === null ? "—" : fmtN(p.pf), p.pf === null ? "" : p.pf >= 1 ? "pos" : "neg", scope, `Artı R toplamı ÷ eksi R toplamı (mutlak); 1'in üstü: kazançlar zararlardan büyük\n${TIP.noR}`),
@@ -1220,7 +1236,7 @@ function renderStats(body) {
     flags.push([`Bakiye sıfırın altına indi: başlangıç bakiyesi (${fmtN(a.start)} $) bu işlemlere göre küçük. Journal ayarlarından düzelt.`, "bad"]);
   } else if (!many) {
     if (a.status && a.status !== "Devam") flags.push([a.status, statusCls === "pos" ? "pos" : "bad"]);
-    if (a.worstDay !== null && a.worstDay <= -a.dailyLimit) flags.push([`Günlük zarar limiti aşıldı: en kötü gün ${$v(a.worstDay)}`, "bad"]);
+    if (a.worstDay !== null && a.dailyLimit > 0 && a.worstDay <= -a.dailyLimit) flags.push([`Günlük zarar limiti aşıldı: en kötü gün ${$v(a.worstDay)}`, "bad"]);
     if (a.overRisk) flags.push([`${a.overRisk} işlemde risk hedefi (%${fmtN(s.riskTarget * 100)}) aşıldı`, "bad"]);
   }
   body.innerHTML = "";
@@ -1544,7 +1560,6 @@ async function saveSettings(field) {
       maxDrawdown: val("bs-dd") / 100, profitTarget: val("bs-target") / 100, breakevenR: val("bs-be"), pricelessCostR: val("bs-pcost"),
       lists: settingsDraft.lists, costs: settingsDraft.costs,
     });
-    renderFilter();
     flashField(field?.closest(".bk-set, .bk-chips-row, tr") || field, "saved");
     if (status?.isConnected) { status.textContent = "✓ Kaydedildi"; status.classList.add("ok"); }
   } catch (err) {

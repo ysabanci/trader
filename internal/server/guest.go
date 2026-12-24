@@ -377,7 +377,7 @@ var guestPosts = map[string]bool{
 var guestWrites = func() map[string]bool {
 	m := map[string]bool{}
 	for _, line := range strings.Fields(`
-		POST:/api/demo/start POST:/api/demo/pick POST:/api/demo/next POST:/api/demo/leave POST:/api/demo/reset POST:/api/demo/fees
+		POST:/api/demo/start POST:/api/demo/count POST:/api/demo/pick POST:/api/demo/next POST:/api/demo/leave POST:/api/demo/reset POST:/api/demo/fees
 		POST:/api/demo/orders POST:/api/demo/orders/{id} DELETE:/api/demo/orders/{id} POST:/api/demo/positions/{id} POST:/api/demo/positions/{id}/close
 		POST:/api/prop/profiles DELETE:/api/prop/profiles/{id} POST:/api/prop/account DELETE:/api/prop/account
 		POST:/api/alerts PATCH:/api/alerts DELETE:/api/alerts
@@ -409,7 +409,12 @@ func (s *Server) guestWrite(w http.ResponseWriter, r *http.Request) bool {
 	var named struct {
 		Symbol string `json:"symbol"`
 	}
-	_ = json.Unmarshal(body, &named) // what is not an object names none, and is its handler's to refuse
+	// Read as the handlers read it, the first value and no further: a stricter
+	// reading would miss a symbol that one of them then takes.
+	if err := json.NewDecoder(bytes.NewReader(body)).Decode(&named); err != nil && !errors.Is(err, io.EOF) {
+		writeErr(w, http.StatusBadRequest, errors.New("geçersiz istek"))
+		return false
+	}
 	for _, sym := range []string{named.Symbol, r.URL.Query().Get("symbol")} {
 		if sym != "" && r.Method != http.MethodDelete && !s.guestSymbol(sym) {
 			refuseGuest(w, msgGuestSymbol)
