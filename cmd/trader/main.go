@@ -57,7 +57,7 @@ func main() {
 	flag.DurationVar(&cfg.backupEvery, "backup-every", 24*time.Hour, "how often to back up; 0 turns backups off")
 	flag.Int64Var(&cfg.warnDBMB, "warn-db-mb", 500, "warn on Telegram once the database passes this many MB; 0 turns it off")
 	flag.Float64Var(&cfg.warnDiskPct, "warn-disk-pct", 80, "warn on Telegram once the disk is this full, in percent; 0 turns it off")
-	flag.BoolVar(&cfg.guest, "guest", true, "let visitors look around a read-only sample account from the sign-in page")
+	flag.BoolVar(&cfg.guest, "guest", true, "let visitors try the panel from the sign-in page: an empty account of their own, or a read-only sample")
 	flag.IntVar(&cfg.backupKeep, "backup-keep", 7, "how many backups to keep; 0 keeps every one")
 	// The browser suites (e2e/run.sh) run on made-up prices and a calendar of
 	// their own, so what they check does not depend on the day's market or on

@@ -2,7 +2,7 @@
   small window, or with a pane open beside it, half the toolbar was under the
   pane and the scale buttons could not be reached at all. What is said twice goes
   first, then the timeframes fold into the one in use and its list; every button
-  stays in view down to a chart of 350 px.
+  stays in view down to a chart of 370 px.
 - **Labels no longer lie over one another.** A stop and a target close to the
   entry covered the position's own profit, and on the price axis the last price.
   The labels and the axis prices now stand one under another, in order; the last

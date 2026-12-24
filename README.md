@@ -11,7 +11,7 @@ açmadan dene: boş ve geçici bir hesap, firmanı ve demonu kendin seçersin.
 
 <table>
 <tr>
-<td width="74%"><img src="docs/img/pano.webp" alt="Pano: bakiye eğrisi, demo hesap, prop hesabının limitleri, izleme listesi, son haberler"></td>
+<td width="74%"><img src="docs/img/pano.webp" alt="Pano: net değer ve bakiye çizgisi, prop hesabının limitleri, demo hesap, alarmlar, izleme listesi"></td>
 <td width="26%"><img src="docs/img/telefon.webp" alt="Aynı grafiğin telefondaki hâli"></td>
 </tr>
 </table>
@@ -31,9 +31,9 @@ açmadan dene: boş ve geçici bir hesap, firmanı ve demonu kendin seçersin.
 > Bu uygulama **emir göndermez** ve hiçbir borsa API anahtarı tutmaz: yalnız
 > herkese açık piyasa verisini okur.
 >
-> **Giriş her zaman açık.** Panel, API ve canlı akış oturum ister; oturumsuz
-> yalnız giriş ve kayıt sayfaları, örnek hesabın kapısı ve sağlık denetimi
-> görünür. Kayıt yöneticinin onayından geçer.
+> **Giriş zorunludur.** Panel, API ve canlı akış oturum ister; oturumsuz
+> yalnız giriş ve kayıt sayfaları, hesap açmadan denemenin kapısı ve sağlık
+> denetimi görünür. Kayıt yöneticinin onayından geçer.
 
 ## Mimari
 
@@ -80,7 +80,7 @@ flowchart LR
   hesapsız ziyaretçiler ayrı bir izin listesinin arkasındadır.
 - **Kurulum kendini geri alır.** `deploy.sh` testleri koşar, yedek alır,
   kurar, doğrular; doğrulama düşerse önceki sürüme döner.
-- **Testler.** Yüzlerce Go testi ve gerçek Chrome'da 22 set
+- **Testler.** Yüzlerce Go testi ve gerçek Chrome'da 27 set
   (`e2e/`), her PR'da; tarayıcı setleri uydurma fiyatlarla, piyasaya çıkmadan
   koşar.
 
@@ -119,10 +119,10 @@ Servis veritabanının tutarlı bir kopyasını her gün kendi klasörüne alır
   eskileri siler. Hata olursa Telegram'a yazar. Sonucu servisin klasörüne
   de bırakır (`offsite-ok` / `offsite-err`); yöneticinin **Sistem** ekranı
   dış yedeği oradan okur.
-- Sunucu yalnız açık anahtarı (`/etc/trader/backup.age.pub`) bilir; gizli
-  anahtar sahibinin Mac'inde (`~/.config/trader-backup/age.key`). Depoyu ya da
-  sunucuyu ele geçiren yedeği okuyamaz. **Gizli anahtar kaybolursa yedekler de
-  açılamaz:** bir kopyası parola yöneticisinde durmalı.
+- Sunucu yalnız açık anahtarı bilir; gizli anahtar sunucuda değil, sahibinin
+  bilgisayarındadır. Depoyu ya da sunucuyu ele geçiren yedeği okuyamaz.
+  **Gizli anahtar kaybolursa yedekler de açılamaz:** bir kopyası parola
+  yöneticisinde durmalı.
 - Sunucunun yetkisi bir dinamik grup (`trader-backup-dg`) ve yalnız bu
   depodaki nesnelere izin veren bir politikayla (`trader-backup-pol`) sınırlı;
   anahtar ya da parola tutmaz (instance principal).
@@ -153,8 +153,9 @@ düzelince bir kez daha; uyarılar yalnız ekranda kalır.
 
 Hazır prop profilleri (`internal/prop/presets*.go`) 44 firmanın kendi
 sayfalarından okunmuş hedef, limit ve ücretlerdir; işlem komisyonları
-`internal/prop/costs.go` içindedir ve demo hesap onları keser (Demo hesap →
-Komisyon; varsayılan, izlenen prop hesabının firması). `internal/propwatch` bu
+`internal/prop/costs.go` içindedir ve demo hesap onları keser: bir firmanın
+kurallarıyla süren demo o firmanınkini, serbest demo izlenen prop hesabının
+firmasınınkini (Demo hesap → Komisyon'dan değişir). `internal/propwatch` bu
 sayfaları günde bir kez yeniden okur (sayfa başına bir istek, robots.txt'ye
 uyarak) ve bizdeki sayılarla karşılaştırır. Firma başına okuyucu yoktur: her
 sayfa fiyatlarına ve kural satırlarına indirgenir, ücretlerimizin durduğu yer
@@ -206,9 +207,9 @@ caffeinate -i /tmp/livebench -n 100,500,1000   # -rate 12: gerçek akış hızı
 
 Yalnız Go sürecini görür: nginx, TLS ve Cloudflare sayılarda yok. Gerçek
 akış hızında (akış başına ~5 olay/s) Mac'te 1000 akış çekirdeğin
-%11–14'ünü, 2000 akış %18–22'sini tuttu. hestia (Oracle E2.1.Micro: 2 vCPU,
-tabanı 1/8 OCPU, boştayken bile %12–35 steal) aynı JSON işini ~10 kat yavaş
-yapıyor; bu çarpanla 1000 akış hestia'da ~1–1,5 vCPU eder. Tahmin: sınırı
+%11–14'ünü, 2000 akış %18–22'sini tuttu. Canlı sunucu (paylaşılan 2 vCPU'lu
+küçük bir makine, boştayken bile %12–35 steal) aynı JSON işini ~10 kat yavaş
+yapıyor; bu çarpanla 1000 akış orada ~1–1,5 vCPU eder. Tahmin: sınırı
 önce işlemci koyar, rahat ~500 akış, makine boştayken ~1000; bellek 2000
 akışa yetiyor.
 
@@ -220,10 +221,10 @@ akışa yetiyor.
   altına `Environment=GOMEMLIMIT=240MiB`, sonra
   `sudo systemctl restart trader`.
 - **nginx:** her akış nginx'te iki bağlantı tutar (Cloudflare'den gelen ve
-  servise giden). hestia'da 2 işçi × `worker_connections 1024`: işçiler
+  servise giden). 2 işçi × `worker_connections 1024` ile: işçiler
   eşit bölüşse ~1000 akışta, biri payından fazlasını alırsa daha önce yeni
   bağlantılar reddedilir (`worker_connections are not enough`). Öneri:
-  HestiaCP'nin `/etc/nginx/nginx.conf`'unda (depoda değil)
+  sunucunun `nginx.conf`'unda (depoda değil)
   `events { worker_connections 4096; }`, sonra
   `sudo nginx -t && sudo systemctl reload nginx`. Boş yuvalar işçi başına
   ~2 MB (hesap); `worker_rlimit_nofile 65535` zaten yeterli, servisin kendi
@@ -232,13 +233,15 @@ akışa yetiyor.
 
 ## Giriş ve hesaplar
 
-- **Giriş:** e-posta + şifre. Şifre argon2id ile saklanır; en az 12 karakter,
-  en yaygın şifreler reddedilir, karmaşıklık kuralı yoktur.
+- **Giriş:** e-posta ya da kullanıcı adı ve şifreyle. Şifre argon2id ile
+  saklanır; en az 12 karakter, en yaygın şifreler reddedilir, karmaşıklık kuralı
+  yoktur.
 - **Oturum:** sunucuda tutulur, veritabanında yalnız anahtarın özeti durur.
   24 saat hareketsizlikte ya da en geç 7 günde biter. Çerez `__Host-session`
   (HttpOnly, Secure, `SameSite=Strict`); yerelde düz HTTP'de `trader_session`.
 - **Hatalı giriş:** e-posta yanlış da olsa şifre yanlış da olsa aynı mesaj ve
   aynı süre. Hesap ve IP başına artan bekleme (1 sn → 15 dk), kalıcı kilit yok.
+  Sınır hesaba göre tutulur; adı ve adresi ayrı ayrı denemek ek hak kazandırmaz.
 - **Kayıt:** `/register` — kullanıcı adı, ad, soyad, e-posta, şifre. Başvuru
   hesap değildir: yönetici panelde (👤 → Kayıt istekleri) onaylar, başvurana
   7 gün geçerli tek kullanımlık etkinleştirme bağlantısı gider, bağlantıya
@@ -247,14 +250,12 @@ akışa yetiyor.
   yanıtta söylemez; kullanıcı adı alınmışsa söylenir.
 - **Şifremi unuttum:** `/forgot` → 30 dakika geçerli tek kullanımlık bağlantı →
   `/reset`. Şifre değişince hesabın bütün oturumları kapanır.
-- **Giriş:** e-posta ya da kullanıcı adıyla. Deneme sınırı hesaba göre tutulur;
-  adı ve adresi ayrı ayrı denemek ek hak kazandırmaz.
 - **E-posta:** yalnız iki tür gider — etkinleştirme ve sıfırlama. Resend
   (`TRADER_RESEND_KEY`, `TRADER_MAIL_FROM`, bağlantılar için `TRADER_PUBLIC_URL`;
   sunucuda `/etc/trader/mail.env`, root 0600). Günde en çok 80. Anahtar yoksa
   e-posta kapalıdır ve onay açıkça reddedilir; yerelde `TRADER_MAIL_LOG=1`
   e-postaları loga yazar.
-- **Profil sekmesi:** kullanıcı adı, ad, soyad; şifre değiştirme (mevcut şifre
+- **Profil sayfası:** kullanıcı adı, ad, soyad; şifre değiştirme (mevcut şifre
   sorulur, yanlışı giriş deneme sınırına sayılır; diğer cihazlar kapanır, bu
   cihaz açık kalır); açık oturumlar ve "diğer cihazlardan çık". E-posta buradan
   değiştirilemez.
@@ -295,14 +296,18 @@ otomatik seçilir.
 
 | Sağlayıcı | Kapsam                            | Örnek             |
 |-----------|-----------------------------------|-------------------|
-| `binance` | Spot kripto pariteleri            | `BTCUSDT`, `ETHUSDT` |
-| `yahoo`   | Forex, emtia, endeks, hisse       | `yahoo:EURUSD=X`, `yahoo:USDTRY=X`, `yahoo:GC=F` (altın), `yahoo:CL=F` (petrol), `yahoo:^GSPC` |
+| `binance` | Spot kripto                       | `BTCUSDT`, `ETHUSDT` |
+| `binancef` | Binance vadeli: altın, gümüş, petrol, doğalgaz, bakır, platin | `binancef:XAUUSDT` (panelde XAUUSD), `binancef:CLUSDT` (USOIL) |
+| `hl`      | Hyperliquid: S&P 500 ve Nasdaq 100 | `hl:SP500` (US500), `hl:XYZ100` (NAS100) |
+| `yahoo`   | Forex, endeks, hisse, borsa vadelileri | `yahoo:EURUSD=X`, `yahoo:USDTRY=X`, `yahoo:GC=F` (vadeli altın), `yahoo:^GSPC` |
 
-İkisi de anahtarsız, herkese açık uçlar. Yahoo tarayıcı benzeri bir `User-Agent`
-istiyor (istemci bunu gönderiyor), Binance kısıtsız.
+Hepsi anahtarsız, herkese açık uçlar. Yahoo tarayıcı benzeri bir `User-Agent`
+istiyor (istemci bunu gönderiyor), ötekiler istemiyor.
 
-Periyotlar: `1m 5m 15m 30m 1h 4h 1d 1w`. Yahoo'da `4h` yok ve geçmişi sınırlı
-(1 dakikalık ~7 gün, saatlik ~2 yıl); istemci istenen aralığı bu sınırlara kırpar.
+Periyotlar: `1m 5m 15m 30m 1h 4h 1d 1w`; Binance spotta `1s` de var. Yahoo'nun
+4 saatlik barı yoktur, saatliklerden burada kurulur; geçmişi de sınırlıdır
+(1 dakikalık ~7 gün, 5–30 dakikalık ~2 ay, saatlik ~2 yıl): istemci istenen
+aralığı bu sınırlara kırpar.
 Panel periyot menüsünü sembolün sağlayıcısına göre kurar (`/api/resolve`), böylece
 çalışmayacağı baştan belli bir kombinasyon seçtirilmez.
 
@@ -337,7 +342,7 @@ olarak çıkar.
 - **İşlem sadece sinyal değişince** yapılır; duran pozisyon her barda yeniden
   ölçeklenmez (yoksa kendi komisyonuyla dönüp durur).
 - Komisyon ve kayma **bps** cinsinden, her iki yönde ayrı ayrı uygulanır.
-- Açığa satış varsayılan kapalı; açıldığında flat sinyaller short olur.
+- Açığa satış varsayılan kapalı; açıldığında "pozisyonsuz kal" sinyali short olur.
 - Sonda açık kalan pozisyon son kapanışa göre **değerlenir**, kapatılmış gibi
   ücret yazılmaz — böylece işlemlerin toplam K/Z'si sermaye eğrisiyle birebir
   tutar (`TestTradePnLMatchesEquityChange` bunu doğruluyor).
@@ -364,8 +369,8 @@ pay riske eden, stop'lu bir hesaba bu sinyal ne yapar?
 | `stopAtr` | Girişten bu kadar ATR uzağa stop. ATR sinyal barının kapanışındaki değerdir; ısınma bitmeden giriş yapılmaz |
 | `atrPeriod` | ATR periyodu (Wilder), varsayılan 14 |
 | `takeProfitR` | Stop mesafesinin bu katında hedef |
-| `riskPct` | Stop çalışırsa equity'nin bu yüzdesi kaybedilecek şekilde boyut; stop ister |
-| `maxLeverage` | Risk boyutlamasında pozisyon / equity üst sınırı (varsayılan 30) |
+| `riskPct` | Stop çalışırsa sermayenin bu yüzdesi kaybedilecek şekilde boyut; stop ister |
+| `maxLeverage` | Risk boyutlamasında pozisyon / sermaye üst sınırı (varsayılan 30) |
 | `testPct` | Son bu yüzde bar sınav dönemi olarak ayrı raporlanır (`split.dev`, `split.test`) |
 
 - Stop ve hedef giriş barından itibaren barın aralığına karşı denetlenir.
@@ -374,17 +379,18 @@ pay riske eden, stop'lu bir hesaba bu sinyal ne yapar?
 - Stop ya da hedeften sonra aynı sinyal yeniden girmez; strateji fikrini değiştirene kadar beklenir.
 - Bir short bar içinde hesabı aşan zarar ederse hesap o barın kapanışında
   sıfırda kapanır; eğri sıfırın altına inmez.
-- Sınav dönemi kendi başladığı equity'den ölçülür. Parametreler yalnız geçmişe
+- Sınav dönemi kendi başladığı sermayeden ölçülür. Parametreler yalnız geçmişe
   uyuyorsa fark orada görünür.
 
 ## Portföy
 
-İşlemleri panelden elle eklersin; maliyet **FIFO** yöntemiyle hesaplanır.
+Panelde sayfası yoktur, API'den kullanılır: alım ve satımları `/api/trades` ile
+eklersin, `/api/portfolio` durumu verir. Maliyet **FIFO** yöntemiyle hesaplanır.
 Alımın komisyonu maliyeti yükseltir, satımınki hasılatı düşürür — yani
 gerçekleşmiş K/Z komisyondan arındırılmıştır. Açığa satış (elde olmayanı satmak)
 desteklenir, pozisyon eksi miktarla görünür.
 
-Güncel fiyat alınamayan sembol maliyetiyle değerlenir ve panelde uyarı çıkar;
+Güncel fiyat alınamayan sembol maliyetiyle değerlenir ve yanıta uyarı eklenir;
 uydurma kâr/zarar gösterilmez.
 
 Toplam getiri yüzdesi, **o güne kadar işe koşulmuş tüm sermayeye** (`deployed`)
@@ -393,6 +399,9 @@ pozisyonlar kapandığında payda sıfırlanıp kâr dururken getiri %0 görün�
 
 ## API
 
+Giriş, kayıt ve `/api/health` dışında bütün uçlar oturum ister. Sık
+kullanılanlar (hepsi `internal/server` içinde):
+
 | Uç | Açıklama |
 |---|---|
 | `GET /api/meta` | Periyotlar, sağlayıcılar, stratejiler ve parametre şemaları |
@@ -400,11 +409,15 @@ pozisyonlar kapandığında payda sıfırlanıp kâr dururken getiri %0 görün�
 | `GET /api/quote?symbol=` | Son fiyat |
 | `POST /api/backtest` | Simülasyon çalıştırır, sonuç + metrik + işlem listesi döner |
 | `GET /api/resolve?symbol=` | Sembolün sağlayıcısı ve o sağlayıcının periyotları |
-| `GET/POST /api/trades`, `DELETE /api/trades/{id}` | İşlem defteri |
+| `GET/POST /api/trades`, `DELETE /api/trades/{id}` | Portföyün alım ve satımları |
 | `GET /api/portfolio` | Pozisyonlar, K/Z, dağılım |
 
 ```bash
-curl -s localhost:8711/api/backtest -H 'Content-Type: application/json' -d '{
+# giriş: oturum çerezi "cerez" dosyasına yazılır
+curl -s -c cerez localhost:8711/api/auth/login -H 'Content-Type: application/json' \
+  -d '{"login":"sen@ornek.com","password":"…"}'
+
+curl -s -b cerez localhost:8711/api/backtest -H 'Content-Type: application/json' -d '{
   "symbol":"BTCUSDT","interval":"1d","days":730,
   "strategy":"sma_cross","params":{"fast":20,"slow":50},
   "initialCash":10000,"feeBps":10,"slippageBps":5
@@ -435,9 +448,11 @@ gofmt -l .
 Ağ ile konuşan katmanlar sahte sağlayıcı ve `httptest` ile test edilir; hiçbir
 test gerçek borsaya çıkmaz.
 
-Panelin bir parçasının kendi testi var — çizim katmanındaki zone dolum taraması,
-yani FVG/order block/breaker'ın "fiyat geri geldi mi" kararı. Göz kararı
-denetlenemeyecek kadar sessiz bir mantık: yanlış olduğunda grafik hangi
+Panelin hesap yapan parçalarının kendi testleri var (`web/tests/`): göstergeler,
+anahtar seviyeler, ICT, Journal ve deneme istatistikleri, prop limitleri, tema
+kontrastları, üst üste binmeyen etiketler. Bir örneği çizim katmanındaki bölge
+dolum taraması, yani FVG/order block/breaker'ın "fiyat geri geldi mi" kararı.
+Gözle denetlenemeyecek kadar sessiz bir mantık: yanlış olduğunda grafik hangi
 seviyelerin hâlâ geçerli olduğu konusunda yanlış bilgi verir, ama hata vermez.
 Çalıştırmak `deno` ister (Go tarafı bunu gerektirmez):
 
@@ -450,8 +465,9 @@ GitHub Actions (`.github/workflows/ci.yml`) her PR'da ve master'a her push'ta
 `gofmt`, `go vet`, `go test`, web testlerini ve tarayıcı testlerini çalıştırır.
 
 **Tarayıcı testleri** (`e2e/`): gerçek Chrome'da paneli uçtan uca dener —
-demo hesap ve denemeler, Journal, katmanlar ve ⌘K, sekmeler ve Pano, TradingView görünümü,
-gezinme, odak modu, alarmlar, kılavuz, çoklu grafik. `./e2e/run.sh` programı
+demo hesap ve denemeler, Journal, prop firmaları, katmanlar ve ⌘K, sekmeler ve
+Pano, TradingView görünümü, dar pencere ve telefon, gezinme, odak modu, alarmlar,
+kılavuz, çoklu grafik. `./e2e/run.sh` programı
 derler, boş bir veritabanıyla geçici bir sunucu ve test hesabı açar, setleri
 sırayla çalıştırır ve temizler; `./e2e/run.sh demo journal` yalnız istenenleri.
 Node ve Chrome ister, piyasa için internet istemez: sunucu `-markets synthetic` ile
@@ -462,8 +478,8 @@ dışında yalnız push servisleri kalır: bildirim testi deneme mesajının FCM
 üzerinden tarayıcıya dönüşünü dener.
 `E2E_MARKETS=live` gerçek sağlayıcılarla çalıştırır. `E2E_KEEP=1` ekran
 görüntülerini ve logları bırakır. `E2E_SHARD=k` yalnız `e2e/shards.txt`'in
-k. satırındaki setleri çalıştırır: CI setleri üç paralel işe böyle böler, her
-biri kendi sunucusuyla (sırayla 12 dakikaydı). Yeni bir set `run.sh`'in
+k. satırındaki setleri çalıştırır: CI setleri on bir paralel işe böyle böler, her
+biri kendi sunucusuyla (sırayla on beş dakikadan uzun sürer). Yeni bir set `run.sh`'in
 `ALL` listesine ve `shards.txt`'in bir satırına eklenir.
 
 **Değişiklik notları:** bir PR, kullanıcının gördüğü bir şeyi değiştiriyorsa

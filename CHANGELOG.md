@@ -600,7 +600,7 @@ next milestone: `./changelog.sh show` prints them as they will read here.
 
 ## v1.2.0 — Charting core (2026-10-24)
 
-- Deployment moved to hestia; drawings on every timeframe; price, line,
+- Deployment moved to its own server; drawings on every timeframe; price, line,
   zone and sweep alerts; indicators in panes; 2, 3 and 4 chart layouts;
   history paging; an in-app guide; versioned asset URLs.
 
