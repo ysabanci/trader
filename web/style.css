@@ -847,7 +847,7 @@ input::placeholder, textarea::placeholder { color: var(--text-muted); }
    them. In a layout the main chart carries a thin accent line on top — it is
    the one the toolbar and the drawing rail act on. */
 .chart-grid { flex: 1; min-width: 0; min-height: 0; display: grid; gap: 1px; background: var(--border); }
-.chart-grid > .chart-stage, .chart-grid > .chart-cell { background: var(--surface-1); min-width: 0; min-height: 0; }
+.chart-grid > .chart-stage, .chart-grid > .chart-cell { background: var(--chart-bg); min-width: 0; min-height: 0; }
 .chart-grid.layout-1 { grid-template: 1fr / 1fr; }
 .chart-grid.layout-2v { grid-template: 1fr / 1fr 1fr; }
 .chart-grid.layout-2h { grid-template: 1fr 1fr / 1fr; }
@@ -898,6 +898,9 @@ input::placeholder, textarea::placeholder { color: var(--text-muted); }
 .lay-note { font-size: var(--fs-11); padding: 4px 10px 8px; max-width: 250px; line-height: 1.4; }
 #btn-layout svg { width: 15px; height: 15px; display: block; }
 .chart-host { position: absolute; inset: 0; z-index: 1; }
+/* What the drawings and the layers wash lies behind the library's canvases, whose
+   ground is clear: the stage's own shows through, and the candles stay on top. */
+.under-layer { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 0; pointer-events: none; }
 .draw-layer {
   position: absolute; inset: 0; width: 100%; height: 100%;
   /* The overlay must not receive pointer events: the chart below has to keep

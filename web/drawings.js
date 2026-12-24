@@ -6,8 +6,8 @@
 // it, otherwise it falls through untouched and the chart pans and zooms as
 // normal. That keeps chart navigation intact without a mode switch.
 
-import { api, put, del, uid, toast, guard, css, claimTouch, inSample, grouped } from "./core.js";
-import { TOOLS, DEFAULT_STYLE } from "./tools.js";
+import { api, put, del, uid, toast, guard, css, claimTouch, inSample, grouped, currentTheme } from "./core.js";
+import { TOOLS, DEFAULT_STYLE, lookOf } from "./tools.js";
 import { paintTags } from "./labels.js";
 // logicalFromTime is fractional between bars and past the last one; the
 // library's own conversion answers 0 there (coords.js).
@@ -23,7 +23,9 @@ export class DrawingLayer {
   // interactive false makes a view-only layer: it paints the objects but takes
   // no presses — the companion charts of a multi-chart layout, where editing
   // happens on the main chart.
-  constructor({ canvas, stage, chart, series, space, onCountChange, onToolDone, onChange, interactive = true }) {
+  // under is a canvas behind the chart's own, whose ground is clear: what is
+  // washed there has the candles over it. Without one it goes on the top one.
+  constructor({ canvas, under, stage, chart, series, space, onCountChange, onToolDone, onChange, interactive = true }) {
     this.interactive = interactive;
     this.hover = null;      // the object under the pointer, its anchors shown faintly
     this.ownCursor = false; // the stage's cursor is one this layer set
@@ -35,9 +37,10 @@ export class DrawingLayer {
     this.chart = chart;
     this.series = series;
     this.ctx = canvas.getContext("2d");
+    this.under = under?.getContext("2d") || null;
     // Android Chrome takes a backgrounded tab's canvas away and gives it back
     // blank and reset; it is drawn again at once rather than at the next tick.
-    canvas.addEventListener("contextrestored", () => this.resize());
+    for (const c of [canvas, under]) c?.addEventListener("contextrestored", () => this.resize());
     this.onCountChange = onCountChange || (() => {});
     this.onToolDone = onToolDone || (() => {});
     // onChange fires after anything about the objects changed — added, moved,
@@ -272,9 +275,12 @@ export class DrawingLayer {
   resize() {
     const r = this.stage.getBoundingClientRect();
     const dpr = window.devicePixelRatio || 1;
-    this.canvas.width = Math.max(1, Math.round(r.width * dpr));
-    this.canvas.height = Math.max(1, Math.round(r.height * dpr));
-    this.ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    for (const c of [this.ctx, this.under]) {
+      if (!c) continue;
+      c.canvas.width = Math.max(1, Math.round(r.width * dpr));
+      c.canvas.height = Math.max(1, Math.round(r.height * dpr));
+      c.setTransform(dpr, 0, 0, dpr, 0, 0);
+    }
     this.w = r.width;
     this.h = r.height;
     this.redraw();
@@ -318,6 +324,10 @@ export class DrawingLayer {
       chipBg: css("--surface-2"),
       up: css("--up"),
       down: css("--down"),
+      ink: css("--accent"),
+      muted: css("--text-muted"),
+      platform: currentTheme() === "tradingview", // it keeps the platform's own colours
+      under: this.under,
     };
   }
 
@@ -432,6 +442,16 @@ export class DrawingLayer {
     return x === null ? null : x;
   }
 
+  // zoneUp says which way a zone is read: the price left it upwards, a floor, or
+  // downwards, a ceiling. It is asked at the end of what was drawn, or now.
+  zoneUp(item) {
+    if (item.points.length < 2 || !this.candles.length) return true;
+    const end = Math.max(...item.points.map((p) => p.time)), mid = (item.points[0].price + item.points[1].price) / 2;
+    let lo = 0, hi = this.times.length - 1;
+    while (lo < hi) { const at = (lo + hi + 1) >> 1; if (this.times[at] <= end) lo = at; else hi = at - 1; }
+    return this.candles[lo].close >= mid;
+  }
+
   redraw() {
     // Painting a canvas nobody is looking at costs exactly as much as painting
     // one somebody is. Live ticks keep arriving while the news or journal tab
@@ -470,7 +490,18 @@ export class DrawingLayer {
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.clearRect(0, 0, this.canvas.width, this.canvas.height);
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    const env = this.env();
+    const env = this.env(), under = this.under;
+    if (under) {
+      under.setTransform(1, 0, 0, 1, 0, 0);
+      under.restore(); // the last frame's clip
+      under.setTransform(1, 0, 0, 1, 0, 0);
+      under.clearRect(0, 0, under.canvas.width, under.canvas.height);
+      under.save();
+      under.setTransform(dpr, 0, 0, dpr, 0, 0);
+      under.beginPath();
+      under.rect(0, 0, env.plot.w, env.plot.h);
+      under.clip();
+    }
 
     // Session shading and anything else that belongs behind the objects.
     this.within(ctx, env, this.background);
@@ -500,7 +531,7 @@ export class DrawingLayer {
       if (pts.length >= 2 || def.points === 1) {
         ctx.save();
         ctx.globalAlpha = 0.85;
-        try { def.draw(ctx, padPoints(pts, def.points), this.style(), inPlot); } catch { /* mid-gesture */ }
+        try { def.draw(ctx, padPoints(pts, def.points), lookOf(this.style(), css), inPlot); } catch { /* mid-gesture */ }
         ctx.restore();
       }
       ctx.fillStyle = css("--accent");
@@ -545,8 +576,8 @@ export class DrawingLayer {
     if (pts.some((p) => !isFinite(p.x) || !isFinite(p.y))) return;
     ctx.save();
     try {
-      const zoneEnv = def.fillable ? { ...env, zoneFilledAt: this.zoneFilledX(item) } : env;
-      def.draw(ctx, pts, item.style, zoneEnv);
+      const zoneEnv = def.fillable ? { ...env, zoneFilledAt: this.zoneFilledX(item), zoneUp: this.zoneUp(item) } : env;
+      def.draw(ctx, pts, lookOf(item.style, css), zoneEnv);
     } catch (err) {
       console.warn("çizim hatası", item.tool, err);
     }
