@@ -56,7 +56,7 @@ function onDemo() {
 function steps() {
   const a = alertsState();
   return [
-    { done: propAccount().tracked || get(NO_PROP) === "1", label: "Prop firmanı seç", note: "Prop firması, sınavını geçene kendi parasıyla işlem yaptırır. Kurallarını demoda dene; kullanmıyorsan atla.",
+    { done: propAccount().tracked || get(NO_PROP) === "1", label: "Prop firmanı seç", note: "Sınavını geçene sermaye veren firma. Kurallarını demoda dene ya da atla.",
       anywhere: true, go: () => $("#guard-pill")?.click(), skip: { text: "Prop hesabım yok", go: () => { set(NO_PROP); paint(); } } },
     { done: state.symbol, label: "Kendi sembolünü aç", note: "Grafiğin sol üstündeki ada bas: XAUUSD, EURUSD, BTC…",
       go: () => $("#chart-symbol")?.click() },
