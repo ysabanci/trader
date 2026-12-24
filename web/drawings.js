@@ -14,7 +14,8 @@ import { paintTags } from "./labels.js";
 import { logicalToX } from "./coords.js";
 
 const HIT = 7;      // px tolerance for hitting a line
-const HANDLE = 5;   // px radius of a control handle
+const HANDLE = 5;   // px radius a control handle is caught in
+const RING = 4;     // and drawn at
 const CROSS = 9;    // px the crosshair's price reaches either side of it on the axis
 
 let guestTold = false; // the sample account's note was shown
@@ -315,6 +316,7 @@ export class DrawingLayer {
       bg: css("--chart-bg"),
       dpr: window.devicePixelRatio || 1,
       priceAt: (y) => this.series.coordinateToPrice(y) ?? 0,
+      yAt: (price) => this.series.priceToCoordinate(price),
       timeAt: (x) => this.timeFromLogical(this.chart.timeScale().coordinateToLogical(x) ?? 0),
       barsBetween: (x0, x1) => {
         const ts = this.chart.timeScale();
@@ -529,9 +531,14 @@ export class DrawingLayer {
       const pts = this.pending.map((p) => this.toXY(p));
       if (this.cursor) pts.push(this.cursor);
       if (pts.length >= 2 || def.points === 1) {
+        // A zone already takes the side it will be on when it is let go.
+        const inHand = def.fillable && this.cursor
+          ? { ...inPlot, zoneUp: this.zoneUp({ points: [...this.pending, this.toPoint(this.cursor.x, this.cursor.y)] }) } : inPlot;
         ctx.save();
         ctx.globalAlpha = 0.85;
-        try { def.draw(ctx, padPoints(pts, def.points), lookOf(this.style(), css), inPlot); } catch { /* mid-gesture */ }
+        if (under) under.globalAlpha = 0.85;
+        try { def.draw(ctx, padPoints(pts, def.points), lookOf(this.style(), css), inHand); } catch { /* mid-gesture */ }
+        if (under) under.globalAlpha = 1;
         ctx.restore();
       }
       ctx.fillStyle = css("--accent");
@@ -593,8 +600,8 @@ export class DrawingLayer {
       ctx.fillStyle = css("--chart-bg");
       ctx.strokeStyle = item.locked ? css("--text-muted") : css("--accent");
       ctx.globalAlpha = selected ? 1 : 0.7;
-      ctx.lineWidth = selected ? 2 : 1.5;
-      const r = item.locked ? HANDLE - 1 : HANDLE;
+      ctx.lineWidth = 1.5;
+      const r = item.locked ? RING - 1 : RING;
       for (const p of pts) {
         ctx.beginPath();
         ctx.arc(p.x, p.y, r, 0, Math.PI * 2);

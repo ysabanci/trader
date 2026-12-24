@@ -82,7 +82,7 @@
 /* A rising candle filled or hollow, where the trader asked for it (core.js
    setLook); without the choice it is as the theme draws it. */
 :root[data-candle="full"], :root[data-candle="full"] [data-theme] { --candle-up: var(--up); }
-:root[data-candle="hollow"], :root[data-candle="hollow"] [data-theme] { --candle-up: var(--chart-bg); --candle-edge-up: var(--up); }
+:root[data-candle="hollow"], :root[data-candle="hollow"] [data-theme] { --candle-up: transparent; --candle-edge-up: var(--up); }
 /* Less movement, asked for here rather than of the system. */
 :root[data-motion="less"] :is(*, ::before, ::after) { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
 

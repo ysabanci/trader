@@ -391,7 +391,7 @@ export function paintICT(ctx, env, view) {
     const color = b.dir === "up" ? up : down;
     const top = Math.min(yt, yb), h = Math.max(1, Math.abs(yb - yt));
     zone(ctx, { x: Math.max(0, x0), y: top }, { x: now, y: top + h }, { color, fill: 0.14 }, { ...env, w: now },
-      { mid: b.ce !== undefined, dash: b.kind === "ifvg" ? [4, 3] : [], edge: b.kind === "ifvg" ? 0.5 : 0.25 });
+      { mid: b.ce === undefined ? false : y(b.ce), dash: b.kind === "ifvg" ? [4, 3] : [], edge: b.kind === "ifvg" ? 0.5 : 0.25 });
     tag(b.label, top + h / 2, { color, prio: PRIO.gap });
     S.painted.boxes++;
   }

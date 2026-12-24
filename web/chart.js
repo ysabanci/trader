@@ -321,8 +321,8 @@ export function seriesColors() {
     rise: up || css("--up"),
     fall: down || css("--down"),
     // The candles' own (themes.css), TradingView's with black outlines and
-    // wicks; a rising one is hollow, its body the chart's ground, when the
-    // trader asked for it (core.js setLook).
+    // wicks; a rising one is hollow, what is washed under it showing through,
+    // when the trader asked for it (core.js setLook).
     candleUp: up || css("--candle-up"),
     candleDown: down || css("--candle-down"),
     edgeUp: up || css("--candle-edge-up"),
@@ -1967,7 +1967,7 @@ function paintSessions(ctx, env) {
   // TradingView fills them at 40% with a firmer edge. Elsewhere the box is a
   // light tint with a faint one. Both lie under the candles (env.under).
   const strong = currentTheme() === "tradingview";
-  const fill = strong ? "66" : "1c", edge = strong ? "8c" : "3d";
+  const fill = strong ? "66" : "18", edge = strong ? "8c" : "38";
   ctx = env.under || ctx;
   // Two bars of the same session belong to one box only if nothing but the
   // bar length separates them; a gap in the data ends the box.
@@ -2363,6 +2363,7 @@ function readLegendBox(env) {
   legendBox = { right: a.right - b.left, bottom: a.bottom - b.top };
   // What is left clear for the lines' labels: the demo's start under the legend,
   // the alerts' end beside the axis, where the table may stand.
+  env.legend = legendBox;
   env.leftClear = [legendBox.bottom + 2, env.plot.h];
   env.rightClear = !table || table.left < plotW / 2 ? [0, env.plot.h] : high ? [table.bottom + 2, env.plot.h] : [0, table.top - 2];
 }

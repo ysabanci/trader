@@ -104,6 +104,11 @@ try {
   check("F8 RSI ve MACD altındayken gelecek saatler zaman ekseninde, panellerin üstünde değil", hours.pane < hours.H - 150 && hours.axis > 80 && hours.below === 0, JSON.stringify(hours));
   check("F9 gösterge değeri fiyat gibi yazılıyor", hours.vals.some((v) => /^\d{2,3},\d{3}\.\d\d$/.test(v)), JSON.stringify(hours.vals));
   await shot("fit_panes");
+  // An indicator's own panel: its nine colours, and the line in the one picked.
+  const tuned = await S(`document.querySelector('#ind-legend .ind-row[data-id] .ind-name').click(); await new Promise((r) => setTimeout(r, 300));
+    const all = [...document.querySelectorAll('.ind-settings .swatches button')]; all[4]?.click(); await new Promise((r) => setTimeout(r, 200));
+    return { n: all.length, picked: all[4]?.title, on: document.querySelector('.ind-settings .swatches button.on')?.title, own: Object.values(S.ind.list[0].colors || {}) };`);
+  check("F9b gösterge ayarları açılıyor, seçilen renk çizgiye geçiyor", tuned.n === 9 && !!tuned.picked && tuned.on === tuned.picked && tuned.own.includes(tuned.picked), JSON.stringify(tuned));
   await js(`localStorage.setItem('indicators.v2', '[]')`);
 
   // One clock a page, both on the chart's zone, which it opens.

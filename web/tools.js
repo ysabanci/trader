@@ -29,7 +29,7 @@ const washOf = (style) => (style.fill === undefined || style.fill === DEFAULT_ST
 // One that runs through the whole chart, and the rim of an area, are drawn
 // finer: at a trend line's weight they would be the loudest thing on it.
 const LINE = [[1, 1], [1.5, 1], [2.5, 1], [3.5, 1]];
-const SPAN = [[1, 0.55], [1, 0.85], [1.5, 1], [2.5, 1]];
+const SPAN = [[1, 0.5], [1, 0.75], [1.5, 0.95], [2.5, 1]];
 const RIM = [[1, 0.3], [1, 0.5], [1.5, 0.85], [2.5, 1]];
 const weigh = (style, scale) => {
   const [px, alpha] = scale[Math.max(1, Math.min(4, Math.round(style.width || 2))) - 1];
@@ -57,12 +57,26 @@ function crisp(v, width, dpr = 1) {
 // fontOf is the chart's own face — the axis's — at a size.
 const fontOf = (env, size, weight = "") => `${weight}${size}px ${env.font || "sans-serif"}`;
 
+// rgb reads a hex colour, #rrggbb or #rgb.
+function rgb(hex) {
+  const c = hex.replace("#", ""), n = c.length === 3 ? c.split("").map((x) => x + x).join("") : c;
+  return [0, 2, 4].map((i) => parseInt(n.slice(i, i + 2), 16));
+}
+
+function withAlpha(hex, a) {
+  return `rgba(${rgb(hex).join()},${a})`;
+}
+
+// over is a colour washed at this strength on a ground, as the solid it comes to.
+function over(ground, hex, a) {
+  const g = rgb(ground), c = rgb(hex);
+  return `rgb(${g.map((v, i) => Math.round(v * (1 - a) + c[i] * a)).join()})`;
+}
+
 // inkOn picks white or near-black text for a badge of this colour.
 function inkOn(hex) {
-  const c = hex.replace("#", "");
-  const n = c.length === 3 ? c.split("").map((x) => x + x).join("") : c;
-  const [r, g, b] = [0, 2, 4].map((i) => parseInt(n.slice(i, i + 2), 16) / 255);
-  return 0.2126 * r + 0.7152 * g + 0.0722 * b > 0.6 ? "#131722" : "#ffffff";
+  const [r, g, b] = rgb(hex);
+  return (0.2126 * r + 0.7152 * g + 0.0722 * b) / 255 > 0.6 ? "#131722" : "#ffffff";
 }
 
 function stroke(ctx, style, dash, alpha = 1) {
@@ -145,21 +159,28 @@ function poly(ctx, pts, style, env, { close = false, fill = 0, line = true, alph
   if (line) trace(ctx, style, env, path, { alpha });
 }
 
+// onScreen says whether a point is in the plot. What a drawing says goes with the
+// drawing: pushed back in from outside, it would stand at the edge naming
+// something nobody can see.
+const onScreen = (x, y, env) => x >= 0 && x <= env.w && y >= 0 && y <= env.h;
+
 // words writes on the chart itself, in a halo of its ground as wide as the gaps
 // between the letters, so that a candle behind does not show through them. parts
-// are [text, colour, weight] in a row.
-function words(ctx, x, y, parts, env, { size = 11, align = "left", base = "middle" } = {}) {
+// are [text, colour, weight] in a row; ground is what they stand on, where that
+// is washed.
+function words(ctx, x, y, parts, env, { size = 11, align = "left", base = "middle", ground } = {}) {
   const list = parts.filter((q) => q && q[0]);
   const font = (w) => fontOf(env, size, `${w || 500} `);
   const widths = list.map(([text, , w]) => { ctx.font = font(w); return ctx.measureText(text).width; });
   const gap = 5, w = widths.reduce((sum, v) => sum + v, 0) + gap * (list.length - 1);
-  const x0 = align === "right" ? x - w : align === "center" ? x - w / 2 : x;
+  let x0 = align === "right" ? x - w : align === "center" ? x - w / 2 : x;
+  if (x >= 0 && x <= env.w) x0 = Math.max(4, Math.min(x0, env.w - w - 6)); // whole, near the edges
   ctx.textBaseline = base;
   ctx.textAlign = "left";
   ctx.setLineDash([]);
   ctx.lineJoin = "round";
-  ctx.lineWidth = 6;
-  ctx.strokeStyle = env.bg || env.chipBg;
+  ctx.lineWidth = 5;
+  ctx.strokeStyle = ground || env.bg || env.chipBg;
   // Every halo first: the next word's would eat into the one before it.
   for (const write of ["strokeText", "fillText"]) {
     let left = x0;
@@ -170,13 +191,12 @@ function words(ctx, x, y, parts, env, { size = 11, align = "left", base = "middl
       left += widths[i] + gap;
     });
   }
-  return w;
 }
 
 // label is a word in a frame: on the chart's ground with a hairline of the
 // drawing's colour, or filled with it where one figure is the drawing's point.
 function label(ctx, x, y, text, style, env, align = "left", { solid = false } = {}) {
-  if (!text) return;
+  if (!text || !onScreen(x, y, env)) return;
   const size = Math.max(11, style.fontSize || 12);
   ctx.font = fontOf(env, size, solid ? "600 " : "500 ");
   ctx.textBaseline = "middle";
@@ -221,6 +241,7 @@ function badge(ctx, x, y, lines, env, below) {
   const padX = 9, padY = 7, lh = 16;
   const w = Math.ceil(Math.max(...rows.map((r) => { ctx.font = r.font; return ctx.measureText(r.text).width; }))) + padX * 2;
   const h = rows.length * lh - 4 + padY * 2;
+  if (x + w / 2 < 0 || x - w / 2 > env.w || y + h < 0 || y - h > env.h) return; // gone with what it measured
   const bx = Math.round(Math.max(1, Math.min(x - w / 2, env.w - w - 1)));
   const by = Math.round(Math.max(1, Math.min(below ? y + 7 : y - 7 - h, env.h - h - 1)));
   ctx.setLineDash([]);
@@ -300,8 +321,7 @@ function rangeTool(ctx, p, style, env, { price = true, time = true } = {}) {
 // tag marks what a drawing *is*, as opposed to what it measures: small, at the
 // edge of the shape. The name of a zone is worth much less than the candles.
 function tag(ctx, x, y, text, style, env, align = "left") {
-  if (!text) return;
-  words(ctx, Math.max(3, Math.min(x, env.w - 3)), Math.max(8, Math.min(y, env.h - 8)), [[text, style.color, 600]], env, { align });
+  if (text && onScreen(x, y, env)) words(ctx, x, y, [[text, style.color, 600]], env, { align });
 }
 
 // zone is a supply/demand area. The stretch that was drawn is washed at full
@@ -310,23 +330,24 @@ function tag(ctx, x, y, text, style, env, align = "left") {
 // through it. Hairlines mark its two prices. Nothing closes it on the sides: a
 // zone is open until price answers it, and a closed rectangle reads as a button.
 //   mid   a dotted line halfway: a gap's consequent encroachment, a block's
-//         mean threshold
+//         mean threshold; or the y it stands at, where the caller knows it
 //   bar   an edge at its left, for a block of candles
 //   edge  how strong the hairlines are
 // The ICT layer (ict.js) draws the gaps it finds with it too, up to env.w.
+const FILLED = 0.45, RUN_ON = 0.7; // how strong a filled zone is, and one past what was drawn
 export function zone(ctx, a, b, style, env, { dash = [], filledAt, mid = false, bar = false, edge = 0.55 } = {}) {
   const x0 = Math.min(a.x, b.x), x1 = Math.max(a.x, b.x, x0 + 1);
   const y0 = Math.min(a.y, b.y), y1 = Math.max(a.y, b.y, y0 + 1);
   // A filled zone already did its job. It stays as a record, but recedes: an
   // eye scanning for what is still live lands on the others first.
-  const filled = filledAt != null, k = filled ? 0.45 : 1;
+  const filled = filledAt != null, k = filled ? FILLED : 1;
   const right = filled ? Math.min(filledAt, env.w) : env.w;
 
   const u = wash(ctx, env);
   u.fillStyle = withAlpha(style.color, washOf(style) * k);
   u.fillRect(x0, y0, x1 - x0, y1 - y0);
   if (right > x1) {
-    u.fillStyle = withAlpha(style.color, washOf(style) * 0.5 * k);
+    u.fillStyle = withAlpha(style.color, washOf(style) * RUN_ON * k);
     u.fillRect(x1, y0, right - x1, y1 - y0);
   }
 
@@ -340,14 +361,18 @@ export function zone(ctx, a, b, style, env, { dash = [], filledAt, mid = false, 
     ctx.beginPath(); ctx.moveTo(from, yy); ctx.lineTo(to, yy); ctx.stroke();
   };
   ctx.save();
-  for (const y of [y0, y1]) { line(x0, x1, y, edge, dash); line(x1, right, y, edge / 2, dash); }
-  if (mid && y1 - y0 >= 8) line(x0, Math.max(x1, right), (y0 + y1) / 2, 0.6, [1, 3]);
+  for (const y of [y0, y1]) { line(x0, x1, y, edge, dash); line(x1, right, y, edge * RUN_ON, dash); }
+  if (mid && y1 - y0 >= 8) line(x0, Math.max(x1, right), mid === true ? halfway(y0, y1, env) : mid, 0.6, [1, 3]);
   if (bar) {
     ctx.fillStyle = withAlpha(style.color, 0.9 * k);
     ctx.fillRect(Math.round(x0), y0, 2, y1 - y0);
   }
   ctx.restore();
 }
+
+// halfway is where the middle price of a band stands. On a logarithmic scale
+// that is not the middle of its pixels.
+const halfway = (y0, y1, env) => env.yAt?.((env.priceAt(y0) + env.priceAt(y1)) / 2) ?? (y0 + y1) / 2;
 
 // zoneLook is the colour a zone takes when it was given none: the way it is to
 // be traded, a floor under the price in the gains' and a ceiling in the losses'.
@@ -399,13 +424,6 @@ function roundRect(ctx, x, y, w, h, r) {
   ctx.closePath();
 }
 
-function withAlpha(hex, a) {
-  const c = hex.replace("#", "");
-  const n = c.length === 3 ? c.split("").map((x) => x + x).join("") : c;
-  const r = parseInt(n.slice(0, 2), 16), g = parseInt(n.slice(2, 4), 16), b = parseInt(n.slice(4, 6), 16);
-  return `rgba(${r},${g},${b},${a})`;
-}
-
 // arrowHead is two strokes meeting at the point, as wide as the line it ends.
 function arrowHead(ctx, from, to, style, size = 5 + 2 * lineWidth(style)) {
   const ang = Math.atan2(to.y - from.y, to.x - from.x);
@@ -444,21 +462,33 @@ const POCKET = [0.618, 0.79];
 // ratioText writes a level as TradingView does: 0.618, 1, 1.272.
 const ratioText = (r) => String(+r.toFixed(3));
 
-// rung is one level of a ladder: its line, and at its start its ratio and the
-// price it lands on, before the line where there is room and over it where it
-// begins off screen. The far end is the key levels' and the alerts'. A rung is
-// named only when it is on screen: every one above or below the view would be
-// pushed to the same edge and pile up there, naming lines nobody can see.
-function rung(ctx, x0, x1, y, r, style, env) {
-  const color = levelColor(style, r, env), k = rainbow(style, env) ? 1 : rungStrength(r);
-  const yy = crisp(y, lineWidth(style), env.dpr);
-  stroke(ctx, { ...style, color }, r === 0 || r === 1 ? [] : undefined, k);
-  ctx.beginPath(); ctx.moveTo(x0, yy); ctx.lineTo(x1, yy); ctx.stroke();
+// rungs draws a ladder's levels, [ratio, y], and names each at its start with its
+// ratio and price: before the line where there is room, over it where it begins
+// off screen. The far end is the key levels' and the alerts'. A level is named
+// only when it is on screen — every one above or below the view would be pushed
+// to the same edge and pile up there — and when its name clears the ones before
+// it: on a short leg the ends and the pocket are named, the rest are lines.
+const NAMED_FIRST = [0, 1, 0.618, 0.79, 0.5, 1.618, 0.705];
+function rungs(ctx, x0, levels, style, env) {
+  const at = (r) => { const i = NAMED_FIRST.indexOf(r); return i < 0 ? NAMED_FIRST.length : i; };
+  const plain = rainbow(style, env), outside = x0 > 120, taken = [];
+  for (const [r, y] of levels) {
+    const yy = crisp(y, lineWidth(style), env.dpr);
+    stroke(ctx, { ...style, color: levelColor(style, r, env) }, r === 0 || r === 1 ? [] : undefined, plain ? 1 : rungStrength(r));
+    ctx.beginPath(); ctx.moveTo(x0, yy); ctx.lineTo(env.w, yy); ctx.stroke();
+  }
   ctx.setLineDash([]);
-  if (!(y >= 0 && y <= env.h)) return;
-  const parts = [[ratioText(r), color, 600], [env.fmt(env.priceAt(y)), rainbow(style, env) ? color : env.muted || color]];
-  const outside = x0 > 120;
-  words(ctx, outside ? x0 - 8 : Math.max(0, x0) + 8, outside ? y + 0.5 : y - 4, parts, env, { align: outside ? "right" : "left", base: outside ? "middle" : "bottom" });
+  for (const [r, y] of [...levels].sort((a, b) => at(a[0]) - at(b[0]))) {
+    if (!(y >= 0 && y <= env.h) || taken.some((t) => Math.abs(t - y) < 14)) continue;
+    taken.push(y);
+    const color = levelColor(style, r, env);
+    const parts = [[ratioText(r), color, 600], [env.fmt(env.priceAt(y)), plain ? color : env.muted || color]];
+    // The symbol's own line lies over the canvas: what would stand under it
+    // stands beside it.
+    const under = env.legend && y - 16 < env.legend.bottom && Math.max(0, x0 - 120) < env.legend.right;
+    if (outside && !under) words(ctx, x0 - 8, y + 0.5, parts, env, { align: "right" });
+    else words(ctx, Math.max(under ? env.legend.right : 0, x0) + 8, y - 4, parts, env, { base: "bottom" });
+  }
 }
 
 // priceLadder paints a ladder's rungs over the leg between two anchors.
@@ -472,7 +502,7 @@ function priceLadder(ctx, a, b, style, env, ratios) {
   if (rainbow(style, env)) for (let i = 1; i < ratios.length; i++) band(ratios[i - 1], ratios[i], levelColor(style, ratios[i], env), style.fill === DEFAULT_STYLE.fill ? 0.1 : style.fill);
   else band(...POCKET, style.color, washOf(style) * 1.3);
   segment(ctx, a, b, hair(style), env, { dash: [2, 4], alpha: 0.6 });
-  for (const r of ratios) rung(ctx, x0, env.w, yAt(r), r, style, env);
+  rungs(ctx, x0, ratios.map((r) => [r, yAt(r)]), style, env);
 }
 
 /* ── tool definitions ───────────────────────────────────────────────── */
@@ -593,12 +623,12 @@ export const TOOLS = {
   fibExtension: t("Fib uzantı", "Fibonacci", 3, I.fib, (c, p, s, e) => {
     const span = p[1].y - p[0].y;
     legs(c, p, s, e);
-    for (const r of FIB_EXTEND) rung(c, Math.min(p[0].x, p[2].x), e.w, p[2].y + span * r, r, s, e);
+    rungs(c, Math.min(p[0].x, p[2].x), FIB_EXTEND.map((r) => [r, p[2].y + span * r]), s, e);
   }, { style: { width: 1 } }),
   fibProjection: t("Fib izdüşüm", "Fibonacci", 3, I.fib, (c, p, s, e) => {
     const span = p[1].y - p[0].y;
     legs(c, p, s, e);
-    for (const r of [0.618, 1, 1.618, 2.618]) rung(c, p[2].x, e.w, p[2].y + span * r, r, s, e);
+    rungs(c, p[2].x, [0.618, 1, 1.618, 2.618].map((r) => [r, p[2].y + span * r]), s, e);
   }, { style: { width: 1 } }),
   fibFan: t("Fib yelpaze", "Fibonacci", 2, I.fibfan, (c, p, s, e) => {
     for (const r of [0.236, 0.382, 0.5, 0.618, 0.786]) {
@@ -781,7 +811,7 @@ export const TOOLS = {
 
   /* ── annotations ── */
   text: t("Metin", "Not", 1, I.text, (c, p, s, e) => {
-    words(c, p[0].x, p[0].y, [[s.text || "metin", s.color, 500]], e, { size: Math.max(11, s.fontSize || 13) });
+    if (p[0].y > -20 && p[0].y < e.h + 20) words(c, p[0].x, p[0].y, [[s.text || "metin", s.color, 500]], e, { size: Math.max(11, s.fontSize || 13) });
   }, { prompt: "Metin", style: { fontSize: 13 } }),
   callout: t("Balon not", "Not", 2, I.note, (c, p, s, e) => {
     segment(c, p[1], p[0], hair(s), e, { alpha: 0.7 });
@@ -851,16 +881,18 @@ function rings(ctx, p, style, env, ratios) {
 }
 
 // named is a zone with its name on its middle line, just past what was drawn: no
-// candle stands there, or the zone would have been filled by it. Filled too soon
-// for that, it is named inside its near corner.
+// candle stands there, or the zone would have been filled by it. One too thin to
+// hold a name has it on the side the price is not. Filled too soon for either,
+// it is named inside its near corner.
 function named(ctx, p, style, env, name, more) {
-  const look = zoneLook(style, env), filledAt = env.zoneFilledAt;
+  const look = zoneLook(style, env), filledAt = env.zoneFilledAt, k = filledAt == null ? 1 : FILLED;
   zone(ctx, p[0], p[1], look, env, { ...more, filledAt });
   const y0 = Math.min(p[0].y, p[1].y), y1 = Math.max(p[0].y, p[1].y), tall = y1 - y0 >= 14;
-  const from = Math.max(0, p[0].x, p[1].x), to = Math.min(filledAt ?? env.w, env.w);
-  const faded = { ...look, color: filledAt == null ? look.color : withAlpha(look.color, 0.7) };
-  if (to - from >= 44) tag(ctx, from + 8, tall ? (y0 + y1) / 2 : y0 - 8, name, faded, env);
-  else if (to > 0) tag(ctx, Math.max(0, Math.min(p[0].x, p[1].x)) + 6, tall ? y0 + 9 : y0 - 8, name, faded, env);
+  const x0 = Math.max(0, Math.min(p[0].x, p[1].x)), from = Math.max(0, p[0].x, p[1].x), to = Math.min(filledAt ?? env.w, env.w);
+  const past = to - from >= 44, y = !tall ? (env.zoneUp === false ? y0 - 8 : y1 + 8) : past ? halfway(y0, y1, env) : y0 + 9;
+  if (to <= 0 || !onScreen(past ? from + 8 : x0 + 6, y, env)) return;
+  const color = filledAt == null ? look.color : withAlpha(look.color, 0.7);
+  words(ctx, past ? from + 8 : x0 + 6, y, [[name, color, 600]], env, { ground: tall && env.bg ? over(env.bg, look.color, washOf(look) * k * (past ? RUN_ON : 1)) : undefined });
 }
 
 function pitchfork(ctx, p, style, env, mode) {
@@ -892,18 +924,19 @@ function position(ctx, p, style, env) {
   const far = (price) => (pe ? signed((price - pe) / pe * 100, (a) => `${a.toFixed(2)}%`) : "");
   const line = (y, color) => segment(ctx, { x: x0, y: crisp(y, 1, env.dpr) }, { x: x1, y: crisp(y, 1, env.dpr) }, hair({ ...style, color }), env);
 
-  for (const [y, price, color, name] of [[target.y, pt, env.up, "Hedef"], [stop.y, ps, env.down, "Stop"]]) {
+  for (const [y, price, color, name] of [[target.y, pt, env.up || "#26a69a", "Hedef"], [stop.y, ps, env.down || "#ef5350", "Stop"]]) {
     u.fillStyle = withAlpha(color, 0.13);
     roundRect(u, x0, Math.min(entry.y, y), x1 - x0, Math.abs(y - entry.y), 3);
     u.fill();
     line(y, color);
     const past = y < entry.y ? -11 : 11, off = y + past < 8 || y + past > env.h - 8;
-    words(ctx, mx, off ? y - past : y + past, [[name, color, 600], [env.fmt(price), color], [far(price), env.muted || color]], env, { align: "center" });
+    if (onScreen(mx, y, env)) words(ctx, mx, off ? y - past : y + past, [[name, color, 600], [env.fmt(price), color], [far(price), env.muted || color]], env, { align: "center" });
   }
   line(entry.y, ink);
   dot(ctx, { x: x0, y: entry.y }, { color: ink }, env);
-  const inside = x1 + 110 > env.w;
-  words(ctx, inside ? x1 - 6 : x1 + 8, inside ? entry.y - 10 : entry.y, [["Giriş", ink, 600], [env.fmt(pe), ink]], env, { align: inside ? "right" : "left" });
+  // Beside the box, after it or else before it: between its ends is the ratio's.
+  const after = x1 + 120 <= env.w, before = x0 >= 120;
+  if (after || before) words(ctx, after ? x1 + 8 : x0 - 9, entry.y, [["Giriş", ink, 600], [env.fmt(pe), ink]], env, { align: after ? "left" : "right" });
 
   const risk = Math.abs(pe - ps), rr = risk > 0 ? Math.abs(pt - pe) / risk : 0;
   label(ctx, mx, entry.y, `${rr.toFixed(2)}R`, { color: ink }, env, "center", { solid: true });
