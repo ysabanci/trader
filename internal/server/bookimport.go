@@ -13,6 +13,7 @@ import (
 	"unicode"
 
 	"trader/internal/journal"
+	"trader/internal/lang"
 	"trader/internal/store"
 	"trader/internal/xlsx"
 )
@@ -156,11 +157,15 @@ func readWorkbook(book *xlsx.Book, existing []journal.Trade) (*importReport, err
 	if total > maxImportRows {
 		return nil, fmt.Errorf("bir seferde en fazla %d işlem aktarılır", maxImportRows)
 	}
-	if !rep.Sheets[0].Found && !rep.Sheets[1].Found && book.Sheet("Ayarlar") == nil {
+	settings := book.Sheet("Ayarlar")
+	if settings == nil {
+		settings = book.Sheet(lang.Load(lang.English).Say("Ayarlar"))
+	}
+	if !rep.Sheets[0].Found && !rep.Sheets[1].Found && settings == nil {
 		return nil, errors.New("dosyada Journal, Backtest ya da Ayarlar sayfası yok: Trade_Journal şablonu mu?")
 	}
-	if sheet := book.Sheet("Ayarlar"); sheet != nil {
-		b, err := readSettings(sheet)
+	if settings != nil {
+		b, err := readSettings(settings)
 		if err != nil {
 			rep.SettingsError = err.Error()
 		} else {
@@ -188,6 +193,34 @@ func tradeKey(t journal.Trade) string {
 func norm(s string) string {
 	s, _, _ = strings.Cut(s, "\n")
 	return strings.Join(strings.Fields(strings.ToLowerSpecial(unicode.TurkishCase, s)), " ")
+}
+
+// bookHeads are the workbook's headings and labels as the Turkish file has them.
+// A file exported in English has them in English (bookexport.go), and either is
+// read whatever language its reader has now.
+var bookHeads = []string{
+	"Tarih", "Giriş saati (TR)", "Saat (TR)", "Saat", "Hesap", "Parite", "Seans / KZ", "Seans", "Yön", "Setup", "HTF Bias", "Lot", "Risk ($)",
+	"Giriş", "Stop", "TP", "Çıkış", "Gece taşındı?", "K/Z ($)", "Kurallara uydum?", "Tüm kurallar sağlandı?", "Duygu", "Hata / Ders",
+	"Ekran görüntüsü (link)", "Not", "Giriş TF", "Kural sürümü", "Örneklem", "Manuel R (fiyatsız)", "MFE (R)",
+	"Başlangıç bakiyesi ($)", "İşlem başı risk hedefi", "Günlük maks. kayıp limiti", "Maks. toplam drawdown limiti", "Kâr hedefi",
+	"Breakeven eşiği (R)", "Fiyatsız işlem maliyeti (R)", "Parite maliyetleri (Backtest net R için)", "Spread + komisyon",
+}
+
+var turkishHead = func() map[string]string {
+	m, d := map[string]string{}, lang.Load(lang.English)
+	for _, h := range bookHeads {
+		m[norm(d.Say(h))] = norm(h)
+	}
+	return m
+}()
+
+// heading is norm for a heading in either language, as the Turkish one.
+func heading(s string) string {
+	s = norm(s)
+	if tr, ok := turkishHead[s]; ok {
+		return tr
+	}
+	return s
 }
 
 // The columns read, by heading. A heading may be written more than one way;
@@ -236,7 +269,7 @@ func readTrades(book *xlsx.Book, sheet *xlsx.Sheet, bookName string, rep *sheetR
 	for r := 1; r <= 20 && r <= sheet.Rows() && head == 0; r++ {
 		found := map[string]int{}
 		for c := 1; c <= xlsx.MaxCols; c++ {
-			if f, ok := importColumns[norm(sheet.Cell(r, c).Text)]; ok {
+			if f, ok := importColumns[heading(sheet.Cell(r, c).Text)]; ok {
 				if _, dup := found[f]; !dup {
 					found[f] = c
 				}
@@ -294,6 +327,9 @@ type importRow struct {
 	r     int
 	cols  map[string]int
 }
+
+// word is a cell whose words are data, as they are kept.
+func (x importRow) word(field string) string { return keptAs(field, x.text(field)) }
 
 func (x importRow) cell(field string) xlsx.Cell {
 	if c := x.cols[field]; c > 0 {
@@ -455,7 +491,7 @@ func (x importRow) trade(bookName string) (journal.Trade, string, error) {
 	t.PnL, t.RiskUSD = nums["pnl"], nums["riskUsd"]
 	if bookName == journal.BookBacktest {
 		t.ManualR, t.MFER = nums["manualR"], nums["mfeR"]
-		t.Interval, t.RuleVersion, t.Sample = x.text("interval"), x.text("ruleVersion"), x.text("sample")
+		t.Interval, t.RuleVersion, t.Sample = x.text("interval"), x.text("ruleVersion"), x.word("sample")
 	}
 	if t.ExitPrice > 0 {
 		// How it ended, as the page names it; the workbook keeps no exit
@@ -471,8 +507,8 @@ func (x importRow) trade(bookName string) (journal.Trade, string, error) {
 		t.ExitTime = t.EntryTime
 	}
 
-	t.Account, t.SessionTag, t.Setup, t.Bias = x.text("account"), x.text("session"), x.text("setup"), x.text("bias")
-	t.Overnight, t.RulesOK, t.Emotion = x.text("overnight"), x.text("rulesOk"), x.text("emotion")
+	t.Account, t.SessionTag, t.Setup, t.Bias = x.word("account"), x.word("session"), x.word("setup"), x.word("bias")
+	t.Overnight, t.RulesOK, t.Emotion = x.word("overnight"), x.word("rulesOk"), x.word("emotion")
 	t.Lesson, t.Note = x.text("lesson"), x.text("note")
 	if bookName == journal.BookBacktest {
 		t.Account = ""
@@ -535,7 +571,7 @@ func readSettings(sheet *xlsx.Sheet) (BookSettings, error) {
 	found := 0
 	listHead, costHead, costTitle := 0, 0, 0
 	for r := 1; r <= sheet.Rows(); r++ {
-		label := norm(sheet.Cell(r, 1).Text)
+		label := heading(sheet.Cell(r, 1).Text)
 		for _, l := range settingLabels {
 			if strings.HasPrefix(label, l.prefix) {
 				c := sheet.Cell(r, 2)
@@ -546,7 +582,7 @@ func readSettings(sheet *xlsx.Sheet) (BookSettings, error) {
 				found++
 			}
 		}
-		second := norm(sheet.Cell(r, 2).Text)
+		second := heading(sheet.Cell(r, 2).Text)
 		if label == "parite" && second == "seans" && listHead == 0 {
 			listHead = r
 		}
@@ -570,7 +606,7 @@ func readSettings(sheet *xlsx.Sheet) (BookSettings, error) {
 			}
 		}
 		for c := 1; c <= xlsx.MaxCols; c++ {
-			name, ok := settingLists[norm(sheet.Cell(listHead, c).Text)]
+			name, ok := settingLists[heading(sheet.Cell(listHead, c).Text)]
 			if !ok {
 				continue
 			}
@@ -581,7 +617,7 @@ func readSettings(sheet *xlsx.Sheet) (BookSettings, error) {
 				if v == "" || len([]rune(v)) > 60 {
 					continue
 				}
-				vals = append(vals, v)
+				vals = append(vals, keptAs(name, v))
 			}
 			b.Lists[name] = vals
 		}

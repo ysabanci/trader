@@ -111,7 +111,7 @@ func TestMinifiedPanelKeepsItsChain(t *testing.T) {
 	prev := log.Writer()
 	log.SetOutput(&logged)
 	t.Cleanup(func() { log.SetOutput(prev) })
-	plain, small := buildAssets(os.DirFS("../../web"), false), buildAssets(os.DirFS("../../web"), true)
+	plain, small := buildAssets(os.DirFS("../../web"), false, nil), buildAssets(os.DirFS("../../web"), true, nil)
 	if strings.Contains(logged.String(), "küçültülemedi") {
 		t.Fatalf("küçültülemeyen dosya: %s", logged.String())
 	}

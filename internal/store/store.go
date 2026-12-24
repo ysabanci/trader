@@ -148,6 +148,8 @@ func migrate(db *sql.DB) error {
 		{"journal_trades", "owner", "TEXT NOT NULL DEFAULT ''"},
 		{"snapshots", "owner", "TEXT NOT NULL DEFAULT ''"},
 		{"trades", "owner", "TEXT NOT NULL DEFAULT ''"},
+		// The language a request was made in: what is written back is in it.
+		{"registrations", "lang", "TEXT NOT NULL DEFAULT ''"},
 		// The demo account's excursions and partial closes.
 		{"demo_positions", "mae", "REAL NOT NULL DEFAULT 0"},
 		{"demo_positions", "mfe", "REAL NOT NULL DEFAULT 0"},

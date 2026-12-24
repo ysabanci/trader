@@ -43,6 +43,7 @@ type Spec struct {
 	Candles  []market.Candle // oldest first
 	Digits   int             // decimal places of a price
 	Loc      *time.Location  // the time axis's zone; nil is UTC
+	English  bool            // the months, the only words in it
 }
 
 // The picture is sized for a phone: Telegram shows a photo across the
@@ -177,7 +178,7 @@ func Draw(s Spec) (*image.RGBA, error) {
 
 	// The time grid and its labels, worked out before anything is painted
 	// over the vertical lines.
-	labels := timeLabels(cs, s.Interval, spacing, loc)
+	labels := timeLabels(cs, s.Interval, spacing, loc, s.English)
 	for _, l := range labels {
 		vlineRect(img, xOf(l.i), plot.Min.Y, plot.Max.Y, grid)
 	}
@@ -278,7 +279,7 @@ func Draw(s Spec) (*image.RGBA, error) {
 		drawText(img, f.head, x+10, 34, "· "+strings.Join(sub, " · "), muted)
 	}
 	when := last.Time.In(loc)
-	stamp := fmt.Sprintf("%d %s %d", when.Day(), monthTR[when.Month()-1], when.Year())
+	stamp := fmt.Sprintf("%d %s %d", when.Day(), month(when.Month(), s.English), when.Year())
 	if s.Interval.Duration() < 24*time.Hour { // a day's bar has no hour worth writing
 		stamp += fmt.Sprintf(" · %s (%s)", when.Format("15:04"), zoneName(when))
 	}
@@ -316,6 +317,13 @@ type timeLabel struct {
 
 var monthTR = [12]string{"Oca", "Şub", "Mar", "Nis", "May", "Haz", "Tem", "Ağu", "Eyl", "Eki", "Kas", "Ara"}
 
+func month(m time.Month, english bool) string {
+	if english {
+		return m.String()[:3]
+	}
+	return monthTR[m-1]
+}
+
 // steps are the spacings a time label can take, smallest first.
 var steps = []struct {
 	d      time.Duration
@@ -329,7 +337,7 @@ var steps = []struct {
 
 // timeLabels puts a label where the bars cross a round time — every hour,
 // every day, every month — at a spacing that leaves room for the text.
-func timeLabels(cs []market.Candle, iv market.Interval, spacing float64, loc *time.Location) []timeLabel {
+func timeLabels(cs []market.Candle, iv market.Interval, spacing float64, loc *time.Location, english bool) []timeLabel {
 	bar := iv.Duration()
 	if bar <= 0 && len(cs) > 1 {
 		bar = cs[1].Time.Sub(cs[0].Time)
@@ -380,11 +388,11 @@ func timeLabels(cs []market.Candle, iv market.Interval, spacing float64, loc *ti
 		case a.Year() != b.Year():
 			l.text, l.strong = fmt.Sprint(b.Year()), true
 		case a.Month() != b.Month() && (pick.months > 0 || pick.d >= 24*time.Hour):
-			l.text, l.strong = monthTR[b.Month()-1], true
+			l.text, l.strong = month(b.Month(), english), true
 		case a.YearDay() != b.YearDay() && pick.months == 0:
-			l.text, l.strong = fmt.Sprintf("%d %s", b.Day(), monthTR[b.Month()-1]), pick.d < 24*time.Hour
+			l.text, l.strong = fmt.Sprintf("%d %s", b.Day(), month(b.Month(), english)), pick.d < 24*time.Hour
 		case pick.months > 0:
-			l.text = monthTR[b.Month()-1]
+			l.text = month(b.Month(), english)
 		default:
 			l.text = b.Format("15:04")
 		}

@@ -20,6 +20,7 @@ type Message struct {
 	Chat string // the chat's id, where the reply goes
 	Name string // the sender, as Telegram shows them: @username or first name
 	Text string
+	Lang string // the language their Telegram is in ("tr", "en-US"), when it says
 }
 
 // Reply is the bot's answer: text, or a PNG with the text as its caption.
@@ -81,7 +82,7 @@ func (t *Telegram) Listen(ctx context.Context, on func(context.Context, Message)
 			if m == nil || m.Chat.Type != "private" || strings.TrimSpace(m.Text) == "" {
 				continue
 			}
-			msg := Message{Chat: strconv.FormatInt(m.Chat.ID, 10), Name: m.From.display(), Text: m.Text}
+			msg := Message{Chat: strconv.FormatInt(m.Chat.ID, 10), Name: m.From.display(), Text: m.Text, Lang: m.From.Lang}
 			select {
 			case slots <- struct{}{}:
 			case <-ctx.Done():
@@ -166,13 +167,14 @@ type MenuCommand struct {
 	Description string `json:"description"`
 }
 
-// SetMenu publishes the bot's command menu.
-func (t *Telegram) SetMenu(ctx context.Context, cmds []MenuCommand) error {
+// SetMenu publishes the bot's command menu for apps in one language, or with
+// code empty for all that have none of their own.
+func (t *Telegram) SetMenu(ctx context.Context, cmds []MenuCommand, code string) error {
 	if t == nil {
 		return nil
 	}
 	var ok bool
-	if err := t.call(ctx, t.hc, "setMyCommands", map[string]any{"commands": cmds}, &ok); err != nil {
+	if err := t.call(ctx, t.hc, "setMyCommands", map[string]any{"commands": cmds, "language_code": code}, &ok); err != nil {
 		return errors.New(t.hide(err))
 	}
 	return nil
@@ -204,6 +206,7 @@ type update struct {
 type sender struct {
 	Username  string `json:"username"`
 	FirstName string `json:"first_name"`
+	Lang      string `json:"language_code"`
 }
 
 func (s sender) display() string {

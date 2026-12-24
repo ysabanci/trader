@@ -20,6 +20,8 @@ import (
 	"github.com/tdewolff/minify/v2"
 	"github.com/tdewolff/minify/v2/css"
 	"github.com/tdewolff/minify/v2/js"
+
+	"trader/internal/lang"
 )
 
 // assetHandler serves the embedded panel.
@@ -64,14 +66,15 @@ var siblingSpecifier = regexp.MustCompile(`(\bfrom\s*|\bimport\s*\(\s*|\bimport\
 var cssURL = regexp.MustCompile(`url\(([A-Za-z0-9_./-]+\.(?:woff2|woff|png|svg))\)`)
 
 // newAssetHandler serves the files as written (tests read them back).
-func newAssetHandler(fsys fs.FS) *assetHandler { return buildAssets(fsys, false) }
+func newAssetHandler(fsys fs.FS) *assetHandler { return buildAssets(fsys, false, nil) }
 
 // buildAssets reads and rewrites every file once; with small it also
 // minifies the panel's own scripts and stylesheet — comments and spaces, a
 // third of what a first visit downloads, gzipped. The libraries under lib/
 // come minified already and are left alone; a file the minifier cannot read
-// is served as written.
-func buildAssets(fsys fs.FS, small bool) *assetHandler {
+// is served as written. With a dictionary the scripts and pages are put into
+// its language first (package lang).
+func buildAssets(fsys fs.FS, small bool, d *lang.Dict) *assetHandler {
 	h := &assetHandler{files: map[string][]byte{}, etags: map[string]string{}, ver: map[string]string{},
 		gz: map[string][]byte{}, csp: map[string]string{}, deps: map[string][]string{}}
 	var mini *minify.M
@@ -100,6 +103,16 @@ func buildAssets(fsys fs.FS, small bool) *assetHandler {
 		}
 		return nil
 	})
+	// A picture with words in it has one for English beside it, front.en.webp for
+	// front.webp: that set shows it under the picture's own name.
+	for n, b := range h.files {
+		if name := strings.Replace(n, ".en.", ".", 1); name != n {
+			if d != nil {
+				h.files[name] = b
+			}
+			delete(h.files, n)
+		}
+	}
 	names := make([]string, 0, len(h.files))
 	for n := range h.files {
 		names = append(names, n)
@@ -110,6 +123,7 @@ func buildAssets(fsys fs.FS, small bool) *assetHandler {
 	// names the typefaces' versions, the pages name everyone's.
 	for _, n := range names {
 		if strings.HasSuffix(n, ".js") && !strings.Contains(n, "/") {
+			h.files[n] = d.Script(n, h.files[n])
 			h.files[n] = siblingSpecifier.ReplaceAll(h.files[n], []byte(`$1$2@/$3$4`))
 			// Read while each import still has its own line: minified, they
 			// run together.
@@ -125,6 +139,7 @@ func buildAssets(fsys fs.FS, small bool) *assetHandler {
 	for _, n := range names {
 		if strings.HasSuffix(n, ".css") {
 			dir := path.Dir(n)
+			h.files[n] = d.Style(n, h.files[n])
 			h.files[n] = cssURL.ReplaceAllFunc(h.files[n], func(m []byte) []byte {
 				ref := path.Join(dir, string(cssURL.FindSubmatch(m)[1]))
 				if v, ok := h.ver[ref]; ok {
@@ -138,6 +153,7 @@ func buildAssets(fsys fs.FS, small bool) *assetHandler {
 	}
 	for _, n := range names {
 		if strings.HasSuffix(n, ".html") {
+			h.files[n] = d.Page(n, h.files[n])
 			h.page(n)
 			h.seal(n)
 		}

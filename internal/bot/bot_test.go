@@ -113,7 +113,7 @@ func TestRateLimitAnswersOnceThenKeepsQuiet(t *testing.T) {
 
 func TestHelpAndMenu(t *testing.T) {
 	b, _ := echoBot()
-	h := b.Help(false)
+	h := b.Help(false, "tr")
 	for _, want := range []string{"/fiyat <sembol> — Fiyat (kısa: f)", "ör. f btc", "Hesabınla:", "/islemler — İşlemler (kısa: i)", "Telegram'ı bağla"} {
 		if !strings.Contains(h, want) {
 			t.Errorf("yardımda %q yok:\n%s", want, h)
@@ -122,10 +122,10 @@ func TestHelpAndMenu(t *testing.T) {
 	if strings.Contains(h, "bozuk") {
 		t.Error("gizli komut yardımda")
 	}
-	if strings.Contains(b.Help(true), "Telegram'ı bağla") {
+	if strings.Contains(b.Help(true, "tr"), "Telegram'ı bağla") {
 		t.Error("bağlı sohbete bağlama ipucu verildi")
 	}
-	m := b.Menu()
+	m := b.Menu("tr")
 	if len(m) != 2 || m[0].Command != "fiyat" || m[1].Command != "islemler" {
 		t.Errorf("menü %+v", m)
 	}

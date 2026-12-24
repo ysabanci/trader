@@ -55,6 +55,8 @@ type Server struct {
 
 	streams streamCount // open live streams by account (terminal.go)
 
+	langs sync.Map // each account's language, as last read (language.go)
+
 	// Identity (identity.go). sessions is set by EnableSessions and is the
 	// only mode main installs; soleOwner exists for handler tests. With
 	// neither, every request is refused.
@@ -128,8 +130,10 @@ func New(f *feed.Feed, st *store.Store, webFS fs.FS, addr string) *Server {
 	if err != nil {
 		host = addr
 	}
-	return &Server{feed: f, store: st, web: webFS, host: host, assets: buildAssets(webFS, os.Getenv("TRADER_MINIFY") != "0"),
+	s := &Server{feed: f, store: st, web: webFS, host: host,
 		reqLimits: newLimiter(), liveGzip: newLiveGzip(), started: time.Now()}
+	s.assets = newPanels(webFS, os.Getenv("TRADER_MINIFY") != "0", s.langOf)
+	return s
 }
 
 // handlerTimeout bounds a single request's work. Unlike the server's
@@ -176,7 +180,7 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /api/admin/returns", s.adminReturns)
 	s.routePropRules(mux)
 	mux.Handle("/", s.assets)
-	return s.logging(s.guardHost(crossOrigin(securityHeaders(compress(s.withOwner(s.limit(s.guestGate(mux))))))))
+	return s.logging(s.guardHost(crossOrigin(securityHeaders(compress(s.pickLanguage(s.withOwner(s.language(s.limit(s.guestGate(mux))))))))))
 }
 
 // guardHost rejects requests whose Host header is not one this server answers

@@ -139,7 +139,7 @@ func TestMenuAndServiceChat(t *testing.T) {
 	}))
 	defer srv.Close()
 	tg := New("tok", "1", "", srv.URL)
-	if err := tg.SetMenu(context.Background(), []MenuCommand{{Command: "fiyat", Description: "Fiyat"}}); err != nil {
+	if err := tg.SetMenu(context.Background(), []MenuCommand{{Command: "fiyat", Description: "Fiyat"}}, "tr"); err != nil {
 		t.Fatal(err)
 	}
 	cmds, _ := body["commands"].([]any)
@@ -150,7 +150,7 @@ func TestMenuAndServiceChat(t *testing.T) {
 		t.Fatal("servis sohbeti yanlış tanındı")
 	}
 	var nilTG *Telegram
-	if nilTG.IsServiceChat("1") || nilTG.SetMenu(context.Background(), nil) != nil {
+	if nilTG.IsServiceChat("1") || nilTG.SetMenu(context.Background(), nil, "") != nil {
 		t.Fatal("kurulu olmayan Telegram")
 	}
 }

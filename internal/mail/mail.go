@@ -20,6 +20,7 @@ import (
 	"time"
 
 	"trader/internal/health"
+	"trader/internal/lang"
 )
 
 // Message is one e-mail.
@@ -213,44 +214,52 @@ func FromEnv(ctx context.Context, fallbackURL string) Config {
 /* ── the two messages ───────────────────────────────────────────────────── */
 
 var page = template.Must(template.New("mail").Parse(`<!doctype html>
-<html lang="tr"><body style="font-family:-apple-system,Segoe UI,Roboto,sans-serif;color:#1f2733;line-height:1.5">
-<p>Merhaba {{.Name}},</p>
+<html lang="{{.Lang}}"><body style="font-family:-apple-system,Segoe UI,Roboto,sans-serif;color:#1f2733;line-height:1.5">
+<p>{{.Hello}}</p>
 <p>{{.Lead}}</p>
 <p><a href="{{.Link}}" style="display:inline-block;background:#1f6feb;color:#fff;padding:10px 16px;border-radius:6px;text-decoration:none">{{.Button}}</a></p>
-<p style="color:#6b7686;font-size:13px">Bağlantı {{.Valid}} geçerli ve tek kullanımlık. Düğme çalışmazsa bu adresi tarayıcına yapıştır:<br>{{.Link}}</p>
+<p style="color:#6b7686;font-size:13px">{{.Valid}} {{.Paste}}<br>{{.Link}}</p>
 <p style="color:#6b7686;font-size:13px">{{.Ignore}}</p>
 </body></html>`))
 
-type content struct{ Name, Lead, Button, Link, Valid, Ignore string }
+type content struct{ Lang, Subject, Hello, Lead, Button, Link, Valid, Paste, Ignore string }
 
-func render(c content) (text, html string) {
+// write makes a message in the reader's language.
+func write(code, to, name string, c content) Message {
+	if code == "" {
+		code = lang.Turkish // a request from before there were two
+	}
+	d := lang.Load(code)
+	c.Lang, c.Hello = code, d.Say("Merhaba")+" "+name+","
+	for _, s := range []*string{&c.Subject, &c.Lead, &c.Button, &c.Valid, &c.Ignore} {
+		*s = d.Say(*s)
+	}
+	c.Paste = d.Say("Düğme çalışmazsa bu adresi tarayıcına yapıştır:")
 	var b bytes.Buffer
-	page.Execute(&b, c) // html/template escapes Name: it is whatever the applicant typed
-	text = fmt.Sprintf("Merhaba %s,\n\n%s\n\n%s:\n%s\n\nBağlantı %s geçerli ve tek kullanımlık.\n\n%s\n",
-		c.Name, c.Lead, c.Button, c.Link, c.Valid, c.Ignore)
-	return text, b.String()
+	page.Execute(&b, c) // html/template escapes the name: it is whatever the applicant typed
+	text := fmt.Sprintf("%s\n\n%s\n\n%s:\n%s\n\n%s\n\n%s\n", c.Hello, c.Lead, c.Button, c.Link, c.Valid, c.Ignore)
+	return Message{To: to, Subject: c.Subject, Text: text, HTML: b.String()}
 }
 
-// Activation is the mail sent once an admin approves a sign-up.
-func Activation(to, name, link string) Message {
-	text, html := render(content{
-		Name:   name,
-		Lead:   "Terminal başvurun onaylandı. Hesabını kullanmaya başlamak için etkinleştir.",
-		Button: "Hesabımı etkinleştir",
-		Link:   link, Valid: "7 gün",
+// Activation is the mail sent once an admin approves a sign-up, in the language
+// the request was made in.
+func Activation(code, to, name, link string) Message {
+	return write(code, to, name, content{
+		Subject: "Terminal hesabın onaylandı",
+		Lead:    "Terminal başvurun onaylandı. Hesabını kullanmaya başlamak için etkinleştir.",
+		Button:  "Hesabımı etkinleştir", Link: link,
+		Valid:  "Bağlantı 7 gün geçerli ve tek kullanımlık.",
 		Ignore: "Bu başvuruyu sen yapmadıysan bu e-postayı yok say; bağlantı kullanılmazsa hesap açılmaz.",
 	})
-	return Message{To: to, Subject: "Terminal hesabın onaylandı", Text: text, HTML: html}
 }
 
 // PasswordReset is the mail sent for "forgot password".
-func PasswordReset(to, name, link string) Message {
-	text, html := render(content{
-		Name:   name,
-		Lead:   "Terminal hesabın için şifre sıfırlama istendi.",
-		Button: "Yeni şifre belirle",
-		Link:   link, Valid: "30 dakika",
+func PasswordReset(code, to, name, link string) Message {
+	return write(code, to, name, content{
+		Subject: "Terminal şifre sıfırlama",
+		Lead:    "Terminal hesabın için şifre sıfırlama istendi.",
+		Button:  "Yeni şifre belirle", Link: link,
+		Valid:  "Bağlantı 30 dakika geçerli ve tek kullanımlık.",
 		Ignore: "Bunu sen istemediysen bu e-postayı yok say; şifren değişmez.",
 	})
-	return Message{To: to, Subject: "Terminal şifre sıfırlama", Text: text, HTML: html}
 }

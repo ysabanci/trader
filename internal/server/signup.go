@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"trader/internal/auth"
+	"trader/internal/lang"
 	"trader/internal/mail"
 	"trader/internal/store"
 )
@@ -107,8 +108,12 @@ func (s *Server) publicPage(w http.ResponseWriter, r *http.Request, file string)
 	s.assets.ServeHTTP(w, r2)
 }
 
-func (s *Server) link(path, token string) string {
-	return s.publicURL + path + "?token=" + token
+func (s *Server) link(page, token, code string) string {
+	to := s.publicURL + page + "?token=" + token
+	if code == lang.English {
+		to += "&lang=" + code // the page the mail opens speaks as the mail does
+	}
+	return to
 }
 
 func tooMany(w http.ResponseWriter) {
@@ -228,7 +233,7 @@ func (s *Server) register(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	id, err := s.store.CreateRegistration(store.Registration{Username: req.Username, FirstName: first, LastName: last,
-		Email: email, PasswordHash: hash, IP: ip, Agent: r.UserAgent()}, now)
+		Email: email, PasswordHash: hash, IP: ip, Agent: r.UserAgent(), Lang: s.langOf(r)}, now)
 	if errors.Is(err, store.ErrUsernameTaken) {
 		writeJSON(w, http.StatusConflict, fieldError{Error: "Bu kullanıcı adı alınmış", Field: "username"})
 		return
@@ -273,6 +278,7 @@ func (s *Server) activate(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, http.StatusInternalServerError, say("hesap açılamadı"))
 		return
 	}
+	s.setAccountLang(u.Owner(), s.langOf(r))
 	s.store.LogAuthEvent(store.AuthEvent{Time: now, UserID: u.ID, Email: u.Email, Kind: "account_activated", IP: ip, Agent: r.UserAgent()})
 	if err := s.startSession(w, r, u, now); err != nil {
 		writeErr(w, http.StatusInternalServerError, say("hesap açıldı ama oturum başlatılamadı, giriş yapın"))
@@ -324,7 +330,8 @@ func (s *Server) forgot(w http.ResponseWriter, r *http.Request) {
 		log.Printf("forgot: bağlantı kaydedilemedi: %v", err)
 		return
 	}
-	s.mailer.Enqueue(mail.PasswordReset(u.Email, displayName(u), s.link("/reset", tok)))
+	code := s.accountLang(u.Owner())
+	s.mailer.Enqueue(mail.PasswordReset(code, u.Email, displayName(u), s.link("/reset", tok, code)))
 	s.store.LogAuthEvent(store.AuthEvent{Time: now, UserID: u.ID, Email: u.Email, Kind: "reset_requested", IP: ip, Agent: r.UserAgent()})
 }
 
@@ -474,7 +481,7 @@ func (s *Server) approve(id int64, by, ip string) (map[string]any, error) {
 		return nil, err
 	}
 	now := time.Now()
-	if err := s.mailer.Enqueue(mail.Activation(reg.Email, reg.FirstName, s.link("/activate", tok))); err != nil {
+	if err := s.mailer.Enqueue(mail.Activation(reg.Lang, reg.Email, reg.FirstName, s.link("/activate", tok, reg.Lang))); err != nil {
 		return nil, err
 	}
 	if err := s.store.ApproveRegistration(id, hash, now, now.Add(activationTTL)); err != nil {

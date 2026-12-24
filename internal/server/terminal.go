@@ -16,6 +16,7 @@ import (
 	"sync"
 	"time"
 
+	"trader/internal/lang"
 	"trader/internal/live"
 	"trader/internal/market"
 	"trader/internal/news"
@@ -56,7 +57,7 @@ func (s *Server) Resubscribe() {
 // seedWatchlist gives an account the starting list if it has none. Every
 // account begins from the same defaults and diverges from there; a brand new
 // sign-in should land on a working terminal, not an empty panel.
-func (s *Server) seedWatchlist(owner string) {
+func (s *Server) seedWatchlist(owner, code string) {
 	items, err := s.store.Watchlist(owner)
 	if err == nil && len(items) == 0 {
 		for _, sym := range defaultWatchlist {
@@ -73,7 +74,7 @@ func (s *Server) seedWatchlist(owner string) {
 	// the store rather than inferred from row count, so an account that cleared
 	// its feeds on purpose is not handed them back.
 	if s.news != nil {
-		if err := s.news.SeedFor(owner); err != nil {
+		if err := s.news.SeedFor(owner, code == lang.English); err != nil {
 			log.Printf("server: %s için haber kaynakları kurulamadı: %v", owner, err)
 		}
 	}
@@ -174,7 +175,7 @@ func (s *Server) live(w http.ResponseWriter, r *http.Request) {
 	defer out.close()
 	w.WriteHeader(http.StatusOK)
 
-	own, viewer := owner(r), viewerKey(r)
+	own, viewer, english := owner(r), viewerKey(r), s.langOf(r) == lang.English
 	sub := s.hub.SubscribeFor(own)
 	defer sub.Close()
 	events := sub.C
@@ -183,6 +184,9 @@ func (s *Server) live(w http.ResponseWriter, r *http.Request) {
 		frame, err := ev.Frame() // shared with every stream the hub sent it to
 		if err != nil {
 			return true
+		}
+		if english {
+			frame = liveText(ev.Type, frame)
 		}
 		return out.write(frame) == nil
 	}
@@ -565,6 +569,9 @@ func (s *Server) newsList(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	query.BeforeID = q.Get("before_id")
+	if len(query.Sources) == 0 && s.sampleInEnglish(r) {
+		query.Sources = s.sampleNews(query.Owner)
+	}
 	items, err := s.store.News(query)
 	if err != nil {
 		writeErr(w, http.StatusInternalServerError, err)
@@ -594,10 +601,32 @@ func (s *Server) newsSources(w http.ResponseWriter, r *http.Request) {
 		Refused bool `json:"refused,omitempty"`
 	}
 	rows := make([]row, 0, len(configured))
+	turkish, english := news.InTurkish(), s.sampleInEnglish(r)
 	for _, src := range configured {
+		src.Enabled = src.Enabled && !(english && turkish[src.URL])
 		rows = append(rows, row{NewsSource: src, Count: counts[src.URL], Refused: s.news != nil && s.news.Refused(src.URL)})
 	}
 	writeJSON(w, http.StatusOK, rows)
+}
+
+// The sample account is one for every visitor, set up by nobody: its Turkish
+// feeds are off for those who read it in English.
+func (s *Server) sampleInEnglish(r *http.Request) bool {
+	return inSample(r) && s.langOf(r) == lang.English
+}
+
+func (s *Server) sampleNews(owner string) []string {
+	list, err := s.store.NewsSourcesFor(owner)
+	if err != nil {
+		return nil
+	}
+	turkish, names := news.InTurkish(), []string{}
+	for _, src := range list {
+		if src.Enabled && !turkish[src.URL] {
+			names = append(names, src.Name)
+		}
+	}
+	return names
 }
 
 // newsAddSource lets an account follow a feed the defaults never had. Both an
