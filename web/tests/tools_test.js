@@ -110,6 +110,9 @@ const names = (texts) => rungs(texts).map((r) => r.ratio);
   TOOLS.fibRetracement.draw(ctx, [{ x: 10, y: 350 }, { x: 300, y: 20 }], style, { ...env, legend: { right: 400, bottom: 40 } });
   const got = rungs(texts), top = got.find((r) => r.ratio === "1");
   check("fib: sembol satırının altına düşen ad onun yanında", top.x > 400 && got.filter((r) => r.ratio !== "1").every((r) => r.x < 100), JSON.stringify(got));
+  const phone = recorder();
+  TOOLS.fibRetracement.draw(phone.ctx, [{ x: 10, y: 350 }, { x: 300, y: 20 }], style, { ...env, w: 310, legend: { right: 270, bottom: 40 } });
+  check("fib: yanında yer yoksa altında kalacak ad yazılmaz", !names(phone.texts).includes("1") && names(phone.texts).includes("0"), JSON.stringify(rungs(phone.texts)));
 }
 
 {
