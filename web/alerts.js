@@ -8,7 +8,7 @@
 
 import { $, el, refill, svg, api, post, put, patch, del, toast, guard, onLive, css, placeMenu, price, ticker, undoable, claimTouch, FINGER, quotes } from "./core.js";
 import { menuOpen } from "./popmenu.js";
-import { drawPart, spread, HOLDS } from "./labels.js";
+import { drawPart, spread, between, HOLDS } from "./labels.js";
 import { TOOLS } from "./tools.js";
 import { onPane, setPane, togglePane, sidePane, setRailCount, sheetFull } from "./sidebar.js";
 
@@ -1166,9 +1166,12 @@ export function paintAlerts(ctx, env) {
   env.after.push(() => {
     ctx.font = `11px ${c.font || "sans-serif"}`;
     ctx.textBaseline = "middle";
-    spread(rows, 0, env.plot.h).forEach((y, i) => env.labels.push({ y, x0: label(ctx, right - 8, y, rows[i].parts) }));
+    spread(rows, ...between(rows, ...env.rightClear, env.plot.h)).forEach((y, i) => env.labels.push({ y, x0: label(ctx, right - 8, y, rows[i].parts) }));
   });
 }
+
+// alertHits is what was written where, for the browser tests.
+export const alertHits = () => state.hits;
 
 // label draws a segmented tag ending at x, as the demo account's are, records
 // each part for the pointer, and answers where it starts.

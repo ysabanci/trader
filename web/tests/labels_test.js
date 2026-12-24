@@ -3,7 +3,7 @@
 // Labels that would lie over one another: spread keeps them apart, in order,
 // as near to where they belong as they fit, and lets the one that holds its
 // place stand.
-import { spread, HOLDS } from "../labels.js";
+import { spread, between, HOLDS } from "../labels.js";
 
 let failed = 0;
 const check = (name, ok, detail = "") => {
@@ -29,6 +29,13 @@ check("sığmayanlar üstten başlar", near(spread([box(5), box(6), box(7)], 0, 
 // The last price keeps its place with the countdown under it: a taller box.
 const last = { y: 200, up: 9, down: 24, weight: HOLDS };
 check("sayaçlı son fiyat: alttaki sayacın altına iner", near(spread([last, box(204), box(196)], 0, 500), [200, 233, 182]));
+
+// The legend lies over the top of the column, the table over its top or foot.
+const two = [box(20), box(30)];
+check("üstteki yazının altından başlar", near(spread(two, ...between(two, 90, 500, 500)), [99, 117]));
+check("alttaki tablonun üstünde biter", near(spread([box(490)], ...between([box(490)], 0, 400, 500)), [391]));
+check("sığmazsa yazının altına girer, taşmaz", near(spread(two, ...between(two, 480, 500, 500)), [473, 491]));
+check("altta yer yoksa bütün boy kullanılır", between([box(1), box(2), box(3)], 0, 30, 500).join() === "0,500");
 
 // Whatever is asked, nothing overlaps and the order is kept.
 let seed = 7;

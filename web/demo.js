@@ -8,7 +8,7 @@
 
 import { $, $$, el, api, post, del, toast, guard, onLive, css, signed, quotes, placeMenu, money, compact, stamp, ask, markChange, claimTouch, FINGER, goTo } from "./core.js";
 import { chime } from "./alerts.js";
-import { drawPart, spread, priceTag, HOLDS } from "./labels.js";
+import { drawPart, spread, between, priceTag, HOLDS } from "./labels.js";
 import { onPane, setPane, sidePane, setRailCount } from "./sidebar.js";
 import { costOf } from "./proppick.js";
 import { feeLabel, openFees } from "./demofees.js";
@@ -781,7 +781,8 @@ export function paintDemo(ctx, env) {
     // An alert's label at the chart's other side is in the way on a narrow one.
     const reach = LABEL_X + Math.max(0, ...rows.map((r) => r.parts.reduce((w, p) => w + segmentWidth(ctx, p), 0)));
     const taken = env.labels.filter((l) => l.x0 < reach).map((l) => ({ y: l.y, up: LABEL_H / 2, down: LABEL_H / 2 + 1, weight: HOLDS }));
-    const ys = spread([...rows, ...taken], 0, env.plot.h);
+    const all = [...rows, ...taken];
+    const ys = spread(all, ...between(all, ...env.leftClear, env.plot.h));
     rows.forEach((r, i) => segments(ctx, LABEL_X, ys[i], r.parts));
   });
 }
