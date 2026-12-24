@@ -70,6 +70,8 @@ try {
   check("T3 demo firmanın kurallarıyla başladı", v.account.name === "Maven Trading 3-Step 2K · Faz 1" && v.account.balance === 2000 && v.trial?.dayFloor === 1960 && v.trial?.maxFloor === 1940, JSON.stringify(v.account).slice(0, 200));
   const bars = await text("#dd-trial");
   check("T4 bölmede kalan limitler ve hedef", /Günlük zarar kalan 40\.00 \$ taban 1,960\.00 \$ · yenilenme \d\d:\d\d/.test(bars) && /Toplam zarar kalan 60\.00 \$/.test(bars) && /Kâr hedefi kalan 60\.00 \$/.test(bars), bars);
+  const up = await js(`({ left: document.querySelector('#guard-pill .gp-val')?.textContent, label: document.querySelector('#guard-pill .gp-label')?.textContent })`);
+  check("T4b üst çubuktaki kalan, demonunki", up.left === "40.00" && up.label === "demo günlük", JSON.stringify(up));
   check("T5 seçicide iki demo, düğme Bırak", await js(`!document.getElementById('dd-demo').hidden && document.getElementById('dd-demo').options.length === 2 && document.getElementById('dd-reset').textContent === 'Bırak'`));
 
   // Lost to the day's limit: closed, locked and said.
@@ -170,7 +172,28 @@ try {
   check("T26 serbest demodaki işlemler sayıldı: geçen deneme ayrıldı, açık işlem yenisinde", plain.status === 200 && after.status === 200 && other === "" && /Serbest demomdaki 2 işlemi/.test(same)
     && v.account.name === "Maven Trading 3-Step 2K · Faz 1 #4" && v.account.balance === 2000 && v.positions.length === 1 && v.books["Maven Trading 3-Step 2K · Faz 1 #3"]?.state === "passed" && !v.demos.some((d) => d.name === "Demo"),
     JSON.stringify({ other, same, name: v.account.name, books }));
-  await postJSON(`/api/demo/positions/${v.positions[0]?.id}/close`, {});
+
+  // With a trade open the top bar, its panel, the account's worth, its limits
+  // and the demo's card say one thing and go on with the price, each figure
+  // where it stands: one replaced under the pointer loses its tip and its press.
+  await postJSON("/api/demo/orders", { symbol: SYM, side: "long", type: "market", lots: 0.05 });
+  await send("Page.navigate", { url: `${process.env.E2E_BASE || "http://127.0.0.1:18750"}/pano` }); await sleep(4000);
+  await click("#guard-pill", 600);
+  const says = () => js(`(() => {
+    const card = (t) => [...document.querySelectorAll('.home-card')].find((c) => c.querySelector('h3').textContent === t);
+    const fig = (box, t) => [...box.querySelectorAll('.home-fig')].find((x) => x.querySelector('span').textContent === t).querySelector('b');
+    const at = window.kept ||= { worth: document.querySelector('.hh-value'), open: fig(document.querySelector('.home-hero'), 'Açık K/Z'), card: fig(card('Demo hesap'), 'Net değer'),
+      left: card('Prop hesabı').querySelector('.hp-row b'), panel: document.querySelector('#guard-pop .gf-v'), room: document.querySelector('#guard-pop .gm-left') };
+    const num = (n) => parseFloat(n.textContent.replace('−', '-').replace(/[^\\d.-]/g, ''));
+    return { ...Object.fromEntries(Object.entries(at).map(([k, n]) => [k, num(n)])), bar: num(document.querySelector('#guard-pill .gp-val')), standing: Object.values(at).every((n) => n.isConnected), tip: at.room.title };
+  })()`);
+  const same2 = (...x) => x.every((n) => Math.abs(n - x[0]) < 0.006), opened = await says();
+  let now = opened;
+  for (let i = 0; i < 40 && !(now.worth !== opened.worth && same2(now.worth, now.card, now.panel) && same2(now.bar, now.left, now.room, now.worth - 1960)); i++) { await sleep(250); now = await says(); }
+  check("T27 açık işlemde üst çubuk, panel ve Pano aynı sayıyı söylüyor, fiyatla birlikte ve yerinde", now.worth !== opened.worth && same2(now.worth, now.card, now.panel) && same2(now.bar, now.left, now.room, now.worth - 1960)
+    && now.standing && now.tip.includes(`− 1,960.00`), JSON.stringify({ opened, now }));
+  await shot("trials_live");
+  for (const p of (await view()).positions) await postJSON(`/api/demo/positions/${p.id}/close`, {});
 
   check("T25 konsolda hata yok", issues.filter((x) => !/400|favicon/.test(x)).length === 0, JSON.stringify(issues.slice(0, 4)));
 } catch (e) {

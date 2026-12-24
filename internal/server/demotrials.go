@@ -57,6 +57,7 @@ type demoTrial struct {
 	DayFloor  *float64      `json:"dayFloor"`
 	MaxFloor  *float64      `json:"maxFloor"`
 	NextReset time.Time     `json:"nextReset,omitzero"`
+	Today     float64       `json:"today"` // what closed since the firm's day began
 	Paused    bool          `json:"paused,omitempty"`
 	Progress  prop.Progress `json:"progress"`
 	// Next is the phase that follows a passed one, "" after the last.
@@ -81,8 +82,14 @@ func (s *Server) demoTrialOf(a store.DemoAccount, open []demoPosition) (*demoTri
 	}
 	if live, day, most, ok := s.demo.Standing(a.ID); ok {
 		out.DayStart, out.DayFloor, out.MaxFloor, out.Paused = live.DayStart, day, most, live.Paused != ""
-		if _, _, next, err := a.Rules.DayOf(time.Now()); err == nil {
+		if _, began, next, err := a.Rules.DayOf(time.Now()); err == nil {
 			out.NextReset = next
+			for _, t := range trades {
+				if t.ExitTime != nil && t.ExitTime.After(began) {
+					out.Today += t.PnL
+				}
+			}
+			out.Today = round2(out.Today)
 		}
 	}
 	if a.State == store.DemoPassed {

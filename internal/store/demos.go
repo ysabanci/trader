@@ -72,6 +72,7 @@ type DemoAccount struct {
 	Start    float64   `json:"start"`
 	Balance  float64   `json:"balance"`
 	Created  time.Time `json:"created"`
+	Picked   time.Time `json:"picked"` // when its owner last turned to it
 	// Fees says whose commission its trades pay: "" the firm whose rules it
 	// runs under, or of the prop account being tracked for a free demo;
 	// DemoNoFees nobody's, else a programme's as "firm|program".
@@ -104,19 +105,19 @@ type DemoAccount struct {
 	WorstMax float64 `json:"worstMax,omitempty"`
 }
 
-const demoColumns = `id, owner, name, currency, start_balance, balance, created, fees, rules, day_higher, price, price_currency, price_monthly,
+const demoColumns = `id, owner, name, currency, start_balance, balance, created, picked, fees, rules, day_higher, price, price_currency, price_monthly,
 	state, reason, ended, day_key, day_start, peak, paused, worst_day, worst_max`
 
 func scanDemo(sc scanner) (DemoAccount, error) {
 	var a DemoAccount
-	var created, ended int64
+	var created, picked, ended int64
 	var rules string
-	err := sc.Scan(&a.ID, &a.Owner, &a.Name, &a.Currency, &a.Start, &a.Balance, &created, &a.Fees, &rules, &a.DayHigher, &a.Price, &a.PriceCurrency, &a.PriceMonthly,
+	err := sc.Scan(&a.ID, &a.Owner, &a.Name, &a.Currency, &a.Start, &a.Balance, &created, &picked, &a.Fees, &rules, &a.DayHigher, &a.Price, &a.PriceCurrency, &a.PriceMonthly,
 		&a.State, &a.Reason, &ended, &a.DayKey, &a.DayStart, &a.Peak, &a.Paused, &a.WorstDay, &a.WorstMax)
 	if err != nil {
 		return a, err
 	}
-	a.Created = time.UnixMilli(created).UTC()
+	a.Created, a.Picked = time.UnixMilli(created).UTC(), time.UnixMilli(picked).UTC()
 	if ended > 0 {
 		t := time.UnixMilli(ended).UTC()
 		a.Ended = &t

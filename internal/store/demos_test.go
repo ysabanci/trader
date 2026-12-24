@@ -38,7 +38,8 @@ func TestDemosSideBySide(t *testing.T) {
 		t.Fatal(err)
 	}
 	got, err := s.DemoAccountOf("user:1")
-	if err != nil || got.ID != ruled.ID || got.Rules == nil || got.Rules.DailyLossPct != 5 || got.Price != 540 || got.Balance != 100000 {
+	if err != nil || got.ID != ruled.ID || got.Rules == nil || got.Rules.DailyLossPct != 5 || got.Price != 540 || got.Balance != 100000 ||
+		got.Picked.UnixMilli() != now.Add(3*time.Minute).UnixMilli() {
 		t.Fatalf("seçilen demo: %+v (%v)", got, err)
 	}
 	if err := s.PickDemo("user:2", ruled.ID, now); !errors.Is(err, ErrNoDemo) {

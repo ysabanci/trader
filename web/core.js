@@ -30,6 +30,45 @@ export function el(tag, attrs = {}, children = []) {
 // browser's own replaceChildren writes a null out as the word "null".
 export const refill = (node, ...parts) => node.replaceChildren(...parts.filter((c) => c !== null && c !== undefined && c !== false));
 
+// amend writes into a node what a newly built one like it says differently — its
+// words, class, tip and style — and leaves it standing: a tip being read or a
+// press under way is lost with a node that is replaced, and figures that go with
+// the price would be replaced every second. false, with nothing written, where
+// the two are not built alike.
+export function amend(node, like) {
+  if (!alike(node, like)) return false;
+  write(node, like);
+  return true;
+}
+
+const alike = (a, b) => a.nodeName === b.nodeName && a.childNodes.length === b.childNodes.length
+  && [...a.childNodes].every((c, i) => alike(c, b.childNodes[i]));
+
+function write(a, b) {
+  if (a.nodeType === Node.TEXT_NODE) {
+    if (a.data !== b.data) a.data = b.data;
+    return;
+  }
+  for (const { name } of [...a.attributes]) if (name !== "style" && !b.hasAttribute(name)) a.removeAttribute(name);
+  for (const { name, value } of b.attributes) if (name !== "style" && a.getAttribute(name) !== value) a.setAttribute(name, value);
+  if (a.style.cssText !== b.style.cssText) a.style.cssText = b.style.cssText;
+  a.childNodes.forEach((c, i) => write(c, b.childNodes[i]));
+}
+
+// paced makes of fn what may be asked for as often as the quotes come and runs
+// at most once in ms. What is asked inside that is put off to its end, not
+// dropped: the last price before a quiet spell is drawn too.
+export function paced(fn, ms = 1000) {
+  let last = 0, later = 0;
+  const run = () => { later = 0; last = Date.now(); fn(); };
+  return () => {
+    if (later) return;
+    const wait = ms - (Date.now() - last);
+    if (wait <= 0) run();
+    else later = setTimeout(run, wait);
+  };
+}
+
 // extLink renders a feed's link, or plain text when the address is not an
 // absolute http(s) URL. Links come from third-party feeds; a javascript: href
 // would run in the panel's own origin when clicked. The server already drops

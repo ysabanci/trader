@@ -99,6 +99,9 @@ func TestDemoTrialsAndTheNextPhase(t *testing.T) {
 	order("long", 1, 74005) // 1,000 at risk: 1%
 	btcAt(e, 73900)         // the stop
 	btcAt(e, 75000)
+	if _, v := do(t, h, "GET", "/api/demo", ""); num(t, v, "trial", "today") >= 0 || num(t, v, "trial", "today") != round2(num(t, v, "account", "balance")-100000) {
+		t.Fatalf("bugün kapanan: %v, bakiye %v", v["trial"], v["account"])
+	}
 	order("long", 10, 0)
 	btcAt(e, 74500) // −5,100 more
 	w, _ := do(t, h, "POST", "/api/demo/orders", `{"symbol":"binance:BTCUSDT","side":"long","type":"market","lots":1}`)

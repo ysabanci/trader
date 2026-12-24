@@ -3,7 +3,7 @@
 // The live arithmetic of the prop guard: equity from the open positions at the
 // side of the book they would close on, the floor that binds first, and what
 // the open stops would leave.
-import { measure, propRisk, _guard } from "../propguard.js";
+import { measure, propRisk, fromDemo, inUse, news, _guard } from "../propguard.js";
 import { quotes } from "../core.js";
 
 let failed = 0;
@@ -41,7 +41,7 @@ check("bağlayan taban günlük", m.kind === "günlük" && m.binding === m.daily
 check("stoplar vurursa", near(m.daily.afterStops, 100400 - 2000 - 666.67 - 96000), String(m.daily.afterStops));
 check("hedefe kalan", near(m.target.left, 110000 - m.equity));
 
-_guard.state.view = view;
+_guard.state.real = view;
 const r = propRisk(1000);
 check("fişte limitten pay", near(r.share, 1000 / m.daily.left) && r.kind === "günlük", JSON.stringify(r));
 check("seviye: yarıdan fazlası duruyor → ok", _guard.level(m) === "ok", _guard.level(m));
@@ -61,6 +61,44 @@ m = measure({ ...view, standing: { ...view.standing, dailyFloor: null, dailyLimi
 check("günlük limit yoksa toplam bağlar", m.daily === null && m.kind === "toplam" && m.binding === m.overall);
 
 check("hesap yokken ölçüm yok", measure(null) === null && measure({ positions: [] }) === null);
+
+// The demo in use, in a followed account's shape: 53.92 lost today of the 150
+// the day allows leaves 96.08, whatever a real account of the same programme
+// has left.
+const demo = {
+  account: { id: 8, name: "Breakout 5K #2", state: "open", start: 5000, balance: 4946.08, created: "2026-12-23T23:25:09Z", picked: "2026-12-24T11:13:07Z",
+    rules: { name: "Breakout 5K", initialBalance: 5000, currency: "USD", maxLossPct: 3, maxLossMode: "static" } },
+  equity: 4946.08, positions: [],
+  trial: { dayStart: 5000, dayFloor: 4850, maxFloor: 4850, nextReset: "2026-12-25T00:30:00Z", today: -53.92, progress: { target: 450 } },
+};
+const used = fromDemo(demo);
+m = measure(used);
+check("demonun kalanı bugünkü zararı sayar", near(m.binding.left, 96.08) && m.kind === "günlük" && near(used.standing.today, -53.92) && near(m.target.left, 503.92), JSON.stringify({ left: m.binding?.left, kind: m.kind, today: used.standing.today, target: m.target }));
+quotes.set("X", { symbol: "X", price: 100, bid: 100, ask: 100 });
+m = measure(fromDemo({ ...demo, positions: [{ symbol: "X", side: "long", lots: 2, entry: 110, stop: 105, contract: 1, rate: 1, fee: 1 }] }));
+check("demonun açık pozisyonu komisyonuyla sayılır, stopu da", near(m.equity, 4946.08 - 22) && near(m.binding.left, 74.08) && near(m.binding.afterStops, 4946.08 - 12 - 4850), JSON.stringify({ e: m.equity, b: m.binding }));
+check("biten ya da kuralsız demo izlenmez", fromDemo({ ...demo, account: { ...demo.account, state: "passed" } }) === null && fromDemo({ ...demo, trial: undefined }) === null && fromDemo(null) === null);
+const real = (balanceAt) => ({ account: { balanceAt }, standing: {}, profile: {} });
+const older = real("2026-12-23T23:23:47Z"), newer = real("2026-12-24T12:00:00Z");
+const press = (of, r) => ({ of, when: `${Date.parse(r.account.balanceAt)}|${Date.parse(used.picked)}` });
+check("hangi hesap: tek olan, yoksa en son kurulan ya da dönülen", inUse(older, null, null) === older && inUse({ account: null }, used, null) === used && inUse(older, used, null) === used && inUse(newer, used, null) === newer);
+check("seçilen sekme, ikisinden biri yeniden kurulana kadar geçerli", inUse(older, used, press("real", older)) === older && inUse(newer, used, press("demo", newer)) === used && inUse(newer, used, press("demo", older)) === newer);
+
+// A stop moved to the entry costs nothing, and is a stop.
+m = measure(fromDemo({ ...demo, positions: [{ symbol: "X", side: "long", lots: 2, entry: 100, stop: 100, contract: 1, rate: 1 }] }));
+check("girişe çekilen stop, stop sayılır", m.unstopped === 0 && near(m.ifStops, 0), JSON.stringify({ u: m.unstopped, s: m.ifStops }));
+
+// Both accounts are watched whichever is shown, and each level is said once.
+_guard.state.crossed.clear();
+const at = (equity, trial) => trial ? fromDemo({ ...demo, account: { ...demo.account, balance: equity }, equity }) : { ...view, positions: [], standing: { ...view.standing, balance: equity } };
+check("açılışta aşılmış seviye haber değil", news(at(4920, true)) === null && news(at(98400)) === null);
+const said = [news(at(4875, true)), news(at(4875, true)), news(at(96900)), news(at(95900)), news(at(4849, true))];
+check("yarı ve beşte dört iki hesap için de bir kez söylenir", said[0]?.text === "⚠ Demo: günlük zarar limitinin %80'i kullanıldı · kalan 25.00" && said[1] === null && /^⚠ Günlük zarar limitinin %80'i/.test(said[2]?.text || ""), JSON.stringify(said));
+check("limitin dolması: gerçek hesapta burada, demoda sunucudan", /^⛔/.test(said[3]?.text || "") && said[3].bad && said[4] === null, JSON.stringify(said));
+_guard.state.demo = used; _guard.state.view = used;
+check("Journal fişi demoya değil gerçek hesaba bakar", propRisk(1000)?.left === measure(view).binding.left);
+_guard.state.real = null;
+check("gerçek hesap yokken fişte limit yok", propRisk(1000) === null);
 
 if (failed) {
   console.log(`${failed} kontrol başarısız`);

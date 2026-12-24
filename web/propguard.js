@@ -1,17 +1,23 @@
-// The prop guard: how far the live account is from its firm's daily and
-// overall loss floors, right now.
+// The prop guard: how far the account in use is from its firm's daily and
+// overall loss floors, right now. That is the demo being looked at, when it runs
+// under a firm's rules, or the real account followed here; with both there, the
+// one last set up, started or turned to.
 //
-// Until the MT5 bridge brings the broker's own figures, the balance is the one
-// the trader last read off the platform plus what the journal says closed
-// after it (internal/prop, Stand), and the open journal trades are priced here
-// against the live quotes — so the floors move with the market, tick by tick.
+// Of a real account, until the MT5 bridge brings the broker's own figures, the
+// balance is the one the trader last read off the platform plus what the
+// journal says closed after it (internal/prop, Stand), and the open journal
+// trades are priced here against the live quotes — so the floors move with the
+// market, tick by tick.
 
-import { $, el, refill, svg, api, post, del, toast, guard, onLive, quotes, money, signed, ticker, ask } from "./core.js";
+import { $, el, refill, amend, paced, svg, api, post, del, toast, guard, onLive, quotes, money, signed, ticker, ask } from "./core.js";
 import { chime } from "./alerts.js";
 import { propPicker, loadPresets, nextPhase, profileName, rulesOf, rule } from "./proppick.js";
+import { standing } from "./trialmath.js";
 
 const state = {
-  view: null,      // the server's account view (/api/prop/account)
+  view: null,      // the account shown: real or demo, whichever is in use
+  real: null,      // the server's view of the followed account (/api/prop/account)
+  demo: null,      // the running demo in the same shape (fromDemo)
   profiles: [],
   editing: false,  // a form is open
   choosing: false, // it asks which account, though one is tracked
@@ -22,8 +28,7 @@ const state = {
   crossed: new Map(), // dayKey -> highest warning level already announced
   openDemo: () => {},  // demo.js's, handed over by app.js
   tz: () => -new Date().getTimezoneOffset(),
-  lastPaint: 0,
-  trailing: null, // a deferred repaint, at most one
+  drawn: "",      // whose panel stands open, to be written over in place
 };
 
 const LEVELS = [0.5, 0.8, 1]; // share of the daily limit used
@@ -46,28 +51,26 @@ export function useProfiles({ open, subscribe, reload }) {
     if (added && state.own) { state.pick = added.id; state.own = false; }
     state.profiles = list;
     if (isOpen() && state.editing) render();
-    if (state.view?.account) load(); // the tracked one may be what changed
+    if (state.real?.account) load(); // the tracked one may be what changed
   });
 }
 
 export function initPropGuard({ tz, openDemo } = {}) {
   if (tz) state.tz = tz;
   if (openDemo) state.openDemo = openDemo;
+  // demo.js reads the demo; what it finds is weighed here too.
+  document.addEventListener("demo-read", (ev) => {
+    const best = state.demo?.best, now = fromDemo(ev.detail);
+    if (now && state.demo?.standing.dayKey === now.standing.dayKey) now.best = best;
+    state.demo = now;
+    settle();
+  });
   $("#guard-pill")?.addEventListener("click", (ev) => toggle(ev.currentTarget));
   onLive("prop", () => load());
   onLive("resync", () => load());
-  // A position's value moves with its price; the pill repaints at most once
-  // a second however fast the quotes come.
-  onLive("quote", (q) => {
-    if (!state.view?.positions?.some((p) => p.symbol === q.symbol)) return;
-    // A quote inside the second is not dropped but deferred to its end:
-    // otherwise the last price before a quiet spell never reached the pill.
-    if (state.trailing) return;
-    const wait = 1000 - (Date.now() - state.lastPaint);
-    const paint = () => { state.trailing = null; state.lastPaint = Date.now(); refresh(); };
-    if (wait <= 0) paint();
-    else state.trailing = setTimeout(paint, wait);
-  });
+  // A position's value moves with its price.
+  const repaint = paced(refresh);
+  onLive("quote", (q) => { if ([state.real, state.demo].some((v) => holds(v, q.symbol))) repaint(); });
   load();
   // The day turns over on the server's next read; once a minute is enough.
   setInterval(load, 60 * 1000);
@@ -75,26 +78,81 @@ export function initPropGuard({ tz, openDemo } = {}) {
 }
 
 const load = guard(async () => {
-  state.view = await api("/api/prop/account");
-  refresh();
+  state.real = await api("/api/prop/account");
+  settle();
   document.dispatchEvent(new Event("prop-read"));
 });
 
-// propAccount says whether it is known yet if an account is tracked, and if
-// one is: the first steps ask (steps.js).
-export const propAccount = () => ({ read: !!state.view, tracked: !!state.view?.account });
+/* ── which account ──────────────────────────────────────────────────── */
+
+const CHOICE = "guard.of"; // {of: "demo"|"real", when}: the tab last pressed on this device
+
+function choice() {
+  try { return JSON.parse(localStorage.getItem(CHOICE) || "null"); } catch { return null; }
+}
+
+// at is when an account was last set up, started or turned to, by the server's
+// clock; when is both at once: a pressed tab holds until either is so anew.
+const at = (v) => Date.parse(v?.picked || v?.account?.balanceAt) || 0;
+const when = (real, demo) => `${at(real)}|${at(demo)}`;
+
+function choose(of) {
+  try { localStorage.setItem(CHOICE, JSON.stringify({ of, when: when(state.real, state.demo) })); } catch { /* private window */ }
+  settle();
+  changed(); // the Pano's card is about the same one
+}
+
+// inUse is the account the guard is about, of the real one followed and the
+// demo: the only one there is, or the one last set up, started or turned to.
+export function inUse(real, demo, chosen = choice()) {
+  if (!demo) return real;
+  if (!real?.standing) return demo;
+  if (chosen?.when === when(real, demo)) return chosen.of === "real" ? real : demo;
+  return at(real) > at(demo) ? real : demo;
+}
+
+// fromDemo is a demo's view (/api/demo) in the shape of a followed account, null
+// for one that is held to no rules or has ended.
+export function fromDemo(v) {
+  const a = v?.account, t = v?.trial, p = a?.rules;
+  if (!t || a.state !== "open") return null;
+  const made = (x, price) => ((x.side === "short" ? x.entry - price : price - x.entry) * x.contract * x.rate - (x.fee || 0)) * x.lots;
+  return {
+    trial: v, equity: v.equity, profile: { ...p, name: a.name }, account: { balance: a.start }, picked: a.picked,
+    standing: {
+      dayKey: `${a.id}|${t.nextReset}`, nextReset: t.nextReset, balance: a.balance, dayStart: t.dayStart, today: t.today,
+      dailyFloor: t.dayFloor, dailyLimit: t.dayFloor === null ? 0 : t.dayStart - t.dayFloor,
+      maxFloor: t.maxFloor, maxLimit: p.initialBalance * p.maxLossPct / 100,
+      target: t.progress.target > 0 ? a.start + t.progress.target : null,
+    },
+    positions: v.positions.map((x) => ({ ...x, contractSize: x.contract, stopLoss: x.stop > 0 ? made(x, x.stop) : 0 })),
+  };
+}
+
+function settle() {
+  state.view = inUse(state.real, state.demo);
+  refresh();
+}
+
+// propAccount says whether it is known yet if an account is followed or a
+// demo runs under a firm's rules, and if one does: the first steps ask
+// (steps.js).
+export const propAccount = () => ({ read: !!state.real, tracked: !!state.real?.account || !!state.demo });
 
 function refresh() {
-  const m = measure();
-  paintPill(m);
-  warn(m);
-  primeTicket(m);
-  if (isOpen() && !state.editing) render();
+  paintPill(measure());
+  // Whichever is shown, the other one's limit is not to be passed in silence.
+  for (const v of [state.real, state.demo]) warn(v);
+  primeTicket(measure(state.real));
+  if (!isOpen() || state.editing) return;
+  if (state.view?.standing) render();
+  else close(); // the demo it showed has ended
 }
 
 // primeTicket puts the account's equity into the order ticket's balance, so a
 // risk percentage sizes against the real account — unless the field was typed
 // in, and never while the ticket is open, where it would move under the hand.
+// The ticket writes to the Journal, which a demo is not kept in by hand.
 function primeTicket(m) {
   const input = $("#jr-balance");
   if (!m || !input || input.dataset.touched || $("#jr-dialog")?.open) return;
@@ -108,6 +166,9 @@ if (typeof document !== "undefined") {
 
 /* ── arithmetic ─────────────────────────────────────────────────────── */
 
+// holds says if an account's worth moves with a symbol's price.
+export const holds = (view, symbol) => !!view?.positions?.some((p) => p.symbol === symbol);
+
 // mark is the price a position would close at now: a long sells at the bid, a
 // short buys back at the ask.
 function mark(p) {
@@ -119,9 +180,9 @@ function mark(p) {
 
 function floating(p) {
   const px = mark(p);
-  if (px === null || !p.rate) return null;
+  if (px === null || !p.rate) return p.float ?? null; // a demo's comes priced
   const move = p.side === "short" ? p.entry - px : px - p.entry;
-  return move * p.lots * p.contractSize * p.rate;
+  return (move * p.contractSize * p.rate - (p.fee || 0)) * p.lots;
 }
 
 // measure is everything the pill and the panel show, from one reading of the
@@ -134,10 +195,21 @@ export function measure(view = state.view) {
     const f = floating(p);
     if (f === null) unpriced++;
     else open += f;
-    if (p.stopLoss) ifStops += p.stopLoss;
+    if (p.stop > 0 && p.rate > 0) ifStops += p.stopLoss; // 0 for one moved to the entry
     else unstopped++;
   }
   const equity = st.balance + open;
+  // A demo is weighed by the sums its own pane shows (demotrials.js), so that
+  // the two never say different things.
+  if (view.trial) {
+    view.best = Math.max(view.best ?? equity, equity);
+    const s = standing(view.trial, equity, view.best);
+    const room = (x) => x && { ...x, afterStops: st.balance + ifStops - x.floor };
+    const day = room(s.day), most = room(s.most);
+    const nearer = !day ? most : !most ? day : day.left <= most.left ? day : most;
+    return { st, equity, open, unpriced, ifStops, unstopped, daily: day, overall: most, binding: nearer,
+      target: s.goal && { level: st.target, left: s.goal.left, done: s.goal.done }, kind: nearer === day ? "günlük" : "toplam" };
+  }
   const daily = st.dailyFloor === null || st.dailyFloor === undefined ? null : {
     floor: st.dailyFloor, limit: st.dailyLimit,
     left: equity - st.dailyFloor,
@@ -160,10 +232,10 @@ export function measure(view = state.view) {
   return { st, equity, open, unpriced, ifStops, unstopped, daily, overall, binding, target, kind: binding === daily ? "günlük" : "toplam" };
 }
 
-// propRisk tells the order ticket what a stop would do to the account: the
-// share of today's remaining loss it spends. null without an account.
+// propRisk tells the order ticket what a stop would do to the real account: the
+// share of today's remaining loss it spends. null without one.
 export function propRisk(amount) {
-  const m = measure();
+  const m = measure(state.real);
   if (!m?.binding || !(amount > 0)) return null;
   const left = m.binding.left;
   return { left, share: left > 0 ? amount / left : Infinity, kind: m.kind };
@@ -178,6 +250,9 @@ function level(m) {
   const frac = b.left / b.limit;
   return frac < 0.2 ? "danger" : frac < 0.5 ? "warn" : "ok";
 }
+
+// whose names the account where there could be two.
+const whose = () => (state.view.trial ? "demo " : state.demo ? "gerçek " : "");
 
 const pausesDay = (m) => m.binding === m.daily && !!state.view.profile.dailyPauses;
 
@@ -203,43 +278,46 @@ function paintPill(m) {
   // room is read at a glance, the colour says how worried to be.
   const left = Math.max(0, Math.min(1, m.binding.limit > 0 ? m.binding.left / m.binding.limit : 0));
   pill.replaceChildren(shield,
-    el("span", { class: "gp-label", text: m.kind }),
+    el("span", { class: "gp-label", text: `${whose()}${m.kind}` }),
     el("span", { class: "gp-val", text }),
     el("span", { class: "gp-bar", "aria-hidden": "true" }, [el("i", { style: `width:${(left * 100).toFixed(1)}%` })]));
   pill.title = [
-    `${m.st && state.view.profile.name}`,
+    `${state.view.trial ? "Demo · " : ""}${state.view.profile.name}`,
     `Net değer ${money(m.equity)}`,
     m.daily ? `Günlük kalan ${money(m.daily.left)} (taban ${money(m.daily.floor)})` : null,
     m.overall ? `Toplam kalan ${money(m.overall.left)} (taban ${money(m.overall.floor)})` : null,
   ].filter(Boolean).join("\n");
 }
 
-// warn announces, once per prop day, the moments today's loss passes half,
-// four fifths and all of the daily limit. A level already passed when the page
-// loads is not news and is only shown.
-function warn(m) {
-  if (!m?.daily) return;
+// news is what to announce of an account, once per prop day: the moments
+// today's loss passes half, four fifths and all of the daily limit. A level
+// already passed when the page loads is not news and is only shown.
+export function news(v) {
+  const m = measure(v);
+  if (!m?.daily) return null;
   const key = m.st.dayKey;
   const reached = LEVELS.filter((l) => m.daily.used >= l).length;
-  if (!state.crossed.has(key)) {
-    state.crossed.set(key, reached);
-    return;
-  }
   const before = state.crossed.get(key);
-  if (reached <= before) return;
+  if (reached <= (before ?? -1)) return null;
   state.crossed.set(key, reached);
+  if (before === undefined) return null;
   const l = LEVELS[reached - 1];
+  if (v.trial && l >= 1) return null; // the server ends or pauses it there, and says so itself
   const text = l >= 1
-    ? state.view.profile.dailyPauses
+    ? v.profile.dailyPauses
       ? "⛔ Günlük zarar limiti doldu: firma bugünlük işlemi durdurur, hesap açık kalır"
       : `⛔ Günlük zarar limiti aşıldı: net değer ${money(m.equity)}, taban ${money(m.daily.floor)}`
-    : `⚠ Günlük zarar limitinin %${Math.round(l * 100)}${l === 0.5 ? "'si" : "'i"} kullanıldı · kalan ${money(m.daily.left)}`;
-  toast(text, l >= 1);
+    : `⚠ ${v.trial ? "Demo: günlük" : "Günlük"} zarar limitinin %${Math.round(l * 100)}${l === 0.5 ? "'si" : "'i"} kullanıldı · kalan ${money(m.daily.left)}`;
+  return { text, bad: l >= 1, tag: `guard-${key}-${reached}` };
+}
+
+function warn(v) {
+  const n = news(v);
+  if (!n) return;
+  toast(n.text, n.bad);
   chime();
   try {
-    if ("Notification" in window && Notification.permission === "granted") {
-      new Notification(text, { tag: `guard-${key}-${reached}` });
-    }
+    if ("Notification" in window && Notification.permission === "granted") new Notification(n.text, { tag: n.tag });
   } catch { /* the toast and the sound remain */ }
 }
 
@@ -281,7 +359,7 @@ const toggle = guard(async (anchor) => {
   pop.style.left = `${Math.round(Math.max(8, Math.min(a.right - w, innerWidth - w - 8)))}px`;
   load();
   // Which phase comes after the account's own, for the way to it.
-  if (state.view?.profile?.program) {
+  if (state.real?.profile?.program) {
     state.presets = await loadPresets().catch(() => null);
     if (isOpen() && !state.editing) render();
   }
@@ -300,34 +378,38 @@ function render() {
   if (!pop) return;
   const v = state.view;
   if (state.editing || !v?.standing) {
+    state.drawn = "";
     pop.replaceChildren(...form());
     return;
   }
   const m = measure();
   const p = v.profile;
-  const st = v.standing;
-  pop.replaceChildren(...[
+  const st = v.standing, demo = !!v.trial;
+  const tab = (of, text) => el("button", { type: "button", class: "tf-chip" + ((of === "demo") === demo ? " on" : ""), "aria-pressed": String((of === "demo") === demo), text, onclick: () => { choose(of); render(); } });
+  const parts = [
     el("div", { class: "pop-head guard-head" }, [
       el("div", {}, [
-        el("div", { text: profileName(p) }),
-        el("div", { class: "guard-sub", text: `günlük limit ${clock(st.nextReset)}'de yenilenir · ${p.currency}` }),
+        el("div", { text: demo ? p.name : profileName(p) }),
+        el("div", { class: "guard-sub", text: `${demo ? "demo hesabın" : "gerçek hesabın"}${p.currency === "USD" ? "" : ` · ${p.currency}`} · günlük limitin yenilenmesi ${clock(st.nextReset)}` }),
       ]),
-      el("button", { type: "button", class: "ghost small", text: "Bakiye", title: "Platformdaki bakiyeyi gir", onclick: () => { state.editing = true; render(); } }),
+      demo ? null : el("button", { type: "button", class: "ghost small", text: "Bakiye", title: "Platformdaki bakiyeyi gir", onclick: () => { state.editing = true; render(); } }),
     ]),
+    // Both there: which one the figures, and the one in the top bar, are of.
+    state.demo && state.real?.standing ? el("div", { class: "tf-chips guard-of", role: "group", "aria-label": "Hangi hesap" }, [tab("demo", "Demo"), tab("real", "Gerçek hesap")]) : null,
     el("div", { class: "guard-figures" }, [
       figure("Net değer", money(m.equity), "", m.unpriced ? `${m.unpriced} pozisyonun fiyatı yok` : "canlı",
         `Net değer = bakiye + açık K/Z\n= ${money(st.balance)} ${plus(m.open)}`),
-      figure("Bakiye", money(st.balance), "", "",
-        "Bakiye = girdiğin bakiye + o andan sonra Journal'da kapanan lotlu işlemlerin K/Z'si" +
-        `\n= ${money(v.account.balance)} ${plus(st.sinceAnchor || 0)}`),
+      figure("Bakiye", money(st.balance), "", "", demo
+        ? `Bakiye = başlangıç + kapanan işlemler\n= ${money(v.account.balance)} ${plus(st.balance - v.account.balance)}`
+        : "Bakiye = girdiğin bakiye + o andan sonra Journal'da kapanan lotlu işlemlerin K/Z'si" + `\n= ${money(v.account.balance)} ${plus(st.sinceAnchor || 0)}`),
       figure("Açık K/Z", change(m.open), cls(m.open), "",
-        "Her açık pozisyon: (canlı fiyat − giriş) × lot × kontrat büyüklüğü × kur\nLong bid'le, short ask'le değerlenir (kapatınca alacağın fiyat)"),
+        `Her açık pozisyon: (canlı fiyat − giriş) × lot × kontrat büyüklüğü × kur${demo ? " − komisyon" : ""}` + "\nLong bid'le, short ask'le değerlenir (kapatınca alacağın fiyat)"),
       figure("Bugün kapanan", change(st.today), cls(st.today), "",
         `Bu prop gününde (${clock(st.nextReset)} sıfırlamasından beri) kapanan işlemlerin K/Z toplamı`),
     ]),
     m.daily ? meter("Günlük zarar", m.daily, `taban ${money(m.daily.floor)} · gün başı ${money(st.dayStart)}`,
       `Kalan = net değer − günlük taban = ${money(m.equity)} − ${money(m.daily.floor)}` +
-      `\nGünlük taban = gün başı bakiye − ${p.dailyOfDayStart ? "gün başı bakiye" : "başlangıç"} × %${pctOf(p.dailyLossPct)} = ${money(st.dayStart)} − ${money(m.daily.limit)}` +
+      `\nGünlük taban = gün başı${demo ? "" : " bakiye"} − ${p.dailyOfDayStart ? `gün başı${demo ? "" : " bakiye"}` : "başlangıç"} × %${pctOf(p.dailyLossPct)} = ${money(st.dayStart)} − ${money(m.daily.limit)}` +
       `\nKullanılan = (gün başı − net değer) ÷ günlük limit`) : null,
     m.overall ? meter("Toplam zarar", m.overall, `taban ${money(m.overall.floor)} · ${modeLabel(p)}`,
       `Kalan = net değer − toplam taban = ${money(m.equity)} − ${money(m.overall.floor)}\n${floorRule(p)}`) : null,
@@ -336,23 +418,35 @@ function render() {
         el("span", { text: "Kâr hedefi" }),
         el("span", {
           class: "gm-left", text: m.target.left > 0 ? `kalan ${money(m.target.left)}` : "ulaşıldı ✓",
-          title: `Kalan = hedef − net değer = ${money(m.target.level)} − ${money(m.equity)}`,
+          title: demo ? `Kalan = hedef bakiye − bakiye = ${money(m.target.level)} − ${money(st.balance)}\nAçık işlemler kapanınca sayılır`
+            : `Kalan = hedef bakiye − net değer = ${money(m.target.level)} − ${money(m.equity)}`,
         }),
       ]),
       el("div", { class: "gm-bar" }, [bar(m.target.done)]),
-      el("div", { class: "gm-sub", text: `hedef ${money(m.target.level)}` }),
-      m.target.left <= 0 && nextPhase(state.presets, p) ? el("button", { type: "button", class: "primary small guard-next", text: passed(nextPhase(state.presets, p)), onclick: () => advance(p, nextPhase(state.presets, p)) }) : null,
+      el("div", { class: "gm-sub", text: `hedef ${money(m.target.level - p.initialBalance)} · bakiye ${money(m.target.level)} olunca` }),
+      !demo && m.target.left <= 0 && nextPhase(state.presets, p) ? el("button", { type: "button", class: "primary small guard-next", text: passed(nextPhase(state.presets, p)), onclick: () => advance(p, nextPhase(state.presets, p)) }) : null,
     ]) : null,
     stopsLine(m),
-    positions(v.positions),
-    el("div", { class: "guard-foot muted" }, [
-      el("div", { text: `Bakiye ${money(v.account.balance)}, ${stamp(v.account.balanceAt)} girildi` +
+    positions(v.positions, demo ? "Demoda açık pozisyon yok." : "Açık pozisyon yok. Journal'da açık duran, lotu yazılı işlemlerin burada görünür."),
+    el("div", { class: "guard-foot muted" }, demo ? [
+      el("div", { text: "Demoda işlem açtıkça bu rakamlar kendiliğinden değişir." }),
+      el("div", { class: "guard-links" }, [
+        el("button", { type: "button", class: "linkish", text: "Demoyu aç", onclick: () => { close(); state.openDemo(); } }),
+        state.real?.standing ? null : el("button", { type: "button", class: "linkish", id: "guard-follow", text: "Gerçek hesabımı izle", onclick: () => { Object.assign(state, { editing: true, choosing: true }); render(); } }),
+      ]),
+    ] : [
+      el("div", { text: `Girdiğin bakiye ${money(v.account.balance)} (${stamp(v.account.balanceAt)})` +
         (st.booked ? ` + sonra kapanan ${st.booked} işlem (${change(st.sinceAnchor)})` : "") }),
       v.unsized ? el("div", { class: "guard-warn", text: `${v.unsized} canlı işlemde lot yok; hesaba katılamadı.` }) : null,
-      el("div", { text: "Girdiğin bakiye ve Journal'daki işlemlerin kullanılıyor; platformdan saparsa Bakiye'den düzelt." }),
-      el("div", {}, ["Demo işlemlerin bu hesaba sayılmaz. ", el("button", { type: "button", class: "linkish", id: "guard-try", text: "Bu kurallarla demo başlat", onclick: tryOnDemo(p) })]),
+      el("div", { text: "Firmadaki gerçek hesabını izler; demo işlemlerin buna sayılmaz. Platformdan saparsa Bakiye'den düzelt." }),
+      el("div", { class: "guard-links" }, [el("button", { type: "button", class: "linkish", id: "guard-try", text: "Bu kurallarla demo başlat", onclick: tryOnDemo(p) })]),
     ]),
-  ].filter(Boolean));
+  ].filter(Boolean);
+  // The same account's again: only the figures have moved.
+  const key = JSON.stringify([demo, p]), old = [...pop.childNodes];
+  if (state.drawn === key && old.length === parts.length && parts.every((x, i) => amend(old[i], x))) return;
+  state.drawn = key;
+  pop.replaceChildren(...parts);
 }
 
 // plus writes the second term of a sum: "+ 120.00" or "− 80.00".
@@ -416,8 +510,8 @@ function stopsLine(m) {
   return el("div", { class: "guard-stops" + (m.unstopped || after < 0 ? " bad" : "") }, [text]);
 }
 
-function positions(list) {
-  if (!list?.length) return el("div", { class: "guard-pos-empty muted", text: "Açık pozisyon yok (günlükte açık, lotlu işlem)." });
+function positions(list, none) {
+  if (!list?.length) return el("div", { class: "guard-pos-empty muted", text: none });
   return el("div", { class: "guard-pos" }, list.map((p) => {
     const f = floating(p);
     return el("div", { class: "gp-row" }, [
@@ -432,7 +526,7 @@ function positions(list) {
 function stamp(iso) {
   const ms = Date.parse(iso);
   const days = Math.floor((Date.now() - ms) / 86400e3);
-  return days >= 1 ? `${days} gün önce ${clock(iso)}'de` : `${clock(iso)}'de`;
+  return days >= 1 ? `${days} gün önce ${clock(iso)}` : clock(iso);
 }
 
 /* ── setting the account up ─────────────────────────────────────────── */
@@ -440,7 +534,7 @@ function stamp(iso) {
 // form is what the panel holds while nothing is tracked or something is being
 // changed: which account it is, or only its balance.
 function form() {
-  const v = state.view;
+  const v = state.real;
   return v?.account && v?.profile && !state.choosing ? balanceForm(v) : setupForm(v);
 }
 
@@ -475,13 +569,12 @@ function figures(balance, more = "Bu hesapta daha önce işlem yaptım") {
 
 // begin has the server go on from these figures and shows the account.
 async function begin(profileId, numbers, said) {
-  state.view = await post("/api/prop/account", { profileId, ...numbers });
+  state.real = await post("/api/prop/account", { profileId, ...numbers });
   Object.assign(state, { editing: false, choosing: false, preset: null, pick: 0 });
   state.crossed.clear();
   toast(said);
-  refresh();
+  choose("real");
   render();
-  changed();
 }
 
 // changed tells the rest of the page that another account is tracked, or none.
@@ -565,7 +658,7 @@ function setupForm(v) {
   else if (state.pick) show(saved.find((p) => p.id === state.pick) || null);
   return [
     formHead(v?.account ? "Hesabı değiştir" : "Prop firmanı seç", "Firmanı, programını ve hesabının boyutunu seç; hedef ve limitler kendiliğinden gelir.",
-      v?.standing ? () => { Object.assign(state, { editing: false, choosing: false, preset: null }); render(); } : null),
+      state.view?.standing ? () => { Object.assign(state, { editing: false, choosing: false, preset: null }); render(); } : null),
     el("div", { class: "guard-form" }, [
       // One set up before is a press away, ahead of the questions.
       saved.length ? el("div", { class: "guard-saved" }, [el("span", { text: "Kayıtlı profillerin" }), saves]) : null,
@@ -609,7 +702,7 @@ function balanceForm(v) {
           onclick: guard(async () => {
             if (!(await ask({ title: "Prop hesabı takibi kaldırılsın mı?", text: "Profil ve günlük kayıtları durur; yalnız takip kapanır.", ok: "Kaldır", danger: true }))) return;
             await del("/api/prop/account");
-            state.view = null;
+            state.real = null;
             state.editing = false;
             $("#guard-pop").hidden = true;
             await load();

@@ -3,20 +3,36 @@
 // floors, the next release, the watchlist, the demo account, the last alerts
 // and the latest news. Each section leads to where the thing lives.
 
-import { $, el, api, guard, onLive, quotes, money, signed, ticker, ago, extLink, NUM_LOCALE, markChange, whoAmI, goTo } from "./core.js";
+import { $, el, amend, paced, api, guard, onLive, quotes, money, signed, ticker, ago, hhmm, extLink, NUM_LOCALE, markChange, whoAmI, goTo } from "./core.js";
 import { nextReleases } from "./calendar.js";
 import { rows, account, equityDays, latestAccount } from "./bookmath.js";
 import { balanceLine } from "./bookcharts.js";
 import { price } from "./chart.js";
 import { setPane } from "./sidebar.js";
 import { demoName, locked, tallyText } from "./demotrials.js";
-import { openDemo, showDemo } from "./demo.js";
+import { openDemo, showDemo, atQuotes } from "./demo.js";
+import { fromDemo, inUse, measure, holds } from "./propguard.js";
 
 const state = { go: null, timer: 0, watch: [], wired: false };
 
 const pct = (v) => (Number.isFinite(v) ? signed(v, (a) => `${a.toFixed(2)}%`) : "—");
 const usd = (v) => (Number.isFinite(v) ? `${signed(v, money)} $` : "—");
 const cls = (v) => (v > 0 ? "pos" : v < 0 ? "neg" : "");
+
+// The figures that go with the price of an open trade. moves draws one from the
+// demo d and keeps how to write it again; move does so for all of them.
+let moving = [];
+
+function moves(d, build) {
+  const node = build(d);
+  moving.push((now) => amend(node, build(now)));
+  return node;
+}
+
+const move = paced(() => {
+  const now = atQuotes(state.last?.demo);
+  for (const again of moving) again(now);
+});
 
 // initHome is told how to reach the other pages: go(view), and openSymbol.
 export function initHome({ go, openSymbol }) {
@@ -33,7 +49,11 @@ export const loadHome = guard(async () => {
   }
   if (!state.wired) {
     state.wired = true;
-    onLive("quote", () => { if (!$("#view-home").hidden) paintWatch(); });
+    onLive("quote", (q) => {
+      if ($("#view-home").hidden) return;
+      paintWatch();
+      if (holds(state.last?.demo, q.symbol) || holds(state.last?.prop, q.symbol)) move();
+    });
     onLive("demo", () => { if (!$("#view-home").hidden) loadHome(); });
     onLive("alert", () => { if (!$("#view-home").hidden) loadHome(); });
     onLive("resync", () => { if (!$("#view-home").hidden) loadHome(); });
@@ -74,12 +94,14 @@ export const loadHome = guard(async () => {
 function paint(root, { watch, demo, prop, alerts, news, trades, settings }) {
   state.watchMissing = watch === undefined;
   state.watch = (watch?.items || watch || []).map((w) => w.symbol || w).filter(Boolean);
+  moving = [];
+  demo = atQuotes(demo);
   root.replaceChildren(
     hero(trades, settings, demo),
     // Three columns, each its own stack: a long watchlist leaves no hole
     // beside it.
     el("div", { class: "home-cols" }, [
-      [card("Prop hesabı", "Ayrıntı", () => $("#guard-pill")?.click(), propBody(prop)),
+      [card("Prop hesabı", "Ayrıntı", () => $("#guard-pill")?.click(), propBody(prop === undefined ? undefined : inUse(prop, fromDemo(demo)))),
         card("Demo hesap", "Grafiğe git", () => state.go("chart"), demoBody(demo))],
       [card("Sıradaki haber", "Takvim", () => $("#cal-pill")?.click(), releasesBody()),
         card("Son çalan alarmlar", "Alarmlar", () => { state.go("chart"); setTimeout(() => $("#btn-alerts")?.click(), 50); }, alertsBody(alerts))],
@@ -95,7 +117,7 @@ function paint(root, { watch, demo, prop, alerts, news, trades, settings }) {
 // sign-out clears every one (account.js).
 const HOME_CACHE = "home.cache:";
 const CACHE_DAYS = 7;
-const CACHE_SHAPE = 2; // raised when the answers kept change shape: a new page cannot draw an old one's
+const CACHE_SHAPE = 3; // raised when the answers kept change shape: a new page cannot draw an old one's
 
 async function cacheKey() {
   const me = await whoAmI().catch(() => null);
@@ -133,12 +155,13 @@ function hero(trades, s, demo) {
   const rs = rows((trades || []).filter((t) => t.book !== "backtest" && (!acct || t.account === acct)), s, start);
   const a = account(rs, s, start);
   const days = equityDays(rs);
-  const worth = live ? live.equity : a.balance, made = worth - start;
+  const worth = (d) => (live ? d.equity : a.balance), made = (d) => worth(d) - start;
   const today = new Date().toLocaleDateString("sv-SE", { timeZone: "Europe/Istanbul" });
   const day = days.find((d) => d.date === today)?.pnl ?? 0;
-  // A demo has its firm's target, none once it is funded or without a firm.
-  const target = live ? live.trial?.progress.target || 0 : a.target;
-  const left = Math.max(0, target - made);
+  // A demo has its firm's target, none once it is funded or without a firm. It
+  // counts what has been closed: an open profit passes nothing.
+  const target = live ? live.trial?.progress.target || 0 : a.target, closed = live ? live.account.balance : a.balance;
+  const left = Math.max(0, start + target - closed);
   const at = (d) => new Date(`${d}T00:00:00Z`);
   const date = (o) => new Intl.DateTimeFormat("tr-TR", { timeZone: "UTC", ...o });
   const dayShort = date({ day: "numeric", month: "short" }), dayLong = date({ weekday: "short", day: "numeric", month: "long", year: "numeric" });
@@ -146,16 +169,17 @@ function hero(trades, s, demo) {
   const box = el("section", { class: "home-hero" }, [
     el("div", { class: "hh-worth" }, [
       el("span", { class: "hh-name", text: `Net değer · ${acct ? `${acct} hesabı` : "hesabın"} · ${date({ weekday: "long", day: "numeric", month: "long" }).format(at(today))}` }),
-      el("b", { class: "hh-value", "data-money": "", text: `${fmt(worth)} $` }),
+      moves(live, (d) => el("b", { class: "hh-value", "data-money": "", text: `${fmt(worth(d))} $` })),
       el("span", { class: "hh-made" }, [
-        el("span", { class: `dir ${cls(made)}`, "data-money": "", text: `${usd(made)} (${pct(made / start * 100)})` }),
+        moves(live, (d) => el("span", { class: `dir ${cls(made(d))}`, "data-money": "", text: `${usd(made(d))} (${pct(made(d) / start * 100)})` })),
         days.length ? el("span", { class: "muted", text: ` başlangıç ${date({ day: "numeric", month: "long" }).format(at(days[0].date))}` }) : null,
       ]),
     ]),
     el("div", { class: "hh-stats" }, [
       stat("Bugün", usd(day), cls(day), "Bugün kapanan işlemlerin K/Z toplamı"),
-      live ? stat("Açık K/Z", usd(live.float), cls(live.float), "Açık pozisyonların canlı fiyatla K/Z'si; net değere dahildir") : null,
-      target > 0 ? stat("Hedefe kalan", left > 0 ? `${fmt(left, 0)} $` : "tamam", left > 0 ? "" : "pos", `Kâr hedefi ${fmt(target, 0)} $ (${live ? "firmanın kuralı" : "Journal › Ayarlar"})`) : null,
+      live ? moves(live, (d) => stat("Açık K/Z", usd(d.float), cls(d.float), "Açık pozisyonların canlı fiyatla K/Z'si; net değere dahildir")) : null,
+      target > 0 ? stat("Hedefe kalan", left > 0 ? `${fmt(left)} $` : "tamam", left > 0 ? "" : "pos",
+        `Kalan = hedef − bakiye = ${fmt(start + target)} − ${fmt(closed)}\nHedef ${fmt(target, 0)} $ kâr (${live ? "firmanın kuralı" : "Journal › Ayarlar"}); açık işlemler kapanınca sayılır`) : null,
     ]),
   ]);
   if (days.filter((d) => d.pnl !== null).length < 2) {
@@ -252,13 +276,13 @@ function demoBody(v) {
     others.length || a.rules ? el("p", { class: "home-sub", text: demoName(a) }) : null,
     el("div", { class: "home-figs" }, [
       markFig(fig("Bakiye", `${money(a.balance)} $`, "", "Bakiye = başlangıç + kapanan işlemlerin K/Z'si"), "home.demo.balance", a.balance),
-      fig("Net değer", `${money(v.equity)} $`, "", `Net değer = bakiye + açık K/Z\n= ${money(a.balance)} ${usd(v.float)}`),
-      fig("Açık K/Z", usd(v.float), cls(v.float), "Açık pozisyonların canlı fiyatla K/Z'si; long bid'le, short ask'le"),
+      moves(v, (d) => fig("Net değer", `${money(d.equity)} $`, "", `Net değer = bakiye + açık K/Z\n= ${money(a.balance)} ${usd(d.float)}`)),
+      moves(v, (d) => fig("Açık K/Z", usd(d.float), cls(d.float), "Açık pozisyonların canlı fiyatla K/Z'si; long bid'le, short ask'le")),
     ]),
-    ...(v.positions || []).slice(0, 3).map((p) => el("div", { class: "home-row" }, [
+    ...(v.positions || []).slice(0, 3).map((p, i) => el("div", { class: "home-row" }, [
       el("span", { class: `home-side ${p.side === "short" ? "neg" : "pos"}`, text: p.side === "short" ? "Short" : "Long" }),
       el("button", { type: "button", class: "home-link", text: ticker(p.symbol), onclick: () => state.openSymbol(p.symbol) }),
-      el("b", { class: `home-num ${cls(p.float)}`, text: usd(p.float) }),
+      moves(v, (d) => el("b", { class: `home-num ${cls(d.positions[i].float)}`, text: usd(d.positions[i].float) })),
     ])),
     v.positions?.length ? null : el("div", { class: "home-line" }, [
       el("p", { class: "home-empty", text: locked(v) || "Açık pozisyon yok." }),
@@ -285,32 +309,31 @@ function propBody(v) {
     cta("Prop firmanı seç", () => $("#guard-pill")?.click()),
   ]);
   // Each limit is a row: what is left of it, what it is worked out from, and
-  // under the row a rule that empties with it.
-  const line = (label, left, limit, note, tip) => {
-    const share = Math.max(0, Math.min(1, left / limit || 0)), low = share < 0.25;
-    return el("div", { class: `hp-row ${low ? "low" : ""}` }, [
-      el("span", { text: label }), el("b", { "data-money": "", text: `${money(left)} $`, title: tip }), el("small", { text: "kalan" }),
-      el("small", { class: "hp-note", text: note }),
+  // under the row a rule that empties with it. They are the sums the top bar's
+  // figure and its panel are drawn from (propguard.js), and as live.
+  const row = (label, of) => moves(null, () => {
+    const x = of(measure(v)), share = Math.max(0, Math.min(1, x.share || 0));
+    return el("div", { class: `hp-row ${x.c}` }, [
+      el("span", { text: label }), el("b", { "data-money": "", class: x.done ? "pos" : "", text: x.done ? "✓ tamam" : `${money(x.left)} $`, title: x.tip }), el("small", { text: x.done ? "" : "kalan" }),
+      el("small", { class: "hp-note", text: x.note }),
       el("i", { class: "hp-bar", style: `--left:${(share * 100).toFixed(1)}%` }),
     ]);
-  };
-  const start = v.profile?.initialBalance || 0;
-  const goal = st.target == null || !start ? null : st.target - start;
-  const come = goal > 0 ? Math.max(0, Math.min(1, (st.balance - start) / goal)) : 0;
+  });
+  const limit = (label, key, note, tip) => row(label, (m) => {
+    const { left, limit: all, floor } = m[key];
+    return { left, share: left / all, c: left / all < 0.25 ? "low" : "", note: note(m[key]), tip: `Kalan = net değer − ${key === "daily" ? "günlük" : "toplam"} taban = ${money(m.equity)} − ${money(floor)}${tip || ""}` };
+  });
+  const m = measure(v), start = v.profile.initialBalance;
   return el("div", { class: "hp-list" }, [
-    st.dailyFloor == null ? null : line("Günlük zarar", st.balance - st.dailyFloor, st.dailyLimit, `sınır ${money(st.dailyLimit)} $ · bugün ${usd(st.today)}`,
-      `Günlük limite = bakiye − günlük taban = ${money(st.balance)} − ${money(st.dailyFloor)}` +
-      `\nGünlük taban = gün başı bakiye ${money(st.dayStart)} − günlük limit ${money(st.dailyLimit)}` +
-      `\nBugün kapanan: ${usd(st.today)}. Açık pozisyonlar sayılmaz; canlı hali üst çubuktaki Prop panelinde`),
-    st.maxFloor == null ? null : line("Toplam zarar", st.balance - st.maxFloor, st.maxLimit, `taban ${money(st.maxFloor)} $`,
-      `Toplam limite = bakiye − toplam taban = ${money(st.balance)} − ${money(st.maxFloor)}`),
-    goal > 0 ? el("div", { class: "hp-row goal" }, [
-      el("span", { text: "Kâr hedefi" }),
-      el("b", { "data-money": "", class: come >= 1 ? "pos" : "", text: come >= 1 ? "✓ tamam" : `${money(st.target - st.balance)} $` }), el("small", { text: come >= 1 ? "" : "kalan" }),
-      el("small", { class: "hp-note", text: `hedef ${money(goal)} $ · ${Math.floor(come * 100)}%` }),
-      el("i", { class: "hp-bar", style: `--left:${(come * 100).toFixed(1)}%` }),
-    ]) : null,
-    st.dailyFloor == null && st.maxFloor == null ? fig("Bakiye", `${money(st.balance)} $`) : null,
+    el("p", { class: "home-sub", text: `${v.trial ? "Demo" : "Gerçek hesap"} · ${v.profile.name}` }),
+    m.daily ? limit("Günlük zarar", "daily", (x) => `sınır ${money(x.limit)} $ · bugün ${usd(st.today)}`,
+      `\nGünlük taban = gün başı ${money(st.dayStart)} − günlük limit ${money(m.daily.limit)}\nBu firma gününde (yenilenme ${hhmm(st.nextReset)}) kapanan: ${usd(st.today)}`) : null,
+    m.overall ? limit("Toplam zarar", "overall", (x) => `taban ${money(x.floor)} $`) : null,
+    m.target ? row("Kâr hedefi", ({ target: t, equity }) => ({
+      left: t.left, share: t.done, done: t.left <= 0, c: "goal", note: `hedef ${money(t.level - start)} $ · ${Math.floor(t.done * 100)}%`,
+      tip: v.trial ? `Kalan = hedef bakiye − bakiye = ${money(t.level)} − ${money(st.balance)}\nAçık işlemler kapanınca sayılır` : `Kalan = hedef bakiye − net değer = ${money(t.level)} − ${money(equity)}`,
+    })) : null,
+    m.daily || m.overall ? null : fig("Bakiye", `${money(st.balance)} $`),
   ]);
 }
 

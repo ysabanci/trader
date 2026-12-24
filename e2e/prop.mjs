@@ -109,7 +109,21 @@ try {
   const chosen = await steps("#demo-new");
   await js(`document.getElementById('demo-new').close()`);
   check("P0j Yeni demo, izlenen hesabın programı seçili açılıyor", chosen.firm === "FundedNext" && chosen.program === "Stellar 2-Step" && chosen.on.join() === "Faz 2,25K 199.99 $", JSON.stringify(chosen.on));
+  // The demo just started is what the bar and the panel are about now; the
+  // followed account is the other tab.
+  const bar = () => js(`({ label: document.querySelector('#guard-pill .gp-label').textContent, left: document.querySelector('#guard-pill .gp-val').textContent, tip: document.getElementById('guard-pill').title.split('\\n')[0] })`);
+  const own = await bar();
   await js(`document.getElementById('guard-pill').click()`); await sleep(900);
+  const shown = await panel();
+  await press(PANEL, "Gerçek hesap");
+  const other = { ...(await bar()), text: await panel() };
+  check("P0j2 üst çubuk demoyu izliyor; panelde Demo ve Gerçek hesap sekmeleri, seçilen üst çubukta", own.label === "demo günlük" && own.left === "1,250.00" && /^Demo · /.test(own.tip) && /demo hesabın/.test(shown) && /Demo Gerçek hesap/.test(shown)
+    && other.label === "gerçek günlük" && /gerçek hesabın/.test(other.text) && /demo işlemlerin buna sayılmaz/.test(other.text), JSON.stringify({ own, other: { ...other, text: other.text.slice(0, 120) }, shown: shown.slice(0, 160) }));
+  // Turning to a demo in its pane brings it back up there, on every device.
+  await js(`(() => { const s = document.getElementById('dd-demo'); s.dispatchEvent(new Event('change', { bubbles: true })); })()`); await sleep(1500);
+  const back = await bar();
+  check("P0j3 demo bölmesinden demoya dönülünce üst çubuk da döner", back.label === "demo günlük" && back.left === own.left, JSON.stringify(back));
+  await press(PANEL, "Gerçek hesap");
   await press(PANEL, "Bakiye"); await press(PANEL, "Hesabı değiştir"); await ready(PANEL);
   await choose(PANEL, "pp-firm", "Breakout"); await choose(PANEL, "pp-program", "1-Step Turbo"); await chip(PANEL, "Boyut", "5K");
   await b.shot("prop_panel_where");
