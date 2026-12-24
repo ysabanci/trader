@@ -390,7 +390,7 @@ export function paintICT(ctx, env, view) {
     if (yt === null || yb === null || Math.max(yt, yb) < 0 || Math.min(yt, yb) > bottom) continue;
     const color = b.dir === "up" ? up : down;
     const top = Math.min(yt, yb), h = Math.max(1, Math.abs(yb - yt));
-    zone(ctx, { x: Math.max(0, x0), y: top }, { x: now, y: top + h }, { color, fill: 0.14 }, { ...env, w: now },
+    zone(ctx, { x: Math.max(0, x0), y: top }, { x: now, y: top + h }, { color, fill: 0.11 }, { ...env, w: now },
       { mid: b.ce === undefined ? false : y(b.ce), dash: b.kind === "ifvg" ? [4, 3] : [], edge: b.kind === "ifvg" ? 0.5 : 0.25 });
     tag(b.label, top + h / 2, { color, prio: PRIO.gap });
     S.painted.boxes++;
@@ -483,7 +483,7 @@ export function paintICT(ctx, env, view) {
     if (Math.max(yt, yb) < 0 || Math.min(yt, yb) > bottom) continue;
     const color = e.dir === "up" ? up : down;
     const top = Math.min(yt, yb), h = Math.max(1, Math.abs(yb - yt));
-    zone(ctx, { x: Math.max(0, x0), y: top }, { x: now, y: top + h }, { color, fill: 0.08 }, { ...env, w: now }, { dash: [6, 4], edge: 0.35 });
+    zone(ctx, { x: Math.max(0, x0), y: top }, { x: now, y: top + h }, { color, fill: 0.065 }, { ...env, w: now }, { dash: [6, 4], edge: 0.35 });
     tag("OTE", top + h / 2, { color, prio: PRIO.ote });
     S.painted.entries++;
   }

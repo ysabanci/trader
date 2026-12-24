@@ -21,9 +21,9 @@ const EXT = 1e5; // far enough past any viewport to read as "infinite"
 //   style.ink   the colour is the theme's own, not one that was picked
 const wash = (ctx, env) => env?.under || ctx;
 
-// washOf is how strong a wash is: the trader's own once it was moved, else as
-// much as the colour bears — ink greys the ground sooner than a hue tints it.
-const washOf = (style) => (style.fill === undefined || style.fill === DEFAULT_STYLE.fill ? (style.ink ? 0.07 : 0.15) : style.fill);
+// washOf is how strong a wash is: what the style panel's slider says, less of it
+// for ink, which greys the ground sooner than a hue tints it.
+const washOf = (style) => (style.fill ?? DEFAULT_STYLE.fill) * (style.ink ? 0.6 : 1.25);
 
 // The style panel's 1–4, in pixels. A line between two points is drawn at LINE.
 // One that runs through the whole chart, and the rim of an area, are drawn
@@ -499,7 +499,7 @@ function priceLadder(ctx, a, b, style, env, ratios) {
     u.fillStyle = withAlpha(color, alpha);
     u.fillRect(x0, Math.min(yAt(from), yAt(to)), env.w - x0, Math.abs(yAt(to) - yAt(from)));
   };
-  if (rainbow(style, env)) for (let i = 1; i < ratios.length; i++) band(ratios[i - 1], ratios[i], levelColor(style, ratios[i], env), style.fill === DEFAULT_STYLE.fill ? 0.1 : style.fill);
+  if (rainbow(style, env)) for (let i = 1; i < ratios.length; i++) band(ratios[i - 1], ratios[i], levelColor(style, ratios[i], env), washOf(style) * 1.4);
   else band(...POCKET, style.color, washOf(style) * 1.3);
   segment(ctx, a, b, hair(style), env, { dash: [2, 4], alpha: 0.6 });
   rungs(ctx, x0, ratios.map((r) => [r, yAt(r)]), style, env);

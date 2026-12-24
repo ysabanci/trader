@@ -208,6 +208,15 @@ const names = (texts) => rungs(texts).map((r) => r.ratio);
   }
 }
 
+// The slider's every step is a step: less of it never washes stronger.
+{
+  const alpha = (fill, ink) => { const u = recorder(); TOOLS.rectangle.draw(recorder().ctx, [{ x: 100, y: 100 }, { x: 300, y: 250 }], { ...DEFAULT_STYLE, fill, ink }, { ...env, dpr: 1, under: u.ctx }); return Number(u.fills[0]?.style.match(/,([\d.e-]+)\)$/)?.[1] ?? 0); };
+  for (const ink of [true, false]) {
+    const steps = Array.from({ length: 26 }, (_, i) => alpha(i * 0.02, ink));
+    check(`dolgu kaydırıcısı her adımda artar (${ink ? "temanın rengi" : "seçilen renk"})`, steps.every((v, i) => !i || v > steps[i - 1]), JSON.stringify(steps));
+  }
+}
+
 // A band too thin to hold its name has it on the side the price is not.
 {
   const thin = (up) => { const r = recorder(); TOOLS.fvg.draw(r.ctx, [{ x: 100, y: 100 }, { x: 200, y: 106 }], { ...DEFAULT_STYLE, ink: true }, { ...env, up: "#00ff00", down: "#ff0000", dpr: 1, zoneUp: up }); return r.texts[0]; };
