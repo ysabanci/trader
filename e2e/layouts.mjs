@@ -2,6 +2,7 @@
 // Yahoo 4h, saved charts opening with their own objects.
 import { spawn } from "node:child_process";
 import { writeFileSync, mkdirSync } from "node:fs";
+import { ownPort } from "./lib.mjs";
 // Settings come from e2e/run.sh, which starts a fresh server for the suites.
 const E2E_EMAIL = process.env.E2E_EMAIL || "e2e@example.com";
 const E2E_PASSWORD = process.env.E2E_PASSWORD || "e2e-test-sifre-uzun-4417";
@@ -12,7 +13,7 @@ const BASE = process.env.E2E_BASE || "http://127.0.0.1:18750";
 const TMP = process.env.E2E_TMP || "/tmp/trader-e2e";
 const OUT = TMP + "/shots-1e";
 mkdirSync(OUT, { recursive: true });
-const port = 19265;
+const port = ownPort(19265);
 const chrome = spawn(CHROME, ["--headless=new", "--disable-gpu", "--no-first-run", `--remote-debugging-port=${port}`,
   `--user-data-dir=${TMP}/chrome-1e-${Date.now()}`, "--window-size=1440,900", "about:blank"], { stdio: "ignore" });
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));

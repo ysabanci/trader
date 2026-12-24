@@ -189,7 +189,7 @@ function chartRange(v, digits = state.digits) {
 export function chartOptions() {
   return {
     layout: {
-      background: { type: "solid", color: css("--chart-bg") },
+      background: { type: "solid", color: "transparent" }, // the stage's ground, and what is washed on it (.under-layer)
       textColor: css("--chart-text"),
       fontFamily: CHART_FONT,
       fontSize: 12,
@@ -321,8 +321,8 @@ export function seriesColors() {
     rise: up || css("--up"),
     fall: down || css("--down"),
     // The candles' own (themes.css), TradingView's with black outlines and
-    // wicks; a rising one is hollow, its body the chart's ground, when the
-    // trader asked for it (core.js setLook).
+    // wicks; a rising one is hollow, what is washed under it showing through,
+    // when the trader asked for it (core.js setLook).
     candleUp: up || css("--candle-up"),
     candleDown: down || css("--candle-down"),
     edgeUp: up || css("--candle-edge-up"),
@@ -385,6 +385,7 @@ export function initChart() {
 
   state.layer = new DrawingLayer({
     canvas: $("#draw-layer"),
+    under: $("#under-layer"),
     stage: $("#chart-stage"),
     chart: state.chart,
     series: state.main,
@@ -1963,11 +1964,11 @@ function paintSessions(ctx, env) {
   const last = (state.replay === null ? bars.length : state.replay) - 1;
   if (last < 0) return;
   const paneW = ts.width ? ts.width() : env.w;
-  // TradingView fills them at 40% with a firmer edge, over filled candles
-  // edged in black. A hollow candle is a thin line of its own colour, which
-  // that much fill would paint over, so elsewhere the box is a light tint.
+  // TradingView fills them at 40% with a firmer edge. Elsewhere the box is a
+  // light tint with a faint one. Both lie under the candles (env.under).
   const strong = currentTheme() === "tradingview";
-  const fill = strong ? "66" : "29", edge = strong ? "8c" : "66";
+  const fill = strong ? "66" : "18", edge = strong ? "8c" : "38";
+  ctx = env.under || ctx;
   // Two bars of the same session belong to one box only if nothing but the
   // bar length separates them; a gap in the data ends the box.
   const same = (a, b, zone) => b && killzoneAt(b.time) === zone && b.time - a.time <= sec;
@@ -2362,6 +2363,7 @@ function readLegendBox(env) {
   legendBox = { right: a.right - b.left, bottom: a.bottom - b.top };
   // What is left clear for the lines' labels: the demo's start under the legend,
   // the alerts' end beside the axis, where the table may stand.
+  env.legend = legendBox;
   env.leftClear = [legendBox.bottom + 2, env.plot.h];
   env.rightClear = !table || table.left < plotW / 2 ? [0, env.plot.h] : high ? [table.bottom + 2, env.plot.h] : [0, table.top - 2];
 }
@@ -2724,6 +2726,10 @@ async function takeSnapshot() {
   out.width = base.width;
   out.height = base.height;
   const ctx = out.getContext("2d");
+  const under = $("#under-layer");
+  ctx.fillStyle = css("--chart-bg");
+  ctx.fillRect(0, 0, out.width, out.height);
+  ctx.drawImage(under, 0, 0, out.width, under.height * (out.width / under.width));
   ctx.drawImage(base, 0, 0);
   // Scaled by width only: the library rounds the picture's height its own way,
   // and stretching the layer to it would move every object off its price.

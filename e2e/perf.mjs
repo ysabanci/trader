@@ -11,6 +11,7 @@
 // the top document, so a chart drawn inside a cross-origin iframe is not seen.
 import { spawn } from "node:child_process";
 import { appendFileSync, writeFileSync } from "node:fs";
+import { ownPort } from "./lib.mjs";
 
 const BASE = process.env.E2E_BASE || "http://127.0.0.1:18750";
 const TMP = process.env.E2E_TMP || "/tmp/trader-e2e";
@@ -248,7 +249,7 @@ function report(name, profName, r) {
 
 const profiles = (process.env.PERF_PROFILES || "pc phone").split(/\s+/).filter(Boolean);
 const [mode, url, label] = process.argv.slice(2);
-let port = 19480;
+let port = ownPort(19480);
 for (const p of profiles) {
   const prof = PROFILES[p];
   if (!prof) throw new Error(`profil yok: ${p}`);

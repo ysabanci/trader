@@ -91,8 +91,9 @@ export class MiniChart {
     this.indLegend = el("div", { class: "ind-legend" });
     this.hostEl = el("div", { class: "chart-host" });
     this.canvas = el("canvas", { class: "draw-layer" });
+    this.under = el("canvas", { class: "under-layer" });
     this.stage = el("div", { class: "chart-stage cell-stage" }, [
-      this.hostEl, this.canvas, el("div", { class: "chart-legend" }, [this.legendMain, this.indLegend]),
+      this.under, this.hostEl, this.canvas, el("div", { class: "chart-legend" }, [this.legendMain, this.indLegend]),
     ]);
     this.root = el("div", { class: "chart-cell", "data-slot": String(this.slot) }, [
       el("div", { class: "cell-head", ondblclick: (ev) => { if (!ev.target.closest("input, select, button")) this.on.activate(this); } }, [
@@ -114,7 +115,7 @@ export class MiniChart {
     this.chart = LWC.createChart(this.hostEl, { ...this.env.chartOptions(), autoSize: true });
     this.main = this.chart.addSeries(LWC.CandlestickSeries, { ...candleColors(this.env.colors()), priceLineVisible: true, priceLineStyle: 1 });
     this.setScaleMode(this.env.scaleMode?.() || "normal");
-    this.layer = new DrawingLayer({ canvas: this.canvas, stage: this.stage, chart: this.chart, series: this.main, interactive: false });
+    this.layer = new DrawingLayer({ canvas: this.canvas, under: this.under, stage: this.stage, chart: this.chart, series: this.main, interactive: false });
     this.ind = new IndicatorSet({
       chart: this.chart, stage: this.stage, legend: this.indLegend,
       bars: () => this.candles, digits: () => this.digits,

@@ -50,7 +50,7 @@ await press('.lk-seg [data-value="full"]');
 const full = await candle();
 await press('.lk-seg [data-value="hollow"]');
 const empty = await candle();
-check("GR7 yükselen mum dolu ya da içi boş", full.body === blue.up && empty.body === "#1a1b1d" && empty.edge === blue.up, JSON.stringify({ full, empty }));
+check("GR7 yükselen mum dolu ya da içi boş", full.body === blue.up && empty.body === "transparent" && empty.edge === blue.up, JSON.stringify({ full, empty }));
 
 await press('.lk-switch[aria-label="Hareketi azalt"]');
 const calm = await b.js(`${b.MOD("core.js")}.then((m) => m.calm())`);

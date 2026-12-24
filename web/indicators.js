@@ -6,8 +6,12 @@
 // can carry its own set. The maths and the catalogue live in indmath.js.
 
 import { el, css, svg, uid, placeMenu, ICON, minus, grouped } from "./core.js";
-import { PALETTE } from "./tools.js";
 import { INDICATORS, GROUPS, defaultParams, cleanParams, searchIndicators, migrateLegacy, matchScore, fold } from "./indmath.js";
+
+// The colours an indicator's line is offered. They are drawn as they are in
+// every theme: a line has to be told from the next one, not to belong to the
+// chart as a drawing does (tools.js, PALETTE).
+const COLORS = ["#4c8dff", "#26a69a", "#ef5350", "#e0a93b", "#c77dff", "#4dd0e1", "#a3be8c", "#e2e8f0", "#7d8b9d"];
 
 const LWC = window.LightweightCharts;
 
@@ -479,7 +483,7 @@ export class IndicatorSet {
         grid.append(el("label", { text: label }));
         const current = () => (key.endsWith("Down") ? this.colorOf(this.find(id), o, true) : this.colorOf(this.find(id), o));
         const sw = el("div", { class: "swatches" });
-        const paint = () => sw.replaceChildren(...PALETTE.map((c) => el("button", {
+        const paint = () => sw.replaceChildren(...COLORS.map((c) => el("button", {
           type: "button", class: c.toLowerCase() === current().toLowerCase() ? "on" : "", style: `background:${c}`, title: c,
           onclick: () => { this.setColor(id, key, c); paint(); },
         })));

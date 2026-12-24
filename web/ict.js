@@ -19,6 +19,7 @@
 import { el, api, css, svg, ICON } from "./core.js";
 import { logicalToX } from "./coords.js";
 import { labelBoard, coverOver, nameColumn } from "./labels.js";
+import { zone } from "./tools.js";
 
 /* ── preferences ────────────────────────────────────────────────────── */
 
@@ -379,9 +380,9 @@ export function paintICT(ctx, env, view) {
   // A live object's name, at its right end.
   const tag = (text, yy, o) => label(text, names, Math.max(7, Math.min(bottom - 7, yy)), { end: true, ...o });
 
-  // Gaps: faint boxes in the direction's colour up to the newest bar, the
-  // consequent encroachment dotted across. An inverted gap keeps a dashed
-  // frame: the same box, read the other way.
+  // Gaps: washed in the direction's colour up to the newest bar, as one drawn
+  // by hand is, the consequent encroachment dotted across. An inverted gap's
+  // edges are dashed: the same gap, read the other way.
   for (const b of sh.boxes) {
     const x0 = left(b.start);
     if (x0 === null || !visible(x0, now)) continue;
@@ -389,23 +390,8 @@ export function paintICT(ctx, env, view) {
     if (yt === null || yb === null || Math.max(yt, yb) < 0 || Math.min(yt, yb) > bottom) continue;
     const color = b.dir === "up" ? up : down;
     const top = Math.min(yt, yb), h = Math.max(1, Math.abs(yb - yt));
-    const L = Math.max(0, x0), R = now;
-    ctx.fillStyle = color + "1f";
-    ctx.fillRect(L, top, R - L, h);
-    ctx.lineWidth = 1;
-    if (b.kind === "ifvg") {
-      ctx.strokeStyle = color + "66";
-      ctx.setLineDash([4, 3]);
-      ctx.strokeRect(Math.round(L) + 0.5, Math.round(top) + 0.5, Math.round(R - L) - 1, Math.round(h) - 1);
-    }
-    const yc = b.ce === undefined ? null : y(b.ce);
-    if (yc !== null && h >= 6) {
-      const py = Math.round(yc) + 0.5;
-      ctx.strokeStyle = color + "80";
-      ctx.setLineDash([2, 3]);
-      ctx.beginPath(); ctx.moveTo(L, py); ctx.lineTo(R, py); ctx.stroke();
-    }
-    ctx.setLineDash([]);
+    zone(ctx, { x: Math.max(0, x0), y: top }, { x: now, y: top + h }, { color, fill: 0.11 }, { ...env, w: now },
+      { mid: b.ce === undefined ? false : y(b.ce), dash: b.kind === "ifvg" ? [4, 3] : [], edge: b.kind === "ifvg" ? 0.5 : 0.25 });
     tag(b.label, top + h / 2, { color, prio: PRIO.gap });
     S.painted.boxes++;
   }
@@ -497,14 +483,7 @@ export function paintICT(ctx, env, view) {
     if (Math.max(yt, yb) < 0 || Math.min(yt, yb) > bottom) continue;
     const color = e.dir === "up" ? up : down;
     const top = Math.min(yt, yb), h = Math.max(1, Math.abs(yb - yt));
-    const L = Math.max(0, x0);
-    ctx.fillStyle = color + "0f";
-    ctx.fillRect(L, top, now - L, h);
-    ctx.strokeStyle = color + "4d";
-    ctx.lineWidth = 1;
-    ctx.setLineDash([6, 4]);
-    ctx.strokeRect(Math.round(L) + 0.5, Math.round(top) + 0.5, Math.round(now - L) - 1, Math.round(h) - 1);
-    ctx.setLineDash([]);
+    zone(ctx, { x: Math.max(0, x0), y: top }, { x: now, y: top + h }, { color, fill: 0.065 }, { ...env, w: now }, { dash: [6, 4], edge: 0.35 });
     tag("OTE", top + h / 2, { color, prio: PRIO.ote });
     S.painted.entries++;
   }

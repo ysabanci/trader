@@ -2,6 +2,7 @@
 // countdown, rail modes, bottom bar, no emoji left in the chrome.
 import { spawn } from "node:child_process";
 import { writeFileSync, mkdirSync } from "node:fs";
+import { ownPort } from "./lib.mjs";
 // Settings come from e2e/run.sh, which starts a fresh server for the suites.
 const E2E_EMAIL = process.env.E2E_EMAIL || "e2e@example.com";
 const E2E_PASSWORD = process.env.E2E_PASSWORD || "e2e-test-sifre-uzun-4417";
@@ -12,7 +13,7 @@ const BASE = process.env.E2E_BASE || "http://127.0.0.1:18750";
 const TMP = process.env.E2E_TMP || "/tmp/trader-e2e";
 const OUT = TMP + "/shots-tv";
 mkdirSync(OUT, { recursive: true });
-const port = 19285;
+const port = ownPort(19285);
 const chrome = spawn(CHROME, ["--headless=new", "--disable-gpu", "--no-first-run", `--remote-debugging-port=${port}`,
   `--user-data-dir=${TMP}/chrome-tve-${Date.now()}`, "--window-size=1440,900", "about:blank"], { stdio: "ignore" });
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -97,6 +98,68 @@ const inPlot = await S(`const o = document.getElementById('draw-layer'), sc = o.
   return { ray, level };`);
 const pink = (p) => p[0] > 200 && p[1] < 60 && p[2] > 200 && p[3] > 200;
 check("T6b çizim fiyat eksenine taşmıyor, yatay çizginin fiyatı eksende", pink(inPlot.ray.plot) && inPlot.ray.axis[3] === 0 && pink(inPlot.level.plot) && pink(inPlot.level.axis), JSON.stringify(inPlot));
+// What a drawing washes lies on #under-layer, behind the candles, which are
+// clear of any tint; #draw-layer holds only its rim. A rectangle round some
+// candles, with a strong wash so it cannot be missed. Left in place for the
+// checks that follow, and taken away after them.
+const area = await S(`const o = document.getElementById('draw-layer'), u = document.getElementById('under-layer'), sc = o.width / o.getBoundingClientRect().width;
+  const ink = (c, x, y, w, h) => { const d = c.getContext('2d').getImageData(Math.round(x * sc), Math.round(y * sc), Math.max(1, Math.round(w * sc)), Math.max(1, Math.round(h * sc))).data; let n = 0; for (let i = 3; i < d.length; i += 4) n += d[i]; return n; };
+  const n = S.candles.length, bars = S.candles.slice(n - 40, n - 10), t = (i) => S.candles[i].time;
+  const x0 = Math.round(ts.logicalToCoordinate(n - 40)), x1 = Math.round(ts.logicalToCoordinate(n - 10));
+  const top = Math.max(8, S.main.priceToCoordinate(Math.max(...bars.map((b) => b.high))) - 30), bot = S.main.priceToCoordinate(Math.min(...bars.map((b) => b.low))) + 10;
+  const read = () => ({ inner: [ink(o, x0 + 4, top + 4, x1 - x0 - 8, bot - top - 8), ink(u, x0 + 4, top + 4, x1 - x0 - 8, bot - top - 8)], rim: ink(o, x0 - 3, top + 12, 6, bot - top - 24), strip: [...u.getContext('2d').getImageData(Math.round((x0 + x1) / 2 * sc), Math.round((top + 6) * sc), 1, 1).data] });
+  const before = read();
+  const body = bars.map((b, k) => ({ k, px: Math.abs(S.main.priceToCoordinate(b.open) - S.main.priceToCoordinate(b.close)) })).sort((a, b) => b.px - a.px)[0];
+  const c = bars[body.k], paint = document.createElement('canvas').getContext('2d'); paint.fillStyle = M.seriesColors()[c.close >= c.open ? 'candleUp' : 'candleDown']; paint.fillRect(0, 0, 1, 1);
+  S.layer.hidden = false;
+  S.layer.items = [{ id: 'e2e', tool: 'rectangle', z: 1, style: { color: '#ff00ff', width: 2, fill: 0.6 }, points: [{ time: t(n - 40), price: S.main.coordinateToPrice(top) }, { time: t(n - 10), price: S.main.coordinateToPrice(bot) }] }];
+  S.layer.redraw();
+  const stage = o.getBoundingClientRect();
+  return { before, after: read(), box: [x0, top, x1, bot], dpr: devicePixelRatio, stage: [stage.left, stage.top],
+    candle: { x: ts.logicalToCoordinate(n - 40 + body.k), y: (S.main.priceToCoordinate(c.open) + S.main.priceToCoordinate(c.close)) / 2, px: body.px, want: [...paint.getImageData(0, 0, 1, 1).data].slice(0, 3) } };`);
+const magenta = (p) => p[3] > 80 && p[0] > 200 && p[1] < 60 && p[2] > 200;
+// The saved picture is opaque: the wash over the chart's dark ground.
+const washed = (p) => p[0] > 120 && p[1] < 40 && p[2] > 120;
+check("T6c dikdörtgenin boyası alt tuvalde, çizim tuvalinde yalnız çerçevesi",
+  area.after.inner[1] > area.before.inner[1] + 100000 && area.after.inner[0] === area.before.inner[0] && area.after.rim > area.before.rim && magenta(area.after.strip), JSON.stringify(area));
+
+// A candle inside it is the candle's own colour, to the digit.
+await shot("tv-rect");
+const png = await send("Page.captureScreenshot", { format: "png" });
+// pixel reads one pixel of a picture, in the page itself.
+const pixel = (src, x, y) => js(`(async () => { const img = new Image(); img.src = ${JSON.stringify(src)}; await img.decode();
+  const c = document.createElement('canvas'); c.width = img.width; c.height = img.height; const g = c.getContext('2d'); g.drawImage(img, 0, 0);
+  const k = img.width / ${x.of}; return [...g.getImageData(Math.round(${x.at} * k), Math.round(${y} * k), 1, 1).data]; })()`);
+const wide = await js(`innerWidth`);
+const candlePx = (await pixel(`data:image/png;base64,${png.result.data}`, { at: area.stage[0] + area.candle.x, of: wide }, area.stage[1] + area.candle.y)).slice(0, 3);
+check("T6d dikdörtgenin içindeki mum ekran görüntüsünde kendi renginde", area.candle.px >= 3 && candlePx.join() === area.candle.want.join(), JSON.stringify({ candlePx, ...area.candle }));
+
+// The picture the camera button saves has the wash in it.
+await js(`document.getElementById('btn-screenshot').click()`);
+let saved = null;
+for (let i = 0; i < 20 && !saved; i++) { await sleep(250); saved = await js(`document.getElementById('save-preview').src.startsWith('data:image/png') ? document.getElementById('save-preview').src : null`); }
+const snap = saved && await pixel(saved, { at: (area.box[0] + area.box[2]) / 2, of: await js(`document.getElementById('draw-layer').getBoundingClientRect().width`) }, area.box[1] + 6);
+await js(`document.getElementById('save-cancel').click()`);
+check("T6e kaydedilen resimde dikdörtgenin boyası var", !!snap && washed(snap), JSON.stringify(snap));
+await S(`S.layer.items = []; S.layer.redraw();`);
+
+// A drawing left at the default colour is the theme's ink: another theme, another colour.
+const ink = async (theme) => {
+  await js(`${MOD("core.js")}.then((m) => m.setTheme('${theme}'))`); await sleep(500);
+  return S(`const o = document.getElementById('draw-layer'), sc = o.width / o.getBoundingClientRect().width, y = 60, x = 200;
+    S.layer.items = [{ id: 'e2e', tool: 'horizontal', z: 1, style: { color: '#4c8dff', width: 4 }, points: [{ time: S.candles.at(-10).time, price: S.main.coordinateToPrice(y) }] }];
+    S.layer.redraw();
+    const d = o.getContext('2d').getImageData(Math.round(x * sc), Math.round((y - 4) * sc), 1, Math.round(8 * sc)).data;
+    let best = 0; for (let i = 0; i < d.length; i += 4) if (d[i + 3] > d[best + 3]) best = i;
+    const paint = document.createElement('canvas').getContext('2d'); paint.fillStyle = getComputedStyle(document.documentElement).getPropertyValue('--accent').trim(); paint.fillRect(0, 0, 1, 1);
+    return { px: [...d.slice(best, best + 4)], accent: [...paint.getImageData(0, 0, 1, 1).data].slice(0, 3) };`);
+};
+const dark = await ink("grafit"), paper = await ink("kagit");
+const same = (r) => r.px[3] === 255 && r.px.slice(0, 3).every((v, i) => Math.abs(v - r.accent[i]) <= 2);
+check("T6f varsayılan renkteki çizim temayla renk değiştirir", same(dark) && same(paper) && dark.accent.join() !== paper.accent.join(), JSON.stringify({ dark, paper }));
+await S(`S.layer.items = []; S.layer.redraw();`);
+await js(`${MOD("core.js")}.then((m) => m.setTheme('grafit'))`); await sleep(500);
+
 
 // Ranges: 1G opens a day of 1m bars; 1Y a year of days.
 // A cold week of minute bars takes the provider several seconds: wait for the
@@ -132,14 +195,16 @@ await js(`document.getElementById('btn-log').click()`);
 // The toggle goes between the dark theme and the light one last used; the
 // TradingView theme keeps a white chart in a black frame.
 const look = async () => ({ ...(await js(`({ t: document.documentElement.dataset.theme, bar: getComputedStyle(document.querySelector('.chart-toolbar')).backgroundColor, meta: document.querySelector('meta[name="theme-color"]').content })`)),
-  chart: await S(`return S.chart.options().layout.background.color;`) });
+  // The library's ground is clear: the stage paints it, and the drawings' wash lies on it.
+  chart: await js(`(() => { const g = document.createElement('canvas').getContext('2d'); g.fillStyle = getComputedStyle(document.getElementById('chart-stage')).backgroundColor; return g.fillStyle; })()`),
+  lib: await S(`return S.chart.options().layout.background.color;`) });
 const put = async (id) => { await js(`${MOD("core.js")}.then((m) => m.setTheme('${id}'))`); await sleep(500); };
 const flip = async () => { await js(`document.getElementById('theme-toggle').click()`); await sleep(500); return look(); };
 const seen = [await look(), await flip(), await flip()];
 await put("krem");
 seen.push(await flip(), await flip());
 check("T11 tema düğmesi koyu ile son kullanılan açık arasında gider gelir", seen.map((x) => x.t).join(",") === "grafit,kagit,grafit,grafit,krem", JSON.stringify(seen.map((x) => x.t)));
-check("T11b grafik ve tarayıcı çubuğu temayla değişir", seen[0].chart === "#1a1b1d" && seen[0].meta === "#1a1b1d" && seen[1].chart === "#ffffff" && seen[1].meta === "#ffffff" && seen[4].chart === "#f5efe4", JSON.stringify(seen));
+check("T11b grafik ve tarayıcı çubuğu temayla değişir", seen[0].chart === "#1a1b1d" && seen[0].meta === "#1a1b1d" && seen[1].chart === "#ffffff" && seen[1].meta === "#ffffff" && seen[4].chart === "#f5efe4" && seen.every((x) => x.lib === "transparent"), JSON.stringify(seen));
 await put("tradingview");
 const tv = await look();
 check("T12 TradingView teması: beyaz grafik, siyah araç çubuğu", tv.chart === "#ffffff" && tv.bar === "rgb(0, 0, 0)" && tv.meta === "#000000", JSON.stringify(tv));

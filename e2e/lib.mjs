@@ -49,7 +49,12 @@ export function syntheticPrice(symbol, base, ms) {
   return base * (1 + waves + 0.0001 * unit(fnv("noise", symbol, String(Math.floor(sec / 60)))));
 }
 
+// ownPort moves a suite's debugging port with its server's (E2E_PORT): two runs
+// at once would otherwise share a browser, each driving the other's page.
+export const ownPort = (port) => port + (Number(new URL(BASE).port) || 18750) - 18750;
+
 export async function open({ port = 19291, width = 1440, height = 810, scale = 2, theme = "grafit" } = {}) {
+  port = ownPort(port);
   const chrome = spawn(process.env.E2E_CHROME || "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome", ["--headless=new", "--disable-gpu", "--no-first-run",
     `--remote-debugging-port=${port}`, `--user-data-dir=${TMP}/chrome-kl-${Date.now()}`, `--window-size=${width},${height}`, "about:blank"], { stdio: "ignore" });
   let target;

@@ -3,9 +3,9 @@
 // panel. Split out of chart.js, which it shares the chart's state with.
 
 import { alertAt, alertMenuItems, canAlert, openAlertDialog } from "./alerts.js";
-import { $, $$, el, guard, placeMenu, svg, toast, FINGER, touchIsClaimed } from "./core.js";
+import { $, $$, css, el, guard, placeMenu, svg, toast, FINGER, touchIsClaimed } from "./core.js";
 import { demoMenuItems } from "./demo.js";
-import { DEFAULT_STYLE, PALETTE, TOOLS, TOOL_GROUPS } from "./tools.js";
+import { PALETTE, TOOLS, TOOL_GROUPS, lookOf } from "./tools.js";
 import { TF_SECONDS, leaveSnapshot, price, state } from "./chart.js";
 import { holdMenu, closeMenu } from "./popmenu.js";
 
@@ -339,7 +339,7 @@ export function renderDrawList() {
         title: elsewhere ? `Yalnız ${item.visible.join(", ")} periyotlarında` : "",
         onclick: () => focusDrawing(item),
       }, [
-        el("span", { class: "dl-sw", style: `background:${item.style?.color || DEFAULT_STYLE.color}` }),
+        el("span", { class: "dl-sw", style: `background:${lookOf(item.style, css).color}` }),
         el("span", { class: "dl-name", text: itemLabel(item) }),
         elsewhere ? el("span", { class: "dl-tf", text: item.visible.join(" ") }) : null,
         iconBtn(item.hidden ? "Göster" : "Gizle",
@@ -464,10 +464,10 @@ function openStylePanel(anchor) {
       el("div", { class: "swatches" }, PALETTE.map((c) =>
         el("button", {
           type: "button",
-          class: item.style.color === c ? "on" : "",
-          style: `background:${c}`,
-          title: c,
-          onclick: () => apply({ color: c }),
+          class: item.style.color === c.color ? "on" : "",
+          style: `background:${css(c.token)}`,
+          title: c.name, "aria-label": c.name,
+          onclick: () => apply({ color: c.color }),
         }))),
       el("span", { text: "Kalınlık" }),
       el("input", {
@@ -490,7 +490,7 @@ function openStylePanel(anchor) {
       }),
       textTool ? el("span", { text: "Yazı" }) : null,
       textTool ? el("input", {
-        type: "range", min: "9", max: "22", step: "1", value: String(item.style.fontSize || 11),
+        type: "range", min: "11", max: "22", step: "1", value: String(item.style.fontSize || 12),
         oninput: (ev) => state.layer.restyleSelected({ fontSize: Number(ev.target.value) }),
       }) : null,
       el("span", { text: "Periyot" }),
