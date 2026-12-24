@@ -235,22 +235,22 @@ func render(c content) (text, html string) {
 func Activation(to, name, link string) Message {
 	text, html := render(content{
 		Name:   name,
-		Lead:   "Trader başvurun onaylandı. Hesabını kullanmaya başlamak için etkinleştir.",
+		Lead:   "Terminal başvurun onaylandı. Hesabını kullanmaya başlamak için etkinleştir.",
 		Button: "Hesabımı etkinleştir",
 		Link:   link, Valid: "7 gün",
 		Ignore: "Bu başvuruyu sen yapmadıysan bu e-postayı yok say; bağlantı kullanılmazsa hesap açılmaz.",
 	})
-	return Message{To: to, Subject: "Trader hesabın onaylandı", Text: text, HTML: html}
+	return Message{To: to, Subject: "Terminal hesabın onaylandı", Text: text, HTML: html}
 }
 
 // PasswordReset is the mail sent for "forgot password".
 func PasswordReset(to, name, link string) Message {
 	text, html := render(content{
 		Name:   name,
-		Lead:   "Trader hesabın için şifre sıfırlama istendi.",
+		Lead:   "Terminal hesabın için şifre sıfırlama istendi.",
 		Button: "Yeni şifre belirle",
 		Link:   link, Valid: "30 dakika",
 		Ignore: "Bunu sen istemediysen bu e-postayı yok say; şifren değişmez.",
 	})
-	return Message{To: to, Subject: "Trader şifre sıfırlama", Text: text, HTML: html}
+	return Message{To: to, Subject: "Terminal şifre sıfırlama", Text: text, HTML: html}
 }

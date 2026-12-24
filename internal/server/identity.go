@@ -6,6 +6,7 @@ import (
 	"net"
 	"net/http"
 	"net/url"
+	"path"
 	"strings"
 
 	"trader/internal/store"
@@ -63,6 +64,10 @@ var publicPaths = map[string]bool{
 	"/icon-192.png":      true,
 	"/icon-512.png":      true,
 	"/icon-maskable.png": true,
+	// The front page's picture, and the one a shared link shows.
+	"/front.webp":  true,
+	"/og.jpg":      true,
+	"/favicon.ico": true, // asked for by itself, whatever the page names
 	// The service worker that shows notifications. The browser checks it for
 	// updates on its own, sometimes long after the session ran out.
 	"/sw.js":             true,
@@ -126,6 +131,13 @@ func (s *Server) refuse(w http.ResponseWriter, r *http.Request) {
 	}
 	if r.Method == http.MethodGet && isPage(r.URL.Path) {
 		http.Redirect(w, r, "/login?next="+url.QueryEscape(r.URL.RequestURI()), http.StatusFound)
+		return
+	}
+	// A mistyped address, asked for by a person's browser: the front page
+	// rather than a bare line of text.
+	if r.Method == http.MethodGet && !strings.HasPrefix(r.URL.Path, "/api/") && !strings.Contains(path.Base(r.URL.Path), ".") &&
+		strings.Contains(r.Header.Get("Accept"), "text/html") {
+		http.Redirect(w, r, "/login", http.StatusFound)
 		return
 	}
 	if strings.HasPrefix(r.URL.Path, "/api/") {

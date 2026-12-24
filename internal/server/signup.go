@@ -118,7 +118,7 @@ func tooMany(w http.ResponseWriter) {
 
 /* ── sign-up ────────────────────────────────────────────────────────────── */
 
-const signupAccepted = "Başvurun alındı. Yönetici onayladığında e-postana bir etkinleştirme bağlantısı gelecek."
+const signupAccepted = "Başvurun alındı. Onaylanınca hesabını açacağın bağlantı e-postana gelecek; spam klasörüne de bak."
 
 func validEmail(e string) bool {
 	if len(e) > 254 || !strings.Contains(e, "@") {

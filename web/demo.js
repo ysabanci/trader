@@ -417,7 +417,9 @@ function syncTicket() {
     if (o.stop) { const v = pnl(pos, o.stop); parts.push(`<span class="neg">SL'de ${usd(v)}${share(v)}</span>`); }
     if (o.target) { const v = pnl(pos, o.target); parts.push(`<span class="pos">TP'de ${usd(v)}${share(v)}</span>`); }
     if (o.stop && o.target) parts.push(`R ${(Math.abs(o.target - entry) / Math.abs(entry - o.stop)).toFixed(2)}`);
-    parts.push(`<span class="muted">değer ${money(entry * o.lots * t.spec.contract * t.spec.rate)} $</span>`);
+    // What a move costs says more about a size than its value does.
+    const worth = entry * o.lots * t.spec.contract * t.spec.rate;
+    parts.push(`<span class="muted">değer ${money(worth)} $ · fiyat %1 oynarsa ±${money(worth / 100)} $</span>`);
     if (pos.fee > 0) parts.push(`<span class="muted" title="${state.view.fees.firm}: açılış ve kapanış toplamı; SL ve TP sonuçlarından düşüldü">komisyon ${money(pos.fee * o.lots)} $</span>`);
   }
   $("#dt-read", n).innerHTML = parts.join(" · ");

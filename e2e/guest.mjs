@@ -34,6 +34,12 @@ try {
   await js(`localStorage.clear()`); // a visitor's browser: lib.mjs shuts the first steps for the suites
   const buttons = await until(`[document.getElementById('login-guest')?.textContent, document.getElementById('login-sample')?.textContent].join(' | ')`);
   await shot("guest-login");
+  // The front page says what this is, and a shared link shows it.
+  const front = await js(`(async () => { const og = (p) => document.querySelector('meta[property="og:' + p + '"]')?.content || ''; const view = document.querySelector('.front-view'); await view.decode().catch(() => 0);
+    const lost = await fetch('/boyle-bir-sayfa-yok', { headers: { Accept: 'text/html' } }), pic = await fetch(new URL(og('image')).pathname);
+    return { said: document.querySelector('.front-about').innerText, view: view.naturalWidth, title: og('title'), pic: pic.status + ' ' + pic.headers.get('content-type'), lost: new URL(lost.url).pathname, icon: (await fetch('/favicon.ico')).status }; })()`);
+  check("ÖR0 giriş sayfası ne olduğunu, ücretsiz olduğunu ve deneme hesabının silineceğini söylüyor; paylaşılan bağlantının başlığı ve resmi var",
+    /Ücretsiz/.test(front.said) && /silinir/.test(front.said) && front.view > 600 && front.title.startsWith("Terminal") && front.pic === "200 image/jpeg" && front.lost === "/login" && front.icon === 200, JSON.stringify(front));
   let inside = await letIn("login-guest");
   await until(`!!document.querySelector('.guest-pill b')`);
   let top = await pill();

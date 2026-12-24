@@ -146,6 +146,7 @@ const maxBars = 200_000
 func (s *Server) Handler() http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /api/health", s.health)
+	mux.Handle("GET /favicon.ico", http.RedirectHandler("/icon-192.png", http.StatusMovedPermanently))
 	mux.HandleFunc("GET /api/meta", s.meta)
 	mux.HandleFunc("GET /api/candles", s.candles)
 	mux.HandleFunc("GET /api/quote", s.quote)

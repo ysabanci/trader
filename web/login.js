@@ -51,6 +51,19 @@ try {
   }
 } catch { /* storage off */ }
 
+// Someone who has signed in here before finds the form first; who was sent here
+// because the session ran out is told so.
+const asked = new URLSearchParams(location.search);
+try {
+  if (localStorage.getItem("signed-in") || asked.has("next")) document.documentElement.dataset.known = "";
+} catch { /* storage off */ }
+if (asked.has("expired")) {
+  const note = document.getElementById("login-note");
+  note.textContent = "Oturumun doldu, yeniden giriş yap.";
+  note.hidden = false;
+}
+if (matchMedia("(pointer: fine)").matches) email.focus();
+
 let retryTimer = null;
 
 function showError(text) {
@@ -71,7 +84,7 @@ function holdFor(seconds) {
       return;
     }
     submit.disabled = true;
-    submit.textContent = `${left} sn bekleyin`;
+    submit.textContent = `${left} sn bekle`;
     left--;
   };
   tick();
@@ -95,6 +108,7 @@ form.addEventListener("submit", async (ev) => {
       credentials: "same-origin",
     });
     if (res.ok) {
+      try { localStorage.setItem("signed-in", "1"); } catch { /* storage off */ }
       // Replace rather than push: Back should not return to the form. The
       // page that sent here (next, and an old #address) is where it lands.
       location.replace(nextPage() + location.hash);
@@ -104,13 +118,13 @@ form.addEventListener("submit", async (ev) => {
     password.value = "";
     password.focus();
     if (res.status === 429) {
-      showError(data.error || "Çok fazla deneme, biraz bekleyin");
+      showError(data.error || "Çok fazla deneme, biraz bekle");
       holdFor(Number(res.headers.get("Retry-After")) || 5);
       return;
     }
     showError(data.error || "Giriş yapılamadı");
   } catch {
-    showError("Sunucuya ulaşılamadı, bağlantınızı kontrol edin");
+    showError("Sunucuya ulaşılamadı, bağlantını kontrol et");
   }
   submit.disabled = false;
   submit.textContent = "Giriş yap";
@@ -141,7 +155,7 @@ async function openGuest(filled) {
     const data = await res.json().catch(() => ({}));
     showError(data.error || "Deneme hesabı açılamadı");
   } catch {
-    showError("Sunucuya ulaşılamadı, bağlantınızı kontrol edin");
+    showError("Sunucuya ulaşılamadı, bağlantını kontrol et");
   }
   guest.disabled = sample.disabled = false;
   pressed.textContent = said;
