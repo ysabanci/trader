@@ -348,6 +348,14 @@ if (typeof document !== "undefined" && typeof MutationObserver !== "undefined") 
   }, true);
 }
 const nf = (min, max) => new Intl.NumberFormat(NUM_LOCALE, { minimumFractionDigits: min, maximumFractionDigits: max });
+
+// grouped is the price axis's number style, by decimal places: 89,920.11, not
+// 89920.11. Kept, as a figure is written again on every tick.
+const byDigits = new Map();
+export function grouped(digits) {
+  if (!byDigits.has(digits)) byDigits.set(digits, nf(digits, digits));
+  return byDigits.get(digits);
+}
 const n0 = nf(0, 0), n1 = nf(0, 1), n2 = nf(2, 2);
 
 // minus writes a formatted figure's sign as a minus and not a hyphen, which
@@ -980,12 +988,12 @@ export function connectLive() {
 
 /* ── clock ───────────────────────────────────────────────────────────── */
 
-export function startClock() {
-  const node = $("#utc-clock");
+// startClock keeps the top bar's clock, which reads the time as the chart does:
+// now() is its text (chart.js zoneClock).
+export function startClock(now) {
+  const node = $("#top-clock");
   if (!node) return;
-  const tick = () => {
-    node.textContent = new Date().toISOString().slice(11, 19) + " UTC";
-  };
+  const tick = () => { node.textContent = now(); };
   tick();
   setInterval(tick, 1000);
 }

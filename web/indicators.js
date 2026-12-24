@@ -5,7 +5,7 @@
 // A class rather than module state so that each chart of a multi-chart layout
 // can carry its own set. The maths and the catalogue live in indmath.js.
 
-import { el, css, svg, uid, placeMenu, ICON } from "./core.js";
+import { el, css, svg, uid, placeMenu, ICON, minus, grouped } from "./core.js";
 import { PALETTE } from "./tools.js";
 import { INDICATORS, GROUPS, defaultParams, cleanParams, searchIndicators, migrateLegacy, matchScore, fold } from "./indmath.js";
 
@@ -439,7 +439,7 @@ export class IndicatorSet {
         const v = m.out[o.key]?.[i];
         return el("span", {
           style: `color:${o.type === "histogram" ? this.colorOf(inst, o, v < 0) : this.colorOf(inst, o)}`,
-          text: Number.isFinite(v) ? v.toFixed(precision) : "—",
+          text: Number.isFinite(v) ? minus(grouped(precision).format(v)) : "—",
         });
       }));
     }

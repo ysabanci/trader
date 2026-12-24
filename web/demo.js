@@ -8,7 +8,7 @@
 
 import { $, $$, el, api, post, del, toast, guard, onLive, css, signed, quotes, placeMenu, money, compact, stamp, ask, markChange, claimTouch, FINGER, goTo } from "./core.js";
 import { chime } from "./alerts.js";
-import { drawPart } from "./labels.js";
+import { drawPart, spread, priceTag, HOLDS } from "./labels.js";
 import { onPane, setPane, sidePane, setRailCount } from "./sidebar.js";
 import { costOf } from "./proppick.js";
 import { feeLabel, openFees } from "./demofees.js";
@@ -703,6 +703,11 @@ export function paintDemo(ctx, env) {
   const ground = css("--chart-bg"), quiet = css("--text-muted");
   const tone = (name) => ({ line: css(`--${name}`), ink: css(`--on-${name}`) });
   const entry = tone("accent"), loss = tone("down"), gain = tone("up");
+  const tag = (yy, price, hue) => env.tags.push(priceTag(yy, fmt(price), { fill: hue.line, ink: hue.ink }, c.font || "sans-serif"));
+  // The labels wait for every line; two that would lie over one another are
+  // written apart (labels.js), a dragged one on its line.
+  const rows = [];
+  const label = (yy, parts, held) => { if (yy > -LABEL_H / 2 && yy < env.plot.h + LABEL_H / 2) rows.push({ y: yy, up: LABEL_H / 2, down: LABEL_H / 2 + 1, weight: held ? HOLDS : 1, parts }); };
 
   for (const p of v.positions) {
     if (p.symbol !== sym) continue;
@@ -716,7 +721,6 @@ export function paintDemo(ctx, env) {
     const ye = y(p.entry);
     if (ye !== null) {
       line(ctx, ye, right, entry.line, []);
-      const x0 = 70;
       const parts = [
         { text: `${sideName(p.side)} ${lotsText(p.lots)}`, fill: entry.line, color: entry.ink, tip: "Demo pozisyon: yön ve lot. Düz çizgi giriş fiyatı." },
         { text: usd(live), fill: (live >= 0 ? gain : loss).line, color: (live >= 0 ? gain : loss).ink, tip: "Şu an kapatılsa kâr/zarar" },
@@ -726,8 +730,9 @@ export function paintDemo(ctx, env) {
       if (stop !== evenPrice(p) && inProfit(p)) parts.push({ text: "BE", fill: ground, color: entry.line, border: entry.line, act: "be", id: p.id, tip: "Stop'u başabaşa çek" });
       parts.push({ text: "½", fill: ground, color: quiet, border: quiet, act: "half", id: p.id, tip: "Yarısını piyasa fiyatından kapat" });
       parts.push({ text: "✕", fill: ground, color: quiet, border: quiet, act: "close", id: p.id, tip: "Pozisyonu piyasa fiyatından kapat" });
-      label(ctx, x0, ye, parts);
-      tag(ctx, right, env.w, ye, p.entry, entry);
+      label(ye, parts);
+      // Outlined: the last price, often beside it, is the solid one.
+      env.tags.push(priceTag(ye, fmt(p.entry), { fill: ground, ink: entry.line, edge: entry.line }, c.font || "sans-serif"));
     }
     for (const [kind, lv, hue] of [["stop", stop, loss], ["target", target, gain]]) {
       if (!(lv > 0)) continue;
@@ -735,12 +740,12 @@ export function paintDemo(ctx, env) {
       if (yl === null) continue;
       line(ctx, yl, right, hue.line, [4, 3]);
       const at = pnl(p, lv);
-      label(ctx, 70, yl, [
+      label(yl, [
         { text: kind === "stop" ? "SL" : "TP", fill: hue.line, color: hue.ink, act: "drag", kind, id: p.id, tip: `${kind === "stop" ? "Stop loss" : "Take profit"}: taşımak için sürükle` },
         { text: usd(at), fill: ground, color: hue.line, border: hue.line, act: "drag", kind, id: p.id, tip: "Bu seviyede kapanırsa kâr/zarar" },
         { text: "✕", fill: ground, color: quiet, border: quiet, act: "clear", kind, id: p.id, tip: `${kind === "stop" ? "Stop loss" : "Take profit"}'u kaldır` },
-      ]);
-      tag(ctx, right, env.w, yl, lv, hue);
+      ], drag?.id === p.id && drag.what === "position" && drag.kind === kind);
+      tag(yl, lv, hue);
       state.lines.push({ y: yl, what: "position", kind, id: p.id, base: lv });
     }
   }
@@ -752,11 +757,11 @@ export function paintDemo(ctx, env) {
     if (yo === null) continue;
     const hue = tone(o.side === "short" ? "sell" : "buy");
     line(ctx, yo, right, hue.line, [2, 3]);
-    label(ctx, 70, yo, [
+    label(yo, [
       { text: `${orderName(o)} ${lotsText(o.lots)}`, fill: hue.line, color: hue.ink, act: "drag", kind: "price", id: o.id, what: "order", tip: "Bekleyen demo emir: fiyatını değiştirmek için sürükle" },
       { text: "✕", fill: ground, color: quiet, border: quiet, act: "cancel", id: o.id, tip: "Emri iptal et" },
-    ]);
-    tag(ctx, right, env.w, yo, price, hue);
+    ], drag?.what === "order" && drag.id === o.id);
+    tag(yo, price, hue);
     state.lines.push({ y: yo, what: "order", kind: "price", id: o.id, base: o.price });
   }
 
@@ -766,10 +771,19 @@ export function paintDemo(ctx, env) {
     if (yd !== null) {
       const hue = drag.kind === "stop" ? loss : gain;
       line(ctx, yd, right, hue.line, [4, 3]);
-      tag(ctx, right, env.w, yd, drag.price, hue);
+      tag(yd, drag.price, hue);
     }
   }
   ctx.restore();
+  env.after.push(() => {
+    ctx.font = `11px ${c.font || "sans-serif"}`;
+    ctx.textBaseline = "middle";
+    // An alert's label at the chart's other side is in the way on a narrow one.
+    const reach = LABEL_X + Math.max(0, ...rows.map((r) => r.parts.reduce((w, p) => w + segmentWidth(ctx, p), 0)));
+    const taken = env.labels.filter((l) => l.x0 < reach).map((l) => ({ y: l.y, up: LABEL_H / 2, down: LABEL_H / 2 + 1, weight: HOLDS }));
+    const ys = spread([...rows, ...taken], 0, env.plot.h);
+    rows.forEach((r, i) => segments(ctx, LABEL_X, ys[i], r.parts));
+  });
 }
 
 function line(ctx, yy, right, color, dash) {
@@ -784,13 +798,16 @@ function line(ctx, yy, right, color, dash) {
   ctx.setLineDash([]);
 }
 
-// label draws TradingView's segmented tag on a line, left to right, and
+// segments draws TradingView's segmented tag on a line, left to right, and
 // records the parts that act on a click.
-function label(ctx, x, yy, parts) {
-  const h = 18, pad = 6;
+const LABEL_X = 70, LABEL_H = 18, PAD = 6;
+const segmentWidth = (ctx, part) => Math.ceil(ctx.measureText(part.text).width) + PAD * 2;
+
+function segments(ctx, x, yy, parts) {
+  const h = LABEL_H;
   let cx = x;
   for (const part of parts) {
-    const w = Math.ceil(ctx.measureText(part.text).width) + pad * 2;
+    const w = segmentWidth(ctx, part);
     const top = Math.round(yy - h / 2);
     ctx.fillStyle = part.fill;
     ctx.fillRect(cx, top, w, h);
@@ -799,19 +816,10 @@ function label(ctx, x, yy, parts) {
       ctx.lineWidth = 1;
       ctx.strokeRect(cx + 0.5, top + 0.5, w - 1, h - 1);
     }
-    drawPart(ctx, part.text, cx + pad, top + h / 2, part.color);
+    drawPart(ctx, part.text, cx + PAD, top + h / 2, part.color);
     if (part.act || part.tip) state.hits.push({ x: cx, y: top, w, h, ...part });
     cx += w;
   }
-}
-
-// tag puts the line's price on the price axis, in its colour.
-function tag(ctx, right, w, yy, price, tone) {
-  const h = 18, top = Math.round(yy - h / 2);
-  ctx.fillStyle = tone.line;
-  ctx.fillRect(right, top, w - right, h);
-  ctx.fillStyle = tone.ink;
-  ctx.fillText(fmt(price), right + 5, top + h / 2 + 0.5);
 }
 
 /* ── the pointer ────────────────────────────────────────────────────── */
@@ -826,6 +834,9 @@ function local(ev) {
 function hitAt(x, y) {
   return state.hits.find((h) => h.act && x >= h.x && x <= h.x + h.w && y >= h.y && y <= h.y + h.h) || null;
 }
+
+// demoHits is what was written where, for the browser tests.
+export const demoHits = () => state.hits;
 
 // demoTipAt names what the demo account painted at a point on the chart, for
 // the hover tip: a label's part, or a line that can be dragged.
@@ -889,10 +900,11 @@ function bindPointer() {
       const p = state.view.positions.find((q) => q.id === id);
       state.drag.price = p?.entry || 0;
     }
-    // A finger moves the line from where it took it, not onto the fingertip:
-    // the line stays in sight, and a tap that wavers does not move a stop.
+    // The line moves from where it was taken, not onto the pointer: a label may
+    // stand beside its line, a fingertip hides it, and a press that wavers does
+    // not move a stop.
     const finger = ev.pointerType === "touch";
-    const at = finger ? state.ctx.series().priceToCoordinate(state.drag.price) : null;
+    const at = state.ctx.series().priceToCoordinate(state.drag.price);
     state.drag.off = at === null ? 0 : y - at;
     state.drag.slop = finger ? 4 : 2;
     stage().style.cursor = "ns-resize";

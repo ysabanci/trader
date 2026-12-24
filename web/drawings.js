@@ -6,27 +6,18 @@
 // it, otherwise it falls through untouched and the chart pans and zooms as
 // normal. That keeps chart navigation intact without a mode switch.
 
-import { api, put, del, uid, toast, guard, css, claimTouch, inSample } from "./core.js";
+import { api, put, del, uid, toast, guard, css, claimTouch, inSample, grouped } from "./core.js";
 import { TOOLS, DEFAULT_STYLE } from "./tools.js";
+import { paintTags } from "./labels.js";
 // logicalFromTime is fractional between bars and past the last one; the
 // library's own conversion answers 0 there (coords.js).
 import { logicalToX } from "./coords.js";
 
 const HIT = 7;      // px tolerance for hitting a line
 const HANDLE = 5;   // px radius of a control handle
+const CROSS = 9;    // px the crosshair's price reaches either side of it on the axis
 
 let guestTold = false; // the sample account's note was shown
-
-// grouped is the axis's number style, by decimal places.
-const formats = new Map();
-function grouped(digits) {
-  let f = formats.get(digits);
-  if (!f) {
-    f = new Intl.NumberFormat("en-US", { minimumFractionDigits: digits, maximumFractionDigits: digits });
-    formats.set(digits, f);
-  }
-  return f;
-}
 
 export class DrawingLayer {
   // interactive false makes a view-only layer: it paints the objects but takes
@@ -91,6 +82,8 @@ export class DrawingLayer {
     // can be changed and nothing is stored until the live ones come back.
     this.snapshot = null;
     this.plotHeight = null; // the price pane's height when panes sit below it
+    this.tagged = [];       // the heights the axis's prices took, [from, to]
+    this.cross = null;      // the crosshair's height, while the pointer is on the prices
 
     this._bind();
   }
@@ -279,31 +272,36 @@ export class DrawingLayer {
   resize() {
     const r = this.stage.getBoundingClientRect();
     const dpr = window.devicePixelRatio || 1;
-    const height = this.plotHeight || r.height;
     this.canvas.width = Math.max(1, Math.round(r.width * dpr));
-    this.canvas.height = Math.max(1, Math.round(height * dpr));
+    this.canvas.height = Math.max(1, Math.round(r.height * dpr));
     this.ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     this.w = r.width;
-    this.h = height;
+    this.h = r.height;
     this.redraw();
   }
 
   // setPlotHeight confines the layer to the price pane when oscillator panes
   // sit below it — objects are priced in the candles' scale and have no
   // business over an RSI — and null gives it the whole chart again. Presses
-  // below that line belong to the panes and are left to the chart.
+  // below that line belong to the panes and are left to the chart. The canvas
+  // covers them all the same: the time axis under them is written on too.
   setPlotHeight(h) {
     const next = h ? Math.round(h) : null;
     if (next === this.plotHeight) return;
     this.plotHeight = next;
-    this.canvas.style.height = next ? `${next}px` : "";
-    this.resize();
+    this.redraw();
   }
+
+  // paneH is where the panes below begin, or the foot of the chart.
+  get paneH() { return this.plotHeight || this.h; }
 
   env() {
     const f = grouped(this.priceDigits ?? 2);
     return {
       w: this.w, h: this.h, plot: this.plot(),
+      tags: [],   // what goes on the price axis, written last (labels.js)
+      after: [],  // what is written once every line is drawn: their labels
+      labels: [], // where the alerts' labels stand, for the demo's to keep off
       // Prices as the axis writes them: 89,920.11, not 89920.11.
       fmt: (v) => (isFinite(v) ? f.format(v) : "—"),
       font: css("--sans"),
@@ -323,10 +321,11 @@ export class DrawingLayer {
   }
 
   // plot is the part of the stage the candles are in: the rest is the two
-  // axes, whose numbers no drawing may cross.
+  // axes, whose numbers no drawing may cross, and the panes below, which stand
+  // between it and the time axis.
   plot() {
     const ts = this.chart.timeScale();
-    return { w: Math.min(ts.width?.() || this.w, this.w), h: Math.max(0, this.h - (ts.height?.() || 0)) };
+    return { w: Math.min(ts.width?.() || this.w, this.w), h: this.plotHeight || Math.max(0, this.h - (ts.height?.() || 0)) };
   }
 
   // regression fits a least-squares line to the closes inside an x range and
@@ -473,14 +472,15 @@ export class DrawingLayer {
     const env = this.env();
 
     // Session shading and anything else that belongs behind the objects.
-    if (this.background) {
+    this.within(ctx, env, this.background);
+    if (this.axis) {
       ctx.save();
-      try { this.background(ctx, env); } catch (err) { console.warn(err); }
+      try { this.axis(ctx, env); } catch (err) { console.warn(err); }
       ctx.restore();
     }
 
     // The objects stay inside the plot, their level chips on the axis.
-    const inPlot = { ...env, ...env.plot, fullW: env.w, chips: [] };
+    const inPlot = { ...env, ...env.plot, fullW: env.w };
     ctx.save();
     ctx.beginPath();
     ctx.rect(0, 0, inPlot.w, inPlot.h);
@@ -506,19 +506,35 @@ export class DrawingLayer {
       for (const p of pts) { ctx.beginPath(); ctx.arc(p.x, p.y, 3, 0, Math.PI * 2); ctx.fill(); }
     }
     ctx.restore();
-    for (const chip of inPlot.chips) {
-      ctx.save();
-      chip();
-      ctx.restore();
-    }
 
     // What has to be read over any drawing: the alerts' and the demo
     // account's tags.
-    if (this.foreground) {
-      ctx.save();
-      try { this.foreground(ctx, env); } catch (err) { console.warn(err); }
-      ctx.restore();
-    }
+    this.within(ctx, env, this.foreground);
+    this.within(ctx, env, () => { for (const write of env.after) write(); });
+    this.tagged = paintTags(ctx, env.tags, env.plot.w, env.w, env.plot.h, env.bg);
+    if (this.cross !== null) ctx.clearRect(env.plot.w, this.cross - CROSS, env.w - env.plot.w, CROSS * 2);
+  }
+
+  // crossAt keeps the crosshair's own price in sight, null when it has none.
+  // The library writes it, under this canvas: the tags are cut away there.
+  crossAt(y) {
+    if (y === this.cross) return;
+    const hides = (at) => at !== null && this.tagged.some(([from, to]) => at + CROSS > from && at - CROSS < to);
+    const was = hides(this.cross);
+    this.cross = y;
+    if (was || hides(y)) this.scheduleRedraw();
+  }
+
+  // within runs a painter that may write across the plot and its price axis but
+  // not below them: a stop under the prices in view is not a line on the RSI.
+  within(ctx, env, painter) {
+    if (!painter) return;
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(0, 0, env.w, env.plot.h);
+    ctx.clip();
+    try { painter(ctx, env); } catch (err) { console.warn(err); }
+    ctx.restore();
   }
 
   paint(ctx, item, env, selected) {
@@ -634,7 +650,7 @@ export class DrawingLayer {
       const x = isFinite(at.x) ? at.x : this.w / 2;
       const y = isFinite(at.y) ? at.y : this.h / 2;
       input.style.left = `${Math.max(4, Math.min((this.w || 300) - 190, x))}px`;
-      input.style.top = `${Math.max(4, Math.min((this.h || 200) - 32, y - 14))}px`;
+      input.style.top = `${Math.max(4, Math.min((this.paneH || 200) - 32, y - 14))}px`;
       let done = false;
       const finish = (v) => {
         if (done) return;
@@ -801,7 +817,7 @@ export class DrawingLayer {
     this.stage.addEventListener("pointerdown", (ev) => {
       if (ev.button !== 0 || onControl(ev)) return;
       const { x, y } = local(ev);
-      if (y > this.h) return; // an oscillator pane's press
+      if (y > this.paneH) return; // an oscillator pane's press
 
       if (this.tool) {
         ev.preventDefault();
@@ -896,7 +912,7 @@ export class DrawingLayer {
         return;
       }
 
-      if (y > this.h) {
+      if (y > this.paneH) {
         if (!this.tool) this.stage.style.cursor = "";
         return;
       }
@@ -971,7 +987,7 @@ export class DrawingLayer {
       }
       if (this.tool) return;
       const { x, y } = local(ev);
-      if (y > this.h) return;
+      if (y > this.paneH) return;
       const item = this.hitItem(x, y);
       if (item && TOOLS[item.tool]?.prompt) {
         ev.preventDefault();
@@ -1109,7 +1125,7 @@ export class DrawingLayer {
     if (!clip || !TOOLS[clip.tool] || this.readOnly()) return;
     let points = clip.points.map((p) => ({ ...p }));
     const top = this.series.coordinateToPrice(0);
-    const bottom = this.series.coordinateToPrice(this.h || 0);
+    const bottom = this.series.coordinateToPrice(this.paneH || 0);
     if (top !== null && bottom !== null) {
       const lo = Math.min(top, bottom), hi = Math.max(top, bottom);
       const prices = points.map((p) => p.price);

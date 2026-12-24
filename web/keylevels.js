@@ -550,7 +550,7 @@ export function paintKeyLevels(ctx, env, view) {
   if (!items.length) return;
   const ts = view.ts;
   const paneW = ts.width ? ts.width() : env.w;
-  const bottom = env.h - (ts.height ? ts.height() : 26);
+  const bottom = env.plot.h;
   const lastX = logicalToX(ts, view.lastIndex);
   const spacing = ts.options?.().barSpacing || 8;
 
@@ -608,7 +608,7 @@ export function paintKeyLevels(ctx, env, view) {
 
 // tableBox is where the table sits on the stage, or null when it is not
 // shown. Read from the element, which is positioned relative to the stage.
-function tableBox() {
+export function tableBox() {
   const h = S.host;
   if (!h || h.hidden || !h.offsetWidth) return null;
   return { left: h.offsetLeft, top: h.offsetTop, right: h.offsetLeft + h.offsetWidth, bottom: h.offsetTop + h.offsetHeight };

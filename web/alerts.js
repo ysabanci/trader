@@ -8,7 +8,7 @@
 
 import { $, el, refill, svg, api, post, put, patch, del, toast, guard, onLive, css, placeMenu, price, ticker, undoable, claimTouch, FINGER, quotes } from "./core.js";
 import { menuOpen } from "./popmenu.js";
-import { drawPart } from "./labels.js";
+import { drawPart, spread, HOLDS } from "./labels.js";
 import { TOOLS } from "./tools.js";
 import { onPane, setPane, togglePane, sidePane, setRailCount, sheetFull } from "./sidebar.js";
 
@@ -729,7 +729,7 @@ function warnStrip() {
 function listTab(sym) {
   const items = (state.scope === "symbol" ? forSymbol(sym) : mine()).filter((a) => a.kind !== "sweep" || state.scope === "all");
   const armed = items.filter((a) => a.active), past = items.filter((a) => !a.active);
-  const scope = el("div", { class: "alert-scope tf-chips" }, [["symbol", ticker(sym)], ["all", "Hepsi"]].map(([v, label]) => el("button", {
+  const scope = el("div", { class: "alert-scope tf-chips" }, [["symbol", sym ? ticker(sym) : "Bu sembol"], ["all", "Hepsi"]].map(([v, label]) => el("button", {
     type: "button", class: "tf-chip" + (state.scope === v ? " on" : ""), text: label,
     onclick: () => { state.scope = v; renderList(); },
   })));
@@ -1133,12 +1133,15 @@ export function paintAlerts(ctx, env) {
   ctx.save();
   ctx.font = `11px ${c.font || "sans-serif"}`;
   ctx.textBaseline = "middle";
+  // The labels wait for every line, the demo account's too; two that would lie
+  // over one another are written apart (labels.js), a dragged one on its line.
+  const rows = [];
   for (const a of forSymbol(c.symbol())) {
     if (!a.active || !editable(a)) continue;
     const drag = state.drag?.id === a.id && state.drag.moved ? state.drag : null;
     const level = drag ? drag.price : levelOf(a);
     const y = series.priceToCoordinate(level);
-    if (y === null || !isFinite(y) || y < 0 || y > env.h) continue;
+    if (y === null || !isFinite(y) || y < 0 || y > env.plot.h) continue;
     const hot = !!drag || state.hover === a.id;
     if (!a.drawingId) {
       const yr = Math.round(y) + 0.5;
@@ -1154,22 +1157,27 @@ export function paintAlerts(ctx, env) {
       ctx.globalAlpha = 1;
       state.lines.push({ y, id: a.id });
     }
-    label(ctx, right - 8, y, [
+    rows.push({ y, up: 9, down: 10, weight: drag ? HOLDS : 1, parts: [
       { icon: true, text: labelText(a, level, fmt), fill: amber, color: css("--on-alert"), act: "edit", id: a.id },
       { text: "✕", fill: css("--chart-bg"), color: quiet, border: hot ? amber : quiet, act: "remove", id: a.id },
-    ]);
+    ] });
   }
   ctx.restore();
+  env.after.push(() => {
+    ctx.font = `11px ${c.font || "sans-serif"}`;
+    ctx.textBaseline = "middle";
+    spread(rows, 0, env.plot.h).forEach((y, i) => env.labels.push({ y, x0: label(ctx, right - 8, y, rows[i].parts) }));
+  });
 }
 
-// label draws a segmented tag ending at x, as the demo account's are, and
-// records each part for the pointer.
+// label draws a segmented tag ending at x, as the demo account's are, records
+// each part for the pointer, and answers where it starts.
 function label(ctx, endX, y, parts) {
   const h = 18, pad = 6, icon = 12;
   const widths = parts.map((p) => pad * 2 + (p.icon ? icon + (p.text ? 4 : 0) : 0)
     + (p.text ? Math.ceil(ctx.measureText(p.text).width) : 0));
-  let x = Math.round(endX - widths.reduce((s, w) => s + w, 0));
-  const top = Math.round(y - h / 2);
+  const from = Math.round(endX - widths.reduce((s, w) => s + w, 0)), top = Math.round(y - h / 2);
+  let x = from;
   parts.forEach((p, i) => {
     const w = widths[i];
     ctx.fillStyle = p.fill;
@@ -1194,6 +1202,7 @@ function label(ctx, endX, y, parts) {
     state.hits.push({ x, y: top, w, h, act: p.act, id: p.id });
     x += w;
   });
+  return from;
 }
 
 /* ── the pointer on the chart ───────────────────────────────────────── */
@@ -1284,8 +1293,9 @@ function bindPointer() {
       removeAlert(a);
       return;
     }
-    // A finger moves the line from where it took it, not onto the fingertip.
-    const at = finger ? state.ctx.series().priceToCoordinate(levelOf(a)) : null;
+    // The line moves from where it was taken, not onto the pointer: its label
+    // may stand beside it.
+    const at = state.ctx.series().priceToCoordinate(levelOf(a));
     state.drag = { id: a.id, price: levelOf(a), y0: y, off: at === null ? 0 : y - at, moved: false };
     window.addEventListener("pointermove", move, true);
     window.addEventListener("pointerup", up, true);

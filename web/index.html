@@ -48,7 +48,7 @@
     <!-- Privacy mode is on: amounts are blurred; a click shows them again. -->
     <button type="button" class="ghost icon-btn privacy-btn" id="privacy-btn" hidden title="Tutarlar gizli · göstermek için tıkla (⌥P)" aria-label="Tutarları göster"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3l18 18M10.6 5.6A9.6 9.6 0 0112 5.5C18 5.5 21.5 12 21.5 12a17 17 0 01-3.1 3.9M6.6 6.6C4 8.3 2.5 12 2.5 12S6 18.5 12 18.5c1.6 0 3-.4 4.3-1.1M9.9 9.9a3 3 0 004.2 4.2"/></svg></button>
     <span class="conn" id="conn-state" role="status" title="Canlı bağlantı durumu"><i class="dot"></i><span id="conn-text">bağlanıyor…</span></span>
-    <span class="clock" id="utc-clock" title="UTC saat">--:--:--</span>
+    <span class="clock" id="top-clock" title="Grafiğin saat dilimindeki saat">--:--:--</span>
     <button id="help-btn" class="ghost help-btn" hidden title="Kılavuz (?)" aria-label="Kılavuz">?</button>
     <button id="theme-toggle" class="ghost icon-btn" hidden title="Tema değiştir" aria-label="Tema değiştir"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="12" cy="12" r="8"/><path d="M12 4a8 8 0 010 16z" fill="currentColor"/></svg></button>
     <div class="account">
@@ -207,10 +207,10 @@
         <span id="chart-hover" class="hover-readout"></span>
         <span class="spacer"></span>
         <span id="draw-count" class="muted"></span>
-        <button class="status-btn" id="btn-clear-draw" title="Bu grafikteki tüm çizimleri sil">Çizimleri temizle</button>
+        <button class="status-btn" id="btn-clear-draw" hidden title="Bu grafikteki tüm çizimleri sil"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.5 7h15M9.5 7V4.5h5V7M6.5 7l1 13h9l1-13M10.5 11v5M13.5 11v5"/></svg><span>Çizimleri temizle</span></button>
         <span class="tb-sep"></span>
-        <span class="chart-clock" id="chart-clock" title="Grafiğin saat dilimindeki saat"></span>
-        <select id="tz-select" class="status-select" title="Saat dilimi" aria-label="Saat dilimi"></select>
+        <!-- The clock is the zone's list too: the select lies over it, unseen. -->
+        <label class="clock-zone" title="Grafiğin saati; basınca saat dilimi"><span class="chart-clock" id="chart-clock"></span><select id="tz-select" aria-label="Saat dilimi"></select></label>
         <span class="tb-sep"></span>
         <button class="status-btn" id="btn-pct" title="Yüzde ölçeği: ekrandaki ilk bara göre % değişim">%</button>
         <button class="status-btn" id="btn-log" title="Logaritmik ölçek">log</button>

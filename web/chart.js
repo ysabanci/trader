@@ -7,7 +7,7 @@
 import {
   $, $$, el, refill, svg, api, post, css, toast, guard, onLive, quotes,
   signed, digitsFor, compact, ticker, onBinance, venueTag, venueName, signClass, placeMenu, ICON, ask,
-  claimTouch, guardTouch, touchSettling, fingerDown, THEMES, THEME_GROUPS, currentTheme, setTheme
+  claimTouch, guardTouch, touchSettling, fingerDown, THEMES, THEME_GROUPS, currentTheme, setTheme, grouped,
 } from "./core.js";
 
 // The chart page writes prices the way the chart's axis does (80,712.04), so
@@ -33,11 +33,11 @@ import { paintCalendar, calendarAt, calendarFlags, setCalendarFlags } from "./ca
 import {
   initKeyLevels, keyLevelsExtras, keyLevelsChanged, paintKeyLevels,
   keyLevelsBar, keyLevelsQuote, keyLevelsReplay, sessionShown,
-  keyLevelsLayer, setKeyLevelsLayer,
+  keyLevelsLayer, setKeyLevelsLayer, tableBox,
 } from "./keylevels.js";
 import { tipAt } from "./tips.js";
 import { initICT, paintICT, paintICTLabels, ictBarClosed, ictReplay } from "./ict.js";
-import { clearLabels } from "./labels.js";
+import { clearLabels, priceTag, HOLDS } from "./labels.js";
 import { RAIL_ICON, activeTool, bindDrawingMenu, buildRail, copyDrawing, deleteSelectedDrawing, drawClipboard, lastPointer, pointAnchor, renderDrawList, setActiveTool, toggleDrawList } from "./drawui.js";
 import { announceCharts, applyLayout, followMainSymbol, followSoon, mirrorCells, openLayoutMenu } from "./layout.js";
 import { toggleWatchEditing, loadWatchlist, openRecentMenu, renderWatchlist, toggleFav, updateWatchRow } from "./watchlist.js";
@@ -119,15 +119,8 @@ function readChartSettings() {
 // axis and the frame around it read as one.
 export const CHART_FONT = '"Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif';
 
-const priceFormats = new Map(); // digits -> Intl.NumberFormat
 export function chartPrice(v, digits = state.digits) {
-  if (!Number.isFinite(v)) return "—";
-  let f = priceFormats.get(digits);
-  if (!f) {
-    f = new Intl.NumberFormat("en-US", { minimumFractionDigits: digits, maximumFractionDigits: digits });
-    priceFormats.set(digits, f);
-  }
-  return f.format(v);
+  return Number.isFinite(v) ? grouped(digits).format(v) : "—";
 }
 
 // An instrument's precision is TradingView's: the exchange's tick, not a
@@ -303,6 +296,13 @@ function tzStamp(time) {
   return `${day}  ${pad(d.getUTCHours())}:${pad(d.getUTCMinutes())}`;
 }
 
+// zoneClock is the time now on the chart's clock, for the bottom bar's and, on
+// the pages without one, the top bar's.
+export function zoneClock() {
+  const d = shifted(Date.now() / 1000);
+  return `${pad(d.getUTCHours())}:${pad(d.getUTCMinutes())}:${pad(d.getUTCSeconds())} ${tzSuffix()}`;
+}
+
 function tzSuffix() {
   const t = TIMEZONES.find((z) => z.min === state.tz);
   return t ? t.label.split(" ")[0] : "UTC";
@@ -388,7 +388,10 @@ export function initChart() {
     stage: $("#chart-stage"),
     chart: state.chart,
     series: state.main,
-    onCountChange: (n) => { $("#draw-count").textContent = n ? `${n} çizim` : ""; },
+    onCountChange: (n) => {
+      $("#draw-count").textContent = n ? `${n} çizim` : "";
+      $("#btn-clear-draw").hidden = !n;
+    },
     onToolDone: () => setActiveTool(null),
     onChange: () => { renderDrawList(); renderSnapshotBanner(); mirrorCells(); },
   });
@@ -491,7 +494,7 @@ export function initChart() {
     closePanel: closeIndicatorPanel,
   });
   state.layer.background = (ctx, env) => {
-    readLegendBox();
+    readLegendBox(env.plot.w);
     clearLabels();
     paintSessions(ctx, env);
     paintICT(ctx, env, {
@@ -520,13 +523,13 @@ export function initChart() {
     });
     if (state.settings.extremes) paintExtremes(ctx, env);
     paintTradeLines(ctx);
-    paintFutureTimes(ctx, env);
     placeSettingsButton();
   };
+  state.layer.axis = paintFutureTimes;
   state.layer.foreground = (ctx, env) => {
     paintAlerts(ctx, env);
     paintDemo(ctx, env);
-    if (state.settings.countdown) paintCountdown(ctx);
+    tagLastPrice(env);
   };
 
   const ro = new ResizeObserver(() => {
@@ -598,8 +601,9 @@ export function initChart() {
 function buildMainSeries() {
   if (state.main) state.chart.removeSeries(state.main);
   const c = seriesColors();
-  // TradingView's last price line is dotted.
-  const common = { priceLineWidth: 1, priceLineStyle: 1, priceLineColor: c.last };
+  // TradingView's last price line is dotted. Its price is written with the other
+  // lines' (tagLastPrice), a percentage by the library.
+  const common = { priceLineWidth: 1, priceLineStyle: 1, priceLineColor: c.last, lastValueVisible: state.scaleMode === "pct" };
   switch (state.type) {
     case "line":
       state.main = state.chart.addSeries(LWC.LineSeries, { ...common, color: c.accent, lineWidth: 2 });
@@ -1641,12 +1645,14 @@ function buildTimeframes() {
       class: "tf" + (iv === state.interval ? " on" : "") + (FAVOURITE_TFS.includes(iv) || iv === state.interval ? "" : " tf-extra"),
       text: iv,
       title: TF_NAMES[iv] || iv,
-      onclick: () => loadSymbol(state.symbol, iv),
+      // Alone on a narrow chart's bar, the one in use opens the list.
+      onclick: (ev) => (iv === state.interval && ev.currentTarget.offsetWidth * 2 > host.offsetWidth ? openTimeframeMenu(ev.currentTarget) : loadSymbol(state.symbol, iv)),
     })),
-  extras.length ? el("button", {
-    type: "button", class: "tf tf-more", title: "Diğer periyotlar", "aria-label": "Diğer periyotlar",
+  // Without others it waits for a bar too narrow for these.
+  el("button", {
+    type: "button", class: "tf tf-more" + (extras.length ? "" : " tf-lone"), title: "Diğer periyotlar", "aria-label": "Diğer periyotlar",
     onclick: (ev) => openTimeframeMenu(ev.currentTarget),
-  }, [svg(["M8 10l4 4 4-4"])]) : null);
+  }, [svg(["M8 10l4 4 4-4"])]));
 }
 
 function openTimeframeMenu(anchor) {
@@ -1826,8 +1832,7 @@ function startChartClock() {
   if (!node) return;
   const tick = () => {
     if (document.hidden || !chartShown()) return;
-    const d = shifted(Date.now() / 1000);
-    node.textContent = `${pad(d.getUTCHours())}:${pad(d.getUTCMinutes())}:${pad(d.getUTCSeconds())} ${tzSuffix()}`;
+    node.textContent = zoneClock();
   };
   tick();
   setInterval(tick, 1000);
@@ -2019,6 +2024,7 @@ function onCrosshair(param) {
   // A repaint reports it too, with no event behind it: nothing changes then.
   if (!param.point) state.reading = false;
   else if (param.sourceEvent) state.reading = fingerDown();
+  state.layer?.crossAt(param.point && !param.paneIndex ? param.point.y : null);
   const readout = $("#chart-hover");
   const bar = param.time && param.seriesData ? param.seriesData.get(state.main) : null;
   if (param.sourceEvent && state.syncCross && state.cells.length) {
@@ -2048,6 +2054,7 @@ function onCrosshair(param) {
 function renderLegend(bar = null) {
   const host = $("#legend-main");
   if (!host || !state.symbol) return;
+  const pointed = !!bar;
   if (!bar) bar = state.type === "heikin" ? state.haLast : visibleCandles().at(-1);
   if (!bar) { host.replaceChildren(); return; }
   const o = bar.open ?? bar.value, c = bar.close ?? bar.value;
@@ -2057,10 +2064,10 @@ function renderLegend(bar = null) {
 
   // One line, as TradingView writes it: the instrument, then each figure with
   // its letter muted and its value in the bar's colour.
-  const v = (k, val) => el("span", { class: "lg-v" }, [el("i", { text: k }), el("span", { class: cls, text: val })]);
+  const v = (k, val, c = "") => el("span", { class: "lg-v" + c }, [el("i", { text: k }), el("span", { class: cls, text: val })]);
   const move = (c ?? 0) - (o ?? 0);
   host.replaceChildren(
-    el("div", { class: "row" }, [
+    el("span", { class: "row" + (pointed ? " pointed" : "") }, [
       el("span", { class: "lg-title" }, [
         el("b", { text: ticker(state.symbol) }),
         el("span", { class: "lg-sep", text: "·" }),
@@ -2068,7 +2075,8 @@ function renderLegend(bar = null) {
         el("span", { class: "lg-sep", text: "·" }),
         el("span", { class: "lg-venue", text: venueName(state.symbol) }),
       ]),
-      v("A", fmt(bar.open)), v("Y", fmt(bar.high)), v("D", fmt(bar.low)), v("K", fmt(bar.close ?? bar.value)),
+      v("A", fmt(bar.open), " lg-ohl"), v("Y", fmt(bar.high), " lg-ohl"), v("D", fmt(bar.low), " lg-ohl"), v("K", fmt(bar.close ?? bar.value)),
+      el("i", { class: "lg-bar", text: "Bu bar" }),
       el("span", { class: cls, text: `${signed(move, fmt)} (${pct(chg)})` }),
       any ? el("button", {
         type: "button", class: "ind-act ind-hide-all", title: "Göstergeleri gizle (⌥H)", "aria-label": "Göstergeleri gizle",
@@ -2110,21 +2118,15 @@ function barLeft() {
   return h ? `${pad(h)}:${pad(m)}:${pad(s)}` : `${pad(m)}:${pad(s)}`;
 }
 
-function paintCountdown(ctx) {
-  const text = barLeft();
-  if (!text) return;
-  const bar = state.candles[state.candles.length - 1];
-  const y = state.main.priceToCoordinate(bar.close);
-  const axisW = state.chart.priceScale("right").width();
-  const paneW = state.chart.timeScale().width();
-  if (y === null || !axisW) return;
-  // Under the last price's label and in its colour, so the two read as one.
-  ctx.fillStyle = css("--last-price");
-  ctx.fillRect(paneW, Math.round(y) + 10, axisW, 15);
-  ctx.fillStyle = css("--on-last");
-  ctx.font = `11px ${CHART_FONT}`;
-  ctx.textBaseline = "middle";
-  ctx.fillText(text, paneW + 6, Math.round(y) + 18);
+// tagLastPrice writes the last price on the axis with the countdown under it,
+// one box, for which the other lines' prices make way. On the percentage scale
+// the library writes how far it has come, and the box under it holds the price.
+function tagLastPrice(env) {
+  const bar = state.type === "heikin" ? state.haLast : state.candles[(state.replay === null ? state.candles.length : state.replay) - 1];
+  const y = bar ? state.main.priceToCoordinate(bar.close) : null;
+  if (y === null) return;
+  const under = (state.settings.countdown && barLeft()) || "", pct = state.scaleMode === "pct";
+  env.tags.push(priceTag(y, fmt(bar.close), { fill: css("--last-price"), ink: css("--on-last") }, CHART_FONT, { under, weight: HOLDS, below: pct ? 17 : 0 }));
 }
 
 // startBarTimer repaints once a second so the count runs between ticks too —
@@ -2185,6 +2187,18 @@ function heaviestInView(from, to) {
   return w;
 }
 
+// timeAxisTop is where the library's time axis begins, read off it when the
+// chart's measures change: the lines between panes move it by a pixel each.
+let axisAt = { key: "", y: 0 };
+function timeAxisTop(env, axisH) {
+  const key = `${env.w}:${env.h}:${env.plot.h}:${axisH}`;
+  if (axisAt.key !== key) {
+    const row = $("#chart-host tr:last-child")?.getBoundingClientRect();
+    axisAt = { key, y: row?.height ? row.top - $("#chart-stage").getBoundingClientRect().top : env.h - axisH };
+  }
+  return axisAt.y;
+}
+
 function paintFutureTimes(ctx, env) {
   const bars = state.candles;
   const sec = TF_SECONDS[state.interval];
@@ -2215,7 +2229,7 @@ function paintFutureTimes(ctx, env) {
   }
   if (!picked.length) return;
   const bold = Math.max(heaviestInView(Math.max(0, Math.ceil(range.from)), last), ...picked.map((m) => m.w));
-  const y = env.h - axisH + 15; // the library's: border, tick, padding, half the type
+  const y = timeAxisTop(env, axisH) + 15.5; // the library's: border, tick, padding, half the type
   ctx.save();
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
@@ -2335,11 +2349,15 @@ function setChartSetting(key, on) {
 }
 
 // legendBox is where the legend sits over the chart, read once per frame so
-// labels painted under it can step aside.
+// labels painted under it can step aside. Its lines end before the session
+// table where that stands beside them, and before the price axis always.
 let legendBox = { right: 0, bottom: 0 };
-function readLegendBox() {
+function readLegendBox(plotW) {
   const lg = $("#chart-legend"), st = $("#chart-stage");
   if (!lg || !st) return;
+  const table = tableBox();
+  const room = `${Math.max(120, Math.round(table && table.top < 20 && table.left > 60 ? Math.min(table.left, plotW) : plotW) - 18)}px`;
+  if (lg.style.getPropertyValue("--legend-room") !== room) lg.style.setProperty("--legend-room", room);
   const a = lg.getBoundingClientRect(), b = st.getBoundingClientRect();
   legendBox = { right: a.right - b.left, bottom: a.bottom - b.top };
 }
@@ -2404,6 +2422,7 @@ export function setScaleMode(mode) {
     mode: mode === "log" ? LWC.PriceScaleMode.Logarithmic
       : mode === "pct" ? LWC.PriceScaleMode.Percentage : LWC.PriceScaleMode.Normal,
   });
+  state.main?.applyOptions({ lastValueVisible: mode === "pct" });
   for (const c of state.cells || []) c.setScaleMode(mode); // one choice for every chart on screen
   $("#btn-log")?.classList.toggle("on", mode === "log");
   $("#btn-pct")?.classList.toggle("on", mode === "pct");
@@ -2702,9 +2721,8 @@ async function takeSnapshot() {
   out.height = base.height;
   const ctx = out.getContext("2d");
   ctx.drawImage(base, 0, 0);
-  // Scaled by width only: with oscillator panes open the layer covers the
-  // price pane alone, and stretching it to the whole picture would move
-  // every object off its price.
+  // Scaled by width only: the library rounds the picture's height its own way,
+  // and stretching the layer to it would move every object off its price.
   const overlay = $("#draw-layer");
   const scale = out.width / overlay.width;
   ctx.drawImage(overlay, 0, 0, out.width, overlay.height * scale);

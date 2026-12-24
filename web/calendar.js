@@ -517,7 +517,7 @@ export function paintCalendar(ctx, env, view) {
   const range = ts.getVisibleLogicalRange();
   if (!range) return;
   const paneW = ts.width ? ts.width() : env.w;
-  const bottom = env.h - (ts.height ? ts.height() : 26);
+  const bottom = env.plot.h;
   const w = windowMs() / 1000;
   const x = (sec) => logicalToX(ts, view.logicalFromTime(sec) - 0.5);
   const red = css("--down"), amber = css("--alert");

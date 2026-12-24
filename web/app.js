@@ -8,7 +8,7 @@ import {
   price, pct, money, num0, num1, signClass, ago, stamp, isSet, ticker, ok, undoable,
   privacyOn, setPrivacy, whoAmI,
 } from "./core.js";
-import { initChart, loadWatchlist, refreshChartTheme, restoreIndicators, openSaved, chartState, liveQuote, chartFocused, setFocus, loadSymbol, LAYERS, toggleLayer, startOn, openFirst, openSymbolSearch } from "./chart.js";
+import { initChart, loadWatchlist, refreshChartTheme, restoreIndicators, openSaved, chartState, liveQuote, chartFocused, setFocus, loadSymbol, LAYERS, toggleLayer, startOn, openFirst, openSymbolSearch, zoneClock } from "./chart.js";
 import { initTips } from "./tips.js";
 import { initPalette, registerCommands } from "./palette.js";
 import { enterChartGo, leaveChartGo } from "./chartgo.js";
@@ -1025,7 +1025,7 @@ window.addEventListener("unhandledrejection", (ev) => {
 
 initTheme();
 onTheme(() => refreshChartTheme());
-startClock();
+startClock(zoneClock);
 initAccount();
 whoAmI().then((me) => startSteps(me, { toChart: () => show("chart") })).catch(() => { /* account.js says why */ });
 connectLive();
