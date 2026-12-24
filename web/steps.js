@@ -56,13 +56,13 @@ function onDemo() {
 function steps() {
   const a = alertsState();
   return [
-    { done: propAccount().tracked || get(NO_PROP) === "1", label: "Prop firmanı seç", note: "Firma, program ve boyut; kurallarını demoda dene ya da gerçek hesabını izle.",
+    { done: propAccount().tracked || get(NO_PROP) === "1", label: "Prop firmanı seç", note: "Sınavını geçene sermaye veren firma. Kurallarını demoda dene ya da atla.",
       anywhere: true, go: () => $("#guard-pill")?.click(), skip: { text: "Prop hesabım yok", go: () => { set(NO_PROP); paint(); } } },
     { done: state.symbol, label: "Kendi sembolünü aç", note: "Grafiğin sol üstündeki ada bas: XAUUSD, EURUSD, BTC…",
       go: () => $("#chart-symbol")?.click() },
     { done: a.count > 0, label: "Bir alarm kur", note: "Fiyat oraya gelince haber verir.", go: () => openAlertTab("list") },
     // A visitor's alarms have nowhere to go; what they lack is an account.
-    state.guest ? { label: "Kayıt ol", note: "Bu hesap geçicidir; beğendiysen kendininkini aç.", anywhere: true, go: () => location.assign("/register") } :
+    state.guest ? { label: "Kayıt ol", note: "Bu deneme hesabı yarın silinir, işlemlerin yeni hesaba taşınmaz. Beğendiysen kendininkini aç.", anywhere: true, go: () => location.assign("/register") } :
     { done: a.reaches, label: a.telegram ? "Telegram'ı bağla" : "Bildirimi aç",
       note: a.telegram ? "Alarm sayfa kapalıyken de gelsin. İstersen bu cihazın bildirimini aç." : "Alarm sayfa kapalıyken de bu cihaza gelsin.",
       go: () => openAlertTab("notify") },

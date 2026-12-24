@@ -121,7 +121,7 @@ export const ICON = {
 function toLogin() {
   if (location.pathname === "/login") return;
   const here = location.pathname + location.search + location.hash;
-  location.replace(here === "/" ? "/login" : `/login?next=${encodeURIComponent(here)}`);
+  location.replace(`/login?expired=1${here === "/" ? "" : `&next=${encodeURIComponent(here)}`}`);
 }
 
 // checkSession asks whether the session still holds; api() sends a 401 to

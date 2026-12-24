@@ -6,6 +6,7 @@ import (
 	"net"
 	"net/http"
 	"net/url"
+	"path"
 	"strings"
 
 	"trader/internal/store"
@@ -63,6 +64,10 @@ var publicPaths = map[string]bool{
 	"/icon-192.png":      true,
 	"/icon-512.png":      true,
 	"/icon-maskable.png": true,
+	// The front page's picture, and the one a shared link shows.
+	"/front.webp":  true,
+	"/og.jpg":      true,
+	"/favicon.ico": true, // asked for by itself, whatever the page names
 	// The service worker that shows notifications. The browser checks it for
 	// updates on its own, sometimes long after the session ran out.
 	"/sw.js":             true,
@@ -126,6 +131,13 @@ func (s *Server) refuse(w http.ResponseWriter, r *http.Request) {
 	}
 	if r.Method == http.MethodGet && isPage(r.URL.Path) {
 		http.Redirect(w, r, "/login?next="+url.QueryEscape(r.URL.RequestURI()), http.StatusFound)
+		return
+	}
+	// A mistyped address, asked for by a person's browser: the front page
+	// rather than a bare line of text.
+	if r.Method == http.MethodGet && !strings.HasPrefix(r.URL.Path, "/api/") && !strings.Contains(path.Base(r.URL.Path), ".") &&
+		strings.Contains(r.Header.Get("Accept"), "text/html") {
+		http.Redirect(w, r, "/login", http.StatusFound)
 		return
 	}
 	if strings.HasPrefix(r.URL.Path, "/api/") {
@@ -227,6 +239,19 @@ func clientIP(r *http.Request) string {
 		}
 	}
 	return host
+}
+
+// clientNet is what the limits count by: the address, and for IPv6 the network
+// it is in. A home or a phone is handed a whole /64 and may send from any
+// address of it; counted one by one, each would have an allowance of its own.
+func clientNet(r *http.Request) string { return netOf(clientIP(r)) }
+
+func netOf(addr string) string {
+	ip := net.ParseIP(addr)
+	if ip == nil || ip.To4() != nil {
+		return addr
+	}
+	return ip.Mask(net.CIDRMask(64, 128)).String() + "/64"
 }
 
 // secureRequest reports whether the browser reached us over HTTPS. Only

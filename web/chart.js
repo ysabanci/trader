@@ -2360,7 +2360,9 @@ function readLegendBox(env) {
   const room = `${Math.max(120, Math.round(table && table.top < 20 && table.left > 60 ? Math.min(table.left, plotW) : plotW) - 18)}px`;
   if (lg.style.getPropertyValue("--legend-room") !== room) lg.style.setProperty("--legend-room", room);
   const a = lg.getBoundingClientRect(), b = st.getBoundingClientRect();
-  legendBox = { right: a.right - b.left, bottom: a.bottom - b.top };
+  // The SAT/AL box is wider than the legend's own lines on a phone.
+  const quick = $("#demo-quick"), q = quick?.offsetWidth ? quick.getBoundingClientRect() : a;
+  legendBox = { right: Math.max(a.right, q.right) - b.left, bottom: Math.max(a.bottom, q.bottom) - b.top };
   // What is left clear for the lines' labels: the demo's start under the legend,
   // the alerts' end beside the axis, where the table may stand.
   env.legend = legendBox;

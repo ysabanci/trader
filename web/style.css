@@ -2053,12 +2053,34 @@ html:not(.guest) .guest-only, html.guest .no-guest { display: none !important; }
 .guest-pill b { padding: 2px 8px; border-radius: 9px; font-weight: 600; color: var(--on-accent); background: var(--accent); }
 .guest-pill:hover { color: var(--text); }
 /* A phone has room for the button alone, in the page title's place. */
-@media (max-width: 900px) { .guest-pill { font-size: 0; gap: 0; padding: 0; border: 0; } .guest-pill b { padding: 6px 10px; border-radius: 14px; font-size: 12px; } html.guest .m-title { visibility: hidden; } }
+@media (max-width: 900px) { .guest-pill { font-size: 0; gap: 6px; padding: 0; border: 0; } .guest-pill::before { content: "Deneme"; font-size: var(--fs-12); color: var(--text-2); } .guest-pill b { padding: 6px 10px; border-radius: 14px; font-size: 12px; } html.guest .m-title { visibility: hidden; } }
 
 /* Sign-up and reset pages share the sign-in card. */
 .login-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 .login-field small { font-size: 11px; }
 .login-field input[aria-invalid="true"] { border-color: var(--down); box-shadow: 0 0 0 3px color-mix(in srgb, var(--down) 20%, transparent); }
+/* The front page: what this is and the way in without an account, beside the
+   form. On a phone one under the other, the form first for who has been here
+   before (login.js). */
+.front { grid-template-columns: minmax(0, 620px) minmax(0, 340px); justify-content: center; gap: clamp(32px, 6vw, 96px); padding-block: 40px; }
+.front-about { display: grid; gap: 16px; }
+.front-about h1 { margin: 8px 0 0; font-size: 28px; line-height: 1.15; font-weight: 600; letter-spacing: -.02em; text-wrap: balance; }
+.front-about .login-tag { margin: 0; padding: 0; border: 0; max-width: 52ch; }
+.front-about .login-brand { font-size: 20px; }
+.front-about .login-brand .mark { width: 16px; height: 16px; }
+.front-try { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; }
+.front-try .login-submit { padding-inline: 22px; }
+.front-note { margin: 0; font-size: 13px; line-height: 1.5; color: var(--text-muted); }
+.front-view { width: 100%; height: auto; margin-top: 8px; border: 1px solid var(--border); border-radius: 8px; }
+.front-list { margin: 0; padding: 0; list-style: none; display: grid; gap: 8px; font-size: 14px; color: var(--text-2); }
+.front-list li { padding-left: 16px; position: relative; }
+.front-list li::before { content: ""; position: absolute; left: 0; top: .6em; width: 6px; height: 2px; background: var(--accent); }
+.front .login-card h2 { margin: 0; font-size: 20px; font-weight: 600; }
+@media (max-width: 860px) {
+  .front { grid-template-columns: minmax(0, 1fr); place-items: start stretch; gap: 36px; }
+  .front-view { display: none; }
+  :root[data-known] .front .login-card { order: -1; }
+}
 .login-sample { align-self: center; font-size: 13px; }
 .login-links { margin: 2px 0 0; display: flex; justify-content: space-between; gap: 12px; font-size: 13px; }
 .login-links a { color: var(--accent); text-decoration: var(--link-line); text-underline-offset: 3px; }

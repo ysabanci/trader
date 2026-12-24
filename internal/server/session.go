@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"log"
 	"net/http"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -249,11 +250,15 @@ func (s *Server) login(w http.ResponseWriter, r *http.Request) {
 	if u.ID != 0 {
 		acctKey = accountKey(u.ID)
 	}
-	ipKey := "ip:" + ip
+	ipKey := "ip:" + clientNet(r)
 
 	// Consulted before any hashing, with the same answer whether or not the
 	// account exists.
-	if wait := max(m.byAccount.Wait(acctKey, now), m.byIP.Wait(ipKey, now)); wait > 0 {
+	held := m.byAccount.Wait(acctKey, now)
+	if held > 0 && s.homeOf(u.ID, clientNet(r), now) {
+		held = m.byAccount.Wait(here(acctKey, r), now)
+	}
+	if wait := max(held, m.byIP.Wait(ipKey, now)); wait > 0 {
 		secs := int(wait.Round(time.Second).Seconds())
 		if secs < 1 {
 			secs = 1
@@ -279,6 +284,9 @@ func (s *Server) login(w http.ResponseWriter, r *http.Request) {
 	agent := r.UserAgent()
 	if err != nil {
 		m.byAccount.Fail(acctKey, now)
+		if u.ID != 0 {
+			m.byAccount.Fail(here(acctKey, r), now)
+		}
 		m.byIP.Fail(ipKey, now)
 		m.recordFailure(ip)
 		// Only failures against a real account are written down. Those are
@@ -294,6 +302,7 @@ func (s *Server) login(w http.ResponseWriter, r *http.Request) {
 	}
 
 	m.byAccount.Reset(acctKey)
+	m.byAccount.Reset(here(acctKey, r))
 	m.byIP.Reset(ipKey)
 	if err := s.startSession(w, r, u, now); err != nil {
 		writeErr(w, http.StatusInternalServerError, say("oturum açılamadı"))
@@ -418,6 +427,24 @@ func (s *Server) mySessions(w http.ResponseWriter, r *http.Request) {
 }
 
 /* ── housekeeping and the failure digest ───────────────────────────────── */
+
+// here is an account's key for the wrong passwords given from this network.
+func here(acctKey string, r *http.Request) string { return acctKey + "@" + clientNet(r) }
+
+// homeOf reports whether the account signed in from this network in the last
+// three months. The wait on an account is there for guesses from many places;
+// its owner, at a place they signed in from, waits only for the wrong passwords
+// given there (here), or anyone could keep them out by guessing.
+func (s *Server) homeOf(userID int64, network string, now time.Time) bool {
+	if userID == 0 {
+		return false
+	}
+	addrs, err := s.store.LoginAddresses(userID, now.AddDate(0, -3, 0), 50)
+	if err != nil {
+		return false
+	}
+	return slices.ContainsFunc(addrs, func(a string) bool { return netOf(a) == network })
+}
 
 func (m *sessionManager) recordFailure(ip string) {
 	m.mu.Lock()

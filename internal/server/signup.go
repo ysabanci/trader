@@ -38,9 +38,8 @@ const (
 	resetTTL      = 30 * time.Minute
 	// pendingKeep drops requests nobody decided on within a month.
 	pendingKeep = 30 * 24 * time.Hour
-	// maxPending caps the review list. Past it new requests are accepted in
-	// appearance but not stored: the list is not an unbounded write target
-	// for anyone with a script.
+	// maxPending caps the review list: it is not an unbounded write target for
+	// anyone with a script. Past it a request is turned away, and says so.
 	maxPending = 200
 	// maxPendingPerEmail stops one address from filling the list.
 	maxPendingPerEmail = 3
@@ -52,7 +51,10 @@ type signupLimits struct {
 	forgotIP    *auth.Window
 	forgotEmail *auth.Window
 	forgotPause *auth.Window
+	forgotDay   *auth.Window // by address, so that nobody's inbox is filled
+	forgotAll   *auth.Window // everyone's together, under mail.DailyCap: activations keep the rest
 	resetIP     *auth.Window
+	fullNote    *auth.Window // the administrator is told once a day that the list is full
 }
 
 func newSignupLimits() *signupLimits {
@@ -62,6 +64,9 @@ func newSignupLimits() *signupLimits {
 		forgotIP:    auth.NewWindow(10, time.Hour),
 		forgotEmail: auth.NewWindow(3, time.Hour),
 		forgotPause: auth.NewWindow(1, time.Minute),
+		forgotDay:   auth.NewWindow(6, 24*time.Hour),
+		forgotAll:   auth.NewWindow(50, 24*time.Hour),
+		fullNote:    auth.NewWindow(1, 24*time.Hour),
 		resetIP:     auth.NewWindow(20, time.Hour),
 	}
 }
@@ -113,7 +118,7 @@ func tooMany(w http.ResponseWriter) {
 
 /* ── sign-up ────────────────────────────────────────────────────────────── */
 
-const signupAccepted = "Başvurun alındı. Yönetici onayladığında e-postana bir etkinleştirme bağlantısı gelecek."
+const signupAccepted = "Başvurun alındı. Onaylanınca hesabını açacağın bağlantı e-postana gelecek; spam klasörüne de bak."
 
 func validEmail(e string) bool {
 	if len(e) > 254 || !strings.Contains(e, "@") {
@@ -182,7 +187,7 @@ func (s *Server) register(w http.ResponseWriter, r *http.Request) {
 		bad("password", err)
 		return
 	}
-	if !s.limits.registerIP.Allow("ip:"+ip, now) {
+	if !s.limits.registerIP.Allow("ip:"+clientNet(r), now) {
 		tooMany(w)
 		return
 	}
@@ -191,6 +196,17 @@ func (s *Server) register(w http.ResponseWriter, r *http.Request) {
 		return
 	} else if taken {
 		writeJSON(w, http.StatusConflict, fieldError{Error: "Bu kullanıcı adı alınmış", Field: "username"})
+		return
+	}
+
+	// Asked before anything about the address, so that the answer is the same
+	// for one that has an account.
+	if n, _ := s.store.CountPending(); n >= maxPending {
+		log.Printf("signup: bekleyen başvuru sınırı (%d) dolu, yeni başvuru alınmadı", maxPending)
+		if s.limits.fullNote.Allow("", now) {
+			s.sessions.tell("⚠️ Trader: bekleyen başvuru listesi dolu (%d). Karar verilene kadar yeni başvuru alınmıyor.", maxPending)
+		}
+		writeErr(w, http.StatusServiceUnavailable, errors.New("Şu an çok fazla başvuru bekliyor. Yarın tekrar dene."))
 		return
 	}
 
@@ -208,11 +224,6 @@ func (s *Server) register(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if n, _ := s.store.PendingForEmail(email); n >= maxPendingPerEmail {
-		accepted()
-		return
-	}
-	if n, _ := s.store.CountPending(); n >= maxPending {
-		log.Printf("signup: bekleyen başvuru sınırı (%d) dolu, yeni başvuru saklanmadı", maxPending)
 		accepted()
 		return
 	}
@@ -246,7 +257,7 @@ func (s *Server) activate(w http.ResponseWriter, r *http.Request) {
 	}
 	now := time.Now()
 	ip := clientIP(r)
-	if !s.limits.activateIP.Allow("ip:"+ip, now) {
+	if !s.limits.activateIP.Allow("ip:"+clientNet(r), now) {
 		tooMany(w)
 		return
 	}
@@ -297,7 +308,8 @@ func (s *Server) forgot(w http.ResponseWriter, r *http.Request) {
 	if !validEmail(email) || s.mailer == nil {
 		return
 	}
-	if !s.limits.forgotIP.Allow("ip:"+ip, now) || !s.limits.forgotPause.Allow(email, now) || !s.limits.forgotEmail.Allow(email, now) {
+	if !s.limits.forgotIP.Allow("ip:"+clientNet(r), now) || !s.limits.forgotPause.Allow(email, now) || !s.limits.forgotEmail.Allow(email, now) ||
+		!s.limits.forgotDay.Allow(email, now) || !s.limits.forgotAll.Allow("", now) {
 		return
 	}
 	u, err := s.store.UserByEmail(email)
@@ -333,7 +345,7 @@ func (s *Server) resetPassword(w http.ResponseWriter, r *http.Request) {
 	}
 	now := time.Now()
 	ip := clientIP(r)
-	if !s.limits.resetIP.Allow("ip:"+ip, now) {
+	if !s.limits.resetIP.Allow("ip:"+clientNet(r), now) {
 		tooMany(w)
 		return
 	}

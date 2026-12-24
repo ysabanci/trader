@@ -10,5 +10,5 @@ import "embed"
 // no outbound access. The manifest and the icons are what a phone's "add to
 // home screen" reads.
 //
-//go:embed *.html style.css themes.css *.js lib/*.js lib/fonts/*.woff2 manifest.json icon-*.png
+//go:embed *.html style.css themes.css *.js lib/*.js lib/fonts/*.woff2 manifest.json icon-*.png *.webp *.jpg
 var Assets embed.FS

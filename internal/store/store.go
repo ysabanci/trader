@@ -914,6 +914,9 @@ type Trade struct {
 
 // AddTrade appends a fill to the ledger and returns its id.
 func (s *Store) AddTrade(owner string, t Trade) (int64, error) {
+	if err := s.room("trades", "", owner, "", 1, MaxLedgerTrades, 0, 0, "işlem"); err != nil {
+		return 0, err
+	}
 	res, err := s.db.Exec(
 		`INSERT INTO trades (owner,ts,symbol,side,qty,price,fee,note) VALUES (?,?,?,?,?,?,?,?)`,
 		owner, t.Time.UTC().UnixMilli(), t.Symbol, t.Side, t.Qty, t.Price, t.Fee, t.Note)

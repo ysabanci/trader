@@ -570,6 +570,9 @@ func (s *Store) PutDrawing(owner, space string, d Drawing) error {
 	if len(d.Data) == 0 {
 		d.Data = json.RawMessage("{}")
 	}
+	if err := s.room("drawings", "LENGTH(data)", owner, d.ID, 1, MaxDrawings, int64(len(d.Data)), MaxDrawingBytes, "çizim"); err != nil {
+		return err
+	}
 	// The owner is pinned on conflict too: without it a guessed id would let
 	// one account overwrite another's drawing. The space is pinned for the same
 	// reason in the other direction — an id colliding across spaces must not let
@@ -657,6 +660,10 @@ type Snapshot struct {
 func (s *Store) AddSnapshot(owner string, snap Snapshot, png []byte) (int64, error) {
 	if snap.Name == "" {
 		return 0, fmt.Errorf("kayda bir isim gerekiyor")
+	}
+	bytes := int64(len(png) + len(snap.Drawings) + len(snap.Note))
+	if err := s.room("snapshots", "COALESCE(LENGTH(image),0)+LENGTH(drawings)+LENGTH(note)", owner, "", 1, MaxSnapshots, bytes, MaxSnapshotBytes, "kayıtlı grafik"); err != nil {
+		return 0, err
 	}
 	if len(snap.Drawings) == 0 {
 		snap.Drawings = json.RawMessage("[]")

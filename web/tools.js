@@ -480,12 +480,14 @@ function rungs(ctx, x0, levels, style, env) {
   ctx.setLineDash([]);
   for (const [r, y] of [...levels].sort((a, b) => at(a[0]) - at(b[0]))) {
     if (!(y >= 0 && y <= env.h) || taken.some((t) => Math.abs(t - y) < 14)) continue;
+    // The symbol's own line and the order box lie over the canvas: what would
+    // stand under them stands beside them, or on a phone, with no room there,
+    // is left to the price axis.
+    const under = env.legend && y - 16 < env.legend.bottom && Math.max(0, x0 - 120) < env.legend.right;
+    if (under && env.legend.right + 120 > env.w) continue;
     taken.push(y);
     const color = levelColor(style, r, env);
     const parts = [[ratioText(r), color, 600], [env.fmt(env.priceAt(y)), plain ? color : env.muted || color]];
-    // The symbol's own line lies over the canvas: what would stand under it
-    // stands beside it.
-    const under = env.legend && y - 16 < env.legend.bottom && Math.max(0, x0 - 120) < env.legend.right;
     if (outside && !under) words(ctx, x0 - 8, y + 0.5, parts, env, { align: "right" });
     else words(ctx, Math.max(under ? env.legend.right : 0, x0) + 8, y - 4, parts, env, { base: "bottom" });
   }

@@ -318,7 +318,7 @@ func (s *Server) guestOpen(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, http.StatusServiceUnavailable, errors.New("örnek hesap şu an hazır değil; biraz sonra tekrar dene"))
 		return
 	}
-	tok, expires, err := s.sessions.guests.open(clientIP(r), req.Sample, s.sessions.now())
+	tok, expires, err := s.sessions.guests.open(clientNet(r), req.Sample, s.sessions.now())
 	switch {
 	case errors.Is(err, errGuestsFull):
 		writeErr(w, http.StatusServiceUnavailable, err)
@@ -467,9 +467,12 @@ func (s *Server) guestGate(next http.Handler) http.Handler {
 				return
 			}
 			q := r.URL.Query()
-			if sym := q.Get("symbol"); priced && sym != "" && !s.guestSymbol(sym) {
-				refuseGuest(w, msgGuestSymbol)
-				return
+			for _, name := range []string{"symbol", "smt"} {
+				sym := q.Get(name)
+				if priced && sym != "" && !(name == "smt" && (sym == "auto" || sym == "off")) && !s.guestSymbol(sym) {
+					refuseGuest(w, msgGuestSymbol)
+					return
+				}
 			}
 			// A replay's moment ("at") reads the bars around it.
 			if at, err := strconv.ParseInt(q.Get("at"), 10, 64); err == nil && time.Since(time.Unix(at, 0)) > guestReplay {

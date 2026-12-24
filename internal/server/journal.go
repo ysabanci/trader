@@ -72,6 +72,10 @@ func (s *Server) journalResolve(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, http.StatusBadRequest, errors.New("giriş zamanı gelecekte olamaz"))
 		return
 	}
+	if err := checkWindow(req.Interval, req.EntryTime, end); err != nil {
+		writeErr(w, http.StatusBadRequest, err)
+		return
+	}
 	cs, err := s.feed.Candles(ctx, req.Symbol, req.Interval, req.EntryTime, end)
 	if err != nil {
 		writeErr(w, http.StatusBadGateway, err)

@@ -119,6 +119,9 @@ func (s *Store) SaveProp(owner string, p prop.Profile) (prop.Profile, error) {
 	}
 
 	if p.ID == 0 {
+		if err := s.room("prop_profiles", "", owner, "", 1, MaxProps, 0, 0, "prop profili"); err != nil {
+			return prop.Profile{}, err
+		}
 		res, err := s.db.Exec(`INSERT INTO prop_profiles
 			(name, firm, note, initial_balance, currency,
 			 profit_target_pct, daily_loss_pct, reset_hour, reset_zone, reset_minute, daily_of_day, daily_pauses,

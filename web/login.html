@@ -6,6 +6,16 @@
 <meta name="theme-color" content="#1a1b1d">
 <meta name="robots" content="noindex, nofollow">
 <title>Terminal · Giriş</title>
+<meta name="description" content="Canlı grafik, çizim araçları, demo hesap, fiyat alarmları ve işlem günlüğü. Ücretsiz; hesap açmadan denenir.">
+<!-- What a shared link shows. The picture's address has to be a full one. -->
+<meta property="og:type" content="website">
+<meta property="og:locale" content="tr_TR">
+<meta property="og:title" content="Terminal: canlı grafik, demo hesap ve işlem günlüğü">
+<meta property="og:description" content="Ücretsiz. Hesap açmadan dene.">
+<meta property="og:image" content="https://trader.yigitsabanci.com/og.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
 <link rel="stylesheet" href="/themes.css">
 <link rel="stylesheet" href="/style.css">
 <script src="/themeboot.js"></script>
@@ -14,16 +24,30 @@
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'><text y='13' font-size='13'>📈</text></svg>">
 </head>
 <body class="login-page">
-<main class="login-shell">
-  <form id="login-form" class="login-card panel" novalidate>
+<main class="login-shell front">
+  <section class="front-about">
     <div class="login-brand"><span class="mark">◪</span> Terminal</div>
-    <p class="login-tag">Grafik, demo hesap, işlem günlüğü ve prop takibi tek yerde.</p>
-
+    <h1>Grafik, demo işlem ve günlük tek yerde</h1>
+    <p class="login-tag">Canlı fiyatlarla çizim yap, sanal parayla işlem dene, sonucunu günlüğünde gör. Ücretsiz.</p>
+    <div class="front-try">
+      <button id="login-guest" class="primary login-submit" type="button">Hesap açmadan dene</button>
+      <button id="login-sample" class="linkish login-sample" type="button" title="Örnek işlemlerle dolu, salt okunur bir hesap açılır">ya da dolu hâlini gör</button>
+    </div>
+    <p class="front-note">Sana boş bir deneme hesabı açılır, e-posta istenmez. Ertesi gün kendiliğinden silinir.</p>
+    <img class="front-view" src="/front.webp" width="1200" height="637" alt="Altın grafiği: Fibonacci çizimi, fiyat alarmı ve demo işlemin giriş ve çıkışı" fetchpriority="low">
+    <ul class="front-list">
+      <li>Kripto, altın, forex ve endeksler canlı</li>
+      <li>İstersen bir prop firmasının kurallarıyla demo</li>
+      <li>Fiyat alarmı tarayıcına ya da Telegram'ına gelir</li>
+    </ul>
+  </section>
+  <form id="login-form" class="login-card panel" novalidate>
+    <h2>Giriş yap</h2>
     <p id="login-note" class="login-note" role="status" hidden></p>
 
     <label class="login-field">
       <span>E-posta veya kullanıcı adı</span>
-      <input id="login-email" type="text" name="username" autocomplete="username" autocapitalize="off" spellcheck="false" maxlength="254" required autofocus>
+      <input id="login-email" type="text" name="username" autocomplete="username" autocapitalize="off" spellcheck="false" maxlength="254" required>
     </label>
     <label class="login-field">
       <span>Şifre</span>
@@ -32,10 +56,8 @@
 
     <p id="login-error" class="login-error" role="alert" hidden></p>
     <button id="login-submit" class="primary login-submit" type="submit">Giriş yap</button>
-    <button id="login-guest" class="ghost login-submit" type="button" title="Sana özel, boş ve geçici bir hesap açılır: firmanı seç, demonu başlat. Bir gün sonra silinir">Hesap açmadan dene</button>
-    <button id="login-sample" class="linkish login-sample" type="button" title="Örnek işlemlerle dolu, salt okunur bir hesap açılır">ya da dolu hâlini gör</button>
     <p class="login-links"><a href="/forgot">Şifremi unuttum</a><a href="/register">Kayıt ol</a></p>
-    <p class="login-legal">Yatırım tavsiyesi değildir. Grafikler <a href="https://www.tradingview.com/" target="_blank" rel="noopener">TradingView</a> Lightweight Charts™ ile çizilir.</p>
+    <p class="login-legal">Yatırım tavsiyesi değildir. Grafikler <a href="https://www.tradingview.com/" target="_blank" rel="noopener">TradingView</a> Lightweight Charts™ ile çizilir. <a href="https://github.com/ysabanci/trader" target="_blank" rel="noopener">Kaynak kodu</a> herkese açık.</p>
   </form>
 </main>
 <script src="/login.js" type="module"></script>
