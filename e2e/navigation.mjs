@@ -89,10 +89,14 @@ check("N1 tekerlek: sağ kenar çapalı, barlar genişledi", b.spacing > a.spaci
 
 // 2. Ctrl + wheel: the bar under the pointer stays.
 const px = v0.stageL + v0.paneW * 0.35;
-a = await S(`return { L: ts.coordinateToLogical(${px - v0.stageL}), spacing: ts.options().barSpacing };`);
+// Read within the bar, not in whole ones as the library answers. And from the
+// pane's right edge: a nearer view can drop a six-figure price from the axis,
+// which then narrows, and the library keeps the bars by the edge that moved.
+const under = `(() => { const w = ts.width(), x = ${px - v0.stageL - v0.paneW} + w, n = ts.coordinateToLogical(x); return { w, L: n + (x - ts.logicalToCoordinate(n)) / ts.options().barSpacing }; })()`;
+a = await S(`return { ...${under}, spacing: ts.options().barSpacing };`);
 await wheel(px, cy, -300, 2);
-b = await S(`return { L: ts.coordinateToLogical(${px - v0.stageL}), spacing: ts.options().barSpacing, rb: ts.options().rightBarStaysOnScroll };`);
-check("N2 Ctrl+tekerlek: imlecin altındaki bar yerinde", b.spacing > a.spacing && Math.abs(b.L - a.L) < 0.6 && b.rb === true, `bar ${a.L.toFixed(2)}→${b.L.toFixed(2)}, aralık ${a.spacing.toFixed(2)}→${b.spacing.toFixed(2)}, sonra sağ kenar çapası ${b.rb}`);
+b = await S(`return { ...${under}, spacing: ts.options().barSpacing, rb: ts.options().rightBarStaysOnScroll };`);
+check("N2 Ctrl+tekerlek: imlecin altındaki bar yerinde", b.spacing > a.spacing && Math.abs(b.L - a.L) < 0.6 && b.rb === true, `bar ${a.L.toFixed(2)}→${b.L.toFixed(2)}, bölme ${a.w}→${b.w} px, aralık ${a.spacing.toFixed(2)}→${b.spacing.toFixed(2)}, sonra sağ kenar çapası ${b.rb}`);
 
 // 3. Shift + wheel: moves through time, same width.
 a = await view();

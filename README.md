@@ -502,3 +502,12 @@ Renkler `web/themes.css` içindedir ve elle yazılmaz: 16 temanın paleti
 `web/tests/themes_test.js` her temada yazının zemininde en az 4,5:1 kontrastta
 kaldığını ve dosyanın betikle aynı olduğunu denetler. Bir stil kuralı ya da
 canvas kodu kendi rengini yazmaz, jetonu okur (`css("--up")`).
+
+## Haklar
+
+© 2026 Yiğit Sabancı. Tüm hakları saklıdır. Kod okunmak ve incelenmek üzere
+paylaşılmıştır; yazılı izin olmadan kullanılamaz. Ayrıntısı [LICENSE](LICENSE)
+dosyasındadır. Üçüncü taraf bileşenler kendi lisanslarına tabidir.
+
+*All rights reserved. The source is published for reading and review only; see
+[LICENSE](LICENSE).*
