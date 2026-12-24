@@ -354,7 +354,7 @@ export function paintICT(ctx, env, view) {
   const sh = shapes(S.data);
   const ts = view.ts;
   const paneW = ts.width ? ts.width() : env.w;
-  const bottom = env.h - (ts.height ? ts.height() : 26);
+  const bottom = env.plot.h;
   const lx = (t) => logicalToX(ts, view.logicalFromTime(t));
   const left = (t) => logicalToX(ts, view.logicalFromTime(t) - 0.5);
   const y = (p) => view.series.priceToCoordinate(p);

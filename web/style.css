@@ -216,6 +216,8 @@ body.chart-focus .topbar, body.chart-focus .chart-status { display: none; }
 .conn.live .dot { background: var(--up); border-color: var(--up); box-shadow: 0 0 0 3px color-mix(in srgb, var(--up) 15%, transparent); }
 .conn.down .dot { border-color: var(--down); }
 .clock { font-family: var(--mono); font-size: 12px; color: var(--text-muted); font-variant-numeric: tabular-nums; }
+/* The chart has its own, in its bottom bar. */
+body:has(#view-chart:not([hidden])) .topbar .clock { display: none; }
 
 /* prop guard: the pill shows what is left before the nearest loss floor */
 .guard-pill {
@@ -689,7 +691,7 @@ input::placeholder, textarea::placeholder { color: var(--text-muted); }
 /* chart column */
 .chart-area {
   display: flex; flex-direction: column; min-width: 0; background: var(--chart-bg);
-  border-radius: 6px; overflow: hidden;
+  border-radius: 6px; overflow: hidden; container: chart / inline-size;
 }
 
 /* The toolbar is TradingView's: one quiet row of line icons, a word beside
@@ -700,8 +702,8 @@ input::placeholder, textarea::placeholder { color: var(--text-muted); }
   overflow-x: auto; overflow-y: hidden; scrollbar-width: none;
 }
 .chart-toolbar::-webkit-scrollbar { display: none; }
-.sym-block { display: flex; align-items: baseline; gap: 8px; padding: 0 6px; white-space: nowrap; }
-.sym { font-weight: 600; font-size: 14px; color: var(--text); }
+.sym-block { display: flex; align-items: baseline; gap: 8px; padding: 0 6px; white-space: nowrap; min-width: 0; }
+.sym { font-weight: 600; font-size: 14px; color: var(--text); min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 #chart-symbol { cursor: pointer; border-radius: 4px; }
 #chart-symbol:hover, #chart-symbol:focus-visible { background: var(--surface-2); }
 .sym-fav {
@@ -739,16 +741,43 @@ input::placeholder, textarea::placeholder { color: var(--text-muted); }
 .tb svg { width: 18px; height: 18px; flex: none; }
 .tb:hover { background: var(--surface-2); color: var(--text); }
 .tb.on { color: var(--accent); background: var(--accent-dim); }
-/* A narrow window keeps the icons and drops their words, as TradingView
-   does: every control stays in reach instead of scrolling off the right. The
-   names are in the tooltips. */
-@media (max-width: 1180px) {
+/* The two bars go by the chart's own width, not the window's: with a pane open
+   beside it a wide window's chart is a narrow one. What is said elsewhere on
+   the page goes first (the price is in the legend, on the axis and on SAT / AL),
+   then the timeframes fold into the one in use and its list. Every control
+   stays in reach; none is left past the edge. */
+@container chart (max-width: 900px) {
   .chart-toolbar .tb > span { display: none; }
   .sym-chg .chg-abs { display: none; }
   .tf { padding: 4px 5px; }
   .chart-toolbar { gap: 0; }
   .chart-toolbar .tb-sep { margin: 0 2px; }
 }
+@container chart (max-width: 720px) {
+  .chart-toolbar { padding: 0 4px; }
+  .chart-toolbar .tb { padding: 0 6px; }
+  .sym-block { gap: 6px; }
+  .chart-legend .lg-title.lg-title { display: none; }
+  .chart-status { gap: 2px; padding: 0 4px; }
+  .rng, .status-btn { padding: 3px 5px; }
+}
+@container chart (max-width: 860px) { .chart-status #draw-count { display: none; } }
+@container chart (max-width: 780px) { #btn-clear-draw span { display: none; } .chart-status #btn-clear-draw svg { display: block; } }
+@container chart (max-width: 685px) { .chart-toolbar .sym-chg, .chart-status :is(#btn-demo, .hover-readout) { display: none; } }
+@container chart (max-width: 620px) { .chart-toolbar .sym-price { display: none; } }
+@container chart (max-width: 595px) { .chart-status :is(.clock-zone, .clock-zone + .tb-sep) { display: none; } }
+@container chart (max-width: 545px) {
+  .tf-group .tf:not(.on, .tf-more) { display: none; }
+  .tf-group .tf.tf-lone { display: inline-flex; }
+}
+@container chart (max-width: 445px) {
+  .rng, .status-btn { padding: 3px 4px; }
+  .chart-status .tb-sep, .rng:nth-child(n + 5):nth-child(-n + 6) { display: none; } /* 6A, YTD */
+}
+@container chart (max-width: 390px) { .chart-toolbar :is(.sym-fav, .sym-recent) { display: none; } }
+/* On a chart this narrow the bar's opening, high and low are read when one is
+   pointed at. */
+@container chart (max-width: 480px) { .chart-legend .row:not(.pointed) .lg-ohl { display: none; } }
 .tb.on:hover { background: var(--accent-dim); }
 .tb-trade { border: 1px solid var(--border-2); border-radius: 999px; padding: 0 12px; height: 28px; margin-left: 4px; }
 .tb-type {
@@ -886,7 +915,19 @@ input::placeholder, textarea::placeholder { color: var(--text-muted); }
   position: absolute; left: 10px; top: 6px; z-index: 4; pointer-events: none;
   font-size: 13px; line-height: 1.7; color: var(--text-2);
 }
-.chart-legend .row { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+/* Each line stands on a veil of the chart's ground, as TradingView's do: the
+   candles and the levels run on under it without crossing the words out. It
+   goes no further than the words, so a level's name beside them stays clear. */
+.chart-legend { --veil: color-mix(in srgb, var(--chart-bg) 78%, transparent); }
+#legend-main, .legend-main { margin-left: -4px; max-width: var(--legend-room, 100%); }
+.chart-legend .row {
+  padding: 2px 0 2px 4px; border-radius: 3px; background: var(--veil);
+  -webkit-box-decoration-break: clone; box-decoration-break: clone;
+}
+.chart-legend .row > * { margin-right: 6px; white-space: nowrap; }
+.chart-legend .row > .ind-act { vertical-align: -4px; }
+.chart-legend .ind-row { box-sizing: border-box; margin-left: -4px; padding: 0 4px; border-radius: 3px; background: var(--veil); }
+.chart-legend .lg-bar { display: none; font-style: normal; color: var(--text-muted); }
 .chart-legend b { color: var(--text); font-weight: 600; }
 .chart-legend .lg-sep, .chart-legend .lg-venue { color: var(--text-muted); }
 /* TradingView's title: the instrument, its timeframe and its venue, a size
@@ -903,10 +944,10 @@ input::placeholder, textarea::placeholder { color: var(--text-muted); }
    legend lets presses through to the chart; the rows themselves take them. */
 .ind-legend { display: flex; flex-direction: column; margin-top: 1px; }
 .ind-row {
-  display: flex; align-items: center; gap: 7px; width: max-content; max-width: 100%;
-  pointer-events: auto; border-radius: 3px; padding-right: 2px;
+  display: flex; align-items: center; gap: 7px; width: max-content; max-width: var(--legend-room, 100%); overflow: hidden;
+  pointer-events: auto;
 }
-.ind-row:hover { background: color-mix(in srgb, var(--surface-1) 82%, transparent); }
+.chart-legend .ind-row:hover { background: color-mix(in srgb, var(--surface-1) 82%, transparent); }
 .ind-row .ind-name {
   all: unset; cursor: pointer; color: var(--text-2); font: inherit; white-space: nowrap;
 }
@@ -1062,10 +1103,12 @@ input::placeholder, textarea::placeholder { color: var(--text-muted); }
 .chart-status {
   display: flex; align-items: center; gap: 4px; padding: 0 6px; height: 32px; flex: none;
   border-top: 1px solid var(--border); font-size: 12px; color: var(--text-muted);
-  background: var(--surface-1); overflow: hidden;
+  background: var(--surface-1); overflow: auto hidden; scrollbar-width: none;
   white-space: nowrap;
 }
+.chart-status::-webkit-scrollbar { display: none; }
 .range-group { display: flex; gap: 1px; flex: none; }
+#btn-clear-draw svg { display: none; width: 15px; height: 15px; }
 .rng, .status-btn {
   background: none; border: 0; color: var(--text-2); cursor: pointer; white-space: nowrap;
   padding: 3px 7px; border-radius: 4px; font: 12px var(--sans);
@@ -1073,11 +1116,16 @@ input::placeholder, textarea::placeholder { color: var(--text-muted); }
 .rng:hover, .status-btn:hover { background: var(--surface-2); color: var(--text); }
 .status-btn.on { color: var(--accent); background: var(--accent-dim); }
 .chart-clock { color: var(--text-2); white-space: nowrap; padding: 0 2px 0 4px; }
-.chart-status .status-select {
-  background: none; border: 0; color: var(--text-2); font: 12px var(--sans); padding: 2px 2px; cursor: pointer;
-  field-sizing: content; max-width: 120px;
+/* The clock opens the time zones: the list lies over it, unseen. */
+.clock-zone {
+  position: relative; display: inline-flex; align-items: center; height: 22px; flex: none; border-radius: 4px; cursor: pointer;
+  padding: 0 17px 0 3px; background: var(--caret) no-repeat right 4px center / 9px 6px;
 }
-.hover-readout { font-family: var(--mono); font-variant-numeric: tabular-nums; }
+.clock-zone:hover { background-color: var(--surface-2); }
+.clock-zone:has(select:focus-visible) { outline: 1px solid var(--accent); }
+.clock-zone select { position: absolute; inset: 0; width: 100%; opacity: 0; cursor: pointer; font: 12px var(--sans); }
+.hover-readout { font-family: var(--mono); font-variant-numeric: tabular-nums; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.chart-status > :is(.status-btn, .range-group, .tb-sep) { flex: none; }
 .hover-readout b { color: var(--text-2); font-weight: 500; }
 
 /* popovers */
@@ -1426,6 +1474,7 @@ td { font-family: var(--mono); font-variant-numeric: tabular-nums; }
   .news-side:not(.open) > .side-head { border-bottom: 0; }
   .news-side #news-refresh { min-width: 40px; min-height: 32px; }
   .side-panel { width: 280px; }
+  .side-panel .dd-title small { display: none; }
 }
 
 /* symbol search dropdown */
@@ -1750,6 +1799,7 @@ td { font-family: var(--mono); font-variant-numeric: tabular-nums; }
 
   /* The chart fills the screen between the bars. */
   .chart-layout { display: flex; flex-direction: column; gap: 0; padding: 0; height: 100%; }
+  .chart-area { container: none / normal; } /* a phone's bars are laid out below */
   .chart-area { flex: 1; min-height: 0; border-radius: 0; }
   .side-rail, .draw-rail, .chart-status { display: none; }
   .pos-strip:not([hidden]) {
@@ -1766,7 +1816,7 @@ td { font-family: var(--mono); font-variant-numeric: tabular-nums; }
      large and the day's change as a pill, the tools as icons; under them
      the timeframes as chips that scroll. */
   .chart-toolbar { position: relative; height: auto; flex-wrap: wrap; align-items: center; gap: 0 2px; padding: 8px 8px 6px; overflow: visible; border-bottom: 0; }
-  .chart-toolbar .tb-sep, #btn-alerts, #btn-replay, .chart-toolbar .spacer { display: none; }
+  .chart-toolbar .tb-sep, #btn-alerts, #btn-replay, .chart-toolbar .spacer, .chart-toolbar .tb > span { display: none; }
   .sym-block { order: 0; flex: 1 1 calc(100% - 46px); min-width: 0; align-items: center; gap: 8px; padding: 0 4px; }
   #btn-more { order: 1; }
   .chart-toolbar .tb-type, #btn-indicators, #btn-layers { order: 3; margin-top: 8px; }
@@ -1778,9 +1828,9 @@ td { font-family: var(--mono); font-variant-numeric: tabular-nums; }
   .sym-chg.neg { background: color-mix(in srgb, var(--down) 16%, transparent); }
   .sym-chg .chg-abs { display: none; }
   .chart-toolbar .tb, .tb-type { width: 38px; height: 38px; }
-  .tf-group { order: 2; flex: 1 1 0; min-width: 0; margin-top: 8px; gap: 6px; overflow-x: auto; scrollbar-width: none; padding: 0 4px; }
+  .tf-group { order: 2; flex: 1 1 0; min-width: 0; margin-top: 8px; gap: 2px; overflow-x: auto; scrollbar-width: none; padding: 0 4px; }
   .tf-group::-webkit-scrollbar { display: none; }
-  .tf-group .tf { flex: none; height: 38px; min-width: 40px; padding: 0 8px; border-radius: 0; background: none; font-size: 13px; }
+  .tf-group .tf { flex: 1 0 auto; height: 38px; min-width: 32px; padding: 0 6px; border-radius: 0; background: none; font-size: 13px; }
   .tf-group .tf.on, .tf-group .tf[aria-pressed="true"] { background: none; color: var(--text); font-weight: 600; text-decoration: underline; text-underline-offset: 6px; text-decoration-thickness: 2px; }
 
   /* The chart itself, uncluttered: the session table and the layer rows
@@ -1795,7 +1845,7 @@ td { font-family: var(--mono); font-variant-numeric: tabular-nums; }
   /* A finger's width for what a pointer hits at 11 px. */
   .sym-fav { padding: 9px 6px; margin: -9px -2px -9px -6px; }
   .sym-recent { padding: 12px 9px; margin: -12px 0 -12px -8px; font-size: 13px; }
-  .tf-group .tf.tf-more { min-width: 38px; justify-content: center; }
+  .tf-group .tf.tf-more { min-width: 26px; padding: 0; justify-content: center; }
   .cal-head .cal-nav { min-width: 40px; min-height: 36px; }
   .bk-mode button { height: 34px; }
   .star { min-width: 36px; min-height: 36px; margin: -9px; }
@@ -1824,6 +1874,7 @@ td { font-family: var(--mono); font-variant-numeric: tabular-nums; }
   /* The chart's legend — the demo's SAT / AL among it — stays above the
      dimming: a position can be opened with the positions in view. */
   body:has(#sheet-scrim:not([hidden])) .chart-legend { z-index: 36; }
+  body:has(#sheet-scrim:not([hidden])) #legend-main { visibility: hidden; }
   /* A full sheet covers the legend's place; it stays under the sheet. */
   body:has(#sheet-scrim:not([hidden])):has(#side-panel.full) .chart-legend { z-index: auto; }
   /* Setting an alert is a sheet of its own, over the bar. */
@@ -1894,7 +1945,9 @@ td { font-family: var(--mono); font-variant-numeric: tabular-nums; }
   .side-panel .dd-head { padding: 0 16px 12px; }
   .side-panel .dd-title { padding: 4px 0 2px; }
   .side-panel .dd-title small { font-size: 12px; }
+  .side-panel .dd-title small { display: inline; }
   @media (max-width: 380px) { .side-panel .dd-title small { display: none; } }
+  .side-panel .dd-links { margin-left: -7px; }
   .side-panel .dd-tab { padding: 10px 8px 8px; font-size: 14px; }
   .side-panel .dd-tab:first-child { margin-left: -8px; }
   .side-panel .dd-figs { padding-inline: 0; }
@@ -2333,6 +2386,7 @@ html:not(.guest) .guest-only, html.guest .no-guest { display: none !important; }
    would wrap over the candles they describe. */
 @media (max-width: 720px) {
   .chart-legend .lg-v, .chart-legend .lg-venue, .chart-legend .lg-sep { display: none; }
+  .chart-legend .lg-bar { display: inline; }
 }
 
 /* Any screen touched, a tablet's too: the chart takes the pinch and the drag.
@@ -2401,6 +2455,7 @@ html:not(.guest) .guest-only, html.guest .no-guest { display: none !important; }
   font: 12px var(--mono); padding: 2px 0;
 }
 .dq-mid i { font-style: normal; font-size: var(--fs-11); min-height: 12px; }
+.dq-mid i:empty { display: none; }
 .dq-btn:disabled { opacity: .6; cursor: progress; }
 .dq-mid #dq-value { color: var(--text); font-variant-numeric: tabular-nums; }
 .dq-mid #dq-value.over { color: var(--warn); font-weight: 600; }
@@ -2457,11 +2512,11 @@ html:not(.guest) .guest-only, html.guest .no-guest { display: none !important; }
 .demo-dock[hidden] { display: none; }
 .dd-head {
   display: grid; grid-template-columns: minmax(0, 1fr) auto auto;
-  grid-template-areas: "title new new" "which which which" "tabs reset close" "figs figs figs" "trial trial trial" "links links links";
+  grid-template-areas: "title new new" "which which which" "tabs tabs close" "figs figs figs" "trial trial trial" "links links reset";
   align-items: center; gap: 4px 4px; padding: 2px 6px 8px; flex: none; border-bottom: 1px solid var(--border);
 }
 .dd-head .spacer { display: none; }
-.dd-links { grid-area: links; display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 8px; }
+.dd-links { grid-area: links; display: flex; flex-wrap: wrap; gap: 0 8px; margin-left: -5px; }
 .dd-tabs { grid-area: tabs; display: flex; gap: 2px; }
 .dd-title { grid-area: title; padding: 6px 2px 0; font-weight: 600; color: var(--text); }
 .dd-title small { font-size: var(--fs-11); font-weight: 400; color: var(--text-muted); margin-left: 4px; }
@@ -2472,7 +2527,7 @@ html:not(.guest) .guest-only, html.guest .no-guest { display: none !important; }
 #dd-close { grid-area: close; }
 .dd-tab {
   background: none; border: 0; border-bottom: 2px solid transparent; color: var(--text-2); cursor: pointer;
-  padding: 6px 8px; font: 12px var(--sans);
+  padding: 6px 8px; font: 12px var(--sans); white-space: nowrap;
 }
 .dd-tab.on { color: var(--text); border-bottom-color: var(--accent); }
 .dd-tab i { font-style: normal; color: var(--text-muted); }
@@ -2508,10 +2563,10 @@ html:not(.guest) .guest-only, html.guest .no-guest { display: none !important; }
    a card and a half. */
 .dd-body { flex: 1; overflow: auto; min-height: 150px; }
 .demo-dock { overflow: auto; }
-.dd-empty { margin: 0; padding: 18px 12px; color: var(--text-muted); }
+.dd-empty { margin: 0; padding: 18px 8px; color: var(--text-muted); }
 /* A position, order or closed trade: symbol, side and result on top, the
    figures in a three-column grid, the time and the actions at the foot. */
-.dd-card { padding: 9px 10px; border-bottom: 1px solid var(--border); }
+.dd-card { padding: 9px 8px; border-bottom: 1px solid var(--border); }
 .dd-card:hover { background: var(--surface-2); }
 .dd-top { display: flex; align-items: baseline; gap: 8px; margin-bottom: 7px; }
 .dd-top .dd-sym { font-size: 13px; font-weight: 600; }
@@ -2521,7 +2576,7 @@ html:not(.guest) .guest-only, html.guest .no-guest { display: none !important; }
 .dd-pnl.neg { color: var(--down); }
 .dd-side.pos { color: var(--up); }
 .dd-side.neg { color: var(--down); }
-.dd-fields { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 7px 8px; align-items: end; }
+.dd-fields { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 7px 8px; align-items: start; }
 .dd-f { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
 .dd-f > span { font-size: var(--fs-11); color: var(--text-muted); }
 .dd-f > b { font: 500 12px var(--mono); font-variant-numeric: tabular-nums; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -2986,6 +3041,7 @@ text.bc-ref-t { font: 11px var(--sans); stroke: none; }
 /* ── the toolbar's favourites and layers ──────────────────────────────── */
 .tf.tf-extra { display: none; }
 .tf.tf-more { display: inline-flex; align-items: center; padding: 0 3px; }
+.tf.tf-lone { display: none; }
 .tf.tf-more svg { width: 14px; height: 14px; }
 #btn-layers { position: relative; }
 #btn-layers[data-count]:not([data-count=""])::after {
@@ -3201,7 +3257,6 @@ input[list] {
   padding-right: 24px !important;
 }
 input[list]::-webkit-calendar-picker-indicator { opacity: 0 !important; cursor: pointer; }
-.chart-status .status-select { padding-right: 16px !important; background-position: right 2px center !important; }
 select option, select optgroup { background: var(--surface-1); color: var(--text); }
 
 input[type="date"], input[type="time"], input[type="datetime-local"], input[type="url"], input[type="email"], input[type="password"] {

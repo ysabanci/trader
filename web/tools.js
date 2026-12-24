@@ -8,6 +8,7 @@
 // a new instrument is usually a few lines rather than a new drawing routine.
 
 import { signed } from "./core.js";
+import { priceTag } from "./labels.js";
 
 /* ── primitives ─────────────────────────────────────────────────────── */
 
@@ -130,23 +131,12 @@ function label(ctx, x, y, text, style, env, align = "left") {
 
 // axisTag writes a level's price on the price axis, beside its line, as
 // TradingView does. The axis is outside the plot a drawing is kept to, so the
-// layer paints it after the drawings (env.chips); without an axis it is a
-// badge at the line's end.
+// layer writes it at the end, among the other lines' (env.tags); without an
+// axis it is a badge at the line's end.
 function axisTag(ctx, y, style, env) {
   const text = env.fmt(env.priceAt(y));
-  const from = env.w, to = env.fullW ?? env.w;
-  if (!env.chips || to - from < 30) { label(ctx, env.w - 2, y - 10, text, style, env, "right"); return; }
-  if (y < 0 || y > env.h) return;
-  env.chips.push(() => {
-    ctx.font = fontOf(env, 12);
-    ctx.textBaseline = "middle";
-    ctx.textAlign = "left";
-    ctx.fillStyle = style.color;
-    roundRect(ctx, from, Math.round(y) - 10, to - from - 2, 20, 2);
-    ctx.fill();
-    ctx.fillStyle = inkOn(style.color);
-    ctx.fillText(text, from + 6, Math.round(y) + 0.5);
-  });
+  if (!env.tags || (env.fullW ?? env.w) - env.w < 30) { label(ctx, env.w - 2, y - 10, text, style, env, "right"); return; }
+  env.tags.push(priceTag(y, text, { fill: style.color, ink: inkOn(style.color) }, env.font));
 }
 
 // badge is TradingView's measuring readout: a solid rounded box in the
@@ -335,10 +325,11 @@ const zoneTagY = (y0, y1) => (y1 - y0 >= 20 ? y0 + 8 : y0 - 7);
 // read a level, so that is where it is written.
 //
 // On the axis, outside the plot the drawing itself is kept to: the layer
-// collects the chips (env.chips) and paints them after every drawing.
+// writes it at the end, among the other lines' prices (env.tags).
 function levelChip(ctx, y, text, style, env, faded) {
-  if (env.chips) {
-    env.chips.push(() => levelChip(ctx, y, text, style, { ...env, chips: null, w: env.fullW ?? env.w }, faded));
+  if (env.tags) {
+    const last = { ...env, tags: null, w: env.fullW ?? env.w };
+    env.tags.push({ y, up: 9, down: 9, draw: (_, at) => levelChip(ctx, at, text, style, last, faded) });
     return;
   }
   const size = 10;

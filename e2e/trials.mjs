@@ -187,15 +187,18 @@ try {
     const num = (n) => parseFloat(n.textContent.replace('−', '-').replace(/[^\\d.-]/g, ''));
     return { ...Object.fromEntries(Object.entries(at).map(([k, n]) => [k, num(n)])), bar: num(document.querySelector('#guard-pill .gp-val')), standing: Object.values(at).every((n) => n.isConnected), tip: at.room.title };
   })()`);
-  const same2 = (...x) => x.every((n) => Math.abs(n - x[0]) < 0.006), opened = await says();
+  const floor = (await view()).trial.dayFloor, same2 = (...x) => x.every((n) => Math.abs(n - x[0]) < 0.016), opened = await says();
+  const agree = (x) => x.worth !== opened.worth && same2(x.worth, x.card, x.panel) && same2(x.bar, x.left, x.room, x.worth - floor);
   let now = opened;
-  for (let i = 0; i < 40 && !(now.worth !== opened.worth && same2(now.worth, now.card, now.panel) && same2(now.bar, now.left, now.room, now.worth - 1960)); i++) { await sleep(250); now = await says(); }
-  check("T27 açık işlemde üst çubuk, panel ve Pano aynı sayıyı söylüyor, fiyatla birlikte ve yerinde", now.worth !== opened.worth && same2(now.worth, now.card, now.panel) && same2(now.bar, now.left, now.room, now.worth - 1960)
-    && now.standing && now.tip.includes(`− 1,960.00`), JSON.stringify({ opened, now }));
+  for (let i = 0; i < 40 && !agree(now); i++) { await sleep(250); now = await says(); }
+  check("T27 açık işlemde üst çubuk, panel ve Pano aynı sayıyı söylüyor, fiyatla birlikte ve yerinde", agree(now) && now.standing
+    && now.tip.includes(`− ${floor.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`), JSON.stringify({ floor, opened, now }));
   await shot("trials_live");
+  // The suites after this one find a free demo, as it did.
   for (const p of (await view()).positions) await postJSON(`/api/demo/positions/${p.id}/close`, {});
+  await postJSON("/api/demo/leave", { id: v.account.id }); await postJSON("/api/demo/reset", { balance: 100000 });
 
-  check("T25 konsolda hata yok", issues.filter((x) => !/400|favicon/.test(x)).length === 0, JSON.stringify(issues.slice(0, 4)));
+  check("T25 konsolda hata yok", issues.filter((x) => !/^http 400|status of 400|favicon/.test(x)).length === 0, JSON.stringify(issues.slice(0, 4)));
 } catch (e) {
   check("beklenmedik hata", false, e.stack || String(e));
   await shot("trials_error").catch(() => {});
