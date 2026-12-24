@@ -302,6 +302,7 @@ export class DrawingLayer {
       tags: [],   // what goes on the price axis, written last (labels.js)
       after: [],  // what is written once every line is drawn: their labels
       labels: [], // where the alerts' labels stand, for the demo's to keep off
+      leftClear: [0, this.plot().h], rightClear: [0, this.plot().h], // where labels may stand (chart.js)
       // Prices as the axis writes them: 89,920.11, not 89920.11.
       fmt: (v) => (isFinite(v) ? f.format(v) : "—"),
       font: css("--sans"),

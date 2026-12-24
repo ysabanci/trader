@@ -494,7 +494,7 @@ export function initChart() {
     closePanel: closeIndicatorPanel,
   });
   state.layer.background = (ctx, env) => {
-    readLegendBox(env.plot.w);
+    readLegendBox(env);
     clearLabels();
     paintSessions(ctx, env);
     paintICT(ctx, env, {
@@ -2352,14 +2352,18 @@ function setChartSetting(key, on) {
 // labels painted under it can step aside. Its lines end before the session
 // table where that stands beside them, and before the price axis always.
 let legendBox = { right: 0, bottom: 0 };
-function readLegendBox(plotW) {
+function readLegendBox(env) {
   const lg = $("#chart-legend"), st = $("#chart-stage");
   if (!lg || !st) return;
-  const table = tableBox();
+  const table = tableBox(), plotW = env.plot.w, high = table && table.top < env.plot.h / 2;
   const room = `${Math.max(120, Math.round(table && table.top < 20 && table.left > 60 ? Math.min(table.left, plotW) : plotW) - 18)}px`;
   if (lg.style.getPropertyValue("--legend-room") !== room) lg.style.setProperty("--legend-room", room);
   const a = lg.getBoundingClientRect(), b = st.getBoundingClientRect();
   legendBox = { right: a.right - b.left, bottom: a.bottom - b.top };
+  // What is left clear for the lines' labels: the demo's start under the legend,
+  // the alerts' end beside the axis, where the table may stand.
+  env.leftClear = [legendBox.bottom + 2, env.plot.h];
+  env.rightClear = !table || table.left < plotW / 2 ? [0, env.plot.h] : high ? [table.bottom + 2, env.plot.h] : [0, table.top - 2];
 }
 const legendBottom = () => legendBox.bottom;
 const legendRight = () => legendBox.right;

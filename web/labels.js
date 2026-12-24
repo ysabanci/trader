@@ -98,6 +98,15 @@ export function spread(items, top, bottom) {
 
 export const HOLDS = 1e6; // the weight of a box the others make way for
 
+// between is where a column of boxes may stand when something lies over its top
+// or its foot (the legend, the session table): clear of both, unless they would
+// not fit there.
+export function between(items, from, to, bottom) {
+  const need = items.reduce((sum, it) => sum + it.up + it.down, 0);
+  if (to - from >= need) return [from, to];
+  return from > 0 ? [Math.max(0, bottom - need), bottom] : [0, bottom];
+}
+
 // AXIS is the price axis's own label (Lightweight Charts, 12px type): the text
 // starts under the axis's figures, and its box ends just past it.
 const AXIS = { type: 12, text: 11, tail: 5, h: 18, r: 2 };

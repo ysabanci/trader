@@ -84,6 +84,18 @@ try {
   check("F7 imlecin fiyatı etiketlerin altında kalmıyor", bare.cross !== null && bare.there === 0 && bare.tag === 255, JSON.stringify(bare));
   await mouse("mouseMoved", 400, -30, { button: "none", clickCount: 0 });
 
+  // With the prices at the top of the chart the labels stand under SAT / AL and
+  // the legend, and an alert's under the session table, not behind them.
+  const alarm = await post("/api/alerts", { symbol: SYM, kind: "price", cond: "cross", price: Math.round(px * 1.0005) });
+  await at(1280, 800, { "side.pane": "" });
+  const high = await S(`const e = S.candles.at(-1).close; const ps = S.chart.priceScale('right'); ps.applyOptions({ autoScale: false }); ps.setVisibleRange({ from: e * 0.95, to: e * 1.002 }); S.layer.redraw(); await new Promise((r) => setTimeout(r, 400)); S.layer.redraw();
+    const st = S.layer.stage.getBoundingClientRect(), rel = (n) => { const r = n.getBoundingClientRect(); return { x: r.left - st.left, y: r.top - st.top, r: r.right - st.left, b: r.bottom - st.top }; };
+    const d = await ${MOD("demo.js")}, a = await ${MOD("alerts.js")}, over = [...document.querySelectorAll('#demo-quick, #legend-main .row > *, .ind-row, .kl-table')].filter((n) => n.offsetWidth).map(rel);
+    const marks = [...d.demoHits(), ...a.alertHits()], under = marks.filter((m) => over.some((o) => m.x < o.r && m.x + m.w > o.x && m.y < o.b - 1 && m.y + m.h > o.y));
+    const y = S.main.priceToCoordinate(e); ps.applyOptions({ autoScale: true }); return { y, n: marks.length, alerts: a.alertHits().length, under: under.map((m) => [m.text, Math.round(m.x), Math.round(m.y)]), low: Math.max(...marks.map((m) => m.y + m.h)), h: S.layer.plot().h };`);
+  check("F7b fiyat tepedeyken etiketler SAT/AL'ın, göstergelerin ve tablonun altında değil", alarm.status === 200 && high.y < 80 && high.n >= 10 && high.alerts === 2 && !high.under.length && high.low <= high.h, JSON.stringify(high));
+  await js(`fetch('/api/alerts/${alarm.body?.id}', { method: 'DELETE' })`);
+
   // With panes under the prices the hours to come stay on the time axis.
   await at(1280, 800, { "side.pane": "", "indicators.v2": JSON.stringify([{ type: "ema", params: { length: 20 } }, { type: "rsi", params: {} }, { type: "macd", params: {} }]) });
   const hours = await S(`const o = S.layer.canvas, k = o.width / o.getBoundingClientRect().width, W = Math.round((ts.width() - 4) * k), x0 = Math.round((ts.logicalToCoordinate(S.candles.length - 1) + 40) * k);
