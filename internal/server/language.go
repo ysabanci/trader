@@ -200,6 +200,7 @@ var (
 		"/api/journal/summary": "note label detail",
 		"/api/backtest":        "note label detail",
 		"/api/portfolio":       "warnings",
+		"/api/alerts/levels":   "label",
 		"/api/ict":             "label",
 		"/api/symbols":         "label",
 		"/api/resolve":         "label",

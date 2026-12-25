@@ -86,7 +86,7 @@ Funded
 # news sources
 
 Fed Para Politikası
-Fed monetary policy
+Fed policy
 
 Fed Konuşmalar
 Fed speeches
@@ -98,4 +98,4 @@ EIA Enerji
 EIA Energy
 
 Bazzi Crypto Topluluğu
-Bazzi Crypto community
+Bazzi Crypto

@@ -137,7 +137,7 @@ takvim
 calendar
 
 belirsiz
-tentative
+TBD
 
 ## chart.js
 

@@ -809,7 +809,7 @@ Diğer
 Other
 
 Tümünü kaldır
-Remove all
+Clear all
 
 Tümünü seç
 Select all
@@ -2185,3 +2185,6 @@ language english turkish türkçe
 English
 
 Türkçe
+
+Makro
+Macro

@@ -394,6 +394,8 @@ function tierHeaderRow(label, inTier) {
   ]);
 }
 
+const KIND_OF_NEWS = { makro: "Makro", emtia: "Emtia", forex: "Forex", kripto: "Kripto" };
+
 // Declared, not assigned to a const: loadNewsSources above refers to it, and a
 // function declaration is hoisted so the order of the two cannot matter.
 function sourceRow(s) {
@@ -422,7 +424,7 @@ function sourceRow(s) {
       }),
       el("span", { class: "nm", text: s.name, title: s.url }),
       // Its kind, unless the group it stands in already says it.
-      state ?? (s.category === s.tier ? null : el("span", { class: "cat", text: s.category })),
+      state ?? (s.category === s.tier ? null : el("span", { class: "cat", text: KIND_OF_NEWS[s.category] || s.category })),
       el("span", { class: "ct", text: String(s.count) }),
     ]);
 }

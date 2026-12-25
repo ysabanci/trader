@@ -37,7 +37,7 @@ async function walker(port) {
   // left lists the Turkish on the page: the text that is drawn, and what a
   // pointer or a screen reader would be told. What is somebody else's — a
   // headline, a note — is not the page's to translate.
-  const THEIRS = ".news-item, .hn-item, .ptitle, .lang-pick, #lang-btn, .lk-seg [data-value=tr], .source-row, .bk-note, .dj-note";
+  const THEIRS = ".news-item, .hn-item, .ptitle, .lang-pick, #lang-btn, .lk-seg [data-value=tr], .source-row .nm";
   const left = () => js(`(() => {
     const list = new Set(${JSON.stringify(turkish)}), out = new Set();
     const isTurkish = (s) => /[çğıöşüÇĞİÖŞÜ]|K\\/Z/.test(s) || (s.match(/\\p{L}{2,}/gu) || []).some((w) => list.has(w.toLowerCase()));
@@ -157,7 +157,7 @@ async function account({ js, send, nav, go, click, pane, escape, width, post, ge
   await pane("demo"); await click("#dd-new", 1200); await look("yeni demo"); await escape();
   await click("#dd-fees", 800); await look("demo komisyonu"); await escape();
   await pane("alerts");
-  for (const t of ["auto", "notify", "list"]) { await js(`document.querySelector('[data-tab="${t}"]')?.click()`); await sleep(700); await look(`alarmlar ${t}`); }
+  for (const t of [1, 2, 0]) { await js(`document.querySelectorAll('.alert-tabs button')[${t}].click()`); await sleep(700); await js(`document.querySelectorAll('.alert-tabs ~ * details').forEach((d) => { d.open = true; })`); await look(`alarmlar ${t}`); }
   await click(".alert-add", 900); await look("alarm formu"); await escape();
   await pane("");
   for (const sel of ["#btn-indicators", "#btn-layers", "#btn-more", "#btn-layout", "#btn-chart-settings", "#chart-recent", "#btn-replay", "#btn-screenshot", "#guard-pill", "#cal-pill", "#account-btn",
