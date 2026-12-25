@@ -116,12 +116,12 @@ async function account({ js, send, nav, go, click, pane, escape, width, post, ge
   /* ── what is kept stays one thing ───────────────────────────────────── */
 
   const trade = { symbol: "binance:ETHUSDT", interval: "15m", side: "long", entryTime: new Date(Date.now() - 7200e3).toISOString(), entryPrice: 100, stopPrice: 95, targetPrice: 110,
-    exitTime: new Date(Date.now() - 3600e3).toISOString(), exitPrice: 110, outcome: "target", rulesOk: "Yes", overnight: "No", emotion: "Calm", bias: "Neutral", sessionTag: "Off session", account: "Personal", note: "Kendi notum: Evet" };
+    exitTime: new Date(Date.now() - 3600e3).toISOString(), exitPrice: 110, outcome: "target", rulesOk: "Yes", overnight: "No", emotion: "Calm", bias: "Neutral", sessionTag: "Outside KZ", account: "Personal", note: "Kendi notum: Evet" };
   await post("/api/journal", trade);
   const mine = (list) => list.find((t) => t.symbol === "binance:ETHUSDT" && t.note === trade.note) || {};
   const said = (t) => [t.rulesOk, t.overnight, t.emotion, t.bias, t.sessionTag, t.account].join(" ");
   const inEnglish = mine(await get("/api/journal?limit=500"));
-  check("İngilizce girilen işlem İngilizce okunuyor", said(inEnglish) === "Yes No Calm Neutral Off session Personal", said(inEnglish));
+  check("İngilizce girilen işlem İngilizce okunuyor", said(inEnglish) === "Yes No Calm Neutral Outside KZ Personal", said(inEnglish));
   check("kişinin kendi notuna dokunulmuyor", inEnglish.note === trade.note, inEnglish.note);
   await send("Page.navigate", { url: BASE + "/pano?lang=tr" }); await sleep(3000);
   const inTurkish = mine(await get("/api/journal?limit=500"));

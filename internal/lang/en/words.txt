@@ -50,7 +50,7 @@ Challenge Faz 2
 Challenge Phase 2
 
 Killzone dışı
-Off session
+Outside KZ
 
 # sessions
 
@@ -64,7 +64,7 @@ NY öğle
 NY lunch
 
 seans dışı
-off session
+outside KZ
 
 # phases of an evaluation
 

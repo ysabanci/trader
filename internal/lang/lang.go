@@ -34,6 +34,7 @@ import (
 	"regexp"
 	"sort"
 	"strings"
+	"sync"
 )
 
 // The languages. Turkish is the source and the default.
@@ -60,10 +61,12 @@ func Load(code string) *Dict {
 	if code != English {
 		return nil
 	}
-	return dicts[code]
+	return english()
 }
 
-var dicts = map[string]*Dict{English: read(files, "en")}
+// english is read when it is first asked for: the program's own commands have
+// no use for it.
+var english = sync.OnceValue(func() *Dict { return read(files, English) })
 
 func read(fsys fs.FS, dir string) *Dict {
 	d := &Dict{code: path.Base(dir), all: map[string]string{}, in: map[string]map[string]string{}, words: map[string]string{}, back: map[string]string{}}

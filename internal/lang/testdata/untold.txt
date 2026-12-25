@@ -51,3 +51,6 @@ server/bookimport.go örnek satır
 server/bookimport.go satış
 server/bookimport.go günlük maks
 server/bookimport.go giriş tf
+
+# an event of the browser
+* pagehide
