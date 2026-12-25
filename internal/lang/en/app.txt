@@ -153,7 +153,7 @@ no data yet
 `${Math.floor(s / 3600)}h ago`
 
 `${Math.floor(s / 86400)} gün önce`
-`${Math.floor(s / 86400)} days ago`
+`${Math.floor(s / 86400)} day${s < 172800 ? "" : "s"} ago`
 
 `son başarı ${ago(c.lastOk)}`
 `last success ${ago(c.lastOk)}`
@@ -346,7 +346,7 @@ ChartGo süpürme
 ChartGo sweep
 
 `${subject(a)} seviye süpürülünce`
-`${subject(a)} of a level`
+`${subject(a)}: a level is swept`
 
 süpürüp dönünce
 on a sweep
@@ -804,9 +804,6 @@ News agency
 
 Kripto
 Crypto
-
-Diğer
-Other
 
 Tümünü kaldır
 Clear all
@@ -1372,7 +1369,7 @@ just now
 `${h}h ago`
 
 `${Math.round(h / 24)} gün önce`
-`${Math.round(h / 24)} days ago`
+`${Math.round(h / 24)} day${Math.round(h / 24) === 1 ? "" : "s"} ago`
 
 gün boyu
 all day
@@ -1458,7 +1455,7 @@ Haberin öncesi ve sonrasında işlem açılmaması gereken süre (FTMO ve çoğ
 Time before and after a release when you shouldn't open trades (FTMO and most firms ±2m)
 
 Telefona
-To phone
+Send to phone
 
 Uyarı Telegram'a ya da bildirim olarak da gitsin
 Also send the warning to Telegram or as a notification
@@ -2188,3 +2185,6 @@ Türkçe
 
 Makro
 Macro
+
+Açık pozisyon, demo hesabı açar
+Open positions; opens the demo account

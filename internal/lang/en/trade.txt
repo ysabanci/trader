@@ -12,7 +12,7 @@ Gün
 Day
 
 Saat (TR)
-Time (TR)
+Time (UTC+3)
 
 Sembol
 Symbol
@@ -24,9 +24,6 @@ Setup
 
 HTF Bias
 
-Nötr
-Neutral
-
 Lot
 Lots
 
@@ -36,12 +33,6 @@ TP
 
 Gece taşındı?
 Held overnight?
-
-Evet
-Yes
-
-Hayır
-No
 
 komisyon dahil
 commission included
@@ -101,12 +92,6 @@ Rule version
 
 Örneklem
 Sample
-
-Geliştirme
-Development
-
-Kör test
-Blind test
 
 Manuel R
 Manual R
@@ -904,7 +889,7 @@ Hesap ve kurallar
 Account and rules
 
 `Bu kurallar her hesaba ayrı ayrı uygulanır: Challenge, Funded ve diğerleri bu başlangıç bakiyesinden başlar. ${demos.length > 1 ? "Demoların işlemleri kendi başlangıçlarından" : `Demo hesabın işlemleri kendi başlangıcından (${fmtN(demos[0])} $)`} hesaplanır.`
-`These rules apply to each account separately: Challenge, Funded and the rest all start from this starting balance. ${demos.length > 1 ? "Demo trades are calculated from their own starting balances" : `Demo account trades are calculated from its own starting balance ($${fmtN(demos[0])})`}.`
+`These rules apply to each account separately: Challenge, Funded and the rest all start from this starting balance. ${demos.length > 1 ? "Demo trades are calculated from their own starting balances" : `The demo account's trades are calculated from its own starting balance ($${fmtN(demos[0])})`}.`
 
 Bu kurallar her hesaba ayrı ayrı uygulanır; her hesap bu başlangıç bakiyesinden başlar.
 These rules apply to each account separately; every account starts from this starting balance.
@@ -1038,20 +1023,11 @@ Drawdown limit
 
 # bookmath.js
 
-Çar
-Wed
-
-Asya
-Asia
-
 London KZ
 
 NY AM KZ
 
 NY PM
-
-Killzone dışı
-Off session
 
 Loss
 
@@ -1185,7 +1161,7 @@ Commission
 `<span>Opened ${stamp(p.entryTime)}</span><span class="dd-act">`
 
 `<button class="ghost small" data-be="${p.id}" title="Stop'u başabaşa çek: giriş, komisyon varsa onu da çıkaran fiyat">BE</button>`
-`<button class="ghost small" data-be="${p.id}" title="Move the stop to break-even: the entry price, adjusted for commission if there is any">BE</button>`
+`<button class="ghost small" data-be="${p.id}" title="Move the stop to breakeven: the entry price, adjusted for commission if there is any">BE</button>`
 
 `<button class="ghost small" data-half="${p.id}" title="Yarısını piyasa fiyatından kapat">½</button>`
 `<button class="ghost small" data-half="${p.id}" title="Close half at market price">½</button>`
@@ -1224,10 +1200,10 @@ Best
 `${lotsText(half)} lot${half === 1 ? "" : "s"} closed, ${lotsText(p.lots - half)} lot${p.lots - half === 1 ? "" : "s"} open`
 
 Başabaş için fiyat, komisyonu da çıkaracak kadar lehine geçmiş olmalı
-For break-even, the price must have moved far enough in your favor to cover commission too
+For breakeven, the price must have moved far enough in your favor to cover commission too
 
 Başabaş için fiyat girişin lehine geçmiş olmalı
-For break-even, the price must have moved in your favor from entry
+For breakeven, the price must have moved in your favor from entry
 
 Önce açık pozisyonları kapat.
 Close open positions first.
@@ -1269,7 +1245,7 @@ Take profit koymak için sürükle
 Drag to set a take profit
 
 Stop'u başabaşa çek
-Move the stop to break-even
+Move the stop to breakeven
 
 Yarısını piyasa fiyatından kapat
 Close half at market price
@@ -1401,7 +1377,7 @@ Günlük zarar
 Daily loss
 
 Toplam zarar
-Total loss
+Max loss
 
 `Günlük zarar limiti doldu. ${stamp(t.nextReset)} itibarıyla yeniden işlem açılabilir.`
 `Daily loss limit reached. New trades can open again from ${stamp(t.nextReset)}.`
@@ -1793,7 +1769,7 @@ kapanan bakiye
 closed balance
 
 anlık bakiye
-live balance
+intraday balance
 
 `Toplam taban = en yüksek ${when} − ${limit}`
 `Max loss floor = highest ${when} − ${limit}`
@@ -1802,7 +1778,7 @@ live balance
 ; stops once it reaches the starting balance
 
 `Toplam taban = başlangıç bakiyesi − ${limit} (sabit)`
-`Max loss floor = starting balance − ${limit} (fixed)`
+`Max loss floor = starting balance − ${limit} (static)`
 
 `İHLAL · ${money(-x.left)} aşıldı`
 `BREACH · ${money(-x.left)} over`
@@ -1820,7 +1796,7 @@ bakiye takipli
 balance trailing
 
 anlık takipli
-live trailing
+intraday trailing
 
 , başlangıçta durur
 , stops at the starting balance
@@ -1912,9 +1888,6 @@ Stop tracking this prop account?
 Profil ve günlük kayıtları durur; yalnız takip kapanır.
 The profile and daily records stop; only the tracking is turned off.
 
-Fonlanmış
-Funded
-
 Fonlandım
 I'm funded
 
@@ -1925,9 +1898,6 @@ I'm funded
 
 Vadeli (futures)
 Futures
-
-Londra
-London
 
 İstanbul
 Istanbul
@@ -2140,7 +2110,7 @@ Günlük %
 Daily %
 
 Toplam %
-Max %
+Max loss %
 
 + Boyut
 + Size
@@ -2453,9 +2423,6 @@ Market
 Demo: gerçek para yok. Emir sunucuda canlı fiyatla dolar; sayfa kapalıyken de SL/TP çalışır.
 Demo: no real money. Orders fill on the server at live prices; SL/TP work even with the page closed.
 
-Bakiye = başlangıç + kapanan işlemlerin K/Z'si
-Balance = start + P&L of closed trades
-
 Net değer = bakiye + açık K/Z
 Equity = balance + open P&L
 
@@ -2530,3 +2497,6 @@ P&L
 
 K/Z ($)
 P&L ($)
+
+`${profileName(chosen)} takipte`
+`Tracking ${profileName(chosen)}`

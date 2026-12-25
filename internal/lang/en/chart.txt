@@ -1102,9 +1102,6 @@ NY AM
 
 NYAM
 
-NY öğle
-NY lunch
-
 NYL
 
 NYPM
@@ -1473,12 +1470,6 @@ loading…
 `K ${f(bar.close)}`
 `C ${f(bar.close)}`
 
-`${Math.floor(s / 60)} dk`
-`${Math.floor(s / 60)}m`
-
-`${Math.floor(s / 3600)} sa`
-`${Math.floor(s / 3600)}h`
-
 `${s} sn`
 `${s}s`
 
@@ -1496,3 +1487,6 @@ months
 
 <1 dk
 <1m
+
+haftada
+weeks

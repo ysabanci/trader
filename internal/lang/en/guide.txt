@@ -240,7 +240,7 @@ Drag symbols to reorder them, and remove one from the list with **−**. While y
 Gruplar
 Groups
 
-Semboller türüne göre gruplanır: **Kripto**, **FX**, **Emtia**, **Endeks**, **Hisse**. Başlıkta grubun sembol sayısı ve ortalama değişimi yazar. Başlığa tıklamak grubu katlar ya da açar; katladığın gruplar hatırlanır. XAUUSD (Binance'teki PAXG) Emtia'dadır.
+Semboller türüne göre gruplanır: **Kripto**, **FX**, **Emtia**, **Endeks**, **Hisse**. Başlıkta grubun sembol sayısı ve ortalama değişimi yazar. Başlığa tıklamak grubu katlar ya da açar; katladığın gruplar hatırlanır. XAUUSD Emtia'dadır.
 Symbols are grouped by type: **Crypto**, **FX**, **Commodities**, **Indices**, **Stocks**. The header shows the group's symbol count and average change. Click a header to fold or unfold the group; the groups you fold are remembered. XAUUSD is under Commodities.
 
 # 83
@@ -1011,8 +1011,8 @@ Click the name or the gear of the **Key levels** or **Session table** row at the
 
 # 280
 
-Bir sembol ilk açıldığında seviyeler birkaç saniye gecikebilir: istatistikler için yaklaşık iki yıllık saatlik veri bir kez indirilir. Oranlar TradingView'dekinden birkaç puan farklı olabilir; orada örnek sayısı grafiğin yüklediği geçmişe göre değişir, burada hep son 20 (ya da seçtiğin sayıda) örnektir. Aralıklar ve seviyeler aynıdır; yalnız XAUUSD'nin verisi PAXG'den geldiği için OANDA'dan birkaç dolar farklı olabilir.
-When a symbol is first opened, the levels may be delayed by a few seconds: about two years of hourly data is downloaded once for the statistics. The rates may differ from TradingView's by a few points: there the sample count depends on the history the chart has loaded, while here it's always the last 20 samples (or the number you chose). Ranges and levels are the same; only XAUUSD may differ from OANDA by a few dollars, because its data comes from PAXG.
+Bir sembol ilk açıldığında seviyeler birkaç saniye gecikebilir: istatistikler için yaklaşık iki yıllık saatlik veri bir kez indirilir. Oranlar TradingView'dekinden birkaç puan farklı olabilir; orada örnek sayısı grafiğin yüklediği geçmişe göre değişir, burada hep son 20 (ya da seçtiğin sayıda) örnektir. Aralıklar ve seviyeler aynıdır; yalnız XAUUSD'nin verisi Binance'in vadeli kontratından geldiği için OANDA'dan birkaç dolar farklı olabilir.
+When a symbol is first opened, the levels may be delayed by a few seconds: about two years of hourly data is downloaded once for the statistics. The rates may differ from TradingView's by a few points: there the sample count depends on the history the chart has loaded, while here it's always the last 20 samples (or the number you chose). Ranges and levels are the same; only XAUUSD may differ from OANDA by a few dollars, because its data comes from Binance's futures contract.
 
 # 287
 
@@ -1145,7 +1145,7 @@ Side chart header
 # 334
 
 Aynı renkteki grafikler aynı sembolü gösterir; renk grafiğin üst kenarında da çizgi olarak görünür. **Mavi** ana grafiğin rengidir: mavi yan grafik ana grafiğin sembolünü izler. **Turuncu** ve **mor** kendi gruplarıdır: birinin sembol kutusuna yazıp **Enter**'a basınca aynı renkteki ötekiler de o sembole geçer; ana grafik değişince onlar değişmez. **Bağsız** (boş kare) grafik yalnız kendi sembolünü gösterir. Kareye tıklayıp rengi seç.
-Charts of the same color show the same symbol; the color also appears as a line on the chart's top edge. **Blue** is the main chart's color: a blue side chart follows the main chart's symbol. **Orange** and **purple** are their own groups: type in one of them's symbol box and press **Enter**, and the others of the same color switch to that symbol too; when the main chart changes, they don't. An **Unlinked** (empty square) chart shows only its own symbol. Click the square and pick a color.
+Charts of the same color show the same symbol; the color also appears as a line on the chart's top edge. **Blue** is the main chart's color: a blue side chart follows the main chart's symbol. **Orange** and **purple** are their own groups: type in the symbol box of one of them and press **Enter**, and the others of the same color switch to that symbol too; when the main chart changes, they don't. An **Unlinked** (empty square) chart shows only its own symbol. Click the square and pick a color.
 
 # 335
 
@@ -1418,7 +1418,7 @@ Kendi Telegram'ın
 Your own Telegram
 
 **Bildirimler** sekmesinde: Telegram'da botu tek kullanımlık bir kodla açar; orada **Başlat**'a basınca bu hesabın alarmları, demo işlemleri ve takvim uyarıları o sohbete gelir. Bağlantı 10 dakika geçerlidir; yeni sekme açılmazsa çıkan **Telegram'da aç** bağlantısına bas. Bağlıyken sohbetin adı ve **Ayır** görünür; Telegram'da **/stop** yazmak da ayırır.
-In the **Notifications** tab: opens the bot in Telegram with a single-use code; when you press **Start** there, this account's alerts, demo trades and calendar warnings arrive in that chat. The link is valid for 10 minutes; if no new tab opens, click the **Open in Telegram** link that appears. While connected, the chat's name and **Unlink** are shown; typing **/stop** in Telegram disconnects too.
+In the **Notifications** tab: opens the bot in Telegram with a single-use code; when you press **Start** there, this account's alerts, demo trades and calendar warnings arrive in that chat. The link is valid for 10 minutes; if no new tab opens, click the **Open in Telegram** link that appears. While connected, the chat's name and **Unlink** are shown; typing **/disconnect** in Telegram disconnects too.
 
 # 404
 
@@ -1452,7 +1452,7 @@ Writing to the Telegram bot
 # 410
 
 Bot yalnız bildirim göndermez, ona yazdığın kısa komutları da yanıtlar. Eğik çizgi şart değil, büyük/küçük harf ve Türkçe harf fark etmez; sembol ile periyodun sırası da önemli değil (**fc btc 5m** ile **fc 5m btc** aynı). Sembolü panelde yazdığın gibi yaz: **btc**, **ethusdt**, **xauusd** ya da **altın**, **eurusd**, **us500**, **nasdaq**. Periyot: **1m 5m 15m 30m 1h 4h 1d 1w**; **4s** ya da **240** de 4 saat, **d** ya da **1g** de gündür. Komut menüsü Telegram'da yazı kutusunun yanındaki **Menü** düğmesindedir; **/yardim** hepsini listeler.
-The bot doesn't only send notifications; it also answers short commands you write to it. The slash isn't required and case doesn't matter, and the order of symbol and timeframe doesn't matter either (**fc btc 5m** and **fc 5m btc** are the same). Write the symbol as you do in the panel: **btc**, **ethusdt**, **xauusd** or **gold**, **eurusd**, **us500**, **nasdaq**. Timeframes: **1m 5m 15m 30m 1h 4h 1d 1w**; **4h** is also **240**, and **1d** is also **d**. The command menu is the **Menu** button next to the text box in Telegram; **/yardim** lists them all.
+The bot doesn't only send notifications; it also answers short commands you write to it. The slash isn't required and case doesn't matter, and the order of symbol and timeframe doesn't matter either (**fc btc 5m** and **fc 5m btc** are the same). Write the symbol as you do in the panel: **btc**, **ethusdt**, **xauusd** or **gold**, **eurusd**, **us500**, **nasdaq**. Timeframes: **1m 5m 15m 30m 1h 4h 1d 1w**; **4h** is also **240**, and **1d** is also **d**. The command menu is the **Menu** button next to the text box in Telegram; **/help** lists them all.
 
 # 413
 
@@ -1519,7 +1519,7 @@ ICT's market structure shift on 1-hour and 4-hour candles: liquidity is taken fi
 CISD (shift)
 
 Teslimat yönünün değişmesi: fiyatı son tepeye (dibe) taşıyan mum dizisinin açılışının ötesinde kapanış. MSS'ten önce gelir; fiyat o açılıştır.
-A change in the direction of delivery: a close beyond the open of the candle sequence that carried price to the last high (low). It comes before MSS; the price is that open.
+A change in the state of delivery: a close beyond the open of the candle sequence that carried price to the last high (low). It comes before MSS; the price is that open.
 
 # 428
 
@@ -1741,7 +1741,7 @@ Pozisyon çizgisi
 Position line
 
 Düz çizgi giriş fiyatıdır; etiket yönü, lotu ve canlı kâr/zararı gösterir. **½** yarısını, ✕ tamamını piyasa fiyatından kapatır. Fiyat girişin lehine geçince **BE** çıkar: stop'u girişe çeker. SL ya da TP yoksa etikette **SL** / **TP** kutuları çıkar: sürükleyip bırakınca o fiyata konur. SL ve TP girişe yakınsa etiketler alt alta dizilir; çizgileri yerinde kalır.
-The solid line is the entry price; the label shows the side, lots and live profit/loss. **½** closes half and ✕ closes all of it, at the market price. When price moves in favor of the entry, **BE** appears: it moves the stop to the entry. If there's no SL or TP, **SL** / **TP** boxes appear in the label: drag and drop one to set it at that price. When SL and TP are close to the entry, the labels stack; their lines stay where they are.
+The solid line is the entry price; the label shows the side, lots and live profit/loss. **½** closes half and ✕ closes all of it, at the market price. When price moves past the entry in your favor, **BE** appears: it moves the stop to the entry. If there's no SL or TP, **SL** / **TP** boxes appear in the label: drag and drop one to set it at that price. When SL and TP are close to the entry, the labels stack; their lines stay where they are.
 
 # 480
 
@@ -1770,7 +1770,7 @@ Fiyata emir
 Order at a price
 
 Grafikte boş bir yere sağ tıklayınca (telefonda basılı tutup oynatmadan kaldırınca) alarmın altında o fiyata **Al limit / Sat stop** (fiyatın altında) ya da **Al stop / Sat limit** (üstünde) çıkar; bilet o fiyatla açılır.
-Right-click an empty spot on the chart (on a phone, press and hold, then lift without moving) and, under Set an alert, you get **Buy limit / Sell stop** (below the price) or **Buy stop / Sell limit** (above it). The order ticket opens with that price filled in.
+Right-click an empty spot on the chart (on a phone, press and hold, then lift without moving) and, under **Set alert**, you get **Buy limit / Sell stop** (below the price) or **Buy stop / Sell limit** (above it). The order ticket opens with that price filled in.
 
 # 485
 
@@ -1795,10 +1795,10 @@ Your open positions. Type in the SL or TP box and press Enter to move it. **Clos
 BE · ½
 
 Başabaş ve kısmi kapatma
-Break-even and partial close
+Breakeven and partial close
 
 **BE** stop'u başabaş fiyatına çeker: giriş, komisyon varsa onu da çıkaran fiyat. Fiyat orayı lehine geçmeden çalışmaz. **½** pozisyonun yarısını (lot adımına aşağı yuvarlanır) piyasa fiyatından kapatır: o kısmın K/Z'si hemen bakiyeye işlenir ve kartta **Alınan** olarak görünür, kalan açık kalır. Günlükte işlem tek satırdır; son parça kapanınca çıkış lot ağırlıklı ortalama, K/Z hepsinin toplamı olur.
-**BE** moves the stop to break-even: your entry, adjusted for commission if there is any. It does nothing until price has moved past that level in your favor. **½** closes half the position at the market price (rounded down to the lot step). The P&L of that part goes to your balance right away and shows on the card as **Realized**. The rest stays open. In the Journal the trade stays one row. When the last part closes, the exit is the lot-weighted average and the P&L is the sum of all parts.
+**BE** moves the stop to breakeven: your entry, adjusted for commission if there is any. It does nothing until price has moved past that level in your favor. **½** closes half the position at the market price (rounded down to the lot step). The P&L of that part goes to your balance right away and shows on the card as **Realized**. The rest stays open. In the Journal the trade stays one row. When the last part closes, the exit is the lot-weighted average and the P&L is the sum of all parts.
 
 # 491
 
@@ -2023,7 +2023,7 @@ At the very top is the **Balance and drawdown** chart: the end-of-day balance of
 # 565
 
 Değişiklikler kendiliğinden kaydedilir: sayı alanı kutudan çıkınca, liste ve maliyet değiştiği anda (✓ Kaydedildi). **Hesap ve kurallar**: başlangıç bakiyesi, işlem başı risk hedefi, günlük zarar ve toplam drawdown limitleri, kâr hedefi. Bunlar her hesaba ayrı ayrı uygulanır; Demo hesap yalnız başlangıç bakiyesinde kendi başlangıcını kullanır; **Gelişmiş** altında breakeven eşiği ve fiyatsız işlem maliyeti. **Seçenek listeleri** (hesap, sembol, seans, setup, duygu, giriş TF, kural sürümü) etiket olarak: yazıp Enter ile eklenir, × ile çıkar. **Sembol maliyetleri** bir tablo: sembol ve değer yazıp **Ekle**; satırdaki değeri değiştirmek kaydeder, × siler. Varsayılanlar Trade_Journal_v2.xlsx'in Ayarlar sayfasındakilerdir.
-Changes are saved automatically: a number field when you leave it, lists and costs the moment they change (✓ Saved). **Account and rules**: starting balance, risk per trade target, daily loss and max drawdown limits, profit target. These apply to each account separately; the Demo account uses its own start only for the starting balance. Under **Advanced**: the break-even threshold and the cost of a trade without a price. **Dropdown lists** (account, symbol, session, setup, emotion, entry TF, rule version) are tags: type and press Enter to add, × to remove. **Symbol costs** is a table: type a symbol and a value and press **Add**; changing a value in a row saves it, × deletes it. The defaults are the ones on the Settings sheet of Trade_Journal_v2.xlsx.
+Changes are saved automatically: a number field when you leave it, lists and costs the moment they change (✓ Saved). **Account and rules**: starting balance, risk per trade target, daily loss and max drawdown limits, profit target. These apply to each account separately; the Demo account uses its own start only for the starting balance. Under **Advanced**: the breakeven threshold and the cost of a trade without a price. **Dropdown lists** (account, symbol, session, setup, emotion, entry TF, rule version) are tags: type and press Enter to add, × to remove. **Symbol costs** is a table: type a symbol and a value and press **Add**; changing a value in a row saves it, × deletes it. The defaults are the ones on the Settings sheet of Trade_Journal_v2.xlsx.
 
 # 567
 
@@ -2426,7 +2426,7 @@ Uyarı süresi
 Warning time
 
 Haberden **Uyarı** ayarı kadar önce hap sarıya döner; sayfada bir bildirim ve ses, **Telefona** açıksa Telegram'a ya da bildirim açtığın cihazlara bir mesaj gelir.
-The pill turns yellow as many minutes before the news as your **Warning** setting says. You get a notification and a sound on the page, and if **To phone** is on, a message in Telegram or on the devices where you turned notifications on.
+The pill turns yellow as many minutes before the news as your **Warn** setting says. You get a notification and a sound on the page, and if **Send to phone** is on, a message in Telegram or on the devices where you turned notifications on.
 
 # 710
 
@@ -2502,7 +2502,7 @@ How long before and after the news you shouldn't open trades. FTMO and most firm
 # 728
 
 ☐ Telefona
-☐ To phone
+☐ Send to phone
 
 Telefona uyarı
 Alert to phone
@@ -2513,7 +2513,7 @@ The warning is also sent to Telegram and to the devices where you turned notific
 # 729
 
 ☐ Grafikte işaret
-☐ Mark on chart
+☐ Chart marks
 
 Grafikte haberler
 News on the chart
@@ -2549,7 +2549,7 @@ In the top bar press **Prop**, the one with the shield icon, and choose your **F
 # 745
 
 **Program** listesi yalnız o firmanınkileri gösterir (il seçince ilçelerin gelmesi gibi); adının yanında kâr hedefi yazar. Sonra **Aşama** ve **Boyut**'u seç: hedef, limitler ve sıfırlama saati kendiliğinden gelir.
-The **Program** list shows only that firm's programs (like districts appearing after you pick a province), and its profit target is shown next to its name. Then choose **Phase** and **Size**: the target, limits and reset time fill in on their own.
+The **Program** list shows only that firm's programs, and its profit target is shown next to its name. Then choose **Phase** and **Size**: the target, limits and reset time fill in on their own.
 
 # 746
 
@@ -2599,7 +2599,7 @@ The floor is a percentage of the starting balance below the balance at the firm'
 # 758
 
 Statik limitte başlangıç bakiyesinden, takipli limitte ulaşılan zirveden ölçülür. **Başlangıçta durur** seçiliyse taban yukarı kayar ama başlangıç bakiyesini geçmez.
-Measured from the starting balance with a static limit, and from the peak reached with a trailing limit. With **Stops at start**, the floor moves up but doesn't go past the starting balance.
+Measured from the starting balance with a static limit, and from the peak reached with a trailing limit. With **Stop trailing at the starting balance**, the floor moves up but doesn't go past the starting balance.
 
 # 759
 
@@ -2635,7 +2635,7 @@ Inside **Balance**. Switching to another account goes back to choosing a firm; t
 # 764
 
 Faz 2'ye geçtim
-I moved to Phase 2
+I moved up to Phase 2
 
 Sonraki aşama
 Next phase

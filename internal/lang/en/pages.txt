@@ -280,9 +280,6 @@ One-click trading
 En yeni bara git
 Go to the latest bar
 
-Açık pozisyon, demo hesabı açar
-Open positions, opens the demo account
-
 Demo hesap: grafikte AL/SAT, yan panelde pozisyonlar
 Demo account: BUY/SELL on the chart, positions in the side panel
 

@@ -300,7 +300,7 @@ no-trade window must be between 0 and 30 minutes
 # calendar/warn.go
 
 📅 %d dk sonra haber · %s (TR)
-📅 News in %d min · %s (TR)
+📅 News in %d min · %s (UTC+3)
 
 önceki %s
 previous %s
@@ -509,12 +509,6 @@ last read %s ago
 
 # ict/ict22.go
 
-Asya
-Asia
-
-Londra
-London
-
 # ict/setups.go
 
 CRT
@@ -531,10 +525,10 @@ CRT
 ⚡ %s %s CRT %s: %s swept, target %s
 
 (%s %s alındı)
-(%s %s taken)
+(%s %s taken out)
 
 (%s alındı)
-(%s taken)
+(%s taken out)
 
 %s yeni %s %s, %s yapmadı
 %s made a new %s %s, %s didn't
@@ -578,7 +572,7 @@ Lot üst sınıra indirildi (%.2f)
 Lots reduced to the maximum (%.2f)
 
 Hesaplanan lot asgari lotun (%.2f) altında — bu stop mesafesinde bu risk yüzdesi taşınamıyor
-The calculated lot is below the minimum lot (%.2f) — this risk percentage can't be carried at this stop distance
+The calculated lot is below the minimum lot (%.2f) — this risk percentage isn't possible at this stop distance
 
 Hedef, işlemin kâr yönünde değil
 Target is not in the profit direction of the trade
@@ -653,12 +647,6 @@ MFE can't be negative
 
 risk ($) negatif olamaz
 risk ($) can't be negative
-
-NY öğle
-NY lunch
-
-seans dışı
-off session
 
 # levels/levels.go
 
@@ -888,21 +876,6 @@ address can't contain user info
 
 # news/news.go
 
-Fed Para Politikası
-Fed Monetary Policy
-
-Fed Konuşmalar
-Fed Speeches
-
-ABD Göstergeler
-US Indicators
-
-EIA Enerji
-EIA Energy
-
-Bazzi Crypto Topluluğu
-Bazzi Crypto Community
-
 %v — %s boyunca sorulmayacak
 %v — won't ask again for %s
 
@@ -923,7 +896,7 @@ bilinmeyen bildirim türü %q
 unknown notification type %q
 
 ⏱ Gecikmeli · %s'de oluştu\n%s
-⏱ Delayed · created at %s (TR)\n%s
+⏱ Delayed · created at %s (UTC+3)\n%s
 
 yeniden denenecek (%d. deneme): %s
 will retry (attempt %d): %s
@@ -1039,21 +1012,6 @@ $2 per lot per side
 $3 per lot on FX, metals and energy; no commission on indices and crypto
 
 # prop/presets.go
-
-Faz 1
-Phase 1
-
-Faz 2
-Phase 2
-
-Faz 3
-Phase 3
-
-Değerlendirme
-Evaluation
-
-Fonlanmış
-Funded
 
 Günlük limit gün başındaki bakiyenin ya da net değerin yükseğinden ölçülür; gece açık kârla girdiysen gerçek taban daha yukarıdadır.
 The daily limit is measured from the higher of the start-of-day balance and equity; if you held open profit overnight, the real floor is higher.
@@ -1280,7 +1238,7 @@ bakiye takipli
 balance trailing
 
 anlık takipli
-live trailing
+intraday trailing
 
 # propwatch/robots.go
 
@@ -1293,7 +1251,7 @@ couldn't read %s/robots.txt
 # propwatch/watch.go
 
 %s; elle bakılıyor
-%s; checked by hand
+%s; watched by hand
 
 firma bulunamadı: %s
 firm not found: %s
@@ -1457,40 +1415,7 @@ a valid alert id is required
 
 # server/book.go
 
-Killzone dışı
-Off session
-
-Diğer
-Other
-
 Demo
-
-Challenge Faz 1
-Challenge Phase 1
-
-Challenge Faz 2
-Challenge Phase 2
-
-Kişisel
-Personal
-
-Sakin
-Calm
-
-Odaklı
-Focused
-
-İntikam
-Revenge
-
-Yorgun
-Tired
-
-Aşırı güven
-Overconfident
-
-Kararsız
-Indecisive
 
 başlangıç bakiyesi 1 ile 1 milyar arasında olmalı
 starting balance must be between 1 and 1 billion
@@ -1499,7 +1424,7 @@ oranlar 0 ile 1 arasında yazılır (1% = 0.01)
 rates are written between 0 and 1 (1% = 0.01)
 
 breakeven eşiği 0 ile 5R arasında olmalı
-break-even threshold must be between 0 and 5R
+breakeven threshold must be between 0 and 5R
 
 fiyatsız işlem maliyeti 0 ile 5R arasında olmalı
 cost of a trade without prices must be between 0 and 5R
@@ -1522,7 +1447,7 @@ Tarih
 Date
 
 Giriş saati (TR)
-Entry time (TR)
+Entry time (UTC+3)
 
 Hesap
 Account
@@ -1575,7 +1500,7 @@ Ekran görüntüsü (link)
 Screenshot (link)
 
 Saat (TR)
-Time (TR)
+Time (UTC+3)
 
 Giriş TF
 Entry TF
@@ -1611,7 +1536,7 @@ Maks. toplam drawdown limiti
 Max total drawdown limit
 
 Breakeven eşiği (R)
-Break-even threshold (R)
+Breakeven threshold (R)
 
 Fiyatsız işlem maliyeti (R)
 Cost of a trade without prices (R)
@@ -1779,12 +1704,6 @@ Reversal
 
 hiçbir sembolün mumu okunamadı
 no symbol's candles could be read
-
-Evet
-Yes
-
-Hayır
-No
 
 Örnek işlem: girişi bir kural seçti, sonucu gerçek mumlardan.
 Sample trade: a rule picked the entry; the result comes from real candles.
