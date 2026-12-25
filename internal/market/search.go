@@ -16,6 +16,8 @@ type Match struct {
 	// contract or an index proxy. It is matched against a search query but not
 	// sent as the ref: the provider still needs GC=F, not XAUUSD, to fetch it.
 	Alias string `json:"alias,omitempty"`
+	// English is what the instrument is called in English, to be found by.
+	English string `json:"-"`
 }
 
 // Search returns spot pairs matching q, best first: an exact hit, then symbols
@@ -98,21 +100,21 @@ var forexCatalogue = []Match{
 	// Metals and energy in real time: Binance's perpetuals on the spot price
 	// (see NewBinanceFutures), under the names a broker's Market Watch uses.
 	// "xauusd" finds gold the way a trader expects to search for it.
-	{Symbol: "binancef:XAUUSDT", Label: "Altın (XAUUSD)", Alias: "XAUUSD"},
-	{Symbol: "binancef:XAGUSDT", Label: "Gümüş (XAGUSD)", Alias: "XAGUSD"},
-	{Symbol: "binancef:CLUSDT", Label: "Ham petrol WTI (USOIL)", Alias: "USOIL"},
-	{Symbol: "binancef:BZUSDT", Label: "Brent petrol (UKOIL)", Alias: "UKOIL"},
-	{Symbol: "binancef:NATGASUSDT", Label: "Doğalgaz (NATGAS)", Alias: "NATGAS"},
+	{Symbol: "binancef:XAUUSDT", Label: "Altın (XAUUSD)", Alias: "XAUUSD", English: "GOLD"},
+	{Symbol: "binancef:XAGUSDT", Label: "Gümüş (XAGUSD)", Alias: "XAGUSD", English: "SILVER"},
+	{Symbol: "binancef:CLUSDT", Label: "Ham petrol WTI (USOIL)", Alias: "USOIL", English: "CRUDE OIL"},
+	{Symbol: "binancef:BZUSDT", Label: "Brent petrol (UKOIL)", Alias: "UKOIL", English: "OIL"},
+	{Symbol: "binancef:NATGASUSDT", Label: "Doğalgaz (NATGAS)", Alias: "NATGAS", English: "NATURAL GAS"},
 	{Symbol: "binancef:COPPERUSDT", Label: "Bakır (COPPER)", Alias: "COPPER"},
-	{Symbol: "binancef:XPTUSDT", Label: "Platin (XPTUSD)", Alias: "XPTUSD"},
+	{Symbol: "binancef:XPTUSDT", Label: "Platin (XPTUSD)", Alias: "XPTUSD", English: "PLATINUM"},
 	// The exchange futures themselves stay, by their own names: a percent
 	// off spot in contango and, on the public feed, ten minutes late.
-	{Symbol: "yahoo:GC=F", Label: "Altın vadeli COMEX (GC=F)"},
-	{Symbol: "yahoo:SI=F", Label: "Gümüş vadeli COMEX (SI=F)"},
-	{Symbol: "yahoo:CL=F", Label: "WTI vadeli NYMEX (CL=F)"},
-	{Symbol: "yahoo:BZ=F", Label: "Brent vadeli (BZ=F)"},
-	{Symbol: "yahoo:NG=F", Label: "Doğalgaz vadeli (NG=F)"},
-	{Symbol: "yahoo:HG=F", Label: "Bakır vadeli (HG=F)"},
+	{Symbol: "yahoo:GC=F", Label: "Altın vadeli COMEX (GC=F)", English: "GOLD FUTURES"},
+	{Symbol: "yahoo:SI=F", Label: "Gümüş vadeli COMEX (SI=F)", English: "SILVER FUTURES"},
+	{Symbol: "yahoo:CL=F", Label: "WTI vadeli NYMEX (CL=F)", English: "CRUDE OIL FUTURES"},
+	{Symbol: "yahoo:BZ=F", Label: "Brent vadeli (BZ=F)", English: "OIL FUTURES"},
+	{Symbol: "yahoo:NG=F", Label: "Doğalgaz vadeli (NG=F)", English: "NATURAL GAS FUTURES"},
+	{Symbol: "yahoo:HG=F", Label: "Bakır vadeli (HG=F)", English: "COPPER FUTURES"},
 	// US indices as a broker's US500 and NAS100: Hyperliquid's perpetuals at
 	// the cash level, around the clock, in real time (see NewHyperliquid).
 	// The cash indices themselves stay under their exchange names.
@@ -125,9 +127,9 @@ var forexCatalogue = []Match{
 	{Symbol: "yahoo:^FTSE", Label: "FTSE 100 (UK100)", Alias: "UK100"},
 	{Symbol: "yahoo:^N225", Label: "Nikkei 225 (JP225)", Alias: "JP225"},
 	{Symbol: "yahoo:^XU100.IS", Label: "BIST 100 (TR100)", Alias: "TR100"},
-	{Symbol: "yahoo:DX-Y.NYB", Label: "Dolar endeksi (DXY)", Alias: "DXY"},
+	{Symbol: "yahoo:DX-Y.NYB", Label: "Dolar endeksi (DXY)", Alias: "DXY", English: "DOLLAR INDEX"},
 	{Symbol: "yahoo:^VIX", Label: "VIX"},
-	{Symbol: "yahoo:^TNX", Label: "ABD 10 yıllık tahvil (US10Y)", Alias: "US10Y"},
+	{Symbol: "yahoo:^TNX", Label: "ABD 10 yıllık tahvil (US10Y)", Alias: "US10Y", English: "TREASURY YIELD"},
 }
 
 // begins reports whether one of the instrument's names — its ticker, the
@@ -137,7 +139,7 @@ func begins(m Match, q string) bool {
 	if strings.HasPrefix(strings.TrimLeft(sym, "^"), q) || strings.HasPrefix(strings.ToUpper(m.Symbol), q) || (m.Alias != "" && strings.HasPrefix(m.Alias, q)) {
 		return true
 	}
-	for _, w := range strings.FieldsFunc(strings.ToUpper(m.Label), func(r rune) bool { return !unicode.IsLetter(r) && !unicode.IsDigit(r) }) {
+	for _, w := range strings.FieldsFunc(strings.ToUpper(m.Label+" "+m.English), func(r rune) bool { return !unicode.IsLetter(r) && !unicode.IsDigit(r) }) {
 		if strings.HasPrefix(w, q) {
 			return true
 		}
@@ -164,7 +166,7 @@ func (r *Registry) Search(q string, limit int) []Match {
 			out = append(out, m)
 		case strings.Contains(strings.ToUpper(m.Symbol), upper),
 			strings.Contains(strings.ToUpper(m.Label), upper),
-			strings.Contains(m.Alias, upper):
+			strings.Contains(m.Alias, upper), strings.Contains(m.English, upper):
 			inside = append(inside, m)
 		}
 	}

@@ -30,6 +30,7 @@ type ctxKey int
 const (
 	ownerCtxKey ctxKey = iota
 	sessionCtxKey
+	langCtxKey
 )
 
 // SetSoleOwner makes the server single-user without sign-in: everything
@@ -103,13 +104,13 @@ func (s *Server) withOwner(next http.Handler) http.Handler {
 				s.noteActivity(own, s.sessions.now())
 			}
 			if own != guestOwner { // the sample's list is its builder's
-				s.seedOnce(own)
+				s.seedOnce(own, s.langOf(r))
 			}
 			ctx := context.WithValue(r.Context(), ownerCtxKey, own)
 			ctx = context.WithValue(ctx, sessionCtxKey, &authed{user: u, session: ss})
 			next.ServeHTTP(w, r.WithContext(ctx))
 		case s.soleOwner != "":
-			s.seedOnce(s.soleOwner)
+			s.seedOnce(s.soleOwner, s.langOf(r))
 			next.ServeHTTP(w, r.WithContext(context.WithValue(r.Context(), ownerCtxKey, s.soleOwner)))
 		default:
 			writeErr(w, http.StatusForbidden, errors.New("kimlik doğrulama yapılandırılmamış"))
@@ -173,7 +174,7 @@ func authedOf(r *http.Request) *authed {
 // The seen set only saves the lookup. seedWatchlist is itself a no-op once the
 // account has rows, so a restart that empties the set costs one query, not a
 // second seeding.
-func (s *Server) seedOnce(owner string) {
+func (s *Server) seedOnce(owner, code string) {
 	if owner == "" {
 		return
 	}
@@ -185,7 +186,7 @@ func (s *Server) seedOnce(owner string) {
 	s.seeded[owner] = true
 	s.seedMu.Unlock()
 	if !done {
-		s.seedWatchlist(owner)
+		s.seedWatchlist(owner, code)
 	}
 }
 

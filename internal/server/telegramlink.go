@@ -34,6 +34,7 @@ func (s *Server) tellTelegram(owner, kind, text string) bool {
 	if s.tg == nil {
 		return false
 	}
+	text = s.sayTo(owner, text)
 	u, err := s.store.UserByOwner(owner)
 	if err != nil {
 		return false
@@ -184,7 +185,7 @@ func (s *Server) telegramUnlink(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if ok && s.tg != nil {
-		s.tg.SendTo(l.Chat, "Bu sohbetin panelle bağlantısı kaldırıldı; buraya artık bildirim gelmeyecek.")
+		s.tg.SendTo(l.Chat, s.sayTo(owner(r), "Bu sohbetin panelle bağlantısı kaldırıldı; buraya artık bildirim gelmeyecek."))
 	}
 	if ok {
 		s.publishTelegram(owner(r), false, "")

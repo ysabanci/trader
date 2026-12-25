@@ -93,6 +93,7 @@ export const DEFAULTS = {
 };
 
 const STORE = "keylevels.v1";
+const SHORT = Object.fromEntries(KILLZONES.map((z) => [z.name, z.short]));
 
 export function readPrefs(raw) {
   let saved = raw;
@@ -106,9 +107,16 @@ export function readPrefs(raw) {
   if (["tr", "br", "bl"].includes(saved.pos)) p.pos = saved.pos;
   if ([10, 20, 30, 50].includes(saved.n)) p.n = saved.n;
   for (const k of Object.keys(p.levels)) if (typeof saved.levels?.[k] === "boolean") p.levels[k] = saved.levels[k];
-  for (const k of Object.keys(p.rows)) if (typeof saved.rows?.[k] === "boolean") p.rows[k] = saved.rows[k];
+  for (const k of Object.keys(p.rows)) {
+    const on = saved.rows?.[SHORT[k]] ?? saved.rows?.[k];
+    if (typeof on === "boolean") p.rows[k] = on;
+  }
   return p;
 }
+
+// kept is the settings as they are stored: a session's row by its short name
+// too, the one that is the same whichever language the page is in.
+export const kept = (p) => ({ ...p, rows: { ...p.rows, ...Object.fromEntries(KILLZONES.map((z) => [z.short, p.rows[z.name]])) } });
 
 /* ── reading the levels ─────────────────────────────────────────────── */
 
@@ -363,7 +371,7 @@ const tableShown = () => S.prefs.tableOn && shown();
 const wanted = () => levelsShown() || tableShown();
 
 function savePrefs() {
-  try { localStorage.setItem(STORE, JSON.stringify(S.prefs)); } catch { /* a preference */ }
+  try { localStorage.setItem(STORE, JSON.stringify(kept(S.prefs))); } catch { /* a preference */ }
 }
 
 // initKeyLevels wires the module to the main chart.

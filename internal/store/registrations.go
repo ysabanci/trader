@@ -71,6 +71,7 @@ type Registration struct {
 	Created      time.Time `json:"created"`
 	IP           string    `json:"ip"`
 	Agent        string    `json:"-"`
+	Lang         string    `json:"lang,omitempty"`
 	Status       string    `json:"status"`
 	// SameEmail counts other requests with the same address — a hint for the
 	// reviewer that one of them may not be from the address's owner.
@@ -113,11 +114,11 @@ func (s *Store) CountPending() (int, error) {
 func (s *Store) CreateRegistration(r Registration, now time.Time) (int64, error) {
 	u := NormalizeUsername(r.Username)
 	res, err := s.db.Exec(`
-		INSERT INTO registrations (username, first_name, last_name, email, password, created, ip, agent, status)
-		SELECT ?,?,?,?,?,?,?,?,?
+		INSERT INTO registrations (username, first_name, last_name, email, password, created, ip, agent, status, lang)
+		SELECT ?,?,?,?,?,?,?,?,?,?
 		WHERE NOT EXISTS (SELECT 1 FROM users WHERE username = ?)`,
 		u, r.FirstName, r.LastName, NormalizeEmail(r.Email), r.PasswordHash, now.UTC().UnixMilli(),
-		truncate(r.IP, 64), truncate(r.Agent, 256), RegPending, u)
+		truncate(r.IP, 64), truncate(r.Agent, 256), RegPending, r.Lang, u)
 	if err != nil {
 		if strings.Contains(err.Error(), "UNIQUE") {
 			return 0, ErrUsernameTaken
@@ -157,8 +158,8 @@ func (s *Store) PendingRegistrations() ([]Registration, error) {
 func (s *Store) RegistrationByID(id int64) (Registration, error) {
 	var r Registration
 	var created int64
-	err := s.db.QueryRow(`SELECT id, username, first_name, last_name, email, created, ip, status FROM registrations WHERE id = ?`, id).
-		Scan(&r.ID, &r.Username, &r.FirstName, &r.LastName, &r.Email, &created, &r.IP, &r.Status)
+	err := s.db.QueryRow(`SELECT id, username, first_name, last_name, email, created, ip, status, lang FROM registrations WHERE id = ?`, id).
+		Scan(&r.ID, &r.Username, &r.FirstName, &r.LastName, &r.Email, &created, &r.IP, &r.Status, &r.Lang)
 	if errors.Is(err, sql.ErrNoRows) {
 		return r, ErrNoRegistration
 	}

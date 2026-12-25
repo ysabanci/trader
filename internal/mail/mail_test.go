@@ -138,14 +138,14 @@ func TestQueueDailyCapAndNeverBlocks(t *testing.T) {
 
 // TestNamesAreEscaped: the name is whatever the applicant typed.
 func TestNamesAreEscaped(t *testing.T) {
-	m := Activation("a@example.com", `<script>alert(1)</script>`, "https://trader.example/activate?token=abc")
+	m := Activation("tr", "a@example.com", `<script>alert(1)</script>`, "https://trader.example/activate?token=abc")
 	if strings.Contains(m.HTML, "<script>") {
 		t.Fatal("ad HTML'e kaçışlanmadan girdi")
 	}
 	if !strings.Contains(m.HTML, "https://trader.example/activate?token=abc") || !strings.Contains(m.Text, "7 gün") {
 		t.Fatalf("bağlantı ya da süre eksik:\n%s", m.Text)
 	}
-	r := PasswordReset("a@example.com", "Ali", "https://trader.example/reset?token=x")
+	r := PasswordReset("tr", "a@example.com", "Ali", "https://trader.example/reset?token=x")
 	if !strings.Contains(r.Text, "30 dakika") || r.Subject == "" {
 		t.Fatal("sıfırlama e-postası eksik")
 	}

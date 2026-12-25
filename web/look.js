@@ -2,13 +2,13 @@
 // them — with the system or not, which colours say up and down, how a rising
 // candle is drawn, less movement. Everything is kept in this browser.
 
-import { el, onTheme, currentTheme, pickTheme, slotOf, followsSystem, followSystem, look, setLook, THEMES, THEME_GROUPS } from "./core.js";
+import { el, onTheme, currentTheme, pickTheme, slotOf, followsSystem, followSystem, look, setLook, pageLang, setLang, LANGS, THEMES, THEME_GROUPS } from "./core.js";
 
 // A preview is the panel in small, drawn in the theme's own tokens: the
 // element wears the theme, so it cannot show a colour the panel would not.
 const CANDLES = [[6, 22, 12, 9, 1], [18, 18, 11, 7, 1], [30, 16, 13, 12, 0], [42, 20, 12, 10, 0], [54, 13, 14, 13, 1], [66, 9, 12, 9, 1], [78, 12, 11, 7, 0], [90, 5, 13, 11, 1]];
 const PREVIEW = `<svg viewBox="0 0 104 68" aria-hidden="true"><rect class="pv-bar" width="104" height="9"/><circle class="pv-live" cx="98" cy="4.5" r="1.6"/>
-<text class="pv-price" x="6" y="22">98.264</text><text class="pv-chg" x="42" y="22">+1,2%</text>
+<text class="pv-price" x="6" y="22">98,264</text><text class="pv-chg" x="42" y="22">+1.2%</text>
 <path class="pv-line" d="M0 28.5h104"/><g transform="translate(0 28)">${CANDLES.map(([x, y, h, body, up]) =>
     `<g class="${up ? "pv-up" : "pv-down"}"><path d="M${x + 3} ${y - 3}v${h + 5}"/><rect x="${x}" y="${y}" width="6" height="${body}"/></g>`).join("")}</g></svg>`;
 
@@ -51,7 +51,8 @@ export function showLook(host) {
     const candle = choice("Yükselen mum", [["full", "Dolu"], ["hollow", "İçi boş"]],
       () => look("candle") || "full", (v) => setLook("candle", v));
     const motion = toggle("Hareketi azalt", () => look("motion") === "less", (on) => setLook("motion", on ? "less" : ""));
-    controls = [auto, rise, candle, motion];
+    const language = choice("Dil", LANGS, () => pageLang, (v) => { if (v !== pageLang) setLang(v); });
+    controls = [auto, rise, candle, motion, language];
     root.append(
       el("h1", { class: "lk-title", text: "Görünüm" }),
       ...THEME_GROUPS.map(([group, name]) => el("section", { class: "lk-group" }, [
@@ -60,6 +61,7 @@ export function showLook(host) {
       ])),
       el("section", { class: "lk-group lk-options" }, [
         el("h2", { text: "Seçenekler" }),
+        row("Dil", "Sayfaların ve sana gelen bildirimlerin dili.", language),
         row("Sistemle değiştir", "Cihazın koyu görünüme geçince gece temasına, açığa dönünce gündüz temasına geçer. Açıkken koyu bir tema seçersen gecenin, açık bir tema seçersen gündüzün teması olur.", auto),
         row("Yükseliş ve düşüş", "Mavi · turuncu, kırmızıyla yeşili ayırmakta zorlanan gözler için.", rise),
         row("Yükselen mum", "İçi boş mumda yön renkten bağımsız da okunur.", candle),

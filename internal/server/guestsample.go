@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"trader/internal/health"
+	"trader/internal/lang"
 	"trader/internal/market"
 	"trader/internal/prop"
 	"trader/internal/store"
@@ -256,7 +257,7 @@ func (s *Server) writeGuest(bars map[string][]market.Candle, done []guestTrade, 
 	if s.demo != nil {
 		s.demo.Forget(guestOwner)
 	}
-	s.seedWatchlist(guestOwner)
+	s.seedWatchlist(guestOwner, lang.Turkish)
 	for _, sym := range []string{"binance:BTCUSDT", "binancef:XAUUSDT", "hl:XYZ100", "yahoo:EURUSD=X"} {
 		if err := s.store.SetWatchFavorite(guestOwner, sym, true); err != nil {
 			return err

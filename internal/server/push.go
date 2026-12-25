@@ -16,6 +16,7 @@ import (
 	"time"
 	"unicode/utf8"
 
+	"trader/internal/lang"
 	"trader/internal/notify"
 	"trader/internal/store"
 	"trader/internal/webpush"
@@ -212,7 +213,7 @@ func (s *Server) pushTest(w http.ResponseWriter, r *http.Request) {
 		}
 		ctx, cancel := context.WithTimeout(r.Context(), 20*time.Second)
 		defer cancel()
-		m := pushMessage(notify.KindAlert, "🔔 Bildirimler açık\nAlarmların bu cihaza da gelecek.")
+		m := pushMessage(notify.KindAlert, lang.Load(s.langOf(r)).Say("🔔 Bildirimler açık\nAlarmların bu cihaza da gelecek."))
 		m.Payload = withTag(m.Payload, "test")
 		switch err := s.pushSend(ctx, sub, m); {
 		case err == nil:
@@ -241,7 +242,7 @@ func (s *Server) pushTell(owner, kind, text string) bool {
 	if len(subs) == 0 {
 		return false
 	}
-	m := pushMessage(kind, text)
+	m := pushMessage(kind, s.sayTo(owner, text))
 	p := s.push
 	for _, sub := range subs {
 		p.wg.Add(1)

@@ -7,6 +7,7 @@ import (
 	"image/png"
 	"io/fs"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"testing"
 	"testing/fstest"
@@ -14,6 +15,8 @@ import (
 
 	"trader/internal/bot"
 	"trader/internal/feed"
+	"trader/internal/journal"
+	"trader/internal/lang"
 	"trader/internal/market"
 	"trader/internal/notify"
 	"trader/internal/store"
@@ -169,7 +172,7 @@ func TestBotHelpAndStart(t *testing.T) {
 	if r := botSay(srv, "5", "selam"); !strings.Contains(r.Text, "/yardim") {
 		t.Fatalf("bilinmeyen: %q", r.Text)
 	}
-	menu := srv.bot.Menu()
+	menu := srv.bot.Menu("tr")
 	if len(menu) == 0 || menu[0].Command != "grafik" {
 		t.Fatalf("menü: %+v", menu)
 	}
@@ -177,5 +180,55 @@ func TestBotHelpAndStart(t *testing.T) {
 		if m.Command == "start" {
 			t.Fatal("start menüde")
 		}
+	}
+}
+
+// The bot answers in the language of the account a chat is linked to, or of the
+// sender's Telegram when it is linked to none; and takes the English names of
+// its commands from anybody.
+func TestBotAnswersInEnglish(t *testing.T) {
+	srv, st := newBotEnv(t)
+	turkish := regexp.MustCompile(`[çğıöşüÇĞİÖŞÜ]|\b(alarm|yok|mum|fiyat|bakiye|hedef|elle|kurulu|sembol|periyot)\b`)
+	say := func(chat, text string) string {
+		r := srv.BotMessage(context.Background(), notify.Message{Chat: chat, Name: "@someone", Text: text, Lang: "en-US"}).Text
+		if rest := strings.ReplaceAll(r, "kırılım", ""); r == "" || turkish.MatchString(rest) {
+			t.Errorf("%s: %q", text, r)
+		}
+		return r
+	}
+	for i, text := range []string{"/start", "help", "/chart", "/chart btc 5m", "/price btc 4h", "/price foo:bar", "nosuchcommand", "alerts", "account", "/start nosuchcode"} {
+		say("7"+string(rune('a'+i)), text)
+	}
+	if h := say("8", "/help"); !strings.Contains(h, "/chart <symbol> [timeframe]") || !strings.Contains(h, "/alerts") || strings.Contains(h, "/grafik") || strings.Contains(h, "gunluk") {
+		t.Errorf("yardım:\n%s", h)
+	}
+
+	if err := st.LinkTelegram("user:9", "5", "@someone", time.Now()); err != nil {
+		t.Fatal(err)
+	}
+	srv.setAccountLang("user:9", lang.English)
+	for _, a := range []store.Alert{
+		{Owner: "user:9", Symbol: "binance:BTCUSDT", Kind: store.AlertPrice, Cond: store.CondUp, Price: 91000, Mode: store.ModeEvery, Close: "15m", Note: "kırılım", Active: true},
+		{Owner: "user:9", Symbol: "binance:ETHUSDT", Kind: store.AlertPrice, Cond: store.CondCross, Price: 3000, Active: true},
+	} {
+		if _, err := st.AddAlert(a); err != nil {
+			t.Fatal(err)
+		}
+	}
+	entry := time.Now().Add(-3 * time.Hour)
+	if _, err := st.SaveJournalTrade("user:9", journal.Trade{Symbol: "BTCUSDT", Side: "long", EntryTime: entry, EntryPrice: 100, StopPrice: 95, TargetPrice: 110, ExitTime: entry.Add(time.Hour), ExitPrice: 110, Outcome: "target"}); err != nil {
+		t.Fatal(err)
+	}
+	time.Sleep(10 * time.Millisecond)
+	if a := say("5", "alerts"); !strings.Contains(a, "BTCUSDT") || !strings.Contains(a, "91,000.00") || !strings.Contains(a, "“kırılım”") {
+		t.Errorf("alarmlar:\n%s", a)
+	}
+	say("5", "trades")
+	say("5", "positions")
+	if got := srv.bot.Menu("en"); got[0].Command != "chart" || turkish.MatchString(got[0].Description) {
+		t.Errorf("menü: %+v", got)
+	}
+	if r := say("5", "/disconnect"); !strings.Contains(r, "no longer") {
+		t.Errorf("ayırma: %q", r)
 	}
 }

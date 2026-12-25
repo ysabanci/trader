@@ -384,11 +384,14 @@ function subject(a) {
   return a.kind;
 }
 
-function describe(a) {
-  if (a.kind === "sweep") return "seviye süpürülünce";
-  if (a.kind === "level") return a.cond === "sweep" ? "süpürüp dönünce" : "dokununca";
-  return condText(a.kind, a.cond) + (a.close ? ` · ${closeName(a.close)} kapanışta` : "");
+// told is an alert in one line: what it is about and when it goes off.
+function told(a) {
+  if (a.kind === "sweep") return `${subject(a)} seviye süpürülünce`;
+  if (a.kind === "level") return `${subject(a)} ${touched(a)}`;
+  const what = subject(a), cond = condText(a.kind, a.cond);
+  return `${what} ${cond}` + (a.close ? ` · ${closeName(a.close)} kapanışta` : "");
 }
+const touched = (a) => (a.cond === "sweep" ? "süpürüp dönünce" : "dokununca");
 
 function when(iso) {
   const d = new Date(iso);
@@ -749,7 +752,7 @@ function listTab(sym) {
         onclick: fold, onkeydown: fold ? (ev) => { if (ev.key === "Enter" || ev.key === " ") { ev.preventDefault(); fold(); } } : null,
       }, [
         el("div", { class: "alert-main" }, [
-          el("span", { class: "alert-what", text: `${state.scope === "all" ? ticker(a.symbol) + " · " : ""}${subject(a)} ${describe(a)}` }),
+          el("span", { class: "alert-what", text: `${state.scope === "all" ? ticker(a.symbol) + " · " : ""}${told(a)}` }),
           el("span", { class: "alert-dist", "data-dist": a.id, title: "Şu anki fiyattan uzaklık: ▲ fiyat yükselip gelecek, ▼ düşüp gelecek", text: distance(a) }),
         ]),
         el("div", { class: "alert-meta", text: [
@@ -893,7 +896,7 @@ function levelSwitches(sym) {
           l ? `Şu an ${price(l.price)}` : "Bugün henüz oluşmadı",
           l?.swept ? "süpürüldü" : null,
           cannot ? "Açılış süpürülmez; Dokununca ile kur"
-            : on ? `Kurulu: ${describe(on)} · tıkla, kaldır` : "Tıkla, kur · her gün yeni seviyeye geçer",
+            : on ? `Kurulu: ${touched(on)} · tıkla, kaldır` : "Tıkla, kur · her gün yeni seviyeye geçer",
         ].filter(Boolean).join(" · "),
         onclick: guard(async () => {
           if (on) {
@@ -1252,7 +1255,7 @@ export function alertTipAt(x, y) {
   const a = alertAt(x, y);
   if (!a) return "";
   if (h?.act === "remove") return "Alarmı sil";
-  const what = `Alarm · ${subject(a)} ${describe(a)}`;
+  const what = `Alarm · ${told(a)}`;
   return movable(a) ? `${what} · sürükle: taşı · tıkla: düzenle · sağ tık: seçenekler` : `${what} · tıkla: düzenle · sağ tık: seçenekler`;
 }
 

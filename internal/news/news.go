@@ -53,6 +53,9 @@ type Source struct {
 	// Kind selects how the URL's response body is read. Empty (the zero value)
 	// means RSS/Atom, the format every built-in source but Telegram uses.
 	Kind string `json:"kind,omitempty"`
+	// Turkish marks a feed whose headlines are in Turkish: it starts switched
+	// off for somebody who reads the panel in English.
+	Turkish bool `json:"-"`
 }
 
 // KindTelegram marks a Source whose URL is a public Telegram channel's web
@@ -79,11 +82,11 @@ func DefaultSources() []Source {
 		{Name: "EIA Enerji", URL: "https://www.eia.gov/rss/todayinenergy.xml", Category: "emtia", Tier: TierPrimary, Enabled: true},
 
 		// Desk.
-		{Name: "Foreks", URL: "https://www.foreks.com/rss", Category: "makro", Tier: TierDesk, Enabled: true},
+		{Name: "Foreks", URL: "https://www.foreks.com/rss", Category: "makro", Tier: TierDesk, Enabled: true, Turkish: true},
 		{Name: "ForexLive", URL: "https://www.forexlive.com/feed/", Category: "forex", Tier: TierDesk, Enabled: true},
 
 		// Wire.
-		{Name: "AA Ekonomi", URL: "https://www.aa.com.tr/tr/rss/default?cat=ekonomi", Category: "makro", Tier: TierWire, Enabled: true},
+		{Name: "AA Ekonomi", URL: "https://www.aa.com.tr/tr/rss/default?cat=ekonomi", Category: "makro", Tier: TierWire, Enabled: true, Turkish: true},
 		{Name: "MarketWatch", URL: "https://feeds.content.dowjones.io/public/rss/mw_topstories", Category: "makro", Tier: TierWire, Enabled: true},
 		{Name: "Investing.com", URL: "https://www.investing.com/rss/news.rss", Category: "makro", Tier: TierWire, Enabled: true},
 		{Name: "Investing Forex", URL: "https://www.investing.com/rss/news_1.rss", Category: "forex", Tier: TierWire, Enabled: true},
@@ -95,7 +98,7 @@ func DefaultSources() []Source {
 		{Name: "Decrypt", URL: "https://decrypt.co/feed", Category: "kripto", Tier: TierCrypto, Enabled: true},
 		{Name: "CryptoSlate", URL: "https://cryptoslate.com/feed/", Category: "kripto", Tier: TierCrypto, Enabled: true},
 		{Name: "Bitcoin Magazine", URL: "https://bitcoinmagazine.com/feed", Category: "kripto", Tier: TierCrypto, Enabled: true},
-		{Name: "Bazzi Crypto Topluluğu", URL: "https://t.me/s/bazzicryptotoplulugu", Category: "kripto", Tier: TierCrypto, Kind: KindTelegram, Enabled: true},
+		{Name: "Bazzi Crypto Topluluğu", URL: "https://t.me/s/bazzicryptotoplulugu", Category: "kripto", Tier: TierCrypto, Kind: KindTelegram, Enabled: true, Turkish: true},
 	}
 }
 
@@ -192,14 +195,26 @@ func New(st *store.Store) *Collector {
 	return c
 }
 
-// SeedFor gives an account the starting feed list the first time it is seen.
-func (c *Collector) SeedFor(owner string) error {
+// InTurkish are the addresses of the starting feeds that write in Turkish.
+func InTurkish() map[string]bool {
+	out := map[string]bool{}
+	for _, d := range DefaultSources() {
+		if d.Turkish {
+			out[d.URL] = true
+		}
+	}
+	return out
+}
+
+// SeedFor gives an account the starting feed list the first time it is seen,
+// the Turkish ones switched off for a reader of English.
+func (c *Collector) SeedFor(owner string, english bool) error {
 	defs := DefaultSources()
 	rows := make([]store.NewsSource, 0, len(defs))
 	for _, d := range defs {
 		rows = append(rows, store.NewsSource{
 			Name: d.Name, URL: d.URL, Category: d.Category,
-			Tier: d.Tier, Kind: d.Kind, Enabled: d.Enabled,
+			Tier: d.Tier, Kind: d.Kind, Enabled: d.Enabled && !(english && d.Turkish),
 		})
 	}
 	return c.store.SeedNewsSources(owner, rows)

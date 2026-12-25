@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"trader/internal/journal"
+	"trader/internal/lang"
 	"trader/internal/store"
 	"trader/internal/xlsx"
 )
@@ -31,7 +32,7 @@ func (s *Server) bookExport(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var buf bytes.Buffer
-	if err := xlsx.Write(&buf, workbookSheets(trades, b)); err != nil {
+	if err := xlsx.Write(&buf, workbookSheets(trades, b, lang.Load(s.langOf(r)))); err != nil {
 		writeErr(w, http.StatusInternalServerError, err)
 		return
 	}
@@ -68,7 +69,7 @@ func resultWord(r, be float64) string {
 	}
 }
 
-func workbookSheets(trades []journal.Trade, b BookSettings) []xlsx.WSheet {
+func workbookSheets(trades []journal.Trade, b BookSettings, d *lang.Dict) []xlsx.WSheet {
 	sort.SliceStable(trades, func(i, j int) bool {
 		if !trades[i].EntryTime.Equal(trades[j].EntryTime) {
 			return trades[i].EntryTime.Before(trades[j].EntryTime)
@@ -106,7 +107,7 @@ func workbookSheets(trades []journal.Trade, b BookSettings) []xlsx.WSheet {
 	heads := func(names ...string) []xlsx.WCell {
 		out := make([]xlsx.WCell, len(names))
 		for i, n := range names {
-			out[i] = xlsx.Head(n)
+			out[i] = xlsx.Head(d.Say(n))
 		}
 		return out
 	}
@@ -128,10 +129,10 @@ func workbookSheets(trades []journal.Trade, b BookSettings) []xlsx.WSheet {
 			exit = t.ExitPrice
 		}
 		if t.Book == journal.BookBacktest {
-			bt = append(bt, []xlsx.WCell{xlsx.Num(float64(len(bt))), date, clock, xlsx.Str(t.Symbol), xlsx.Str(session), xlsx.Str(side(t.Side)),
-				xlsx.Str(t.Setup), xlsx.Str(t.Bias), xlsx.Str(t.Interval), xlsx.Str(t.RuleVersion), xlsx.Str(t.Sample),
+			bt = append(bt, []xlsx.WCell{xlsx.Num(float64(len(bt))), date, clock, xlsx.Str(t.Symbol), xlsx.Str(d.Word(session)), xlsx.Str(side(t.Side)),
+				xlsx.Str(d.Word(t.Setup)), xlsx.Str(d.Word(t.Bias)), xlsx.Str(t.Interval), xlsx.Str(t.RuleVersion), xlsx.Str(d.Word(t.Sample)),
 				price(t.EntryPrice), price(t.StopPrice), price(t.TargetPrice), price(exit), opt(t.ManualR), opt(t.MFER),
-				xlsx.Str(t.RulesOK), xlsx.Str(t.Shot), xlsx.Str(t.Note)})
+				xlsx.Str(d.Word(t.RulesOK)), xlsx.Str(t.Shot), xlsx.Str(t.Note)})
 			continue
 		}
 		planRR, res, rCell := xlsx.WCell{}, xlsx.WCell{}, xlsx.WCell{}
@@ -141,34 +142,34 @@ func workbookSheets(trades []journal.Trade, b BookSettings) []xlsx.WSheet {
 		if r, ok := journalR(t); ok {
 			rCell, res = xlsx.Num(round(r)), xlsx.Str(resultWord(r, b.BreakevenR))
 		}
-		jr = append(jr, []xlsx.WCell{xlsx.Num(float64(len(jr))), date, clock, xlsx.Str(t.Account), xlsx.Str(t.Symbol), xlsx.Str(session),
-			xlsx.Str(side(t.Side)), xlsx.Str(t.Setup), xlsx.Str(t.Bias), price(t.Lots), opt(t.RiskUSD),
-			price(t.EntryPrice), price(t.StopPrice), price(t.TargetPrice), price(exit), xlsx.Str(t.Overnight), opt(t.PnL),
-			planRR, rCell, res, xlsx.Str(t.RulesOK), xlsx.Str(t.Emotion), xlsx.Str(t.Lesson), xlsx.Str(t.Shot), xlsx.Str(t.Note)})
+		jr = append(jr, []xlsx.WCell{xlsx.Num(float64(len(jr))), date, clock, xlsx.Str(d.Word(t.Account)), xlsx.Str(t.Symbol), xlsx.Str(d.Word(session)),
+			xlsx.Str(side(t.Side)), xlsx.Str(d.Word(t.Setup)), xlsx.Str(d.Word(t.Bias)), price(t.Lots), opt(t.RiskUSD),
+			price(t.EntryPrice), price(t.StopPrice), price(t.TargetPrice), price(exit), xlsx.Str(d.Word(t.Overnight)), opt(t.PnL),
+			planRR, rCell, res, xlsx.Str(d.Word(t.RulesOK)), xlsx.Str(d.Word(t.Emotion)), xlsx.Str(t.Lesson), xlsx.Str(t.Shot), xlsx.Str(t.Note)})
 	}
 
 	// Ayarlar, as the import reads it: labels in A, figures in B; the lists
 	// under their headings, Parite and Seans first; the costs under their
 	// section's title.
 	ay := [][]xlsx.WCell{
-		{xlsx.Head("Ayarlar")}, {},
-		{xlsx.Head("Hesap ayarları")},
-		{xlsx.Str("Başlangıç bakiyesi ($)"), xlsx.Num(b.StartBalance)},
-		{xlsx.Str("İşlem başı risk hedefi"), xlsx.Num(b.RiskTarget)},
-		{xlsx.Str("Günlük maks. kayıp limiti"), xlsx.Num(b.DailyLimit)},
-		{xlsx.Str("Maks. toplam drawdown limiti"), xlsx.Num(b.MaxDrawdown)},
-		{xlsx.Str("Kâr hedefi"), xlsx.Num(b.ProfitTarget)},
-		{xlsx.Str("Breakeven eşiği (R)"), xlsx.Num(b.BreakevenR)},
-		{xlsx.Str("Fiyatsız işlem maliyeti (R)"), xlsx.Num(b.PricelessCostR)},
+		{xlsx.Head(d.Say("Ayarlar"))}, {},
+		{xlsx.Head(d.Say("Hesap ayarları"))},
+		{xlsx.Str(d.Say("Başlangıç bakiyesi ($)")), xlsx.Num(b.StartBalance)},
+		{xlsx.Str(d.Say("İşlem başı risk hedefi")), xlsx.Num(b.RiskTarget)},
+		{xlsx.Str(d.Say("Günlük maks. kayıp limiti")), xlsx.Num(b.DailyLimit)},
+		{xlsx.Str(d.Say("Maks. toplam drawdown limiti")), xlsx.Num(b.MaxDrawdown)},
+		{xlsx.Str(d.Say("Kâr hedefi")), xlsx.Num(b.ProfitTarget)},
+		{xlsx.Str(d.Say("Breakeven eşiği (R)")), xlsx.Num(b.BreakevenR)},
+		{xlsx.Str(d.Say("Fiyatsız işlem maliyeti (R)")), xlsx.Num(b.PricelessCostR)},
 		{},
-		{xlsx.Head("Açılır listeler")},
+		{xlsx.Head(d.Say("Açılır listeler"))},
 	}
 	listCols := []struct{ head, key string }{{"Parite", "symbol"}, {"Seans", "session"}, {"Setup", "setup"}, {"Hesap", "account"},
 		{"Duygu", "emotion"}, {"Giriş TF", "tf"}, {"Kural sürümü", "version"}}
 	head := make([]xlsx.WCell, len(listCols))
 	longest := 0
 	for i, c := range listCols {
-		head[i] = xlsx.Head(c.head)
+		head[i] = xlsx.Head(d.Say(c.head))
 		longest = max(longest, len(b.Lists[c.key]))
 	}
 	ay = append(ay, head)
@@ -176,13 +177,13 @@ func workbookSheets(trades []journal.Trade, b BookSettings) []xlsx.WSheet {
 		row := make([]xlsx.WCell, len(listCols))
 		for j, c := range listCols {
 			if i < len(b.Lists[c.key]) {
-				row[j] = xlsx.Str(b.Lists[c.key][i])
+				row[j] = xlsx.Str(d.Word(b.Lists[c.key][i]))
 			}
 		}
 		ay = append(ay, row)
 	}
-	ay = append(ay, []xlsx.WCell{}, []xlsx.WCell{xlsx.Head("Parite maliyetleri (Backtest net R için)")},
-		[]xlsx.WCell{xlsx.Head("Parite"), xlsx.Head("Spread + komisyon")})
+	ay = append(ay, []xlsx.WCell{}, []xlsx.WCell{xlsx.Head(d.Say("Parite maliyetleri (Backtest net R için)"))},
+		[]xlsx.WCell{xlsx.Head(d.Say("Parite")), xlsx.Head(d.Say("Spread + komisyon"))})
 	syms := make([]string, 0, len(b.Costs))
 	for k := range b.Costs {
 		syms = append(syms, k)
@@ -195,6 +196,6 @@ func workbookSheets(trades []journal.Trade, b BookSettings) []xlsx.WSheet {
 	return []xlsx.WSheet{
 		{Name: "Journal", Rows: jr, FreezeRows: 1, Widths: []float64{5, 11, 9, 15, 11, 13, 7, 20, 10, 7, 9, 11, 11, 11, 11, 9, 10, 8, 8, 7, 10, 11, 32, 22, 30}},
 		{Name: "Backtest", Rows: bt, FreezeRows: 1, Widths: []float64{5, 11, 9, 11, 13, 7, 20, 10, 8, 9, 11, 11, 11, 11, 11, 10, 9, 10, 22, 30}},
-		{Name: "Ayarlar", Rows: ay, Widths: []float64{30, 16, 22, 16, 12, 9, 12}},
+		{Name: d.Say("Ayarlar"), Rows: ay, Widths: []float64{30, 16, 22, 16, 12, 9, 12}},
 	}
 }

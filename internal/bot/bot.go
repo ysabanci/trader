@@ -16,9 +16,12 @@ import (
 	"fmt"
 	"log"
 	"regexp"
+	"slices"
 	"sort"
 	"strings"
 	"time"
+
+	"trader/internal/lang"
 )
 
 // Msg is one message written to the bot.
@@ -27,6 +30,7 @@ type Msg struct {
 	Name  string // the sender as Telegram shows them
 	Owner string // the account the chat is linked to; empty when none
 	Text  string
+	Lang  string // the language it is answered in
 }
 
 // Reply is what goes back: text, or a picture with the text as its caption.
@@ -45,6 +49,7 @@ type Call struct {
 // Command is one thing the bot can do.
 type Command struct {
 	Name    string   // the menu's name: lower-case ASCII, "fiyat"
+	English string   // the same in the English menu: "price"
 	Aliases []string // short forms: "f", "p"
 	Usage   string   // what follows the name: "<sembol> [periyot]"
 	Help    string   // one line
@@ -94,7 +99,11 @@ func (b *Bot) Add(c Command) {
 		panic("bot: " + c.Name + " için Run yok")
 	}
 	cmd := &c
-	for _, n := range append([]string{c.Name}, c.Aliases...) {
+	names := append([]string{c.Name}, c.Aliases...)
+	if c.English != "" && !slices.Contains(names, c.English) {
+		names = append(names, c.English)
+	}
+	for _, n := range names {
 		k := Fold(n)
 		if _, dup := b.byName[k]; dup {
 			panic("bot: iki komut aynı adı kullanıyor: " + n)
@@ -112,7 +121,16 @@ func (b *Bot) Lookup(name string) (*Command, bool) {
 
 // Handle answers one message. It never fails: a mistake is answered with
 // what was wrong, a failure with a line saying to try again.
+//
+// Commands answer in Turkish, as everything on the server does, and the answer
+// is put into the chat's language here, line by line.
 func (b *Bot) Handle(ctx context.Context, m Msg) Reply {
+	r := b.handle(ctx, m)
+	r.Text = lang.Load(m.Lang).Say(r.Text)
+	return r
+}
+
+func (b *Bot) handle(ctx context.Context, m Msg) Reply {
 	words := strings.Fields(m.Text)
 	if len(words) == 0 {
 		return Reply{}
@@ -137,7 +155,7 @@ func (b *Bot) Handle(ctx context.Context, m Msg) Reply {
 	if err != nil {
 		var u UsageError
 		if errors.As(err, &u) {
-			return Reply{Text: u.Text + "\n\nKullanım: " + b.usage(cmd)}
+			return Reply{Text: u.Text + "\n\nKullanım: " + b.usage(cmd, m.Lang)}
 		}
 		logf := b.Logf
 		if logf == nil {
@@ -149,10 +167,21 @@ func (b *Bot) Handle(ctx context.Context, m Msg) Reply {
 	return r
 }
 
-func (b *Bot) usage(c *Command) string {
-	s := "/" + c.Name
+func (c *Command) nameIn(code string) string {
+	if code == lang.English && c.English != "" {
+		return c.English
+	}
+	return c.Name
+}
+
+// englishAlias are the short forms that are English words; the others of more
+// than two letters are Turkish.
+var englishAlias = map[string]bool{"demo": true, "journal": true, "chart": true, "price": true, "help": true}
+
+func (b *Bot) usage(c *Command, code string) string {
+	s := "/" + c.nameIn(code)
 	if c.Usage != "" {
-		s += " " + c.Usage
+		s += " " + lang.Load(code).Say(c.Usage)
 	}
 	if c.Example != "" {
 		s += "\nÖrnek: " + c.Example
@@ -162,22 +191,29 @@ func (b *Bot) usage(c *Command) string {
 
 // Help lists the commands; a chat that is not linked is told which ones
 // need an account and how to link one.
-func (b *Bot) Help(linked bool) string {
+func (b *Bot) Help(linked bool, code string) string {
+	d := lang.Load(code)
 	var open, account []string
 	for _, c := range b.cmds {
 		if c.Hidden {
 			continue
 		}
-		line := "/" + c.Name
+		line, short := "/"+c.nameIn(code), "kısa: "
 		if c.Usage != "" {
-			line += " " + c.Usage
+			line += " " + d.Say(c.Usage)
 		}
-		line += " — " + c.Help
-		if len(c.Aliases) > 0 {
-			line += " (kısa: " + strings.Join(c.Aliases, ", ") + ")"
+		line += " — " + d.Say(c.Help)
+		aliases := slices.DeleteFunc(slices.Clone(c.Aliases), func(a string) bool { return a == c.nameIn(code) })
+		if code == lang.English {
+			// Of the short forms, the ones a reader of English would type.
+			short = "short: "
+			aliases = slices.DeleteFunc(aliases, func(a string) bool { return len(a) > 2 && !englishAlias[a] })
+		}
+		if len(aliases) > 0 {
+			line += " (" + short + strings.Join(aliases, ", ") + ")"
 		}
 		if c.Example != "" {
-			line += "\n   ör. " + c.Example
+			line += "\n   " + d.Say("ör.") + " " + c.Example
 		}
 		if c.Account {
 			account = append(account, line)
@@ -186,13 +222,13 @@ func (b *Bot) Help(linked bool) string {
 		}
 	}
 	var sb strings.Builder
-	sb.WriteString("Komutlar — eğik çizgi şart değil, büyük/küçük harf fark etmez:\n\n")
+	sb.WriteString(d.Say("Komutlar — eğik çizgi şart değil, büyük/küçük harf fark etmez:") + "\n\n")
 	sb.WriteString(strings.Join(open, "\n"))
 	if len(account) > 0 {
-		sb.WriteString("\n\nHesabınla:\n\n")
+		sb.WriteString("\n\n" + d.Say("Hesabınla:") + "\n\n")
 		sb.WriteString(strings.Join(account, "\n"))
 		if !linked && b.LinkHint != "" {
-			sb.WriteString("\n\n" + b.LinkHint)
+			sb.WriteString("\n\n" + d.Say(b.LinkHint))
 		}
 	}
 	return sb.String()
@@ -205,11 +241,11 @@ type MenuItem struct {
 }
 
 // Menu is the command menu: every visible command, in the order added.
-func (b *Bot) Menu() []MenuItem {
+func (b *Bot) Menu(code string) []MenuItem {
 	var out []MenuItem
 	for _, c := range b.cmds {
 		if !c.Hidden {
-			out = append(out, MenuItem{Command: c.Name, Description: clip(c.Help, 256)})
+			out = append(out, MenuItem{Command: c.nameIn(code), Description: clip(lang.Load(code).Say(c.Help), 256)})
 		}
 	}
 	return out

@@ -7,6 +7,14 @@ SQLite'ta.
 **[trader.yigitsabanci.com/demo](https://trader.yigitsabanci.com/demo)** — hesap
 açmadan dene: boş ve geçici bir hesap, firmanı ve demonu kendin seçersin.
 
+**In English:** a trading panel in a single Go program. Live charts with drawing
+tools and ICT layers, alerts that reach Telegram and the phone with the page
+closed, a demo account under a prop firm's own rules, and a journal that counts in
+R. The page is plain JavaScript modules over Lightweight Charts, the data sits in
+SQLite, prices arrive over WebSocket and go out over SSE. All of it reads in
+English too: **[trader.yigitsabanci.com/demo?lang=en](https://trader.yigitsabanci.com/demo?lang=en)**
+opens an empty trial account, no sign-up.
+
 ![Altın grafiği: Fibonacci çizimi, fiyat alarmı, demo işlemin giriş ve çıkışı, haber işaretleri](docs/img/grafik.webp)
 
 <table>
@@ -80,7 +88,7 @@ flowchart LR
   hesapsız ziyaretçiler ayrı bir izin listesinin arkasındadır.
 - **Kurulum kendini geri alır.** `deploy.sh` testleri koşar, yedek alır,
   kurar, doğrular; doğrulama düşerse önceki sürüme döner.
-- **Testler.** Yüzlerce Go testi ve gerçek Chrome'da 27 set
+- **Testler.** Yüzlerce Go testi ve gerçek Chrome'da 28 set
   (`e2e/`), her PR'da; tarayıcı setleri uydurma fiyatlarla, piyasaya çıkmadan
   koşar.
 
@@ -435,6 +443,32 @@ oluşmakta olan son bar her seferinde tazelenir.
 Ağ kesikse ve önbellekte o pencereye ait veri varsa o sunulur, durum log'a düşer;
 başarısız indirme aralığı **kapsanmış olarak işaretlenmez**, yani bir sonraki
 istekte yeniden denenir.
+
+## İki dil
+
+Arayüz Türkçe yazılır; İngilizcesi `internal/lang/en/*.txt` sözlüğünden, servis
+açılırken bir kez üretilir. Betiklerdeki, sayfalardaki ve sunucunun
+cevaplarındaki her Türkçe metnin karşılığı orada iki satırlık bir girdidir:
+
+```
+Alarm kur…
+Set an alert…
+
+`${n} alarm`
+`${n} alert${n === 1 ? "" : "s"}`
+```
+
+Her ziyaretçi yalnız bir dili indirir, Türkçe panel olduğu gibi kalır. Metin
+eklerken yapılacak tek iş girdisini yazmaktır: karşılığı olmayan metni
+`go test ./internal/lang` satırıyla söyler. Aynı sözcük iki yerde iki anlama
+geliyorsa (Kapat: *Close*, *Turn off*) girdisi `places.txt`'e o yerin altına
+yazılır.
+
+"Evet", "Asya", "Faz 1" gibi saklanan ve karşılaştırılan sözcükler
+(`words.txt`) veritabanında hep Türkçedir: İngilizce okuyana çevrilerek gider,
+ondan gelince geri çevrilir (`internal/server/language.go`). Dil değiştirmek
+böylece hiçbir kaydı ikiye bölmez. `e2e/english.mjs` İngilizce paneli baştan
+sona gezer ve ekranda Türkçe bir sözcük kalmışsa söyler.
 
 ## Geliştirme
 

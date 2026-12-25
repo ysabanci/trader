@@ -13,6 +13,7 @@ import (
 	"trader/internal/bot"
 	"trader/internal/chartimg"
 	"trader/internal/instrument"
+	"trader/internal/lang"
 	"trader/internal/market"
 	"trader/internal/notify"
 	"trader/internal/store"
@@ -38,19 +39,19 @@ func (s *Server) newBot() *bot.Bot {
 	b := bot.New()
 	b.LinkHint = botLinkHint
 	b.Add(bot.Command{Name: "start", Hidden: true, Run: s.botStart})
-	b.Add(bot.Command{Name: "grafik", Aliases: []string{"fc", "g", "c", "chart"}, Usage: "<sembol> [periyot]",
+	b.Add(bot.Command{Name: "grafik", English: "chart", Aliases: []string{"fc", "g", "c"}, Usage: "<sembol> [periyot]",
 		Help: "Grafik resmi; periyot yazılmazsa 15m", Example: "fc btc 5m", Cost: 2, Run: s.botChart})
-	b.Add(bot.Command{Name: "fiyat", Aliases: []string{"f", "p", "price"}, Usage: "<sembol> [periyot]",
+	b.Add(bot.Command{Name: "fiyat", English: "price", Aliases: []string{"f", "p"}, Usage: "<sembol> [periyot]",
 		Help: "Son fiyat ve günün değişimi; periyot yazılırsa o periyodun son mumu", Example: "f eth 4h", Run: s.botPrice})
-	b.Add(bot.Command{Name: "alarmlar", Aliases: []string{"a", "alarm"}, Help: "Kurulu alarmların", Account: true, Run: s.botAlerts})
-	b.Add(bot.Command{Name: "pozisyonlar", Aliases: []string{"poz", "demo"}, Help: "Demo hesabın: bakiye ve açık pozisyonlar", Account: true, Run: s.botPositions})
-	b.Add(bot.Command{Name: "islemler", Aliases: []string{"i", "gunluk", "journal"}, Help: "Günlüğündeki son işlemler", Account: true, Run: s.botTrades})
-	b.Add(bot.Command{Name: "durum", Aliases: []string{"hesap", "ben"}, Help: "Bu sohbet hangi hesaba bağlı, bildirimler nereye gidiyor", Run: s.botStatus})
-	b.Add(bot.Command{Name: "yardim", Aliases: []string{"help", "h", "komutlar", "?"}, Help: "Komutların listesi",
+	b.Add(bot.Command{Name: "alarmlar", English: "alerts", Aliases: []string{"a", "alarm"}, Help: "Kurulu alarmların", Account: true, Run: s.botAlerts})
+	b.Add(bot.Command{Name: "pozisyonlar", English: "positions", Aliases: []string{"poz", "demo"}, Help: "Demo hesabın: bakiye ve açık pozisyonlar", Account: true, Run: s.botPositions})
+	b.Add(bot.Command{Name: "islemler", English: "trades", Aliases: []string{"i", "gunluk", "journal"}, Help: "Günlüğündeki son işlemler", Account: true, Run: s.botTrades})
+	b.Add(bot.Command{Name: "durum", English: "account", Aliases: []string{"hesap", "ben"}, Help: "Bu sohbet hangi hesaba bağlı, bildirimler nereye gidiyor", Run: s.botStatus})
+	b.Add(bot.Command{Name: "yardim", English: "help", Aliases: []string{"h", "komutlar", "?"}, Help: "Komutların listesi",
 		Run: func(_ context.Context, c bot.Call) (bot.Reply, error) {
-			return bot.Reply{Text: b.Help(c.Owner != "")}, nil
+			return bot.Reply{Text: b.Help(c.Owner != "", c.Lang)}, nil
 		}})
-	b.Add(bot.Command{Name: "stop", Aliases: []string{"ayir"}, Help: "Bu sohbetin hesapla bağlantısını kaldırır", Run: s.botStop})
+	b.Add(bot.Command{Name: "stop", English: "disconnect", Aliases: []string{"ayir"}, Help: "Bu sohbetin hesapla bağlantısını kaldırır", Run: s.botStop})
 	return b
 }
 
@@ -59,7 +60,8 @@ func (s *Server) BotMessage(ctx context.Context, m notify.Message) notify.Reply 
 	if s.bot == nil {
 		return notify.Reply{}
 	}
-	r := s.bot.Handle(ctx, bot.Msg{Chat: m.Chat, Name: m.Name, Owner: s.chatOwner(m.Chat), Text: m.Text})
+	own := s.chatOwner(m.Chat)
+	r := s.bot.Handle(ctx, bot.Msg{Chat: m.Chat, Name: m.Name, Owner: own, Text: m.Text, Lang: s.chatLang(own, m.Lang)})
 	return notify.Reply{Text: r.Text, Photo: r.Photo}
 }
 
@@ -69,16 +71,31 @@ func (s *Server) ListenTelegram(ctx context.Context) {
 	if s.tg == nil || s.bot == nil {
 		return
 	}
+	// The menu is English, and Turkish in an app set to Turkish.
 	mctx, cancel := context.WithTimeout(ctx, 15*time.Second)
-	var menu []notify.MenuCommand
-	for _, m := range s.bot.Menu() {
-		menu = append(menu, notify.MenuCommand{Command: m.Command, Description: m.Description})
-	}
-	if err := s.tg.SetMenu(mctx, menu); err != nil {
-		log.Printf("telegram: komut menüsü kurulamadı: %v", err)
+	for code, in := range map[string]string{lang.English: "", lang.Turkish: lang.Turkish} {
+		var menu []notify.MenuCommand
+		for _, m := range s.bot.Menu(code) {
+			menu = append(menu, notify.MenuCommand{Command: m.Command, Description: m.Description})
+		}
+		if err := s.tg.SetMenu(mctx, menu, in); err != nil {
+			log.Printf("telegram: komut menüsü kurulamadı: %v", err)
+		}
 	}
 	cancel()
 	s.tg.Listen(ctx, s.BotMessage)
+}
+
+// chatLang is the language a chat is answered in: its account's, or without one
+// the language its Telegram is in.
+func (s *Server) chatLang(own, app string) string {
+	switch {
+	case own != "":
+		return s.accountLang(own)
+	case app == "" || strings.HasPrefix(app, "tr"):
+		return lang.Turkish
+	}
+	return lang.English
 }
 
 // chatOwner is the account a chat speaks for: the one it was linked to, or —
@@ -114,7 +131,7 @@ func (s *Server) chatOwner(chat string) string {
 // to the account that asked for the code.
 func (s *Server) botStart(_ context.Context, c bot.Call) (bot.Reply, error) {
 	if len(c.Args) == 0 {
-		return bot.Reply{Text: "Merhaba! Ben panelin botuyum: alarmların, demo işlemlerin ve takvim uyarıların buraya gelir; fiyat ve grafik de sorabilirsin.\n\n" + s.bot.Help(c.Owner != "")}, nil
+		return bot.Reply{Text: "Merhaba! Ben panelin botuyum: alarmların, demo işlemlerin ve takvim uyarıların buraya gelir; fiyat ve grafik de sorabilirsin.\n\n" + s.bot.Help(c.Owner != "", c.Lang)}, nil
 	}
 	now := time.Now()
 	owner, ok, err := s.store.TakeTelegramCode(c.Args[0], now)
@@ -312,7 +329,7 @@ func (s *Server) botChart(ctx context.Context, c bot.Call) (bot.Reply, error) {
 	}
 	last := cs[len(cs)-1]
 	digits := botDigits(sym.ref, last.Close)
-	png, err := chartimg.Render(chartimg.Spec{Symbol: sym.name, Interval: iv, Source: sym.source, Candles: cs, Digits: digits, Loc: botZone})
+	png, err := chartimg.Render(chartimg.Spec{Symbol: sym.name, Interval: iv, Source: sym.source, Candles: cs, Digits: digits, Loc: botZone, English: c.Lang == lang.English})
 	if err != nil {
 		return bot.Reply{}, err
 	}
