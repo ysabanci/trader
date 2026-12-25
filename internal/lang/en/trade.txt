@@ -2500,3 +2500,6 @@ P&L ($)
 
 `${profileName(chosen)} takipte`
 `Tracking ${profileName(chosen)}`
+
+`${sideName(here[0].side)} ${lotsText(here[0].lots)} lot`
+`${sideName(here[0].side)} ${lotsText(here[0].lots)} lot${here[0].lots === 1 ? "" : "s"}`

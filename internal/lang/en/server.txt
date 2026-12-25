@@ -2645,3 +2645,6 @@ disk %.0f%% full (limit %.0f%%)
 
 K/Z ($)
 P&L ($)
+
+aynı
+unchanged

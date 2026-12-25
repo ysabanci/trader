@@ -106,6 +106,22 @@ func TestEntriesAreReadAsWritten(t *testing.T) {
 	}
 }
 
+// Sentences as the server puts them together, looked up in the real dictionary.
+func TestSentencesInTheRealDictionary(t *testing.T) {
+	d := Load(English)
+	for tr, en := range map[string]string{
+		"Topstep Trading Combine 50K: toplam zarar yüzdesi 0 ile 100 arasında olmalı": "Topstep Trading Combine 50K: max loss percentage must be between 0 and 100",
+		"31 firma aynı · 13 firma elle izleniyor":                                     "31 firms unchanged · 13 firms watched by hand",
+		"son 24 saatte 3 · en son 12 dk önce":                                         "3 in the last 24 hours · latest: 12m ago",
+		"veritabanı 600 MB (sınır 500 MB), disk %90 dolu (sınır %80)":                 "database 600 MB (limit 500 MB), disk 90% full (limit 80%)",
+		"📅 1 dk sonra haber · 15:30 (TR)":                                             "📅 News in 1 min · 15:30 (UTC+3)",
+	} {
+		if got := d.Say(tr); got != en {
+			t.Errorf("%q: %q, beklenen %q", tr, got, en)
+		}
+	}
+}
+
 // A word that is data comes back as it was kept, whoever sends it.
 func TestWordsLeadBack(t *testing.T) {
 	d := Load(English)
