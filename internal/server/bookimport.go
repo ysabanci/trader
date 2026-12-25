@@ -9,6 +9,7 @@ import (
 	"regexp"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 	"unicode"
 
@@ -206,18 +207,18 @@ var bookHeads = []string{
 	"Breakeven eşiği (R)", "Fiyatsız işlem maliyeti (R)", "Parite maliyetleri (Backtest net R için)", "Spread + komisyon",
 }
 
-var turkishHead = func() map[string]string {
+var turkishHead = sync.OnceValue(func() map[string]string {
 	m, d := map[string]string{}, lang.Load(lang.English)
 	for _, h := range bookHeads {
 		m[norm(d.Say(h))] = norm(h)
 	}
 	return m
-}()
+})
 
 // heading is norm for a heading in either language, as the Turkish one.
 func heading(s string) string {
 	s = norm(s)
-	if tr, ok := turkishHead[s]; ok {
+	if tr, ok := turkishHead()[s]; ok {
 		return tr
 	}
 	return s
