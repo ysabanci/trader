@@ -174,36 +174,6 @@ func (d *Dict) template(place, src string) (string, bool) {
 	return src[:i] + strings.ReplaceAll(en[1:len(en)-1], "⏎", "\n") + src[i+len(core):], true
 }
 
-// Missing is what of a literal the dictionary does not know, if only to leave
-// it: the literal, or the texts of the markup it is.
-func (d *Dict) Missing(file string, l Literal) []string {
-	place := file + ":" + l.Name
-	if l.Template {
-		if _, ok := d.template(place, l.Text); ok {
-			return nil
-		}
-		if l.Markup() {
-			return d.MissingIn(file, []byte(l.Text))
-		}
-		return []string{l.Text}
-	}
-	if _, ok := d.find(place, l.Text); ok {
-		return nil
-	}
-	return []string{l.Text}
-}
-
-// MissingIn is the texts of a page the dictionary does not know.
-func (d *Dict) MissingIn(file string, page []byte) []string {
-	var out []string
-	for _, p := range Pieces(page) {
-		if _, ok := d.find(file, p.Text); !ok {
-			out = append(out, p.Text)
-		}
-	}
-	return out
-}
-
 // Style is a style sheet in this language: the few words it writes itself.
 func (d *Dict) Style(file string, src []byte) []byte {
 	if d == nil {
@@ -219,15 +189,6 @@ func (d *Dict) Style(file string, src []byte) []byte {
 }
 
 var styleText = regexp.MustCompile(`(content:\s*")([^"\\]+)"`)
-
-// StyleTexts lists them.
-func StyleTexts(src []byte) []string {
-	var out []string
-	for _, m := range styleText.FindAllSubmatch(src, -1) {
-		out = append(out, string(m[2]))
-	}
-	return out
-}
 
 // Script is a script in this language.
 func (d *Dict) Script(file string, src []byte) []byte {

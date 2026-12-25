@@ -10,13 +10,6 @@ import (
 // said are the attributes a person reads, or a page shows for them elsewhere.
 var saidAttr = regexp.MustCompile(`(\s(?:title|placeholder|aria-label|alt|label|content|data-tip|data-short|lang)=")([^"]*)(")`)
 
-// Piece is one text of a page: between two tags, or in an attribute.
-type Piece struct {
-	Text string
-	Attr string
-	Line int
-}
-
 // Page is a page in this language. What stands between two tags is one entry;
 // a sentence with a link in it is as many as the link cuts it into.
 func (d *Dict) Page(file string, src []byte) []byte {
@@ -47,17 +40,6 @@ func (d *Dict) Page(file string, src []byte) []byte {
 		out.WriteString(html.EscapeString(en))
 	}, out.Write)
 	return out.Bytes()
-}
-
-// Pieces lists a page's texts.
-func Pieces(src []byte) []Piece {
-	var out []Piece
-	eachPiece(src, func(b []byte, attr string, line int) {
-		if t := strings.Join(strings.Fields(html.UnescapeString(string(b))), " "); t != "" {
-			out = append(out, Piece{Text: t, Attr: attr, Line: line})
-		}
-	}, func(b []byte) (int, error) { return len(b), nil })
-	return out
 }
 
 // outer is the space a text begins or ends with, as one space or line break.

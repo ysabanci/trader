@@ -25,15 +25,6 @@ type Literal struct {
 	Parent int
 }
 
-// Key is how a literal is written in the dictionary: a template keeps its
-// backticks, so that `${n} alarm` is told from a string that says so.
-func (l Literal) Key() string {
-	if l.Template {
-		return "`" + l.Text + "`"
-	}
-	return l.Text
-}
-
 // frame is an open bracket and what is known about the place inside it.
 type frame struct {
 	open byte
