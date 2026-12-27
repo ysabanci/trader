@@ -2,7 +2,7 @@
 // countdown, rail modes, bottom bar, no emoji left in the chrome.
 import { spawn } from "node:child_process";
 import { writeFileSync, mkdirSync } from "node:fs";
-import { ownPort } from "./lib.mjs";
+import { ownPort, QUIET } from "./lib.mjs";
 // Settings come from e2e/run.sh, which starts a fresh server for the suites.
 const E2E_EMAIL = process.env.E2E_EMAIL || "e2e@example.com";
 const E2E_PASSWORD = process.env.E2E_PASSWORD || "e2e-test-sifre-uzun-4417";
@@ -14,7 +14,7 @@ const TMP = process.env.E2E_TMP || "/tmp/trader-e2e";
 const OUT = TMP + "/shots-tv";
 mkdirSync(OUT, { recursive: true });
 const port = ownPort(19285);
-const chrome = spawn(CHROME, ["--headless=new", "--disable-gpu", "--no-first-run", `--remote-debugging-port=${port}`,
+const chrome = spawn(CHROME, ["--headless=new", "--disable-gpu", "--no-first-run", ...QUIET, `--remote-debugging-port=${port}`,
   `--user-data-dir=${TMP}/chrome-tve-${Date.now()}`, "--window-size=1440,900", "about:blank"], { stdio: "ignore" });
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 let target;
@@ -139,7 +139,9 @@ check("T6d dikdörtgenin içindeki mum ekran görüntüsünde kendi renginde", a
 await js(`document.getElementById('btn-screenshot').click()`);
 let saved = null;
 for (let i = 0; i < 20 && !saved; i++) { await sleep(250); saved = await js(`document.getElementById('save-preview').src.startsWith('data:image/png') ? document.getElementById('save-preview').src : null`); }
-const snap = saved && await pixel(saved, { at: (area.box[0] + area.box[2]) / 2, of: await js(`document.getElementById('draw-layer').getBoundingClientRect().width`) }, area.box[1] + 6);
+const snap = saved && await pixel(saved, { at: (area.box[0] + area.box[2]) / 2, of: await js(`document.getElementById('draw-layer').getBoundingClientRect().width`) },
+  // Under the head the picture has over the chart.
+  area.box[1] + 6 + await js(`(() => { const i = document.getElementById('save-preview'); return Number(i.dataset.head) * document.getElementById('draw-layer').getBoundingClientRect().width / i.naturalWidth; })()`));
 await js(`document.getElementById('save-cancel').click()`);
 check("T6e kaydedilen resimde dikdörtgenin boyası var", !!snap && washed(snap), JSON.stringify(snap));
 await S(`S.layer.items = []; S.layer.redraw();`);

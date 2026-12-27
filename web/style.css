@@ -1115,6 +1115,39 @@ body.chart-focus .chart-layout { padding-top: 6px; }
   padding: 3px 12px; font-size: 12px; color: var(--text-2); box-shadow: var(--shadow);
 }
 .chart-loading[hidden] { display: none; }
+/* the selected drawing's bar (drawbar.js), as a share of the room it has */
+.draw-bar {
+  position: absolute; z-index: 7; left: calc(var(--bar-x, .5) * 100%); top: calc(var(--bar-y, .07) * 100%);
+  transform: translate(calc(var(--bar-x, .5) * -100%), calc(var(--bar-y, .07) * -100%));
+  display: flex; align-items: center; padding: 3px; max-width: 100%;
+  background: var(--surface-2); border: 1px solid var(--border); border-radius: var(--r-m); box-shadow: var(--shadow);
+}
+.draw-bar[hidden] { display: none; }
+.db-row { display: flex; align-items: center; gap: 1px; }
+.db-grip { display: grid; place-items: center; width: 16px; height: 30px; cursor: grab; touch-action: none; color: var(--text-muted); }
+.db-grip:active { cursor: grabbing; }
+.db-grip svg { width: 17px; height: 17px; }
+.db-btn {
+  position: relative; display: grid; place-items: center; width: 32px; height: 30px; padding: 0;
+  background: none; border: 0; border-radius: var(--r); color: var(--text-2); cursor: pointer;
+}
+.db-btn:hover { background: var(--surface-3); color: var(--text); }
+.db-btn.on { color: var(--accent); background: var(--surface-3); }
+.db-btn svg { width: 17px; height: 17px; }
+.db-w { font-size: 12px; font-variant-numeric: tabular-nums; }
+.db-ink { position: absolute; left: 8px; right: 8px; bottom: 3px; height: 3px; border-radius: 999px; }
+.rail-menu.db-pop { min-width: 112px; }
+.rail-menu.db-colours { display: grid; grid-template-columns: repeat(3, auto); gap: 6px; padding: 8px; min-width: 0; }
+.rail-menu.db-colours button { width: 24px; height: 24px; padding: 0; border-radius: var(--r-s); }
+.rail-menu.db-colours button.on { outline: 2px solid var(--text); outline-offset: 1px; }
+@media (pointer: coarse) {
+  .db-btn { width: 40px; height: 40px; }
+  .db-grip { width: 24px; height: 40px; }
+  .rail-menu.db-colours button { width: 34px; height: 34px; }
+}
+#btn-screenshot { display: none; }
+@container chart (min-width: 960px) { #btn-screenshot { display: inline-flex; } }
+
 .draw-hint {
   position: absolute; left: 50%; transform: translateX(-50%); bottom: 12px; z-index: 6;
   background: var(--surface-3); border: 1px solid var(--edge); border-radius: var(--r);
@@ -1432,7 +1465,11 @@ body.chart-focus .chart-layout { padding-top: 6px; }
 .dlg input, .dlg textarea { width: 100%; }
 .dlg-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 4px; }
 .dlg-actions .dlg-spacer { flex: 1; }
-.save-preview { width: 100%; max-height: 240px; object-fit: contain; background: var(--bg); border: 1px solid var(--border); border-radius: var(--r); }
+.pic-actions { display: flex; gap: 8px; }
+.pic-actions button { flex: 1; }
+.pic-save summary { cursor: pointer; color: var(--text-2); font-size: 13px; }
+.pic-save[open] { display: flex; flex-direction: column; gap: 10px; }
+.save-preview { width: 100%; max-height: min(46vh, 420px); object-fit: contain; background: var(--bg); border: 1px solid var(--border); border-radius: var(--r); }
 .wide-dlg #detail-body { min-width: min(880px, 90vw); }
 .detail-img { width: 100%; max-height: 60vh; object-fit: contain; background: var(--bg); border: 1px solid var(--border); border-radius: var(--r); }
 .detail-head { display: flex; align-items: center; gap: 10px; }

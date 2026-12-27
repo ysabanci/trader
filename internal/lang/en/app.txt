@@ -871,8 +871,8 @@ No new headlines
 `${items.length} kayıt`
 `${items.length} saved`
 
-Kayıt yok. Grafikte ⋯ menüsünden Grafiği kaydet'e bas.
-Nothing saved. Use Save chart in the chart's ⋯ menu.
+Kayıt yok. Grafiğin resmini açıp Kayıtlı grafiklere ekle'yi seç.
+Nothing saved. Open the picture of the chart and choose Add to saved charts.
 
 `"${s.name}" silindi`
 `"${s.name}" deleted`
@@ -1153,8 +1153,8 @@ Focus mode
 tam ekran focus
 fullscreen focus
 
-Grafiği kaydet
-Save chart
+ekran görüntüsü screenshot indir kopyala paylaş kaydet
+screenshot picture image download copy share save
 
 ekran görüntüsü screenshot
 screenshot

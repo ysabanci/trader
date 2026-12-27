@@ -7,14 +7,15 @@
 // normal. That keeps chart navigation intact without a mode switch.
 
 import { api, put, del, uid, toast, guard, css, claimTouch, inSample, grouped, currentTheme } from "./core.js";
-import { TOOLS, DEFAULT_STYLE, lookOf } from "./tools.js";
+import { TOOLS, DEFAULT_STYLE, boxEnd, lookOf, tradeFrom, tradeWith } from "./tools.js";
 import { paintTags } from "./labels.js";
 // logicalFromTime is fractional between bars and past the last one; the
 // library's own conversion answers 0 there (coords.js).
 import { logicalToX } from "./coords.js";
 
-const HIT = 7;      // px tolerance for hitting a line
+const LINE = 7;     // px tolerance for hitting a line
 const HANDLE = 5;   // px radius a control handle is caught in
+const MAGNET = 12;  // px within which a position's lines hold on to a bar's price
 const RING = 4;     // and drawn at
 const CROSS = 9;    // px the crosshair's price reaches either side of it on the axis
 
@@ -258,16 +259,20 @@ export class DrawingLayer {
 
   // snap pulls a point onto the nearest open/high/low/close when magnet is on,
   // which is what makes a level land exactly on a wick instead of near it.
-  snap(pt) {
+  // snap holds a point to the nearest price of its bar while the magnet is on;
+  // reach is how many pixels away that may be. Past the last bar there is nothing
+  // to hold on to: a point put there stays there.
+  snap(pt, reach = Infinity) {
     if (!this.magnet || !this.candles.length) return pt;
-    const idx = Math.round(this.logicalFromTime(pt.time));
-    const c = this.candles[Math.max(0, Math.min(this.candles.length - 1, idx))];
+    const c = this.candles[Math.round(this.logicalFromTime(pt.time))];
     if (!c) return pt;
     let best = pt.price, dist = Infinity;
     for (const v of [c.open, c.high, c.low, c.close]) {
       const d = Math.abs(v - pt.price);
       if (d < dist) { dist = d; best = v; }
     }
+    const y = (price) => this.series.priceToCoordinate(price);
+    if (Math.abs(y(best) - y(pt.price)) > reach) return pt;
     return { time: c.time, price: best };
   }
 
@@ -525,6 +530,17 @@ export class DrawingLayer {
       }
     }
 
+    // A position before it is put down: which side its stop will be on.
+    if (this.tool && TOOLS[this.tool].side && this.cursor) {
+      const def = TOOLS[this.tool], pts = this.tradeAt(this.cursor.x, this.cursor.y).map((p) => this.toXY(p));
+      ctx.save();
+      ctx.globalAlpha = 0.55;
+      if (under) under.globalAlpha = 0.55;
+      try { def.draw(ctx, pts, lookOf(this.style(), css), inPlot); } catch { /* mid-gesture */ }
+      if (under) under.globalAlpha = 1;
+      ctx.restore();
+    }
+
     // The one being placed, plus a rubber band to the cursor.
     if (this.tool && this.pending.length) {
       const def = TOOLS[this.tool];
@@ -579,7 +595,7 @@ export class DrawingLayer {
   paint(ctx, item, env, selected) {
     const def = TOOLS[item.tool];
     if (!def) return;
-    const pts = item.points.map((p) => this.toXY(p));
+    const pts = this.corners(item);
     if (pts.some((p) => !isFinite(p.x) || !isFinite(p.y))) return;
     ctx.save();
     try {
@@ -715,10 +731,34 @@ export class DrawingLayer {
 
   /* ── hit testing ─────────────────────────────────────────────────── */
 
-  hitHandle(item, x, y) {
+  // tradeAt is a position as the tool in hand would put it down there: a tenth of
+  // the pane at risk, wide enough to take hold of. With pulled the press has
+  // been drawn on to that point, which says its stop or its target.
+  tradeAt(x, y, pulled = null) {
+    const { side } = TOOLS[this.tool ?? this.drag?.item.tool], h = this.paneH || this.plot().h;
+    const entry = this.snap(this.toPoint(x, y), MAGNET), at = this.toXY(entry).y;
+    const reach = Math.max(28, Math.min(90, h * 0.1)), wide = Math.max(110, Math.min(240, this.plot().w * 0.2));
+    const risk = Math.abs(this.toPoint(x, at + reach).price - entry.price);
+    const far = pulled && Math.abs(pulled.x - x) > 60 ? Math.max(pulled.x, x + 60) : x + wide;
+    return tradeFrom(entry, side, risk, this.toPoint(far, y).time, pulled ? this.snap(this.toPoint(pulled.x, pulled.y), MAGNET).price : null);
+  }
+
+  // tick is the smallest step of the symbol's price.
+  tick() { return 10 ** -(this.priceDigits ?? 2); }
+
+  // corners are an object's points on the screen, where its rings stand: a
+  // position's stop and target at the end of the box as it is drawn.
+  corners(item) {
     const pts = item.points.map((p) => this.toXY(p));
+    if (!TOOLS[item.tool]?.side || pts.length < 3) return pts;
+    const x = boxEnd(pts);
+    return [pts[0], { ...pts[1], x }, { ...pts[2], x }];
+  }
+
+  hitHandle(item, x, y, by = 0) {
+    const pts = this.corners(item), near = HANDLE + 2 + by;
     for (let i = 0; i < pts.length; i++) {
-      if (Math.abs(pts[i].x - x) <= HANDLE + 2 && Math.abs(pts[i].y - y) <= HANDLE + 2) return i;
+      if (Math.abs(pts[i].x - x) <= near && Math.abs(pts[i].y - y) <= near) return i;
     }
     return -1;
   }
@@ -731,24 +771,47 @@ export class DrawingLayer {
   // reverse. A side answers exactly one of those questions, so it is
   // constrained to one axis. Corners are checked first and keep their freedom.
   edgeOf(item, x, y) {
+    if (TOOLS[item.tool]?.side) return this.lineOf(item, x, y);
     if (!isBox(item.tool) || item.points.length < 2) return null;
     const [a, b] = item.points.map((p) => this.toXY(p));
     if (!isFinite(a.x) || !isFinite(b.x)) return null;
     const x0 = Math.min(a.x, b.x), x1 = Math.max(a.x, b.x);
     const y0 = Math.min(a.y, b.y), y1 = Math.max(a.y, b.y);
-    const spanX = x >= x0 - HIT && x <= x1 + HIT;
-    const spanY = y >= y0 - HIT && y <= y1 + HIT;
+    const spanX = x >= x0 - LINE && x <= x1 + LINE;
+    const spanY = y >= y0 - LINE && y <= y1 + LINE;
     // Which anchor sits on the top edge, and which on the left.
     const top = a.y <= b.y ? 0 : 1;
     const left = a.x <= b.x ? 0 : 1;
-    if (spanX && Math.abs(y - y0) <= HIT) return { axis: "price", index: top };
-    if (spanX && Math.abs(y - y1) <= HIT) return { axis: "price", index: 1 - top };
-    if (spanY && Math.abs(x - x0) <= HIT) return { axis: "time", index: left };
-    if (spanY && Math.abs(x - x1) <= HIT) return { axis: "time", index: 1 - left };
+    if (spanX && Math.abs(y - y0) <= LINE) return { axis: "price", index: top };
+    if (spanX && Math.abs(y - y1) <= LINE) return { axis: "price", index: 1 - top };
+    if (spanY && Math.abs(x - x0) <= LINE) return { axis: "time", index: left };
+    if (spanY && Math.abs(x - x1) <= LINE) return { axis: "time", index: 1 - left };
     return null;
   }
 
-  hitItem(x, y) {
+  // lineOf is the line of a position under the pointer: its stop or its target,
+  // which move in price, or either end of the box, which moves in time. The entry
+  // moves the whole of it.
+  lineOf(item, x, y, by = 0) {
+    const [entry, stop, target] = this.corners(item);
+    if (!target || !isFinite(entry.x) || !isFinite(stop.x)) return null;
+    const near = LINE + by, on = (a, b) => Math.abs(a - b) <= near, within = (v, a, b) => v >= Math.min(a, b) - near && v <= Math.max(a, b) + near;
+    if (within(x, entry.x, stop.x)) {
+      if (on(y, entry.y)) return { axis: "all", index: 0 };
+      if (on(y, stop.y)) return { axis: "price", index: 1 };
+      if (on(y, target.y)) return { axis: "price", index: 2 };
+    }
+    if (within(y, stop.y, target.y)) {
+      if (on(x, stop.x)) return { axis: "time", index: 1 };
+      if (on(x, entry.x)) return { axis: "time", index: 0 };
+    }
+    return null;
+  }
+
+  // hitItem is the topmost object under a point; by is how much further from it a
+  // finger may land.
+  hitItem(x, y, by = 0) {
+    const HIT = LINE + by;
     // Hidden or locked objects are not grabbable: the point of both switches is
     // that a click goes to the chart instead.
     if (this.hidden || this.locked) return null;
@@ -759,9 +822,13 @@ export class DrawingLayer {
       if (!this.shown(item)) continue;
       const pts = item.points.map((p) => this.toXY(p));
       if (pts.some((p) => !isFinite(p.x))) continue;
-      if (this.hitHandle(item, x, y) >= 0) return item;
+      if (this.hitHandle(item, x, y, by) >= 0) return item;
 
       const def = TOOLS[item.tool];
+      if (def?.side) {
+        if (this.lineOf(item, x, y, by)) return item;
+        continue;
+      }
       // Horizontal-only tools are grabbed by their level anywhere across the pane.
       if (def && (item.tool === "horizontal" || item.tool === "liquidity" || item.tool === "horizontalRay")) {
         if (Math.abs(pts[0].y - y) <= HIT) return item;
@@ -850,7 +917,7 @@ export class DrawingLayer {
     // Controls the layer puts over the chart (the text box, the object list)
     // sit inside the stage, so its capture listeners see their clicks first.
     // Those belong to the control, not to the chart.
-    const onControl = (ev) => !!ev.target?.closest?.(".draw-text-edit, .draw-list, .draw-ctx, .realtime-btn");
+    const onControl = (ev) => !!ev.target?.closest?.(".draw-text-edit, .draw-list, .draw-bar, .draw-ctx, .realtime-btn");
 
     // Capture phase: decide before the chart sees the event.
     this.stage.addEventListener("pointerdown", (ev) => {
@@ -867,6 +934,24 @@ export class DrawingLayer {
           this.freehand = [this.toPoint(x, y)];
           this.pending = this.freehand;
           this.stage.setPointerCapture?.(ev.pointerId);
+          return;
+        }
+        if (def.side) {
+          // It is there at the first press; drawn on before it is let go, the
+          // press takes the stop with it.
+          const points = this.tradeAt(x, y);
+          guard(() => this.commit(points))();
+          this.drag = { item: this.items.at(-1), start: { x, y }, placing: true, moved: false };
+          this.stage.setPointerCapture?.(ev.pointerId);
+          this.redraw();
+          return;
+        }
+        // Pressed again where the last point is, an open-ended one is done: the
+        // second press of a double click.
+        const last = this.pressed;
+        this.pressed = { x, y };
+        if (def.points < 0 && this.pending.length && Math.hypot(last.x - x, last.y - y) <= 5) {
+          this.finishPending();
           return;
         }
         this.pending.push(this.snap(this.toPoint(x, y)));
@@ -924,11 +1009,22 @@ export class DrawingLayer {
       if (this.drag) {
         ev.preventDefault();
         ev.stopPropagation();
-        this.drag.moved = true;
         const item = this.drag.item;
-        if (this.drag.handle >= 0) {
+        if (this.drag.placing) {
+          const { start } = this.drag;
+          if (!this.drag.moved && Math.hypot(x - start.x, y - start.y) < 6) return; // the press itself
+          this.drag.moved = true;
+          item.points = this.tradeAt(start.x, start.y, { x, y });
+          this.scheduleRedraw();
+          return;
+        }
+        this.drag.moved = true;
+        const part = this.drag.handle >= 0 ? this.drag.handle : this.drag.edge;
+        if (TOOLS[item.tool]?.side && part !== null && part.axis !== "all") {
+          item.points = tradeWith(this.drag.before, part, this.snap(this.toPoint(x, y), MAGNET), this.tick());
+        } else if (this.drag.handle >= 0) {
           item.points[this.drag.handle] = this.snap(this.toPoint(x, y));
-        } else if (this.drag.edge) {
+        } else if (this.drag.edge && this.drag.edge.axis !== "all") {
           // One axis follows the cursor, the other keeps the value it was
           // drawn with — rebuilt from `before` each time so a slow drag cannot
           // accumulate rounding.
@@ -979,7 +1075,7 @@ export class DrawingLayer {
         this.ownCursor = true;
       } else {
         const edge = this.edgeOf(over, x, y);
-        this.stage.style.cursor = edge
+        this.stage.style.cursor = edge && edge.axis !== "all"
           ? (edge.axis === "price" ? "ns-resize" : "ew-resize")
           : "move";
         this.ownCursor = true;
@@ -1001,11 +1097,12 @@ export class DrawingLayer {
         return;
       }
       if (this.drag) {
-        const { item, state, moved } = this.drag;
+        const { item, state, moved, placing } = this.drag;
         this.drag = null;
         ev?.stopPropagation();
         if (moved) {
-          this.record({ op: "set", id: item.id, state });
+          // Sized as it was put down, one step back takes it away.
+          if (!placing) this.record({ op: "set", id: item.id, state });
           guard(() => this.save(item))();
           this.onChange();
         }
@@ -1014,17 +1111,11 @@ export class DrawingLayer {
     this.stage.addEventListener("pointerup", finish, true);
     this.stage.addEventListener("pointercancel", finish, true);
 
-    // Double click finishes an open-ended polyline, and on a text object opens
-    // its text for editing in place.
+    // Double click opens a text object's text for editing in place; the one that
+    // has just finished an open-ended object (finishPending) says nothing more.
     this.stage.addEventListener("dblclick", (ev) => {
       if (onControl(ev)) return;
-      if (this.tool && TOOLS[this.tool].points === -1 && this.pending.length >= 2) {
-        ev.preventDefault();
-        ev.stopPropagation();
-        guard(() => this.commit(this.pending.slice()))();
-        return;
-      }
-      if (this.tool) return;
+      if (this.tool || performance.now() - (this.finished ?? -1000) < 600) return;
       const { x, y } = local(ev);
       if (y > this.paneH) return;
       const item = this.hitItem(x, y);
@@ -1034,6 +1125,18 @@ export class DrawingLayer {
         guard(() => this.editText(item.id))();
       }
     }, true);
+  }
+
+  // finishPending ends an open-ended object where it is: a second press on its
+  // last point, or Enter (chart.js).
+  finishPending() {
+    const def = TOOLS[this.tool];
+    if (!def || def.points > 0 || def.freehand) return false;
+    if (this.pending.length < 2) { this.cancel(); this.redraw(); return true; }
+    this.finished = performance.now();
+    guard(() => this.commit(this.pending.slice()))();
+    this.redraw();
+    return true;
   }
 
   // scheduleRedraw collapses any number of requests in one frame into a single

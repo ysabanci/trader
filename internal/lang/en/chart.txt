@@ -165,8 +165,8 @@ Multi-chart layout
 Odak modundan çık
 Exit focus mode
 
-Grafiği kaydet (ekran görüntüsü)
-Save chart (screenshot)
+Grafiğin resmi
+Picture of the chart
 
 Bu bardan işlem kaydet
 Log trade from this bar
@@ -289,8 +289,11 @@ Replay: → forward, ← back, Esc exit
 
 `${ticker(state.symbol)} · ${state.interval} · ${new Date().toISOString().slice(0, 16).replace("T", " ")} UTC`
 
-Chart kaydedildi
+Grafik kaydedildi
 Chart saved
+
+Resim kopyalandı
+Picture copied
 
 `${state.interval} verisi kaydın başına kadar uzanmıyor — en eski veri gösteriliyor`
 `${state.interval} data doesn't reach back to the start of the saved chart — showing the oldest data`
@@ -1505,3 +1508,33 @@ weeks
 
 Grafik yüklenemedi, bağlantını kontrol et
 The chart could not be loaded, check your connection
+
+Yol
+Path
+
+Düz
+Solid
+
+Kesik
+Dashed
+
+Nokta
+Dotted
+
+`Çizgi: ${lineName}`
+`Line: ${lineName}`
+
+Alarm kur
+Set alert
+
+Çubuğu taşı
+Move the bar
+
+Seçili çizim
+Selected drawing
+
+`${def.name}: giriş fiyatına tıkla, sonra stop ve hedefi sürükle`
+`${def.name}: click your entry price, then drag the stop and the target`
+
+`${def.name}: noktaları tıkla, bitirmek için çift tıkla ya da Enter`
+`${def.name}: click the points, double-click or press Enter to finish`

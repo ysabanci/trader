@@ -2,7 +2,7 @@
 // Yahoo 4h, saved charts opening with their own objects.
 import { spawn } from "node:child_process";
 import { writeFileSync, mkdirSync } from "node:fs";
-import { ownPort } from "./lib.mjs";
+import { ownPort, QUIET } from "./lib.mjs";
 // Settings come from e2e/run.sh, which starts a fresh server for the suites.
 const E2E_EMAIL = process.env.E2E_EMAIL || "e2e@example.com";
 const E2E_PASSWORD = process.env.E2E_PASSWORD || "e2e-test-sifre-uzun-4417";
@@ -14,7 +14,7 @@ const TMP = process.env.E2E_TMP || "/tmp/trader-e2e";
 const OUT = TMP + "/shots-guide";
 mkdirSync(OUT, { recursive: true });
 const port = ownPort(19266);
-const chrome = spawn(CHROME, ["--headless=new", "--disable-gpu", "--no-first-run", `--remote-debugging-port=${port}`,
+const chrome = spawn(CHROME, ["--headless=new", "--disable-gpu", "--no-first-run", ...QUIET, `--remote-debugging-port=${port}`,
   `--user-data-dir=${TMP}/chrome-guide-${Date.now()}`, "--window-size=1440,900", "about:blank"], { stdio: "ignore" });
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 let target;
@@ -142,7 +142,7 @@ const controls = {
   "#btn-layout": "Çoklu grafik düzeni", "#btn-indicators": "Göstergeler", "#btn-killzone": "Killzone", "#btn-alerts": "Alarm listesi",
   "#btn-magnet": "Mıknatıs", "#btn-hide-draw": "Çizimleri gizle", "#btn-lock-draw": "Çizimleri kilitle", "#btn-log": "Logaritmik ölçek", "#btn-pct": "Yüzde ölçeği", "#chart-fav": "Favorilere ekle", "#chart-recent": "Son bakılanlar",
   "#ticker-favs": "Fiyat şeridi", "#ticker-menu-btn": "Fiyat şeridini gizle", "#dq-oneclick": "Tek tıkla işlem", "#btn-auto": "Otomatik ölçek", "#btn-realtime": "En yeni bara git",
-  "#btn-replay": "Geri oynatma", "#btn-journal": "İşlem kaydet", "#btn-screenshot": "Grafiği kaydet", "#btn-focus": "Odak modu", "#btn-clear-draw": "Çizimleri temizle",
+  "#btn-replay": "Geri oynatma", "#btn-journal": "İşlem kaydet", "#btn-screenshot": "Grafiğin resmi", "#btn-focus": "Odak modu", "#btn-clear-draw": "Çizimleri temizle",
   "#news-refresh": "Yenile", "#news-search": "Başlıklarda arar", "#news-only-fav": "Yalnız favoriler",
   "#news-symbol": "Sembol", "#saved-search": "İsimde, notta", 
   "#prop-new": "+ Yeni profil", "#pf-save": "Kaydet",

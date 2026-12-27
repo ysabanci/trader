@@ -421,8 +421,8 @@ The chart fills the whole screen: the top menu and bottom bar slide away and the
 
 # 118
 
-Grafiği önizleme, isim, not ve etiketlerle **Kayıtlı grafikler**'e ekler.
-Adds the chart to **Saved charts** with a preview, name, note and tags.
+Grafiğin resmini çizimleriyle birlikte çıkarır (**⌥S**); üstünde adın, tarih, sembol, periyot ve son barın fiyatları yazar. **İndir** dosya olarak verir, **Kopyala** panoya koyar, telefonda **Paylaş** başka bir uygulamaya gönderir. **Kayıtlı grafiklere ekle** isim, not ve etiketlerle sitede saklar. Dar ekranda **⋯** menüsünde durur.
+Takes a picture of the chart with its drawings (**⌥S**); above it stand your name, the date, the symbol, the timeframe and the last bar's prices. **Download** gives it as a file, **Copy** puts it on the clipboard, and on a phone **Share** sends it to another app. **Add to saved charts** keeps it on the site with a name, note and tags. On a narrow screen it is in the **⋯** menu.
 
 # 119
 
@@ -655,8 +655,11 @@ Click as many points on the chart as the tool needs. How many clicks it takes is
 
 # 179
 
-**Çoklu çizgi** ve **Kapalı alan**'da istediğin kadar tıkla, bitirmek için çift tıkla. **Fırça** ve **Fosforlu**'da basılı tutup çiz.
-For **Polyline** and **Polygon**, click as many times as you like and double-click to finish. For **Brush** and **Highlighter**, hold and draw.
+**Long** ve **Short pozisyon**'da giriş fiyatına bir kez tıkla: stop ve hedef yerlerinde gelir. Çizgilerini tutup sürükle.
+For **Long** and **Short position**, click your entry price once: the stop and the target come in place. Take hold of their lines and drag.
+
+**Yol**, **Çoklu çizgi** ve **Kapalı alan**'da istediğin kadar tıkla, bitirmek için çift tıkla ya da **Enter**'a bas. **Fırça** ve **Fosforlu**'da basılı tutup çiz.
+For **Path**, **Polyline** and **Polygon**, click as many times as you like and double-click or press **Enter** to finish. For **Brush** and **Highlighter**, hold and draw.
 
 # 180
 
@@ -678,8 +681,14 @@ Editing
 Seçmek
 Selecting
 
-Çizime tıkla; uçlarında tutamaçlar belirir.
-Click the drawing; handles appear at its ends.
+Çizime tıkla; uçlarında tutamaçlar, grafiğin üstünde küçük bir çubuk belirir. Telefonda dokun.
+Click a drawing; handles appear at its ends and a small bar over the chart. On a phone, tap it.
+
+Küçük çubuk
+The small bar
+
+Seçili çizimin rengi, kalınlığı, çizgi türü, alarmı, kilidi, ayarları ve silme düğmesi. Soldaki noktalardan tutup istediğin yere taşı, orada kalır. **Esc** çizimi bırakır.
+The selected drawing's color, width, line style, alert, lock, settings and delete button. Take it by the dots on the left and put it where you like; it stays there. **Esc** lets go of the drawing.
 
 # 188
 
@@ -3633,13 +3642,13 @@ A three-point curve: start, bend and end.
 
 # 1012
 
-Üç tık: giriş, stop, hedef. Risk (kırmızı) ve kazanç (yeşil) alanlarını, her birinin girişe uzaklığını ve kazancın riske oranını (**2.50R** gibi) gösterir.
-Three clicks: entry, stop, target. It shows the risk (red) and reward (green) areas, how far each is from the entry, and the reward-to-risk ratio (such as **2.50R**).
+Giriş fiyatına bir kez tıkla: stop altta, hedef üstte, 2R uzakta gelir. Çizgileri her yerinden tutup sürükle; tıkladığın yerden basılı tutup çekersen stop da o an seçilir. Risk (kırmızı) ve kazanç (yeşil) alanlarını, her birinin girişe uzaklığını ve kazancın riske oranını (**2.50R** gibi) gösterir.
+Click your entry price once: the stop comes below and the target above, 2R away. Take a line anywhere along it and drag; hold and pull from where you clicked and the stop is chosen at the same time. It shows the risk (red) and reward (green) areas, how far each is from the entry, and the reward-to-risk ratio (such as **2.50R**).
 
 # 1013
 
-Short için aynı araç: giriş, stop (üstte), hedef (altta).
-The same tool for shorts: entry, stop (above), target (below).
+Short için aynı araç: stop üstte, hedef altta gelir.
+The same tool for shorts: the stop comes above and the target below.
 
 # 1014
 
@@ -3828,3 +3837,9 @@ Wheel
 
 SEMBOL
 SYMBOL
+
+Art arda oklar: her tıklama yeni bir ok ekler. Fiyatın önce nereye, oradan nereye gitmesini beklediğini gösterir. Çift tıklayınca ya da **Enter** ile biter.
+Arrows one after another: each click adds one. It shows where you expect the price to go first, and where from there. A double click or **Enter** finishes it.
+
+Grafiğin resmi: indir, kopyala, kaydet
+Picture of the chart: download, copy, save

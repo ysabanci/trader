@@ -435,6 +435,19 @@ function arrowHead(ctx, from, to, style, size = 5 + 2 * lineWidth(style)) {
   ctx.stroke();
 }
 
+// arrows draws a way through its points, every leg an arrow of its own: down to
+// here, then up to there. Past a turn the next one starts a little clear of the
+// head before it, so that a sharp turn stays two arrows.
+function arrows(ctx, p, style, env) {
+  for (let i = 0; i + 1 < p.length; i++) {
+    const a = p[i], b = p[i + 1], len = Math.hypot(b.x - a.x, b.y - a.y);
+    if (len < 1) continue;
+    const gap = i && len > 24 ? 6 / len : 0;
+    segment(ctx, { x: a.x + (b.x - a.x) * gap, y: a.y + (b.y - a.y) * gap }, b, style, env);
+    if (len > 8) arrowHead(ctx, a, b, style);
+  }
+}
+
 /* ── level ladders (Fibonacci and friends) ──────────────────────────── */
 
 // The 0.705 and 0.79 rungs are here because the ICT "optimal trade entry" band
@@ -519,6 +532,7 @@ const I = {
   vline: "M12 3v18",
   cross: "M3 12h18M12 3v18",
   arrow: "M5 19L18 7m0 0h-5m5 0v5",
+  route: "M3 17l5-8 5 6 7-10m0 0h-4.4M20 5v4.4",
   info: "M4 18L20 7M6 6h4M6 6v4",
   channel: "M3 17L17 5M7 21L21 9",
   regression: "M3 20l6-4 5 3 7-9M3 13l18-6",
@@ -572,6 +586,7 @@ export const TOOLS = {
   vertical: t("Dikey çizgi", "Çizgiler", 1, I.vline, (c, p, s, e) => vline(c, p[0].x, weigh(s, SPAN), e), { shortcut: "V" }),
   crossLine: t("Artı çizgi", "Çizgiler", 1, I.cross, (c, p, s, e) => { hline(c, p[0].y, weigh(s, SPAN), e); vline(c, p[0].x, weigh(s, SPAN), e); }),
   arrow: t("Ok", "Çizgiler", 2, I.arrow, (c, p, s, e) => { segment(c, p[0], p[1], s, e); arrowHead(c, p[0], p[1], s); }),
+  route: t("Yol", "Çizgiler", -1, I.route, arrows),
   infoLine: t("Bilgi çizgisi", "Çizgiler", 2, I.info, (c, p, s, e) => {
     segment(c, p[0], p[1], s, e);
     // The move, the time it took and the slope's angle, under the line's far
@@ -714,8 +729,9 @@ export const TOOLS = {
   })),
 
   /* ── position & risk ── */
-  longPosition: t("Long pozisyon", "Pozisyon", 3, I.long, (c, p, s, e) => position(c, p, s, e)),
-  shortPosition: t("Short pozisyon", "Pozisyon", 3, I.short, (c, p, s, e) => position(c, p, s, e)),
+  // Put down with one press at the entry: side says which way it pays.
+  longPosition: t("Long pozisyon", "Pozisyon", 3, I.long, position, { side: 1 }),
+  shortPosition: t("Short pozisyon", "Pozisyon", 3, I.short, position, { side: -1 }),
 
   /* ── measurement ── */
   measure: t("Ölçüm", "Ölçüm", 2, I.ruler, (c, p, s, e) => rangeTool(c, p, s, e), { shortcut: "M" }),
@@ -914,13 +930,56 @@ function pitchfork(ctx, p, style, env, mode) {
   segment(ctx, b, c, hair(style), env, { dash: [2, 4], alpha: 0.6 });
 }
 
+// PAYS is what a position is put down with: a target twice as far as its stop.
+const PAYS = 2;
+
+// tradeFrom is a position as it is put down at an entry: the stop risk away on the
+// side it loses, the target on the other, both ending at the same bar. Pulled to
+// a price (pull) it takes that for its stop, or on the side it pays for its target.
+export function tradeFrom(entry, side, risk, end, pull = null) {
+  if (pull !== null) {
+    const made = (pull - entry.price) * side;
+    risk = made < 0 ? -made : made / PAYS;
+  }
+  return [{ ...entry }, { time: end, price: entry.price - side * risk }, { time: end, price: entry.price + side * risk * PAYS }];
+}
+
+// tradeWith is a position with one of its parts moved to a point: 0, 1 or 2 for the
+// ring at its entry, stop or target, or { axis, index } for a line of it, which
+// moves in price or in time alone. However far a line is pulled the stop stays on
+// the side the trade loses and the target on the other, a tick apart at least, and
+// the two end together.
+export function tradeWith(points, part, to, tick) {
+  const [entry, stop, target] = points.map((p) => ({ ...p }));
+  const up = target.price >= entry.price ? 1 : -1;
+  const ring = typeof part === "number", i = ring ? part : part.index;
+  const beyond = (way) => (way > 0 ? Math.max(to.price, entry.price + tick) : Math.min(to.price, entry.price - tick));
+  if (ring || part.axis === "price") {
+    if (i === 0) {
+      const lo = Math.min(stop.price, target.price) + tick, hi = Math.max(stop.price, target.price) - tick;
+      if (lo < hi) entry.price = Math.min(hi, Math.max(lo, to.price));
+    } else if (i === 1) stop.price = beyond(-up);
+    else target.price = beyond(up);
+  }
+  if (ring || part.axis === "time") {
+    const end = Math.max(stop.time, target.time);
+    if (i === 0) entry.time = Math.min(to.time, end);
+    else stop.time = target.time = Math.max(to.time, entry.time);
+  }
+  return [entry, stop, target];
+}
+
+// boxEnd is where a position is drawn to, in pixels: far enough past its entry to
+// be read, however far out the chart is zoomed.
+export const boxEnd = ([entry, stop, target]) => Math.max(stop.x, target.x, entry.x + 60);
+
 // position paints the entry, the stop and the target a trade is sized with: the
 // two sides washed under the candles, the target and the stop named past their
 // own lines, where the trade has not been, with how far they are, and what it
 // pays for the risk as the one figure in a frame.
 function position(ctx, p, style, env) {
   const [entry, stop, target] = p;
-  const x0 = entry.x, x1 = Math.max(stop.x, target.x, entry.x + 60), mx = (x0 + x1) / 2;
+  const x0 = entry.x, x1 = boxEnd(p), mx = (x0 + x1) / 2;
   const pe = env.priceAt(entry.y), ps = env.priceAt(stop.y), pt = env.priceAt(target.y);
   const u = wash(ctx, env), ink = env.ink || style.color;
   const far = (price) => (pe ? signed((price - pe) / pe * 100, (a) => `${a.toFixed(2)}%`) : "");
