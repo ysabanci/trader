@@ -52,6 +52,18 @@ func TestQuoteKeepsWhatTheMarketClosedAt(t *testing.T) {
 	if got := closedAt(gold(3652, true), Quote{}); got != 0 {
 		t.Errorf("görülmemiş kapanış: %v", got)
 	}
+	// Last seen on Tuesday, or on the Saturday before: neither is this close.
+	saturday := time.Date(2026, 12, 19, 12, 0, 0, 0, time.UTC)
+	old, now := gold(3500, false), gold(3652, true)
+	old.Received, now.Received = saturday.AddDate(0, 0, -4), saturday
+	if got := closedAt(now, old); got != 0 {
+		t.Errorf("salı günkü fiyat kapanış sayıldı: %v", got)
+	}
+	old = gold(3500, true)
+	old.Market, old.Received = 3490, saturday.AddDate(0, 0, -7)
+	if got := closedAt(now, old); got != 0 {
+		t.Errorf("geçen haftanın kapanışı: %v", got)
+	}
 	euro := Quote{Symbol: "yahoo:EURUSD=X", Price: 1.0704, Closed: true}
 	if got := closedAt(euro, Quote{}); got != 1.0704 {
 		t.Errorf("duran piyasa: %v", got)

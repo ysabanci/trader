@@ -70,7 +70,7 @@ try {
   check("T3 demo firmanın kurallarıyla başladı", v.account.name === "Maven Trading 3-Step 2K · Faz 1" && v.account.balance === 2000 && v.trial?.dayFloor === 1960 && v.trial?.maxFloor === 1940, JSON.stringify(v.account).slice(0, 200));
   // One bar from the balance that ends the demo to the one that passes it, the
   // start on it and today's own limit as a tick; what is left of each is its tip.
-  const bars = await text("#dd-trial"), said = await js(`(() => { const n = document.querySelector('#dd-trial .standing'); return { tip: n.title.replace(/\\s+/g, ' '), day: !!n.querySelector('.stand > u') }; })()`);
+  const bars = await text("#dd-trial"), said = await js(`(() => { const n = document.querySelector('#dd-trial .standing'); return { tip: n.querySelector('b').title.replace(/\\s+/g, ' '), day: !!n.querySelector('.stand > u') }; })()`);
   check("T4 bölmede tek çubuk: taban, başlangıç, hedef; kalanlar ipucunda", /^0\.00 \$ 1,940 2,000 2,060/.test(bars) && said.day
     && /Günlük limite kalan: 40\.00 \$ \(yenilenme \d\d:\d\d\) Toplam limite kalan: 60\.00 \$ Hedefe kalan: 60\.00 \$/.test(said.tip), JSON.stringify({ bars, said }));
   const up = await js(`({ left: document.querySelector('#guard-pill .gp-val')?.textContent, label: document.querySelector('#guard-pill .gp-label')?.textContent })`);

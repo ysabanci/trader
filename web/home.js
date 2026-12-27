@@ -26,8 +26,11 @@ const cls = (v) => (v > 0 ? "pos" : v < 0 ? "neg" : "");
 let moving = [];
 
 function moves(d, build) {
-  const node = build(d);
-  moving.push((now) => amend(node, build(now)));
+  let node = build(d);
+  moving.push((now) => {
+    const next = build(now);
+    if (!amend(node, next)) { node.replaceWith(next); node = next; } // it has another shape now
+  });
   return node;
 }
 
@@ -190,10 +193,11 @@ function hero(trades, s, demo) {
   // from where the account began to what it is worth now, level until a trade
   // moves it.
   const lived = days.filter((d) => d.pnl !== null).length > 1;
-  const began = new Date(live?.account.created || Date.now() - 7 * 86400e3).toLocaleDateString("sv-SE", { timeZone: "Europe/Istanbul" });
+  const opened = new Date(live?.account.created || Date.now() - 7 * 86400e3).toLocaleDateString("sv-SE", { timeZone: "Europe/Istanbul" });
+  const began = days[0]?.date < opened ? days[0].date : opened;
   const path = lived ? days : [
     { date: began, balance: start, pnl: null, n: 0 },
-    ...days.filter((d) => d.date > began && d.date < today),
+    ...days.filter((d) => d.date >= began && d.date < today),
     { pnl: null, n: 0, ...days.find((d) => d.date === today), date: today, balance: worth(live), now: !!live },
   ];
   // since is the days a range shows. It opens on the balance it came in with,

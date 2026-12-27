@@ -7,7 +7,7 @@
 import {
   $, $$, el, refill, svg, api, post, css, toast, guard, onLive, quotes,
   signed, digitsFor, compact, ticker, onBinance, venueTag, venueName, signClass, placeMenu, ICON, ask,
-  claimTouch, guardTouch, onPlot, touchSettling, fingerDown, THEMES, THEME_GROUPS, currentTheme, setTheme, grouped,
+  claimTouch, guardTouch, onPlot, touchSettling, fingerDown, THEMES, THEME_GROUPS, currentTheme, setTheme, grouped, marketQuote,
 } from "./core.js";
 
 // The chart page writes prices the way the chart's axis does (80,712.04), so
@@ -445,7 +445,7 @@ export function initChart() {
     layer: () => state.layer,
     series: () => state.main,
     redraw: () => state.layer?.redraw(),
-    lastPrice: () => quotes.get(state.symbol)?.price ?? state.candles[state.candles.length - 1]?.close,
+    lastPrice: () => marketQuote(state.symbol)?.price ?? state.candles[state.candles.length - 1]?.close,
     demoReach,
     clickedPrice: () => (state.clicked?.symbol === state.symbol ? state.clicked.price : null),
     axisWidth: () => state.chart.priceScale("right").width(),

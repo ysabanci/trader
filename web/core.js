@@ -648,7 +648,9 @@ export const nearness = (left) => (left <= 0.2 ? "danger" : left <= 0.5 ? "warn"
 // to the right; day, where today's own limit is nearer than the floor, is a tick.
 // Levels are balances. Without a target the right end lies as far as the floor.
 export function standBar({ floor, start, target, now, day }, mini = false) {
-  const lo = floor > 0 ? Math.min(floor, start, now) : Math.min(day || start, now), hi = Math.max(target || start + (start - lo), start, now);
+  // A floor that follows the best balance may have passed the start.
+  const lo = floor > 0 ? Math.min(floor, now) : Math.min(day || start, now);
+  const hi = Math.max(target || Math.max(start, lo) + (start > lo ? start - lo : start / 10), start, now);
   const at = (v) => (hi > lo ? Math.max(0, Math.min(1, (v - lo) / (hi - lo))) * 100 : 50).toFixed(1) + "%";
   const won = now > start;
   return el("i", { class: `stand${mini ? " mini" : ""}${now < start ? " neg" : won ? " pos" : ""}`, "aria-hidden": "true",
@@ -661,10 +663,10 @@ export function standBar({ floor, start, target, now, day }, mini = false) {
 export function standRow(s, tip = "", notes = []) {
   const made = s.now - s.start, round = (v) => money(v).replace(/\.00$/, ""), bar = standBar(s), at = parseFloat(bar.style.getPropertyValue("--s"));
   const low = s.floor > 0 ? s.floor : s.day;
-  return el("div", { class: "standing", title: tip || null }, [
-    el("b", { class: made >= 0.005 ? "pos" : made <= -0.005 ? "neg" : "", "data-money": "", text: `${signed(Math.abs(made) < 0.005 ? 0 : made, money)} $` }),
+  return el("div", { class: "standing" }, [ // the tip is on what privacy covers, being money too
+    el("b", { class: made >= 0.005 ? "pos" : made <= -0.005 ? "neg" : "", "data-money": "", title: tip || null, text: `${signed(Math.abs(made) < 0.005 ? 0 : made, money)} $` }),
     bar,
-    el("div", { class: "st-ends", "data-money": "" }, [
+    el("div", { class: "st-ends", "data-money": "", title: tip || null }, [
       el("span", { text: low > 0 ? round(low) : "" }),
       at > 20 && at < 80 ? el("span", { class: "st-start", style: `--s:${at}%`, text: round(s.start) }) : null,
       el("span", { text: s.target > 0 ? round(s.target) : "" }),

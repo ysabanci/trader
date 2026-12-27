@@ -356,18 +356,21 @@ func shut(symbol string, t time.Time) bool {
 }
 
 // closedAt is the price q's market closed at, from the quote before it: the last
-// one of the week, or what that one knew already. A market nothing trades in over
-// the weekend says it itself.
+// one of the week, or what that one knew already. A symbol nobody had open since
+// Tuesday has Tuesday's quote before it, which is no close: that one waits for the
+// week's last candle (SetClose). Yahoo's price stands still over the weekend and
+// is the close itself.
 func closedAt(q, prev Quote) float64 {
+	age := q.Received.Sub(prev.Received)
 	switch {
 	case !q.Closed:
 		return 0
-	case prev.Closed && prev.Market > 0:
-		return prev.Market
-	case !prev.Closed && prev.Price > 0:
-		return prev.Price
 	case strings.HasPrefix(q.Symbol, "yahoo:"):
 		return q.Price
+	case prev.Closed && prev.Market > 0 && age < 49*time.Hour: // of this weekend
+		return prev.Market
+	case !prev.Closed && prev.Price > 0 && age < 10*time.Minute:
+		return prev.Price
 	}
 	return 0
 }
