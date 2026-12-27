@@ -115,9 +115,9 @@ func (b *Binance) SetFormed(sym string, bar Bar) {
 
 // carry takes the broker-day bars open on sym to price at t, and publishes
 // them: what keeps a gold daily chart as live as its 15-minute one. A bar's
-// end opens the next at the price; the broker's weekend moves nothing.
+// end opens the next at the price; while the market is shut nothing moves.
 func (b *Binance) carry(sym string, price float64, t time.Time) {
-	if price <= 0 || keylevels.NY17.Closed(t) {
+	if price <= 0 || keylevels.BrokerClosed(t) {
 		return
 	}
 	var out []Bar
@@ -355,9 +355,10 @@ func (b *Binance) handleTicker(data []byte) {
 	today := q.Time.Truncate(24 * time.Hour).UnixMilli()
 	if keylevels.BrokerDay(q.Symbol) { // gold: the broker's day, 17:00 New York
 		// Over the broker's weekend the day is still Friday's, as on its
-		// chart: the perpetual trading on is measured from Friday's open.
+		// chart: the perpetual trading on is measured from Friday's open, and
+		// over a holiday from the open of the day before it.
 		at := q.Time
-		for i := 0; i < 72 && keylevels.NY17.Closed(at); i++ {
+		for keylevels.BrokerClosed(at) {
 			at = at.Add(-time.Hour)
 		}
 		today = keylevels.BrokerStart(at, market.Day1).UnixMilli()
@@ -418,10 +419,10 @@ func (b *Binance) handleKline(data []byte) {
 			return
 		}
 	}
-	// The broker's weekend is not on its chart (feed.Candles): gold's
-	// perpetual trading through it does not put bars there.
+	// The broker's weekend and holidays are not on its chart (feed.Candles):
+	// gold's perpetual trading through them does not put bars there.
 	ref := b.prefix + ":" + strings.ToUpper(k.Symbol)
-	if keylevels.BrokerDay(ref) && keylevels.NY17.Closed(time.UnixMilli(k.K.Start)) {
+	if keylevels.BrokerDay(ref) && keylevels.BrokerClosed(time.UnixMilli(k.K.Start)) {
 		return
 	}
 	b.hub.PublishBar(Bar{

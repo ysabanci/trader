@@ -79,3 +79,44 @@ func TestGoldIsReadOnTheBrokersDay(t *testing.T) {
 		t.Fatalf("kriptonun hafta sonu kayboldu: %d gün", len(btc))
 	}
 }
+
+// TestHolidayHoursAreLeftOutOnRead: a perpetual's Christmas is downloaded and
+// kept like any other hours, and never handed on, whether it comes from the
+// source or from what was stored before the holiday was known.
+func TestHolidayHoursAreLeftOutOnRead(t *testing.T) {
+	f, st := newFeed(t, clockProvider{})
+	now := time.Date(2026, 12, 28, 12, 0, 0, 0, time.UTC) // Monday
+	f.now = func() time.Time { return now }
+	ctx := context.Background()
+	from, noon := time.Date(2026, 12, 21, 0, 0, 0, 0, time.UTC), time.Date(2026, 12, 25, 12, 0, 0, 0, time.UTC)
+	for _, round := range []string{"downloaded", "stored"} {
+		hours, err := f.Candles(ctx, "binancef:XAUUSDT", market.Hour1, from, now)
+		if err != nil || len(hours) == 0 {
+			t.Fatal(round, len(hours), err)
+		}
+		for _, c := range hours {
+			if keylevels.BrokerClosed(c.Time) {
+				t.Fatalf("%s: a bar while the market is shut: %s", round, c.Time)
+			}
+		}
+		kept, err := st.GetCandles("binancef", "XAUUSDT", market.Hour1, noon, noon.Add(time.Hour))
+		if err != nil || len(kept) != 1 {
+			t.Fatalf("%s: the holiday's hour is not in the store: %v %v", round, kept, err)
+		}
+		days, err := f.Candles(ctx, "binancef:XAUUSDT", market.Day1, from, now)
+		if err != nil || len(days) < 2 {
+			t.Fatal(round, days, err)
+		}
+		last, before := days[len(days)-1], days[len(days)-2]
+		if !last.Time.Equal(time.Date(2026, 12, 27, 22, 0, 0, 0, time.UTC)) || !before.Time.Equal(time.Date(2026, 12, 23, 22, 0, 0, 0, time.UTC)) || before.Volume != 24 {
+			t.Fatalf("%s: Monday follows Thursday: %+v, %+v", round, before, last)
+		}
+	}
+	// A coin and an exchange's index keep their Christmas.
+	for _, ref := range []string{"binancef:BTCUSDT", "binancef:^N225"} {
+		cs, err := f.Candles(ctx, ref, market.Hour1, noon, noon.Add(3*time.Hour))
+		if err != nil || len(cs) != 3 {
+			t.Errorf("%s: %d hours, %v", ref, len(cs), err)
+		}
+	}
+}

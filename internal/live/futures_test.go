@@ -120,6 +120,11 @@ func TestGoldDailyBarRidesTheTicker(t *testing.T) {
 	if got := last(); !got.Time.IsZero() {
 		t.Fatalf("hafta sonu bar yayınlandı: %+v", got)
 	}
+	// Christmas Day, a Friday: nor then.
+	tick(time.Date(2026, 12, 25, 15, 0, 0, 0, time.UTC), "3600")
+	if got := last(); !got.Time.IsZero() {
+		t.Fatalf("tatilde bar yayınlandı: %+v", got)
+	}
 }
 
 // TestGoldChangeFromTheBrokersDay: gold's change is measured from the open
@@ -146,5 +151,14 @@ func TestGoldChangeFromTheBrokersDay(t *testing.T) {
 	b.handleTicker([]byte(fmt.Sprintf(`{"e":"24hrTicker","E":%d,"s":"XAUUSDT","p":"9","P":"0.24","c":"3838","o":"3728","h":"3745","l":"3680","v":"9000"}`, time.Date(2026, 12, 12, 15, 0, 0, 0, time.UTC).UnixMilli())))
 	if q := h.Quotes()["binancef:XAUUSDT"]; q.Open != 3800 || abs(q.ChangePct-1.0) > 1e-9 {
 		t.Fatalf("hafta sonu Cuma'nın açılışına göre değil: %+v", q)
+	}
+	// Christmas is a Friday in 2026: up to Sunday's opening, three days on, the
+	// day is still Thursday's.
+	b.SetDay("XAUUSDT", dayBar{start: time.Date(2026, 12, 23, 22, 0, 0, 0, time.UTC).UnixMilli(), open: 4000, high: 4010, low: 3990, volume: 1})
+	for _, at := range []time.Time{time.Date(2026, 12, 25, 12, 0, 0, 0, time.UTC), time.Date(2026, 12, 27, 21, 59, 0, 0, time.UTC)} {
+		b.handleTicker([]byte(fmt.Sprintf(`{"e":"24hrTicker","E":%d,"s":"XAUUSDT","p":"9","P":"0.24","c":"4040","o":"3728","h":"3745","l":"3680","v":"9000"}`, at.UnixMilli())))
+		if q := h.Quotes()["binancef:XAUUSDT"]; q.Open != 4000 || abs(q.ChangePct-1.0) > 1e-9 {
+			t.Fatalf("%s: tatilde perşembenin açılışına göre değil: %+v", at, q)
+		}
 	}
 }

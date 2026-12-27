@@ -5,7 +5,7 @@
 // imports the other.
 
 import {
-  $, $$, el, refill, svg, api, post, css, toast, guard, onLive, quotes,
+  $, $$, el, refill, svg, api, post, css, toast, guard, onLive, quotes, opensOn,
   signed, digitsFor, compact, ticker, onBinance, venueTag, venueName, signClass, placeMenu, ICON, ask,
   claimTouch, guardTouch, onPlot, touchSettling, fingerDown, THEMES, THEME_GROUPS, currentTheme, setTheme, grouped, marketQuote,
 } from "./core.js";
@@ -1516,13 +1516,21 @@ function sweepFreshness() {
 function updateHeaderFreshness() {
   const box = $("#chart-stale");
   if (!box || !state.symbol) return;
-  // In the broker's weekend the chart stands at Friday's close. A price that
-  // moves meanwhile is the perpetual's, and is named as such beside it.
+  // In the broker's weekend the chart stands at Friday's close, and over a
+  // holiday at the last one before it. A price that moves meanwhile is the
+  // perpetual's, and is named as such beside it.
   const shut = !!quotes.get(state.symbol)?.closed;
   box.classList.toggle("shut", shut);
   if (shut) {
-    const moves = !state.symbol.startsWith("yahoo:");
+    const moves = !state.symbol.startsWith("yahoo:"), on = opensOn(state.symbol);
     box.hidden = false;
+    if (on) {
+      box.textContent = "piyasa kapalı";
+      box.title = moves
+        ? `Piyasa kapalı. Bu fiyat tatilde de süren vadeli kontratın. Grafik, alarmlar ve demo emirleri son kapanışta durur, ${on} 17:00'de (New York) yeniden başlar.`
+        : `Piyasa ${on} 17:00'de (New York) açılır.`;
+      return;
+    }
     box.textContent = moves ? "hafta sonu fiyatı" : "piyasa kapalı";
     box.title = moves
       ? "Piyasa kapalı. Bu fiyat hafta sonu da süren vadeli kontratın. Grafik, alarmlar ve demo emirleri cuma kapanışında durur, pazar 17:00'de (New York) yeniden başlar."

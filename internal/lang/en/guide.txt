@@ -3069,8 +3069,8 @@ Real time. A one-second (**1s**) timeframe is available too. No limit on history
 Binance vadeli (altın, gümüş, petrol)
 Binance futures (gold, silver, oil)
 
-Gerçek zamanlı. **XAUUSD**, XAGUSD, USOIL, UKOIL, NATGAS, COPPER ve XPTUSD Binance'in sürekli vadeli kontratlarından (XAUUSDT gibi) gelir; fiyatları spotu yakından izler. Bu kontratlar hafta sonu da işlem görür, ama grafikte hafta sonu barı gösterilmez; o fiyatla alarm çalmaz, demo emri dolmaz, SL ve TP tetiklenmez.
-Real time. **XAUUSD**, XAGUSD, USOIL, UKOIL, NATGAS, COPPER and XPTUSD come from Binance's perpetual futures contracts (such as XAUUSDT); their prices track spot closely. These contracts trade on weekends too, but the chart doesn't show weekend bars; at that price no alert fires, no demo order fills and no SL or TP triggers.
+Gerçek zamanlı. **XAUUSD**, XAGUSD, USOIL, UKOIL, NATGAS, COPPER ve XPTUSD Binance'in sürekli vadeli kontratlarından (XAUUSDT gibi) gelir; fiyatları spotu yakından izler. Bu kontratlar hafta sonu da işlem görür, ama grafikte hafta sonu barı gösterilmez; o fiyatla alarm çalmaz, demo emri dolmaz, SL ve TP tetiklenmez. Noel'de (25 Aralık) ve yılbaşında (1 Ocak) da piyasa kapalıdır; o günler hafta sonu gibidir.
+Real time. **XAUUSD**, XAGUSD, USOIL, UKOIL, NATGAS, COPPER and XPTUSD come from Binance's perpetual futures contracts (such as XAUUSDT); their prices track spot closely. These contracts trade on weekends too, but the chart doesn't show weekend bars; at that price no alert fires, no demo order fills and no SL or TP triggers. On Christmas Day (25 December) and New Year's Day (1 January) the market is closed as well, and those days are treated like a weekend.
 
 # 894
 

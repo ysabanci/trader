@@ -83,10 +83,13 @@ type Quote struct {
 	// Received means the market is not moving, a stale Received means we stopped
 	// hearing from the source. Nothing on screen should look live without it.
 	Received time.Time `json:"received"`
-	// Closed marks a broker's-day market in its weekend (keylevels.NY17): the
-	// chart stands at Friday's close, while a price that still moves is the
-	// perpetual contract trading on.
+	// Closed marks a broker's-day market that is shut (keylevels.BrokerClosed),
+	// in its weekend or on a holiday: the chart stands at the last close, while
+	// a price that still moves is the perpetual contract trading on.
 	Closed bool `json:"closed,omitempty"`
+	// Opens is when it opens again, said when a holiday has a part in that: an
+	// ordinary weekend ends as every weekend does.
+	Opens time.Time `json:"opens,omitzero"`
 	// Market is what such a market closed at: what a position is worth, and what
 	// alerts and orders go by, until it opens again. Zero while it is not known.
 	Market float64 `json:"market,omitempty"`
@@ -349,10 +352,21 @@ func (h *Hub) sendTo(set map[int]*sub, ev Event) {
 	}
 }
 
-// shut reports whether symbol's market is in the broker's weekend at t. The
-// clock is asked first: most ticks of a week are settled by it alone.
+// shut reports whether symbol's market is closed at t, for the broker's weekend
+// or a holiday. The clock is asked first: most ticks of a week are settled by it
+// alone.
 func shut(symbol string, t time.Time) bool {
-	return keylevels.NY17.Closed(t) && keylevels.BrokerDay(symbol)
+	return keylevels.BrokerClosed(t) && keylevels.BrokerDay(symbol)
+}
+
+// opensAt is q's Opens, as of when it was received.
+func opensAt(q Quote) time.Time {
+	if q.Closed {
+		if at, long := keylevels.BrokerOpens(q.Received); long {
+			return at
+		}
+	}
+	return time.Time{}
 }
 
 // closedAt is the price q's market closed at, from the quote before it: the last
@@ -361,18 +375,24 @@ func shut(symbol string, t time.Time) bool {
 // week's last candle (SetClose). Yahoo's price stands still over the weekend and
 // is the close itself.
 func closedAt(q, prev Quote) float64 {
-	age := q.Received.Sub(prev.Received)
 	switch {
 	case !q.Closed:
 		return 0
 	case strings.HasPrefix(q.Symbol, "yahoo:"):
 		return q.Price
-	case prev.Closed && prev.Market > 0 && age < 49*time.Hour: // of this weekend
+	case prev.Closed && prev.Market > 0 && !openedSince(prev.Received, q.Received):
 		return prev.Market
-	case !prev.Closed && prev.Price > 0 && age < 10*time.Minute:
+	case !prev.Closed && prev.Price > 0 && q.Received.Sub(prev.Received) < 10*time.Minute:
 		return prev.Price
 	}
 	return 0
+}
+
+// openedSince reports whether the broker's markets, shut at then, have opened
+// by now: what was known of that closure is not this one's.
+func openedSince(then, now time.Time) bool {
+	at, _ := keylevels.BrokerOpens(then)
+	return !now.Before(at)
 }
 
 // unclosed reports whether symbol has a weekend's quote and no price it closed at.
@@ -430,6 +450,7 @@ func (h *Hub) PublishQuote(q Quote) {
 	}
 	q.Received = time.Now().UTC()
 	q.Closed = shut(q.Symbol, q.Received)
+	q.Opens = opensAt(q)
 	q.Market = closedAt(q, prev)
 	h.quotes[q.Symbol] = q
 	h.mu.Unlock()

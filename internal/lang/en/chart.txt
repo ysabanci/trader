@@ -69,6 +69,15 @@ Market closed; opens Sunday at 17:00 (New York)
 Piyasa pazar 17:00'de (New York) açılır.
 The market opens Sunday at 17:00 (New York).
 
+`Piyasa kapalı. Bu fiyat tatilde de süren vadeli kontratın. Grafik, alarmlar ve demo emirleri son kapanışta durur, ${on} 17:00'de (New York) yeniden başlar.`
+`Market closed. This is the price of a futures contract that keeps trading over the holiday. The chart, the alerts and the demo's orders stop at the last close and resume ${on} at 17:00 (New York).`
+
+`Piyasa kapalı; ${on} 17:00'de (New York) açılır`
+`Market closed; opens ${on} at 17:00 (New York)`
+
+`Piyasa ${on} 17:00'de (New York) açılır.`
+`The market opens ${on} at 17:00 (New York).`
+
 `⚠ ${ageText(age)} önce güncellendi`
 `⚠ updated ${ageText(age)} ago`
 
