@@ -147,10 +147,12 @@ function menuAt(stage, cx, cy, finger = false) {
     openNamedMenu("Alarm", alertMenuItems(alert, anchor), anchor);
     return true;
   }
-  // A demo label's buttons, for a finger: held, it may yet drag the line.
+  // A demo label's sheet or buttons, for a finger: held, it may yet drag the
+  // line.
   const label = finger ? demoLabel(x, y) : null;
   if (label) {
     if (press.down) press.armed = true;
+    else if (label.open) label.open();
     else openNamedMenu(label.name, label.rows, pointAnchor(cx, cy));
     return true;
   }

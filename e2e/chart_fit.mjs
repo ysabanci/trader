@@ -86,7 +86,8 @@ try {
 
   // With the prices at the top of the chart the labels stand under SAT / AL and
   // the legend, and an alert's under the session table, not behind them.
-  const alarm = await post("/api/alerts", { symbol: SYM, kind: "price", cond: "cross", price: Math.round(px * 1.0005) });
+  // Far enough not to go off before it is looked at: it would leave the chart.
+  const alarm = await post("/api/alerts", { symbol: SYM, kind: "price", cond: "cross", price: Math.round(px * 1.0015) });
   await at(1280, 800, { "side.pane": "" });
   const high = await S(`const e = S.candles.at(-1).close; const ps = S.chart.priceScale('right'); ps.applyOptions({ autoScale: false }); ps.setVisibleRange({ from: e * 0.95, to: e * 1.002 }); S.layer.redraw(); await new Promise((r) => setTimeout(r, 400)); S.layer.redraw();
     const st = S.layer.stage.getBoundingClientRect(), rel = (n) => { const r = n.getBoundingClientRect(); return { x: r.left - st.left, y: r.top - st.top, r: r.right - st.left, b: r.bottom - st.top }; };
@@ -120,12 +121,16 @@ try {
   check("F10 sayfada tek saat, ikisi de grafiğin diliminde", !chart.top && /UTC\+3$/.test(chart.own) && /UTC\+9$/.test(tokyo) && pano.shown && /UTC\+9$/.test(pano.text), JSON.stringify({ chart, tokyo, pano }));
   await js(`localStorage.setItem('tz', '180')`);
 
-  // A phone: every timeframe in view, and the open sheet covers no words.
-  await at(390, 844, { mobile: true, "side.pane": "" });
+  // A phone: every timeframe in view, and an alert whose line runs behind
+  // SAT / AL has its label under them, where it can be read and pressed.
+  await at(390, 844, { mobile: true, "side.pane": "", "demo.on": "1" });
   const tf = await js(`(() => { const g = document.getElementById('tf-group'); return { w: g.clientWidth, all: g.scrollWidth, bar: document.querySelector('.lg-bar').offsetWidth > 0 }; })()`);
-  await js(`[...document.querySelectorAll('.mn-btn')].find((x) => /Pozisyon/.test(x.textContent)).click()`); await sleep(1200);
-  const sheet = await js(`({ words: getComputedStyle(document.getElementById('legend-main')).visibility, trade: getComputedStyle(document.getElementById('demo-quick')).visibility })`);
-  check("F11 telefonda periyotlar sığıyor; bölme açıkken yazı üstüne çıkmıyor, SAT / AL duruyor", tf.all <= tf.w + 1 && tf.bar && sheet.words === "hidden" && sheet.trade === "visible", JSON.stringify({ tf, sheet }));
+  const behind = await js(`import('@/chart.js').then((m) => { const q = document.getElementById('demo-quick').getBoundingClientRect(), s = document.getElementById('chart-stage').getBoundingClientRect(); return { price: m.chartState().main.coordinateToPrice((q.top + q.bottom) / 2 - s.top), bottom: q.bottom - s.top }; })`);
+  const one = await post("/api/alerts", { symbol: SYM, kind: "price", cond: "cross", price: behind.price });
+  await js(`import('@/alerts.js').then((m) => m.refresh())`); await sleep(700);
+  const lab = await js(`import('@/alerts.js').then((m) => m.alertHits().filter((h) => h.id === ${one.body?.id}).map((h) => ({ act: h.act, y: h.y })))`);
+  check("F11 telefonda periyotlar sığıyor; SAT / AL'ın arkasından geçen alarmın etiketi onun altında ve düğmesiz", tf.all <= tf.w + 1 && tf.bar && lab.length === 1 && lab[0].act === "edit" && lab[0].y >= behind.bottom, JSON.stringify({ tf, behind, lab }));
+  await js(`fetch('/api/alerts?id=${one.body?.id}', { method: 'DELETE' })`);
 
   for (const p of (await js(`fetch('/api/demo').then((r) => r.json())`)).positions) await post(`/api/demo/positions/${p.id}/close`, {});
   await post("/api/demo/reset", { balance: 100000 });

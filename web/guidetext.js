@@ -24,7 +24,8 @@ export const SECTIONS = [
       {
         items: [
           { t: "Üst çubuk", d: "Sekmeler, bağlantı durumu, saat, tema, kılavuz ve hesap menüsü." },
-          { t: "Yan panel", d: "Grafiğin sağında; en sağdaki ikon şeridinden bölme seçilir: **İzleme listesi**, **Demo hesap** (pozisyonlar, emirler, geçmiş), **Alarmlar** ve **Ekonomik takvim**. Bir anda bir bölme açık durur; aynı ikona yeniden tıklamak paneli kapatır, grafik genişliği geri alır. Açık bölme sayfa yenilenince de hatırlanır. Telefonda şerit yoktur: alttaki çubuktan **Pozisyon** demo hesabı, **Alarm** alarmları, sembolün adına dokunmak izleme listesini grafiğin üstünde alttan açılan bir sayfa olarak açar. Sayfa ekranın yarısında açılır; tutamacı yukarı çekmek onu iki çubuğun arasına büyütür, aşağı çekmek yarıya döndürür, yarıdan aşağı çekmek, karartılmış grafiğe dokunmak ya da **Grafik** kapatır. Alarm formu açılınca sayfa kendiliğinden tam boy olur. Journal telefonda işlemleri kart olarak listeler, dokunulan işlem tam ekran açılır (**← Liste** geri döner), **+** düğmesi sağ altta yüzer." },
+          { t: "Yan panel", d: "Grafiğin sağında; en sağdaki ikon şeridinden bölme seçilir: **İzleme listesi**, **Demo hesap** (pozisyonlar, emirler, geçmiş), **Alarmlar** ve **Ekonomik takvim**. Bir anda bir bölme açık durur; aynı ikona yeniden tıklamak paneli kapatır, grafik genişliği geri alır. Açık bölme sayfa yenilenince de hatırlanır." },
+          { t: "Telefonda", d: "Alttaki çubukta dört sayfa durur: **Pano**, **Grafik**, **Pozisyonlar** ve **Journal**. Açık sayfanın düğmesine yeniden basmak o bölümün ilk sayfasına döndürür. Alarmlar grafiğin üstündeki zilde, izleme listesi, yıldız ve son bakılanlar sembolün adındadır; ikisi de alttan açılan bir bölmedir. Bölme ekranın yarısında açılır: tutamacı yukarı çekmek onu iki çubuğun arasına büyütür, aşağı çekmek yarıya döndürür, yarıdan aşağı çekmek ya da karartılmış yere dokunmak kapatır. Alarm formu açılınca bölme kendiliğinden tam boy olur. **ChartGo** ve **Kayıtlı grafikler** grafiğin **…** menüsündedir. Journal işlemleri kart olarak listeler, dokunulan işlem tam ekran açılır (**← Liste** geri döner), **+** düğmesi sağ altta yüzer." },
           { t: "İzleme listesi", d: "Yan panelin bölmesi; takip ettiğin semboller ve anlık fiyatları. Kısayolu **W**." },
           { t: "Araç çubuğu", d: "Grafiğin üstünde; sembol, periyot, grafik tipi ve grafik araçları. Grafik daraldıkça (yanda bölme açıkken ya da küçük pencerede) önce tekrar eden fiyat gizlenir, sonra periyotlar tek düğmede toplanır: **15m ▾**'e basınca hepsi açılır." },
           { t: "Çizim rayı", d: "Grafiğin solundaki dikey şerit; çizim araçları, geri al/ileri al ve çizim listesi." },
@@ -101,7 +102,7 @@ export const SECTIONS = [
         items: [
           { ui: "BTCUSDT", t: "Sembol, fiyat, değişim", d: "Açık grafiğin sembolü, son fiyatı ve günlük değişimi." },
           { ui: "☆", t: "Favorilere ekle", d: "Açık sembolü favori yapar (★); izleme listesinde yoksa önce listeye ekler. Yeniden basmak favoriden çıkarır, listede bırakır." },
-          { ui: "▾", t: "Son bakılanlar", d: "Bu cihazda son açtığın sekiz sembol, en yenisi üstte, varsa canlı fiyatı ve günlük değişimiyle. Birine tıklamak grafiği o sembole geçirir; aramadan geri dönmek için." },
+          { ui: "▾", t: "Son bakılanlar", d: "Bu cihazda son açtığın sekiz sembol, en yenisi üstte, varsa canlı fiyatı ve günlük değişimiyle. Birine tıklamak grafiği o sembole geçirir; aramadan geri dönmek için. Telefonda sembolün adına dokununca açılan listenin başındadır; açık sembolün yıldızı da orada." },
           { ui: "⚠", t: "Güncelleme uyarısı", d: "Fiyat bir süredir gelmiyorsa “⚠ … önce güncellendi” yazar. Piyasa kapalı olabilir ya da veri kaynağı yavaşlamıştır." },
           { ui: "⚠", t: "Düz bar uyarısı", d: "Ekrandaki barların çoğu gövdesiz ve fitilsiz (açılış = yüksek = düşük = kapanış) geldiyse görünür. Veri sağlayıcı o periyotta gerçek hareketi vermiyor demektir; başka bir periyoda geç." },
           { ui: "1m 15m 1h 4h", t: "Periyot", d: "Çubukta favoriler durur: **1m 5m 15m 1h 4h 1d**; ötekiler (1s, 30m, 1w) yanındaki **▾** menüsündedir ve seçilince çubukta görünür. Her barın kapsadığı süre. Yalnız sembolün desteklediği periyotlar görünür: **1s** (saniyelik) yalnız Binance sembollerinde vardır, Yahoo sembollerinde **4h** saatlik barlardan kurulur. Periyot değişince ekranın ortasında baktığın an korunur; en yeni barlara bakıyorsan yeni periyot da en yenide açılır." },
@@ -357,7 +358,7 @@ export const SECTIONS = [
       { h: "Alarm kurmanın dört yolu" },
       {
         items: [
-          { ui: "+ Fiyat alarmı", t: "Fiyata alarm", d: "Alarmlar panelinin başında. Formu listenin üstünde açar. Fiyat, grafikte son tıkladığın seviyeyle gelir; tıklamadıysan boş gelir (şu anki fiyatla açılan bir alarm hemen çalardı): fiyatı yaz, tekrarı ve süreyi seç, **Kur**. Telefonda alarm kurmanın yolu budur." },
+          { ui: "+ Fiyat alarmı", t: "Fiyata alarm", d: "Alarmlar panelinin başında. Formu listenin üstünde açar. Fiyat, grafikte son tıkladığın seviyeyle gelir; tıklamadıysan boş gelir (şu anki fiyatla açılan bir alarm hemen çalardı): fiyatı yaz, tekrarı ve süreyi seç, **Kur**. Telefonda panel grafiğin üstündeki zilden açılır." },
           { ui: "Sağ tık", t: "Çizime alarm", d: "Çizime sağ tıkla → **Alarm kur…**. Yatay çizgi, yatay ışın, likidite, fiyat etiketi, trend, ışın, sonsuz çizgi, bilgi çizgisi, ok, dikdörtgen, FVG, order block ve breaker'da çalışır. Alarm çizime bağlanır: çizimi taşırsan alarm da taşınır, silersen alarm da silinir." },
           { ui: "Sağ tık", t: "Fiyata alarm", d: "Grafikte boş bir yere sağ tıkla (telefonda parmağını yarım saniye basılı tut, oynatmadan kaldır) → **Alarm kur · fiyat**: tıkladığın fiyata alarm." },
           { ui: "⌥A", t: "İmleçteki fiyat", d: "İmlecin altındaki fiyata alarm penceresi açar." },
@@ -369,7 +370,7 @@ export const SECTIONS = [
         items: [
           { ui: "Sürükle", t: "Taşı", d: "Fiyat alarmının çizgisini ya da etiketini yukarı aşağı sürükle: alarm bıraktığın fiyata taşınır. Çizime kurulan alarm çizimle birlikte taşınır." },
           { ui: "Tıkla", t: "Düzenle", d: "Etikete ya da çizgiye tıklamak alarm penceresini o alarmla açar: fiyatı, koşulu, tetiği, tekrarı, süreyi ve notu değiştir, **Kaydet**. Durdurulmuş bir alarmda düğme **Kaydet ve kur** olur; kaydedince alarm yeniden kurulur. Pencerenin altında **Durdur** ve **Sil** de var." },
-          { ui: "✕", t: "Sil", d: "Etiketin sağındaki ✕ alarmı siler; birkaç saniye içinde çıkan **Geri al** ile geri getirilir." },
+          { ui: "✕", t: "Sil", d: "Etiketin sağındaki ✕ alarmı siler; birkaç saniye içinde çıkan **Geri al** ile geri getirilir. Telefonda etikette ✕ yoktur: dokununca açılan formda **Sil** vardır." },
           { ui: "Sağ tık", t: "Alarm menüsü", d: "Alarmın çizgisine ya da etiketine sağ tıkla (telefonda basılı tut): **Alarmı düzenle…**, **Durdur**, **Sil**." },
         ],
       },
@@ -445,6 +446,7 @@ export const SECTIONS = [
         items: [
           { ui: "Demo hesap", t: "Alt çubuktaki düğme", d: "Grafiğin altındaki çubukta. Grafiğin sol üstüne **SAT / AL** düğmelerini koyar ve yan panelde hesabı açar; bölmedeki ✕ ya da aynı düğme ikisini birden kapatır. Kapalıyken de açık pozisyonların SL/TP'si çalışır." },
           { t: "Yan paneldeki Demo bölmesi", d: "Sağdaki şeritte kart ikonu. Üstte Bakiye, Net değer, Açık K/Z ve Toplam; altında **Pozisyonlar**, **Emirler** ve **Geçmiş** kart kart. **Komisyon**: firma kurallarıyla başlayan demo o firmanın, serbest demo Prop panelinde seçtiğin firmanın komisyonunu öder; düğmesinden başka firma ya da komisyonsuz seçilir. Tutar emir fişinde önceden yazar ve K/Z'den düşülür. Pozisyon kartında SL ve TP yazılarak değiştirilir, **Kapat** piyasa fiyatından kapatır. Başka bir bölmeye geçmek işlemi kapatmaz: SAT / AL grafikte kalır." },
+          { ui: "Pozisyonlar", t: "Telefonda demo hesap", d: "Alttaki çubukta. Üstte seçili demonun net değeri ve açık K/Z'si; firma kurallarıyla başladıysa günlük ve toplam limite, hedefe ne kadar kaldığı. Altında **Açık**, **Emirler** ve **Geçmiş**. Bir pozisyona dokununca ayrıntısı alttan açılır: SL ve TP oraya yazılır, **Başabaşa çek**, **Yarısını kapat** ve **Pozisyonu kapat** oradadır. Demonun adına dokununca öteki demolar, **Yeni demo başlat**, komisyon, denemeler ve grafikteki SAT / AL düğmelerini gizlemek çıkar. Başka bir demoda da pozisyonun açıksa sayfanın altında yazar; çubuktaki sayı hepsini sayar." },
           { ui: "SAT 75,798.85 · 0.1 · AL 75,798.86", t: "Al / sat", d: "SAT anlık **bid**, AL anlık **ask** fiyatını gösterir; aradaki kutu lot, altındaki küçük sayı spread'dir. Düğmeye basınca emir bileti açılır." },
           { ui: "⚡", t: "Tek tıkla işlem", d: "AL'ın yanındaki şimşek. Açıkken **SAT** ve **AL** bilet açmadan, aradaki kutudaki lot kadar **piyasadan** anında işlem açar; SL ve TP olmadan (sonra pozisyon çizgisini sürükleyerek koyarsın). Çubuk açıkken sarı çerçevelidir ve lot kutusunun altında o lotun dolar değeri yazar (örneğin **≈88.4K $**); değer bakiyeyi aşarsa sarıya döner. Başlangıçta kapalıdır; bir cihazda ilk açılışta onay sorar. Yalnız demo hesapta vardır." },
         ],
@@ -475,11 +477,11 @@ export const SECTIONS = [
       { h: "Grafikte" },
       {
         items: [
-          { ui: "Long 0.1 lot  −0.30 $ ›", t: "Telefonda pozisyon satırı", d: "Demo hesap açıkken grafikteki sembolde pozisyonun varsa grafiğin altında tek satırda yönü, lotu ve canlı K/Z'si durur. Dokununca demo hesabı açar; pozisyon kapanınca gider." },
+          { ui: "Long 0.1 lot  −0.30 $ ›", t: "Telefonda pozisyon satırı", d: "Demo hesap açıkken grafikteki sembolde pozisyonun varsa grafiğin altında tek satırda yönü, lotu ve canlı K/Z'si durur. Dokununca pozisyonun ayrıntısını açar (birden çoksa Pozisyonlar sayfasını); pozisyon kapanınca gider." },
           { ui: "Long 0.1 · −0.30 $ · ½ · ✕", t: "Pozisyon çizgisi", d: "Düz çizgi giriş fiyatıdır; etiket yönü, lotu ve canlı kâr/zararı gösterir. **½** yarısını, ✕ tamamını piyasa fiyatından kapatır. Fiyat girişin lehine geçince **BE** çıkar: stop'u girişe çeker. SL ya da TP yoksa etikette **SL** / **TP** kutuları çıkar: sürükleyip bırakınca o fiyata konur. SL ve TP girişe yakınsa etiketler alt alta dizilir; çizgileri yerinde kalır." },
           { ui: "SL · TP", t: "Stop ve hedef", d: "Kırmızı kesik çizgi SL, yeşil kesik çizgi TP; etiket o fiyatta kapanırsa kaç dolar edeceğini yazar. Çizgiyi sürükleyip bırakmak taşır, ✕ kaldırır. Fiyatın öbür yanına taşınamaz." },
           { ui: "Sat limit 0.1 · ✕", t: "Bekleyen emir", d: "Noktalı çizgi; sürükleyip bırakmak emri yeni fiyata taşır, ✕ iptal eder." },
-          { ui: "Etikete dokun", t: "Telefonda etiketler", d: "Pozisyon, SL, TP ya da emir etiketine dokununca ne yapabileceğin adıyla açılır (örneğin **Yarısını piyasa fiyatından kapat**); birini seçmeden hiçbir şey kapanmaz ya da kalkmaz." },
+          { ui: "Etikete dokun", t: "Telefonda etiketler", d: "Telefonda etiketlerin düğmesi yoktur: pozisyon, SL, TP ya da emir etiketine dokununca ayrıntısı alttan açılır, yapabileceklerin orada adıyla yazar. Tablette ve dokunmatik ekranlı bilgisayarda aynı dokunuş etiketin düğmelerini adlarıyla listeler. İkisinde de birini seçmeden hiçbir şey kapanmaz ya da kalkmaz." },
           { ui: "Sağ tık", t: "Fiyata emir", d: "Grafikte boş bir yere sağ tıklayınca (telefonda basılı tutup oynatmadan kaldırınca) alarmın altında o fiyata **Al limit / Sat stop** (fiyatın altında) ya da **Al stop / Sat limit** (üstünde) çıkar; bilet o fiyatla açılır." },
         ],
       },

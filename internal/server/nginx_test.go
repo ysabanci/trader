@@ -107,7 +107,7 @@ func appPaths(t *testing.T) []string {
 	}
 
 	paths = append(paths,
-		"/pano", "/haberler", "/grafik", "/chartgo", "/kayitli/12", "/profil", "/kilavuz",
+		"/pano", "/haberler", "/grafik", "/chartgo", "/kayitli/12", "/pozisyonlar", "/profil", "/kilavuz",
 		"/journal", "/journal/takvim/2026-12", "/journal/2026-12-01", "/journal/liste/7",
 		"/journal/backtest/3", "/journal/istatistik", "/journal/bt-analiz", "/journal/ayarlar",
 		"/grafik/BTCUSDT/15m", "/grafik/XAUUSDT.P/1h", "/grafik/SP500.HL/4h",

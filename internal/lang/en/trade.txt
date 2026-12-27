@@ -1571,6 +1571,113 @@ Trade updated
 değerlendirme yok
 no evaluation
 
+# positions.js
+
+`${lotsText(n)} lot`
+`${lotsText(n)} lot${n === 1 ? "" : "s"}`
+
+`${money(v)} $`
+`$${money(v)}`
+
+`${signed(v, num0)} $`
+`${signed(v, (x) => "$" + num0(x))}`
+
+Net değer ·
+Equity ·
+
+Öteki demolar
+Other demos
+
+`${d.open} açık ›`
+`${d.open} open ›`
+
+Günlük limite kalan
+Left to daily limit
+
+Toplam limite kalan
+Left to max loss
+
+Şimdi
+Now
+
+SL ve TP yok
+No SL or TP
+
+kısmi
+partial
+
+Kapanmış işlem yok.
+No closed trades.
+
+`kapanırsa ${usd(pnl(p, to))}`
+`${usd(pnl(p, to))} if hit`
+
+zarar sınırsız
+unlimited loss
+
+hedef yok
+no target
+
+Alınan
+Realized
+
+`Kısmi kapatılan ${lotsText(p.closedLots || 0)} lotun K/Z'si; bakiyeye işlendi`
+`P&L of the ${lotsText(p.closedLots || 0)} lot${(p.closedLots || 0) === 1 ? "" : "s"} closed partially; added to the balance`
+
+Başabaşa çek
+Stop to breakeven
+
+Stop başabaşa çekildi
+Stop moved to breakeven
+
+Yarısını kapat
+Close half
+
+Pozisyonu kapat
+Close position
+
+`${nameOf(p.symbol)} kapandı: ${usd(done.pnl)}`
+`${nameOf(p.symbol)} closed: ${usd(done.pnl)}`
+
+Bütün pozisyonlar ›
+All positions ›
+
+Grafikte aç ›
+Open on the chart ›
+
+Uzaklık
+Distance
+
+Verildi
+Placed
+
+Emir iptal edildi
+Order canceled
+
+Demo hesaplar
+Demo accounts
+
+Günlük taban
+Daily floor
+
+Toplam taban
+Max loss floor
+
+Grafikte SAT / AL
+SELL / BUY on the chart
+
+görünüyor
+shown
+
+gizli
+hidden
+
+Denemeyi bırak
+Abandon this attempt
+
+Demoyu sıfırla
+Reset the demo
+
 # prop.js
 
 Henüz profil yok. Hazır bir firmadan başlayabilirsin.

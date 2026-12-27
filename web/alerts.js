@@ -6,11 +6,11 @@
 // on the browsers it was turned on in (sw.js). What happens here is the part
 // that needs a screen.
 
-import { $, el, refill, svg, api, post, put, patch, del, toast, guard, onLive, css, placeMenu, price, ticker, undoable, claimTouch, FINGER, onPlot, quotes } from "./core.js";
+import { $, el, refill, svg, api, reread, post, put, patch, del, toast, guard, onLive, css, placeMenu, price, ticker, undoable, claimTouch, FINGER, onPlot, quotes } from "./core.js";
 import { menuOpen } from "./popmenu.js";
 import { drawPart, spread, between, HOLDS } from "./labels.js";
 import { TOOLS } from "./tools.js";
-import { onPane, setPane, togglePane, sidePane, setRailCount, sheetFull } from "./sidebar.js";
+import { onPane, setPane, togglePane, sidePane, setRailCount, sheetFull, isPhone } from "./sidebar.js";
 
 // Tools an alert can sit on, by the shape of the condition they make.
 const LEVEL_TOOLS = ["horizontal", "horizontalRay", "liquidity", "levelLine", "priceLabel"];
@@ -70,7 +70,7 @@ export function attachAlerts(ctx) {
   refresh();
 }
 
-export async function refresh() {
+export const refresh = reread(async () => {
   try {
     const res = await api("/api/alerts");
     state.all = res?.alerts || [];
@@ -91,7 +91,7 @@ export async function refresh() {
   state.ctx?.redraw();
   renderList();
   document.dispatchEvent(new CustomEvent("alerts-read"));
-}
+});
 
 // alertsState is what the first steps (steps.js) ask of the alerts: how many
 // there are, whether Telegram can be linked here, and whether a message
@@ -614,13 +614,16 @@ function popover() {
   return pop;
 }
 
-// The list is the side panel's Alarmlar pane; the bell opens and closes it.
+// The list is the side panel's Alarmlar pane; the bell opens and closes it. A
+// phone's bell is the open chart's, so it opens on that symbol's.
 export function openAlertList() {
+  if (isPhone()) state.scope = "symbol";
   togglePane("alerts");
 }
 
-// openAlertTab opens the pane on one of its tabs.
-export function openAlertTab(tab) {
+// openAlertTab opens the pane on one of its tabs, on every symbol's with all.
+export function openAlertTab(tab, all = false) {
+  if (all) state.scope = "all";
   pickTab(tab);
   setPane("alerts");
 }
@@ -1162,7 +1165,8 @@ export function paintAlerts(ctx, env) {
     }
     rows.push({ y, up: 9, down: 10, weight: drag ? HOLDS : 1, parts: [
       { icon: true, text: labelText(a, level, fmt), fill: amber, color: css("--on-alert"), act: "edit", id: a.id },
-      { text: "✕", fill: css("--chart-bg"), color: quiet, border: hot ? amber : quiet, act: "remove", id: a.id },
+      // A phone's label is its price alone; the form a tap opens deletes it.
+      ...(isPhone() ? [] : [{ text: "✕", fill: css("--chart-bg"), color: quiet, border: hot ? amber : quiet, act: "remove", id: a.id }]),
     ] });
   }
   ctx.restore();

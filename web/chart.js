@@ -21,7 +21,7 @@ import { killzoneAt } from "./sessions.js";
 import { logicalToX } from "./coords.js";
 import { attachAlerts, paintAlerts, openAlertDialog, alertsSymbolChanged, alertTipAt } from "./alerts.js";
 import { attachDemo, paintDemo, demoSymbolChanged, demoTipAt, demoReach } from "./demo.js";
-import { setPane, sidePane, PHONE } from "./sidebar.js";
+import { setPane, sidePane, isPhone, PHONE } from "./sidebar.js";
 import { rememberSymbol } from "./recent.js";
 import {
   attachTradeMarks, tradesOn, setTradeMarks, loadTradeMarks, reloadTradeMarks, paintTradeMarks, tradeMarksShown,
@@ -1746,6 +1746,11 @@ function cleanStart() {
 
 /* ── the overflow menu ──────────────────────────────────────────────── */
 
+// addMorePages names the pages the "…" menu leads to: fn answers [name, run]
+// for each (app.js, on a phone).
+let morePages = () => [];
+export function addMorePages(fn) { morePages = fn; }
+
 function openMoreMenu(anchor) {
   closeMenu();
   const row = (text, kbd, run) => el("button", { type: "button", onclick: () => { closeMenu(); run(); } },
@@ -1756,6 +1761,7 @@ function openMoreMenu(anchor) {
     row("Grafiği kaydet (ekran görüntüsü)", "", () => $("#btn-screenshot").click()),
     row("Bu bardan işlem kaydet", "J", () => $("#btn-journal").click()),
     el("div", { class: "menu-sep" }),
+    ...morePages().map(([name, run]) => row(name, "", run)),
     row("Grafik ayarları", "", () => openChartSettings(anchor)),
     row("Komut çubuğu", "⌘K", () => import("./palette.js").then((m) => m.open())),
   ]);
@@ -2364,10 +2370,11 @@ function readLegendBox(env) {
   const quick = $("#demo-quick"), q = quick?.offsetWidth ? quick.getBoundingClientRect() : a;
   legendBox = { right: Math.max(a.right, q.right) - b.left, bottom: Math.max(a.bottom, q.bottom) - b.top };
   // What is left clear for the lines' labels: the demo's start under the legend,
-  // the alerts' end beside the axis, where the table may stand.
+  // the alerts' end beside the axis, where the table may stand. A phone's SAT /
+  // AL reaches under those as well.
   env.legend = legendBox;
   env.leftClear = [legendBox.bottom + 2, env.plot.h];
-  env.rightClear = !table || table.left < plotW / 2 ? [0, env.plot.h] : high ? [table.bottom + 2, env.plot.h] : [0, table.top - 2];
+  env.rightClear = isPhone() ? env.leftClear : !table || table.left < plotW / 2 ? [0, env.plot.h] : high ? [table.bottom + 2, env.plot.h] : [0, table.top - 2];
 }
 const legendBottom = () => legendBox.bottom;
 const legendRight = () => legendBox.right;

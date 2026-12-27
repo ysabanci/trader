@@ -1,6 +1,7 @@
 // e2e_phone: the panel on a phone — an app's shell. The top bar fits, the
 // pages are on a bar at the bottom, the chart fills what is between them,
-// the chart's panes open as a sheet over it, and nothing moves sideways.
+// what belongs to the chart opens as a sheet over it, the demo account is a
+// page, and nothing moves sideways.
 import { open, tally, sleep } from "./lib.mjs";
 
 const { check, print } = tally();
@@ -28,10 +29,10 @@ try {
   await until(`!!window.LightweightCharts && document.getElementById('chart-symbol')?.textContent === 'BTCUSDT'`);
   await sleep(1500);
 
-  // The shell: the top bar fits on one line, the bottom bar has the five.
+  // The shell: the top bar fits on one line, the bottom bar has the four pages.
   const acct = await box("#account-btn"), mnav = await box("#mobile-nav");
   const labels = await js(`[...document.querySelectorAll('#mobile-nav .mn-btn')].map((b) => b.textContent.trim()).join('|')`);
-  check("P1 üst çubuk sığıyor, sayfa yana kaymıyor; altta beş düğme", acct && acct.r <= 390 && (await sideways()) <= 0 && mnav && mnav.b === 844 && labels === "Pano|Grafik|Pozisyon|Alarm|Journal",
+  check("P1 üst çubuk sığıyor, sayfa yana kaymıyor; altta dört sayfa", acct && acct.r <= 390 && (await sideways()) <= 0 && mnav && mnav.b === 844 && labels === "Pano|Grafik|Pozisyonlar|Journal",
     JSON.stringify({ acct, mnav, labels, side: await sideways() }));
 
   // The chart fills the space between the bars; no rail, no drawing tools.
@@ -53,12 +54,16 @@ try {
   check("P2c tuval sıfırlanınca (Android arka plan) çizim katmanı yeniden doğru ölçekte: geri yükleme olayıyla ve bir sonraki karede",
     reset.lost === 1 && reset.restored === reset.dpr && reset.nextFrame === reset.dpr, JSON.stringify(reset));
 
-  // Pozisyon: the demo pane as a sheet over the chart, above the bar.
-  await nav('[data-pane="demo"]'); await sleep(600);
+  // The bell: the alerts as a sheet over the chart, above the bar. The page is
+  // still the chart.
+  const tapOn = (sel) => js(`document.querySelector(${JSON.stringify(sel)}).click()`);
+  const bell = await box("#btn-alerts"), more = await box("#btn-more"), name = await box("#chart-symbol");
+  await tapOn("#btn-alerts"); await sleep(600);
   const sheet = await box("#side-panel");
-  const pane = await js(`({ demo: !document.getElementById('demo-dock').hidden, pos: getComputedStyle(document.getElementById('side-panel')).position })`);
-  check("P3 Pozisyon → demo paneli alttan sayfa olarak, çubuğun üstünde", sheet && pane.demo && pane.pos === "fixed" && sheet.b <= mnav.t + 1 && sheet.w === 390 && (await onBtn()) === "Pozisyon",
-    JSON.stringify({ sheet, pane, on: await onBtn() }));
+  const pane = await js(`({ alerts: !document.getElementById('sp-alerts').hidden, pos: getComputedStyle(document.getElementById('side-panel')).position })`);
+  check("P3 grafiğin başlığında zil: alarmlar alttan sayfa olarak, çubuğun üstünde; altta seçili olan Grafik", bell && bell.w >= 34 && bell.r <= more.l + 1 && Math.abs(bell.t - more.t) <= 2 && name.r < bell.l
+    && sheet && pane.alerts && pane.pos === "fixed" && sheet.b <= mnav.t + 1 && sheet.w === 390 && (await onBtn()) === "Grafik",
+    JSON.stringify({ bell, more, name, sheet, pane, on: await onBtn() }));
   await shot("phone_sheet");
   // The handle moves the sheet between its stops: pulled up, the screen
   // between the bars; pulled down, half again.
@@ -67,52 +72,78 @@ try {
   await drag([[g1.l + g1.w / 2, g1.t + g1.h / 2]], [[g1.l + g1.w / 2, g1.t - 300]]); await sleep(400);
   const full = await box("#side-panel");
   const bar = await box(".topbar");
-  const legendZ = () => js(`getComputedStyle(document.querySelector(".chart-legend")).zIndex`);
-  const zFull = await legendZ();
   const g2 = await box("#sp-close");
   await drag([[g2.l + g2.w / 2, g2.t + g2.h / 2]], [[g2.l + g2.w / 2, g2.t + 250]]); await sleep(400);
   const halfAgain = await box("#side-panel");
-  const zHalf = await legendZ();
-  check("P3b tutamaç yukarı: tam boy (iki çubuk arası, lejant altta), aşağı: yarım boy (lejant üstte)",
-    full && full.h > half + 150 && full.t >= bar.b && full.t - bar.b <= 12 && full.b <= mnav.t + 1 && halfAgain && Math.abs(halfAgain.h - half) <= 2 && zFull !== "36" && zHalf === "36",
-    JSON.stringify({ half, full, bar: bar.b, halfAgain, zFull, zHalf }));
-  await nav('[data-pane="alerts"]'); await sleep(500);
-  const alerts = await js(`!document.getElementById('sp-alerts').hidden && document.getElementById('demo-dock').hidden`);
-  await js(`document.getElementById('sp-close').click()`); await sleep(400);
-  check("P4 Alarm aynı sayfada paneli değiştiriyor; tutamaç kapatıyor", alerts && !(await box("#side-panel")) && (await onBtn()) === "Grafik", JSON.stringify({ alerts, on: await onBtn() }));
+  check("P3b tutamaç yukarı: tam boy (iki çubuk arası), aşağı: yarım boy",
+    full && full.h > half + 150 && full.t >= bar.b && full.t - bar.b <= 12 && full.b <= mnav.t + 1 && halfAgain && Math.abs(halfAgain.h - half) <= 2,
+    JSON.stringify({ half, full, bar: bar.b, halfAgain }));
+  await tapOn("#sp-close"); await sleep(400);
+  check("P4 tutamaca dokunmak sayfayı kapatıyor", !(await box("#side-panel")) && (await onBtn()) === "Grafik", JSON.stringify({ on: await onBtn() }));
 
-  // The instrument's name opens the watchlist.
-  await js(`document.getElementById('chart-symbol').click()`); await sleep(500);
-  const watch = await js(`!document.getElementById('watch-panel').hidden`);
+  // The instrument's name opens the watchlist, headed by the open symbol with
+  // its star and the ones opened lately: neither is beside the name here.
+  await js(`localStorage.setItem('recent-symbols', JSON.stringify(['binance:BTCUSDT', 'binance:ETHUSDT', 'binance:SOLUSDT']))`);
+  await tapOn("#chart-symbol"); await sleep(300);
+  await js(`import('@/watchlist.js').then((m) => m.renderWatchlist())`); await sleep(300);
+  const now = () => js(`({ list: !document.getElementById('watch-panel').hidden, open: document.querySelector('.wn-open')?.innerText.replace(/\\s+/g, ' '), lately: [...document.querySelectorAll('.wn-recent button')].map((b) => b.textContent).join(), beside: ['chart-fav', 'chart-recent'].some((id) => document.getElementById(id).getClientRects().length) })`);
+  const watch = await now();
+  await tapOn(".wn-open"); await sleep(900);
+  const starred = await now();
+  await tapOn(".wn-open"); await sleep(900);
   await nav('[data-group="chart"]'); await sleep(400);
-  check("P5 sembol adı izleme listesini açıyor; Grafik düğmesi sayfayı kapatıyor", watch && !(await box("#side-panel")), JSON.stringify({ watch }));
+  const shutBy = !(await box("#side-panel"));
+  await tapOn("#chart-symbol"); await sleep(500);
+  await tapOn(".wn-recent button"); await sleep(2500);
+  const picked = await js(`document.getElementById('chart-symbol').textContent`);
+  check("P5 sembol adı listeyi açıyor: başında açık sembolün yıldızı ve son bakılanlar; Grafik düğmesi sayfayı kapatıyor, son bakılan sembolü açıp kapanıyor",
+    watch.list && watch.open === "BTCUSDT ☆" && starred.open === "BTCUSDT ★" && watch.lately === "ETHUSDT,SOLUSDT" && !watch.beside && shutBy && picked === "ETHUSDT" && !(await box("#side-panel")),
+    JSON.stringify({ watch, starred, shutBy, picked }));
+  await js(`location.assign('/grafik/BTCUSDT/15m')`); await until(`document.getElementById('chart-symbol')?.textContent === 'BTCUSDT'`); await sleep(1200);
 
-  // Journal and Pano from the bar; the open page lists its pages.
+  // The chart's other pages are in its "…" menu; the bar's button goes back.
+  await tapOn("#btn-more"); await sleep(300);
+  const menuRows = await js(`[...document.querySelectorAll('.rail-menu button')].map((b) => b.firstChild.textContent)`);
+  const keys = await js(`[...document.querySelectorAll('.rail-menu .kbd')].filter((k) => k.getClientRects().length).length`);
+  await js(`[...document.querySelectorAll('.rail-menu button')].find((b) => /ChartGo/.test(b.textContent)).click()`); await sleep(1500);
+  const go = await js(`location.pathname`);
+  await nav('[data-group="chart"]'); await sleep(900);
+  const live = await js(`location.pathname`);
+  check("P6a … menüsünde ChartGo ve Kayıtlı grafikler, kısayol tuşu yazmıyor; Grafik düğmesi canlı grafiğe döndürüyor",
+    menuRows.includes("ChartGo") && menuRows.includes("Kayıtlı grafikler") && keys === 0 && go.startsWith("/chartgo") && live.startsWith("/grafik"), JSON.stringify({ menuRows, keys, go, live }));
+
+  // Journal and Pano from the bar. The open page's button goes back to the
+  // first page of its part: the news are Pano's, from its own link.
   await nav('[data-group="book"]'); await until(`!!document.querySelector('.bk-tab.on')`);
   const jr = { view: await view(), on: await onBtn(), side: await sideways(), path: await js(`location.pathname`) };
   check("P6 Journal düğmesi Journal'ı açıyor, yana kayma yok", jr.view === "view-book" && jr.on === "Journal" && jr.side <= 0 && jr.path.startsWith("/journal"), JSON.stringify(jr));
+  await js(`history.pushState(null, '', '/journal/istatistik'); dispatchEvent(new PopStateEvent('popstate'))`); await sleep(900);
+  await nav('[data-group="book"]'); await sleep(900);
+  check("P6b Journal'ın içindeyken Journal düğmesi başına döndürüyor", (await js(`location.pathname`)) === "/journal", await js(`location.pathname`));
   await shot("phone_journal");
   await nav('[data-group="home"]'); await sleep(1500);
-  await nav('[data-group="home"]'); await sleep(300);
-  const menu = await js(`(() => { const m = document.querySelector('.group-menu'); if (!m) return null; const r = m.getBoundingClientRect(); return { items: [...m.querySelectorAll('button')].map((b) => b.textContent).join('|'), b: Math.round(r.bottom), l: Math.round(r.left), r: Math.round(r.right) }; })()`);
-  check("P7 açık sayfanın düğmesi sayfalarını yukarı doğru listeliyor", (await view()) === "view-home" && menu && menu.items === "Pano|Haberler" && menu.b <= mnav.t && menu.l >= 0 && menu.r <= 390, JSON.stringify(menu));
-  await js(`[...document.querySelectorAll('.group-menu button')].find((b) => b.textContent === 'Haberler').click()`); await sleep(1200);
+  await js(`[...document.querySelectorAll('.home-more')].find((b) => /Tüm haberler/.test(b.textContent)).click()`); await sleep(1200);
   const news = { view: await view(), on: await onBtn(), side: await sideways() };
-  check("P8 Haberler açıldı, alt çubukta Pano seçili", news.view === "view-news" && news.on === "Pano" && news.side <= 0, JSON.stringify(news));
+  check("P8 Haberler Pano'dan açılıyor, alt çubukta Pano seçili", news.view === "view-news" && news.on === "Pano" && news.side <= 0, JSON.stringify(news));
 
-  // A pane button from another page goes to the chart with that sheet up.
-  await nav('[data-pane="demo"]'); await sleep(1200);
-  const back = { view: await view(), demo: await js(`!document.getElementById('demo-dock').hidden`), on: await onBtn() };
-  check("P9 başka sayfadan Pozisyon → grafik, demo sayfası açık", back.view === "view-chart" && back.demo && back.on === "Pozisyon", JSON.stringify(back));
-  // Pano returns to the page last used in it (Haberler); from its list, Pano.
+  // Positions are a page, from any other; Pano returns to the page last used in
+  // it, and pressed again to its first.
+  await nav('[data-group="positions"]'); await sleep(1200);
+  const poz = { view: await view(), on: await onBtn(), path: await js(`location.pathname`), title: await js(`document.getElementById('m-title').textContent`), side: await sideways() };
+  check("P9 Pozisyonlar kendi sayfası: adres, başlık ve alt çubuk aynı şeyi söylüyor", poz.view === "view-positions" && poz.on === "Pozisyonlar" && poz.path === "/pozisyonlar" && poz.title === "Pozisyonlar" && poz.side <= 0, JSON.stringify(poz));
   await nav('[data-group="home"]'); await sleep(1200);
-  const again = { view: await view(), sheet: !(await box("#side-panel")), feed: await box("#view-news .news-main") };
-  await nav('[data-group="home"]'); await sleep(300);
-  await js(`[...document.querySelectorAll('.group-menu button')].find((b) => b.textContent === 'Pano').click()`); await sleep(1500);
-  const pano = { view: await view(), side: await sideways(), scroll: await js(`(() => { const v = document.getElementById('view-home'); return v.scrollHeight > v.clientHeight; })()`) };
-  check("P10 Pano son sayfaya (Haberler) döndü, grafik sayfası kapandı; Pano kabuğun içinde kayıyor, yana kayma yok",
-    again.view === "view-news" && again.sheet && again.feed && again.feed.t < 400 && pano.view === "view-home" && pano.side <= 0 && pano.scroll, JSON.stringify({ again, pano }));
+  const again = { view: await view(), feed: await box("#view-news .news-main") };
+  await nav('[data-group="home"]'); await sleep(1500);
+  const pano = { view: await view(), menu: await js(`!!document.querySelector('.group-menu')`), side: await sideways(), scroll: await js(`(() => { const v = document.getElementById('view-home'); return v.scrollHeight > v.clientHeight; })()`) };
+  check("P10 Pano son sayfaya (Haberler) döndü; yeniden basınca Pano'ya, menü çıkmadan; kabuğun içinde kayıyor, yana kayma yok",
+    again.view === "view-news" && again.feed && again.feed.t < 400 && pano.view === "view-home" && !pano.menu && pano.side <= 0 && pano.scroll, JSON.stringify({ again, pano }));
   await shot("phone_pano");
+  // Its alerts open over it, every symbol's, and closing them leaves it there.
+  await js(`[...document.querySelectorAll('.home-more')].find((b) => /^Alarmlar/.test(b.textContent)).click()`); await sleep(700);
+  const over = { view: await view(), open: !!(await box("#sp-alerts")), all: await js(`document.querySelector('#sp-alerts .alert-scope .on')?.textContent`) };
+  await tapOn("#sp-close"); await sleep(400);
+  check("P10b Pano'nun alarmları Pano'nun üstünde açılıyor, bütün semboller; kapatınca Pano'da kalınıyor",
+    over.view === "view-home" && over.open && (over.all === "Hepsi" || over.all === undefined) && (await view()) === "view-home" && !(await box("#side-panel")), JSON.stringify(over));
 
   // The Journal's list as cards; a tapped trade is the screen, ← Liste back.
   const api = (path, opts = {}) => js(`fetch(${JSON.stringify(path)}, ${JSON.stringify({ headers: { "Content-Type": "application/json" }, ...opts })}).then(async (r) => ({ status: r.status, body: await r.json().catch(() => null) }))`);
@@ -129,9 +160,8 @@ try {
     JSON.stringify({ list, sheet2, closed }));
   if (made?.id) await api(`/api/journal/${made.id}`, { method: "DELETE" });
 
-  // By thumb: the chart pans and pinches; with the positions up, SAT / AL
-  // stay above the sheet and the dimming, and open the order sheet; an alert
-  // is set from the alerts sheet's + Fiyat alarmı.
+  // By thumb: the chart pans and pinches; SAT / AL open the order sheet; an
+  // alert is set from the bell's + Fiyat alarmı.
   await send("Emulation.setTouchEmulationEnabled", { enabled: true, maxTouchPoints: 5 });
   await js(`location.assign('/grafik/BTCUSDT/15m')`);
   await until(`document.getElementById('chart-symbol')?.textContent === 'BTCUSDT'`);
@@ -149,16 +179,15 @@ try {
   const gesture = await js(`getComputedStyle(document.getElementById('chart-stage')).touchAction`);
   check("P12b grafik iki parmağı sayfaya bırakmıyor (touch-action: none)", gesture === "none", JSON.stringify({ gesture }));
 
-  await tap(...mid(await box('#mobile-nav [data-pane="demo"]'))); await sleep(500);
-  const buy = await box("#dq-buy"), sheet3 = await box("#side-panel");
+  const buy = await box("#dq-buy");
   if (buy) await tap(...mid(buy));
   await sleep(600);
   const ticket = await box("#demo-ticket");
-  check("P13 pozisyonlar açıkken AL görünür ve dokununca emir sayfası alttan açılıyor",
-    buy && sheet3 && buy.b < sheet3.t && ticket && ticket.l === 0 && ticket.w === 390 && ticket.b <= 786, JSON.stringify({ buy, sheet3, ticket }));
+  check("P13 Pozisyonlar bir kez açılınca AL grafikte; dokununca emir sayfası alttan açılıyor",
+    buy && ticket && ticket.l === 0 && ticket.w === 390 && ticket.b <= 786, JSON.stringify({ buy, ticket }));
   await js(`document.querySelector('#demo-ticket [aria-label="Kapat"], #demo-ticket .pop-head button')?.click(); document.getElementById('demo-ticket')?.setAttribute('hidden', '')`); await sleep(200);
 
-  await tap(...mid(await box('#mobile-nav [data-pane="alerts"]'))); await sleep(500);
+  await tap(...mid(await box("#btn-alerts"))); await sleep(500);
   const before = await js(`document.querySelectorAll('#sp-alerts .alert-row').length`);
   await tap(...mid(await box(".alert-add"))); await sleep(500);
   // The form opens in the list, not over it; the price is typed (it never
@@ -220,11 +249,13 @@ try {
   check("P15b yatayda grafik ekranın çoğunu alıyor: üst çubuk 40 px, başlık tek satır, grafik ≥ 290 px",
     land.top?.h === 40 && land.head && land.head.h <= 48 && land.stage && land.stage.h >= 290, JSON.stringify({ top: land.top, head: land.head, stage: land.stage }));
   await shot("phone_landscape");
-  await nav('[data-pane="alerts"]'); await sleep(900);
+  const rail = await js(`(() => { const n = document.getElementById('mobile-nav').getBoundingClientRect(); return [...document.querySelectorAll('.mn-btn')].filter((b) => { const s = b.querySelector('span').getBoundingClientRect(); return s.left < n.left || s.right > n.right; }).map((b) => b.textContent.trim()); })()`);
+  check("P15e yatayda dört düğmenin adı şeride sığıyor", !rail.length, rail.join());
+  await tapOn("#btn-alerts"); await sleep(900);
   const sidePane = await box("#side-panel");
   check("P15c yatayda Alarm sağdan açılıyor, grafik solda görünür kalıyor",
     sidePane && sidePane.l >= 422 && sidePane.r === 844 && sidePane.t === 40 && sidePane.b === 390, JSON.stringify(sidePane));
-  await nav('[data-pane="alerts"]'); await sleep(500);
+  await tapOn("#btn-alerts"); await sleep(500);
 
   // Opening on a phone's line (150 ms each way): what the page asks for while
   // it opens, read off the new document's own resource timings. The first
@@ -372,22 +403,52 @@ try {
     await sleep(2500);
     const line = await strip();
     check("P22 açık pozisyon grafiğin altında tek satır: yön, lot, canlı K/Z", !before.shown && opened < 300 && line.shown && /^Long 0\.1 lot[+−]?[\d,.]+ \$/.test(line.text) && line.h === 44 && line.wide && line.overNav === 0 && line.underChart === 0, JSON.stringify({ before, opened, line }));
-    await js(`document.getElementById('pos-strip').click()`); await sleep(600);
-    const pane = await js(`${b.MOD("sidebar.js")}.then((m) => m.sidePane())`);
-    const id = await js(`fetch('/api/demo').then((r) => r.json()).then((v) => v.positions[0]?.id)`);
-    await js(`fetch('/api/demo/positions/${id}/close', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' }).then((r) => r.status)`); await sleep(2000);
+    // A tap opens that position alone; what can be done with it is written out.
+    await js(`document.getElementById('pos-strip').click()`); await sleep(700);
+    const acts = () => js(`({ pane: [...document.querySelectorAll('.sp-pane')].filter((p) => !p.hidden).map((p) => p.dataset.pane).join(), head: document.querySelector('#sp-position .pz-head')?.innerText.replace(/\\s+/g, ' '), acts: [...document.querySelectorAll('#sp-position .pz-acts button')].map((b) => b.textContent + (b.disabled ? ' –' : '')) })`);
+    const one = await acts(), tall = await box("#side-panel");
+    const post = (body) => js(`fetch('/api/demo').then((r) => r.json()).then((v) => fetch('/api/demo/positions/' + v.positions.find((p) => p.symbol === ${JSON.stringify(sym)}).id, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(${JSON.stringify(body)}) })).then((r) => r.status)`);
+    check("P23 satıra dokunmak yalnız o pozisyonu açıyor: yön, lot, K/Z ve adıyla yazılı üç eylem; bölme içeriği kadar",
+      one.pane === "position" && /^\S+ Long 0\.1 lot [+−]?[\d,.]+ \$$/.test(one.head) && one.acts.map((a) => a.replace(" –", "")).join("|") === "Başabaşa çek|Yarısını kapat|Pozisyonu kapat" && tall.h < 560 && tall.b <= 787, JSON.stringify({ one, tall }));
+
+    // A stop typed there is sent when the box is left, says what it would cost
+    // while it is typed, and shows on the page.
+    const px = await js(`fetch('/api/demo').then((r) => r.json()).then((v) => v.positions.find((p) => p.symbol === ${JSON.stringify(sym)}).entry)`), stop = Math.round(px * 0.98);
+    const hint = await js(`(async () => { const i = document.querySelector('#sp-position input'); i.focus(); i.value = ${JSON.stringify(String(stop))}; i.dispatchEvent(new Event('input', { bubbles: true })); await new Promise((r) => setTimeout(r, 200)); const said = document.querySelector('#sp-position .pz-levels small').textContent; i.dispatchEvent(new Event('change', { bubbles: true })); return said; })()`);
+    await sleep(1500);
+    const kept = await js(`fetch('/api/demo').then((r) => r.json()).then((v) => v.positions.find((p) => p.symbol === ${JSON.stringify(sym)}).stop)`);
+    await js(`document.querySelector('#sp-position .pz-link').click()`); await sleep(1200);
+    const page = await js(`({ path: location.pathname, sheet: !document.getElementById('side-panel').hidden, card: document.querySelector('.pz-card')?.innerText.replace(/\\s+/g, ' '), worth: document.querySelector('.pz-worth')?.innerText.replace(/\\s+/g, ' '), whose: document.querySelector('.pz-whose')?.innerText.replace(/\\s+/g, ' '), tabs: [...document.querySelectorAll('.pz-tabs button')].map((b) => b.textContent).join('|') })`);
+    check("P23b yazılan SL ne kaybettireceğini söylüyor, kutudan çıkınca gidiyor ve sayfadaki kartta görünüyor",
+      /^kapanırsa −[\d,.]+ \$$/.test(hint) && kept === stop && page.path === "/pozisyonlar" && !page.sheet && /Long 0\.1 lot .*Giriş [\d,.]+ Şimdi [\d,.]+ SL [\d,.]+ \(−[\d,.]+ \$\) TP yok/.test(page.card)
+      && /^Net değer · Serbest demo/.test(page.whose) && /\$ açık [+−]?[\d,.]+ \$$/.test(page.worth) && page.tabs === "Açık 1|Emirler|Geçmiş", JSON.stringify({ hint, stop, kept, page }));
+    await shot("phone_positions");
+
+    // Half of it, then the rest, from the page's card.
+    await js(`document.querySelector('.pz-card').click()`); await sleep(700);
+    const press = (text) => js(`[...document.querySelectorAll('#sp-position .pz-acts button')].find((b) => b.textContent === ${JSON.stringify(text)}).click()`);
+    await press("Yarısını kapat"); await sleep(1500);
+    const halved = await acts();
+    await press("Pozisyonu kapat"); await sleep(1800);
+    const left = await js(`({ open: document.querySelectorAll('.pz-card').length, none: document.querySelector('.pz-none')?.textContent, go: document.querySelector('.pz .primary')?.textContent, sheet: !document.getElementById('side-panel').hidden, toast: document.getElementById('toast').textContent })`);
+    await js(`[...document.querySelectorAll('.pz-tabs button')].find((b) => b.textContent === 'Geçmiş').click()`); await sleep(300);
+    const done = await js(`document.querySelector('.pz-card')?.innerText.replace(/\\s+/g, ' ')`);
+    check("P23c yarısı kapanınca bölme açık ve 0.05 lot, tamamı kapanınca bölme gidiyor, işlem Geçmiş'te",
+      /Long 0\.05 lot/.test(halved.head) && left.open === 0 && left.none === "Açık pozisyon yok." && left.go === "Grafikte işlem aç" && !left.sheet && / kapandı: /.test(left.toast) && /Long .*Giriş [\d,.]+ Ort\. çıkış [\d,.]+ Elle · kısmi · /.test(done), JSON.stringify({ halved, left, done }));
+    await js(`[...document.querySelectorAll('.pz-tabs button')][0].click()`);
+    await js(`[...document.querySelectorAll('.pz .primary')][0].click()`); await sleep(1500);
     const gone = await strip();
-    check("P23 satıra dokunmak demo hesabı açıyor; pozisyon kapanınca satır gidiyor", pane === "demo" && !gone.shown, JSON.stringify({ pane, gone }));
+    check("P23d Grafikte işlem aç grafiğe götürüyor, SAT / AL orada; pozisyon kapanınca satır gitti", (await view()) === "view-chart" && !!(await box("#dq-buy")) && !gone.shown, JSON.stringify({ gone }));
   }
 
   {
-    // The four panes share one scale: the same name size, what is read no
-    // smaller than what is pressed, and an alert's line read whole.
+    // The panes share one scale: the same name size, what is read no smaller
+    // than what is pressed, and an alert's line read whole.
     const mine = await js(`fetch('/api/alerts', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ symbol: 'binance:BTCUSDT', kind: 'price', cond: 'down', price: 12345.67, note: '', mode: 'once' }) }).then((r) => r.json()).then((v) => v.id)`);
     await js(`import('@/alerts.js').then((m) => m.refresh())`);
     const px = (sel) => js(`(() => { const e = document.querySelector(${JSON.stringify(sel)}); return e && e.offsetParent ? parseFloat(getComputedStyle(e).fontSize) * (e.currentCSSZoom || 1) : 0; })()`);
     const names = {};
-    for (const [pane, sel] of [["alerts", "#sp-alerts .pop-head span"], ["demo", "#demo-dock .dd-title"], ["watch", '[data-pane="watch"] .side-head'], ["calendar", "#sp-cal .pop-head > div > div"]]) {
+    for (const [pane, sel] of [["alerts", "#sp-alerts .pop-head span"], ["account", "#sp-account h2"], ["watch", '[data-pane="watch"] .side-head'], ["calendar", "#sp-cal .pop-head > div > div"]]) {
       await js(`${b.MOD("sidebar.js")}.then((m) => m.setPane('${pane}'))`); await sleep(500);
       names[pane] = await px(sel);
       if (pane !== "alerts") continue;
@@ -397,8 +458,8 @@ try {
     // The next suite on this server must not find it.
     await js(`fetch('/api/alerts?id=${mine}', { method: 'DELETE' }).then((r) => r.status)`);
     names.left = await js(`fetch('/api/alerts').then((r) => r.json()).then((v) => v.alerts.filter((a) => a.price === 12345.67).length)`);
-    check("P24 telefonda dört panel tek ölçekte: adlar 16, okunan 14, düğme 13 px; alarm satırı kesilmiyor",
-      ["alerts", "demo", "watch", "calendar"].every((k) => names[k] === 16) && names.line === 14 && names.button === 13 && names.cut === 0 && names.left === 0, JSON.stringify(names));
+    check("P24 telefonda paneller tek ölçekte: adlar 16, okunan 14, düğme 13 px; alarm satırı kesilmiyor",
+      ["alerts", "account", "watch", "calendar"].every((k) => names[k] === 16) && names.line === 14 && names.button === 13 && names.cut === 0 && names.left === 0, JSON.stringify(names));
   }
 } catch (err) {
   check("betik", false, err.message);

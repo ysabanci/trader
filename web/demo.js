@@ -6,10 +6,11 @@
 // the chart — entry, stop and target as lines, the stop and target dragged to
 // move them, a pending order dragged to its new price.
 
-import { $, $$, el, api, post, del, toast, guard, onLive, css, signed, quotes, placeMenu, money, compact, stamp, ask, markChange, claimTouch, FINGER, onPlot, goTo } from "./core.js";
+import { $, $$, el, api, reread, post, del, toast, guard, onLive, css, signed, quotes, placeMenu, money, compact, stamp, ask, markChange, claimTouch, FINGER, onPlot, goTo } from "./core.js";
 import { chime } from "./alerts.js";
 import { drawPart, spread, between, priceTag, HOLDS } from "./labels.js";
-import { onPane, setPane, sidePane, setRailCount } from "./sidebar.js";
+import { onPane, setPane, sidePane, setRailCount, isPhone } from "./sidebar.js";
+import { openPosition, openOrder } from "./positions.js";
 import { costOf } from "./proppick.js";
 import { feeLabel, openFees } from "./demofees.js";
 import { locked, paintDemos, paintTrial, openNew, leave } from "./demotrials.js";
@@ -50,17 +51,15 @@ export function attachDemo(ctx) {
   // Opening the pane from the rail is asking to trade.
   onPane("demo", (open) => { if (open && !state.on) setOn(true); else if (open) refresh(); });
   $("#dd-close")?.addEventListener("click", () => setOn(false));
-  $("#dd-reset")?.addEventListener("click", guard(() => (state.view?.account.rules ? leave(state.view, refresh) : reset())));
-  $("#dd-new")?.addEventListener("click", () => openNew(state.view, refresh, guard(reset)));
+  $("#dd-reset")?.addEventListener("click", endDemo);
+  $("#dd-new")?.addEventListener("click", newDemo);
   $("#dd-trials")?.addEventListener("click", () => goTo("/journal/denemeler"));
   $("#dd-demo")?.addEventListener("change", (ev) => showDemo(Number(ev.target.value)));
-  $("#dd-fees")?.addEventListener("click", guard((ev) => state.view && openFees(ev.currentTarget, state.view, (setting, fees) => {
-    state.view.account.fees = setting;
-    state.view.fees = fees;
-    renderFigures();
-    syncTicket();
-  })));
-  $("#pos-strip")?.addEventListener("click", () => setPane("demo"));
+  $("#dd-fees")?.addEventListener("click", (ev) => pickFees(ev.currentTarget));
+  $("#pos-strip")?.addEventListener("click", () => {
+    const here = onSymbol();
+    if (here.length === 1) openPosition(here[0].id); else openDemo();
+  });
   for (const b of $$(".dd-tab")) b.addEventListener("click", () => { state.tab = b.dataset.tab; saveTab(); renderDock(); });
   $("#dq-sell")?.addEventListener("click", (ev) => quick("short", ev.currentTarget));
   $("#dq-buy")?.addEventListener("click", (ev) => quick("long", ev.currentTarget));
@@ -79,31 +78,60 @@ export function attachDemo(ctx) {
 function saveTab() { try { localStorage.setItem(TAB_KEY, state.tab); } catch { /* private window */ } }
 
 // Demo on puts SAT/AL on the chart and opens the account's pane; the pane
-// can then give way to another one while trading stays on. Off takes both.
-function setOn(on) {
+// can then give way to another one while trading stays on. Off takes both. On a
+// phone the account is a page (positions.js), and this is SAT/AL alone.
+export function setOn(on) {
   state.on = on;
   try { localStorage.setItem(KEY, on ? "1" : "0"); } catch { /* private window */ }
-  if (on) setPane("demo");
-  else if (sidePane() === "demo") setPane("");
+  if (!isPhone()) {
+    if (on) setPane("demo");
+    else if (sidePane() === "demo") setPane("");
+  }
   apply();
   if (on) refresh();
 }
 
-// openDemo goes to the chart, from any page, with the demo on and its pane open.
+// isOn is whether SAT/AL are on the chart; null, nobody has said yet.
+export const isOn = () => { try { return localStorage.getItem(KEY) === null ? null : state.on; } catch { return state.on; } };
+
+// openDemo goes to the demo account from any page: the pane beside the chart, or
+// a phone's page of its own.
 export function openDemo() {
+  if (isPhone()) { goTo("/pozisyonlar"); return; }
   if ($("#view-chart").hidden) goTo("/grafik");
   setTimeout(() => setOn(true), 80);
 }
 
+// tradeOnChart goes to the chart, from any page, with SAT/AL on it.
+export function tradeOnChart(symbol = "") {
+  if ($("#view-chart").hidden) goTo("/grafik");
+  if (symbol && symbol !== state.ctx?.symbol()) state.ctx?.open(symbol);
+  if (!state.on) setOn(true);
+}
+
+// The account's own actions, for its pane and for a phone's page.
+export const newDemo = () => openNew(state.view, refresh, guard(reset));
+export const endDemo = guard(() => (state.view?.account.rules ? leave(state.view, refresh) : reset()));
+export const pickFees = guard((anchor) => state.view && openFees(anchor, state.view, (setting, fees) => {
+  state.view.account.fees = setting;
+  state.view.fees = fees;
+  renderFigures();
+  syncTicket();
+}));
+
 function apply() {
   $("#demo-quick").hidden = !state.on;
   $("#btn-demo")?.classList.toggle("on", state.on);
+  paintStrip();
   paintQuick();
   state.ctx?.resize?.();
   state.ctx?.redraw();
 }
 
-export const refresh = guard(async () => {
+// demoView is the account as last read, null before the first answer.
+export const demoView = () => state.view;
+
+export const refresh = reread(guard(async () => {
   state.view = await api("/api/demo");
   for (const p of state.view.positions) state.specs.set(p.symbol, { ...state.specs.get(p.symbol), contract: p.contract, rate: p.rate });
   renderDock();
@@ -115,7 +143,7 @@ export const refresh = guard(async () => {
   clearTimeout(state.turnTimer);
   const next = Date.parse(state.view.trial?.nextReset || "") - Date.now();
   if (next > -60e3 && next < 26 * 3600e3) state.turnTimer = setTimeout(refresh, Math.max(0, next) + 2000);
-});
+}));
 
 // showDemo puts one of the demos before its owner, here and on the server: the
 // chooser's, or one picked on another page.
@@ -152,17 +180,18 @@ function bidAsk(symbol) {
 }
 
 const fmt = (v) => (state.ctx ? state.ctx.price(v) : String(v));
+export const nameOf = (symbol) => state.ctx?.title?.(symbol) || symbol;
 // Under half a cent is nothing: a float of -0.001 is not a loss to colour red.
 const cent = (v) => (Math.abs(v) < 0.005 ? 0 : v);
-const usd = (v) => `${signed(cent(v), money)} $`;
-const tone = (v) => (cent(v) > 0 ? "pos" : cent(v) < 0 ? "neg" : "");
-const sideName = (s) => (s === "short" ? "Short" : "Long");
-const orderName = (o) => `${o.side === "short" ? "Sat" : "Al"} ${o.type}`;
-const lotsText = (v) => String(+v.toFixed(4));
+export const usd = (v) => `${signed(cent(v), money)} $`;
+export const tone = (v) => (cent(v) > 0 ? "pos" : cent(v) < 0 ? "neg" : "");
+export const sideName = (s) => (s === "short" ? "Short" : "Long");
+export const orderName = (o) => `${o.side === "short" ? "Sat" : "Al"} ${o.type}`;
+export const lotsText = (v) => String(+v.toFixed(4));
 
 // pnl is what a position makes at price, as the server books it: its
 // commission, both ways, is off it from the start.
-function pnl(p, price) {
+export function pnl(p, price) {
   const move = (price - p.entry) * (p.side === "short" ? -1 : 1);
   return (move * (p.contract || 1) * (p.rate || 1) - (p.fee || 0)) * p.lots;
 }
@@ -173,7 +202,7 @@ function feeAt(s, entry) {
   return f?.costs && !f.free && s?.spec ? costOf(f.costs, s.spec.class, entry * s.contract * s.rate) : 0;
 }
 
-function closePrice(p) {
+export function closePrice(p) {
   const ba = bidAsk(p.symbol);
   if (!ba) return null;
   return p.side === "short" ? ba.ask : ba.bid;
@@ -187,7 +216,7 @@ function onQuote(q) {
   // A tick a second per symbol is plenty for the figures; the chart redraws
   // with its own candles anyway.
   if (!state.dockTimer) {
-    state.dockTimer = setTimeout(() => { state.dockTimer = 0; renderFigures(); renderRows(); paintStrip(); }, 250);
+    state.dockTimer = setTimeout(() => { state.dockTimer = 0; if (!isPhone()) { renderFigures(); renderRows(); } paintStrip(); }, 250);
   }
 }
 
@@ -504,29 +533,33 @@ function renderFigures() {
 function renderDock() {
   if (!state.view) return;
   const v = state.view;
+  setRailCount("demo", v.demos.reduce((n, d) => n + d.open, 0));
+  paintStrip();
+  if (isPhone()) return; // its page draws itself (positions.js)
   $("#dd-n-pos").textContent = v.positions.length || "";
   $("#dd-n-ord").textContent = v.orders.length || "";
-  setRailCount("demo", v.demos.reduce((n, d) => n + d.open, 0));
   paintDemos(v);
   for (const b of $$(".dd-tab")) b.classList.toggle("on", b.dataset.tab === state.tab);
   renderFigures();
   renderRows();
-  paintStrip();
 }
 
+// onSymbol is what is open on the chart's symbol.
+const onSymbol = () => (state.view?.positions || []).filter((p) => p.symbol === state.ctx?.symbol());
+
 // paintStrip is a phone's line under the chart: what is open on this symbol
-// and what it makes now, a tap from the account. Nothing open, no line.
+// and what it makes now, a tap from its sheet. Nothing open, no line. Colour
+// says one thing, whether it makes or loses; which way it faces is a word.
 function paintStrip() {
-  const box = $("#pos-strip"), v = state.view;
+  const box = $("#pos-strip");
   if (!box) return;
-  const here = v && state.on ? v.positions.filter((p) => p.symbol === state.ctx?.symbol()) : [];
+  const here = state.on ? onSymbol() : [];
   if (box.hidden !== !here.length) { box.hidden = !here.length; dispatchEvent(new Event("resize")); }
   if (!here.length) return;
   const made = here.reduce((sum, p) => { const px = closePrice(p); return sum + (px ? pnl(p, px) : p.float || 0); }, 0);
   const what = here.length > 1 ? `${here.length} pozisyon` : `${sideName(here[0].side)} ${lotsText(here[0].lots)} lot`;
   const [name, sum] = box.children;
   if (name.textContent !== what) name.textContent = what;
-  name.className = here.length > 1 ? "" : here[0].side === "short" ? "neg" : "pos";
   sum.textContent = usd(made);
   sum.className = tone(made);
 }
@@ -543,7 +576,7 @@ function renderRows() {
     }
     return;
   }
-  const sym = (s) => `<button class="dd-sym" data-open="${s}">${state.ctx?.title?.(s) || s}</button>`;
+  const sym = (s) => `<button class="dd-sym" data-open="${s}">${nameOf(s)}</button>`;
   const side = (s, text) => `<span class="dd-side ${s === "short" ? "neg" : "pos"}">${text}</span>`;
   const field = (label, value, cls = "") => `<div class="dd-f ${cls}"><span>${label}</span><b>${value}</b></div>`;
   // Each position, order or closed trade is a card: what and which way with
@@ -593,7 +626,7 @@ function renderRows() {
 
 // fmtFor writes a price in the chart's precision when it is the chart's
 // symbol, and plainly otherwise.
-function fmtFor(symbol, v) {
+export function fmtFor(symbol, v) {
   return state.ctx ? state.ctx.price(v, symbol) : String(v);
 }
 
@@ -631,7 +664,7 @@ function bindDock() {
 }
 
 // closeHalf closes half of a position, rounded down to the symbol's lot step.
-async function closeHalf(id) {
+export async function closeHalf(id) {
   const p = state.view?.positions.find((x) => x.id === id);
   if (!p) return;
   const s = await specOf(p.symbol).catch(() => null);
@@ -644,20 +677,20 @@ async function closeHalf(id) {
 
 // inProfit says whether a position could close above its entry now: the only
 // time a stop can go to the entry.
-function inProfit(p) {
+export function inProfit(p) {
   const px = closePrice(p);
   return !!px && (p.side === "short" ? px < evenPrice(p) : px > evenPrice(p));
 }
 
 // evenPrice is where a position makes nothing: its entry, or past it by what
 // the commission takes.
-function evenPrice(p) {
+export function evenPrice(p) {
   const cost = (p.fee || 0) / ((p.contract || 1) * (p.rate || 1));
   return +(p.entry + (p.side === "short" ? -cost : cost)).toPrecision(10);
 }
 
 // breakeven moves a position's stop to where it would lose nothing.
-async function breakeven(id) {
+export async function breakeven(id) {
   const p = state.view?.positions.find((x) => x.id === id);
   if (!p) return;
   if (!inProfit(p)) throw new Error(p.fee ? "Başabaş için fiyat, komisyonu da çıkaracak kadar lehine geçmiş olmalı" : "Başabaş için fiyat girişin lehine geçmiş olmalı");
@@ -707,13 +740,15 @@ export function paintDemo(ctx, env) {
   const entry = tone("accent"), loss = tone("down"), gain = tone("up");
   const tag = (yy, price, hue) => env.tags.push(priceTag(yy, fmt(price), { fill: hue.line, ink: hue.ink }, c.font || "sans-serif"));
   // The labels wait for every line; two that would lie over one another are
-  // written apart (labels.js), a dragged one on its line.
-  const rows = [];
-  const label = (yy, parts, held) => { if (yy > -LABEL_H / 2 && yy < env.plot.h + LABEL_H / 2) rows.push({ y: yy, up: LABEL_H / 2, down: LABEL_H / 2 + 1, weight: held ? HOLDS : 1, parts }); };
+  // written apart (labels.js), a dragged one on its line. A phone's say what
+  // they are and nothing more: the buttons are on the sheet a tap opens
+  // (demoLabel), each by its name, and the candles are not under them.
+  const rows = [], plain = isPhone();
+  const label = (yy, of, parts, held) => { if (yy > -LABEL_H / 2 && yy < env.plot.h + LABEL_H / 2) rows.push({ y: yy, up: LABEL_H / 2, down: LABEL_H / 2 + 1, weight: held ? HOLDS : 1, parts: parts.map((part) => ({ ...part, of })) }); };
 
   for (const p of v.positions) {
     if (p.symbol !== sym) continue;
-    const px = closePrice(p);
+    const px = closePrice(p), of = { open: openPosition, id: p.id };
     const live = px ? pnl(p, px) : p.float || 0;
     let stop = p.stop, target = p.target;
     if (drag?.id === p.id && drag.what === "position") {
@@ -729,10 +764,10 @@ export function paintDemo(ctx, env) {
       ];
       if (!(stop > 0)) parts.push({ text: "SL", fill: ground, color: loss.line, border: loss.line, act: "drag", kind: "stop", id: p.id, tip: "Stop loss koymak için aşağı ya da yukarı sürükle" });
       if (!(target > 0)) parts.push({ text: "TP", fill: ground, color: gain.line, border: gain.line, act: "drag", kind: "target", id: p.id, tip: "Take profit koymak için sürükle" });
-      if (stop !== evenPrice(p) && inProfit(p)) parts.push({ text: "BE", fill: ground, color: entry.line, border: entry.line, act: "be", id: p.id, tip: "Stop'u başabaşa çek" });
-      parts.push({ text: "½", fill: ground, color: quiet, border: quiet, act: "half", id: p.id, tip: "Yarısını piyasa fiyatından kapat" });
-      parts.push({ text: "✕", fill: ground, color: quiet, border: quiet, act: "close", id: p.id, tip: "Pozisyonu piyasa fiyatından kapat" });
-      label(ye, parts);
+      if (!plain && stop !== evenPrice(p) && inProfit(p)) parts.push({ text: "BE", fill: ground, color: entry.line, border: entry.line, act: "be", id: p.id, tip: "Stop'u başabaşa çek" });
+      if (!plain) parts.push({ text: "½", fill: ground, color: quiet, border: quiet, act: "half", id: p.id, tip: "Yarısını piyasa fiyatından kapat" },
+        { text: "✕", fill: ground, color: quiet, border: quiet, act: "close", id: p.id, tip: "Pozisyonu piyasa fiyatından kapat" });
+      label(ye, of, parts);
       // Outlined: the last price, often beside it, is the solid one.
       env.tags.push(priceTag(ye, fmt(p.entry), { fill: ground, ink: entry.line, edge: entry.line }, c.font || "sans-serif"));
     }
@@ -742,10 +777,10 @@ export function paintDemo(ctx, env) {
       if (yl === null) continue;
       line(ctx, yl, right, hue.line, [4, 3]);
       const at = pnl(p, lv);
-      label(yl, [
+      label(yl, of, [
         { text: kind === "stop" ? "SL" : "TP", fill: hue.line, color: hue.ink, act: "drag", kind, id: p.id, tip: `${kind === "stop" ? "Stop loss" : "Take profit"}: taşımak için sürükle` },
         { text: usd(at), fill: ground, color: hue.line, border: hue.line, act: "drag", kind, id: p.id, tip: "Bu seviyede kapanırsa kâr/zarar" },
-        { text: "✕", fill: ground, color: quiet, border: quiet, act: "clear", kind, id: p.id, tip: `${kind === "stop" ? "Stop loss" : "Take profit"}'u kaldır` },
+        ...(plain ? [] : [{ text: "✕", fill: ground, color: quiet, border: quiet, act: "clear", kind, id: p.id, tip: `${kind === "stop" ? "Stop loss" : "Take profit"}'u kaldır` }]),
       ], drag?.id === p.id && drag.what === "position" && drag.kind === kind);
       tag(yl, lv, hue);
       state.lines.push({ y: yl, what: "position", kind, id: p.id, base: lv });
@@ -759,9 +794,9 @@ export function paintDemo(ctx, env) {
     if (yo === null) continue;
     const hue = tone(o.side === "short" ? "sell" : "buy");
     line(ctx, yo, right, hue.line, [2, 3]);
-    label(yo, [
+    label(yo, { open: openOrder, id: o.id }, [
       { text: `${orderName(o)} ${lotsText(o.lots)}`, fill: hue.line, color: hue.ink, act: "drag", kind: "price", id: o.id, what: "order", tip: "Bekleyen demo emir: fiyatını değiştirmek için sürükle" },
-      { text: "✕", fill: ground, color: quiet, border: quiet, act: "cancel", id: o.id, tip: "Emri iptal et" },
+      ...(plain ? [] : [{ text: "✕", fill: ground, color: quiet, border: quiet, act: "cancel", id: o.id, tip: "Emri iptal et" }]),
     ], drag?.what === "order" && drag.id === o.id);
     tag(yo, price, hue);
     state.lines.push({ y: yo, what: "order", kind: "price", id: o.id, base: o.price });
@@ -781,11 +816,12 @@ export function paintDemo(ctx, env) {
     ctx.font = `11px ${c.font || "sans-serif"}`;
     ctx.textBaseline = "middle";
     // An alert's label at the chart's other side is in the way on a narrow one.
-    const reach = LABEL_X + Math.max(0, ...rows.map((r) => r.parts.reduce((w, p) => w + segmentWidth(ctx, p), 0)));
+    const left = plain ? LABEL_X_PHONE : LABEL_X;
+    const reach = left + Math.max(0, ...rows.map((r) => r.parts.reduce((w, p) => w + segmentWidth(ctx, p), 0)));
     const taken = env.labels.filter((l) => l.x0 < reach).map((l) => ({ y: l.y, up: LABEL_H / 2, down: LABEL_H / 2 + 1, weight: HOLDS }));
     const all = [...rows, ...taken];
     const ys = spread(all, ...between(all, ...env.leftClear, env.plot.h));
-    rows.forEach((r, i) => segments(ctx, LABEL_X, ys[i], r.parts));
+    rows.forEach((r, i) => segments(ctx, left, ys[i], r.parts));
   });
 }
 
@@ -803,7 +839,7 @@ function line(ctx, yy, right, color, dash) {
 
 // segments draws TradingView's segmented tag on a line, left to right, and
 // records the parts that act on a click.
-const LABEL_X = 70, LABEL_H = 18, PAD = 6;
+const LABEL_X = 70, LABEL_X_PHONE = 8, LABEL_H = 18, PAD = 6;
 const segmentWidth = (ctx, part) => Math.ceil(ctx.measureText(part.text).width) + PAD * 2;
 
 function segments(ctx, x, yy, parts) {
@@ -834,17 +870,21 @@ function local(ev) {
   return { x: ev.clientX - r.left, y: ev.clientY - r.top };
 }
 
-// partAt is the part of a label under a point; hitAt only one that acts.
-const within = (x, y) => (h) => x >= h.x && x <= h.x + h.w && y >= h.y && y <= h.y + h.h;
-const partAt = (x, y) => state.hits.find(within(x, y)) || null;
+// partAt is the part of a label under a point; hitAt only one that acts. A
+// finger may miss an 18 px label by a little (THUMB) and still mean it.
+const THUMB = 9;
+const within = (x, y, by = 0) => (h) => x >= h.x - by && x <= h.x + h.w + by && y >= h.y - by && y <= h.y + h.h + by;
+const partAt = (x, y, by = 0) => state.hits.find(within(x, y)) || (by && state.hits.find(within(x, y, by))) || null;
 const hitAt = (x, y) => state.hits.filter((h) => h.act).find(within(x, y)) || null;
 
-// demoLabel is the label under a point and what its buttons do, each by its
-// name, for a finger to choose from (drawui.js). A ✕ 21 px wide lies under any
-// thumb that means to move the chart, and it closes at market.
+// demoLabel is the label under a finger. On a phone a tap opens the sheet of
+// what it stands for (open); on a wider touchscreen, what its buttons do, each
+// by its name, to choose from (drawui.js): a ✕ 21 px wide lies under any thumb
+// that means to move the chart, and it closes at market.
 export function demoLabel(x, y) {
-  const on = partAt(x, y);
+  const on = partAt(x, y, THUMB);
   if (!on) return null;
+  if (isPhone()) return { open: () => on.of.open(on.of.id) };
   const parts = state.hits.filter((h) => h.y === on.y);
   return {
     name: parts[0].text,
@@ -884,7 +924,7 @@ function lineAt(x, y, near = NEAR) {
 // label, else the pixels to the nearest line within `near`.
 export function demoReach(x, y, near) {
   if (!state.on || !state.ctx) return Infinity;
-  if (partAt(x, y)) return 0;
+  if (partAt(x, y, THUMB)) return 0;
   const l = lineAt(x, y, near);
   return l ? Math.abs(l.y - y) : Infinity;
 }

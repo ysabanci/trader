@@ -269,6 +269,24 @@ try {
     check("D24 seçim hatırlanıyor, komisyonsuza dönülebiliyor", kept === ftmo && free === "Komisyon yok", JSON.stringify({ kept, ftmo, free }));
   }
 
+  // Two changes a moment apart: the page is told of the second while its read
+  // for the first is on its way, and that answer is from before it.
+  {
+    const px = await js(`import('@/chart.js').then((m) => m.chartState().candles.at(-1).close)`);
+    const missed = await js(`(async () => {
+      const send = (path, body, method = 'POST') => fetch(path, { method, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }).then((r) => r.json().catch(() => null)), wait = (ms) => new Promise((r) => setTimeout(r, ms));
+      const demo = await import('@/demo.js'), out = [];
+      for (let i = 0; i < 6; i++) {
+        const a = await send('/api/demo/orders', { symbol: 'binance:BTCUSDT', side: 'long', type: 'market', lots: 0.01, price: 0, stop: 0, target: 0 });
+        const o = await send('/api/demo/orders', { symbol: 'binance:BTCUSDT', side: 'long', type: 'limit', lots: 0.01, price: ${Math.round(px * 0.98)}, stop: 0, target: 0 });
+        await wait(700);
+        if (!demo.demoView().orders.some((x) => x.id === o.id)) out.push(o.id);
+        await send('/api/demo/orders/' + o.id, {}, 'DELETE'); await send('/api/demo/positions/' + a.id + '/close', {}); await wait(200);
+      }
+      return out; })()`);
+    check("D25 art arda iki işlemden ikincisi de ekranda", missed.length === 0, `${missed.length} / 6`);
+  }
+
   // Off again: the panel goes, the chart has its room back.
   await js(`document.getElementById('dd-close').click()`); await sleep(500);
   const off = await js(`({ dock: document.getElementById('demo-dock').hidden, quick: document.getElementById('demo-quick').hidden })`);

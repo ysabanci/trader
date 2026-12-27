@@ -125,25 +125,31 @@ try {
   check("T20 İşlemleri, Journal'da o demoyu açtı", /^\/journal\/liste/.test(led.at) && led.filter === "Maven Trading 3-Step 2K · Faz 1" && led.rows === 1, JSON.stringify(led));
   check("T20b her demonun kendi Journal'ı, başta toplam", /^Toplam \d+ işlem/.test(led.tabs[0]) && led.tabs.some((x) => /^Maven Trading 3-Step 2K · Faz 1 #2 geçti \+/.test(x)) && led.tabs.some((x) => /^Maven Trading 3-Step 2K · Faz 1 kaldı −/.test(x)) && led.tabs.some((x) => /^Maven Trading 3-Step 2K · Faz 2 sürüyor/.test(x)), JSON.stringify(led.tabs));
 
-  // On a phone nothing sticks out, and the pane leaves the positions in reach.
+  // On a phone nothing sticks out, and the page says what is left of each limit
+  // above the positions.
   await send("Emulation.setDeviceMetricsOverride", { width: 390, height: 844, deviceScaleFactor: 2, mobile: true });
   await click('.bk-tab[data-page="trials"]', 1500);
   const wide = await js(`({ page: document.documentElement.scrollWidth, over: [...document.querySelectorAll('#bk-body *')].filter((n) => n.getBoundingClientRect().right > 391 && !n.closest('.bk-wide, svg')).slice(0, 3).map((n) => n.className || n.tagName) })`);
   check("T21 telefonda taşma yok", wide.page <= 390 && !wide.over.length, JSON.stringify(wide));
   await shot("trials_phone");
-  await js(`[...document.querySelectorAll('.mn-btn')].find((x) => /Pozisyon/.test(x.textContent)).click()`); await sleep(1500);
-  await js(`(() => { const s = document.getElementById('dd-demo'), o = [...s.options].find((x) => /Faz 2/.test(x.textContent)); s.value = o.value; s.dispatchEvent(new Event('change', { bubbles: true })); })()`); await sleep(1200);
-  const sheet = await js(`(() => { const d = document.getElementById('demo-dock'), body = document.getElementById('dd-body'), was = d.scrollTop; d.scrollTop = 9999;
-    const r = body.getBoundingClientRect(), p = d.getBoundingClientRect(), out = { list: Math.round(r.height), below: Math.round(p.bottom - r.top), bars: document.querySelectorAll('#dd-trial .guard-meter').length,
-      over: [...d.querySelectorAll('*')].filter((n) => n.getBoundingClientRect().right > innerWidth + 1).length }; d.scrollTop = was; return out; })()`);
-  check("T21b telefonda bölme: liste yerinde, taşma yok", sheet.list > 30 && sheet.below > 30 && sheet.bars === 3 && !sheet.over, JSON.stringify(sheet));
-  // "Günlük zarar 40.00 $" alone reads as the loss made: it is what is left.
-  // An amount too long for its line does not push its own bar down.
-  const left = await js(`(() => { const all = [...document.querySelectorAll('#dd-trial .guard-meter')], sum = all[0].querySelector('.gm-left span'), was = sum.textContent; sum.textContent = '100,000.00 $';
-    const out = { said: all.map((n) => { const i = n.querySelector('.gm-left i'); return i.getClientRects().length ? i.textContent.trim() : ''; }), bars: [...new Set(all.map((n) => Math.round(n.querySelector('.gm-bar').getBoundingClientRect().top)))].length }; sum.textContent = was; return out; })()`);
-  check("T21c telefonda limitler 'kalan' diyor, çubuklar aynı hizada", left.said.join() === "kalan,kalan,kalan" && left.bars === 1, JSON.stringify(left));
-  await shot("trials_phone_pane");
-  await js(`(() => { const s = document.getElementById('dd-demo'); s.value = '${free}'; s.dispatchEvent(new Event('change', { bubbles: true })); })()`); await sleep(900);
+  await js(`document.querySelector('.mn-btn[data-group="positions"]').click()`); await sleep(1500);
+  const choose = async (name) => {
+    await js(`document.querySelector('.pz-account').click()`); await sleep(500);
+    const list = await js(`[...document.querySelectorAll('#sp-account .pz-demo')].map((x) => x.innerText.replace(/\\s+/g, ' '))`);
+    await js(`[...document.querySelectorAll('#sp-account .pz-demo')].find((x) => x.textContent.includes(${JSON.stringify(name)})).click()`); await sleep(1300);
+    return list;
+  };
+  const demos = await choose("Faz 2");
+  const poz = await js(`(() => { const say = (n) => n.innerText.replace(/\\s+/g, ' ').trim(), t = document.getElementById('m-title'); return { whose: say(document.querySelector('.pz-whose')), limits: [...document.querySelectorAll('.pz-limit')].map(say),
+    list: Math.round(document.querySelector('.pz-tabs').getBoundingClientRect().bottom), sheet: !document.getElementById('side-panel').hidden, title: t.scrollWidth <= t.clientWidth + 1,
+    over: [...document.querySelectorAll('#view-positions *')].filter((n) => n.getBoundingClientRect().right > innerWidth + 1).length }; })()`);
+  // "Günlük zarar 40.00 $" read as the loss made: each limit says it is what is left.
+  check("T21b telefonda sayfa: demo adından seçiliyor, limitler 'kalan' diyor, başlık kesilmiyor, işlemler ekranın yarısında başlıyor, taşma yok",
+    demos.some((x) => /^Serbest demo/.test(x)) && /^Net değer · .*Faz 2$/.test(poz.whose) && poz.limits.length === 3
+    && /^Günlük limite kalan · yenilenme \d\d:\d\d [\d,.]+ \$$/.test(poz.limits[0]) && /^Toplam limite kalan [\d,.]+ \$$/.test(poz.limits[1]) && /^Hedefe kalan/.test(poz.limits[2])
+    && poz.list < 480 && !poz.sheet && poz.title && !poz.over, JSON.stringify({ demos, poz }));
+  await shot("trials_phone_page");
+  await choose("Serbest demo");
   await send("Emulation.clearDeviceMetricsOverride");
   // The Pano names them; the running one can be left without a result.
   await send("Page.navigate", { url: `${process.env.E2E_BASE || "http://127.0.0.1:18750"}/pano` }); await sleep(3500);

@@ -95,7 +95,13 @@ async function walker(port) {
       for (const [path, ms] of PAGES) { await go(path, ms); await js(`document.querySelectorAll('main details').forEach((d) => { d.open = true; })`); await look(`${who} ${path} ${w}`); }
       await go("/grafik/BTCUSDT/15m", 2500);
       await js(`if (document.getElementById('demo-quick').hidden) document.getElementById('btn-demo').click()`);
-      for (const p of ["watch", "demo", "alerts", "calendar", ""]) { await pane(p); await look(`${who} grafik ${p} ${w}`); }
+      for (const p of ["watch", ...(w > 720 ? ["demo"] : []), "alerts", "calendar", ""]) { await pane(p); await look(`${who} grafik ${p} ${w}`); }
+      if (w > 720) continue;
+      await click("#btn-more"); await look(`${who} grafik menüsü ${w}`); await escape();
+      await go("/pozisyonlar", 1500); await look(`${who} pozisyonlar ${w}`);
+      await click(".pz-card", 900); await look(`${who} pozisyon ${w}`);
+      await pane("account"); await look(`${who} demo hesaplar ${w}`); await pane("");
+      for (const n of [2, 3]) { await click(`.pz-tabs button:nth-child(${n})`); await look(`${who} pozisyonlar ${n} ${w}`); }
     }
     await width(1440, 900);
   };

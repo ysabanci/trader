@@ -8,9 +8,11 @@ import { nextReleases } from "./calendar.js";
 import { rows, account, equityDays, latestAccount } from "./bookmath.js";
 import { balanceLine } from "./bookcharts.js";
 import { price } from "./chart.js";
-import { setPane } from "./sidebar.js";
+import { setPane, isPhone } from "./sidebar.js";
 import { demoName, locked, tallyText } from "./demotrials.js";
-import { openDemo, showDemo, atQuotes } from "./demo.js";
+import { openDemo, showDemo, tradeOnChart, atQuotes } from "./demo.js";
+import { openPosition } from "./positions.js";
+import { openAlertTab } from "./alerts.js";
 import { fromDemo, inUse, measure, holds } from "./propguard.js";
 
 const state = { go: null, timer: 0, watch: [], wired: false };
@@ -102,9 +104,10 @@ function paint(root, { watch, demo, prop, alerts, news, trades, settings }) {
     // beside it.
     el("div", { class: "home-cols" }, [
       [card("Prop hesabı", "Ayrıntı", () => $("#guard-pill")?.click(), propBody(prop === undefined ? undefined : inUse(prop, fromDemo(demo)))),
-        card("Demo hesap", "Grafiğe git", () => state.go("chart"), demoBody(demo))],
+        isPhone() ? card("Demo hesap", "Pozisyonlar", openDemo, demoBody(demo)) : card("Demo hesap", "Grafiğe git", () => state.go("chart"), demoBody(demo))],
       [card("Sıradaki haber", "Takvim", () => $("#cal-pill")?.click(), releasesBody()),
-        card("Son çalan alarmlar", "Alarmlar", () => { state.go("chart"); setTimeout(() => $("#btn-alerts")?.click(), 50); }, alertsBody(alerts))],
+        // A phone's list opens over this page, and closing it leaves it here.
+        card("Son çalan alarmlar", "Alarmlar", () => { if (isPhone()) openAlertTab("list", true); else { state.go("chart"); setTimeout(() => $("#btn-alerts")?.click(), 50); } }, alertsBody(alerts))],
       [card("İzleme listesi", "Grafik", () => state.go("chart"), el("div", { id: "home-watch" }))],
     ].map((cards) => el("div", { class: "home-col" }, cards))),
     card("Son haberler", "Tüm haberler", () => state.go("news"), newsBody(news)),
@@ -282,12 +285,12 @@ function demoBody(v) {
     ]),
     ...(v.positions || []).slice(0, 3).map((p, i) => el("div", { class: "home-row" }, [
       el("span", { class: `home-side ${p.side === "short" ? "neg" : "pos"}`, text: p.side === "short" ? "Short" : "Long" }),
-      el("button", { type: "button", class: "home-link", text: ticker(p.symbol), onclick: () => state.openSymbol(p.symbol) }),
+      el("button", { type: "button", class: "home-link", text: ticker(p.symbol), onclick: () => (isPhone() ? openPosition(p.id) : state.openSymbol(p.symbol)) }),
       moves(v, (d) => el("b", { class: `home-num ${cls(d.positions[i].float)}`, text: usd(d.positions[i].float) })),
     ])),
     v.positions?.length ? null : el("div", { class: "home-line" }, [
       el("p", { class: "home-empty", text: locked(v) || "Açık pozisyon yok." }),
-      cta(locked(v) ? "Demoya git" : "Grafikte işlem aç", openDemo),
+      locked(v) ? cta("Demoya git", openDemo) : cta("Grafikte işlem aç", () => (isPhone() ? tradeOnChart() : openDemo())),
     ]),
     ...others.map((d) => el("div", { class: "home-row" }, [
       el("button", { type: "button", class: "home-link", text: demoName(d), title: "Bu demoyu öne al ve grafikte aç", onclick: async () => { await showDemo(d.id); openDemo(); } }),

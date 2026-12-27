@@ -3,6 +3,7 @@
 # addresses of the pages, and the keys records are found by
 app.js haberler
 app.js profil
+app.js pozisyonlar
 app.js denemeler
 app.js ayarlar
 app.js takvim

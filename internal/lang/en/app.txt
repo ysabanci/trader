@@ -2186,5 +2186,8 @@ Türkçe
 Makro
 Macro
 
-Açık pozisyon, demo hesabı açar
-Open positions; opens the demo account
+Açık pozisyon, ayrıntısını açar
+Open position; opens its details
+
+Emir
+Order

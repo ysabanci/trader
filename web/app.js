@@ -6,9 +6,9 @@ import {
   $, $$, el, refill, extLink, api, post, patch, del, toast, guard, onLive, placeMenu,
   initTheme, onTheme, setTheme, THEMES, connectLive, startClock,
   price, pct, money, num0, num1, signClass, ago, stamp, isSet, ticker, ok, undoable,
-  privacyOn, setPrivacy, whoAmI, pageLang, setLang, LANGS,
+  privacyOn, setPrivacy, whoAmI, pageLang, setLang, LANGS, goTo,
 } from "./core.js";
-import { initChart, loadWatchlist, refreshChartTheme, restoreIndicators, openSaved, chartState, liveQuote, chartFocused, setFocus, loadSymbol, LAYERS, toggleLayer, startOn, openFirst, openSymbolSearch, zoneClock } from "./chart.js";
+import { initChart, loadWatchlist, refreshChartTheme, restoreIndicators, openSaved, chartState, liveQuote, chartFocused, setFocus, loadSymbol, LAYERS, toggleLayer, startOn, openFirst, openSymbolSearch, addMorePages, zoneClock } from "./chart.js";
 import { initTips } from "./tips.js";
 import { initPalette, registerCommands } from "./palette.js";
 import { enterChartGo, leaveChartGo } from "./chartgo.js";
@@ -21,25 +21,28 @@ import { loadProfile } from "./profile.js";
 import { showLook } from "./look.js";
 import { initCalendar, calendarWeek } from "./calendar.js";
 import { initPropGuard, useProfiles } from "./propguard.js";
-import { openDemo } from "./demo.js";
-import { initSidebar, togglePane, setPane, sidePane, onPaneChange, isPhone } from "./sidebar.js";
+import { openDemo, tradeOnChart } from "./demo.js";
+import { loadPositions } from "./positions.js";
+import { initSidebar, togglePane, setPane, sidePane, isPhone, PHONE } from "./sidebar.js";
 import { initTicker, toggleTicker } from "./ticker.js";
 import { startSteps } from "./steps.js";
 
 /* ── routing ────────────────────────────────────────────────────────── */
 
-const VIEWS = ["home", "news", "chart", "chartgo", "saved", "journal", "book", "research", "profile", "look", "guide"];
+const VIEWS = ["home", "news", "chart", "chartgo", "saved", "positions", "journal", "book", "research", "profile", "look", "guide"];
 
 // ChartGo renders in the chart section rather than one of its own: it is the
 // same chart reading a different drawing space, so giving it a second section
 // would have meant a second chart to keep in step with the first.
-const SECTION = { home: "home", news: "news", chart: "chart", chartgo: "chart", saved: "saved", journal: "journal", book: "book", research: "research", profile: "profile", look: "look", guide: "guide" };
+const SECTION = { home: "home", news: "news", chart: "chart", chartgo: "chart", saved: "saved", positions: "positions", journal: "journal", book: "book", research: "research", profile: "profile", look: "look", guide: "guide" };
 const SECTIONS = [...new Set(Object.values(SECTION))];
 let current = "chart";
 
-// GROUPS are the three tabs and the pages inside each, the first its own.
+// GROUPS are the tabs and the pages inside each, the first its own. Positions
+// are a page on a phone alone: elsewhere they are the pane beside the chart.
 const GROUPS = {
   chart: [["chart", "Canlı grafik"], ["chartgo", "ChartGo"], ["saved", "Kayıtlı grafikler"]],
+  positions: [["positions", "Pozisyonlar"]],
   book: [["book", "Journal"]],
   home: [["home", "Pano"], ["news", "Haberler"]],
 };
@@ -61,20 +64,14 @@ function syncTabs(view) {
   }
 }
 
-function openGroupMenu(tab, g = tab.dataset.group) {
+function openGroupMenu(tab) {
   document.querySelector(".group-menu")?.remove();
-  const menu = el("div", { class: "rail-menu draw-ctx group-menu" }, GROUPS[g].map(([v, name]) => el("button", {
+  const menu = el("div", { class: "rail-menu draw-ctx group-menu" }, GROUPS[tab.dataset.group].map(([v, name]) => el("button", {
     type: "button", class: v === current ? "on" : "",
     onclick: () => { menu.remove(); show(v); },
   }, [el("span", { text: name })])));
   document.body.append(menu);
   placeMenu(menu, tab, 2);
-  // From the phone's bottom bar the list opens upward, over its button.
-  if (tab.classList.contains("mn-btn")) {
-    const a = tab.getBoundingClientRect(), m = menu.getBoundingClientRect();
-    menu.style.top = `${Math.max(8, a.top - m.height - 6)}px`;
-    menu.style.left = `${Math.min(Math.max(8, a.left + a.width / 2 - m.width / 2), innerWidth - m.width - 8)}px`;
-  }
   const off = (ev) => { if (!menu.contains(ev.target) && ev.target !== tab && !tab.contains(ev.target)) { menu.remove(); document.removeEventListener("pointerdown", off, true); } };
   setTimeout(() => document.addEventListener("pointerdown", off, true), 0);
 }
@@ -82,7 +79,7 @@ function openGroupMenu(tab, g = tab.dataset.group) {
 // Every page has an address, and the places inside it too, so the browser's
 // back and forward move between them, a reload stays where it was, and any of
 // them can be linked:
-//   /pano  /haberler  /profil  /gorunum
+//   /pano  /haberler  /pozisyonlar  /profil  /gorunum
 //   /grafik/BTCUSDT/15m  /chartgo/yahoo%3A%5EGSPC/1h
 //   /journal  /journal/takvim/2026-11  /journal/2026-11-05
 //   /journal/liste/42  /journal/backtest/7  /journal/istatistik …
@@ -90,7 +87,7 @@ function openGroupMenu(tab, g = tab.dataset.group) {
 // A move to another place is a new history entry ("push"); a step within one
 // — another month, another day, a trade picked, another timeframe — rewrites
 // the current entry ("replace"), so Back does not walk through every click.
-const SLUG = { home: "pano", news: "haberler", chart: "grafik", chartgo: "chartgo", saved: "kayitli", book: "journal", profile: "profil", look: "gorunum", guide: "kilavuz" };
+const SLUG = { home: "pano", news: "haberler", chart: "grafik", chartgo: "chartgo", saved: "kayitli", positions: "pozisyonlar", book: "journal", profile: "profil", look: "gorunum", guide: "kilavuz" };
 const VIEW_OF = Object.fromEntries(Object.entries(SLUG).map(([v, s]) => [s, v]));
 const BOOK_SLUG = { backtest: "backtest", stats: "istatistik", trials: "denemeler", analysis: "bt-analiz", settings: "ayarlar" };
 const BOOK_OF = Object.fromEntries(Object.entries(BOOK_SLUG).map(([p, s]) => [s, p]));
@@ -211,15 +208,17 @@ document.addEventListener("chart-symbol", (ev) => {
 });
 
 function show(view, how = "push") {
+  // Beside a wide screen's chart the positions are a pane, not a page.
+  if (view === "positions" && !isPhone()) { show("chart", how); openDemo(); return; }
   const leavingGo = current === "chartgo" && view !== "chartgo";
   // Focus belongs to the chart: another page with the app's bar hidden would
   // have no way back.
   if (SECTION[view] !== "chart" && chartFocused()) setFocus(false);
+  // A phone's sheet is about the page it was opened on: another page starts
+  // without it.
+  if (view !== current && isPhone() && sidePane()) setPane("");
   current = view;
   document.querySelector(".group-menu")?.remove();
-  // A phone's sheet belongs to the chart: another page does not keep it open
-  // underneath for later.
-  if (SECTION[view] !== "chart" && isPhone() && sidePane()) setPane("");
   if (groupOf(view)) lastIn[groupOf(view)] = view;
   for (const s of SECTIONS) $(`#view-${s}`).hidden = s !== SECTION[view];
   syncTabs(view);
@@ -229,6 +228,7 @@ function show(view, how = "push") {
   remember(view, how);
   if (view === "home") loadHome();
   if (view === "news") loadNews();
+  if (view === "positions") loadPositions();
   if (view === "saved") loadSnapshots();
   if (view === "journal") loadJournal();
   if (view === "book") loadBook();
@@ -258,34 +258,30 @@ $$(".tab").forEach((tab) => tab.addEventListener("click", (ev) => {
   if (ev.target.closest(".tab-caret") || groupOf(current) === g) { openGroupMenu(tab); return; }
   show(lastIn[g] || tab.dataset.view);
 }));
-// The phone's bottom bar (index.html #mobile-nav). A page button goes to the
-// page last used in it, or lists its pages when it is already open (Grafik
-// with a sheet up first closes the sheet); a pane button opens that pane over
-// the chart, from any page.
-const PAGE_TITLE = { home: "Pano", news: "Haberler", chart: "Grafik", chartgo: "ChartGo", saved: "Kayıtlı", book: "Journal", profile: "Profil", look: "Görünüm", guide: "Kılavuz" };
+// The phone's bottom bar (index.html #mobile-nav): pages, and nothing else. A
+// button goes to the page last used in it. Pressed again it closes the sheet
+// that is up, then returns to its first page, then to that page's top.
+const PAGE_TITLE = { home: "Pano", news: "Haberler", chart: "Grafik", chartgo: "ChartGo", saved: "Kayıtlı", positions: "Pozisyonlar", book: "Journal", profile: "Profil", look: "Görünüm", guide: "Kılavuz" };
 function syncMobileNav() {
-  const g = groupOf(current), pane = SECTION[current] === "chart" ? sidePane() : "";
-  const title = $("#m-title");
+  const g = groupOf(current), title = $("#m-title");
   if (title) title.textContent = PAGE_TITLE[current] || "";
   for (const b of $$(".mn-btn")) {
-    const on = b.dataset.pane ? pane === b.dataset.pane : b.dataset.group === g && !(g === "chart" && (pane === "demo" || pane === "alerts"));
+    const on = b.dataset.group === g;
     b.classList.toggle("on", on);
     if (on) b.setAttribute("aria-current", "page"); else b.removeAttribute("aria-current");
   }
 }
-onPaneChange(() => syncMobileNav());
 $$(".mn-btn").forEach((b) => b.addEventListener("click", () => {
-  if (b.dataset.pane) {
-    if (SECTION[current] === "chart") { togglePane(b.dataset.pane); return; }
-    show(SECTION[lastIn.chart] === "chart" ? lastIn.chart : "chart");
-    setPane(b.dataset.pane);
-    return;
-  }
-  const g = b.dataset.group;
-  if (groupOf(current) !== g) { show(lastIn[g] || GROUPS[g][0][0]); return; }
-  if (g === "chart" && SECTION[current] === "chart" && sidePane()) { setPane(""); return; }
-  openGroupMenu(b, g);
+  const g = b.dataset.group, first = GROUPS[g][0][0];
+  if (groupOf(current) !== g) { show(lastIn[g] || first); return; }
+  if (sidePane()) { setPane(""); return; }
+  if (current !== first) { show(first); return; }
+  if (g === "book" && location.pathname !== "/journal") { goTo("/journal"); return; }
+  $(`#view-${SECTION[current]}`).scrollTo({ top: 0, behavior: "smooth" });
 }));
+// What the chart's tab lists on a wide screen is in a phone's "…" menu.
+addMorePages(() => (isPhone() ? GROUPS.chart.filter(([v]) => v !== current).map(([v, name]) => [name, () => show(v)]) : []));
+matchMedia(PHONE).addEventListener("change", () => { if (current === "positions") show("positions", "replace"); });
 // The instrument's name opens the symbol search; on a phone, the watchlist
 // as a sheet, whose + searches.
 $("#chart-symbol").addEventListener("click", (ev) => { if (isPhone()) togglePane("watch"); else openSymbolSearch(ev.currentTarget); });
@@ -1078,7 +1074,7 @@ registerCommands([
   { label: "Kılavuz", hint: "Yardım", keys: "?", words: "yardım guide nasıl", run: () => show("guide") },
   ...[["watch", "İzleme listesi", "watchlist liste semboller"], ["demo", "Demo hesap", "pozisyon emir geçmiş"],
     ["alerts", "Alarmlar", "alarm bildirim"], ["calendar", "Ekonomik takvim", "haber takvim"]].map(([pane, label, words]) => ({
-    label: `${label} paneli`, hint: "Yan panel", words: `yan panel ${words}`, run: onChart(() => togglePane(pane)),
+    label: `${label} paneli`, hint: "Yan panel", words: `yan panel ${words}`, run: () => (pane === "demo" && isPhone() ? openDemo() : onChart(() => togglePane(pane))()),
   })),
   ...LAYERS.map((l) => ({ label: `${l.label}: aç / kapat`, hint: "Katman", words: `katman ${l.hint}`, run: onChart(() => toggleLayer(l.key)) })),
   ...["1m", "5m", "15m", "30m", "1h", "4h", "1d", "1w"].map((iv) => ({
@@ -1087,8 +1083,8 @@ registerCommands([
   })),
   { label: "Demo hesap: aç / kapat", hint: "Demo", words: "paper işlem al sat", run: onChart(click("#btn-demo")) },
   { label: "Yeni demo", hint: "Demo", words: "deneme prop firma challenge değerlendirme başlat", run: () => { openDemo(); setTimeout(() => $("#dd-new").click(), 120); } },
-  { label: "Demo: al", hint: "Demo", words: "buy long emir", run: onChart(() => { if ($("#demo-quick").hidden) $("#btn-demo").click(); $("#dq-buy").click(); }) },
-  { label: "Demo: sat", hint: "Demo", words: "sell short emir", run: onChart(() => { if ($("#demo-quick").hidden) $("#btn-demo").click(); $("#dq-sell").click(); }) },
+  { label: "Demo: al", hint: "Demo", words: "buy long emir", run: () => { tradeOnChart(); $("#dq-buy").click(); } },
+  { label: "Demo: sat", hint: "Demo", words: "sell short emir", run: () => { tradeOnChart(); $("#dq-sell").click(); } },
   { label: "Alarmlar", hint: "Grafik", keys: "⌥A", words: "alarm bildirim telegram", run: onChart(click("#btn-alerts")) },
   { label: "Gösterge ekle", hint: "Grafik", words: "indicator rsi ema macd", run: onChart(click("#btn-indicators")) },
   { label: "Odak modu", hint: "Grafik", keys: "⇧F", words: "tam ekran focus", run: onChart(() => setFocus(!chartFocused())) },
@@ -1163,7 +1159,7 @@ useProfiles({ open: openProfile, subscribe: subscribeProfiles, reload: loadProfi
 const arrived = routeOf(location.pathname) || routeOf(location.hash);
 if (arrived) {
   arrive(arrived);
-  remember(arrived.view, "replace");
+  remember(current, "replace"); // a wide screen has no page for the positions
 } else {
   show("home", "replace");
 }
