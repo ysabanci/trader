@@ -864,8 +864,22 @@ function notifyTab() {
         }),
       }),
     ]),
+    weeklySwitch(),
     state.tg ? telegramRoutes() : null,
   ];
+}
+
+// weeklySwitch is for an account with a chat of its own: whether it is told on
+// Sunday how its week went. The admin's is a row of the table.
+function weeklySwitch() {
+  const l = state.link;
+  if (!l?.linked || l.admin) return null;
+  return el("label", { class: "alert-sweep" }, [
+    el("input", { type: "checkbox", checked: l.weekly ? "" : null, onchange: guard(async (ev) => {
+      try { state.link = { ...state.link, ...await put("/api/telegram/weekly", { on: ev.target.checked }) }; } finally { renderList(); }
+    }) }),
+    el("span", { text: "Haftalık özet: pazar 20:00'de o haftanın işlemleri" }),
+  ]);
 }
 
 // levelSwitches sets an alert on one of the symbol's levels in one click. The
@@ -1048,6 +1062,7 @@ const TG_KINDS = [
   ["ict", "ICT olayları (MSS, CISD, SMT, CRT)"],
   ["liq", "BTC likidasyon bölgeleri"],
   ["demo", "Demo hesap: dolan emir, SL, TP, geçti ya da kaldı"],
+  ["week", "Haftalık özet (pazar 20:00)"],
   ["news", "Haber uyarıları"],
   ["security", "Giriş ve güvenlik"],
   ["system", "Sunucu: disk doluluğu, Sistem ekranındaki hatalar"],

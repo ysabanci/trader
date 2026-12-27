@@ -2655,3 +2655,28 @@ unchanged
 # look.go
 görünüm ayarı geçersiz
 the appearance setting isn't valid
+
+# server/weekly.go: the week in a message
+📒 Haftan
+📒 Your week
+
+%d işlem
+%d trade(s)
+
+kazanma oranı %d%%
+win rate %d%%
+
+en iyi sembol %s %s
+best symbol %s %s
+
+en kötü sembol %s %s
+worst symbol %s %s
+
+en çok kaybettiren saat %s
+hour that lost the most %s
+
+geçen hafta işlem yoktu
+no trades last week
+
+geçen hafta
+last week
