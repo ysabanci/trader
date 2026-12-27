@@ -40,8 +40,9 @@ func TestQuoteSaysTheMarketIsShut(t *testing.T) {
 // Through the weekend a quote carries what its market closed at, whatever the
 // perpetual does meanwhile; Monday's first is a price like any other.
 func TestQuoteKeepsWhatTheMarketClosedAt(t *testing.T) {
+	saturday := time.Date(2026, 12, 19, 12, 0, 0, 0, time.UTC)
 	gold := func(price float64, closed bool) Quote {
-		return Quote{Symbol: "binancef:XAUUSDT", Price: price, Closed: closed}
+		return Quote{Symbol: "binancef:XAUUSDT", Price: price, Closed: closed, Received: saturday}
 	}
 	friday := gold(3640, false)
 	q := gold(3652, true)
@@ -62,9 +63,8 @@ func TestQuoteKeepsWhatTheMarketClosedAt(t *testing.T) {
 		t.Errorf("görülmemiş kapanış: %v", got)
 	}
 	// Last seen on Tuesday, or on the Saturday before: neither is this close.
-	saturday := time.Date(2026, 12, 19, 12, 0, 0, 0, time.UTC)
 	old, now := gold(3500, false), gold(3652, true)
-	old.Received, now.Received = saturday.AddDate(0, 0, -4), saturday
+	old.Received = saturday.AddDate(0, 0, -4)
 	if got := closedAt(now, old); got != 0 {
 		t.Errorf("salı günkü fiyat kapanış sayıldı: %v", got)
 	}
@@ -72,6 +72,20 @@ func TestQuoteKeepsWhatTheMarketClosedAt(t *testing.T) {
 	old.Market, old.Received = 3490, saturday.AddDate(0, 0, -7)
 	if got := closedAt(now, old); got != 0 {
 		t.Errorf("geçen haftanın kapanışı: %v", got)
+	}
+	// A closure is one for as long as the market does not open: Christmas on a
+	// Friday runs into the weekend, one on a Wednesday is over before the next.
+	for _, c := range []struct {
+		then, now time.Time
+		want      float64
+	}{
+		{time.Date(2026, 12, 24, 22, 30, 0, 0, time.UTC), time.Date(2026, 12, 27, 21, 30, 0, 0, time.UTC), 3490},
+		{time.Date(2024, 12, 25, 21, 59, 0, 0, time.UTC), time.Date(2024, 12, 27, 22, 1, 0, 0, time.UTC), 0},
+	} {
+		old.Received, now.Received = c.then, c.now
+		if got := closedAt(now, old); got != c.want {
+			t.Errorf("%s'den %s'ye: %v, %v bekleniyordu", c.then, c.now, got, c.want)
+		}
 	}
 	euro := Quote{Symbol: "yahoo:EURUSD=X", Price: 1.0704, Closed: true}
 	if got := closedAt(euro, Quote{}); got != 1.0704 {

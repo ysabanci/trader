@@ -375,18 +375,24 @@ func opensAt(q Quote) time.Time {
 // week's last candle (SetClose). Yahoo's price stands still over the weekend and
 // is the close itself.
 func closedAt(q, prev Quote) float64 {
-	age := q.Received.Sub(prev.Received)
 	switch {
 	case !q.Closed:
 		return 0
 	case strings.HasPrefix(q.Symbol, "yahoo:"):
 		return q.Price
-	case prev.Closed && prev.Market > 0 && age < 49*time.Hour: // of this weekend
+	case prev.Closed && prev.Market > 0 && !openedSince(prev.Received, q.Received):
 		return prev.Market
-	case !prev.Closed && prev.Price > 0 && age < 10*time.Minute:
+	case !prev.Closed && prev.Price > 0 && q.Received.Sub(prev.Received) < 10*time.Minute:
 		return prev.Price
 	}
 	return 0
+}
+
+// openedSince reports whether the broker's markets, shut at then, have opened
+// by now: what was known of that closure is not this one's.
+func openedSince(then, now time.Time) bool {
+	at, _ := keylevels.BrokerOpens(then)
+	return !now.Before(at)
 }
 
 // unclosed reports whether symbol has a weekend's quote and no price it closed at.
