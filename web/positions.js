@@ -6,12 +6,12 @@
 // Colour says one thing here: what makes money and what loses it. Which way a
 // position faces is a word.
 
-import { $, el, refill, amend, paced, post, del, toast, guard, onLive, goTo, money, num0, signed, day, hhmm, stamp, meterBar } from "./core.js";
+import { $, el, refill, amend, paced, post, del, toast, guard, onLive, goTo, money, num0, signed, day, hhmm, shutWhy } from "./core.js";
 import {
   demoView, refresh, showDemo, atQuotes, closePrice, pnl, usd, tone, sideName, orderName, lotsText, fmtFor, nameOf,
   closeHalf, breakeven, inProfit, evenPrice, isOn, setOn, tradeOnChart, openDemo, newDemo, endDemo, pickFees,
 } from "./demo.js";
-import { demoName, locked, measures, result, tallyText, ENDED } from "./demotrials.js";
+import { demoName, locked, measures, result, standingOf, tallyText, ENDED } from "./demotrials.js";
 import { feeLabel } from "./demofees.js";
 import { setPane, sidePane, onPane, isPhone } from "./sidebar.js";
 
@@ -83,7 +83,7 @@ function page(v) {
       el("b", { "data-money": "", text: dollars(v.equity) }),
       v.positions.length ? el("span", {}, ["açık", " ", el("b", { "data-money": "", class: tone(v.float), text: usd(v.float) })]) : null,
     ]),
-    v.account.state !== "open" ? result(v, refresh) : v.trial ? limits(v) : null,
+    v.account.state !== "open" ? result(v, refresh) : v.trial ? el("div", { class: "pz-limits" }, [standingOf(v, v.equity)]) : null,
     el("div", { class: "pz-tabs", role: "tablist", "aria-label": "Demo hesap" }, TABS.map(([id, name, count]) => el("button", {
       type: "button", role: "tab", "aria-selected": String(state.tab === id), onclick: () => { state.tab = id; paintPage(); },
       text: name + (count(v) ? ` ${count(v)}` : ""),
@@ -96,24 +96,6 @@ function page(v) {
       ...elsewhere.map((d) => el("button", { type: "button", class: "pz-row", onclick: guard(() => showDemo(d.id)) }, [
         el("span", { text: demoName(d) }), el("span", { text: `${d.open} açık ›` })])),
     ]) : null,
-  ]);
-}
-
-// limits is what a firm's demo has left of each limit and to its target, a line
-// each with a bar of it.
-function limits(v) {
-  const t = v.trial, m = measures(v, v.equity);
-  const row = (name, x, notes) => (x ? el("div", { class: `pz-limit ${x.tone}` }, [
-    el("span", {}, [name, notes.length ? el("small", { text: ` · ${notes.join(" · ")}` }) : null]),
-    el("b", { "data-money": "", title: x.tip, text: x.left || "tamam ✓" }),
-    meterBar(x.share),
-  ]) : null);
-  return el("div", { class: "pz-limits" }, [
-    t.paused ? el("p", { class: "dd-paused", text: `Günlük zarar limiti doldu. ${stamp(t.nextReset)} itibarıyla yeniden işlem açılabilir.` }) : null,
-    row("Günlük limite kalan", m.day, m.day?.notes),
-    row("Toplam limite kalan", m.most, []),
-    row("Hedefe kalan", m.goal, m.goal?.waits ? ["açık pozisyon kapanınca geçer"] : m.goal?.notes),
-    m.goal ? null : el("p", { class: "dd-asks", text: "Fonlanmış hesap: hedef yok, limitler geçerli." }),
   ]);
 }
 
@@ -191,7 +173,7 @@ const head = (symbol, what, figure) => el("div", { class: "pz-head" }, [el("h2",
 function positionSheet(v) {
   const p = v.positions.find((x) => x.id === state.id);
   if (!p) return null;
-  const px = closePrice(p), onChart = !$("#view-chart").hidden;
+  const px = closePrice(p), onChart = !$("#view-chart").hidden, shut = shutWhy(p.symbol);
   // Whatever the server says, the account is read again: a position its stop
   // closed while the page slept answers 409, and its sheet should go.
   const act = (fn) => guard(async () => { try { await fn(); } finally { state.typed = {}; await refresh(); } });
@@ -222,13 +204,14 @@ function positionSheet(v) {
     el("div", { class: "pz-acts" }, [
       el("button", { type: "button", disabled: inProfit(p) && p.stop !== evenPrice(p) ? null : "", text: "Başabaşa çek",
         onclick: act(async () => { await breakeven(p.id); toast("Stop başabaşa çekildi"); }) }),
-      el("button", { type: "button", text: "Yarısını kapat", onclick: act(() => closeHalf(p.id)) }),
-      el("button", { type: "button", class: "danger", text: "Pozisyonu kapat", onclick: act(async () => {
+      el("button", { type: "button", disabled: shut ? "" : null, text: "Yarısını kapat", onclick: act(() => closeHalf(p.id)) }),
+      el("button", { type: "button", class: "danger", disabled: shut ? "" : null, text: "Pozisyonu kapat", onclick: act(async () => {
         const done = await post(`/api/demo/positions/${p.id}/close`, {});
         setPane("");
         toast(`${nameOf(p.symbol)} kapandı: ${usd(done.pnl)}`);
       }) }),
     ]),
+    shut ? el("p", { class: "pz-shut", text: `${shut}. Değeri kapanış fiyatında durur, SL ve TP açılışı bekler.` }) : null,
     el("button", { type: "button", class: "pz-link", text: onChart ? "Bütün pozisyonlar ›" : "Grafikte aç ›", onclick: () => (onChart ? openDemo() : tradeOnChart(p.symbol)) }),
   ]);
 }

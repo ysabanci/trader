@@ -8,7 +8,7 @@ import {
   price, pct, money, num0, num1, signClass, ago, stamp, isSet, ticker, ok, undoable,
   privacyOn, setPrivacy, whoAmI, startLook, pageLang, setLang, LANGS, goTo,
 } from "./core.js";
-import { initChart, loadWatchlist, refreshChartTheme, restoreIndicators, openSaved, chartState, liveQuote, chartFocused, setFocus, loadSymbol, LAYERS, toggleLayer, startOn, openFirst, openSymbolSearch, addMorePages, zoneClock } from "./chart.js";
+import { initChart, loadWatchlist, refreshChartTheme, restoreIndicators, openSaved, chartState, liveQuote, chartFocused, setFocus, loadSymbol, LAYERS, toggleLayer, startOn, openFirst, openSymbolSearch, addMorePages, zoneClock, zoneDay } from "./chart.js";
 import { initTips } from "./tips.js";
 import { initPalette, registerCommands } from "./palette.js";
 import { enterChartGo, leaveChartGo } from "./chartgo.js";
@@ -313,6 +313,36 @@ document.addEventListener("keydown", (ev) => {
   if (ev.altKey && !ev.metaKey && !ev.ctrlKey && ev.code === "KeyP") { ev.preventDefault(); togglePrivacy(); }
 });
 syncPrivacy();
+
+// Full screen is the browser's own: the page with no address and no tabs round it.
+// A phone has it in the account menu, where the bar has no room. An iPhone's
+// browser has none to give, and an installed app nothing to put away. The chart's
+// own focus mode (chart.js setFocus) keeps to itself: it leaves only what it took.
+const canFill = !!document.fullscreenEnabled && !navigator.standalone && !matchMedia("(display-mode: standalone)").matches;
+function toggleFull() {
+  if (!canFill) return;
+  $("#account-menu").hidden = true;
+  if (document.fullscreenElement) { document.exitFullscreen().catch(() => { /* left already */ }); return; }
+  document.documentElement.requestFullscreen({ navigationUI: "hide" }).catch(() => toast("Tarayıcı tam ekrana izin vermedi", true));
+}
+function syncFull() {
+  const on = !!document.fullscreenElement, name = on ? "Tam ekrandan çık" : "Tam ekran", b = $("#full-btn"), item = $("#full-menu-btn");
+  b.hidden = item.hidden = !canFill;
+  b.title = `${name} (⌥ Enter)`;
+  b.setAttribute("aria-label", name);
+  b.setAttribute("aria-pressed", String(on));
+  item.textContent = name;
+}
+$("#full-btn").addEventListener("click", toggleFull);
+$("#full-menu-btn").addEventListener("click", toggleFull);
+document.addEventListener("fullscreenchange", syncFull);
+document.addEventListener("keydown", (ev) => {
+  if (ev.key !== "Enter" || !ev.altKey || ev.metaKey || ev.ctrlKey || !canFill) return;
+  if (/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName || "")) return;
+  ev.preventDefault();
+  toggleFull();
+});
+syncFull();
 
 // "?" opens the guide from anywhere — but not while typing, where it is a
 // question mark, and not over an open dialog.
@@ -1029,7 +1059,7 @@ window.addEventListener("unhandledrejection", (ev) => {
 
 initTheme();
 onTheme(() => refreshChartTheme());
-startClock(zoneClock);
+startClock(zoneClock, zoneDay);
 initAccount();
 whoAmI().then((me) => { startLook(me); return me; }).then((me) => startSteps(me, { toChart: () => show("chart") })).catch(() => { /* account.js says why */ });
 connectLive();
@@ -1100,6 +1130,7 @@ registerCommands([
   { label: "Koyu / açık tema", hint: "Görünüm", words: "tema değiştir dark light gece gündüz", run: click("#theme-toggle") },
   ...THEMES.map((t) => ({ label: `Tema: ${t.name}`, hint: "Görünüm", words: `tema theme ${t.sub}`, run: () => setTheme(t.id) })),
   ...LANGS.filter(([code]) => code !== pageLang).map(([code, name]) => ({ label: `Dil: ${name}`, hint: "Görünüm", words: "dil language english türkçe ingilizce", run: () => setLang(code) })),
+  ...(canFill ? [{ label: "Tam ekran", hint: "Görünüm", keys: "⌥ Enter", words: "fullscreen büyük pencere", run: toggleFull }] : []),
   { label: "Tutarları gizle / göster", hint: "⌥P", words: "gizlilik privacy bakiye para ekran paylaş", run: () => togglePrivacy() },
 ]);
 

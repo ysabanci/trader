@@ -642,6 +642,39 @@ export const meterBar = (share) => el("i", { class: "meter", "aria-hidden": "tru
 // is a word of warning, four fifths of it more than that.
 export const nearness = (left) => (left <= 0.2 ? "danger" : left <= 0.5 ? "warn" : "ok");
 
+// standBar is where an account stands between losing and passing, on one bar: its
+// left end is the floor that ends it, its right end the target, and the line on it
+// where it started. What was made fills from that line, red to the left and green
+// to the right; day, where today's own limit is nearer than the floor, is a tick.
+// Levels are balances. Without a target the right end lies as far as the floor.
+export function standBar({ floor, start, target, now, day }, mini = false) {
+  // A floor that follows the best balance may have passed the start.
+  const lo = floor > 0 ? Math.min(floor, now) : Math.min(day || start, now);
+  const hi = Math.max(target || Math.max(start, lo) + (start > lo ? start - lo : start / 10), start, now);
+  const at = (v) => (hi > lo ? Math.max(0, Math.min(1, (v - lo) / (hi - lo))) * 100 : 50).toFixed(1) + "%";
+  const won = now > start;
+  return el("i", { class: `stand${mini ? " mini" : ""}${now < start ? " neg" : won ? " pos" : ""}`, "aria-hidden": "true",
+    style: `--a:${at(won ? start : now)};--b:${at(won ? now : start)};--s:${at(start)};--d:${at(day || lo)}` },
+  [day > lo && !mini ? el("u") : null]);
+}
+
+// standRow is that bar with its figures: what was made so far over it, the
+// balances at its ends and at the start under it. The words are the tip's.
+export function standRow(s, tip = "", notes = []) {
+  const made = s.now - s.start, round = (v) => money(v).replace(/\.00$/, ""), bar = standBar(s), at = parseFloat(bar.style.getPropertyValue("--s"));
+  const low = s.floor > 0 ? s.floor : s.day;
+  return el("div", { class: "standing" }, [ // the tip is on what privacy covers, being money too
+    el("b", { class: made >= 0.005 ? "pos" : made <= -0.005 ? "neg" : "", "data-money": "", title: tip || null, text: `${signed(Math.abs(made) < 0.005 ? 0 : made, money)} $` }),
+    bar,
+    el("div", { class: "st-ends", "data-money": "", title: tip || null }, [
+      el("span", { text: low > 0 ? round(low) : "" }),
+      at > 20 && at < 80 ? el("span", { class: "st-start", style: `--s:${at}%`, text: round(s.start) }) : null,
+      el("span", { text: s.target > 0 ? round(s.target) : "" }),
+    ]),
+    notes.length ? el("small", { text: notes.join(" · ") }) : null,
+  ]);
+}
+
 /* ── theme ───────────────────────────────────────────────────────────── */
 
 const themeListeners = new Set();
@@ -948,6 +981,17 @@ function emit(type, data) {
 // The latest quote per symbol, so a page that renders later still has prices.
 export const quotes = new Map();
 
+// marketQuote is what a symbol is worth: its quote, or in the weekend what its
+// market closed at. The price that still moves then is the perpetual's, and no
+// stop, order or alert goes by it either (internal/live/hub.go).
+export function marketQuote(symbol) {
+  const q = quotes.get(symbol);
+  if (!q?.closed) return q || null;
+  return q.market > 0 ? { ...q, price: q.market, bid: q.market, ask: q.market } : null;
+}
+// shutWhy says why nothing can be dealt in a symbol now; "" while it can.
+export const shutWhy = (symbol) => (quotes.get(symbol)?.closed ? "Piyasa kapalı; pazar 17:00'de (New York) açılır" : "");
+
 let source, retry = 1000, retryTimer = null, snapshots = 0;
 
 // A machine that slept leaves the stream dead without an error, and what
@@ -1084,12 +1128,16 @@ export function connectLive() {
 
 /* ── clock ───────────────────────────────────────────────────────────── */
 
-// startClock keeps the top bar's clock, which reads the time as the chart does:
-// now() is its text (chart.js zoneClock).
-export function startClock(now) {
-  const node = $("#top-clock");
+// startClock keeps the top bar's day and clock, which read the time as the chart
+// does: day() and now() are their texts (chart.js zoneDay, zoneClock).
+export function startClock(now, day) {
+  const node = $("#top-clock"), date = $("#top-date");
   if (!node) return;
-  const tick = () => { node.textContent = now(); };
+  const tick = () => {
+    node.textContent = now();
+    const today = day();
+    if (date.textContent !== today) date.textContent = today;
+  };
   tick();
   setInterval(tick, 1000);
 }
