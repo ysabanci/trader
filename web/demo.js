@@ -43,6 +43,9 @@ const state = {
 // attachDemo connects the module to the chart. ctx supplies the chart's
 // symbol, series, stage, a redraw, the price formatter and a way to open a
 // symbol.
+// attachDemo gives the demo what it needs of the chart to be shown on any page;
+// bindDemo, once there is a chart, the presses on its lines and labels.
+export { bindPointer as bindDemo };
 export function attachDemo(ctx) {
   state.ctx = ctx;
   try { state.on = localStorage.getItem(KEY) === "1"; } catch { /* private window */ }
@@ -70,7 +73,6 @@ export function attachDemo(ctx) {
   onLive("resync", () => refresh());
   onLive("quote", onQuote);
   onLive("snapshot", () => paintQuick());
-  bindPointer();
   apply();
   refresh();
 }

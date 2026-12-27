@@ -19,8 +19,8 @@ import { DrawingLayer } from "./drawings.js";
 import { Extremes } from "./extremes.js";
 import { killzoneAt } from "./sessions.js";
 import { logicalToX } from "./coords.js";
-import { attachAlerts, paintAlerts, openAlertDialog, alertsSymbolChanged, alertTipAt } from "./alerts.js";
-import { attachDemo, paintDemo, demoSymbolChanged, demoTipAt, demoReach } from "./demo.js";
+import { attachAlerts, bindAlerts, paintAlerts, openAlertDialog, alertsSymbolChanged, alertTipAt } from "./alerts.js";
+import { attachDemo, bindDemo, paintDemo, demoSymbolChanged, demoTipAt, demoReach } from "./demo.js";
 import { setPane, sidePane, isPhone, PHONE } from "./sidebar.js";
 import { rememberSymbol } from "./recent.js";
 import {
@@ -40,11 +40,11 @@ import { initICT, paintICT, paintICTLabels, ictBarClosed, ictReplay } from "./ic
 import { clearLabels, priceTag, tagBox, HOLDS } from "./labels.js";
 import { RAIL_ICON, activeTool, bindDrawingMenu, buildRail, copyDrawing, deleteSelectedDrawing, drawClipboard, lastPointer, pointAnchor, renderDrawList, setActiveTool, toggleDrawList } from "./drawui.js";
 import { announceCharts, applyLayout, followMainSymbol, followSoon, mirrorCells, openLayoutMenu } from "./layout.js";
-import { toggleWatchEditing, loadWatchlist, openRecentMenu, renderWatchlist, toggleFav, updateWatchRow } from "./watchlist.js";
-export { loadWatchlist, startOn, openFirst } from "./watchlist.js";
+import { openFirst, startOn, startsOn, toggleWatchEditing, loadWatchlist, openRecentMenu, renderWatchlist, toggleFav, updateWatchRow } from "./watchlist.js";
+export { loadWatchlist, startOn } from "./watchlist.js";
 import { holdMenu, closeMenu, menuOpen } from "./popmenu.js";
 
-const LWC = window.LightweightCharts;
+import { LWC, loadLWC } from "./lwc.js";
 
 export const TF_SECONDS = { "1s": 1, "1m": 60, "5m": 300, "15m": 900, "30m": 1800, "1h": 3600, "4h": 14400, "1d": 86400, "1w": 604800 };
 // How much history to pull per timeframe: enough to scroll back through without
@@ -336,7 +336,61 @@ const VOL_MA = ["--series-2", "--series-1"]; // the volume averages, fast and sl
 
 /* ── chart construction ─────────────────────────────────────────────── */
 
-export function initChart() {
+// lastOpen is the instrument the chart will open on: the last session's.
+const lastOpen = () => ({ symbol: localStorage.getItem("last-symbol") || state.watch?.[0]?.symbol || null, interval: localStorage.getItem("last-interval") || state.interval });
+
+// wireChart is what the other pages need of the chart before there is one: which
+// instrument it is on, and what a price of it looks like.
+export function wireChart() {
+  attachAlerts({
+    symbol: () => state.symbol || lastOpen().symbol,
+    layer: () => state.layer,
+    series: () => state.main,
+    redraw: () => state.layer?.redraw(),
+    lastPrice: () => quotes.get(state.symbol)?.price ?? state.candles[state.candles.length - 1]?.close,
+    demoReach,
+    clickedPrice: () => (state.clicked?.symbol === state.symbol ? state.clicked.price : null),
+    axisWidth: () => state.chart.priceScale("right").width(),
+    stage: () => $("#chart-stage"),
+    round: (v) => Number(v.toFixed(state.digits)),
+    price: (v) => chartPrice(v),
+    font: CHART_FONT,
+  });
+  attachDemo({
+    symbol: () => state.symbol || lastOpen().symbol,
+    series: () => state.main,
+    stage: () => $("#chart-stage"),
+    redraw: () => state.layer?.redraw(),
+    axisWidth: () => state.chart.priceScale("right").width(),
+    price: (v, s) => price(v, s || state.symbol),
+    round: (v) => Number(v.toFixed(state.digits)),
+    title: (s) => ticker(s),
+    open: (s) => loadSymbol(s, state.chart ? state.interval : lastOpen().interval),
+    font: CHART_FONT,
+  });
+}
+
+// openChart draws the chart the first time a page shows it, and is the same
+// promise from then on. Whoever opens an instrument meanwhile (loadSymbol) has it
+// opened first; otherwise it is the last session's (openFirst).
+let opening = null;
+export function openChart() {
+  return opening ||= (async () => {
+    const name = $("#chart-symbol"), first = startsOn() || lastOpen().symbol;
+    if (name.textContent === "—" && first) name.textContent = ticker(first);
+    await loadLWC();
+    initChart();
+    restoreIndicators();
+    renderWatchlist();
+    await openFirst();
+  })().catch((err) => {
+    if (!state.chart) opening = null; // the library did not come: the next visit asks again
+    toast(state.chart ? `Grafik başlatılamadı: ${err.message}` : err.message, true);
+    console.error(err);
+  });
+}
+
+function initChart() {
   $("#chart-fav")?.addEventListener("click", toggleFav);
   $("#chart-recent")?.addEventListener("click", (ev) => {
     const btn = ev.currentTarget;
@@ -436,32 +490,8 @@ export function initChart() {
       },
     }],
   });
-  attachAlerts({
-    symbol: () => state.symbol,
-    layer: () => state.layer,
-    series: () => state.main,
-    redraw: () => state.layer?.redraw(),
-    lastPrice: () => quotes.get(state.symbol)?.price ?? state.candles[state.candles.length - 1]?.close,
-    demoReach,
-    clickedPrice: () => (state.clicked?.symbol === state.symbol ? state.clicked.price : null),
-    axisWidth: () => state.chart.priceScale("right").width(),
-    stage: () => $("#chart-stage"),
-    round: (v) => Number(v.toFixed(state.digits)),
-    price: (v) => chartPrice(v),
-    font: CHART_FONT,
-  });
-  attachDemo({
-    symbol: () => state.symbol,
-    series: () => state.main,
-    stage: () => $("#chart-stage"),
-    redraw: () => state.layer?.redraw(),
-    axisWidth: () => state.chart.priceScale("right").width(),
-    price: (v, s) => price(v, s || state.symbol),
-    round: (v) => Number(v.toFixed(state.digits)),
-    title: (s) => ticker(s),
-    open: (s) => loadSymbol(s, state.interval),
-    font: CHART_FONT,
-  });
+  bindAlerts();
+  bindDemo();
   initKeyLevels({
     stage: $("#chart-stage"),
     bars: visibleCandles,
@@ -884,6 +914,7 @@ let loading = null;
 // timeframe's name are not taken for the new ones. The newest load owns the
 // sign: one superseded leaves it to its successor.
 export const loadSymbol = guard(async (symbol, interval) => {
+  if (!state.chart) { startOn(symbol, interval); return openChart(); }
   const key = `${symbol}|${interval || state.interval}`;
   if (loading?.key === key) return loading.done;
   const mine = loadSeq + 1;
@@ -2946,7 +2977,8 @@ export function chartState() { return state; }
 // chart to get the same features would have meant maintaining two of
 // everything, and the second would have started falling behind immediately.
 export const setChartSpace = guard(async (space) => {
-  if (!state.layer || state.layer.space === space) return;
+  if (!state.layer) { if (!space) return; await openChart(); if (!state.layer) return; }
+  if (state.layer.space === space) return;
   state.layer.space = space;
   state.layer.selected = null;
   state.layer.cancel();

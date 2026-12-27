@@ -273,9 +273,10 @@ try {
     await js(`window.__before = 1; location.assign('${path}')`);
     await until(`!window.__before && (${ready})`, 20000);
     await sleep(1000);
-    return js(`performance.getEntriesByType('resource').filter((e) => e.initiatorType === 'fetch' && e.name.includes('/api/') && !e.name.includes('/api/chart/active'))
-      .map((e) => { const u = new URL(e.name); return { path: u.pathname + u.search, s: e.startTime, e: e.responseEnd }; })`);
+    return asked();
   };
+  const asked = () => js(`performance.getEntriesByType('resource').filter((e) => e.initiatorType === 'fetch' && e.name.includes('/api/') && !e.name.includes('/api/chart/active'))
+    .map((e) => { const u = new URL(e.name); return { path: u.pathname + u.search, s: e.startTime, e: e.responseEnd }; })`);
   const first = (reqs, path) => reqs.find((r) => r.path.startsWith(path));
   const firstPage = (reqs) => reqs.find((r) => r.path.startsWith("/api/candles") && !r.path.includes("end="));
   const older = (reqs) => reqs.filter((r) => r.path.startsWith("/api/candles") && r.path.includes("end=")).length;
@@ -290,11 +291,17 @@ try {
 
   const watched = await js(`fetch('/api/watchlist').then((r) => r.json()).then((l) => l.map((w) => w.symbol))`);
   await js(`localStorage.setItem('last-symbol', ${JSON.stringify(watched.at(-1))}); localStorage.setItem('last-interval', '15m')`);
-  const fromPano = await opening("/pano", barsOf(watched.at(-1)));
-  const pPage = firstPage(fromPano), pList = first(fromPano, "/api/watchlist");
-  check("P17 Pano'dan açılış: son sembol listeyi beklemeden açılıyor, hiçbir istek ikinci kez gitmiyor",
-    pPage && pList && pPage.path.includes(encodeURIComponent(watched.at(-1))) && pPage.s < pList.e && twice(fromPano).length === 0 && older(fromPano) === 0,
-    JSON.stringify({ page: pPage?.path, twice: twice(fromPano), older: older(fromPano) }));
+  // Pano has no use for the chart: neither its library nor a candle is fetched
+  // until it is opened, and then on the last session's symbol.
+  const library = () => js(`performance.getEntriesByType('resource').filter((e) => e.name.includes('lightweight-charts')).length`);
+  const fromPano = await opening("/pano", `document.querySelectorAll('.home-card').length > 2`);
+  const without = { library: await library(), page: firstPage(fromPano)?.path || "", twice: twice(fromPano) };
+  check("P17 Pano grafiği indirmeden açılıyor, hiçbir istek ikinci kez gitmiyor", !without.library && !without.page && !without.twice.length, JSON.stringify(without));
+  await nav('[data-group="chart"]'); await until(barsOf(watched.at(-1)), 20000); await sleep(1000);
+  const opened = await asked(), pPage = firstPage(opened);
+  check("P17b grafik oradan son sembolle açılıyor: kitaplığı bir kez, ilk sayfası bir kez, eski sayfa yok",
+    (await library()) === 1 && pPage?.path.includes(encodeURIComponent(watched.at(-1))) && twice(opened).length === 0 && older(opened) === 0,
+    JSON.stringify({ library: await library(), page: pPage?.path, twice: twice(opened), older: older(opened) }));
 
   // A stream that fails while the page opens asks whether the session still
   // holds. That question joins the account menu's own rather than going out

@@ -1490,3 +1490,6 @@ months
 
 haftada
 weeks
+
+Grafik yüklenemedi, bağlantını kontrol et
+The chart could not be loaded, check your connection

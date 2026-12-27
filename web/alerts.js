@@ -52,6 +52,7 @@ const state = {
 
 // attachAlerts connects the module to the chart. ctx supplies the chart's
 // current symbol, its drawing layer and series, and a redraw.
+export { bindPointer as bindAlerts };
 export function attachAlerts(ctx) {
   state.ctx = ctx;
   onLive("alert", onFired);
@@ -66,7 +67,6 @@ export function attachAlerts(ctx) {
   $("#btn-alerts")?.addEventListener("click", () => openAlertList());
   onPane("alerts", (open) => { if (open) { renderList(); refresh(); } });
   onLive("quote", () => { paintDistances(); state.form?.update(); });
-  bindPointer();
   refresh();
 }
 
