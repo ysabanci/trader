@@ -1270,6 +1270,12 @@ Economic calendar · no important news coming up
 `${h} sa ${mm} dk`
 `${h}h ${mm}m`
 
+`~${h} sa`
+`~${h}h`
+
+`~${Math.round(ms / 86400e3)} g`
+`~${Math.round(ms / 86400e3)}d`
+
 `📅 ${Math.round(lead / 60000)} dk sonra: ${headline(g)}`
 `📅 In ${Math.round(lead / 60000)}m: ${headline(g)}`
 

@@ -308,6 +308,7 @@ body:has(#view-chart:not([hidden])) .topbar .clock { display: none; }
 .cal-pill.idle .cp-dot { background: var(--text-muted); }
 .cal-pill .cp-label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
 .cal-pill .cp-time { font-family: var(--mono); font-variant-numeric: tabular-nums; color: var(--text); flex: none; }
+.cp-about { display: none; }
 .cal-pill.idle { color: var(--text-muted); }
 .cal-pill.soon { border-color: var(--warn); color: var(--warn); }
 .cal-pill.soon .cp-time { color: var(--warn); }
@@ -1788,10 +1789,17 @@ td { font-family: var(--mono); font-variant-numeric: tabular-nums; }
   .topbar .brand, .topbar .tabs, #conn-text { display: none; }
   .m-title { display: block; margin: 0; font-size: 20px; font-weight: 700; letter-spacing: -.01em; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; flex: 1; }
   html[lang="en"] .m-title { font-size: 16px; } /* "Appearance" beside a prop account's room */
-  @media (max-width: 350px) { .m-title { font-size: 16px; } }
+  @media (max-width: 385px) { .m-title { font-size: 16px; } .guard-pill, .cal-pill { padding: 0 6px; } }
   .topbar-right { gap: 6px; margin-left: 0; }
   .guard-pill, .cal-pill { height: 32px; padding: 0 10px; }
   .cal-pill { max-width: 40vw; }
+  .cp-full { display: none; } .cp-about { display: inline; }
+  /* Someone trying the panel has the way to an account of their own in the bar
+     as well: its word, the limit's bar and some air make room, or a release days
+     away ("3 g 3 sa") pushed the account button off the screen. */
+  html.guest .guest-pill::before { content: none; }
+  html.guest .guard-pill .meter { display: none; }
+  html.guest :is(.guard-pill, .cal-pill) { padding: 0 5px; }
   .conn { padding: 0 2px; }
   #account-btn { width: 36px; height: 36px; padding: 0; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; background: none; border: 0; }
   #account-btn svg { width: 19px; height: 19px; }
