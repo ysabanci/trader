@@ -43,6 +43,9 @@ const state = {
 // attachDemo connects the module to the chart. ctx supplies the chart's
 // symbol, series, stage, a redraw, the price formatter and a way to open a
 // symbol.
+// attachDemo gives the demo what it needs of the chart to be shown on any page;
+// bindDemo, once there is a chart, the presses on its lines and labels.
+export { bindPointer as bindDemo };
 export function attachDemo(ctx) {
   state.ctx = ctx;
   try { state.on = localStorage.getItem(KEY) === "1"; } catch { /* private window */ }
@@ -70,7 +73,6 @@ export function attachDemo(ctx) {
   onLive("resync", () => refresh());
   onLive("quote", onQuote);
   onLive("snapshot", () => paintQuick());
-  bindPointer();
   apply();
   refresh();
 }
@@ -367,7 +369,6 @@ function openTicket(side, anchor, at = {}) {
       <label class="dt-row">Take profit<input type="number" step="any" min="0" id="dt-target" placeholder="yok"></label>
       <div class="dt-read" id="dt-read"></div>
       <button type="button" class="primary dt-go" id="dt-go"></button>
-      <p class="dt-note">Demo: gerçek para yok. Emir sunucuda canlı fiyatla dolar; sayfa kapalıyken de SL/TP çalışır.</p>
     </div>`;
   document.body.append(node);
   $(".dt-sym", node).textContent = state.ctx.title?.(symbol) || symbol;
@@ -595,7 +596,7 @@ function renderRows() {
     `<div class="dd-card" data-row="${kind}"><div class="dd-top">${top}</div><div class="dd-fields">${fields}</div>${foot ? `<div class="dd-foot">${foot}</div>` : ""}</div>`;
   let html = "";
   if (state.tab === "positions") {
-    if (!v.positions.length) html = `<p class="dd-empty">Açık pozisyon yok.${locked(v) ? "" : " Grafikteki AL / SAT ile işlem aç."}</p>`;
+    if (!v.positions.length) html = `<p class="dd-empty">Açık pozisyon yok.</p>`;
     for (const p of v.positions) {
       const px = closePrice(p), x = px ? pnl(p, px) : p.float, shut = shutWhy(p.symbol), off = shut ? " disabled" : "";
       const level = (lv, val) => `<label class="dd-f"><span>${lv === "stop" ? "SL" : "TP"}</span><input class="dd-lv" data-pos="${p.id}" data-lv="${lv}" type="number" step="any" value="${val || ""}" placeholder="—"></label>`;

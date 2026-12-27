@@ -1,6 +1,5 @@
-// Package chartimg draws a candlestick chart as a PNG, in the panel's dark
-// theme, for the places that cannot run the panel itself: a reply in
-// Telegram.
+// Package chartimg draws a candlestick chart as a PNG, in the panel's own look,
+// for the places that cannot run the panel itself: a reply in Telegram.
 //
 // It is drawn by hand on an image.RGBA rather than by a charting library:
 // candles, grid and axes are all axis-aligned, so whole-pixel rectangles
@@ -43,7 +42,8 @@ type Spec struct {
 	Candles  []market.Candle // oldest first
 	Digits   int             // decimal places of a price
 	Loc      *time.Location  // the time axis's zone; nil is UTC
-	English  bool            // the months, the only words in it
+	English  bool            // the months and the legend's letters, the only words in it
+	Theme    *Theme          // the account's look; nil is Default
 }
 
 // The picture is sized for a phone: Telegram shows a photo across the
@@ -57,17 +57,8 @@ const (
 	timeH = 36  // the time axis
 	inset = 18  // space above the highest and below the lowest price
 	right = 4   // empty bars after the last, as the panel keeps them
-)
-
-var (
-	bg     = rgb(0x131722)
-	grid   = rgb(0x1b1f2b)
-	border = rgb(0x2a2e39)
-	ink    = rgb(0xd1d4dc)
-	ink2   = rgb(0xb2b5be)
-	muted  = rgb(0x787b86)
-	up     = rgb(0x089981)
-	down   = rgb(0xf23645)
+	round = 20  // the chart's upper corners, a block on the page as in the panel
+	label = 7   // a label's round ends
 )
 
 type faces struct {
@@ -139,8 +130,13 @@ func Draw(s Spec) (*image.RGBA, error) {
 	if loc == nil {
 		loc = time.UTC
 	}
+	th := Default
+	if s.Theme != nil {
+		th = *s.Theme
+	}
 	img := image.NewRGBA(image.Rect(0, 0, Width, Height))
-	fill(img, img.Rect, bg)
+	fill(img, img.Rect, th.Page)
+	fillRound(img, image.Rect(0, headH, Width, Height), [4]float64{round, round}, th.Ground)
 
 	cs := s.Candles
 	plot := image.Rect(0, headH, Width-axisW, Height-timeH)
@@ -164,7 +160,10 @@ func Draw(s Spec) (*image.RGBA, error) {
 	yOf := func(p float64) int { return int(math.Round(top + (hi-p)/(hi-lo)*(bottom-top))) }
 	priceAt := func(y float64) float64 { return hi - (y-top)/(bottom-top)*(hi-lo) }
 
-	// The price grid: a round step that gives five to eight lines.
+	// The price grid: a round step that gives five to eight lines. The panel has
+	// none unless it is asked for; nobody can point at a price in a picture, so a
+	// faint one stays here.
+	grid := withAlpha(th.Grid, 0.55)
 	pLo, pHi := priceAt(float64(plot.Max.Y)), priceAt(float64(plot.Min.Y))
 	step := niceStep((pHi - pLo) / 7)
 	digits := max(s.Digits, decimals(step))
@@ -173,14 +172,14 @@ func Draw(s Spec) (*image.RGBA, error) {
 		ticks = append(ticks, p)
 	}
 	for _, p := range ticks {
-		hlineRect(img, plot.Min.X, plot.Max.X, yOf(p), grid)
+		blend(img, image.Rect(plot.Min.X, yOf(p), plot.Max.X, yOf(p)+1), grid)
 	}
 
 	// The time grid and its labels, worked out before anything is painted
 	// over the vertical lines.
 	labels := timeLabels(cs, s.Interval, spacing, loc, s.English)
 	for _, l := range labels {
-		vlineRect(img, xOf(l.i), plot.Min.Y, plot.Max.Y, grid)
+		blend(img, image.Rect(xOf(l.i), plot.Min.Y, xOf(l.i)+1, plot.Max.Y), grid)
 	}
 
 	// The watermark: what the chart is, large and faint, as TradingView sets it.
@@ -189,7 +188,7 @@ func Draw(s Spec) (*image.RGBA, error) {
 		mark += " · " + string(s.Interval)
 	}
 	mw := textW(f.mark, mark)
-	drawText(img, f.mark, plot.Min.X+(plot.Dx()-mw)/2, plot.Min.Y+plot.Dy()/2+30, mark, withAlpha(ink, 0.05))
+	drawText(img, f.mark, plot.Min.X+(plot.Dx()-mw)/2, plot.Min.Y+plot.Dy()/2+30, mark, withAlpha(th.Ink, 0.05))
 
 	// Volume along the bottom fifth, behind the candles.
 	if maxVol > 0 {
@@ -199,31 +198,38 @@ func Draw(s Spec) (*image.RGBA, error) {
 			if h < 1 {
 				continue
 			}
-			col := up
+			col := th.Up
 			if c.Close < c.Open {
-				col = down
+				col = th.Down
 			}
 			x := xOf(i) - body/2
-			blend(img, image.Rect(x, plot.Max.Y-h, x+body, plot.Max.Y), withAlpha(col, 0.22))
+			blend(img, image.Rect(x, plot.Max.Y-h, x+body, plot.Max.Y), withAlpha(col, 0.17))
 		}
 	}
 
 	// Candles.
 	for i, c := range cs {
-		col := up
+		col, edge := th.CandleUp, th.EdgeUp
+		hollow := th.Hollow
 		if c.Close < c.Open {
-			col = down
+			col, edge, hollow = th.CandleDown, th.EdgeDown, false
 		}
 		x := xOf(i)
-		vlineRect(img, x, yOf(c.High), yOf(c.Low)+1, col)
+		vlineRect(img, x, yOf(c.High), yOf(c.Low)+1, edge)
 		yo, yc := yOf(c.Open), yOf(c.Close)
-		y0, y1 := min(yo, yc), max(yo, yc)+1
-		fill(img, image.Rect(x-body/2, y0, x-body/2+body, y1), col)
+		box := image.Rect(x-body/2, min(yo, yc), x-body/2+body, max(yo, yc)+1)
+		if hollow {
+			col, edge = th.Ground, th.Up
+		}
+		fill(img, box, edge)
+		if in := box.Inset(1); col != edge && !in.Empty() {
+			fill(img, in, col)
+		}
 	}
 
 	// Frame: the axes' edges.
-	vlineRect(img, plot.Max.X, 0, Height, border)
-	hlineRect(img, 0, Width, plot.Max.Y, border)
+	vlineRect(img, plot.Max.X, plot.Min.Y, Height, th.Border)
+	hlineRect(img, 0, Width, plot.Max.Y, th.Border)
 
 	// Price labels, then the last price's line and tag over them; a label
 	// the tag would cover is left out rather than half shown.
@@ -235,19 +241,16 @@ func Draw(s Spec) (*image.RGBA, error) {
 		if y < plot.Min.Y+8 || y > plot.Max.Y-8 || abs(y-ly) < tagH {
 			continue
 		}
-		drawText(img, f.axis, plot.Max.X+12, baseline(f.axis, y), Price(p, digits), ink2)
-	}
-	lastCol := up
-	if last.Close < last.Open {
-		lastCol = down
+		drawText(img, f.axis, plot.Max.X+12, baseline(f.axis, y), Price(p, digits), th.Ink2)
 	}
 	for x := plot.Min.X; x < plot.Max.X; x += 6 {
-		hlineRect(img, x, min(x+3, plot.Max.X), ly, lastCol)
+		hlineRect(img, x, min(x+3, plot.Max.X), ly, th.Last)
 	}
 	tagText := Price(last.Close, s.Digits)
-	tag := image.Rect(plot.Max.X, ly-tagH/2, Width, ly-tagH/2+tagH)
-	fill(img, tag, lastCol)
-	drawText(img, f.tag, plot.Max.X+12, baseline(f.tag, ly), tagText, rgb(0xffffff))
+	// Its box ends just past the price, round there as the chart's labels are.
+	tag := image.Rect(plot.Max.X, ly-tagH/2, min(Width-4, plot.Max.X+12+textW(f.tag, tagText)+10), ly-tagH/2+tagH)
+	fillRound(img, tag, [4]float64{0, label, label, 0}, th.Last)
+	drawText(img, f.tag, plot.Max.X+12, baseline(f.tag, ly), tagText, th.OnLast)
 
 	// Time labels.
 	prevRight := -1 << 30
@@ -257,9 +260,9 @@ func Draw(s Spec) (*image.RGBA, error) {
 		if x < plot.Min.X+4 || x+w > plot.Max.X-4 || x < prevRight+14 {
 			continue
 		}
-		col := ink2
+		col := th.Ink2
 		if l.strong {
-			col = ink
+			col = th.Ink
 		}
 		drawText(img, f.axis, x, baseline(f.axis, plot.Max.Y+timeH/2), l.text, col)
 		prevRight = x + w
@@ -267,7 +270,7 @@ func Draw(s Spec) (*image.RGBA, error) {
 
 	// Header: the symbol, its timeframe and source; the last bar's prices
 	// and its change from the bar before, as the panel's legend writes them.
-	x := drawText(img, f.title, 18, 34, s.Symbol, ink)
+	x := drawText(img, f.title, 18, 34, s.Symbol, th.Ink)
 	sub := []string{}
 	if s.Interval != "" {
 		sub = append(sub, string(s.Interval))
@@ -276,28 +279,32 @@ func Draw(s Spec) (*image.RGBA, error) {
 		sub = append(sub, s.Source)
 	}
 	if len(sub) > 0 {
-		drawText(img, f.head, x+10, 34, "· "+strings.Join(sub, " · "), muted)
+		drawText(img, f.head, x+10, 34, "· "+strings.Join(sub, " · "), th.Muted)
 	}
 	when := last.Time.In(loc)
 	stamp := fmt.Sprintf("%d %s %d", when.Day(), month(when.Month(), s.English), when.Year())
 	if s.Interval.Duration() < 24*time.Hour { // a day's bar has no hour worth writing
 		stamp += fmt.Sprintf(" · %s (%s)", when.Format("15:04"), zoneName(when))
 	}
-	drawText(img, f.head, plot.Max.X-textW(f.head, stamp), 34, stamp, muted)
+	drawText(img, f.head, plot.Max.X-textW(f.head, stamp), 34, stamp, th.Muted)
 
 	prev := last.Open
 	if len(cs) > 1 {
 		prev = cs[len(cs)-2].Close
 	}
 	chg := last.Close - prev
-	chgCol := up
+	chgCol := th.Up
 	if chg < 0 {
-		chgCol = down
+		chgCol = th.Down
+	}
+	names := [4]string{"A", "Y", "D", "K"} // the panel's legend, in the reader's language
+	if s.English {
+		names = [4]string{"O", "H", "L", "C"}
 	}
 	x = 18
-	for _, part := range [][2]string{{"A", Price(last.Open, s.Digits)}, {"Y", Price(last.High, s.Digits)}, {"D", Price(last.Low, s.Digits)}, {"K", Price(last.Close, s.Digits)}} {
-		x = drawText(img, f.head, x, 64, part[0], muted)
-		x = drawText(img, f.head, x+4, 64, part[1], chgCol) + 16
+	for i, v := range [4]float64{last.Open, last.High, last.Low, last.Close} {
+		x = drawText(img, f.head, x, 64, names[i], th.Muted)
+		x = drawText(img, f.head, x+4, 64, Price(v, s.Digits), chgCol) + 16
 	}
 	pct := 0.0
 	if prev != 0 {
@@ -499,6 +506,41 @@ func fill(img *image.RGBA, r image.Rectangle, c color.Color) {
 
 func blend(img *image.RGBA, r image.Rectangle, c color.Color) {
 	draw.Draw(img, r, image.NewUniform(c), image.Point{}, draw.Over)
+}
+
+// fillRound fills r with its corners rounded, from the upper left clockwise; 0 is
+// square. The rim of a corner is mixed with what is under it.
+func fillRound(img *image.RGBA, r image.Rectangle, corner [4]float64, c color.RGBA) {
+	type rim struct {
+		x, y  int
+		under color.RGBA
+		share float64 // of the pixel, inside the box
+	}
+	var rims []rim
+	for i, rad := range corner {
+		n := int(math.Ceil(rad))
+		for dy := range n {
+			for dx := range n {
+				share := rad - math.Hypot(rad-float64(dx)-0.5, rad-float64(dy)-0.5) + 0.5
+				if share >= 1 {
+					continue
+				}
+				x, y := r.Min.X+dx, r.Min.Y+dy
+				if i == 1 || i == 2 {
+					x = r.Max.X - 1 - dx
+				}
+				if i >= 2 {
+					y = r.Max.Y - 1 - dy
+				}
+				rims = append(rims, rim{x, y, img.RGBAAt(x, y), max(0, share)})
+			}
+		}
+	}
+	fill(img, r, c)
+	mix := func(a, b uint8, k float64) uint8 { return uint8(math.Round(float64(a)*k + float64(b)*(1-k))) }
+	for _, p := range rims {
+		img.SetRGBA(p.x, p.y, color.RGBA{mix(c.R, p.under.R, p.share), mix(c.G, p.under.G, p.share), mix(c.B, p.under.B, p.share), 0xff})
+	}
 }
 
 func hlineRect(img *image.RGBA, x0, x1, y int, c color.Color) {

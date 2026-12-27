@@ -79,8 +79,7 @@ export function balanceChart(days, o) {
   const card = el("section", { class: "bk-card bc-card" });
   const NAME = o.sum ? "Toplam K/Z" : "Bakiye", DROP = o.sum ? "Zirveden düşüş" : "Drawdown";
   const head = el("div", { class: "bc-head" }, [
-    el("h3", { text: o.title || "Bakiye ve drawdown" }),
-    el("span", { class: "bc-sub", text: "işlem günleri · K/Z'si girilmiş işlemler" }),
+    el("h3", { text: o.title || "Bakiye ve drawdown", title: "işlem günleri · K/Z'si girilmiş işlemler" }),
   ]);
   card.append(head);
   const priced = days.filter((d) => d.pnl !== null);

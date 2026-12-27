@@ -312,7 +312,6 @@ body:has(#view-chart:not([hidden])) .topbar .clock { display: none; }
 .guard-of { padding: 8px 10px 0; }
 .guard-links { display: flex; flex-wrap: wrap; gap: 4px 16px; }
 .guard-ways { display: flex; flex-wrap: wrap; gap: 8px; }
-.guard-where .dlg-note { margin-top: 8px; }
 .guard-actions { display: flex; justify-content: space-between; align-items: center; }
 @media (max-width: 520px) { .guard-figures { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 
@@ -2342,7 +2341,6 @@ html:not(.guest) .guest-only, html.guest .no-guest { display: none !important; }
 /* ── görünüm: the themes by their previews (look.js) ──────────────────── */
 .look { max-width: 980px; margin: 0 auto; padding: 24px 20px 48px; display: flex; flex-direction: column; gap: 28px; }
 .lk-title { margin: 0; font-size: 20px; font-weight: 650; letter-spacing: -.01em; }
-.lk-note { margin: -22px 0 0; font-size: var(--fs-13); color: var(--text-muted); }
 .lk-group { display: flex; flex-direction: column; gap: 12px; }
 .lk-group h2 { margin: 0; font-size: var(--fs-13); font-weight: 600; color: var(--text-2); }
 .th-row { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 16px; }
@@ -2373,9 +2371,7 @@ html:not(.guest) .guest-only, html.guest .no-guest { display: none !important; }
 .lk-options h2 { padding-bottom: 6px; }
 .lk-row { display: flex; align-items: center; justify-content: space-between; gap: 24px; padding: 14px 0; }
 .lk-row + .lk-row { border-top: 1px solid var(--border); }
-.lk-text { display: flex; flex-direction: column; gap: 2px; max-width: 56ch; }
-.lk-text b { font-size: var(--fs-14); font-weight: 550; }
-.lk-text span { font-size: var(--fs-12); line-height: 1.5; color: var(--text-muted); }
+.lk-row > b { font-size: var(--fs-14); font-weight: 550; }
 .lk-seg { flex: none; display: inline-flex; }
 .lk-seg button { all: unset; box-sizing: border-box; border-radius: var(--r-s); display: inline-flex; align-items: center; gap: 4px; min-height: var(--row-sm); padding: 0 12px; font-size: var(--fs-12); color: var(--text-2); cursor: pointer; white-space: nowrap; }
 .lk-seg button:hover { color: var(--text); background: var(--surface-2); }
@@ -2392,7 +2388,6 @@ html:not(.guest) .guest-only, html.guest .no-guest { display: none !important; }
 @media (max-width: 720px) {
   .look { padding: 16px 16px calc(24px + env(safe-area-inset-bottom)); gap: 24px; }
   .lk-title { display: none; } /* the bar names the page */
-  .lk-note { margin: 0; }
   /* A row a thumb slides, as wide as the screen. */
   .th-row { display: flex; gap: 12px; margin: 0 -16px; padding: 4px 16px; overflow-x: auto; scrollbar-width: none; scroll-snap-type: x proximity; scroll-padding: 16px; }
   .th-row::-webkit-scrollbar { display: none; }
@@ -2641,7 +2636,6 @@ html:not(.guest) .guest-only, html.guest .no-guest { display: none !important; }
 .df-body select { width: 100%; }
 .df-about { display: grid; gap: 6px; font-size: var(--fs-12); line-height: 1.45; color: var(--text-2); }
 .df-about p { margin: 0; }
-.dt-note { margin: 0; font-size: var(--fs-11); color: var(--text-muted); line-height: 1.4; }
 
 /* The panel under the chart. */
 /* The demo account's pane in the side panel: the tabs and the account's
@@ -2947,7 +2941,6 @@ h2.cal-title { margin: 0 var(--space-2); font: 600 var(--fs-16) var(--sans); }
 .dj-rnote { display: flex; flex-direction: column; gap: 2px; font-size: var(--fs-11); color: var(--text-muted); }
 .dj-rnote p { margin: 0; font-size: var(--fs-13); color: var(--text); white-space: pre-wrap; line-height: 1.45; }
 .dj-rshot { align-self: flex-start; font-size: var(--fs-12); }
-.dj-rempty { margin: 0; font-size: var(--fs-12); color: var(--text-muted); }
 
 @media (max-width: 1100px) {
   .dj-fields { grid-template-columns: repeat(3, minmax(0, 1fr)); }
@@ -3041,7 +3034,6 @@ h2.cal-title { margin: 0 var(--space-2); font: 600 var(--fs-16) var(--sans); }
 .bk-blank p { margin: 0; }
 .bc-head { display: flex; align-items: baseline; gap: 8px; margin-bottom: 12px; }
 .bk-card .bc-head h3 { margin: 0; }
-.bc-sub { font-size: var(--fs-11); color: var(--text-muted); }
 .bc-empty { margin: 0; padding: var(--space-3) 0; font-size: var(--fs-12); color: var(--text-muted); }
 .bc-host { position: relative; }
 .bc-svg { display: block; overflow: visible; }
@@ -3109,7 +3101,6 @@ text.bc-ref-t { font: 11px var(--sans); stroke: none; }
 .bk-set span { color: var(--text-2); }
 .bk-set input { font-family: var(--mono); text-align: right; }
 .bk-set i { font-style: normal; color: var(--text-muted); }
-.bk-set small { grid-column: 1 / -1; color: var(--text-muted); font-size: var(--fs-11); margin-top: -2px; }
 .bk-set-note { grid-column: 1 / -1; margin: 0; font-size: var(--fs-12); color: var(--text-muted); }
 .bk-set-note.ok { color: var(--up); }
 .bk-settings .bk-chips-card, .bk-settings .bk-card:has(.bk-costs) { grid-column: span 1; }
@@ -3159,6 +3150,12 @@ text.bc-ref-t { font: 11px var(--sans); stroke: none; }
 :is(.bk-kpi > b, .home-fig b, .gf-v, .gm-left, .bk-kv b, .dd-figs b)[data-tip],
 :is(.bk-kpi > b, .home-fig b, .gf-v, .gm-left, .bk-kv b, .dd-figs b)[title] {
   cursor: help; text-decoration: underline dotted color-mix(in srgb, currentColor 45%, transparent); text-underline-offset: 3px;
+}
+/* So does a name, where there is a mouse to open its tip with. */
+@media (hover: hover) {
+  .bk-card h3:is([title], [data-tip]), .bk-set:is([title], [data-tip]) > span, .lk-row:is([title], [data-tip]) > b {
+    cursor: help; text-decoration: underline dotted color-mix(in srgb, currentColor 45%, transparent); text-underline-offset: 3px;
+  }
 }
 .tip[hidden] { display: none; }
 

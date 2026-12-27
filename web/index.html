@@ -13,6 +13,7 @@
 <title>Terminal</title>
 <link rel="stylesheet" href="/themes.css">
 <link rel="stylesheet" href="/style.css">
+<link rel="chart-library" href="/lib/lightweight-charts.js">
 <script src="/themeboot.js"></script>
 <link rel="manifest" href="/manifest.json">
 <link rel="apple-touch-icon" href="/icon-180.png">
@@ -443,7 +444,7 @@
         <div class="field check">
           <label><input id="bt-short" type="checkbox"> Açığa satışa izin ver</label>
         </div>
-        <div class="field">
+        <div class="field" title="Stop ATR ile ölçülür ve sinyal barının kapanışındaki ATR kullanılır. Aynı bar hem stop'a hem hedefe değerse stop sayılır.">
           <label for="bt-stop">Stop (ATR katı, 0 = yok)</label>
           <input id="bt-stop" type="number" min="0" max="20" step="0.1" value="0">
         </div>
@@ -459,17 +460,15 @@
           <label for="bt-lev">Maks. kaldıraç</label>
           <input id="bt-lev" type="number" min="1" max="500" step="1" value="30">
         </div>
-        <div class="field">
+        <div class="field" title="Sınav dönemi, verinin son kısmını ayrı raporlar: parametreler yalnız geçmişe uyuyorsa orada görünür.">
           <label for="bt-test">Sınav dönemi % (0 = yok)</label>
           <input id="bt-test" type="number" min="0" max="90" step="5" value="0">
         </div>
       </div>
-      <small class="hint">Stop ATR ile ölçülür ve sinyal barının kapanışındaki ATR kullanılır. Aynı bar hem stop'a hem hedefe değerse stop sayılır. Sınav dönemi, verinin son kısmını ayrı raporlar: parametreler yalnız geçmişe uyuyorsa orada görünür.</small>
     </details>
     <div class="field wide">
       <label for="bt-prop">Prop firma profili</label>
-      <select id="bt-prop"><option value="">değerlendirme yok</option></select>
-      <small class="hint">Seçilirse simülasyon bu firmanın kurallarına karşı da yargılanır</small>
+      <select id="bt-prop" title="Seçilirse simülasyon bu firmanın kurallarına karşı da yargılanır"><option value="">değerlendirme yok</option></select>
     </div>
     <div class="actions">
       <button type="submit" class="primary" id="bt-run">Backtest çalıştır</button>
@@ -504,8 +503,7 @@
       <form id="pf-form" class="pf-body" novalidate>
         <label class="login-field">
           <span>E-posta</span>
-          <input id="pf-email" type="email" readonly>
-          <small class="muted">Giriş ve şifre sıfırlama adresi; buradan değiştirilemez.</small>
+          <input id="pf-email" type="email" readonly title="Giriş ve şifre sıfırlama adresi; buradan değiştirilemez.">
         </label>
         <label class="login-field">
           <span>Kullanıcı adı</span>
@@ -528,7 +526,7 @@
         <label class="login-field"><span>Mevcut şifre</span><input name="current" type="password" autocomplete="current-password" required></label>
         <label class="login-field">
           <span>Yeni şifre</span><input name="password" type="password" autocomplete="new-password" required>
-          <small class="muted">En az 12 karakter. Kelimelerden bir cümle de olur.</small>
+          <small class="muted">En az 12 karakter.</small>
         </label>
         <label class="login-field"><span>Yeni şifre (tekrar)</span><input name="password2" type="password" autocomplete="new-password" required></label>
         <p class="login-error" id="pw-error" role="alert" hidden></p>
@@ -766,8 +764,7 @@
         <label class="check-line wide" id="prop-trail-row">
           <input id="prop-trail" type="checkbox"> Takip başlangıç bakiyesinde dursun
         </label>
-        <label>Sıfırlama saati<input id="prop-reset" type="time" value="00:00" required>
-          <small>günlük limitin yenilendiği saat</small></label>
+        <label title="günlük limitin yenilendiği saat">Sıfırlama saati<input id="prop-reset" type="time" value="00:00" required></label>
         <label>Sıfırlama saat dilimi<select id="prop-zone"></select></label>
         <label class="check-line wide">
           <input id="prop-ofday" type="checkbox"> Günlük limit, o günün açılış bakiyesinin yüzdesi
@@ -782,8 +779,7 @@
         <label>Asgari kârlı gün<input id="prop-minprofit" type="number" min="0" step="1" value="0"></label>
         <label>Kârlı gün eşiği (%)<input id="prop-profitpct" type="number" min="0" max="100" step="any" value="0">
           <small>başlangıç bakiyesinin yüzdesi</small></label>
-        <label>Tutarlılık: en iyi gün payı (%)<input id="prop-bestday" type="number" min="0" max="100" step="any" value="0">
-          <small>ihlal sayılmaz, ödemeyi bekletir</small></label>
+        <label title="ihlal sayılmaz, ödemeyi bekletir">Tutarlılık: en iyi gün payı (%)<input id="prop-bestday" type="number" min="0" max="100" step="any" value="0"></label>
       </div>
       <h4>Diğer</h4>
       <div class="prop-grid">
@@ -838,7 +834,6 @@
   <button type="button" class="mn-btn" data-group="book"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M5 4.5h11.5a2 2 0 012 2V20H7a2 2 0 01-2-2z"/><path d="M5 17.5a2 2 0 012-2h11.5M9 8.5h6M9 11.5h4"/></svg><span>Journal</span></button>
 </nav>
 
-<script src="/lib/lightweight-charts.js"></script>
 <script src="/app.js" type="module"></script>
 </body>
 </html>

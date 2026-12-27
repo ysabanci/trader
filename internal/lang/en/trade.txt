@@ -164,11 +164,11 @@ Version
 
 MFE
 
-Henüz backtest işlemi yok. Geri oynatmada kaydettiğin işlemler de buraya düşer.
-No backtest trades yet. Trades you save in Replay show up here too.
+Henüz backtest işlemi yok.
+No backtest trades yet.
 
-Henüz işlem yok. Demo hesapta açtığın işlemler buraya kendiliğinden düşer.
-No trades yet. Trades you open on the demo account show up here on their own.
+Henüz işlem yok.
+No trades yet.
 
 + Backtest işlemi
 + Backtest trade
@@ -298,8 +298,8 @@ Previous day
 Sonraki gün
 Next day
 
-Bu gün işlem yok. “+ İşlem” ile ekle.
-No trades on this day. Add one with “+ Trade”.
+Bu gün işlem yok.
+No trades on this day.
 
 Bitti
 Done
@@ -312,9 +312,6 @@ Edit this trade
 
 Ekran görüntüsü ↗
 Screenshot ↗
-
-Ayrıntı girilmemiş: setup, seans, duygu ve dersi Düzenle'den ekleyebilirsin.
-No details entered: you can add setup, session, emotion and lesson with Edit.
 
 Günün K/Z
 Day P&L
@@ -431,9 +428,6 @@ Settings imported
 
 `${state.filter} hesabında henüz işlem yok.`
 `No trades in the ${state.filter} account yet.`
-
-Henüz işlem yok. İstatistikler ilk işlemle başlar.
-No trades yet. Statistics start with your first trade.
 
 İlk işlemini ekle
 Add your first trade
@@ -648,8 +642,8 @@ Net P&L
 `${a.overRisk} işlemde risk hedefi (%${fmtN(s.riskTarget * 100)}) aşıldı`
 `Risk target (${fmtN(s.riskTarget * 100)}%) exceeded in ${a.overRisk} trade${a.overRisk === 1 ? "" : "s"}`
 
-Ayrıntılar · performans, hesap durumu, seans / sembol / setup / gün / yön kırılımları
-Details · performance, account status, breakdowns by session / symbol / setup / day / side
+Ayrıntılar
+Details
 
 Umut verici, ama erken.
 Promising, but early.
@@ -825,9 +819,6 @@ Cost share
 Spread + komisyonun brüt beklentiden yediği pay
 Share of gross expectancy eaten by spread + commission
 
-Ayrıntılar · güvenilirlik tablosu, TP simülasyonu, challenge, maliyet
-Details · reliability table, TP simulation, challenge, costs
-
 1) Güvenilirlik — beklenti gerçek mi, şans mı?
 1) Reliability — is the expectancy real, or luck?
 
@@ -870,9 +861,6 @@ Positive, but could be luck
 `${g.n} işlem · ortalama ${R(g.mean)} · %95 alt sınır ${R(g.lower)}`
 `${g.n} trade${g.n === 1 ? "" : "s"} · average ${R(g.mean)} · 95% lower bound ${R(g.lower)}`
 
-Backtest'e işlem girdikçe burada karar çıkar.
-A verdict appears here as you add backtest trades.
-
 Kör teste göre.
 Based on the Blind test.
 
@@ -891,8 +879,14 @@ Changes are saved automatically.
 Hesap ve kurallar
 Account and rules
 
-`Bu kurallar her hesaba ayrı ayrı uygulanır: Challenge, Funded ve diğerleri bu başlangıç bakiyesinden başlar. ${demos.length > 1 ? "Demoların işlemleri kendi başlangıçlarından" : `Demo hesabın işlemleri kendi başlangıcından (${fmtN(demos[0])} $)`} hesaplanır.`
-`These rules apply to each account separately: Challenge, Funded and the rest all start from this starting balance. ${demos.length > 1 ? "Demo trades are calculated from their own starting balances" : `The demo account's trades are calculated from its own starting balance ($${fmtN(demos[0])})`}.`
+Bu kurallar her hesaba ayrı ayrı uygulanır: Challenge, Funded ve diğerleri bu başlangıç bakiyesinden başlar.
+These rules apply to each account separately: Challenge, Funded and the rest all start from this starting balance.
+
+Demoların işlemleri kendi başlangıçlarından hesaplanır.
+Demo trades are calculated from their own starting balances.
+
+`Demo hesabın işlemleri kendi başlangıcından (${fmtN(demos[0])} $) hesaplanır.`
+`The demo account's trades are calculated from its own starting balance ($${fmtN(demos[0])}).`
 
 Bu kurallar her hesaba ayrı ayrı uygulanır; her hesap bu başlangıç bakiyesinden başlar.
 These rules apply to each account separately; every account starts from this starting balance.
@@ -945,8 +939,11 @@ What shows in the dropdowns on the cards. Side, HTF Bias and Yes/No are fixed; t
 Sembol maliyetleri
 Symbol costs
 
-Spread + komisyon, fiyat biriminde, açılış ve kapanış toplamı (XAUUSD 0.35 = 35 cent). Backtest'in net R'si bunu düşer.
-Spread + commission in price units, opening and closing combined (XAUUSD 0.35 = 35 cents). The backtest's net R deducts it.
+Spread + komisyon, fiyat biriminde, açılış ve kapanış toplamı (XAUUSD 0.35 = 35 cent).
+Spread + commission in price units, opening and closing combined (XAUUSD 0.35 = 35 cents).
+
+Backtest'in net R'si bunu düşer.
+The backtest's net R deducts it.
 
 Maliyet
 Cost
@@ -975,8 +972,8 @@ Remove
 `${sym} sil`
 `Delete ${sym}`
 
-Henüz maliyet yok: backtest net R'si fiyatsız işlem maliyetini düşer.
-No costs yet: the backtest's net R deducts the cost of trades without prices.
+Henüz maliyet yok.
+No costs yet.
 
 ✓ Kaydedildi
 ✓ Saved
@@ -1134,8 +1131,8 @@ BUY
 Demo emir
 Demo order
 
-`\n    <div class="pop-head"><span>Demo emir · <b class="dt-sym"></b></span><button class="ghost small" data-act="close" title="Kapat">✕</button></div>\n    <div class="dt-body">\n      <div class="dt-sides">\n        <button type="button" class="dt-side sell" data-side="short"><span>SAT</span><b class="dt-bid">—</b></button>\n        <button type="button" class="dt-side buy" data-side="long"><span>AL</span><b class="dt-ask">—</b></button>\n      </div>\n      <div class="dt-types" role="group" aria-label="Emir türü">\n        <button type="button" data-type="market">Piyasa</button>\n        <button type="button" data-type="limit">Limit</button>\n        <button type="button" data-type="stop">Stop</button>\n      </div>\n      <label class="dt-row dt-price">Fiyat<input type="number" step="any" id="dt-price"></label>\n      <label class="dt-row">Lot<input type="number" step="any" min="0" id="dt-lots"></label>\n      <label class="dt-row">Stop loss<input type="number" step="any" min="0" id="dt-stop" placeholder="yok"></label>\n      <label class="dt-row">Take profit<input type="number" step="any" min="0" id="dt-target" placeholder="yok"></label>\n      <div class="dt-read" id="dt-read"></div>\n      <button type="button" class="primary dt-go" id="dt-go"></button>\n      <p class="dt-note">Demo: gerçek para yok. Emir sunucuda canlı fiyatla dolar; sayfa kapalıyken de SL/TP çalışır.</p>\n    </div>`
-`\n    <div class="pop-head"><span>Demo order · <b class="dt-sym"></b></span><button class="ghost small" data-act="close" title="Close">✕</button></div>\n    <div class="dt-body">\n      <div class="dt-sides">\n        <button type="button" class="dt-side sell" data-side="short"><span>SELL</span><b class="dt-bid">—</b></button>\n        <button type="button" class="dt-side buy" data-side="long"><span>BUY</span><b class="dt-ask">—</b></button>\n      </div>\n      <div class="dt-types" role="group" aria-label="Order type">\n        <button type="button" data-type="market">Market</button>\n        <button type="button" data-type="limit">Limit</button>\n        <button type="button" data-type="stop">Stop</button>\n      </div>\n      <label class="dt-row dt-price">Price<input type="number" step="any" id="dt-price"></label>\n      <label class="dt-row">Lots<input type="number" step="any" min="0" id="dt-lots"></label>\n      <label class="dt-row">Stop loss<input type="number" step="any" min="0" id="dt-stop" placeholder="none"></label>\n      <label class="dt-row">Take profit<input type="number" step="any" min="0" id="dt-target" placeholder="none"></label>\n      <div class="dt-read" id="dt-read"></div>\n      <button type="button" class="primary dt-go" id="dt-go"></button>\n      <p class="dt-note">Demo: no real money. The order fills on the server at the live price; SL/TP keep working while the page is closed.</p>\n    </div>`
+`\n    <div class="pop-head"><span>Demo emir · <b class="dt-sym"></b></span><button class="ghost small" data-act="close" title="Kapat">✕</button></div>\n    <div class="dt-body">\n      <div class="dt-sides">\n        <button type="button" class="dt-side sell" data-side="short"><span>SAT</span><b class="dt-bid">—</b></button>\n        <button type="button" class="dt-side buy" data-side="long"><span>AL</span><b class="dt-ask">—</b></button>\n      </div>\n      <div class="dt-types" role="group" aria-label="Emir türü">\n        <button type="button" data-type="market">Piyasa</button>\n        <button type="button" data-type="limit">Limit</button>\n        <button type="button" data-type="stop">Stop</button>\n      </div>\n      <label class="dt-row dt-price">Fiyat<input type="number" step="any" id="dt-price"></label>\n      <label class="dt-row">Lot<input type="number" step="any" min="0" id="dt-lots"></label>\n      <label class="dt-row">Stop loss<input type="number" step="any" min="0" id="dt-stop" placeholder="yok"></label>\n      <label class="dt-row">Take profit<input type="number" step="any" min="0" id="dt-target" placeholder="yok"></label>\n      <div class="dt-read" id="dt-read"></div>\n      <button type="button" class="primary dt-go" id="dt-go"></button>\n    </div>`
+`\n    <div class="pop-head"><span>Demo order · <b class="dt-sym"></b></span><button class="ghost small" data-act="close" title="Close">✕</button></div>\n    <div class="dt-body">\n      <div class="dt-sides">\n        <button type="button" class="dt-side sell" data-side="short"><span>SELL</span><b class="dt-bid">—</b></button>\n        <button type="button" class="dt-side buy" data-side="long"><span>BUY</span><b class="dt-ask">—</b></button>\n      </div>\n      <div class="dt-types" role="group" aria-label="Order type">\n        <button type="button" data-type="market">Market</button>\n        <button type="button" data-type="limit">Limit</button>\n        <button type="button" data-type="stop">Stop</button>\n      </div>\n      <label class="dt-row dt-price">Price<input type="number" step="any" id="dt-price"></label>\n      <label class="dt-row">Lots<input type="number" step="any" min="0" id="dt-lots"></label>\n      <label class="dt-row">Stop loss<input type="number" step="any" min="0" id="dt-stop" placeholder="none"></label>\n      <label class="dt-row">Take profit<input type="number" step="any" min="0" id="dt-target" placeholder="none"></label>\n      <div class="dt-read" id="dt-read"></div>\n      <button type="button" class="primary dt-go" id="dt-go"></button>\n    </div>`
 
 `<span class="muted">değer ${money(worth)} $ · fiyat %1 oynarsa ±${money(worth / 100)} $</span>`
 `<span class="muted">value $${money(worth)} · if price moves 1%, ±$${money(worth / 100)}</span>`
@@ -1152,8 +1149,8 @@ Demo order
 `Toplam = net değer − başlangıç (${money(f.start)} $)\nYüzde: toplam ÷ başlangıç`
 `Total = equity − starting balance ($${money(f.start)})\nPercent: total ÷ starting balance`
 
-`<p class="dd-empty">Açık pozisyon yok.${locked(v) ? "" : " Grafikteki AL / SAT ile işlem aç."}</p>`
-`<p class="dd-empty">No open positions.${locked(v) ? "" : " Use BUY / SELL on the chart to open a trade."}</p>`
+`<p class="dd-empty">Açık pozisyon yok.</p>`
+`<p class="dd-empty">No open positions.</p>`
 
 SL
 
@@ -1439,11 +1436,14 @@ Start over
 `Serbest demomdaki ${old.trades} işlemi de bu kurallarla say`
 `Also count the ${old.trades} trade${old.trades === 1 ? "" : "s"} from my practice demo under these rules`
 
-Sırayla kurallara vurulur: hedefi tutturduğu ya da limiti aştığı yerde o deneme biter, sonraki işlemler yeni denemeye yazılır. Serbest demonun yerini bunlar alır.
-They're run through the rules in order: the attempt ends where it hits the target or breaches the limit, and later trades go into a new attempt. These replace the practice demo.
+Sırayla kurallara vurulur: hedefi tutturduğu ya da limiti aştığı yerde o deneme biter, sonraki işlemler yeni denemeye yazılır.
+They're run through the rules in order: the attempt ends where it hits the target or breaches the limit, and later trades go into a new attempt.
 
-Firmanı, programını ve boyutunu seç. Demo o firmanın limitleri, hedefi ve komisyonuyla başlar: limit aşılınca kalır, hedef tamamlanınca geçer. Açık demoların da sürer.
-Pick your firm, program and size. The demo starts with that firm's limits, target and commission: it fails when a limit is breached and passes when the target is reached. Your open demos keep running too.
+Serbest demonun yerini bunlar alır.
+These replace the practice demo.
+
+Demo o firmanın limitleri, hedefi ve komisyonuyla başlar: limit aşılınca kalır, hedef tamamlanınca geçer.
+The demo starts with that firm's limits, target and commission: it fails when a limit is breached and passes when the target is reached.
 
 Kuralsız, serbest demo
 Practice demo, no rules
@@ -1851,23 +1851,11 @@ reached ✓
 Demoda açık pozisyon yok.
 No open positions in the demo.
 
-Açık pozisyon yok. Journal'da açık duran, lotu yazılı işlemlerin burada görünür.
-No open positions. Trades that are open in the Journal with lots entered show up here.
-
-Demoda işlem açtıkça bu rakamlar kendiliğinden değişir.
-These figures update on their own as you trade on the demo.
-
 Demoyu aç
 Open the demo
 
 Gerçek hesabımı izle
 Track my live account
-
-`Girdiğin bakiye ${money(v.account.balance)} (${stamp(v.account.balanceAt)})`
-`Balance you entered ${money(v.account.balance)} (${stamp(v.account.balanceAt)})`
-
-`+ sonra kapanan ${st.booked} işlem (${change(st.sinceAnchor)})`
-`+ ${st.booked} trade${st.booked === 1 ? "" : "s"} closed since (${change(st.sinceAnchor)})`
 
 `${v.unsized} canlı işlemde lot yok; hesaba katılamadı.`
 `${v.unsized} open trade${v.unsized === 1 ? "" : "s"} with no lots; not counted.`
@@ -1971,17 +1959,17 @@ Balance required
 Demo başlat
 Start demo
 
-Demo sanal parayla ve temiz bakiyeyle başlar, bu kurallara göre geçer ya da kalır. Gerçek hesabını izlemek firmadaki hesabın içindir; demo işlemlerin ona sayılmaz.
-The demo starts with virtual money and a clean balance, and passes or fails by these rules. Tracking your live account is for your account at the firm; demo trades don't count toward it.
+Demo sanal parayla ve temiz bakiyeyle başlar, bu kurallara göre geçer ya da kalır.
+The demo starts with virtual money and a clean balance, and passes or fails by these rules.
+
+Gerçek hesabını izlemek firmadaki hesabın içindir; demo işlemlerin ona sayılmaz.
+Tracking your live account is for your account at the firm; demo trades don't count toward it.
 
 Takibi başlat
 Start tracking
 
 Hesabı değiştir
 Change account
-
-Firmanı, programını ve hesabının boyutunu seç; hedef ve limitler kendiliğinden gelir.
-Pick your firm, program and account size; the target and limits fill in on their own.
 
 Kayıtlı profillerin
 Your saved profiles
@@ -2326,8 +2314,8 @@ same currency
 
 # trialstats.js
 
-Henüz deneme yok. Demo hesabı bir prop firmasının kurallarıyla başlat: hedefi tamamlayınca geçer, zarar limiti dolunca kalır, sonucu burada birikir.
-No attempts yet. Start the demo account with a prop firm's rules: it passes when it hits the target, fails when the loss limit is reached, and the results pile up here.
+Henüz deneme yok.
+No attempts yet.
 
 Yeni demo başlat
 Start a new demo
@@ -2382,9 +2370,6 @@ By firm
 
 `Kıyas için iki taraftan da en az ${ENOUGH} biten deneme gerekir; şimdiki fark şans olabilir.`
 `To compare, you need at least ${ENOUGH} finished attempts on both sides; the current gap could be chance.`
-
-Risk, işlem sayısı ve stop kullanımı iki tarafta birbirine yakın.
-Risk, trade count and stop use are close on both sides.
 
 Geçenler ve kalanlar
 Passed vs. failed
@@ -2538,9 +2523,6 @@ Order type
 
 Piyasa
 Market
-
-Demo: gerçek para yok. Emir sunucuda canlı fiyatla dolar; sayfa kapalıyken de SL/TP çalışır.
-Demo: no real money. Orders fill on the server at live prices; SL/TP work even with the page closed.
 
 Net değer = bakiye + açık K/Z
 Equity = balance + open P&L

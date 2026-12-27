@@ -15,7 +15,7 @@ import { api, money, signed } from "./core.js";
 import { logicalToX } from "./coords.js";
 
 const KEY = "trade-marks";
-const LWC = window.LightweightCharts;
+import { LWC } from "./lwc.js";
 
 let ctx = null; // { symbol, series, timeScale, bars, barSeconds, colors, price, changed, redraw }
 let trades = { symbol: "", list: [] };

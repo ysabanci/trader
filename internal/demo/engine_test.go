@@ -10,6 +10,7 @@ import (
 	"testing"
 	"time"
 
+	"trader/internal/keylevels"
 	"trader/internal/live"
 	"trader/internal/store"
 )
@@ -577,5 +578,34 @@ func TestTheWeekendMovesNothing(t *testing.T) {
 	i := slices.IndexFunc(hist, func(p store.DemoPosition) bool { return p.ID == long.ID })
 	if i < 0 || hist[i].Outcome != store.DemoHitSL || hist[i].Exit != 3609 {
 		t.Fatalf("açılışta kapanan: %+v", hist)
+	}
+}
+
+// On a holiday the answer says the date the market opens on; over a weekend it
+// is Sunday, as always.
+func TestAHolidaySaysWhenItOpens(t *testing.T) {
+	const gold = "binancef:XAUUSDT"
+	r := newRig(t)
+	r.e.OnQuote(gold, Quote{Bid: 3639, Ask: 3641, At: r.now})
+	ctx := context.Background()
+	got, err := r.e.Place(ctx, me, OrderRequest{Symbol: gold, Side: "long", Type: "market", Lots: 1})
+	if err != nil {
+		t.Fatal(err)
+	}
+	opens, _ := keylevels.BrokerOpens(time.Date(2026, 12, 25, 12, 0, 0, 0, time.UTC))
+	q, ok := quoteOf(live.Quote{Symbol: gold, Price: 3700, Closed: true, Opens: opens, Market: 3640, Received: r.now})
+	if !ok {
+		t.Fatalf("a closed market's quote: %+v", q)
+	}
+	r.e.OnQuote(gold, q)
+	const want = "piyasa kapalı; 27.12.2026 günü 17:00'de (New York) açılır"
+	if _, err := r.e.Place(ctx, me, OrderRequest{Symbol: gold, Side: "short", Type: "market", Lots: 1}); err == nil || err.Error() != want {
+		t.Errorf("a market order: %v", err)
+	}
+	if _, err := r.e.Close(me, got.(store.DemoPosition).ID, 0); err == nil || err.Error() != want {
+		t.Errorf("closing: %v", err)
+	}
+	if err := (Quote{Closed: true}).shut(); !errors.Is(err, errShut) {
+		t.Errorf("a weekend: %v", err)
 	}
 }

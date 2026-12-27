@@ -51,23 +51,22 @@ func TestVerifyRejectsHostileHashes(t *testing.T) {
 func TestUnknownAccountCostsTheSame(t *testing.T) {
 	ctx := context.Background()
 	h, _ := HashPassword(ctx, "gercek-sifre-uzun-1")
-	measure := func(f func()) time.Duration {
-		best := time.Hour
-		for i := 0; i < 5; i++ {
-			s := time.Now()
-			f()
-			if d := time.Since(s); d < best {
-				best = d
-			}
+	timed := func(f func()) time.Duration {
+		s := time.Now()
+		f()
+		return time.Since(s)
+	}
+	// In turn, and the fastest of each: on a busy machine either may be slow at
+	// any moment, but neither is ever faster than it is.
+	real, burn := time.Hour, time.Hour
+	for i := range 30 {
+		real = min(real, timed(func() { VerifyPassword(ctx, h, "yanlis-sifre-uzun-1") }))
+		burn = min(burn, timed(func() { BurnVerify(ctx, "yanlis-sifre-uzun-1") }))
+		if ratio := float64(burn) / float64(real); i >= 4 && ratio > 0.6 && ratio < 1.6 {
+			return
 		}
-		return best
 	}
-	real := measure(func() { VerifyPassword(ctx, h, "yanlis-sifre-uzun-1") })
-	burn := measure(func() { BurnVerify(ctx, "yanlis-sifre-uzun-1") })
-	ratio := float64(burn) / float64(real)
-	if ratio < 0.6 || ratio > 1.6 {
-		t.Fatalf("hesap yokken süre farklı: gerçek %v, sahte %v", real, burn)
-	}
+	t.Fatalf("hesap yokken süre farklı: gerçek %v, sahte %v", real, burn)
 }
 
 func TestHashingIsBounded(t *testing.T) {

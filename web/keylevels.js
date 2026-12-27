@@ -523,9 +523,11 @@ export function keyLevelsBar(b, sec) {
   after(r);
 }
 
-// keyLevelsQuote folds a live price in, at the market's own time for it.
+// keyLevelsQuote folds a live price in, at the market's own time for it. While
+// the market is shut the price is the perpetual's and in no period: the month
+// goes on over a weekend, and the week over a holiday.
 export function keyLevelsQuote(q) {
-  if (S.replayAt !== null || !S.data || q.symbol !== S.symbol || !Number.isFinite(q.price)) return;
+  if (S.replayAt !== null || !S.data || q.closed || q.symbol !== S.symbol || !Number.isFinite(q.price)) return;
   const t = q.time ? Math.floor(new Date(q.time).getTime() / 1000) : Math.floor(Date.now() / 1000);
   after(foldBar(S.data, t, t, q.price, q.price, S.base?.at));
 }

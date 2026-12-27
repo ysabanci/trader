@@ -77,6 +77,8 @@ func newAuthEnv(t *testing.T) *authEnv {
 	e := &authEnv{t: t, srv: srv, st: st, clock: time.Date(2026, 9, 29, 12, 0, 0, 0, time.UTC), note: note}
 	srv.sessions.now = func() time.Time { return e.clock }
 	e.h = srv.Handler()
+	// Before the database closes: what a guest who left is still being deleted from.
+	t.Cleanup(srv.sessions.tidying.Wait)
 
 	hash, err := auth.HashPassword(context.Background(), testPassword)
 	if err != nil {

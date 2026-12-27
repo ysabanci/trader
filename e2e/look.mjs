@@ -42,6 +42,9 @@ await pick("grafit");
 await system("dark");
 check("GR5 kapatılınca sistem temaya karışmaz", (await root()).theme === "grafit", JSON.stringify(await root()));
 
+// The candle is the chart's, which is made when the chart is first opened.
+await b.js(`document.querySelector('.tab[data-view="chart"]').click()`); await sleep(2500);
+await b.js(`document.getElementById('look-menu-btn').click()`); await sleep(500);
 const green = await root(), hollow = await candle();
 await press('.lk-seg [data-value="blue"]');
 const blue = await root(), blueCandle = await candle();

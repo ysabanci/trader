@@ -981,7 +981,7 @@ function emit(type, data) {
 // The latest quote per symbol, so a page that renders later still has prices.
 export const quotes = new Map();
 
-// marketQuote is what a symbol is worth: its quote, or in the weekend what its
+// marketQuote is what a symbol is worth: its quote, or while it is shut what its
 // market closed at. The price that still moves then is the perpetual's, and no
 // stop, order or alert goes by it either (internal/live/hub.go).
 export function marketQuote(symbol) {
@@ -989,8 +989,19 @@ export function marketQuote(symbol) {
   if (!q?.closed) return q || null;
   return q.market > 0 ? { ...q, price: q.market, bid: q.market, ask: q.market } : null;
 }
+// opensOn is the day a market that a holiday keeps shut opens again, as New York
+// counts it; "" over an ordinary weekend, whose end needs no date.
+const dtOpens = new Intl.DateTimeFormat("tr-TR", { weekday: "long", day: "numeric", month: "long", timeZone: "America/New_York" });
+export function opensOn(symbol) {
+  const q = quotes.get(symbol);
+  return q?.closed && q.opens ? dtOpens.format(new Date(q.opens)) : "";
+}
 // shutWhy says why nothing can be dealt in a symbol now; "" while it can.
-export const shutWhy = (symbol) => (quotes.get(symbol)?.closed ? "Piyasa kapalı; pazar 17:00'de (New York) açılır" : "");
+export function shutWhy(symbol) {
+  if (!quotes.get(symbol)?.closed) return "";
+  const on = opensOn(symbol);
+  return on ? `Piyasa kapalı; ${on} 17:00'de (New York) açılır` : "Piyasa kapalı; pazar 17:00'de (New York) açılır";
+}
 
 let source, retry = 1000, retryTimer = null, snapshots = 0;
 

@@ -503,8 +503,8 @@ This symbol
 Hepsi
 All
 
-Alarm yok. + Fiyat alarmı ile kur; grafikte çizime sağ tıkla → Alarm kur, ya da imleç bir fiyattayken ⌥A.
-No alerts. Set one with + Price alert; right-click a drawing on the chart → Set alert, or press ⌥A while the cursor is on a price.
+Alarm yok.
+No alerts.
 
 Notu kısalt
 Shorten note
@@ -703,6 +703,12 @@ BTC liquidation zones
 Demo hesap: dolan emir, SL, TP, geçti ya da kaldı
 Demo account: filled orders, SL, TP, passed or failed
 
+Haftalık özet (pazar 20:00)
+Weekly summary (Sunday 20:00)
+
+Haftalık özet: pazar 20:00'de o haftanın işlemleri
+Weekly summary: that week's trades, Sunday at 20:00
+
 Haber uyarıları
 News warnings
 
@@ -838,8 +844,8 @@ No source selected.
 yükleniyor…
 loading…
 
-Bu filtreyle haber yok. Kaynaklar'ın yanındaki ↻ ile yenileyebilirsin.
-No news with this filter. You can refresh with the ↻ next to Sources.
+Bu filtreyle haber yok.
+No news with this filter.
 
 `${items.length}${more ? "+" : ""} başlık`
 `${items.length}${more ? "+" : ""} headline${items.length === 1 && !more ? "" : "s"}`
@@ -1783,9 +1789,6 @@ Live account
 `${active} alarm kurulu`
 `${active} alert${active === 1 ? "" : "s"} set`
 
-Henüz tetiklenen alarm yok.
-No alerts triggered yet.
-
 Haber yok.
 No news.
 
@@ -1852,9 +1855,6 @@ Hollow
 
 Hareketi azalt
 Reduce motion
-
-Seçimlerin hesabına kaydolur; telefonda ve bilgisayarda aynı olur.
-Your choices are saved to your account, so your phone and computer look the same.
 
 Seçenekler
 Options

@@ -116,9 +116,9 @@ try {
   await js(`document.getElementById('guard-pill').click()`); await sleep(900);
   const shown = await panel();
   await press(PANEL, "Gerçek hesap");
-  const other = { ...(await bar()), text: await panel() };
+  const other = { ...(await bar()), text: await panel(), note: await js(`document.querySelector('${PANEL} .guard-sub')?.title || ''`) };
   check("P0j2 üst çubuk demoyu izliyor; panelde Demo ve Gerçek hesap sekmeleri, seçilen üst çubukta", own.label === "demo günlük" && own.left === "1,250.00" && /^Demo · /.test(own.tip) && /demo hesabın/.test(shown) && /Demo Gerçek hesap/.test(shown)
-    && other.label === "gerçek günlük" && /gerçek hesabın/.test(other.text) && /demo işlemlerin buna sayılmaz/.test(other.text), JSON.stringify({ own, other: { ...other, text: other.text.slice(0, 120) }, shown: shown.slice(0, 160) }));
+    && other.label === "gerçek günlük" && /gerçek hesabın/.test(other.text) && /demo işlemlerin buna sayılmaz/.test(other.note), JSON.stringify({ own, other: { ...other, text: other.text.slice(0, 120) }, shown: shown.slice(0, 160) }));
   // Turning to a demo in its pane brings it back up there, on every device.
   await js(`(() => { const s = document.getElementById('dd-demo'); s.dispatchEvent(new Event('change', { bubbles: true })); })()`); await sleep(1500);
   const back = await bar();

@@ -72,7 +72,8 @@ type sessionManager struct {
 	failures int                 // failed sign-ins since the last digest
 	failIPs  map[string]struct{} // distinct sources among them
 
-	guests *guestDesk // who looks at the sample account (guest.go)
+	guests  *guestDesk     // who looks at the sample account (guest.go)
+	tidying sync.WaitGroup // guests who left being deleted; tests wait on it
 }
 
 // EnableSessions turns sign-in on. From here every request outside
@@ -345,7 +346,11 @@ func (s *Server) logout(w http.ResponseWriter, r *http.Request) {
 	noStore(w)
 	if isGuest(r) {
 		s.sessions.guests.drop(authedOf(r).session.Hash)
-		go s.forgetGuests()
+		s.sessions.tidying.Add(1)
+		go func() {
+			defer s.sessions.tidying.Done()
+			s.forgetGuests()
+		}()
 	} else if a := authedOf(r); a != nil {
 		s.store.DeleteSession(a.session.Hash)
 		s.store.LogAuthEvent(store.AuthEvent{Time: time.Now(), UserID: a.user.ID, Email: a.user.Email, Kind: "logout",

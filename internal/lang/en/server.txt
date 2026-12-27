@@ -2656,6 +2656,34 @@ unchanged
 görünüm ayarı geçersiz
 the appearance setting isn't valid
 
+# server/weekly.go: the week in a message
+📒 Haftan
+📒 Your week
+
+%d işlem
+%d trade(s)
+
+kazanma oranı %d%%
+win rate %d%%
+
+en iyi sembol %s %s
+best symbol %s %s
+
+en kötü sembol %s %s
+worst symbol %s %s
+
+en çok kaybettiren saat %s
+hour that lost the most %s
+
+geçen hafta işlem yoktu
+no trades last week
+
+geçen hafta
+last week
+
 # demo/engine.go: a closed market
 piyasa kapalı; pazar 17:00'de (New York) açılır
 the market is closed; it opens Sunday at 17:00 (New York)
+
+piyasa kapalı; %s günü 17:00'de (New York) açılır
+the market is closed; it opens on %s at 17:00 (New York)

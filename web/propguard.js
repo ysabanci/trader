@@ -264,7 +264,7 @@ function paintPill(m) {
   if (was && was !== lv && lv !== "idle") { void pill.offsetWidth; pill.classList.add("gp-pulse"); }
   const shield = svg("M12 3l7 3v5.5c0 4.4-3 8-7 9.5-4-1.5-7-5.1-7-9.5V6z");
   shield.classList.add("gp-icon");
-  if (!m) {
+  if (!m?.binding) { // no account, or a demo under no limit
     const why = state.view?.error;
     pill.replaceChildren(shield, el("span", { class: "gp-label", text: "Prop" }));
     pill.title = why || "Prop hesabı: günlük ve toplam zarar limitine kalan. Kurmak için tıkla.";
@@ -387,7 +387,7 @@ function render() {
     el("div", { class: "pop-head guard-head" }, [
       el("div", {}, [
         el("div", { text: demo ? p.name : profileName(p) }),
-        el("div", { class: "guard-sub", text: `${demo ? "demo hesabın" : "gerçek hesabın"}${p.currency === "USD" ? "" : ` · ${p.currency}`} · günlük limitin yenilenmesi ${clock(st.nextReset)}` }),
+        el("div", { class: "guard-sub", title: demo ? null : "Firmadaki gerçek hesabını izler; demo işlemlerin buna sayılmaz. Platformdan saparsa Bakiye'den düzelt.", text: `${demo ? "demo hesabın" : "gerçek hesabın"}${p.currency === "USD" ? "" : ` · ${p.currency}`} · günlük limitin yenilenmesi ${clock(st.nextReset)}` }),
       ]),
       demo ? null : el("button", { type: "button", class: "ghost small", text: "Bakiye", title: "Platformdaki bakiyeyi gir", onclick: () => { state.editing = true; render(); } }),
     ]),
@@ -398,7 +398,7 @@ function render() {
         `Net değer = bakiye + açık K/Z\n= ${money(st.balance)} ${plus(m.open)}`),
       figure("Bakiye", money(st.balance), "", "", demo
         ? `Bakiye = başlangıç + kapanan işlemler\n= ${money(v.account.balance)} ${plus(st.balance - v.account.balance)}`
-        : "Bakiye = girdiğin bakiye + o andan sonra Journal'da kapanan lotlu işlemlerin K/Z'si" + `\n= ${money(v.account.balance)} ${plus(st.sinceAnchor || 0)}`),
+        : "Bakiye = girdiğin bakiye + o andan sonra Journal'da kapanan lotlu işlemlerin K/Z'si" + `\n= ${money(v.account.balance)} (${stamp(v.account.balanceAt)}) ${plus(st.sinceAnchor || 0)}`),
       figure("Açık K/Z", change(m.open), cls(m.open), "",
         `Her açık pozisyon: (canlı fiyat − giriş) × lot × kontrat büyüklüğü × kur${demo ? " − komisyon" : ""}` + "\nLong bid'le, short ask'le değerlenir (kapatınca alacağın fiyat)"),
       figure("Bugün kapanan", change(st.today), cls(st.today), "",
@@ -424,18 +424,14 @@ function render() {
       !demo && m.target.left <= 0 && nextPhase(state.presets, p) ? el("button", { type: "button", class: "primary small guard-next", text: passed(nextPhase(state.presets, p)), onclick: () => advance(p, nextPhase(state.presets, p)) }) : null,
     ]) : null,
     stopsLine(m),
-    positions(v.positions, demo ? "Demoda açık pozisyon yok." : "Açık pozisyon yok. Journal'da açık duran, lotu yazılı işlemlerin burada görünür."),
+    positions(v.positions, demo ? "Demoda açık pozisyon yok." : "Açık pozisyon yok."),
     el("div", { class: "guard-foot muted" }, demo ? [
-      el("div", { text: "Demoda işlem açtıkça bu rakamlar kendiliğinden değişir." }),
       el("div", { class: "guard-links" }, [
         el("button", { type: "button", class: "linkish", text: "Demoyu aç", onclick: () => { close(); state.openDemo(); } }),
         state.real?.standing ? null : el("button", { type: "button", class: "linkish", id: "guard-follow", text: "Gerçek hesabımı izle", onclick: () => { Object.assign(state, { editing: true, choosing: true }); render(); } }),
       ]),
     ] : [
-      el("div", { text: `Girdiğin bakiye ${money(v.account.balance)} (${stamp(v.account.balanceAt)})` +
-        (st.booked ? ` + sonra kapanan ${st.booked} işlem (${change(st.sinceAnchor)})` : "") }),
       v.unsized ? el("div", { class: "guard-warn", text: `${v.unsized} canlı işlemde lot yok; hesaba katılamadı.` }) : null,
-      el("div", { text: "Firmadaki gerçek hesabını izler; demo işlemlerin buna sayılmaz. Platformdan saparsa Bakiye'den düzelt." }),
       el("div", { class: "guard-links" }, [el("button", { type: "button", class: "linkish", id: "guard-try", text: "Bu kurallarla demo başlat", onclick: tryOnDemo(p) })]),
     ]),
   ].filter(Boolean);
@@ -528,12 +524,12 @@ function form() {
   return v?.account && v?.profile && !state.choosing ? balanceForm(v) : setupForm(v);
 }
 
-const formHead = (title, sub, back) => el("div", { class: "pop-head guard-head" }, [
-  el("div", {}, [el("div", { text: title }), el("div", { class: "guard-sub", text: sub })]),
+const formHead = (title, back) => el("div", { class: "pop-head guard-head" }, [
+  el("div", { text: title }),
   back ? el("button", { type: "button", class: "ghost small", text: "Vazgeç", onclick: back }) : null,
 ]);
 
-const field = (text, input) => el("label", { class: "guard-field" }, [text, input]);
+const field = (text, input, title = null) => el("label", { class: "guard-field", title }, [text, input]);
 
 // figures is what is read off the platform. Only the balance is needed; the
 // day's opening and the peak matter to an account traded before now.
@@ -546,7 +542,7 @@ function figures(balance, more = "Bu hesapta daha önce işlem yaptım") {
   return {
     now, all: [now, dayStart, peak],
     node: el("div", { class: "guard-fields" }, [
-      field("Güncel bakiye", now),
+      field("Güncel bakiye", now, "Platformda gördüğün bakiyeyi gir; sonra kapanan işlemler Journal'dan kendiliğinden eklenir."),
       el("details", { class: "guard-more" }, [
         el("summary", { text: more }),
         el("div", { class: "guard-fields" }, [field("Bugünün başındaki bakiye", dayStart), peakRow]),
@@ -633,10 +629,9 @@ function setupForm(v) {
   for (const i of nums.all) i.addEventListener("keydown", (ev) => { if (ev.key === "Enter") save(); });
   const where = el("div", { class: "guard-where" }, [
     el("div", { class: "guard-ways" }, [
-      el("button", { type: "button", class: "primary small", id: "guard-demo", text: "Demo başlat", onclick: (ev) => tryOnDemo(chosen)(ev) }),
-      el("button", { type: "button", class: "ghost small", id: "guard-real", text: "Gerçek hesabımı izle", onclick: () => follow(true) }),
+      el("button", { type: "button", class: "primary small", id: "guard-demo", text: "Demo başlat", title: "Demo sanal parayla ve temiz bakiyeyle başlar, bu kurallara göre geçer ya da kalır.", onclick: (ev) => tryOnDemo(chosen)(ev) }),
+      el("button", { type: "button", class: "ghost small", id: "guard-real", text: "Gerçek hesabımı izle", title: "Gerçek hesabını izlemek firmadaki hesabın içindir; demo işlemlerin ona sayılmaz.", onclick: () => follow(true) }),
     ]),
-    el("p", { class: "dlg-note", text: "Demo sanal parayla ve temiz bakiyeyle başlar, bu kurallara göre geçer ya da kalır. Gerçek hesabını izlemek firmadaki hesabın içindir; demo işlemlerin ona sayılmaz." }),
   ]);
   const real = el("div", { class: "guard-fields", hidden: "" }, [nums.node, error,
     el("div", { class: "guard-actions" }, [el("span"), el("button", { type: "button", class: "primary small", id: "guard-start", text: "Takibi başlat", onclick: save })])]);
@@ -647,7 +642,7 @@ function setupForm(v) {
   if (state.preset) picker.ready.then(() => { if (state.preset) { picker.set(state.preset); follow(true); } });
   else if (state.pick) show(saved.find((p) => p.id === state.pick) || null);
   return [
-    formHead(v?.account ? "Hesabı değiştir" : "Prop firmanı seç", "Firmanı, programını ve hesabının boyutunu seç; hedef ve limitler kendiliğinden gelir.",
+    formHead(v?.account ? "Hesabı değiştir" : "Prop firmanı seç",
       state.view?.standing ? () => { Object.assign(state, { editing: false, choosing: false, preset: null }); render(); } : null),
     el("div", { class: "guard-form" }, [
       // One set up before is a press away, ahead of the questions.
@@ -674,7 +669,7 @@ function balanceForm(v) {
   for (const i of nums.all) i.addEventListener("keydown", (ev) => { if (ev.key === "Enter") save(); });
   const next = nextPhase(state.presets, p);
   return [
-    formHead("Bakiyeyi güncelle", "Platformda gördüğün bakiyeyi gir; sonra kapanan işlemler Journal'dan kendiliğinden eklenir.",
+    formHead("Bakiyeyi güncelle",
       v.standing ? () => { state.editing = false; render(); } : null),
     el("div", { class: "guard-form" }, [
       el("div", { class: "guard-acct" }, [

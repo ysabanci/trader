@@ -1,12 +1,15 @@
 package server
 
 import (
+	"cmp"
 	"errors"
+	"io/fs"
 	"log"
 	"net/http"
 	"regexp"
 	"time"
 
+	"trader/internal/chartimg"
 	"trader/internal/live"
 	"trader/internal/store"
 )
@@ -57,6 +60,33 @@ func (s *Server) lookOf(own string) *look {
 		log.Printf("görünüm: %s okunamadı: %v", own, err)
 	}
 	return nil
+}
+
+// chartTheme is the account's look for a chart drawn here, the bot's: its theme
+// with its own up and down, hollow candles where it has them. Nil, the default,
+// for a chat that speaks for nobody and for an account that has chosen none.
+func (s *Server) chartTheme(own string) *chartimg.Theme {
+	if own == "" {
+		return nil
+	}
+	l := s.lookOf(own)
+	if l == nil {
+		return nil
+	}
+	s.themes.Do(func() {
+		if css, err := fs.ReadFile(s.web, "themes.css"); err == nil {
+			s.themesRead = chartimg.Themes(css)
+		}
+	})
+	th, ok := s.themesRead[cmp.Or(l.Theme, "grafit")]
+	if !ok {
+		return nil
+	}
+	if blue, has := s.themesRead[cmp.Or(l.Theme, "grafit")+"/"+l.Rise]; has {
+		th = blue
+	}
+	th.Hollow = l.Candle == "hollow"
+	return &th
 }
 
 // saveLook keeps a look for the account and hands it to the account's other

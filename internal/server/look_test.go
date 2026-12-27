@@ -3,10 +3,13 @@ package server
 import (
 	"encoding/json"
 	"net/http/httptest"
+	"os"
 	"strings"
 	"testing"
+	"testing/fstest"
 	"time"
 
+	"trader/internal/chartimg"
 	"trader/internal/live"
 )
 
@@ -82,5 +85,33 @@ func TestLookTakesOnlyWords(t *testing.T) {
 	}
 	if got := e.srv.lookOf(u.Owner()); got != nil {
 		t.Errorf("reddedilen kaydedildi: %+v", got)
+	}
+}
+
+// A chart the bot sends wears what the account's pages do.
+func TestBotChartWearsTheAccountsLook(t *testing.T) {
+	e := newAuthEnv(t)
+	css, err := os.ReadFile("../../web/themes.css")
+	if err != nil {
+		t.Fatal(err)
+	}
+	e.srv.web = fstest.MapFS{"themes.css": &fstest.MapFile{Data: css}}
+	u, err := e.st.UserByEmail(testEmail)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if e.srv.chartTheme("") != nil || e.srv.chartTheme(u.Owner()) != nil {
+		t.Fatal("seçilmemiş görünüm varsayılan değil")
+	}
+	_, c := e.login(reqOpts{https: true})
+	e.do("POST", "/api/look", reqOpts{cookie: c, https: true, body: `{"theme":"kagit","rise":"blue","candle":"hollow"}`})
+	want := chartimg.Themes(css)["kagit/blue"]
+	want.Hollow = true
+	if got := e.srv.chartTheme(u.Owner()); got == nil || *got != want {
+		t.Fatalf("%+v, beklenen %+v", got, want)
+	}
+	e.do("POST", "/api/look", reqOpts{cookie: c, https: true, body: `{"theme":"baska"}`})
+	if e.srv.chartTheme(u.Owner()) != nil {
+		t.Error("bilinmeyen tema varsayılana dönmedi")
 	}
 }
