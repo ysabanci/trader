@@ -264,7 +264,7 @@ function paintPill(m) {
   if (was && was !== lv && lv !== "idle") { void pill.offsetWidth; pill.classList.add("gp-pulse"); }
   const shield = svg("M12 3l7 3v5.5c0 4.4-3 8-7 9.5-4-1.5-7-5.1-7-9.5V6z");
   shield.classList.add("gp-icon");
-  if (!m) {
+  if (!m?.binding) { // no account, or a demo under no limit
     const why = state.view?.error;
     pill.replaceChildren(shield, el("span", { class: "gp-label", text: "Prop" }));
     pill.title = why || "Prop hesabı: günlük ve toplam zarar limitine kalan. Kurmak için tıkla.";
