@@ -1651,9 +1651,6 @@ Month
 3 Ay
 3 months
 
-`Net değer · ${acct ? `${acct} hesabı` : "hesabın"} · ${date({ weekday: "long", day: "numeric", month: "long" }).format(at(today))}`
-`Equity · ${acct ? `${acct} account` : "your account"} · ${date({ weekday: "long", day: "numeric", month: "long" }).format(at(today))}`
-
 `başlangıç ${date({ day: "numeric", month: "long" }).format(at(days[0].date))}`
 `since ${date({ day: "numeric", month: "long" }).format(at(days[0].date))}`
 
@@ -1674,12 +1671,6 @@ done
 
 `Kalan = hedef − bakiye = ${fmt(start + target)} − ${fmt(closed)}\nHedef ${fmt(target, 0)} $ kâr (${live ? "firmanın kuralı" : "Journal › Ayarlar"}); açık işlemler kapanınca sayılır`
 `Left = target − balance = ${fmt(start + target)} − ${fmt(closed)}\nTarget $${fmt(target, 0)} profit (${live ? "the firm's rule" : "Journal › Settings"}); counted once open trades close`
-
-Bakiye çizgisi, K/Z'si girilmiş ikinci işlem gününden sonra burada görünür.
-The balance line appears here after your second day with P&L entered.
-
-Journal'a işlem ekle
-Add a trade to Journal
 
 `Başlangıç ${fmt(start, 0)} $`
 `Start $${fmt(start, 0)}`
@@ -2118,6 +2109,18 @@ paused
 
 tr-TR
 en-GB
+
+Tam ekran
+Full screen
+
+Tam ekrandan çık
+Exit full screen
+
+Tarayıcı tam ekrana izin vermedi
+The browser didn't allow full screen
+
+fullscreen büyük pencere
+fullscreen big window
 
 `${list.length} bekleyen`
 `${list.length} pending`

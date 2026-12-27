@@ -217,7 +217,8 @@ export function balanceChart(days, o) {
 // itself: one line in the page's ink, no axis. The start is drawn, since
 // above or below it is what the eye asks, and the goal while it is near
 // enough not to flatten the line; the day under the pointer names its
-// figures.
+// figures. least is the span under which a line is drawn level: two dollars off a
+// start of five thousand are no cliff.
 export function balanceLine(days, o) {
   const host = el("div", { class: "bl-host" });
   const tip = el("div", { class: "bc-tip", hidden: "" });
@@ -239,7 +240,8 @@ export function balanceLine(days, o) {
     const X = (i) => edge + (i / (n - 1)) * (W - 2 * edge);
     const low = Math.min(o.start, ...bals), high = Math.max(o.start, ...bals);
     const goal = o.goal > high && o.goal - high <= 1.5 * (high - low) ? o.goal : 0;
-    const y = scale(low, goal || high, top, H0 - top - bottom, 0.06);
+    const slack = goal ? 0 : Math.max(0, (o.least || 0) - (high - low)) / 2;
+    const y = scale(low - slack, (goal || high) + slack, top, H0 - top - bottom, 0.06);
     const root = svg("svg", { width: W, height: H0, class: "bc-svg", role: "img",
       "aria-label": `Bakiye ${n} işlem gününde ${o.money(days[0].balance)} → ${o.money(days.at(-1).balance)}` });
     const pts = days.map((d, i) => `${X(i).toFixed(1)},${y(d.balance).toFixed(1)}`);
@@ -266,7 +268,7 @@ export function balanceLine(days, o) {
       svg("polyline", { points: pts.join(" "), class: "bl-line" }),
       ...levels.map((l) => l.label),
       svg("circle", { cx: X(n - 1), cy: y(bals.at(-1)), r: 3.5, class: "bl-end" }),
-      text(0, H0 - 5, o.day(days[0].date), "start"), text(W, H0 - 5, o.day(days.at(-1).date), "end"),
+      ...(days[0].date === days.at(-1).date ? [] : [text(0, H0 - 5, o.day(days[0].date), "start")]), text(W, H0 - 5, o.day(days.at(-1).date), "end"),
     );
     const cross = svg("line", { y1: top, y2: H0 - bottom, class: "bc-cross", visibility: "hidden" });
     const dot = svg("circle", { r: 4, class: "bl-end", visibility: "hidden" });
@@ -280,9 +282,12 @@ export function balanceLine(days, o) {
       dot.setAttribute("cx", x); dot.setAttribute("cy", y(d.balance)); dot.setAttribute("visibility", "visible");
       tip.replaceChildren(
         el("b", { text: o.day(d.date, true) }),
-        el("span", { text: `Bakiye ${o.money(d.balance)}` }),
-        el("span", { class: d.pnl === null ? "" : `dir ${d.pnl > 0 ? "pos" : d.pnl < 0 ? "neg" : ""}`, text: `Gün ${d.pnl === null ? "—" : o.signed(d.pnl)}` }),
-        el("span", { text: `${d.n} işlem` }),
+        el("span", { text: d.now ? `Net değer ${o.money(d.balance)}` : `Bakiye ${o.money(d.balance)}` }),
+        // A point no trade made: where the account began, or where it is now.
+        ...(d.n ? [
+          el("span", { class: d.pnl === null ? "" : `dir ${d.pnl > 0 ? "pos" : d.pnl < 0 ? "neg" : ""}`, text: `Gün ${d.pnl === null ? "—" : o.signed(d.pnl)}` }),
+          el("span", { text: `${d.n} işlem` }),
+        ] : []),
       );
       tip.hidden = false;
       const tw = tip.offsetWidth;

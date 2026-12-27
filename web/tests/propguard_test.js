@@ -4,7 +4,7 @@
 // side of the book they would close on, the floor that binds first, and what
 // the open stops would leave.
 import { measure, propRisk, fromDemo, inUse, news, _guard } from "../propguard.js";
-import { quotes } from "../core.js";
+import { quotes, standBar } from "../core.js";
 
 let failed = 0;
 const check = (name, ok, detail = "") => {
@@ -99,6 +99,27 @@ _guard.state.demo = used; _guard.state.view = used;
 check("Journal fişi demoya değil gerçek hesaba bakar", propRisk(1000)?.left === measure(view).binding.left);
 _guard.state.real = null;
 check("gerçek hesap yokken fişte limit yok", propRisk(1000) === null);
+
+// Where an account stands on its bar: the floor on the left, the target on the
+// right, what was made between the start and now. A node is all it needs of a page.
+globalThis.document = { createElement: () => ({ style: {}, parts: [], append(n) { this.parts.push(n); }, setAttribute() {} }) };
+const bar = (s, mini) => { const n = standBar(s, mini), at = Object.fromEntries([...n.style.cssText.matchAll(/--(\w):([\d.]+)%/g)].map((m) => [m[1], +m[2]])); return { ...at, kind: n.className, tick: n.parts.length }; };
+const down = bar({ floor: 4850, start: 5000, target: 5450, now: 4950, day: 4860 });
+check("zarar başlangıcın soluna dolar", down.kind === "stand neg" && down.s === 25 && down.b === 25 && near(down.a, 16.7) && down.tick === 1 && near(down.d, 1.7), JSON.stringify(down));
+const up = bar({ floor: 4850, start: 5000, target: 5450, now: 5150, day: 4850 });
+check("kâr sağına dolar, tabandaki günlük limitin işareti olmaz", up.kind === "stand pos" && up.a === 25 && up.b === 50 && up.tick === 0, JSON.stringify(up));
+const past = bar({ floor: 4850, start: 5000, target: 5450, now: 4800 }), won = bar({ floor: 4850, start: 5000, target: 5450, now: 5500 }, true);
+check("sınırların ötesi uçta biter", past.a === 0 && won.b === 100 && won.kind === "stand mini pos", JSON.stringify({ past, won }));
+const funded = bar({ floor: 4850, start: 5000, now: 5000, day: 4900 });
+check("hedefsiz hesapta başlangıç ortada", funded.s === 50 && funded.kind === "stand" && funded.tick === 1, JSON.stringify(funded));
+const trailed = bar({ floor: 5000, start: 5000, target: 5450, now: 5200 });
+check("taban başlangıca kadar çıkınca çizgi sol uçta", trailed.s === 0 && trailed.a === 0 && near(trailed.b, 44.4), JSON.stringify(trailed));
+// A floor that climbed with the best balance: a bar full at the first cent of
+// profit, or one that measures the room from the start, says nothing true.
+const locked = bar({ floor: 5000, start: 5000, now: 5050 });
+check("başlangıca kilitli tabanda hedefsiz çubuk hemen dolmaz", locked.s === 0 && near(locked.b, 10), JSON.stringify(locked));
+const above = bar({ floor: 5200, start: 5000, target: 6000, now: 5400 });
+check("başlangıcı geçmiş tabanda oda tabandan ölçülür", above.s === 0 && near(above.b, 25), JSON.stringify(above));
 
 if (failed) {
   console.log(`${failed} kontrol başarısız`);

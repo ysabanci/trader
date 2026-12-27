@@ -7,7 +7,7 @@
 import {
   $, $$, el, refill, svg, api, post, css, toast, guard, onLive, quotes,
   signed, digitsFor, compact, ticker, onBinance, venueTag, venueName, signClass, placeMenu, ICON, ask,
-  claimTouch, guardTouch, onPlot, touchSettling, fingerDown, THEMES, THEME_GROUPS, currentTheme, setTheme, grouped,
+  claimTouch, guardTouch, onPlot, touchSettling, fingerDown, THEMES, THEME_GROUPS, currentTheme, setTheme, grouped, marketQuote,
 } from "./core.js";
 
 // The chart page writes prices the way the chart's axis does (80,712.04), so
@@ -303,6 +303,10 @@ export function zoneClock() {
   return `${pad(d.getUTCHours())}:${pad(d.getUTCMinutes())}:${pad(d.getUTCSeconds())} ${tzSuffix()}`;
 }
 
+// zoneDay is the day it is on that clock, for the top bar.
+const dayName = new Intl.DateTimeFormat("tr-TR", { timeZone: "UTC", weekday: "long", day: "numeric", month: "long" });
+export const zoneDay = () => dayName.format(shifted(Date.now() / 1000));
+
 function tzSuffix() {
   const t = TIMEZONES.find((z) => z.min === state.tz);
   return t ? t.label.split(" ")[0] : "UTC";
@@ -441,7 +445,7 @@ export function initChart() {
     layer: () => state.layer,
     series: () => state.main,
     redraw: () => state.layer?.redraw(),
-    lastPrice: () => quotes.get(state.symbol)?.price ?? state.candles[state.candles.length - 1]?.close,
+    lastPrice: () => marketQuote(state.symbol)?.price ?? state.candles[state.candles.length - 1]?.close,
     demoReach,
     clickedPrice: () => (state.clicked?.symbol === state.symbol ? state.clicked.price : null),
     axisWidth: () => state.chart.priceScale("right").width(),
@@ -1521,7 +1525,7 @@ function updateHeaderFreshness() {
     box.hidden = false;
     box.textContent = moves ? "hafta sonu fiyatı" : "piyasa kapalı";
     box.title = moves
-      ? "Piyasa kapalı. Bu fiyat hafta sonu da süren vadeli kontratın; grafik cuma kapanışında durur, pazar 17:00'de (New York) yeniden başlar."
+      ? "Piyasa kapalı. Bu fiyat hafta sonu da süren vadeli kontratın. Grafik, alarmlar ve demo emirleri cuma kapanışında durur, pazar 17:00'de (New York) yeniden başlar."
       : "Piyasa pazar 17:00'de (New York) açılır.";
     return;
   }
