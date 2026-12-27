@@ -738,7 +738,7 @@ const loadSnapshots = guard(async () => {
   $("#saved-count").textContent = `${items.length} kayıt`;
   const host = $("#saved-grid");
   if (!items.length) {
-    host.replaceChildren(el("p", { class: "empty", text: "Kayıt yok. Grafikte ⋯ menüsünden Grafiği kaydet'e bas." }));
+    host.replaceChildren(el("p", { class: "empty", text: "Kayıt yok. Grafiğin resmini açıp Kayıtlı grafiklere ekle'yi seç." }));
     return;
   }
   host.replaceChildren(...items.map(snapCard));
@@ -1126,7 +1126,7 @@ registerCommands([
   { label: "Alarmlar", hint: "Grafik", keys: "⌥A", words: "alarm bildirim telegram", run: onChart(click("#btn-alerts")) },
   { label: "Gösterge ekle", hint: "Grafik", words: "indicator rsi ema macd", run: onChart(click("#btn-indicators")) },
   { label: "Odak modu", hint: "Grafik", keys: "⇧F", words: "tam ekran focus", run: onChart(() => setFocus(!chartFocused())) },
-  { label: "Grafiği kaydet", hint: "Grafik", words: "ekran görüntüsü screenshot", run: onChart(click("#btn-screenshot")) },
+  { label: "Grafiğin resmi", hint: "Grafik", words: "ekran görüntüsü screenshot indir kopyala paylaş kaydet", run: onChart(click("#btn-screenshot")) },
   { label: "Geri oynatma", hint: "Grafik", words: "replay", run: onChart(click("#btn-replay")) },
   { label: "Görünüm", hint: "Sekme", words: "tema renk mum koyu açık gece ayar", run: () => show("look") },
   { label: "Koyu / açık tema", hint: "Görünüm", words: "tema değiştir dark light gece gündüz", run: click("#theme-toggle") },

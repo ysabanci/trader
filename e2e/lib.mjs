@@ -11,6 +11,14 @@ export const BASE = process.env.E2E_BASE || "http://127.0.0.1:18750";
 export const TMP = process.env.E2E_TMP || "/tmp/trader-e2e";
 export const OUT = TMP + "/shots";
 mkdirSync(OUT, { recursive: true });
+// QUIET keeps a fresh browser to itself: every new profile fetched Chrome's own
+// models, 38 MB a start and gigabytes over a day of runs. Outside CI it is kept
+// off the internet altogether, no name but this machine's being found. The one
+// suite that needs a service out there says so (open's online).
+export const QUIET = ["--disable-component-update", "--disable-background-networking", "--disable-sync",
+  "--disable-features=OptimizationGuideModelDownloading,OptimizationHintsFetching,OptimizationTargetPrediction,OptimizationHints",
+  ...(process.env.CI ? [] : ["--host-resolver-rules=MAP * ~NOTFOUND , EXCLUDE 127.0.0.1 , EXCLUDE localhost"])];
+
 export const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 // Runs in every page a suite opens. el() skips an empty child; the browser's
@@ -56,9 +64,9 @@ export const ownPort = (port) => port + (Number(new URL(BASE).port) || 18750) - 
 // open starts a browser and signs in, in the theme given: chosen there, so the
 // account takes it. With theme null the browser has none of its own, as a device
 // that never opened the panel.
-export async function open({ port = 19291, width = 1440, height = 810, scale = 2, theme = "grafit" } = {}) {
+export async function open({ port = 19291, width = 1440, height = 810, scale = 2, theme = "grafit", online = false } = {}) {
   port = ownPort(port);
-  const chrome = spawn(process.env.E2E_CHROME || "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome", ["--headless=new", "--disable-gpu", "--no-first-run", "--accept-lang=tr-TR",
+  const chrome = spawn(process.env.E2E_CHROME || "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome", ["--headless=new", "--disable-gpu", "--no-first-run", ...(online ? ["--disable-component-update"] : QUIET), "--accept-lang=tr-TR",
     `--remote-debugging-port=${port}`, `--user-data-dir=${TMP}/chrome-kl-${Date.now()}`, `--window-size=${width},${height}`, "about:blank"], { stdio: "ignore" });
   let target;
   // Up to 30 s: on a fresh CI runner the first Chrome or two took over the

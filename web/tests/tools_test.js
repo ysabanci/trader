@@ -4,7 +4,7 @@
 // label (so none pile up in a corner), every fill of an area goes to the canvas
 // behind the candles when there is one, the theme's tokens colour a stored
 // style, a zone is named past its drawn stretch, and no tool throws on odd points.
-import { TOOLS, DEFAULT_STYLE, PALETTE, lookOf } from "../tools.js";
+import { TOOLS, DEFAULT_STYLE, PALETTE, lookOf, tradeFrom, tradeWith } from "../tools.js";
 
 let failed = 0;
 const check = (name, ok, detail = "") => {
@@ -272,6 +272,27 @@ const names = (texts) => rungs(texts).map((r) => r.ratio);
     }
     check(`${id}: eş, ekran dışı ve eksik noktalarda hata vermez`, errs.length === 0, errs[0]);
   }
+}
+
+// A position is put down whole: the stop on the side it loses, the target twice as
+// far on the other, ending together; pulled, it takes the price it was pulled to.
+{
+  const prices = (p) => p.map((q) => q.price).join(), entry = { time: 100, price: 50 };
+  check("long: stop altta, hedef üstte", prices(tradeFrom(entry, 1, 5, 200)) === "50,45,60");
+  check("short: stop üstte, hedef altta", prices(tradeFrom(entry, -1, 5, 200)) === "50,55,40");
+  check("short yukarı çekilince stop orada, aşağı çekilince hedef orada",
+    prices(tradeFrom(entry, -1, 5, 200, 58)) === "50,58,34" && prices(tradeFrom(entry, -1, 5, 200, 30)) === "50,60,30");
+  const short = tradeFrom(entry, -1, 5, 200);
+  check("stop girişi geçemez, bir adım üstünde kalır", prices(tradeWith(short, 1, { time: 220, price: 20 }, 0.5)) === "50,50.5,40");
+  check("hedef girişi geçemez", prices(tradeWith(short, { axis: "price", index: 2 }, { time: 0, price: 70 }, 0.5)) === "50,55,49.5");
+  check("giriş stop ile hedefin arasında kalır", prices(tradeWith(short, 0, { time: 90, price: 99 }, 0.5)) === "54.5,55,40");
+  const ends = (p) => p.map((q) => q.time).join();
+  check("çizgi yalnız fiyatta, kenar yalnız zamanda taşınır; iki uç birlikte biter",
+    ends(tradeWith(short, { axis: "price", index: 1 }, { time: 999, price: 57 }, 0.5)) === "100,200,200" && ends(tradeWith(short, { axis: "time", index: 1 }, { time: 260, price: 1 }, 0.5)) === "100,260,260"
+    && prices(tradeWith(short, { axis: "time", index: 1 }, { time: 260, price: 1 }, 0.5)) === "50,55,40");
+  check("kutu girişinden önce bitmez", ends(tradeWith(short, 2, { time: 20, price: 41 }, 0.5)) === "100,100,100");
+  // One drawn before with its stop under the entry pays upwards, whatever it is called.
+  check("eski çizimde yön noktalardan okunur", prices(tradeWith([entry, { time: 200, price: 45 }, { time: 210, price: 60 }], 1, { time: 200, price: 70 }, 0.5)) === "50,49.5,60");
 }
 
 console.log(failed ? `${failed} hata` : "hepsi geçti");

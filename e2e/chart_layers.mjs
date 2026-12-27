@@ -20,7 +20,7 @@ try {
 
   const tb = await js(`(() => { const vis = (id) => { const n = document.getElementById(id); return !!n && !n.hidden && n.getBoundingClientRect().width > 0; };
     return { layers: vis('btn-layers'), more: vis('btn-more'), kz: vis('btn-killzone'), layout: vis('btn-layout'), focus: vis('btn-focus'), shot: vis('btn-screenshot'), journal: vis('btn-journal') }; })()`);
-  check("U2 araç çubuğu: Katmanlar ve … görünür, diğerleri menüde", tb.layers && tb.more && !tb.kz && !tb.layout && !tb.focus && !tb.shot && !tb.journal, JSON.stringify(tb));
+  check("U2 araç çubuğu: Katmanlar, resim ve … görünür, diğerleri menüde", tb.layers && tb.more && tb.shot && !tb.kz && !tb.layout && !tb.focus && !tb.journal, JSON.stringify(tb));
 
   await js(`document.getElementById('btn-layers').click()`); await sleep(400);
   const rows = await js(`[...document.querySelectorAll('.layers-menu .layer-row span')].map((s) => s.textContent)`);
@@ -106,7 +106,7 @@ try {
 
   await js(`document.getElementById('btn-more').click()`); await sleep(300);
   const more = await js(`[...document.querySelectorAll('.draw-ctx button')].map((b) => b.firstChild.textContent)`);
-  check("U7 … menüsü", ["Çoklu grafik düzeni", "Odak modu", "Grafiği kaydet (ekran görüntüsü)", "Bu bardan işlem kaydet", "Grafik ayarları", "Komut çubuğu"].every((t) => more.includes(t)), JSON.stringify(more));
+  check("U7 … menüsü", ["Çoklu grafik düzeni", "Odak modu", "Grafiğin resmi", "Bu bardan işlem kaydet", "Grafik ayarları", "Komut çubuğu"].every((t) => more.includes(t)), JSON.stringify(more));
   await js(`[...document.querySelectorAll('.draw-ctx button')].find((b) => b.textContent.startsWith('Odak modu')).click()`); await sleep(500);
   const focused = await js(`document.body.classList.contains('chart-focus')`);
   check("U8 … → Odak modu çalışıyor", focused === true);

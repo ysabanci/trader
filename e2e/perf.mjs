@@ -11,7 +11,7 @@
 // the top document, so a chart drawn inside a cross-origin iframe is not seen.
 import { spawn } from "node:child_process";
 import { appendFileSync, writeFileSync } from "node:fs";
-import { ownPort } from "./lib.mjs";
+import { ownPort, QUIET } from "./lib.mjs";
 
 const BASE = process.env.E2E_BASE || "http://127.0.0.1:18750";
 const TMP = process.env.E2E_TMP || "/tmp/trader-e2e";
@@ -51,7 +51,7 @@ function frameStats(t, ms) {
 
 async function launch(port, prof) {
   const chrome = spawn(process.env.E2E_CHROME || "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
-    ["--headless=new", "--no-first-run", "--no-default-browser-check", `--remote-debugging-port=${port}`,
+    ["--headless=new", "--no-first-run", ...QUIET, "--no-default-browser-check", `--remote-debugging-port=${port}`,
       `--user-data-dir=${TMP}/chrome-perf-${port}-${Date.now()}`, `--window-size=${prof.width},${prof.height}`, "about:blank"], { stdio: "ignore" });
   let target;
   for (let i = 0; i < 150 && !target; i++) {

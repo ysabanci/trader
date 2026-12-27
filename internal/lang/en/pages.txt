@@ -689,11 +689,17 @@ Currency
 Bu profil hakkında hatırlatma
 A reminder about this profile
 
-Chart'ı kaydet
-Save chart
+Grafiğin resmi: indir, kopyala, kaydet (⌥S)
+Picture of the chart: download, copy, save (⌥S)
 
-Kaydedilecek grafiğin önizlemesi
-Preview of the chart to be saved
+İndir
+Download
+
+Paylaş
+Share
+
+Kayıtlı grafiklere ekle
+Add to saved charts
 
 ör. EURUSD Londra seansı FVG
 e.g. EURUSD London session FVG

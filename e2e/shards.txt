@@ -17,5 +17,5 @@ layouts guide journal_calendar excel_import
 alerts push prop steps
 legible rules
 trials
-chart_fit look
+chart_fit look drawing
 english

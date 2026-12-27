@@ -45,6 +45,8 @@ export { loadWatchlist, startOn } from "./watchlist.js";
 import { holdMenu, closeMenu, menuOpen } from "./popmenu.js";
 
 import { LWC, loadLWC } from "./lwc.js";
+import { renderDrawBar } from "./drawbar.js";
+import { openPicture } from "./picture.js";
 
 export const TF_SECONDS = { "1s": 1, "1m": 60, "5m": 300, "15m": 900, "30m": 1800, "1h": 3600, "4h": 14400, "1d": 86400, "1w": 604800 };
 // How much history to pull per timeframe: enough to scroll back through without
@@ -307,6 +309,13 @@ export function zoneClock() {
 const dayName = new Intl.DateTimeFormat("tr-TR", { timeZone: "UTC", weekday: "long", day: "numeric", month: "long" });
 export const zoneDay = () => dayName.format(shifted(Date.now() / 1000));
 
+// zoneStamp is this moment on that clock written out, for a picture that is kept.
+const dayWhole = new Intl.DateTimeFormat("tr-TR", { timeZone: "UTC", day: "numeric", month: "long", year: "numeric" });
+export function zoneStamp() {
+  const d = shifted(Date.now() / 1000);
+  return `${dayWhole.format(d)} ${pad(d.getUTCHours())}:${pad(d.getUTCMinutes())} ${tzSuffix()}`;
+}
+
 function tzSuffix() {
   const t = TIMEZONES.find((z) => z.min === state.tz);
   return t ? t.label.split(" ")[0] : "UTC";
@@ -452,7 +461,7 @@ function initChart() {
       $("#btn-clear-draw").hidden = !n;
     },
     onToolDone: () => setActiveTool(null),
-    onChange: () => { renderDrawList(); renderSnapshotBanner(); mirrorCells(); },
+    onChange: () => { renderDrawList(); renderDrawBar(); renderSnapshotBanner(); mirrorCells(); },
   });
   bindDrawingMenu($("#chart-stage"));
   bindCanvasTips($("#chart-stage"));
@@ -1801,7 +1810,7 @@ function openMoreMenu(anchor) {
   const menu = el("div", { class: "rail-menu draw-ctx" }, [
     row("Çoklu grafik düzeni", "", () => openLayoutMenu(anchor)),
     row(chartFocused() ? "Odak modundan çık" : "Odak modu", "⇧F", () => setFocus(!chartFocused())),
-    row("Grafiği kaydet (ekran görüntüsü)", "", () => $("#btn-screenshot").click()),
+    row("Grafiğin resmi", "⌥S", openPicture),
     row("Bu bardan işlem kaydet", "J", () => $("#btn-journal").click()),
     el("div", { class: "menu-sep" }),
     ...morePages().map(([name, run]) => row(name, "", run)),
@@ -2100,11 +2109,14 @@ function onCrosshair(param) {
 // renderLegend writes the instrument line and the bar's OHLC — the bar under
 // the crosshair, or the newest one, so the legend is never empty when looked
 // at. The indicators' rows below it are written by the indicator set.
+// lastBar is the newest bar on the chart, as it draws them.
+export const lastBar = () => (state.type === "heikin" ? state.haLast : visibleCandles().at(-1));
+
 function renderLegend(bar = null) {
   const host = $("#legend-main");
   if (!host || !state.symbol) return;
   const pointed = !!bar;
-  if (!bar) bar = state.type === "heikin" ? state.haLast : visibleCandles().at(-1);
+  if (!bar) bar = lastBar();
   if (!bar) { host.replaceChildren(); return; }
   const o = bar.open ?? bar.value, c = bar.close ?? bar.value;
   const chg = o ? ((c - o) / o) * 100 : 0;
@@ -2555,7 +2567,7 @@ function bindToolbar() {
   setScaleMode(localStorage.getItem(SCALE_KEY) || "normal");
 
   $("#btn-replay").addEventListener("click", (ev) => toggleReplay(ev.currentTarget));
-  $("#btn-screenshot").addEventListener("click", guard(takeSnapshot));
+  $("#btn-screenshot").addEventListener("click", openPicture);
   $("#btn-focus").addEventListener("click", () => setFocus(!chartFocused()));
   $("#btn-clear-draw").addEventListener("click", guard(async () => {
     const n = state.layer.items.length;
@@ -2766,69 +2778,6 @@ function replayMoment() {
   return bar ? bar.time + (TF_SECONDS[state.interval] || 60) : null;
 }
 
-/* ── snapshot ───────────────────────────────────────────────────────── */
-
-async function takeSnapshot() {
-  if (!state.symbol) return;
-  // The chart paints itself; the drawings live on our own canvas. Compose both
-  // so a saved picture shows the analysis, not a bare price series.
-  const base = state.chart.takeScreenshot();
-  const out = document.createElement("canvas");
-  out.width = base.width;
-  out.height = base.height;
-  const ctx = out.getContext("2d");
-  const under = $("#under-layer");
-  ctx.fillStyle = css("--chart-bg");
-  ctx.fillRect(0, 0, out.width, out.height);
-  ctx.drawImage(under, 0, 0, out.width, under.height * (out.width / under.width));
-  ctx.drawImage(base, 0, 0);
-  // Scaled by width only: the library rounds the picture's height its own way,
-  // and stretching the layer to it would move every object off its price.
-  const overlay = $("#draw-layer");
-  const scale = out.width / overlay.width;
-  ctx.drawImage(overlay, 0, 0, out.width, overlay.height * scale);
-
-  // A stamp keeps the picture self-describing once it is out of context.
-  ctx.font = `600 13px ${CHART_FONT}`;
-  ctx.fillStyle = css("--text");
-  ctx.textBaseline = "bottom";
-  const stampText = `${ticker(state.symbol)} · ${state.interval} · ${new Date().toISOString().slice(0, 16).replace("T", " ")} UTC`;
-  const w = ctx.measureText(stampText).width;
-  tagBox(ctx, 8, out.height - 26, w + 12, 20, { fill: css("--surface-2") });
-  ctx.fillStyle = css("--text");
-  ctx.fillText(stampText, 14, out.height - 10);
-
-  const dataURL = out.toDataURL("image/png");
-  const range = state.chart.timeScale().getVisibleRange();
-
-  $("#save-preview").src = dataURL;
-  $("#save-name").value = `${ticker(state.symbol)} ${state.interval} ${new Date().toLocaleDateString("tr-TR")}`;
-  $("#save-note").value = "";
-  $("#save-tags").value = "";
-  const dlg = $("#save-dialog");
-  dlg.returnValue = "";
-  dlg.showModal();
-
-  $("#save-cancel").onclick = () => dlg.close("cancel");
-  $("#save-form").onsubmit = guard(async (ev) => {
-    ev.preventDefault();
-    await post("/api/snapshots", {
-      name: $("#save-name").value.trim(),
-      symbol: state.symbol,
-      interval: state.interval,
-      note: $("#save-note").value.trim(),
-      tags: $("#save-tags").value.split(",").map((s) => s.trim()).filter(Boolean),
-      from: range ? new Date(range.from * 1000).toISOString() : "",
-      to: range ? new Date(range.to * 1000).toISOString() : "",
-      drawings: JSON.stringify(state.layer.exportItems()),
-      image: dataURL,
-    });
-    dlg.close("saved");
-    toast("Chart kaydedildi");
-    document.dispatchEvent(new CustomEvent("snapshots-changed"));
-  });
-}
-
 /* ── keyboard ───────────────────────────────────────────────────────── */
 
 function bindKeys() {
@@ -2845,6 +2794,12 @@ function bindKeys() {
 
     if (ev.key === "Escape") {
       if (state.replay !== null) return toggleReplay($("#btn-replay"));
+      // A drawing in the hand is let go of, and its bar with it.
+      if (state.layer.selected && !activeTool && !menuOpen() && $("#style-pop").hidden) {
+        state.layer.selected = null;
+        state.layer.changed();
+        return;
+      }
       // Focus is the largest thing on screen, so it goes last: only once no
       // tool or style panel is left to put away.
       if (chartFocused() && !activeTool && $("#style-pop").hidden) return setFocus(false);
@@ -2928,6 +2883,16 @@ function bindKeys() {
       // not a price.
       const at = p.y - stage.top <= state.layer.h ? state.main.coordinateToPrice(p.y - stage.top) : null;
       openAlertDialog({ symbol: state.symbol, at: at > 0 ? at : undefined, anchor: pointAnchor(p.x, p.y) });
+      return;
+    }
+    // ⌥S: the chart as a picture, on TradingView's own key.
+    if (ev.altKey && !mod && ev.code === "KeyS") {
+      ev.preventDefault();
+      openPicture();
+      return;
+    }
+    if (ev.key === "Enter" && activeTool && state.layer.finishPending()) {
+      ev.preventDefault();
       return;
     }
     // ⌥H: every indicator off the chart and back. By code, as ⌥A.

@@ -162,7 +162,7 @@
         <button class="tb" id="btn-killzone" hidden title="ICT seans kutuları, 30 dakika ve altında (Asya, Londra, NY AM, NY öğle, NY PM)" aria-label="Seans kutuları"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="3.5" y="6" width="7" height="8" rx="1"/><rect x="13.5" y="10" width="7" height="8" rx="1"/></svg></button>
         <div class="spacer"></div>
         <button class="tb" id="btn-focus" hidden title="Odak modu: grafik bütün ekranı kaplar (⇧F) · çıkmak için Esc" aria-label="Odak modu" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/></svg></button>
-        <button class="tb" id="btn-screenshot" hidden title="Grafiği kaydet (ekran görüntüsü)" aria-label="Grafiği kaydet"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"><path d="M4 8.5h3.2L9 6h6l1.8 2.5H20V18H4z"/><circle cx="12" cy="13" r="3.2"/></svg></button>
+        <button class="tb" id="btn-screenshot" title="Grafiğin resmi: indir, kopyala, kaydet (⌥S)" aria-label="Grafiğin resmi"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"><path d="M4 8.5h3.2L9 6h6l1.8 2.5H20V18H4z"/><circle cx="12" cy="13" r="3.2"/></svg></button>
         <button class="tb" id="btn-more" title="Diğer: çoklu grafik, odak modu, ekran görüntüsü, işlem kaydı, grafik ayarları" aria-label="Diğer"><svg viewBox="0 0 24 24" fill="currentColor"><circle cx="6" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="18" cy="12" r="1.6"/></svg></button>
         <button class="tb tb-trade" id="btn-journal" hidden title="Bu bardan işlem kaydet (J)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h4L19 9l-4-4L4 16zM13.5 6.5l4 4"/></svg><span>İşlem</span></button>
       </div>
@@ -805,14 +805,22 @@
 <!-- save-chart dialog -->
 <dialog id="save-dialog" class="dlg">
   <form method="dialog" id="save-form">
-    <h3>Chart'ı kaydet</h3>
-    <img id="save-preview" class="save-preview" alt="Kaydedilecek grafiğin önizlemesi">
+    <h3>Grafiğin resmi</h3>
+    <img id="save-preview" class="save-preview" alt="Grafiğin resmi">
+    <div class="pic-actions">
+      <button type="button" class="primary" id="pic-download">İndir</button>
+      <button type="button" class="ghost" id="pic-copy">Kopyala</button>
+      <button type="button" class="ghost" id="pic-share" hidden>Paylaş</button>
+    </div>
+    <details id="save-more" class="pic-save">
+    <summary>Kayıtlı grafiklere ekle</summary>
     <label>İsim<input id="save-name" type="text" required maxlength="120" placeholder="ör. EURUSD Londra seansı FVG"></label>
     <label>Not<textarea id="save-note" rows="3" placeholder="Ne gördün, tez neydi?"></textarea></label>
     <label>Etiketler<input id="save-tags" type="text" placeholder="fvg, ob, killzone (virgülle)"></label>
+    <button type="submit" class="primary">Kaydet</button>
+    </details>
     <div class="dlg-actions">
-      <button type="button" class="ghost" id="save-cancel">Vazgeç</button>
-      <button type="submit" class="primary">Kaydet</button>
+      <button type="button" class="ghost" id="save-cancel">Kapat</button>
     </div>
   </form>
 </dialog>

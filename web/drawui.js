@@ -8,6 +8,7 @@ import { demoMenuItems, demoLabel } from "./demo.js";
 import { PALETTE, TOOLS, TOOL_GROUPS, lookOf } from "./tools.js";
 import { TF_SECONDS, leaveSnapshot, price, state } from "./chart.js";
 import { holdMenu, closeMenu } from "./popmenu.js";
+import { renderDrawBar } from "./drawbar.js";
 
 /* ── drawing rail ───────────────────────────────────────────────────── */
 
@@ -186,6 +187,7 @@ function menuAt(stage, cx, cy, finger = false) {
 // finger is down, and opens when it lifts without having moved.
 const LONG_PRESS = 500; // ms, as long as the platforms' own
 const PRESS_SLOP = 10;  // px a finger may wander and still be still
+const TAP = 9;          // px a finger may miss a drawing's line by, beyond a mouse's
 const press = { timer: 0, x: 0, y: 0, opened: 0, down: false, armed: false };
 function bindLongPress(stage) {
   const cancel = () => { clearTimeout(press.timer); press.timer = 0; press.armed = false; };
@@ -210,19 +212,32 @@ function bindLongPress(stage) {
   }, { capture: true, passive: true });
   // Lifting the finger that opened the menu is not a tap on what lies under
   // it now: the menu's first row. Lifted before the menu's time, where it
-  // landed, it was a tap: a demo label answers one, the rest is the chart's.
+  // landed, it was a tap: a demo label answers one, a drawing is selected by it.
   stage.addEventListener("touchend", (ev) => {
     const r = stage.getBoundingClientRect();
-    const asks = press.armed || (press.timer && demoLabel(press.x - r.left, press.y - r.top));
+    const asks = press.armed || (press.timer && demoLabel(press.x - r.left, press.y - r.top)), tap = !!press.timer && !asks;
     cancel();
     press.down = ev.touches.length > 0;
     if (asks && menuAt(stage, press.x, press.y, true)) press.opened = Date.now();
+    if (tap) pickAt(press.x - r.left, press.y - r.top);
     if (press.opened && ev.cancelable) ev.preventDefault();
   }, { capture: true, passive: false });
   stage.addEventListener("touchcancel", () => { cancel(); press.down = false; }, { capture: true, passive: true });
 }
 
-function openDrawingMenu(item, x, y) {
+// pickAt selects the drawing under a tap, for its bar (drawbar.js); beside them all
+// it lets go of the one that was.
+function pickAt(x, y) {
+  const L = state.layer;
+  if (L.tool || L.snapshot) return;
+  const id = (y <= L.h && L.hitItem(x, y, TAP)?.id) || null;
+  if (id === L.selected) return;
+  L.selected = id;
+  L.onChange();
+  L.redraw();
+}
+
+export function openDrawingMenu(item, x, y) {
   closeMenu();
   const L = state.layer;
   const def = TOOLS[item.tool] || {};
@@ -422,6 +437,7 @@ export function setActiveTool(key) {
   if (key && state.layer.readOnly()) key = null;
   activeTool = key;
   state.layer.setTool(key);
+  renderDrawBar();
   $$(".rail-btn").forEach((b) => b.classList.remove("on"));
   const hint = $("#draw-hint");
   if (!key) { hint.hidden = true; return; }
@@ -433,14 +449,16 @@ export function setActiveTool(key) {
   hint.hidden = false;
   hint.textContent = def.freehand
     ? `${def.name}: basılı tutup çiz`
-    : n === -1
-      ? `${def.name}: noktaları tıkla, bitirmek için çift tıkla`
-      : `${def.name}: ${n} nokta seç`;
+    : def.side
+      ? `${def.name}: giriş fiyatına tıkla, sonra stop ve hedefi sürükle`
+      : n === -1
+        ? `${def.name}: noktaları tıkla, bitirmek için çift tıkla ya da Enter`
+        : `${def.name}: ${n} nokta seç`;
 }
 
 /* ── style panel ────────────────────────────────────────────────────── */
 
-function openStylePanel(anchor) {
+export function openStylePanel(anchor) {
   const item = state.layer.selectedItem();
   const pop = $("#style-pop");
   const body = $("#style-body");
