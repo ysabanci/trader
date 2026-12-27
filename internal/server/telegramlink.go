@@ -122,6 +122,7 @@ func (s *Server) routeTelegramLink(mux *http.ServeMux) {
 	mux.HandleFunc("GET /api/telegram/link", s.telegramLinkGet)
 	mux.HandleFunc("POST /api/telegram/link", s.telegramLinkNew)
 	mux.HandleFunc("DELETE /api/telegram/link", s.telegramUnlink)
+	mux.HandleFunc("PUT /api/telegram/weekly", s.telegramWeekly)
 }
 
 // telegramLinkGet says whether the account's messages reach Telegram and how.
@@ -139,6 +140,7 @@ func (s *Server) telegramLinkState(r *http.Request) map[string]any {
 	}
 	if l, ok, err := s.store.TelegramLinkOf(owner(r)); err == nil && ok {
 		res["linked"], res["name"], res["since"] = true, l.Name, l.Linked
+		res["weekly"] = s.weeklyOn(owner(r))
 	}
 	return res
 }

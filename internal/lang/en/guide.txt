@@ -1435,8 +1435,8 @@ In the **Notifications** tab, visible only to the administrator. For each of the
 Kendi Telegram'ın
 Your own Telegram
 
-**Bildirimler** sekmesinde: Telegram'da botu tek kullanımlık bir kodla açar; orada **Başlat**'a basınca bu hesabın alarmları, demo işlemleri ve takvim uyarıları o sohbete gelir. Bağlantı 10 dakika geçerlidir; yeni sekme açılmazsa çıkan **Telegram'da aç** bağlantısına bas. Bağlıyken sohbetin adı ve **Ayır** görünür; Telegram'da **/stop** yazmak da ayırır.
-In the **Notifications** tab: opens the bot in Telegram with a single-use code; when you press **Start** there, this account's alerts, demo trades and calendar warnings arrive in that chat. The link is valid for 10 minutes; if no new tab opens, click the **Open in Telegram** link that appears. While connected, the chat's name and **Unlink** are shown; typing **/disconnect** in Telegram disconnects too.
+**Bildirimler** sekmesinde: Telegram'da botu tek kullanımlık bir kodla açar; orada **Başlat**'a basınca bu hesabın alarmları, demo işlemleri ve takvim uyarıları o sohbete gelir. İşlem kapattığın haftanın özeti de pazar 20:00'de gelir: kazanma oranı, net K/Z, en iyi ve en kötü sembol, en çok kaybettiren saat ve geçen hafta; istemezsen kutusunun işaretini kaldır. Bağlantı 10 dakika geçerlidir; yeni sekme açılmazsa çıkan **Telegram'da aç** bağlantısına bas. Bağlıyken sohbetin adı ve **Ayır** görünür; Telegram'da **/stop** yazmak da ayırır.
+In the **Notifications** tab: opens the bot in Telegram with a single-use code; when you press **Start** there, this account's alerts, demo trades and calendar warnings arrive in that chat. In a week you closed a trade in, a summary comes on Sunday at 20:00 (Turkish time) as well: win rate, net P&L, the best and the worst symbol, the hour that lost the most, and the week before; untick its box if you don't want it. The link is valid for 10 minutes; if no new tab opens, click the **Open in Telegram** link that appears. While connected, the chat's name and **Unlink** are shown; typing **/disconnect** in Telegram disconnects too.
 
 # 404
 

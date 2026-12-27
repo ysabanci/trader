@@ -246,6 +246,7 @@ func run(parent context.Context, cfg config) error {
 	go cal.Run(ctx)
 	go newsWarner.Run(ctx)
 	go srv.ListenTelegram(ctx)
+	go srv.RunWeekly(ctx)
 	go newsCollector.Run(ctx, 5*time.Minute)
 	go srv.RunAuthHousekeeping(ctx)
 	if cfg.guest {

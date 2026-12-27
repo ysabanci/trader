@@ -703,6 +703,12 @@ BTC liquidation zones
 Demo hesap: dolan emir, SL, TP, geçti ya da kaldı
 Demo account: filled orders, SL, TP, passed or failed
 
+Haftalık özet (pazar 20:00)
+Weekly summary (Sunday 20:00)
+
+Haftalık özet: pazar 20:00'de o haftanın işlemleri
+Weekly summary: that week's trades, Sunday at 20:00
+
 Haber uyarıları
 News warnings
 
