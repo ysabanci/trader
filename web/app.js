@@ -583,7 +583,7 @@ async function loadNewsList(sources) {
   if (!items.length) {
     newsList.shown = 0;
     count.textContent = "0 başlık";
-    host.replaceChildren(el("p", { class: "empty", text: "Bu filtreyle haber yok. Kaynaklar'ın yanındaki ↻ ile yenileyebilirsin." }));
+    host.replaceChildren(el("p", { class: "empty", text: "Bu filtreyle haber yok." }));
     return;
   }
   host.replaceChildren(...items.map(newsRow));

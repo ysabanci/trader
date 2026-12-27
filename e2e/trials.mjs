@@ -117,11 +117,11 @@ try {
   await send("Page.navigate", { url: `${process.env.E2E_BASE || "http://127.0.0.1:18750"}/journal/denemeler` }); await sleep(3500);
   const page = await js(`({ tiles: [...document.querySelectorAll('#tr-kpis .bk-kpi')].map((n) => n.innerText.replace(/\\s+/g, ' ')), rows: document.querySelectorAll('.tr-row').length,
     chips: [...document.querySelectorAll('.tr-row .bk-flag')].map((n) => n.textContent), firm: document.querySelector('#tr-firms tbody')?.innerText.replace(/\\s+/g, ' '), why: document.querySelector('#tr-why')?.innerText.replace(/\\s+/g, ' '),
-    say: document.querySelector('.tr-say')?.textContent, filter: document.getElementById('bk-accounts').hidden, tab: document.querySelector('.bk-tab.on')?.textContent })`);
+    say: document.querySelector('.tr-say')?.textContent, few: ((h) => h?.title || h?.dataset.tip)(document.querySelector('#tr-sides h3')), filter: document.getElementById('bk-accounts').hidden, tab: document.querySelector('.bk-tab.on')?.textContent })`);
   check("T16 sayfa: üç deneme, durumlarıyla", page.tab === "Denemeler" && page.rows === 3 && page.chips.join() === "sürüyor,geçti,kaldı" && page.filter, JSON.stringify(page.chips));
   check("T17 rakamlar", /^Geçen 1 1?/.test(page.tiles[0]) && /2 biten denemeden/.test(page.tiles[0]) && /^Kalan 1 1 günlük limitten/.test(page.tiles[1]) && /^Süren 1/.test(page.tiles[2]) && /^Gerçekte ödeyeceğin \d+ [$€]/.test(page.tiles[3]), JSON.stringify(page.tiles));
   check("T18 firma bazında ve neden", /^Maven Trading 1 1 1 /.test(page.firm || "") && /Günlük zarar limiti 1/.test(page.why || "") && /BTCUSDT/.test(page.why || ""), `${page.firm} | ${page.why}`);
-  check("T19 az denemeyle hüküm vermiyor", /en az 3 biten deneme/.test(page.say || ""), page.say);
+  check("T19 az denemeyle hüküm vermiyor", !page.say && /en az 3 biten deneme/.test(page.few || ""), `${page.say} | ${page.few}`);
   await shot("trials_page");
   await js(`[...document.querySelectorAll('.tr-row')][2].querySelector('button').click()`); await sleep(1500);
   const led = await js(`({ at: location.pathname, filter: document.querySelector('#bk-accounts .on')?.dataset.account, tabs: [...document.querySelectorAll('.bk-acct')].map((b) => [b.dataset.state || '', b.innerText.replace(/\\s+/g, ' ').trim(), b.querySelector('.stand')?.className || ''].join(' ').trim()), rows: document.querySelectorAll('#bk-list-body tr.bk-row').length })`);

@@ -369,7 +369,6 @@ function openTicket(side, anchor, at = {}) {
       <label class="dt-row">Take profit<input type="number" step="any" min="0" id="dt-target" placeholder="yok"></label>
       <div class="dt-read" id="dt-read"></div>
       <button type="button" class="primary dt-go" id="dt-go"></button>
-      <p class="dt-note">Demo: gerçek para yok. Emir sunucuda canlı fiyatla dolar; sayfa kapalıyken de SL/TP çalışır.</p>
     </div>`;
   document.body.append(node);
   $(".dt-sym", node).textContent = state.ctx.title?.(symbol) || symbol;
@@ -597,7 +596,7 @@ function renderRows() {
     `<div class="dd-card" data-row="${kind}"><div class="dd-top">${top}</div><div class="dd-fields">${fields}</div>${foot ? `<div class="dd-foot">${foot}</div>` : ""}</div>`;
   let html = "";
   if (state.tab === "positions") {
-    if (!v.positions.length) html = `<p class="dd-empty">Açık pozisyon yok.${locked(v) ? "" : " Grafikteki AL / SAT ile işlem aç."}</p>`;
+    if (!v.positions.length) html = `<p class="dd-empty">Açık pozisyon yok.</p>`;
     for (const p of v.positions) {
       const px = closePrice(p), x = px ? pnl(p, px) : p.float, shut = shutWhy(p.symbol), off = shut ? " disabled" : "";
       const level = (lv, val) => `<label class="dd-f"><span>${lv === "stop" ? "SL" : "TP"}</span><input class="dd-lv" data-pos="${p.id}" data-lv="${lv}" type="number" step="any" value="${val || ""}" placeholder="—"></label>`;

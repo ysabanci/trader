@@ -456,9 +456,7 @@ function renderSheet(body) {
   }
   if (!state.rows.length && !state.drafts.length) {
     body.append(el("div", { class: "bk-blank" }, [
-      el("p", { text: isBT()
-        ? "Henüz backtest işlemi yok. Geri oynatmada kaydettiğin işlemler de buraya düşer."
-        : "Henüz işlem yok. Demo hesapta açtığın işlemler buraya kendiliğinden düşer." }),
+      el("p", { text: isBT() ? "Henüz backtest işlemi yok." : "Henüz işlem yok." }),
       el("button", { type: "button", class: "primary small", text: isBT() ? "+ Backtest işlemi" : "+ İşlem", onclick: addDraft }),
     ]));
     return;
@@ -882,7 +880,7 @@ function renderDay(body) {
   if (editingDay !== state.day) { editingCards.clear(); editingDay = state.day; }
   for (const x of rs) list.append(dayCard(x));
   for (const d of drafts) list.append(cardNode(draftRow(d), d));
-  if (!rs.length && !drafts.length) list.append(el("p", { class: "bk-empty", text: "Bu gün işlem yok. “+ İşlem” ile ekle." }));
+  if (!rs.length && !drafts.length) list.append(el("p", { class: "bk-empty", text: "Bu gün işlem yok." }));
   for (const name of ["symbol", "setup"]) {
     const dl = el("datalist", { id: `bk-dl-${name}` });
     for (const v of state.settings.lists[name] || []) dl.append(el("option", { value: v }));
@@ -942,7 +940,6 @@ function readCard(x) {
   }
   for (const k of notes) card.append(el("div", { class: "dj-rnote", "data-k": k }, [el("span", { text: COL[k].h }), el("p", { text: t[k] })]));
   if (shot) card.append(el("a", { class: "bk-link dj-rshot", href: shot, target: "_blank", rel: "noopener noreferrer", text: "Ekran görüntüsü ↗" }));
-  if (!pairs.length && !notes.length && !shot) card.append(el("p", { class: "dj-rempty", text: "Ayrıntı girilmemiş: setup, seans, duygu ve dersi Düzenle'den ekleyebilirsin." }));
   // A double click anywhere on the card is Düzenle as well.
   card.addEventListener("dblclick", (ev) => { if (!ev.target.closest("button, a")) toggleEdit(String(t.id)); });
   return card;
@@ -1186,7 +1183,7 @@ function renderStats(body) {
   // starts it, rather than cards of dashes.
   if (!rs.length) {
     body.replaceChildren(el("div", { class: "bk-blank" }, [
-      el("p", { text: state.filter ? `${state.filter} hesabında henüz işlem yok.` : "Henüz işlem yok. İstatistikler ilk işlemle başlar." }),
+      el("p", { text: state.filter ? `${state.filter} hesabında henüz işlem yok.` : "Henüz işlem yok." }),
       el("button", { type: "button", class: "primary small", text: "İlk işlemini ekle", onclick: () => {
         document.querySelector('.bk-tab[data-page="journal"]')?.click();
         setTimeout(() => $("#bk-new")?.click(), 50);
@@ -1305,7 +1302,7 @@ function renderStats(body) {
     hero ? el("div", { class: "bk-edge" }, [hero, kpis]) : kpis,
     flags.length ? el("div", { class: "bk-flags" }, flags.map(([t, c]) => el("span", { class: `bk-flag ${c}`, text: t }))) : "",
     el("div", { class: "bk-stats bk-charts" }, [chart, rsR.length > 4 ? spreadCard(rsR) : null].filter(Boolean)),
-    fold("stats", "Ayrıntılar · performans, hesap durumu, seans / sembol / setup / gün / yön kırılımları", [
+    fold("stats", "Ayrıntılar", [
       perfBox, acctBox,
       cut("Seans", (x) => x.session), cut("Sembol", (x) => ticker(x.t.symbol)), cut("Setup", (x) => x.t.setup),
       cut("Gün", (x) => x.day), cut("Yön", (x) => (x.t.side === "short" ? "Short" : "Long")),
@@ -1413,7 +1410,7 @@ function renderAnalysis(body) {
     line("Maliyetin brüt beklentiden yediği pay", c.share === null ? (c.gross !== null && c.gross <= 0 ? "Brüt beklenti ≤ 0" : "—") : P(c.share)),
   ];
 
-  const card = (title, note, ...kids) => el("section", { class: "bk-card bk-wide" }, [el("h3", { text: title }), note ? el("p", { class: "muted bk-note", text: note }) : null, ...kids]);
+  const card = (title, note, ...kids) => el("section", { class: "bk-card bk-wide" }, [el("h3", { text: title, title: note }), ...kids]);
   body.innerHTML = "";
   body.append(verdictCard(rs), el("div", { class: "bk-kpis", id: "bt-facts" }, [
     kpi("En iyi hedef", tp.best === null ? "—" : `${fmtN(tp.best, 1)}R`, "",
@@ -1424,11 +1421,10 @@ function renderAnalysis(body) {
       "Backtest sırasıyla, Ayarlar'daki risk ve kurallarla oynanan challenge denemeleri"),
     kpi("Maliyetin payı", c.share === null ? "—" : P(c.share), c.share !== null && c.share >= 0.5 ? "neg" : "",
       c.cost === null ? "" : `İşlem başı ${R(c.cost, 3)}`, "Spread + komisyonun brüt beklentiden yediği pay"),
-  ]), fold("analysis", "Ayrıntılar · güvenilirlik tablosu, TP simülasyonu, challenge, maliyet", [
+  ]), fold("analysis", "Ayrıntılar", [
     card("1) Güvenilirlik — beklenti gerçek mi, şans mı?", "t: ortalama R'nin kaç standart hatayla sıfırdan uzak olduğu; kabaca t > 2 şansla açıklanmaz. %95 alt sınır: gerçek beklentinin %95 ihtimalle bundan büyük olduğu değer; 0'ın üstünde değilse kenar kanıtlanmamıştır. Asıl karar Kör test satırına göre: Geliştirme'deki sonuç her zaman iyimserdir.", rel),
     card("2) TP simülasyonu — hangi hedef en iyi?", "MFE girilen işlemler: MFE ≥ hedef ise +hedef, değilse −1R (temkinli); hepsinden maliyet düşülür. En iyi hedef yeşil. Az işlemle (≲50) çıkan en iyi hedef çoğunlukla gürültüdür; Kör testte doğrula.", tpTable),
-    el("section", { class: "bk-card" }, [el("h3", { text: "3) Challenge simülasyonu" }),
-      el("p", { class: "muted bk-note", text: "Backtest sırasıyla, Ayarlar'daki risk ve kurallarla oynanır; geçince ya da kalınca yeni deneme başlar. Günlük limit gün içi kapanan K/Z ile ölçülür (işlem içi dalgalanma görünmez)." }), ...chBox]),
+    el("section", { class: "bk-card" }, [el("h3", { text: "3) Challenge simülasyonu", title: "Backtest sırasıyla, Ayarlar'daki risk ve kurallarla oynanır; geçince ya da kalınca yeni deneme başlar. Günlük limit gün içi kapanan K/Z ile ölçülür (işlem içi dalgalanma görünmez)." }), ...chBox]),
     el("section", { class: "bk-card" }, [el("h3", { text: "4) Maliyet etkisi" }), ...costBox]),
   ]));
 }
@@ -1452,7 +1448,7 @@ function verdictCard(rs) {
     : g.decision === "Kenar yok" ? ["Kenar yok", "neg"]
     : ["Pozitif, ama şans olabilir", "warn"];
   const R = (v) => (v === null || v === undefined ? "—" : `${fmtN(v)}R`);
-  const facts = g.n ? `${g.n} işlem · ortalama ${R(g.mean)} · %95 alt sınır ${R(g.lower)}` : "Backtest'e işlem girdikçe burada karar çıkar.";
+  const facts = g.n ? `${g.n} işlem · ortalama ${R(g.mean)} · %95 alt sınır ${R(g.lower)}` : "";
   const why = blind.length ? "Kör teste göre." : g.n ? "Kör test işlemi yok: bu, Geliştirme dahil bütün işlemlere göre; gerçekte daha iyimser." : "";
   const progress = g.n < MIN_TRADES ? el("div", { class: "bt-progress", role: "progressbar", "aria-valuemin": "0", "aria-valuemax": String(MIN_TRADES), "aria-valuenow": String(g.n), title: `Güvenilir karar için en az ${MIN_TRADES} işlem` }, [
     el("i", { style: `width: ${Math.min(100, (g.n / MIN_TRADES) * 100).toFixed(1)}%` }),
@@ -1461,7 +1457,7 @@ function verdictCard(rs) {
   return el("section", { class: `bt-verdict ${cls}`, id: "bt-verdict" }, [
     el("div", { class: "bt-v-name", text: name }),
     el("h2", { class: "bt-v-head", text: head }),
-    el("p", { class: "bt-v-facts", text: facts }),
+    facts ? el("p", { class: "bt-v-facts", text: facts }) : null,
     progress,
     why ? el("p", { class: "bt-v-why", text: why }) : null,
   ]);
@@ -1485,18 +1481,18 @@ function renderSettings(body) {
   settingsDraft.costs = { ...(s.costs || {}) };
   const field = (id, label, value, unit, hint) => {
     const input = el("input", { id, type: "number", step: "any", inputmode: "decimal", value, onchange: () => queueSettings(input) });
-    return el("label", { class: "bk-set" }, [el("span", { text: label }), input, el("i", { text: unit }), el("small", { text: hint })]);
+    return el("label", { class: "bk-set", title: hint }, [el("span", { text: label }), input, el("i", { text: unit })]);
   };
   const pct = (v) => +(v * 100).toFixed(4);
   const form = el("form", { class: "bk-settings", onsubmit: (ev) => ev.preventDefault() }, [
     el("p", { class: "bk-set-note", id: "bs-status", text: "Değişiklikler kendiliğinden kaydedilir." }),
     el("section", { class: "bk-card" }, [
-      el("h3", { text: "Hesap ve kurallar" }),
-      // These are one set for every account; saying so is what keeps a
-      // challenge's 10,000 $ from reading as the demo's start.
-      el("p", { class: "muted bk-note", id: "bs-scope", text: demos.length
-        ? `Bu kurallar her hesaba ayrı ayrı uygulanır: Challenge, Funded ve diğerleri bu başlangıç bakiyesinden başlar. ${demos.length > 1 ? "Demoların işlemleri kendi başlangıçlarından" : `Demo hesabın işlemleri kendi başlangıcından (${fmtN(demos[0])} $)`} hesaplanır.`
+      el("h3", { text: "Hesap ve kurallar", title: demos.length ? "Bu kurallar her hesaba ayrı ayrı uygulanır: Challenge, Funded ve diğerleri bu başlangıç bakiyesinden başlar."
         : "Bu kurallar her hesaba ayrı ayrı uygulanır; her hesap bu başlangıç bakiyesinden başlar." }),
+      // Said where there is a demo: a challenge's 10,000 $ would otherwise
+      // read as the demo's start.
+      demos.length ? el("p", { class: "muted bk-note", id: "bs-scope", text: demos.length > 1 ? "Demoların işlemleri kendi başlangıçlarından hesaplanır."
+        : `Demo hesabın işlemleri kendi başlangıcından (${fmtN(demos[0])} $) hesaplanır.` }) : null,
       field("bs-start", "Başlangıç bakiyesi", s.startBalance, "$", "Challenge ya da hesap büyüklüğün. Demo hesap bunu değil kendi başlangıcını kullanır."),
       field("bs-risk", "İşlem başı risk hedefi", pct(s.riskTarget), "%", "Bunu aşan işlemler Journal'da kırmızı görünür."),
       field("bs-daily", "Günlük maks. zarar", pct(s.dailyLimit), "%", "Firmanın kuralı; başlangıç bakiyesi üzerinden."),
@@ -1509,16 +1505,15 @@ function renderSettings(body) {
       ]),
     ]),
     el("section", { class: "bk-card bk-chips-card" }, [
-      el("h3", { text: "Seçenek listeleri" }),
-      el("p", { class: "muted bk-note", text: "Kartlardaki açılır listelerde çıkanlar. Yön, HTF Bias ve Evet/Hayır sabittir; hesaplar onları okur." }),
+      el("h3", { text: "Seçenek listeleri", title: "Kartlardaki açılır listelerde çıkanlar. Yön, HTF Bias ve Evet/Hayır sabittir; hesaplar onları okur." }),
       ...LIST_NAMES.map(([k, label]) => el("div", { class: "bk-chips-row" }, [
         el("span", { class: "bk-chips-label", text: label }),
         el("div", { class: "bk-chips", id: `bs-list-${k}`, "data-list": k }),
       ])),
     ]),
     el("section", { class: "bk-card" }, [
-      el("h3", { text: "Sembol maliyetleri" }),
-      el("p", { class: "muted bk-note", text: "Spread + komisyon, fiyat biriminde, açılış ve kapanış toplamı (XAUUSD 0.35 = 35 cent). Backtest'in net R'si bunu düşer." }),
+      el("h3", { text: "Sembol maliyetleri", title: "Backtest'in net R'si bunu düşer." }),
+      el("p", { class: "muted bk-note", text: "Spread + komisyon, fiyat biriminde, açılış ve kapanış toplamı (XAUUSD 0.35 = 35 cent)." }),
       el("table", { class: "bk-cut bk-costs", id: "bs-costs" }, [
         el("thead", {}, [el("tr", {}, [el("th", { text: "Sembol" }), el("th", { class: "r", text: "Maliyet" }), el("th", { "aria-label": "Sil" })])]),
         el("tbody"),
@@ -1578,7 +1573,7 @@ function drawCosts() {
     return el("tr", { "data-sym": sym }, [el("td", { text: sym }), el("td", { class: "r" }, [input]),
       el("td", {}, [el("button", { type: "button", class: "bk-chip-x", text: "×", "aria-label": `${sym} sil`, title: "Sil", onclick: () => { delete settingsDraft.costs[sym]; drawCosts(); queueSettings($("#bs-costs")); } })])]);
   }));
-  if (!rows.length) tb.append(el("tr", {}, [el("td", { colspan: "3", class: "muted", text: "Henüz maliyet yok: backtest net R'si fiyatsız işlem maliyetini düşer." })]));
+  if (!rows.length) tb.append(el("tr", {}, [el("td", { colspan: "3", class: "muted", text: "Henüz maliyet yok." })]));
 }
 
 function addCost() {
