@@ -39,8 +39,20 @@ function show(text, x, y) {
   place(x, y);
 }
 
+// While a tip is up its element may be given another title: one that goes with the
+// price, or the same again. Left there it would bring the browser's own tooltip
+// over this one, so it is taken in as the first was, and read at once.
+let retitled = null; // watches the owner (initTips)
+function retitle() {
+  if (!owner?.hasAttribute("title")) return;
+  const text = tipOf(owner);
+  if (!text) hideTip();
+  else if (box && !box.hidden) box.textContent = text;
+}
+
 export function hideTip() {
   clearTimeout(timer);
+  retitled?.disconnect();
   owner = null;
   canvasText = "";
   if (box) box.hidden = true;
@@ -69,12 +81,13 @@ function tipOf(el) {
     if (t) {
       el.dataset.tip = t;
       if (!el.hasAttribute("aria-label") && !el.textContent.trim()) el.setAttribute("aria-label", t);
-    }
+    } else delete el.dataset.tip;
   }
   return el.dataset.tip || "";
 }
 
 export function initTips() {
+  retitled = new MutationObserver(retitle);
   document.addEventListener("pointerover", (ev) => {
     if (ev.pointerType === "touch") return;
     const el = ev.target.closest?.("[title], [data-tip]");
@@ -83,6 +96,7 @@ export function initTips() {
     if (!text) return;
     hideTip();
     owner = el;
+    retitled.observe(el, { attributes: true, attributeFilter: ["title"] });
     const x = ev.clientX, y = ev.clientY;
     timer = setTimeout(() => {
       if (owner !== el || !el.isConnected) return;
