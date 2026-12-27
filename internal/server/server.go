@@ -18,6 +18,7 @@ import (
 	"time"
 	"trader/internal/alerts"
 	"trader/internal/bot"
+	"trader/internal/chartimg"
 	"trader/internal/demo"
 
 	"trader/internal/backtest"
@@ -40,6 +41,10 @@ type Server struct {
 	store *store.Store
 	web   fs.FS
 	host  string // hostname part of the listen address, for the Host guard
+
+	// The panel's themes as a chart drawn here wears them, read once (chartTheme).
+	themes     sync.Once
+	themesRead map[string]chartimg.Theme
 
 	// Set by Attach. Nil when the server runs without live collectors, which is
 	// how the handler tests exercise the API.
