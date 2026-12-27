@@ -14,7 +14,7 @@ check("sw.js oturumsuz sunuluyor", sw.status === 200 && /javascript/.test(sw.hea
   `${sw.status} ${sw.headers.get("content-type")}`);
 check("sw.js önbellekte bayatlamıyor", /no-cache/.test(sw.headers.get("cache-control") || ""), sw.headers.get("cache-control") || "");
 
-const b = await open({ port: 19297 });
+const b = await open({ online: true, port: 19297 });
 const { send, js, on, issues } = b;
 const regs = new Map();
 on((m) => {

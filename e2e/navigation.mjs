@@ -3,7 +3,7 @@
 // the way back to the present, and a drawing drag that leaves the scale alone.
 import { spawn } from "node:child_process";
 import { writeFileSync, mkdirSync } from "node:fs";
-import { ownPort } from "./lib.mjs";
+import { ownPort, QUIET } from "./lib.mjs";
 // Settings come from e2e/run.sh, which starts a fresh server for the suites.
 const E2E_EMAIL = process.env.E2E_EMAIL || "e2e@example.com";
 const E2E_PASSWORD = process.env.E2E_PASSWORD || "e2e-test-sifre-uzun-4417";
@@ -15,7 +15,7 @@ const TMP = process.env.E2E_TMP || "/tmp/trader-e2e";
 const OUT = TMP + "/shots-nav";
 mkdirSync(OUT, { recursive: true });
 const port = ownPort(19287);
-const chrome = spawn(CHROME, ["--headless=new", "--disable-gpu", "--no-first-run", `--remote-debugging-port=${port}`,
+const chrome = spawn(CHROME, ["--headless=new", "--disable-gpu", "--no-first-run", ...QUIET, `--remote-debugging-port=${port}`,
   `--user-data-dir=${TMP}/chrome-nav-${Date.now()}`, "--window-size=1440,900", "about:blank"], { stdio: "ignore" });
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 let target;

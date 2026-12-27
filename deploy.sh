@@ -50,8 +50,13 @@ fi
 # acil bir kurulum gerekiyorsa kullanılmalı.
 if [ "${SKIP_VULN:-0}" != "1" ]; then
   echo "  bilinen açık taraması…"
-  go run golang.org/x/vuln/cmd/govulncheck@latest ./... > /dev/null || {
-    echo "  AÇIK BULUNDU — ayrıntı için: go run golang.org/x/vuln/cmd/govulncheck@latest ./..."
+  # Araç açık bulunca 3 ile çıkar; başka her kalış (bağlantı koptu, veritabanı
+  # cevap vermedi) taramanın yapılamadığını söyler, açık olduğunu değil.
+  scan="$(go run golang.org/x/vuln/cmd/govulncheck@latest ./... 2>&1 > /dev/null)" || {
+    case "$scan" in
+      *"exit status 3"*) echo "  AÇIK BULUNDU — ayrıntı için: go run golang.org/x/vuln/cmd/govulncheck@latest ./..." ;;
+      *) echo "  TARAMA YAPILAMADI, açık bulunduğu anlamına gelmez; bağlantıyı denetleyip yeniden dene:"; printf '%s\n' "$scan" | tail -3 ;;
+    esac
     exit 1
   }
   echo "  açık yok"
@@ -184,7 +189,7 @@ SWAPPED=0
 
 say "3/6  yükleme"
 ssh "$HOST" "mkdir -p '$STAGE'" </dev/null
-scp -q "$OUT" "$HOST:$STAGE/trader"
+scp -Cq "$OUT" "$HOST:$STAGE/trader" # sıkıştırılınca 21 yerine 8,5 MB
 scp -q deploy/nginx/trader.conf deploy/nginx/install.sh deploy/offsite/trader-offsite-backup.sh \
   deploy/offsite/trader-offsite-backup.service deploy/offsite/trader-offsite-backup.timer "$HOST:$STAGE/"
 # Aktarım sessizce bozulursa bunu kurmadan önce bilmek gerekir.
