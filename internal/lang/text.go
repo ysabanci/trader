@@ -93,7 +93,8 @@ func newForm(tr, en string) form {
 // Say is a sentence in this language; one it does not know comes back as it is.
 // What a form is filled with is looked up in its turn, so a reason inside a
 // sentence is translated with it. A message of several lines is taken line by
-// line when it is not known whole, and a line by its parts between the dots.
+// line when it is not known whole, and a line by its parts, between the dots or
+// after a colon.
 func (d *Dict) Say(s string) string {
 	if d == nil || s == "" {
 		return s
@@ -157,7 +158,7 @@ func (t *Text) say(s string, depth int) string {
 		}
 		return t.keep(s, plural(b.String()))
 	}
-	for _, by := range []string{"\n", " · "} {
+	for _, by := range []string{"\n", " · ", ": "} {
 		if strings.Contains(s, by) {
 			parts := strings.Split(s, by)
 			for i, p := range parts {

@@ -19,20 +19,22 @@ var (
 	markup  = regexp.MustCompile(`\$\{[^}]*\}|<[^>]*>|https?://\S+`)
 )
 
-// turkishWords are the words on the Turkish side of the dictionary alone: they
-// tell "3 bekleyen" or "Ekim", which have no letter to give them away.
-func turkishWords(d *Dict) map[string]bool {
-	tr, en := map[string]bool{}, map[string]bool{}
+// vocabulary is the words of the dictionary: tr has those on its Turkish side
+// alone, which tell "3 bekleyen" or "Ekim" with no letter to give them away.
+type vocabulary struct{ tr, en map[string]bool }
+
+func wordsOf(d *Dict) vocabulary {
+	v := vocabulary{map[string]bool{}, map[string]bool{}}
 	collect := func(to map[string]bool, s string) {
 		for _, w := range words.FindAllString(markup.ReplaceAllString(s, " "), -1) {
 			to[strings.ToLower(w)] = true
 		}
 	}
 	add := func(all map[string]string) {
-		for k, v := range all {
-			collect(en, v)
-			if k != v {
-				collect(tr, k)
+		for tr, en := range all {
+			collect(v.en, en)
+			if tr != en {
+				collect(v.tr, tr)
 			}
 		}
 	}
@@ -40,11 +42,15 @@ func turkishWords(d *Dict) map[string]bool {
 	for _, in := range d.in {
 		add(in)
 	}
-	for w := range en {
-		delete(tr, w)
+	for w := range v.en {
+		delete(v.tr, w)
 	}
-	return tr
+	return v
 }
+
+// ending is how a Turkish word the dictionary has never seen may still be told:
+// "haftada", "takipte", "bekliyor".
+var ending = regexp.MustCompile(`^[a-z]{2,}(?:lar|ler|dan|den|tan|ten|yor|mek|mak|[aeioulnrzmyg]d[ae]|[pkfsh]t[ae])$`)
 
 // quiet are the places in a script where a Turkish word is not said: a class,
 // an address of the page, the key a record is found by.
@@ -74,13 +80,13 @@ func isUntold(file, s string) bool {
 
 func TestEveryStringOfThePagesHasAnEnglish(t *testing.T) {
 	d := Load(English)
-	vocab := turkishWords(d)
+	vocab := wordsOf(d)
 	turkish := func(s string) bool {
 		if letters.MatchString(s) {
 			return true
 		}
 		for _, w := range words.FindAllString(s, -1) {
-			if vocab[strings.ToLower(w)] {
+			if w = strings.ToLower(w); vocab.tr[w] || (ending.MatchString(w) && !vocab.en[w]) {
 				return true
 			}
 		}
@@ -258,6 +264,28 @@ func TestNamesInTheCodeAreLeftAlone(t *testing.T) {
 			if en := d.Text(file+":"+l.Name, l.Text); en != l.Text {
 				t.Errorf("%s:%d (%s): %q → %q", file, l.Line, l.Name, l.Text, en)
 			}
+		}
+	}
+}
+
+// An entry is written once: of two that differ, the order of the files' names
+// would decide.
+func TestEntriesAreWrittenOnce(t *testing.T) {
+	where := map[string]string{}
+	for _, f := range []string{"app", "chart", "guide", "pages", "trade", "words"} {
+		b, err := files.ReadFile("en/" + f + ".txt")
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, entry := range strings.Split(string(b), "\n\n") {
+			tr, _, _ := strings.Cut(strings.TrimSpace(entry), "\n")
+			if tr == "" || strings.HasPrefix(tr, "# ") {
+				continue
+			}
+			if was, ok := where[tr]; ok {
+				t.Errorf("%q hem %s.txt hem %s.txt içinde", tr, was, f)
+			}
+			where[tr] = f
 		}
 	}
 }

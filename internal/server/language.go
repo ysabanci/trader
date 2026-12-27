@@ -9,6 +9,7 @@ import (
 	"mime"
 	"net/http"
 	"strings"
+	"sync"
 	"time"
 
 	"trader/internal/lang"
@@ -27,14 +28,19 @@ const langCookie = "lang"
 // sent to it when no page of its is there to ask.
 const langPref = "lang"
 
-// panels is the panel's files in each language.
+// panels is the panel's files in each language. The English ones are made beside
+// the start, not before it: a restart keeps nobody waiting for them but who asks
+// for English in its first moments.
 type panels struct {
-	tr, en *assetHandler
-	lang   func(*http.Request) string
+	tr   *assetHandler
+	en   func() *assetHandler
+	lang func(*http.Request) string
 }
 
 func newPanels(fsys fs.FS, small bool, of func(*http.Request) string) *panels {
-	return &panels{tr: buildAssets(fsys, small, nil), en: buildAssets(fsys, small, lang.Load(lang.English)), lang: of}
+	en := sync.OnceValue(func() *assetHandler { return buildAssets(fsys, small, lang.Load(lang.English)) })
+	go en()
+	return &panels{tr: buildAssets(fsys, small, nil), en: en, lang: of}
 }
 
 // ServeHTTP answers with the reader's file. An address with a version in it
@@ -45,8 +51,8 @@ func (p *panels) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	h := p.tr
 	switch {
 	case version != "" && p.tr.ver[name] == version:
-	case version != "" && p.en.ver[name] == version, p.lang(r) == lang.English:
-		h = p.en
+	case p.lang(r) == lang.English, version != "" && p.en().ver[name] == version:
+		h = p.en()
 	}
 	h.ServeHTTP(w, r)
 }
