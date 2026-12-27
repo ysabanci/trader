@@ -527,16 +527,38 @@ function inputFor(c, x, draft) {
   // Each field saves on its own; a brief ✓ beside it says it did, a red
   // edge that it did not (the value goes back and the error is shown).
   node.addEventListener("change", guard(async () => {
-    const field = node.closest(".dj-f");
+    const raw = node.value, field = () => (node.isConnected ? node.closest(".dj-f") : fieldOf(x.t.id, c.k));
     try {
-      await edit(x, c, node.value, draft);
-      flashField(field, "saved");
+      await edit(x, c, raw, draft);
+      const now = field()?.querySelector(".bk-in");
+      if (now && now !== node && now !== document.activeElement) now.value = raw;
+      flashField(field(), "saved");
     } catch (err) {
-      flashField(field, "failed");
+      flashField(field(), "failed");
       throw err;
     }
   }));
   return node;
+}
+
+// fieldOf is where a trade's field stands now: saving a draft redraws its card.
+const fieldOf = (id, k) => $(`#bk-body .dj-card[data-id="${id}"] .dj-f[data-k="${k}"]`);
+
+// keepTyping redraws the page under a field that is being typed in and puts the
+// typing back into the field's new self, which saves when it is left as the old
+// one would have. id is the trade's, for a draft that has just become one.
+function keepTyping(redraw, id = null) {
+  const from = document.activeElement, f = from?.closest?.("#bk-body .dj-card .dj-f");
+  const typed = from?.value, trade = id ?? f?.closest(".dj-card").dataset.id;
+  redraw();
+  const to = f && !from.isConnected && fieldOf(trade, f.dataset.k)?.querySelector(".bk-in");
+  if (!to) return;
+  to.focus();
+  if (to.value === typed) return;
+  to.value = typed;
+  const left = () => to.dispatchEvent(new Event("change"));
+  to.addEventListener("blur", left, { once: true });
+  to.addEventListener("change", () => to.removeEventListener("blur", left), { once: true });
 }
 
 function flashField(field, cls) {
@@ -586,8 +608,17 @@ function apply(t, c, raw) {
   }
 }
 
-async function edit(x, c, raw, draft) {
-  if (draft) {
+// Cells are saved one at a time: one typed while the last is on its way starts
+// from what that one made of the trade, or it would undo it, and save a draft
+// twice.
+let saving = Promise.resolve();
+function edit(...cell) {
+  const next = () => save(...cell);
+  return (saving = saving.then(next, next));
+}
+
+async function save(x, c, raw, draft) {
+  if (draft && !draft.id) {
     if (c.k === "date") draft.date = raw;
     if (c.k === "time") draft.time = raw;
     apply(draft, c, raw);
@@ -599,10 +630,11 @@ async function edit(x, c, raw, draft) {
       document.dispatchEvent(new Event("journal-changed")); // the chart's trade arrows
       // The trade being typed stays a form once it is saved.
       editingCards.add(String(saved.id));
+      draft.id = saved.id; // what is typed into its old card from here on is the trade's
       state.drafts = state.drafts.filter((d) => d !== draft);
       if (state.selDraft === draft) { state.selDraft = null; state.sel = saved.id; }
       state.trades.push(saved);
-      render();
+      keepTyping(render, saved.id);
       toast("İşlem kaydedildi");
     }
     return;
@@ -616,7 +648,7 @@ async function edit(x, c, raw, draft) {
     document.dispatchEvent(new Event("journal-changed")); // the chart's trade arrows
     state.trades = state.trades.map((y) => (y.id === saved.id ? saved : y));
   } catch (err) {
-    render(); // put the cell back as it was
+    keepTyping(render); // put the cell back as it was
     throw err;
   }
   if (c.k === "account" || c.k === "pnl") renderFilter();
@@ -992,7 +1024,7 @@ function fieldNode(c, x, draft, locked) {
 function refreshDay() {
   const rs = dayRows();
   const cards = $$("#bk-body .dj-card[data-id]:not([data-id=''])");
-  if (rs.map((x) => String(x.t.id)).join() !== cards.map((c) => c.dataset.id).join()) { render(); return; }
+  if (rs.map((x) => String(x.t.id)).join() !== cards.map((c) => c.dataset.id).join()) { keepTyping(render); return; }
   const kp = $("#dj-kpis");
   if (kp) fillDayKpis(kp, rs);
   const byId = new Map(rs.map((x) => [String(x.t.id), x]));
