@@ -303,6 +303,10 @@ export function zoneClock() {
   return `${pad(d.getUTCHours())}:${pad(d.getUTCMinutes())}:${pad(d.getUTCSeconds())} ${tzSuffix()}`;
 }
 
+// zoneDay is the day it is on that clock, for the top bar.
+const dayName = new Intl.DateTimeFormat("tr-TR", { timeZone: "UTC", weekday: "long", day: "numeric", month: "long" });
+export const zoneDay = () => dayName.format(shifted(Date.now() / 1000));
+
 function tzSuffix() {
   const t = TIMEZONES.find((z) => z.min === state.tz);
   return t ? t.label.split(" ")[0] : "UTC";

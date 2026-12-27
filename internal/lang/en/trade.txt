@@ -147,8 +147,8 @@ Total
 `${all.length} işlem`
 `${all.length} trade${all.length === 1 ? "" : "s"}`
 
-`${DEMO_STATE[a.state] || `${a.n} işlem`}`
-`${DEMO_STATE[a.state] || `${a.n} trade${a.n === 1 ? "" : "s"}`}`
+`${a.n} işlem`
+`${a.n} trade${a.n === 1 ? "" : "s"}`
 
 `${state.rows.length} işlem`
 `${state.rows.length} trade${state.rows.length === 1 ? "" : "s"}`
@@ -283,8 +283,11 @@ open
 `${w.pnl !== null ? rText(w.r) + " · " : ""}${w.n} işlem`
 `${w.pnl !== null ? rText(w.r) + " · " : ""}${w.n} trade${w.n === 1 ? "" : "s"}`
 
-Bir güne tıkla: o günün sayfası açılır. Renk koyuluğu günün büyüklüğü · ! kural bozuldu · ✎ not var · ● açık işlem · kırmızı çerçeve günlük limit aşıldı.
-Click a day to open its page. Shade = size of the day · ! rule broken · ✎ has a note · ● open trade · red border = daily limit exceeded.
+Günlük zarar limiti aşıldı
+The daily loss limit was exceeded
+
+işlem yok
+no trades
 
 ← Takvim
 ← Calendar
@@ -1017,6 +1020,9 @@ Drawdown limit
 
 `Bakiye ${o.money(d.balance)}`
 `Balance ${o.money(d.balance)}`
+
+`Net değer ${o.money(d.balance)}`
+`Equity ${o.money(d.balance)}`
 
 `${d.n} işlem`
 `${d.n} trade${d.n === 1 ? "" : "s"}`
@@ -2616,3 +2622,25 @@ P&L ($)
 
 `${sideName(here[0].side)} ${lotsText(here[0].lots)} lot`
 `${sideName(here[0].side)} ${lotsText(here[0].lots)} lot${here[0].lots === 1 ? "" : "s"}`
+
+# where an account stands (demotrials.js, home.js)
+`Günlük limite kalan: ${cash(Math.max(0, s.day.left))} (yenilenme ${hhmm(t.nextReset)})`
+`Left to the daily limit: ${cash(Math.max(0, s.day.left))} (resets ${hhmm(t.nextReset)})`
+
+`Toplam limite kalan: ${cash(Math.max(0, s.most.left))}`
+`Left to the overall limit: ${cash(Math.max(0, s.most.left))}`
+
+`Hedefe kalan: ${cash(s.goal.left)}`
+`Left to the target: ${cash(s.goal.left)}`
+
+`Günlük limite kalan: ${money(m.daily.left)} $ (yenilenme ${hhmm(st.nextReset)})`
+`Left to the daily limit: ${money(m.daily.left)} $ (resets ${hhmm(st.nextReset)})`
+
+`Toplam limite kalan: ${money(m.overall.left)} $`
+`Left to the overall limit: ${money(m.overall.left)} $`
+
+`Hedefe kalan: ${money(Math.max(0, m.target.left))} $`
+`Left to the target: ${money(Math.max(0, m.target.left))} $`
+
+`${a.n} açık`
+`${a.n} open`

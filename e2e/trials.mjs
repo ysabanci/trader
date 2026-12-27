@@ -68,8 +68,11 @@ try {
   await click("#demo-new button.primary", 1800);
   v = await view();
   check("T3 demo firmanın kurallarıyla başladı", v.account.name === "Maven Trading 3-Step 2K · Faz 1" && v.account.balance === 2000 && v.trial?.dayFloor === 1960 && v.trial?.maxFloor === 1940, JSON.stringify(v.account).slice(0, 200));
-  const bars = await text("#dd-trial");
-  check("T4 bölmede kalan limitler ve hedef", /Günlük zarar kalan 40\.00 \$ taban 1,960\.00 \$ · yenilenme \d\d:\d\d/.test(bars) && /Toplam zarar kalan 60\.00 \$/.test(bars) && /Kâr hedefi kalan 60\.00 \$/.test(bars), bars);
+  // One bar from the balance that ends the demo to the one that passes it, the
+  // start on it and today's own limit as a tick; what is left of each is its tip.
+  const bars = await text("#dd-trial"), said = await js(`(() => { const n = document.querySelector('#dd-trial .standing'); return { tip: n.title.replace(/\\s+/g, ' '), day: !!n.querySelector('.stand > u') }; })()`);
+  check("T4 bölmede tek çubuk: taban, başlangıç, hedef; kalanlar ipucunda", /^0\.00 \$ 1,940 2,000 2,060/.test(bars) && said.day
+    && /Günlük limite kalan: 40\.00 \$ \(yenilenme \d\d:\d\d\) Toplam limite kalan: 60\.00 \$ Hedefe kalan: 60\.00 \$/.test(said.tip), JSON.stringify({ bars, said }));
   const up = await js(`({ left: document.querySelector('#guard-pill .gp-val')?.textContent, label: document.querySelector('#guard-pill .gp-label')?.textContent })`);
   check("T4b üst çubuktaki kalan, demonunki", up.left === "40.00" && up.label === "demo günlük", JSON.stringify(up));
   check("T5 seçicide iki demo, düğme Bırak", await js(`!document.getElementById('dd-demo').hidden && document.getElementById('dd-demo').options.length === 2 && document.getElementById('dd-reset').textContent === 'Bırak'`));
@@ -121,12 +124,12 @@ try {
   check("T19 az denemeyle hüküm vermiyor", /en az 3 biten deneme/.test(page.say || ""), page.say);
   await shot("trials_page");
   await js(`[...document.querySelectorAll('.tr-row')][2].querySelector('button').click()`); await sleep(1500);
-  const led = await js(`({ at: location.pathname, filter: document.querySelector('#bk-accounts .on')?.dataset.account, tabs: [...document.querySelectorAll('.bk-acct')].map((b) => b.innerText.replace(/\\s+/g, ' ').trim()), rows: document.querySelectorAll('#bk-list-body tr.bk-row').length })`);
+  const led = await js(`({ at: location.pathname, filter: document.querySelector('#bk-accounts .on')?.dataset.account, tabs: [...document.querySelectorAll('.bk-acct')].map((b) => [b.dataset.state || '', b.innerText.replace(/\\s+/g, ' ').trim(), b.querySelector('.stand')?.className || ''].join(' ').trim()), rows: document.querySelectorAll('#bk-list-body tr.bk-row').length })`);
   check("T20 İşlemleri, Journal'da o demoyu açtı", /^\/journal\/liste/.test(led.at) && led.filter === "Maven Trading 3-Step 2K · Faz 1" && led.rows === 1, JSON.stringify(led));
-  check("T20b her demonun kendi Journal'ı, başta toplam", /^Toplam \d+ işlem/.test(led.tabs[0]) && led.tabs.some((x) => /^Maven Trading 3-Step 2K · Faz 1 #2 geçti \+/.test(x)) && led.tabs.some((x) => /^Maven Trading 3-Step 2K · Faz 1 kaldı −/.test(x)) && led.tabs.some((x) => /^Maven Trading 3-Step 2K · Faz 2 sürüyor/.test(x)), JSON.stringify(led.tabs));
+  check("T20b her demonun kendi Journal'ı, başta toplam", /^Toplam \d+ işlem/.test(led.tabs[0]) && led.tabs.some((x) => /^passed Maven Trading 3-Step 2K · Faz 1 #2 \+.* stand mini pos$/.test(x)) && led.tabs.some((x) => /^failed Maven Trading 3-Step 2K · Faz 1 −.* stand mini neg$/.test(x)) && led.tabs.some((x) => /^open Maven Trading 3-Step 2K · Faz 2 .*stand mini/.test(x)), JSON.stringify(led.tabs));
 
-  // On a phone nothing sticks out, and the page says what is left of each limit
-  // above the positions.
+  // On a phone nothing sticks out, and the page says where the demo stands above
+  // its positions.
   await send("Emulation.setDeviceMetricsOverride", { width: 390, height: 844, deviceScaleFactor: 2, mobile: true });
   await click('.bk-tab[data-page="trials"]', 1500);
   const wide = await js(`({ page: document.documentElement.scrollWidth, over: [...document.querySelectorAll('#bk-body *')].filter((n) => n.getBoundingClientRect().right > 391 && !n.closest('.bk-wide, svg')).slice(0, 3).map((n) => n.className || n.tagName) })`);
@@ -148,25 +151,26 @@ try {
     if (by > 0) cut.push(`${w}: ${by}`);
   }
   check("T21a dar ekranda sayfanın adı kısalmıyor", !cut.length, cut.join(" "));
-  const poz = await js(`(() => { const say = (n) => n.innerText.replace(/\\s+/g, ' ').trim(), t = document.getElementById('m-title'); return { whose: say(document.querySelector('.pz-whose')), limits: [...document.querySelectorAll('.pz-limit')].map(say),
+  const poz = await js(`(() => { const say = (n) => n.innerText.replace(/\\s+/g, ' ').trim(), t = document.getElementById('m-title'); return { whose: say(document.querySelector('.pz-whose')), limits: [...document.querySelectorAll('.pz-limits .standing')].map(say),
     list: Math.round(document.querySelector('.pz-tabs').getBoundingClientRect().bottom), sheet: !document.getElementById('side-panel').hidden, title: t.scrollWidth <= t.clientWidth + 1,
     over: [...document.querySelectorAll('#view-positions *')].filter((n) => n.getBoundingClientRect().right > innerWidth + 1).length }; })()`);
-  // "Günlük zarar 40.00 $" read as the loss made: each limit says it is what is left.
-  check("T21b telefonda sayfa: demo adından seçiliyor, limitler 'kalan' diyor, başlık kesilmiyor, işlemler ekranın yarısında başlıyor, taşma yok",
-    demos.some((x) => /^Serbest demo/.test(x)) && /^Net değer · .*Faz 2$/.test(poz.whose) && poz.limits.length === 3
-    && /^Günlük limite kalan · yenilenme \d\d:\d\d [\d,.]+ \$$/.test(poz.limits[0]) && /^Toplam limite kalan [\d,.]+ \$$/.test(poz.limits[1]) && /^Hedefe kalan/.test(poz.limits[2])
+  check("T21b telefonda sayfa: demo adından seçiliyor, limitler tek çubukta, başlık kesilmiyor, işlemler ekranın yarısında başlıyor, taşma yok",
+    demos.some((x) => /^Serbest demo/.test(x)) && /^Net değer · .*Faz 2$/.test(poz.whose) && poz.limits.length === 1
+    && /^0\.00 \$ 1,\d{3} (2,000 )?2,\d{3}( |$)/.test(poz.limits[0])
     && poz.list < 480 && !poz.sheet && poz.title && !poz.over, JSON.stringify({ demos, poz }));
-  // One limit is one bar: what is left of it, on every page that draws it. The
-  // positions' bar showed what was gone, so it stood empty beside Pano's full one.
-  const bars2 = (within) => js(`[...document.querySelectorAll('${within} .meter')].filter((n) => n.getClientRects().length).map((n) => n.style.getPropertyValue('--left'))`);
+  // One account stands in one place, on every page that draws it: the same bar on
+  // the page, on Pano and in the pane. The pill's is what is left of the nearer
+  // limit, full while nothing is lost.
+  const bars2 = (within) => js(`[...document.querySelectorAll('${within} .stand:not(.mini)')].filter((n) => n.getClientRects().length).map((n) => ['--a', '--b', '--s', '--d'].map((k) => n.style.getPropertyValue(k)).join(' '))`);
   const onPage = await bars2(".pz-limits");
   await js(`document.querySelector('.mn-btn[data-group="home"]').click()`); await sleep(2500);
-  const onPano = await bars2(".hp-list"), onPill = await bars2("#guard-pill");
+  const onPano = await bars2(".hp-list"), onPill = await js(`document.querySelector('#guard-pill .meter').style.getPropertyValue('--left')`);
   await send("Emulation.setDeviceMetricsOverride", { width: 1440, height: 900, deviceScaleFactor: 1, mobile: false }); await sleep(500);
   await js(`import('@/demo.js').then((m) => m.openDemo())`); await sleep(1500);
   const onPane = await bars2("#dd-trial");
-  check("T21c bir limitin çubuğu her yerde aynı: dolu başlar, azaldıkça boşalır; hedefinki dolar",
-    onPage.join() === "100.0%,100.0%,0.0%" && onPano.join() === onPage.join() && onPane.join() === onPage.join() && onPill.join() === "100.0%", JSON.stringify({ onPage, onPano, onPane, onPill }));
+  const [from, to, line, today] = (onPage[0] || "").split(" ").map(parseFloat);
+  check("T21c hesabın yeri her sayfada aynı çubuk: başlangıçta durur, günlük limit işareti tabanla arasında",
+    onPage.length === 1 && from === to && to === line && today > 0 && today < line && onPano.join() === onPage.join() && onPane.join() === onPage.join() && onPill === "100.0%", JSON.stringify({ onPage, onPano, onPane, onPill }));
   await js(`import('@/sidebar.js').then((m) => m.setPane(''))`);
   await send("Emulation.setDeviceMetricsOverride", { width: 390, height: 844, deviceScaleFactor: 2, mobile: true });
   await js(`document.querySelector('.mn-btn[data-group="positions"]').click()`); await sleep(1500);
@@ -216,12 +220,12 @@ try {
     const card = (t) => [...document.querySelectorAll('.home-card')].find((c) => c.querySelector('h3').textContent === t);
     const fig = (box, t) => [...box.querySelectorAll('.home-fig')].find((x) => x.querySelector('span').textContent === t).querySelector('b');
     const at = window.kept ||= { worth: document.querySelector('.hh-value'), open: fig(document.querySelector('.home-hero'), 'Açık K/Z'), card: fig(card('Demo hesap'), 'Net değer'),
-      left: card('Prop hesabı').querySelector('.hp-row b'), panel: document.querySelector('#guard-pop .gf-v'), room: document.querySelector('#guard-pop .gm-left') };
+      made: card('Prop hesabı').querySelector('.standing > b'), panel: document.querySelector('#guard-pop .gf-v'), room: document.querySelector('#guard-pop .gm-left') };
     const num = (n) => parseFloat(n.textContent.replace('−', '-').replace(/[^\\d.-]/g, ''));
     return { ...Object.fromEntries(Object.entries(at).map(([k, n]) => [k, num(n)])), bar: num(document.querySelector('#guard-pill .gp-val')), standing: Object.values(at).every((n) => n.isConnected), tip: at.room.title };
   })()`);
-  const floor = (await view()).trial.dayFloor, same2 = (...x) => x.every((n) => Math.abs(n - x[0]) < 0.016), opened = await says();
-  const agree = (x) => x.worth !== opened.worth && same2(x.worth, x.card, x.panel) && same2(x.bar, x.left, x.room, x.worth - floor);
+  const { trial: { dayFloor: floor }, account: { start } } = await view(), same2 = (...x) => x.every((n) => Math.abs(n - x[0]) < 0.016), opened = await says();
+  const agree = (x) => x.worth !== opened.worth && same2(x.worth, x.card, x.panel) && same2(x.bar, x.room, x.worth - floor) && same2(x.made, x.worth - start);
   let now = opened;
   for (let i = 0; i < 40 && !agree(now); i++) { await sleep(250); now = await says(); }
   check("T27 açık işlemde üst çubuk, panel ve Pano aynı sayıyı söylüyor, fiyatla birlikte ve yerinde", agree(now) && now.standing

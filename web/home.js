@@ -3,7 +3,7 @@
 // floors, the next release, the watchlist, the demo account, the last alerts
 // and the latest news. Each section leads to where the thing lives.
 
-import { $, el, amend, paced, api, guard, onLive, quotes, money, signed, ticker, ago, hhmm, extLink, NUM_LOCALE, markChange, whoAmI, goTo, pageLang, meterBar, nearness } from "./core.js";
+import { $, el, amend, paced, api, guard, onLive, quotes, money, signed, ticker, ago, hhmm, extLink, NUM_LOCALE, markChange, whoAmI, goTo, pageLang, standRow } from "./core.js";
 import { nextReleases } from "./calendar.js";
 import { rows, account, equityDays, latestAccount } from "./bookmath.js";
 import { balanceLine } from "./bookcharts.js";
@@ -172,7 +172,7 @@ function hero(trades, s, demo) {
   const stat = (label, value, c = "", tip = "") => el("div", { class: "home-fig" }, [el("span", { text: label }), el("b", { class: c, text: value, title: tip || null })]);
   const box = el("section", { class: "home-hero" }, [
     el("div", { class: "hh-worth" }, [
-      el("span", { class: "hh-name", text: `Net değer · ${acct ? `${acct} hesabı` : "hesabın"} · ${date({ weekday: "long", day: "numeric", month: "long" }).format(at(today))}` }),
+      el("span", { class: "hh-name", text: live ? demoName(live.account) : acct || "Net değer" }),
       moves(live, (d) => el("b", { class: "hh-value", "data-money": "", text: `${fmt(worth(d))} $` })),
       el("span", { class: "hh-made" }, [
         moves(live, (d) => el("span", { class: `dir ${cls(made(d))}`, "data-money": "", text: `${usd(made(d))} (${pct(made(d) / start * 100)})` })),
@@ -186,17 +186,20 @@ function hero(trades, s, demo) {
         `Kalan = hedef − bakiye = ${fmt(start + target)} − ${fmt(closed)}\nHedef ${fmt(target, 0)} $ kâr (${live ? "firmanın kuralı" : "Journal › Ayarlar"}); açık işlemler kapanınca sayılır`) : null,
     ]),
   ]);
-  if (days.filter((d) => d.pnl !== null).length < 2) {
-    box.append(el("div", { class: "hh-empty" }, [
-      el("p", { class: "home-empty", text: "Bakiye çizgisi, K/Z'si girilmiş ikinci işlem gününden sonra burada görünür." }),
-      cta("Journal'a işlem ekle", () => state.go("book")),
-    ]));
-    return box;
-  }
+  // The line is there from the first day on. Until two days have a result it runs
+  // from where the account began to what it is worth now, level until a trade
+  // moves it.
+  const lived = days.filter((d) => d.pnl !== null).length > 1;
+  const began = new Date(live?.account.created || Date.now() - 7 * 86400e3).toLocaleDateString("sv-SE", { timeZone: "Europe/Istanbul" });
+  const path = lived ? days : [
+    { date: began, balance: start, pnl: null, n: 0 },
+    ...days.filter((d) => d.date > began && d.date < today),
+    { pnl: null, n: 0, ...days.find((d) => d.date === today), date: today, balance: worth(live), now: !!live },
+  ];
   // since is the days a range shows. It opens on the balance it came in with,
   // the last day before it, so a week's line starts where the week did.
   const since = (range) => {
-    if (!range) return days;
+    if (!range) return path;
     const from = new Date(Date.now() - Number(range) * 86400e3).toISOString().slice(0, 10);
     const i = days.findIndex((d) => d.date >= from);
     return i < 0 ? [] : days.slice(Math.max(0, i - 1));
@@ -210,15 +213,15 @@ function hero(trades, s, demo) {
     if (chosen) try { localStorage.setItem("home.range", range); } catch { /* a preference */ }
     for (const b of buttons) b.setAttribute("aria-pressed", String(b.dataset.range === shown));
     line.replaceChildren(balanceLine(since(shown), {
-      start, goal: target > 0 ? start + target : 0,
+      start, goal: target > 0 ? start + target : 0, least: lived ? 0 : start / 100,
       startText: `Başlangıç ${fmt(start, 0)} $`, goalText: `Hedef ${fmt(start + target, 0)} $`,
       money: (v) => `${fmt(v)} $`,
       signed: (v) => `${v > 0 ? "+" : v < 0 ? "−" : ""}${fmt(Math.abs(v))} $`,
       day: (d, long) => (long ? dayLong : dayShort).format(at(d)),
     }));
   }
-  draw(rangeKept(), false);
-  box.append(el("div", { class: "hh-chart" }, [el("div", { class: "hh-ranges", role: "group", "aria-label": "Bakiye çizgisinin süresi" }, buttons), line]));
+  draw(lived ? rangeKept() : "", false);
+  box.append(el("div", { class: "hh-chart" }, [lived ? el("div", { class: "hh-ranges", role: "group", "aria-label": "Bakiye çizgisinin süresi" }, buttons) : null, line]));
   return box;
 }
 
@@ -312,32 +315,19 @@ function propBody(v) {
     el("p", { class: "home-empty", text: v?.error || "Prop hesabının günlük ve toplam zarar limitine ne kadar kaldığını burada ve üst çubukta izle." }),
     cta("Prop firmanı seç", () => $("#guard-pill")?.click()),
   ]);
-  // Each limit is a row: what is left of it, what it is worked out from, and
-  // under the row a bar that empties with it. They are the sums the top bar's
-  // figure and its panel are drawn from (propguard.js), and as live.
-  const row = (label, of) => moves(null, () => {
-    const x = of(measure(v));
-    return el("div", { class: `hp-row ${x.c}` }, [
-      el("span", { text: label }), el("b", { "data-money": "", class: x.done ? "pos" : "", text: x.done ? "✓ tamam" : `${money(x.left)} $`, title: x.tip }), el("small", { text: x.done ? "" : "kalan" }),
-      el("small", { class: "hp-note", text: x.note }),
-      meterBar(x.share),
-    ]);
-  });
-  const limit = (label, key, note, tip) => row(label, (m) => {
-    const { left, limit: all, floor } = m[key];
-    return { left, share: left / all, c: nearness(left / all), note: note(m[key]), tip: `Kalan = net değer − ${key === "daily" ? "günlük" : "toplam"} taban = ${money(m.equity)} − ${money(floor)}${tip || ""}` };
-  });
-  const m = measure(v), start = v.profile.initialBalance;
+  // One bar from the floor that ends the account to its target. They are the sums
+  // the top bar's figure and its panel are drawn from (propguard.js), and as live.
+  const start = v.profile.initialBalance;
   return el("div", { class: "hp-list" }, [
     el("p", { class: "home-sub", text: `${v.trial ? "Demo" : "Gerçek hesap"} · ${v.profile.name}` }),
-    m.daily ? limit("Günlük zarar", "daily", (x) => `sınır ${money(x.limit)} $ · bugün ${usd(st.today)}`,
-      `\nGünlük taban = gün başı ${money(st.dayStart)} − günlük limit ${money(m.daily.limit)}\nBu firma gününde (yenilenme ${hhmm(st.nextReset)}) kapanan: ${usd(st.today)}`) : null,
-    m.overall ? limit("Toplam zarar", "overall", (x) => `taban ${money(x.floor)} $`) : null,
-    m.target ? row("Kâr hedefi", ({ target: t, equity }) => ({
-      left: t.left, share: t.done, done: t.left <= 0, c: "goal", note: `hedef ${money(t.level - start)} $ · ${Math.floor(t.done * 100)}%`,
-      tip: v.trial ? `Kalan = hedef bakiye − bakiye = ${money(t.level)} − ${money(st.balance)}\nAçık işlemler kapanınca sayılır` : `Kalan = hedef bakiye − net değer = ${money(t.level)} − ${money(equity)}`,
-    })) : null,
-    m.daily || m.overall ? null : fig("Bakiye", `${money(st.balance)} $`),
+    moves(null, () => {
+      const m = measure(v);
+      return standRow({ floor: m.overall?.floor, start, target: m.target?.level, now: m.equity, day: m.daily?.floor }, [
+        m.daily ? `Günlük limite kalan: ${money(m.daily.left)} $ (yenilenme ${hhmm(st.nextReset)})` : "",
+        m.overall ? `Toplam limite kalan: ${money(m.overall.left)} $` : "",
+        m.target ? `Hedefe kalan: ${money(Math.max(0, m.target.left))} $` : "",
+      ].filter(Boolean).join("\n"));
+    }),
   ]);
 }
 

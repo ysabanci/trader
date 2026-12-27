@@ -5,7 +5,7 @@
 // list, with the İstatistik and Ayarlar sheets beside it. Demo trades arrive
 // on their own, prices and K/Z filled.
 
-import { $, $$, el, refill, api, post, del, toast, guard, onLive, money, ticker, placeMenu, NUM_LOCALE, undoable, markChange, minus, signed, isSet } from "./core.js";
+import { $, $$, el, refill, api, post, del, toast, guard, onLive, money, ticker, placeMenu, NUM_LOCALE, undoable, markChange, minus, signed, isSet, standBar } from "./core.js";
 import { rows, perf, account, accountBook, breakdown, fromTR, trParts, DAYS, dayTotals, monthGrid, monthTotals, equityDays, totalDays, latestAccount } from "./bookmath.js";
 import { balanceChart } from "./bookcharts.js";
 import { openDialog as openTradeDialog } from "./journal.js";
@@ -246,9 +246,23 @@ function softReload() {
 }
 
 // renderFilter draws the accounts as tabs: the total of them all, then one for
-// each demo and each other account, with how it stands. A journal of one account
-// needs none.
+// each demo and each other account, with how it stands: under a firm's rules a
+// mark before its name and its place between losing and passing. A journal of
+// one account needs none.
 const DEMO_STATE = { open: "sürüyor", passed: "geçti", failed: "kaldı", left: "bırakıldı" };
+const MARK = { open: '<circle cx="8" cy="8" r="2.6"/>', passed: '<path d="m5 8.3 2.1 2.1L11 6"/>', failed: '<path d="m5.7 5.7 4.6 4.6m0-4.6-4.6 4.6"/>', left: '<path d="M5.4 8h5.2"/>' };
+const mark = (kind) => el("span", { class: `bk-mark ${kind}`, role: "img", "aria-label": DEMO_STATE[kind], html: `<svg viewBox="0 0 16 16" aria-hidden="true">${MARK[kind]}</svg>` });
+
+// placeOf is that place, null for an account nothing holds to a rule. One that
+// ended stands at the end it reached, whatever its last trade made of it.
+function placeOf(a) {
+  const b = state.demoBooks[a.name], start = state.demoStarts[a.name];
+  if (!start || !(b?.maxLimit > 0 || b?.dayLimit > 0 || b?.target > 0)) return null;
+  const floor = start - (b.maxLimit || b.dayLimit || 0), target = b.target > 0 ? start + b.target : 0;
+  const now = a.state === "failed" ? floor : a.state === "passed" && target ? target : start + (a.pnl || 0);
+  return standBar({ floor, start, target, now }, true);
+}
+
 function renderFilter() {
   const list = accountBook(state.trades, state.demoBooks);
   // The Journal opens on one account, the one last traded, when there are
@@ -259,15 +273,18 @@ function renderFilter() {
   }
   if (!list.some((a) => a.name === state.filter)) state.filter = "";
   const all = state.trades.filter((t) => t.book !== "backtest"), made = list.filter((a) => a.pnl !== null);
-  const tab = (name, text, parts) => el("button", {
-    type: "button", class: "bk-acct" + (name === state.filter ? " on" : ""), "data-account": name, "aria-pressed": String(name === state.filter),
-    onclick: () => { state.filter = name; render(); },
-  }, [el("b", { text }), el("small", {}, parts.filter(Boolean))]);
+  const tab = (name, text, parts, kind = "", place = null) => el("button", {
+    type: "button", class: "bk-acct" + (name === state.filter ? " on" : ""), "data-account": name, "data-state": kind || null, "aria-pressed": String(name === state.filter),
+    title: kind ? `${text} · ${DEMO_STATE[kind]}` : null, onclick: () => { state.filter = name; render(); },
+  }, [el("b", {}, [kind ? mark(kind) : null, text]), el("small", {}, parts.filter(Boolean)), place]);
   const sum = (v) => (v === null ? null : el("span", { class: sign(cents(v)), "data-money": "", text: usdText(v) }));
   state.tabs = list.length > 1;
   refill($("#bk-accounts"),
     tab("", "Toplam", [`${all.length} işlem `, sum(made.length ? made.reduce((n, a) => n + a.pnl, 0) : null)]),
-    ...list.map((a) => tab(a.name, a.name, [`${DEMO_STATE[a.state] || `${a.n} işlem`} `, sum(a.pnl)])));
+    ...list.map((a) => {
+      const place = placeOf(a);
+      return place && MARK[a.state] ? tab(a.name, a.name, [sum(a.pnl) || (a.n ? `${a.n} açık` : "işlem yok")], a.state, place) : tab(a.name, a.name, [`${a.n} işlem `, sum(a.pnl)]);
+    }));
   $("#bk-accounts .on")?.scrollIntoView({ block: "nearest", inline: "nearest" });
 }
 
@@ -786,7 +803,7 @@ function renderCalendar(body) {
         d.open ? el("i", { class: "cd-open", text: "●", title: `${d.open} açık işlem` }) : null] : [];
       grid.append(el("button", {
         type: "button", class: cls, "data-date": c.date, role: "gridcell", style: `--a: ${strength.toFixed(2)}`,
-        title: d ? `${dayShort(c.date)} · ${d.n} işlem${d.pnl !== null ? ` · ${usdText(d.pnl)}` : ""}${d.scored ? ` · ${rText(d.r)}` : ""}` : dayShort(c.date),
+        title: (d ? `${dayShort(c.date)} · ${d.n} işlem${d.pnl !== null ? ` · ${usdText(d.pnl)}` : ""}${d.scored ? ` · ${rText(d.r)}` : ""}` : dayShort(c.date)) + (/breach/.test(cls) ? "\nGünlük zarar limiti aşıldı" : ""),
         onclick: () => openDay(c.date),
       }, [
         el("span", { class: "cd-top" }, [el("span", { class: "cd-n", text: String(c.dom) }), el("span", { class: "cd-flags" }, flags)]),
@@ -799,8 +816,8 @@ function renderCalendar(body) {
       el("span", { text: `${w.pnl !== null ? rText(w.r) + " · " : ""}${w.n} işlem` }),
     ] : [el("span", { class: "muted", text: "—" })]));
   }
-  body.append(el("div", { class: "cal" }, [head, kpis, grid,
-    el("p", { class: "bk-legend", text: "Bir güne tıkla: o günün sayfası açılır. Renk koyuluğu günün büyüklüğü · ! kural bozuldu · ✎ not var · ● açık işlem · kırmızı çerçeve günlük limit aşıldı." })]));
+  // What a mark means is its own tip, and the guide's.
+  body.append(el("div", { class: "cal" }, [head, kpis, grid]));
 }
 
 /* ── a day's page ───────────────────────────────────────────────────── */
