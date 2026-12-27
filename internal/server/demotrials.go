@@ -41,12 +41,17 @@ type demoBook struct {
 	Target   float64 `json:"target,omitempty"`
 	DayLimit float64 `json:"dayLimit,omitempty"`
 	MaxLimit float64 `json:"maxLimit,omitempty"`
+	// Floor is the balance that ends a running demo: it climbs with some firms.
+	Floor float64 `json:"floor,omitempty"`
 }
 
 func demoBookOf(a store.DemoAccount) demoBook {
 	out := demoBook{State: a.State}
 	if p := a.Rules; p != nil {
 		out.Target, out.DayLimit, out.MaxLimit = a.Start*p.ProfitTargetPct/100, p.DailyLimit(a.Start), a.Start*p.MaxLossPct/100
+		if a.State == store.DemoRunning && p.MaxLossPct > 0 {
+			out.Floor = prop.MaxFloor(*p, a.Peak)
+		}
 	}
 	return out
 }

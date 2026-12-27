@@ -7,6 +7,7 @@ package live
 
 import (
 	"encoding/json"
+	"strings"
 	"sync"
 	"time"
 
@@ -86,6 +87,9 @@ type Quote struct {
 	// chart stands at Friday's close, while a price that still moves is the
 	// perpetual contract trading on.
 	Closed bool `json:"closed,omitempty"`
+	// Market is what such a market closed at: what a position is worth, and what
+	// alerts and orders go by, until it opens again. Zero while it is not known.
+	Market float64 `json:"market,omitempty"`
 }
 
 // Bar is a live candle update for the chart. Closed marks the bar as final, so
@@ -351,6 +355,51 @@ func shut(symbol string, t time.Time) bool {
 	return keylevels.NY17.Closed(t) && keylevels.BrokerDay(symbol)
 }
 
+// closedAt is the price q's market closed at, from the quote before it: the last
+// one of the week, or what that one knew already. A symbol nobody had open since
+// Tuesday has Tuesday's quote before it, which is no close: that one waits for the
+// week's last candle (SetClose). Yahoo's price stands still over the weekend and
+// is the close itself.
+func closedAt(q, prev Quote) float64 {
+	age := q.Received.Sub(prev.Received)
+	switch {
+	case !q.Closed:
+		return 0
+	case strings.HasPrefix(q.Symbol, "yahoo:"):
+		return q.Price
+	case prev.Closed && prev.Market > 0 && age < 49*time.Hour: // of this weekend
+		return prev.Market
+	case !prev.Closed && prev.Price > 0 && age < 10*time.Minute:
+		return prev.Price
+	}
+	return 0
+}
+
+// unclosed reports whether symbol has a weekend's quote and no price it closed at.
+func (h *Hub) unclosed(symbol string) bool {
+	h.mu.RLock()
+	defer h.mu.RUnlock()
+	q := h.quotes[symbol]
+	return q.Closed && q.Market == 0
+}
+
+// SetClose says what symbol's market closed at, for a process that was not
+// running to see it. It answers whether that was news.
+func (h *Hub) SetClose(symbol string, price float64) bool {
+	h.mu.Lock()
+	q := h.quotes[symbol]
+	news := price > 0 && q.Closed && q.Market == 0
+	if news {
+		q.Market = price
+		h.quotes[symbol] = q
+	}
+	h.mu.Unlock()
+	if news {
+		h.Publish(Event{Type: "quote", Data: q})
+	}
+	return news
+}
+
 // PublishQuote records the quote as the symbol's latest and broadcasts it.
 func (h *Hub) PublishQuote(q Quote) {
 	h.mu.Lock()
@@ -381,6 +430,7 @@ func (h *Hub) PublishQuote(q Quote) {
 	}
 	q.Received = time.Now().UTC()
 	q.Closed = shut(q.Symbol, q.Received)
+	q.Market = closedAt(q, prev)
 	h.quotes[q.Symbol] = q
 	h.mu.Unlock()
 	h.Publish(Event{Type: "quote", Data: q})
