@@ -22,9 +22,7 @@ function card(theme) {
   return button;
 }
 
-const row = (title, note, control) => el("div", { class: "lk-row" }, [
-  el("div", { class: "lk-text" }, [el("b", { text: title }), el("span", { text: note })]), control,
-]);
+const row = (title, note, control) => el("div", { class: "lk-row", title: note }, [el("b", { text: title }), control]);
 // choice is a pair of buttons, one of them on.
 const choice = (label, options, get, set) => {
   const box = el("div", { class: "lk-seg", role: "group", "aria-label": label }, options.map(([value, text]) =>
@@ -56,7 +54,6 @@ export function showLook(host) {
     controls = [auto, rise, candle, motion, language];
     root.append(
       el("h1", { class: "lk-title", text: "Görünüm" }),
-      el("p", { class: "lk-note no-guest", text: "Seçimlerin hesabına kaydolur; telefonda ve bilgisayarda aynı olur." }),
       ...THEME_GROUPS.map(([group, name]) => el("section", { class: "lk-group" }, [
         el("h2", { text: name }),
         el("div", { class: "th-row" }, THEMES.filter((t) => t.group === group).map(card)),

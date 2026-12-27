@@ -740,7 +740,7 @@ function listTab(sym) {
     onclick: () => { state.scope = v; renderList(); },
   })));
   if (!items.length) {
-    return [state.form?.inline ? state.form.box : null, scope, el("div", { class: "muted alert-empty", text: "Alarm yok. + Fiyat alarmı ile kur; grafikte çizime sağ tıkla → Alarm kur, ya da imleç bir fiyattayken ⌥A." })];
+    return [state.form?.inline ? state.form.box : null, scope, el("div", { class: "muted alert-empty", text: "Alarm yok." })];
   }
 
   const row = (a) => {

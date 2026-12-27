@@ -93,8 +93,8 @@ Username
 E-posta
 Email
 
-En az 12 karakter. Kelimelerden bir cümle de olur.
-At least 12 characters. A sentence of words works too.
+En az 12 karakter.
+At least 12 characters.
 
 Şifre (tekrar)
 Confirm password
@@ -116,8 +116,8 @@ Back to sign in
 Terminal · Hesabı etkinleştir
 Terminal · Activate account
 
-Başvurun onaylandı. Hesabını açmak için etkinleştir.
-Your request was approved. Activate to open your account.
+Başvurun onaylandı.
+Your request was approved.
 
 Hesabımı etkinleştir
 Activate my account
@@ -141,8 +141,8 @@ Send link
 Terminal · Yeni şifre
 Terminal · New password
 
-Yeni şifreni belirle. Bütün cihazlardaki oturumların kapanacak.
-Set your new password. You'll be signed out on all your devices.
+Bütün cihazlardaki oturumların kapanacak.
+You'll be signed out on all your devices.
 
 Yeni şifre
 New password
@@ -441,8 +441,11 @@ Max leverage
 Sınav dönemi % (0 = yok)
 Test period % (0 = none)
 
-Stop ATR ile ölçülür ve sinyal barının kapanışındaki ATR kullanılır. Aynı bar hem stop'a hem hedefe değerse stop sayılır. Sınav dönemi, verinin son kısmını ayrı raporlar: parametreler yalnız geçmişe uyuyorsa orada görünür.
-The stop is measured in ATR, using the ATR at the close of the signal bar. If one bar hits both the stop and the target, it counts as the stop. The test period reports the last part of the data separately: if the parameters only fit the past, it shows there.
+Stop ATR ile ölçülür ve sinyal barının kapanışındaki ATR kullanılır. Aynı bar hem stop'a hem hedefe değerse stop sayılır.
+The stop is measured in ATR, using the ATR at the close of the signal bar. If one bar hits both the stop and the target, it counts as the stop.
+
+Sınav dönemi, verinin son kısmını ayrı raporlar: parametreler yalnız geçmişe uyuyorsa orada görünür.
+The test period reports the last part of the data separately: if the parameters only fit the past, it shows there.
 
 Prop firma profili
 Prop firm profile

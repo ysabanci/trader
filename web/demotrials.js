@@ -143,9 +143,9 @@ export function openNew(view, after, free) {
   let picked = null;
   const old = view?.demos.find((d) => d.name === FREE && d.state === "open" && d.trades > 0);
   const tick = el("input", { type: "checkbox", id: "dn-count" });
-  const count = old && el("label", { class: "check-line", hidden: "" }, [tick, el("span", {}, [
+  const count = old && el("label", { class: "check-line", hidden: "", title: "Sırayla kurallara vurulur: hedefi tutturduğu ya da limiti aştığı yerde o deneme biter, sonraki işlemler yeni denemeye yazılır." }, [tick, el("span", {}, [
     `Serbest demomdaki ${old.trades} işlemi de bu kurallarla say`,
-    el("small", { class: "dlg-note", text: "Sırayla kurallara vurulur: hedefi tutturduğu ya da limiti aştığı yerde o deneme biter, sonraki işlemler yeni denemeye yazılır. Serbest demonun yerini bunlar alır." }),
+    el("small", { class: "dlg-note", text: "Serbest demonun yerini bunlar alır." }),
   ])]);
   const go = el("button", { type: "submit", class: "primary", disabled: "", text: "Başlat" });
   const picker = propPicker({ onPick: (p) => {
@@ -159,7 +159,7 @@ export function openNew(view, after, free) {
   Promise.all([api("/api/prop/account"), picker.ready]).then(([v]) => { if (v.profile && picker.untouched()) picker.set(v.profile); }).catch(() => {});
   const form = el("form", {}, [
     el("h3", { text: "Yeni demo" }),
-    el("p", { class: "dlg-note", text: "Firmanı, programını ve boyutunu seç. Demo o firmanın limitleri, hedefi ve komisyonuyla başlar: limit aşılınca kalır, hedef tamamlanınca geçer. Açık demoların da sürer." }),
+    el("p", { class: "dlg-note", text: "Demo o firmanın limitleri, hedefi ve komisyonuyla başlar: limit aşılınca kalır, hedef tamamlanınca geçer." }),
     picker.node, picker.note, count,
     el("div", { class: "dlg-actions" }, [
       el("button", { type: "button", class: "linkish", text: "Kuralsız, serbest demo", onclick: () => { dlg.close(); free(); } }),

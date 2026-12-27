@@ -30,7 +30,7 @@ export async function renderTrials(body, stays, toJournal) {
 function paint(body, toJournal) {
   if (!rows.length) {
     refill(body, el("div", { class: "bk-blank" }, [
-      el("p", { text: "Henüz deneme yok. Demo hesabı bir prop firmasının kurallarıyla başlat: hedefi tamamlayınca geçer, zarar limiti dolunca kalır, sonucu burada birikir." }),
+      el("p", { text: "Henüz deneme yok." }),
       el("button", { type: "button", class: "primary small", text: "Yeni demo başlat", onclick: () => { openDemo(); setTimeout(() => $("#dd-new").click(), 120); } }),
     ]));
     return;
@@ -85,10 +85,9 @@ function sidesCard(p, f) {
     perDay: `Kaldıklarında günde ${n1(f.perDay)} işlem açmışsın, geçtiklerinde ${n1(p.perDay)}.`,
     noStop: `Kaldıklarında işlemlerin ${share(f.noStop)} kadarı stopsuz, geçtiklerinde ${share(p.noStop)}.`,
   };
-  const words = gaps === null ? `Kıyas için iki taraftan da en az ${ENOUGH} biten deneme gerekir; şimdiki fark şans olabilir.`
-    : gaps.length ? gaps.map((k) => say[k]).join(" ") : "Risk, işlem sayısı ve stop kullanımı iki tarafta birbirine yakın.";
+  const words = (gaps || []).map((k) => say[k]).join(" ");
   return el("section", { class: "bk-card", id: "tr-sides" }, [
-    el("h3", { text: "Geçenler ve kalanlar" }),
+    el("h3", { text: "Geçenler ve kalanlar", title: gaps ? null : `Kıyas için iki taraftan da en az ${ENOUGH} biten deneme gerekir; şimdiki fark şans olabilir.` }),
     table(["", `Geçen (${p.n})`, `Kalan (${f.n})`], [
       line("İşlem başına risk", (x) => risk(x.risk), "Stoplu işlemlerde giriş ile stop arası, hesabın yüzdesi olarak"),
       line("Günde işlem", (x) => n1(x.perDay), "İşlem sayısı ÷ işlem yapılan gün"),
@@ -96,7 +95,7 @@ function sidesCard(p, f) {
       line("Stopsuz işlem", (x) => share(x.noStop), "Kapanırken stopu olmayan işlemler"),
       line("İşlem günü", (x) => n1(x.days), "Deneme başına, işlem yapılan gün"),
     ]),
-    el("p", { class: "tr-say", text: words }),
+    words ? el("p", { class: "tr-say", text: words }) : null,
   ]);
 }
 
