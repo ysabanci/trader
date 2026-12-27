@@ -249,6 +249,14 @@ body:has(#view-chart:not([hidden])) .topbar .clock { display: none; }
 :is(.goal, .target) > .meter::before { background: var(--up); }
 .warn > .meter::before { background: var(--warn); }
 :is(.danger, .breach) > .meter::before { background: var(--down); }
+/* An account between its floor and its target (core.js standBar). */
+.stand { position: relative; display: block; height: 8px; border-radius: 999px; background: var(--surface-3); }
+.stand::before { content: ""; position: absolute; inset-block: 0; left: var(--a); right: calc(100% - var(--b)); border-radius: 999px; background: var(--text-2); transition: left var(--dur-2) var(--ease), right var(--dur-2) var(--ease); }
+.stand.neg::before { background: var(--down); border-start-end-radius: 0; border-end-end-radius: 0; }
+.stand.pos::before { background: var(--up); border-start-start-radius: 0; border-end-start-radius: 0; }
+.stand::after, .stand > u { content: ""; position: absolute; inset-block: -4px; left: var(--s); width: 2px; margin-left: -1px; border-radius: 999px; background: var(--text); }
+.stand > u { left: var(--d); inset-block: -2px; background: var(--warn); }
+.stand.mini { height: 3px; } .stand.mini::after { inset-block: -2px; width: 1.5px; background: var(--text-2); }
 /* Room left to the nearer limit, as a short bar after the figure. */
 .guard-pill .meter { width: 36px; }
 @media (prefers-reduced-motion: reduce) { .guard-pill.breach { animation: none; } }

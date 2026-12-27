@@ -642,6 +642,20 @@ export const meterBar = (share) => el("i", { class: "meter", "aria-hidden": "tru
 // is a word of warning, four fifths of it more than that.
 export const nearness = (left) => (left <= 0.2 ? "danger" : left <= 0.5 ? "warn" : "ok");
 
+// standBar is where an account stands between losing and passing, on one bar: its
+// left end is the floor that ends it, its right end the target, and the line on it
+// where it started. What was made fills from that line, red to the left and green
+// to the right; day, where today's own limit is nearer than the floor, is a tick.
+// Levels are balances. Without a target the right end lies as far as the floor.
+export function standBar({ floor, start, target, now, day }, mini = false) {
+  const lo = floor > 0 ? Math.min(floor, start, now) : Math.min(day || start, now), hi = Math.max(target || start + (start - lo), start, now);
+  const at = (v) => (hi > lo ? Math.max(0, Math.min(1, (v - lo) / (hi - lo))) * 100 : 50).toFixed(1) + "%";
+  const won = now > start;
+  return el("i", { class: `stand${mini ? " mini" : ""}${now < start ? " neg" : won ? " pos" : ""}`, "aria-hidden": "true",
+    style: `--a:${at(won ? start : now)};--b:${at(won ? now : start)};--s:${at(start)};--d:${at(day || lo)}` },
+  [day > lo && !mini ? el("u") : null]);
+}
+
 /* ── theme ───────────────────────────────────────────────────────────── */
 
 const themeListeners = new Set();
