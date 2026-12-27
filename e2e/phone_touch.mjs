@@ -281,18 +281,13 @@ try {
     const at = await js(`Promise.all([import('@/demo.js'), import('@/chart.js')]).then(([d]) => { const h = d.demoHits().find((h) => h.act === 'close'); return h ? { x: h.x + h.w / 2, y: h.y + h.h / 2 } : null; })`);
     const open = async () => !!(await demoNow()).positions.find((p) => p.id === pos.id);
     // A thumb that lands on the ✕ and moves the chart: the chart moves, and
-    // the position is not touched, neither on landing nor on lifting.
+    // the position is not touched. It moves at once, as a swipe does: held for
+    // a quarter of a second it would read the price instead (PT19).
     const before = await view();
-    let onLanding = null;
-    if (at) {
-      await touch("touchStart", [[g.l + at.x, g.t + at.y]]); await sleep(150);
-      onLanding = await open();
-      for (let i = 1; i <= 10; i++) { await touch("touchMove", [[g.l + at.x + i * 9, g.t + at.y]]); await sleep(16); }
-      await touch("touchEnd", []); await sleep(1200);
-    }
-    const panned = await view(), kept = { onLanding, lifted: await open(), menus: (await menus()).length };
+    if (at) await drag([[g.l + at.x, g.t + at.y]], [[g.l + at.x + 90, g.t + at.y]], 10);
+    const panned = await view(), kept = { open: await open(), menus: (await menus()).length };
     check("PT15 pozisyonun ✕'inden başlayan kaydırma grafiği kaydırıyor, pozisyon açık kalıyor",
-      !!at && kept.onLanding && kept.lifted && kept.menus === 0 && before.from - panned.from > 5, JSON.stringify({ at, ...kept, from: before.from, to: panned.from }));
+      !!at && kept.open && kept.menus === 0 && before.from - panned.from > 5, JSON.stringify({ at, ...kept, from: before.from, to: panned.from }));
     await chart(`S.chart.timeScale().scrollToRealTime(); return 0;`); await sleep(1200);
     if (at) await tap(g.l + at.x, g.t + at.y);
     const asked = { menu: await rowsOf(), there: await open() };
