@@ -90,14 +90,16 @@ const inkOn = (fill, choices) => choices.reduce((best, c) => (contrast(c, fill) 
 
 /* ── palettes ────────────────────────────────────────────────────────── */
 
-// bg the page · ink its text · mid, t2, t3 quieter text · hair, dash its
-// lines · grid the chart's · edge a drawn box's outline · up, down, live ·
-// s2, s3 the raised grounds, where they are not worked out.
+// bg what is written on: a block, a pane, the chart · ink its text · mid, t2,
+// t3 quieter text · hair, dash its lines · grid the chart's · edge a drawn
+// box's outline · up, down, live · page the ground the blocks stand on, s2, s3
+// the raised ones, where they are not worked out · chart its own, where it is
+// not bg · outlined for a theme that draws a line round a block, not a tone.
 const P = (dark, bg, ink, mid, t2, t3, hair, dash, grid, edge, up, down, live, more = {}) =>
   ({ dark, bg, ink, mid, t2, t3, hair, dash, grid, edge, up, down, live, ...more });
 
 export const PALETTES = {
-  kagit: P(false, "#ffffff", "#111214", "#3f3f46", "#52525b", "#6b6b73", "#e7e7e4", "#cfcfcb", "#f0f0ee", "#a1a1aa", "#06806b", "#cc2f3c", "#b26a00", { s2: "#f6f6f4", s3: "#eeeeec" }),
+  kagit: P(false, "#ffffff", "#111214", "#3f3f46", "#52525b", "#6b6b73", "#e7e7e4", "#cfcfcb", "#f0f0ee", "#a1a1aa", "#06806b", "#cc2f3c", "#b26a00", { page: "#f1f1ee", s2: "#f6f6f4", s3: "#e4e4e0" }),
   krem: P(false, "#f5efe4", "#0f0c0a", "#3a3530", "#524e47", "#6c6660", "#dfd9d2", "#c4beb7", "#eae4dd", "#b0aaa3", "#007455", "#ac181f", "#be7500"),
   tas: P(false, "#eceef1", "#080a0d", "#31363a", "#4a4e53", "#62676c", "#d4d9df", "#b9bec4", "#dfe4ea", "#a5aab0", "#007354", "#aa171e", "#bc7400"),
   adacayi: P(false, "#edf1ea", "#0b0d0a", "#333830", "#4b5049", "#646961", "#d6dcd3", "#bcc1b9", "#e1e7de", "#a7ada5", "#007455", "#ac191f", "#be7500"),
@@ -108,13 +110,16 @@ export const PALETTES = {
   // included — their hues come from the warm half of the wheel.
   kehribar: P(true, "#16110a", "#f5bc75", "#d3a76e", "#b49369", "#957d61", "#332d26", "#3e3730", "#332d26", "#4c463e", "#a0b340", "#d8592f", "#6cad7a",
     { hues: { blue: 95, orange: 55, violet: 15, cyan: 150, lime: 122 } }),
-  kontrast: P(false, "#ffffff", "#000000", "#262627", "#363637", "#505051", "#8f8f90", "#8f8f90", "#d2d2d3", "#767677", "#006446", "#9e0012", "#ad6500"),
+  kontrast: P(false, "#ffffff", "#000000", "#262627", "#363637", "#505051", "#8f8f90", "#8f8f90", "#d2d2d3", "#767677", "#006446", "#9e0012", "#ad6500", { page: "#ffffff", outlined: true }),
   grafit: P(true, "#1a1b1d", "#efeff1", "#c9cacd", "#a6a8aa", "#87898b", "#2d2e30", "#3c3e40", "#2d2e30", "#4b4c4e", "#4fd1a6", "#f04c4e", "#f2af48"),
   gece: P(true, "#141311", "#e9e7e4", "#c7c2be", "#a5a19c", "#86837e", "#302d2a", "#3c3935", "#302d2a", "#4a4743", "#46caa0", "#e94649", "#eba840"),
   lacivert: P(true, "#0e1628", "#e3ebf6", "#bac7d9", "#98a5b7", "#7b8698", "#242e3d", "#313c4b", "#242e3d", "#3f4a59", "#4acda2", "#ec484b", "#edab42"),
   orman: P(true, "#0f1914", "#e4ede7", "#bacac0", "#98a89e", "#7a8a81", "#24312a", "#313e36", "#24312a", "#3f4d45", "#4acda2", "#ec494b", "#eeab43"),
   murdum: P(true, "#1a1220", "#efe7f0", "#cdc1d0", "#ab9fae", "#8d818f", "#342a36", "#413743", "#342a36", "#4f4552", "#49cca1", "#eb474a", "#ecaa41"),
-  oled: P(true, "#000000", "#e8e8e8", "#b8b8b8", "#989898", "#7b7b7b", "#2e2e2e", "#313131", "#2e2e2e", "#404040", "#38bf95", "#de3b40", "#df9d32"),
+  // The page and the chart, which fill the screen, stay black: a black pixel is
+  // one that is off. Only what stands on them is lit.
+  oled: P(true, "#111111", "#e8e8e8", "#b8b8b8", "#989898", "#7b7b7b", "#2e2e2e", "#313131", "#2e2e2e", "#404040", "#38bf95", "#de3b40", "#df9d32",
+    { page: "#000000", chart: "#000000" }),
 };
 
 // Blue up and orange down, for an eye that does not tell green from red: the
@@ -135,25 +140,31 @@ export const TINT = 0.12;
 export const CHOSEN = 0.08;
 
 function tokensOf(p) {
-  const { dark, bg } = p;
-  const s2 = p.s2 || lift(bg, dark ? 0.032 : -0.024), s3 = p.s3 || lift(bg, dark ? 0.068 : -0.05);
+  const { dark, bg } = p, chart = p.chart || bg;
+  // Blocks are told apart by their tone and not by a line round them: the page
+  // lies a step under them, a control in one is filled a step or two over it.
+  const page = p.page || lift(bg, dark ? -0.034 : -0.036);
+  const s2 = p.s2 || lift(bg, dark ? 0.038 : -0.024), s3 = p.s3 || lift(bg, dark ? 0.08 : -0.066);
   const read = (c, grounds, target = 4.5) => legible(c, grounds, target, dark);
   // A chosen row or the next release is laid with the ink, faintly: what is
   // written on it stays as it is anywhere else, so it has to read there too.
-  const chosen = over(p.ink, bg, CHOSEN), grounds = [bg, s2, s3, chosen];
+  const both = [bg, page], grounds = [...both, s2, s3, ...both.map((g) => over(p.ink, g, CHOSEN))];
   // A gain and a loss are read on all of those and on their own tint.
-  const signal = (c) => { let out = c; for (let i = 0; i < 6; i++) out = read(out, [...grounds, over(out, bg, TINT)]); return out; };
+  const signal = (c) => { let out = c; for (let i = 0; i < 6; i++) out = read(out, [...grounds, ...both.map((g) => over(out, g, TINT))]); return out; };
   const up = signal(p.up), down = signal(p.down);
   // On a light theme an alert's label is dark enough for white: black on
   // that amber read as brown on brown.
   const alert = dark ? p.live : legible(p.live, ["#ffffff"], 4.5, false);
   const h = { blue: 255, orange: 58, violet: 312, cyan: 210, lime: 128, ...p.hues };
   const line = (deg, C = 0.14, target = dark ? 6 : 4.5) => hue(deg, C, bg, target, dark);
+  const hair = p.outlined ? p.hair : over(p.hair, bg, 0.66);
   const on = (fill) => inkOn(fill, [bg, p.ink, "#ffffff", "#0b0c0e"]);
   return {
     "color-scheme": dark ? "dark" : "light",
-    "--bg": bg, "--surface-1": bg, "--surface-2": s2, "--surface-3": s3,
-    "--border": p.hair, "--border-2": p.dash,
+    "--bg": page, "--surface-1": bg, "--surface-2": s2, "--surface-3": s3,
+    // border parts what lies in one block; edge is a block's or a filled
+    // control's own outline, which only the high contrast theme draws.
+    "--border": hair, "--border-2": p.dash, "--edge": p.outlined ? p.hair : "transparent",
     "--text": p.ink, "--text-2": read(p.t2, grounds), "--text-muted": read(p.t3, grounds),
     // One ink instead of a brand colour: what is chosen, focused or primary
     // is the text's own colour, and green, red and amber keep their meaning.
@@ -165,10 +176,10 @@ function tokensOf(p) {
     "--grid": p.grid,
     "--shadow": dark ? "0 8px 28px #00000080" : "0 8px 28px #0000001f",
     // Behind an iPhone app's clock and battery, which are always white.
-    "--status": dark ? bg : p.ink,
-    "--bar": bg, "--tip": p.ink, "--on-tip": bg,
+    "--status": dark ? page : p.ink,
+    "--bar": page, "--tip": p.ink, "--on-tip": bg,
     "--head-in": dark ? p.edge : p.mid, "--on-head-in": inkOn(dark ? p.edge : p.mid, [bg, p.ink, "#ffffff"]),
-    "--chart-bg": bg, "--chart-text": read(p.t2, [bg]), "--chart-grid": p.grid, "--chart-border": p.hair,
+    "--chart-bg": chart, "--chart-text": read(p.t2, [chart]), "--chart-grid": p.grid, "--chart-border": p.hair,
     "--chart-crosshair": p.t3, "--chart-label": dark ? p.edge : p.mid,
     // Both candles are filled; Görünüm has the rising one hollow for whoever
     // would tell them apart by shape (style.css, data-candle).
@@ -188,8 +199,8 @@ function tokensOf(p) {
 // are style.css's.
 const TRADINGVIEW = {
   "color-scheme": "light",
-  "--bg": "#e0e3eb", "--surface-1": "#ffffff", "--surface-2": "#f0f3fa", "--surface-3": "#e0e3eb",
-  "--border": "#e0e3eb", "--border-2": "#d1d4dc",
+  "--bg": "#eaedf4", "--surface-1": "#ffffff", "--surface-2": "#f0f3fa", "--surface-3": "#dde0e9",
+  "--border": "#e0e3eb", "--border-2": "#d1d4dc", "--edge": "transparent",
   "--text": "#131722", "--text-2": "#434651", "--text-muted": "#60636e",
   "--accent": "#2962ff", "--on-accent": "#ffffff", "--accent-dim": "#2962ff1a", "--link-line": "none",
   "--up": "#089981", "--on-up": "#ffffff", "--down": "#f23645", "--on-down": "#ffffff",

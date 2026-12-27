@@ -6,7 +6,7 @@ import {
   $, $$, el, refill, extLink, api, post, patch, del, toast, guard, onLive, placeMenu,
   initTheme, onTheme, setTheme, THEMES, connectLive, startClock,
   price, pct, money, num0, num1, signClass, ago, stamp, isSet, ticker, ok, undoable,
-  privacyOn, setPrivacy, whoAmI, pageLang, setLang, LANGS, goTo,
+  privacyOn, setPrivacy, whoAmI, startLook, pageLang, setLang, LANGS, goTo,
 } from "./core.js";
 import { initChart, loadWatchlist, refreshChartTheme, restoreIndicators, openSaved, chartState, liveQuote, chartFocused, setFocus, loadSymbol, LAYERS, toggleLayer, startOn, openFirst, openSymbolSearch, addMorePages, zoneClock } from "./chart.js";
 import { initTips } from "./tips.js";
@@ -207,6 +207,11 @@ document.addEventListener("chart-symbol", (ev) => {
   if (current === "chart" || current === "chartgo") remember(current, how);
 });
 
+// The top bar and the page are one ground; a line parts them only while the page
+// runs under the bar (style.css .topbar.over).
+const underBar = () => $(".topbar").classList.toggle("over", $(`#view-${SECTION[current]}`).scrollTop > 2);
+document.addEventListener("scroll", (ev) => { if (ev.target.classList?.contains("view")) underBar(); }, { capture: true, passive: true });
+
 function show(view, how = "push") {
   // Beside a wide screen's chart the positions are a pane, not a page.
   if (view === "positions" && !isPhone()) { show("chart", how); openDemo(); return; }
@@ -226,6 +231,7 @@ function show(view, how = "push") {
   delete document.documentElement.dataset.first; // themeboot.js: the page is drawn now
   document.dispatchEvent(new CustomEvent("view-shown", { detail: view }));
   remember(view, how);
+  underBar();
   if (view === "home") loadHome();
   if (view === "news") loadNews();
   if (view === "positions") loadPositions();
@@ -1025,7 +1031,7 @@ initTheme();
 onTheme(() => refreshChartTheme());
 startClock(zoneClock);
 initAccount();
-whoAmI().then((me) => startSteps(me, { toChart: () => show("chart") })).catch(() => { /* account.js says why */ });
+whoAmI().then((me) => { startLook(me); return me; }).then((me) => startSteps(me, { toChart: () => show("chart") })).catch(() => { /* account.js says why */ });
 connectLive();
 
 try {

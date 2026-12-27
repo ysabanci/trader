@@ -3,7 +3,7 @@
 // floors, the next release, the watchlist, the demo account, the last alerts
 // and the latest news. Each section leads to where the thing lives.
 
-import { $, el, amend, paced, api, guard, onLive, quotes, money, signed, ticker, ago, hhmm, extLink, NUM_LOCALE, markChange, whoAmI, goTo, pageLang } from "./core.js";
+import { $, el, amend, paced, api, guard, onLive, quotes, money, signed, ticker, ago, hhmm, extLink, NUM_LOCALE, markChange, whoAmI, goTo, pageLang, meterBar, nearness } from "./core.js";
 import { nextReleases } from "./calendar.js";
 import { rows, account, equityDays, latestAccount } from "./bookmath.js";
 import { balanceLine } from "./bookcharts.js";
@@ -313,19 +313,19 @@ function propBody(v) {
     cta("Prop firmanı seç", () => $("#guard-pill")?.click()),
   ]);
   // Each limit is a row: what is left of it, what it is worked out from, and
-  // under the row a rule that empties with it. They are the sums the top bar's
+  // under the row a bar that empties with it. They are the sums the top bar's
   // figure and its panel are drawn from (propguard.js), and as live.
   const row = (label, of) => moves(null, () => {
-    const x = of(measure(v)), share = Math.max(0, Math.min(1, x.share || 0));
+    const x = of(measure(v));
     return el("div", { class: `hp-row ${x.c}` }, [
       el("span", { text: label }), el("b", { "data-money": "", class: x.done ? "pos" : "", text: x.done ? "✓ tamam" : `${money(x.left)} $`, title: x.tip }), el("small", { text: x.done ? "" : "kalan" }),
       el("small", { class: "hp-note", text: x.note }),
-      el("i", { class: "hp-bar", style: `--left:${(share * 100).toFixed(1)}%` }),
+      meterBar(x.share),
     ]);
   });
   const limit = (label, key, note, tip) => row(label, (m) => {
     const { left, limit: all, floor } = m[key];
-    return { left, share: left / all, c: left / all < 0.25 ? "low" : "", note: note(m[key]), tip: `Kalan = net değer − ${key === "daily" ? "günlük" : "toplam"} taban = ${money(m.equity)} − ${money(floor)}${tip || ""}` };
+    return { left, share: left / all, c: nearness(left / all), note: note(m[key]), tip: `Kalan = net değer − ${key === "daily" ? "günlük" : "toplam"} taban = ${money(m.equity)} − ${money(floor)}${tip || ""}` };
   });
   const m = measure(v), start = v.profile.initialBalance;
   return el("div", { class: "hp-list" }, [

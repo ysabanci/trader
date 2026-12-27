@@ -37,7 +37,7 @@ import {
 } from "./keylevels.js";
 import { tipAt } from "./tips.js";
 import { initICT, paintICT, paintICTLabels, ictBarClosed, ictReplay } from "./ict.js";
-import { clearLabels, priceTag, HOLDS } from "./labels.js";
+import { clearLabels, priceTag, tagBox, HOLDS } from "./labels.js";
 import { RAIL_ICON, activeTool, bindDrawingMenu, buildRail, copyDrawing, deleteSelectedDrawing, drawClipboard, lastPointer, pointAnchor, renderDrawList, setActiveTool, toggleDrawList } from "./drawui.js";
 import { announceCharts, applyLayout, followMainSymbol, followSoon, mirrorCells, openLayoutMenu } from "./layout.js";
 import { toggleWatchEditing, loadWatchlist, openRecentMenu, renderWatchlist, toggleFav, updateWatchRow } from "./watchlist.js";
@@ -1940,8 +1940,7 @@ function paintExtremes(ctx, env) {
     // instrument line, where neither could be read.
     if (legendBottom() > ty - 8 && bx < legendRight()) { bx = x + 6; ty = y; }
     if (legendBottom() > ty - 8 && bx < legendRight()) return; // still under it: the axis says it
-    ctx.fillStyle = env.chipBg;
-    ctx.fillRect(bx, ty - 8, w + 6, 16);
+    tagBox(ctx, bx, ty - 8, w + 6, 16, { fill: env.chipBg });
     ctx.fillStyle = css("--text-2");
     ctx.fillText(text, bx + 3, ty);
   };
@@ -2752,8 +2751,7 @@ async function takeSnapshot() {
   ctx.textBaseline = "bottom";
   const stampText = `${ticker(state.symbol)} · ${state.interval} · ${new Date().toISOString().slice(0, 16).replace("T", " ")} UTC`;
   const w = ctx.measureText(stampText).width;
-  ctx.fillStyle = css("--surface-2");
-  ctx.fillRect(8, out.height - 26, w + 12, 20);
+  tagBox(ctx, 8, out.height - 26, w + 12, 20, { fill: css("--surface-2") });
   ctx.fillStyle = css("--text");
   ctx.fillText(stampText, 14, out.height - 10);
 

@@ -8,7 +8,7 @@
 
 import { $, $$, el, api, reread, post, del, toast, guard, onLive, css, signed, quotes, placeMenu, money, compact, stamp, ask, markChange, claimTouch, FINGER, onPlot, goTo } from "./core.js";
 import { chime } from "./alerts.js";
-import { drawPart, spread, between, priceTag, HOLDS } from "./labels.js";
+import { drawPart, tagBox, spread, between, priceTag, HOLDS } from "./labels.js";
 import { onPane, setPane, sidePane, setRailCount, isPhone } from "./sidebar.js";
 import { openPosition, openOrder } from "./positions.js";
 import { costOf } from "./proppick.js";
@@ -848,13 +848,7 @@ function segments(ctx, x, yy, parts) {
   for (const part of parts) {
     const w = segmentWidth(ctx, part);
     const top = Math.round(yy - h / 2);
-    ctx.fillStyle = part.fill;
-    ctx.fillRect(cx, top, w, h);
-    if (part.border) {
-      ctx.strokeStyle = part.border;
-      ctx.lineWidth = 1;
-      ctx.strokeRect(cx + 0.5, top + 0.5, w - 1, h - 1);
-    }
+    tagBox(ctx, cx, top, w, h, part, part === parts[0], part === parts.at(-1));
     drawPart(ctx, part.text, cx + PAD, top + h / 2, part.color);
     if (part.act || part.tip) state.hits.push({ x: cx, y: top, w, h, ...part });
     cx += w;

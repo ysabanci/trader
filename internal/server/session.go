@@ -190,6 +190,7 @@ func (s *Server) routeAuth(mux *http.ServeMux) {
 	mux.HandleFunc("POST /api/auth/logout-all", s.logoutAll)
 	mux.HandleFunc("GET /api/auth/me", s.me)
 	mux.HandleFunc("GET /api/auth/sessions", s.mySessions)
+	mux.HandleFunc("POST /api/look", s.saveLook)
 	s.routeSignup(mux)
 	s.routeProfile(mux)
 }
@@ -310,7 +311,8 @@ func (s *Server) login(w http.ResponseWriter, r *http.Request) {
 	}
 	s.store.LogAuthEvent(store.AuthEvent{Time: now, UserID: u.ID, Email: u.Email, Kind: "login_ok", IP: ip, Agent: agent})
 	m.tell("🔓 Trader'a giriş yapıldı\n%s\nIP: %s%s\nTarayıcı: %s", u.Email, ip, country(r), shortAgent(agent))
-	writeJSON(w, http.StatusOK, map[string]any{"email": u.Email})
+	// With the look, so that a device new to the account opens its first page in it.
+	writeJSON(w, http.StatusOK, map[string]any{"email": u.Email, "look": s.lookOf(u.Owner())})
 }
 
 // startSession opens a session for u and sets its cookie. A browser signing
@@ -393,6 +395,7 @@ func (s *Server) me(w http.ResponseWriter, r *http.Request) {
 		"email": a.user.Email, "username": a.user.Username,
 		"firstName": a.user.FirstName, "lastName": a.user.LastName,
 		"role": a.user.Role, "sessionExpires": a.session.Expires, "created": a.user.Created,
+		"look": s.lookOf(a.user.Owner()),
 	}
 	if a.user.IsAdmin() {
 		if n, err := s.store.CountPending(); err == nil {

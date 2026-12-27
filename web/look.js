@@ -1,6 +1,7 @@
 // The Görünüm page: the themes by their previews, and the choices beside
 // them — with the system or not, which colours say up and down, how a rising
-// candle is drawn, less movement. Everything is kept in this browser.
+// candle is drawn, less movement. All of it is the account's (core.js,
+// startLook).
 
 import { el, onTheme, currentTheme, pickTheme, slotOf, followsSystem, followSystem, look, setLook, pageLang, setLang, LANGS, THEMES, THEME_GROUPS } from "./core.js";
 
@@ -55,6 +56,7 @@ export function showLook(host) {
     controls = [auto, rise, candle, motion, language];
     root.append(
       el("h1", { class: "lk-title", text: "Görünüm" }),
+      el("p", { class: "lk-note no-guest", text: "Seçimlerin hesabına kaydolur; telefonda ve bilgisayarda aynı olur." }),
       ...THEME_GROUPS.map(([group, name]) => el("section", { class: "lk-group" }, [
         el("h2", { text: name }),
         el("div", { class: "th-row" }, THEMES.filter((t) => t.group === group).map(card)),

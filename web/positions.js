@@ -6,7 +6,7 @@
 // Colour says one thing here: what makes money and what loses it. Which way a
 // position faces is a word.
 
-import { $, el, refill, amend, paced, post, del, toast, guard, onLive, goTo, money, num0, signed, day, hhmm, stamp } from "./core.js";
+import { $, el, refill, amend, paced, post, del, toast, guard, onLive, goTo, money, num0, signed, day, hhmm, stamp, meterBar } from "./core.js";
 import {
   demoView, refresh, showDemo, atQuotes, closePrice, pnl, usd, tone, sideName, orderName, lotsText, fmtFor, nameOf,
   closeHalf, breakeven, inProfit, evenPrice, isOn, setOn, tradeOnChart, openDemo, newDemo, endDemo, pickFees,
@@ -100,13 +100,13 @@ function page(v) {
 }
 
 // limits is what a firm's demo has left of each limit and to its target, a line
-// each with how much of it is used.
+// each with a bar of it.
 function limits(v) {
   const t = v.trial, m = measures(v, v.equity);
   const row = (name, x, notes) => (x ? el("div", { class: `pz-limit ${x.tone}` }, [
     el("span", {}, [name, notes.length ? el("small", { text: ` · ${notes.join(" · ")}` }) : null]),
     el("b", { "data-money": "", title: x.tip, text: x.left || "tamam ✓" }),
-    el("i", { style: `--used:${(x.used * 100).toFixed(1)}%` }),
+    meterBar(x.share),
   ]) : null);
   return el("div", { class: "pz-limits" }, [
     t.paused ? el("p", { class: "dd-paused", text: `Günlük zarar limiti doldu. ${stamp(t.nextReset)} itibarıyla yeniden işlem açılabilir.` }) : null,

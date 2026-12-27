@@ -388,29 +388,30 @@ function optionsFor(c) {
 // The list (Journal and Backtest): a table to read, newest first, and the
 // selected trade's card beside it, where it is edited. The workbook's every
 // column stays in the Excel import and export; on screen a row is what tells
-// trades apart, and a card is where one is filled in.
+// trades apart, and a card is where one is filled in. k is the column's name to
+// style.css: the heading is worded anew and translated.
 const LIST_COLS = {
   journal: [
-    { h: "Tarih", v: (x) => `${dayShort(x.date)} ${x.time || ""}` },
-    { h: "Hesap", v: (x) => x.t.account || "—", all: true },
-    { h: "Sembol", v: (x) => (x.t.symbol ? ticker(x.t.symbol) : "—") },
-    { h: "Yön", v: (x) => sideText(x.t.side), c: (x) => sideCls(x.t.side) },
-    { h: "Setup", v: (x) => x.t.setup || "—", wide: true },
-    { h: "Seans", v: (x) => x.session || "—", c: () => "muted" },
-    { h: "R", r: true, v: (x) => (typeof x.r === "number" ? rText(x.r) : "—"), c: (x) => sign(x.r) },
-    { h: "K/Z", r: true, v: (x) => (typeof x.t.pnl === "number" ? usdText(x.t.pnl) : "—"), c: (x) => sign(x.t.pnl) },
-    { h: "Kural", v: (x) => (x.t.rulesOk === "Evet" ? "✓" : x.t.rulesOk === "Hayır" ? "✕" : "—"), c: (x) => (x.t.rulesOk === "Evet" ? "pos" : x.t.rulesOk === "Hayır" ? "neg" : "muted") },
+    { k: "date", h: "Tarih", v: (x) => `${dayShort(x.date)} ${x.time || ""}` },
+    { k: "account", h: "Hesap", v: (x) => x.t.account || "—", all: true },
+    { k: "symbol", h: "Sembol", v: (x) => (x.t.symbol ? ticker(x.t.symbol) : "—") },
+    { k: "side", h: "Yön", v: (x) => sideText(x.t.side), c: (x) => sideCls(x.t.side) },
+    { k: "setup", h: "Setup", v: (x) => x.t.setup || "—", wide: true },
+    { k: "session", h: "Seans", v: (x) => x.session || "—", c: () => "muted" },
+    { k: "r", h: "R", r: true, v: (x) => (typeof x.r === "number" ? rText(x.r) : "—"), c: (x) => sign(x.r) },
+    { k: "pnl", h: "K/Z", r: true, v: (x) => (typeof x.t.pnl === "number" ? usdText(x.t.pnl) : "—"), c: (x) => sign(x.t.pnl) },
+    { k: "rules", h: "Kural", v: (x) => (x.t.rulesOk === "Evet" ? "✓" : x.t.rulesOk === "Hayır" ? "✕" : "—"), c: (x) => (x.t.rulesOk === "Evet" ? "pos" : x.t.rulesOk === "Hayır" ? "neg" : "muted") },
   ],
   backtest: [
-    { h: "Tarih", v: (x) => `${dayShort(x.date)} ${x.time || ""}` },
-    { h: "Sembol", v: (x) => (x.t.symbol ? ticker(x.t.symbol) : "—") },
-    { h: "Setup", v: (x) => x.t.setup || "—", wide: true },
-    { h: "Seans", v: (x) => x.session || "—", c: () => "muted" },
-    { h: "Sürüm", v: (x) => x.t.ruleVersion || "—" },
-    { h: "Örneklem", v: (x) => x.t.sample || "—", c: () => "muted" },
-    { h: "Net R", r: true, v: (x) => (typeof x.net === "number" ? rText(x.net) : "—"), c: (x) => sign(x.net) },
-    { h: "MFE", r: true, v: (x) => (typeof x.t.mfeR === "number" ? `${fmtN(x.t.mfeR)}R` : "—"), c: () => "muted" },
-    { h: "", v: (x) => (x.check ? "!" : ""), c: (x) => (x.check ? "bk-alarm" : ""), tip: (x) => x.check || "" },
+    { k: "date", h: "Tarih", v: (x) => `${dayShort(x.date)} ${x.time || ""}` },
+    { k: "symbol", h: "Sembol", v: (x) => (x.t.symbol ? ticker(x.t.symbol) : "—") },
+    { k: "setup", h: "Setup", v: (x) => x.t.setup || "—", wide: true },
+    { k: "session", h: "Seans", v: (x) => x.session || "—", c: () => "muted" },
+    { k: "version", h: "Sürüm", v: (x) => x.t.ruleVersion || "—" },
+    { k: "sample", h: "Örneklem", v: (x) => x.t.sample || "—", c: () => "muted" },
+    { k: "net", h: "Net R", r: true, v: (x) => (typeof x.net === "number" ? rText(x.net) : "—"), c: (x) => sign(x.net) },
+    { k: "mfe", h: "MFE", r: true, v: (x) => (typeof x.t.mfeR === "number" ? `${fmtN(x.t.mfeR)}R` : "—"), c: () => "muted" },
+    { k: "check", h: "", v: (x) => (x.check ? "!" : ""), c: (x) => (x.check ? "bk-alarm" : ""), tip: (x) => x.check || "" },
   ],
 };
 const sideText = (s) => (s === "short" ? "Short" : s === "long" ? "Long" : "—");
@@ -459,7 +460,7 @@ function fillList() {
   }
   for (const x of [...state.rows].reverse()) {
     const tr = el("tr", { class: "bk-row" + (x.t.source === "demo" ? " bk-demo" : "") + (state.sel === x.t.id ? " sel" : ""), "data-id": String(x.t.id), tabindex: "0" },
-      cs.map((c) => el("td", { class: [c.r ? "r" : "", c.c ? c.c(x) : "", c.wide ? "wide" : ""].join(" ").trim(), text: c.v(x), title: c.tip ? c.tip(x) : null, "data-c": c.h })));
+      cs.map((c) => el("td", { class: [c.r ? "r" : "", c.c ? c.c(x) : "", c.wide ? "wide" : ""].join(" ").trim(), text: c.v(x), title: c.tip ? c.tip(x) : null, "data-c": c.k })));
     const pick = () => { state.sel = x.t.id; state.selDraft = null; fillList(); fillPanel(); moved("replace"); panelSheet(true); };
     tr.addEventListener("click", pick);
     tr.addEventListener("keydown", (ev) => { if (ev.key === "Enter") pick(); });

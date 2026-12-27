@@ -1812,8 +1812,8 @@ Closed today
 `\nGünlük taban = gün başı${demo ? "" : " bakiye"} − ${p.dailyOfDayStart ? `gün başı${demo ? "" : " bakiye"}` : "başlangıç"} × %${pctOf(p.dailyLossPct)} = ${money(st.dayStart)} − ${money(m.daily.limit)}`
 `\nDaily floor = day start${demo ? "" : " balance"} − ${p.dailyOfDayStart ? `day start${demo ? "" : " balance"}` : "starting balance"} × ${pctOf(p.dailyLossPct)}% = ${money(st.dayStart)} − ${money(m.daily.limit)}`
 
-`\nKullanılan = (gün başı − net değer) ÷ günlük limit`
-`\nUsed = (day start − equity) ÷ daily limit`
+`\nYüzde = kalan ÷ günlük limit`
+`\nPercentage = left ÷ daily limit`
 
 `taban ${money(m.overall.floor)} · ${modeLabel(p)}`
 `floor ${money(m.overall.floor)} · ${modeLabel(p)}`
@@ -1893,8 +1893,8 @@ intraday balance
 `kalan ${money(x.left)}`
 `${money(x.left)} left`
 
-`${Math.round(frac * 100)}% kullanıldı · limit ${money(x.limit)} · ${sub}`
-`${Math.round(frac * 100)}% used · limit ${money(x.limit)} · ${sub}`
+`${Math.round(Math.min(1, left) * 100)}% kaldı · limit ${money(x.limit)} · ${sub}`
+`${Math.round(Math.min(1, left) * 100)}% left · limit ${money(x.limit)} · ${sub}`
 
 gün sonu takipli
 end-of-day trailing

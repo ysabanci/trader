@@ -23,6 +23,29 @@ export function drawPart(ctx, text, x, y, color) {
   ctx.stroke();
 }
 
+// CORNER is how round a label's corners are: enough to be told from a candle,
+// whose edges are prices, and little enough for a box 18 px high.
+const CORNER = 5;
+
+// tagBox paints a part of a label, with a border where it has one. Only the
+// label's own ends are round (first, last): its parts read as one piece.
+export function tagBox(ctx, x, y, w, h, { fill, border }, first = true, last = true) {
+  const box = (inset) => {
+    const a = first ? CORNER - inset : 0, b = last ? CORNER - inset : 0;
+    ctx.beginPath();
+    if (ctx.roundRect) ctx.roundRect(x + inset, y + inset, w - inset * 2, h - inset * 2, [a, b, b, a]);
+    else ctx.rect(x + inset, y + inset, w - inset * 2, h - inset * 2);
+  };
+  ctx.fillStyle = fill;
+  box(0);
+  ctx.fill();
+  if (!border) return;
+  ctx.strokeStyle = border;
+  ctx.lineWidth = 1;
+  box(0.5);
+  ctx.stroke();
+}
+
 export function clearLabels() {
   board.length = 0;
   covers.length = 0;
@@ -108,8 +131,9 @@ export function between(items, from, to, bottom) {
 }
 
 // AXIS is the price axis's own label (Lightweight Charts, 12px type): the text
-// starts under the axis's figures, and its box ends just past it.
-const AXIS = { type: 12, text: 11, tail: 5, h: 18, r: 2 };
+// starts under the axis's figures, and its box ends just past it, round there
+// as the chart's other labels are.
+const AXIS = { type: 12, text: 11, tail: 5, h: 18, r: CORNER };
 
 // axisLabelWidth is how wide the axis makes the box of a price. It measures
 // every figure from 2 up as a 0, so that the box does not breathe with them.

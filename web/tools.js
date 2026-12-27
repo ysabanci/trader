@@ -403,7 +403,7 @@ function levelChip(ctx, y, text, style, env, faded) {
   const ty = Math.max(h / 2 + 1, Math.min(y, env.h - h / 2 - 1));
 
   ctx.fillStyle = withAlpha(env.chipBg, faded ? 0.6 : 0.86);
-  roundRect(ctx, x, ty - h / 2, w + padX * 2, h, 2);
+  roundRect(ctx, x, ty - h / 2, w + padX * 2, h, 5);
   ctx.fill();
   ctx.fillStyle = withAlpha(style.color, faded ? 0.55 : 0.95);
   ctx.textAlign = "left";

@@ -129,6 +129,16 @@ async function account({ js, send, nav, go, click, pane, escape, width, post, ge
   const inEnglish = mine(await get("/api/journal?limit=500"));
   check("İngilizce girilen işlem İngilizce okunuyor", said(inEnglish) === "Yes No Calm Neutral Outside KZ Personal", said(inEnglish));
   check("kişinin kendi notuna dokunulmuyor", inEnglish.note === trade.note, inEnglish.note);
+  // The list's columns are found by a key and not by their headings, which this
+  // language has its own words for: a row kept only its R, and privacy hid nothing.
+  await width(390, 844);
+  await send("Page.navigate", { url: BASE + "/journal/liste" }); await sleep(3500);
+  await click(".bk-acct");
+  const row = await js(`(() => { const r = [...document.querySelectorAll('.bk-list tr.bk-row')].find((x) => x.textContent.includes('ETHUSDT')), seen = (t) => getComputedStyle(t).display !== 'none' && t.textContent.trim();
+    document.documentElement.classList.add('privacy'); const hidden = [...r.children].filter((t) => /blur/.test(getComputedStyle(t).filter)).map((t) => t.dataset.c); document.documentElement.classList.remove('privacy');
+    return { seen: [...r.children].filter(seen).map((t) => t.dataset.c).join(), hidden: hidden.join() }; })()`);
+  check("telefonda işlem satırı İngilizcede de tam, gizli tutar gizli", row.seen === "date,symbol,side,r,pnl" && row.hidden === "pnl", JSON.stringify(row));
+  await width(1440, 900);
   await send("Page.navigate", { url: BASE + "/pano?lang=tr" }); await sleep(3000);
   const inTurkish = mine(await get("/api/journal?limit=500"));
   check("aynı işlem Türkçede Türkçe", said(inTurkish) === "Evet Hayır Sakin Nötr Killzone dışı Kişisel", said(inTurkish));

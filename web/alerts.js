@@ -8,7 +8,7 @@
 
 import { $, el, refill, svg, api, reread, post, put, patch, del, toast, guard, onLive, css, placeMenu, price, ticker, undoable, claimTouch, FINGER, onPlot, quotes } from "./core.js";
 import { menuOpen } from "./popmenu.js";
-import { drawPart, spread, between, HOLDS } from "./labels.js";
+import { drawPart, tagBox, spread, between, HOLDS } from "./labels.js";
 import { TOOLS } from "./tools.js";
 import { onPane, setPane, togglePane, sidePane, setRailCount, sheetFull, isPhone } from "./sidebar.js";
 
@@ -1190,13 +1190,7 @@ function label(ctx, endX, y, parts) {
   let x = from;
   parts.forEach((p, i) => {
     const w = widths[i];
-    ctx.fillStyle = p.fill;
-    ctx.fillRect(x, top, w, h);
-    if (p.border) {
-      ctx.strokeStyle = p.border;
-      ctx.lineWidth = 1;
-      ctx.strokeRect(x + 0.5, top + 0.5, w - 1, h - 1);
-    }
+    tagBox(ctx, x, top, w, h, p, i === 0, i === parts.length - 1);
     let tx = x + pad;
     if (p.icon) {
       ctx.save();
