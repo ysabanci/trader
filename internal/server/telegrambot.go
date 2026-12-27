@@ -329,7 +329,7 @@ func (s *Server) botChart(ctx context.Context, c bot.Call) (bot.Reply, error) {
 	}
 	last := cs[len(cs)-1]
 	digits := botDigits(sym.ref, last.Close)
-	png, err := chartimg.Render(chartimg.Spec{Symbol: sym.name, Interval: iv, Source: sym.source, Candles: cs, Digits: digits, Loc: botZone, English: c.Lang == lang.English})
+	png, err := chartimg.Render(chartimg.Spec{Symbol: sym.name, Interval: iv, Source: sym.source, Candles: cs, Digits: digits, Loc: botZone, English: c.Lang == lang.English, Theme: s.chartTheme(c.Owner)})
 	if err != nil {
 		return bot.Reply{}, err
 	}
