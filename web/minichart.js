@@ -14,7 +14,7 @@ import { el, api, ticker, digitsFor, guard } from "./core.js";
 import { DrawingLayer } from "./drawings.js";
 import { IndicatorSet } from "./indicators.js";
 
-const LWC = window.LightweightCharts;
+import { LWC } from "./lwc.js";
 
 // Link colours, Tradovate's idea: charts that wear the same colour show the
 // same instrument. Blue is the main chart's own, so a blue companion follows

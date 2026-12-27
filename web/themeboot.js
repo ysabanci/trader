@@ -38,6 +38,17 @@
   // The page's markup opens on the chart; at another address its frame is
   // kept back until the app has drawn the right one (style.css, app.js show).
   if (!/^\/(grafik|chartgo)(\/|$)/.test(location.pathname)) root.dataset.first = "other";
+  // The chart library comes when a chart is first drawn (lwc.js). A page that opens
+  // on the chart asks for it here, beside its modules and not after them.
+  let library = null;
+  window.chartLibrary = () => library ||= new Promise((done, fail) => {
+    const s = document.createElement("script");
+    s.src = document.querySelector('link[rel="chart-library"]').href;
+    s.onload = () => done(window.LightweightCharts);
+    s.onerror = () => { library = null; s.remove(); fail(new Error("Grafik yüklenemedi, bağlantını kontrol et")); };
+    document.head.append(s);
+  });
+  if (/^\/(grafik|chartgo)(\/|$)/.test(location.pathname) && document.querySelector('link[rel="chart-library"]')) window.chartLibrary().catch(() => { /* asked for again with the chart */ });
   // The browser's own bar takes the colour of the panel's top bar.
   const bar = getComputedStyle(root).getPropertyValue("--bar").trim();
   if (bar) document.querySelector('meta[name="theme-color"]')?.setAttribute("content", bar);

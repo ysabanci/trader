@@ -8,7 +8,7 @@ import {
   price, pct, money, num0, num1, signClass, ago, stamp, isSet, ticker, ok, undoable,
   privacyOn, setPrivacy, whoAmI, startLook, pageLang, setLang, LANGS, goTo,
 } from "./core.js";
-import { initChart, loadWatchlist, refreshChartTheme, restoreIndicators, openSaved, chartState, liveQuote, chartFocused, setFocus, loadSymbol, LAYERS, toggleLayer, startOn, openFirst, openSymbolSearch, addMorePages, zoneClock, zoneDay } from "./chart.js";
+import { wireChart, openChart, loadWatchlist, refreshChartTheme, openSaved, chartState, liveQuote, chartFocused, setFocus, loadSymbol, LAYERS, toggleLayer, startOn, openSymbolSearch, addMorePages, zoneClock, zoneDay } from "./chart.js";
 import { initTips } from "./tips.js";
 import { initPalette, registerCommands } from "./palette.js";
 import { enterChartGo, leaveChartGo } from "./chartgo.js";
@@ -251,7 +251,7 @@ function show(view, how = "push") {
       if (guideAt) setTimeout(() => m.showSection(guideAt), 120);
     }).catch((err) => toast(err.message, true));
   }
-  if (SECTION[view] === "chart") window.dispatchEvent(new Event("resize"));
+  if (SECTION[view] === "chart") { openChart(); window.dispatchEvent(new Event("resize")); }
   if (view === "chartgo") enterChartGo();
   else if (leavingGo) leaveChartGo();
 }
@@ -1064,14 +1064,9 @@ initAccount();
 whoAmI().then((me) => { startLook(me); return me; }).then((me) => startSteps(me, { toChart: () => show("chart") })).catch(() => { /* account.js says why */ });
 connectLive();
 
-try {
-  initChart();
-  restoreIndicators();
-} catch (err) {
-  toast(`Grafik başlatılamadı: ${err.message}`, true);
-  console.error(err);
-}
-// After the chart: the calendar reads its clock and repaints its lines on it.
+// What the other pages need of the chart; it is drawn when it is first shown.
+wireChart();
+// The calendar reads the chart's clock and repaints its lines on it.
 initCalendar({
   tz: () => chartState()?.tz ?? -new Date().getTimezoneOffset(),
   onChange: () => { chartState()?.layer?.redraw(); if (!$("#view-news").hidden) paintWeek(); },
@@ -1089,12 +1084,19 @@ api("/api/health").then((h) => {
 }).catch(() => {});
 
 // onChart runs something that needs the chart page, going there first.
-const onChart = (fn) => () => { if (current !== "chart") show("chart"); return fn(); };
+const onChart = (fn) => async () => { if (current !== "chart") show("chart"); await openChart(); return fn(); };
+// openOnChart goes there with an instrument, the first one if there was none.
+const openOnChart = (sym) => {
+  const drawn = chartState().chart;
+  if (!drawn) startOn(sym, localStorage.getItem("last-interval") || "");
+  if (current !== "chart") show("chart");
+  if (drawn) loadSymbol(sym, chartState().interval);
+};
 const click = (sel) => () => $(sel)?.click();
-initPalette({ openSymbol: (sym) => onChart(() => loadSymbol(sym, chartState()?.interval))(), current: () => chartState()?.symbol || "" });
-initHome({ go: show, openSymbol: (sym) => onChart(() => loadSymbol(sym, chartState()?.interval))() });
+initPalette({ openSymbol: openOnChart, current: () => chartState()?.symbol || "" });
+initHome({ go: show, openSymbol: openOnChart });
 initTicker({
-  open: (sym) => onChart(() => loadSymbol(sym, chartState()?.interval))(),
+  open: openOnChart,
   openList: onChart(() => setPane("watch")),
 });
 registerCommands([
@@ -1200,8 +1202,5 @@ if (arrived) {
 } else {
   show("home", "replace");
 }
-// After the address is read: it may name the instrument to open.
-openFirst();
-
 // Expose a little state for debugging from the console.
 window.terminal = { chartState };

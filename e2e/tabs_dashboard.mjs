@@ -40,6 +40,9 @@ try {
   const demo = await js(`${DEMO}.textContent`);
   const watch = await js(`document.querySelectorAll('#home-watch .home-row').length`);
   check("T3 demo kartı ve izleme listesi dolu", /Bakiye/.test(demo) && watch > 0, `${demo.slice(0, 60)} · ${watch} satır`);
+  // The chart's list gets its prices with the chart, which opens when it is shown.
+  await js(`document.querySelector('.tab[data-group="chart"]').click()`); await sleep(3500);
+  await js(`document.querySelector('.tab[data-group="home"]').click()`); await sleep(1500);
   // One price, one way of writing it: Pano's list wrote XAGUSDT 57.3 where
   // the chart's wrote 57.30000 (ux-rapor 1.2). Prices move, so the places
   // are compared, not the text.

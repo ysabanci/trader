@@ -15,6 +15,7 @@ import { holdMenu, closeMenu } from "./popmenu.js";
 // by its address (/grafik/BTCUSDT/15m), in or out of the watchlist.
 let startAt = null;
 export function startOn(symbol, interval) { startAt = { symbol, interval }; }
+export const startsOn = () => startAt?.symbol || null;
 
 // openFirst opens the chart's first instrument at start alongside the
 // watchlist, not after it: waiting for the list put a round trip before the
@@ -24,21 +25,34 @@ export function startOn(symbol, interval) { startAt = { symbol, interval }; }
 // gives way to the list's first, as it always did. A first start, with
 // neither, waits for the list.
 let trusted = null; // the last session's instrument, opened before the list confirmed it
-export function openFirst() {
+// The chart is opened later than the page, when it is first shown (chart.js
+// openChart); by then the list is mostly in, and has its word at once.
+export async function openFirst() {
   if (state.symbol) return;
   if (startAt) {
     if (startAt.interval) state.interval = startAt.interval;
     const at = startAt;
     startAt = null;
-    loadSymbol(at.symbol);
+    await loadSymbol(at.symbol);
     return;
   }
+  if (state.watch.length) { await openListed(); return; }
   const saved = localStorage.getItem("last-symbol");
   if (!saved) return;
   const iv = localStorage.getItem("last-interval");
   if (iv) state.interval = iv;
   trusted = saved;
-  loadSymbol(saved);
+  await loadSymbol(saved);
+}
+
+// openListed opens the last session's instrument, or the list's first when that
+// one is no longer on it.
+async function openListed() {
+  const saved = localStorage.getItem("last-symbol");
+  const iv = localStorage.getItem("last-interval");
+  if (iv) state.interval = iv;
+  const first = state.watch.find((w) => w.symbol === saved) || state.watch[0];
+  if (first) await loadSymbol(first.symbol);
 }
 
 export const loadWatchlist = guard(async () => {
@@ -54,20 +68,9 @@ export const loadWatchlist = guard(async () => {
     }
     return;
   }
-  if (!state.symbol && startAt) {
-    if (startAt.interval) state.interval = startAt.interval;
-    const at = startAt;
-    startAt = null;
-    await loadSymbol(at.symbol);
-    return;
-  }
-  if (!state.symbol) {
-    const saved = localStorage.getItem("last-symbol");
-    const iv = localStorage.getItem("last-interval");
-    if (iv) state.interval = iv;
-    const first = state.watch.find((w) => w.symbol === saved) || state.watch[0];
-    if (first) await loadSymbol(first.symbol);
-  }
+  if (!state.chart || state.symbol) return; // no chart yet: it asks when it opens
+  if (startAt) await openFirst();
+  else await openListed();
 });
 
 // The kinds the watchlist groups its symbols under, in the order the groups

@@ -13,7 +13,7 @@ import { INDICATORS, GROUPS, defaultParams, cleanParams, searchIndicators, migra
 // chart as a drawing does (tools.js, PALETTE).
 const COLORS = ["#4c8dff", "#26a69a", "#ef5350", "#e0a93b", "#c77dff", "#4dd0e1", "#a3be8c", "#e2e8f0", "#7d8b9d"];
 
-const LWC = window.LightweightCharts;
+import { LWC } from "./lwc.js";
 
 // The price pane keeps most of the height however many oscillators are open:
 // one takes a fifth, two a third between them.
