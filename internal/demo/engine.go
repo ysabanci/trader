@@ -34,19 +34,21 @@ const maxQuoteAge = 3 * time.Minute
 // its quote currency is worth in the account's (US dollars).
 type Valuer func(ctx context.Context, symbol string) (contract, rate float64, err error)
 
-// Quote is the price a symbol can be dealt at now, or, with its market in the
-// broker's weekend (Closed), the one it closed at: what a position is worth and
-// orders are held to until it opens, and nobody deals at.
+// Quote is the price a symbol can be dealt at now, or, with its market shut for
+// the broker's weekend or a holiday (Closed), the one it closed at: what a
+// position is worth and orders are held to until it opens, and nobody deals at.
+// Opens is when that is, after a holiday (live.Quote).
 type Quote struct {
 	Bid, Ask float64
 	At       time.Time
 	Closed   bool
+	Opens    time.Time
 }
 
 func quoteOf(q live.Quote) (Quote, bool) {
 	if q.Closed {
 		// The price that still moves is the perpetual's alone.
-		return Quote{Bid: q.Market, Ask: q.Market, At: q.Received, Closed: true}, q.Market > 0
+		return Quote{Bid: q.Market, Ask: q.Market, At: q.Received, Closed: true, Opens: q.Opens}, q.Market > 0
 	}
 	if !(q.Price > 0) {
 		return Quote{}, false
@@ -250,11 +252,19 @@ func (e *Engine) Flush() {
 // errShut answers whoever would deal in a market that is closed.
 var errShut = errors.New("piyasa kapalı; pazar 17:00'de (New York) açılır")
 
+// shut is errShut for q's market, with the date it opens on after a holiday.
+func (q Quote) shut() error {
+	if q.Opens.IsZero() {
+		return errShut
+	}
+	return fmt.Errorf("piyasa kapalı; %s günü 17:00'de (New York) açılır", q.Opens.Format("02.01.2006"))
+}
+
 // dealing is quote for a trade made now: an open market's.
 func (e *Engine) dealing(symbol string) (Quote, error) {
 	q, err := e.quote(symbol)
 	if err == nil && q.Closed {
-		err = errShut
+		err = q.shut()
 	}
 	return q, err
 }
@@ -500,7 +510,7 @@ func (e *Engine) Place(ctx context.Context, owner string, r OrderRequest) (any, 
 	switch r.Type {
 	case "market":
 		if q.Closed {
-			return nil, errShut
+			return nil, q.shut()
 		}
 		px := q.openAt(r.Side)
 		if err := checkLevels(r.Side, px, r.Stop, r.Target); err != nil {

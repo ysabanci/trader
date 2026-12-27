@@ -354,8 +354,9 @@ const brokerDayEvery = 30 * time.Second
 // brokerDays hands the Binance collectors the broker's day so far — 17:00
 // New York to now, built by the feed — for the broker-day symbols they stream
 // (gold's XAUUSDT): its open is what their change is measured from, as the
-// chart's daily candle and the forex rows measure theirs. Over the weekend that
-// day is Friday's, and its close what the market stands at until it opens.
+// chart's daily candle and the forex rows measure theirs. While the market is
+// shut that day is the last it was open, Friday's over a weekend, and its close
+// what the market stands at until it opens.
 func (m *Manager) brokerDays(ctx context.Context) {
 	if m.src == nil {
 		return
@@ -393,17 +394,19 @@ func (m *Manager) brokerDays(ctx context.Context) {
 	for _, ref := range refs {
 		provider, sym, _ := strings.Cut(ref, ":")
 		b := collectors[provider]
-		weekend := keylevels.NY17.Closed(now) && m.Hub.unclosed(ref)
-		if b == nil && !weekend || seen[ref] || !keylevels.BrokerDay(ref) || ctx.Err() != nil {
+		unknown := keylevels.BrokerClosed(now) && m.Hub.unclosed(ref)
+		if b == nil && !unknown || seen[ref] || !keylevels.BrokerDay(ref) || ctx.Err() != nil {
 			continue
 		}
 		seen[ref] = true
+		// Four days reach the last one that traded: the longest closure, a
+		// holiday beside a weekend, is three.
 		cs, err := m.src.Candles(ctx, ref, market.Day1, now.Add(-4*24*time.Hour), now)
 		if err != nil || len(cs) == 0 {
 			continue
 		}
 		last := cs[len(cs)-1]
-		if weekend {
+		if unknown {
 			m.Hub.SetClose(ref, last.Close)
 		}
 		if b == nil {

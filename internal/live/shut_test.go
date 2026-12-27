@@ -1,6 +1,8 @@
 package live
 
 import (
+	"encoding/json"
+	"strings"
 	"testing"
 	"time"
 )
@@ -10,6 +12,7 @@ import (
 func TestQuoteSaysTheMarketIsShut(t *testing.T) {
 	saturday := time.Date(2026, 12, 19, 12, 0, 0, 0, time.UTC)
 	sundayNight := time.Date(2026, 12, 20, 22, 30, 0, 0, time.UTC) // 17:30 New York
+	christmas := time.Date(2026, 12, 25, 12, 0, 0, 0, time.UTC)    // a Friday
 	for _, c := range []struct {
 		symbol string
 		at     time.Time
@@ -21,6 +24,12 @@ func TestQuoteSaysTheMarketIsShut(t *testing.T) {
 		{"binance:BTCUSDT", saturday, false},
 		{"binancef:XAUUSDT", sundayNight, false},
 		{"binancef:XAUUSDT", saturday.AddDate(0, 0, -2), false},
+		{"binancef:XAUUSDT", christmas, true},
+		{"yahoo:EURUSD=X", christmas, true},
+		{"hl:SP500", christmas, true},
+		{"binance:BTCUSDT", christmas, false},
+		{"yahoo:^N225", christmas, false},                      // Tokyo trades on it
+		{"binancef:XAUUSDT", christmas.AddDate(0, 0, 7), true}, // 1 January
 	} {
 		if got := shut(c.symbol, c.at); got != c.want {
 			t.Errorf("%s %s: %v", c.symbol, c.at, got)
@@ -73,5 +82,31 @@ func TestCloseIsTakenFromTheLastCandle(t *testing.T) {
 	}
 	if q := (<-sub.C).Data.(Quote); q.Market != 6990 || q.Price != 7020 {
 		t.Errorf("sayfalara giden: %+v", q)
+	}
+}
+
+// Only a holiday's end is said: a weekend's is the same every week.
+func TestQuoteSaysWhenAHolidayEnds(t *testing.T) {
+	at := func(day int, closed bool) Quote {
+		return Quote{Symbol: "binancef:XAUUSDT", Price: 3652, Closed: closed, Received: time.Date(2026, 12, day, 12, 0, 0, 0, time.UTC)}
+	}
+	sunday := time.Date(2026, 12, 27, 22, 0, 0, 0, time.UTC)
+	for _, day := range []int{25, 26, 27} {
+		if got := opensAt(at(day, true)); !got.Equal(sunday) {
+			t.Errorf("%d December: opens %s", day, got)
+		}
+	}
+	for _, q := range []Quote{at(19, true), at(28, false), at(25, false)} { // a weekend, a Monday, a coin's
+		if got := opensAt(q); !got.IsZero() {
+			t.Errorf("%s: opens %s", q.Received, got)
+		}
+	}
+	q := at(25, true)
+	q.Opens = opensAt(q)
+	if b, err := json.Marshal(q); err != nil || !strings.Contains(string(b), `"opens":"2026-12-27T17:00:00-05:00"`) {
+		t.Errorf("to the page: %s %v", b, err)
+	}
+	if b, _ := json.Marshal(at(28, false)); strings.Contains(string(b), "opens") {
+		t.Errorf("an open market: %s", b)
 	}
 }

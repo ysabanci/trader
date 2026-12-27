@@ -2659,3 +2659,6 @@ the appearance setting isn't valid
 # demo/engine.go: a closed market
 piyasa kapalı; pazar 17:00'de (New York) açılır
 the market is closed; it opens Sunday at 17:00 (New York)
+
+piyasa kapalı; %s günü 17:00'de (New York) açılır
+the market is closed; it opens on %s at 17:00 (New York)
