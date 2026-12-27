@@ -3,7 +3,7 @@
 // it has ended, and a new one under a firm's programme. The server weighs every
 // price (internal/demo/trial.go) whether this page is open or not.
 
-import { $, el, refill, api, post, guard, ask, toast, money, signed, stamp, hhmm, goTo, meterBar, nearness } from "./core.js";
+import { $, el, refill, amend, api, post, guard, ask, toast, money, signed, stamp, hhmm, goTo, standRow } from "./core.js";
 import { propPicker } from "./proppick.js";
 import { standing } from "./trialmath.js";
 
@@ -42,31 +42,6 @@ export function paintDemos(view) {
 
 /* ── where it stands ────────────────────────────────────────────────── */
 
-// gauge is one limit, or the target: what is left of it, a bar, and what it is
-// worked out from. It is built once and written into on every tick.
-function gauge(label, cls = "") {
-  const word = el("i", { text: "kalan " }), sum = el("span"), left = el("span", { class: "gm-left", "data-money": "" }, [word, sum]);
-  const bar = meterBar(1), sub = el("div", { class: "gm-sub", "data-money": "" });
-  let said = "";
-  const node = el("div", { class: `guard-meter ${cls}` }, [
-    el("div", { class: "gm-head" }, [el("span", { text: label }), left]), bar, sub,
-  ]);
-  return {
-    node,
-    // set writes what is left ("" once there is nothing left to do), how far the
-    // bar is filled and the notes under it.
-    set(text, share, notes, tip = "", tone = "") {
-      node.className = `guard-meter ${cls} ${tone}`;
-      word.hidden = !text;
-      if (sum.textContent !== (text || "tamam ✓")) sum.textContent = text || "tamam ✓";
-      const note = notes.join("|");
-      if (said !== note) { said = note; refill(sub, ...notes.map((n, i) => el("span", {}, [i ? el("i", { text: " · " }) : null, n]))); }
-      left.title = tip;
-      bar.style.setProperty("--left", `${(share * 100).toFixed(1)}%`);
-    },
-  };
-}
-
 // asks lists what the phase wants beside the profit, with how far that is.
 function asks(view) {
   const r = view.account.rules, p = view.trial.progress;
@@ -86,51 +61,41 @@ function highest(view, equity) {
   return high.equity;
 }
 
-// measures is the demo against its rules with equity on it: what is left of
-// each limit and of the target ("" once there is nothing left to do), how full
-// its bar is — a limit's empties, the target's fills — what it is worked out
-// from, and that sum in words.
+// measures is the demo against its rules with equity on it: the floors that end
+// it today and for good, the target ("waits" for an open position to close), and
+// what is left of each in words.
 export function measures(view, equity) {
   const t = view.trial, s = standing(view, equity, highest(view, equity)), out = {};
-  if (s.day) out.day = {
-    left: cash(Math.max(0, s.day.left)), share: 1 - s.day.used, tone: nearness(1 - s.day.used), floor: s.day.floor, notes: [`yenilenme ${hhmm(t.nextReset)}`],
-    tip: `Kalan = net değer − günlük taban = ${money(equity)} − ${money(s.day.floor)}\nGünlük taban = gün başı ${money(t.dayStart)} − günlük limit ${money(s.day.limit)}`,
-  };
-  if (s.most) out.most = {
-    left: cash(Math.max(0, s.most.left)), share: 1 - s.most.used, tone: nearness(1 - s.most.used), floor: s.most.floor, notes: [],
-    tip: `Kalan = net değer − toplam taban = ${money(equity)} − ${money(s.most.floor)}`,
-  };
-  if (s.goal) out.goal = {
-    left: s.goal.left > 0 ? cash(s.goal.left) : "", share: s.goal.done, tone: "goal", target: s.goal.target,
-    waits: !t.progress.missing?.length && view.positions.length > 0, notes: asks(view),
-    tip: `Hedef kapanan işlemlerden sayılır: ${usd(s.goal.made)} / ${money(s.goal.target)} $`,
-  };
+  if (s.day) out.day = { floor: s.day.floor, tip: `Günlük limite kalan: ${cash(Math.max(0, s.day.left))} (yenilenme ${hhmm(t.nextReset)})` };
+  if (s.most) out.most = { floor: s.most.floor, tip: `Toplam limite kalan: ${cash(Math.max(0, s.most.left))}` };
+  if (s.goal) out.goal = { target: s.goal.target, waits: s.goal.left <= 0 && !t.progress.missing?.length && view.positions.length > 0, notes: asks(view),
+    tip: `Hedefe kalan: ${cash(s.goal.left)}` };
   return out;
 }
 
-let built = null; // what the box holds: {key, day, most, goal}
+// standingOf is where the demo stands, drawn: the pane's and the page's.
+export function standingOf(view, equity) {
+  const m = measures(view, equity), start = view.account.start, t = view.trial;
+  return el("div", {}, [
+    t.paused ? el("p", { class: "dd-paused", text: `Günlük zarar limiti doldu. ${stamp(t.nextReset)} itibarıyla yeniden işlem açılabilir.` }) : null,
+    standRow({ floor: m.most?.floor, start, target: m.goal && start + m.goal.target, now: equity, day: m.day?.floor },
+      [m.day?.tip, m.most?.tip, m.goal?.tip].filter(Boolean).join("\n"), m.goal?.waits ? ["açık pozisyon kapanınca geçer"] : m.goal?.notes),
+  ]);
+}
+
+let built = ""; // which demo's box it is
 
 // paintTrial draws the demo's standing with equity on it, or its result.
 // after rereads the account.
 export function paintTrial(view, equity, after) {
   const box = $("#dd-trial"), a = view.account, t = view.trial;
   box.hidden = a.state === "open" && !t;
-  const key = [a.id, a.state, t?.paused, t?.next, a.rules?.phase].join("|");
-  const fresh = built?.key !== key;
-  if (fresh) built = { key };
+  const key = [a.id, a.state, t?.paused, t?.next, a.rules?.phase].join("|"), fresh = built !== key;
+  built = key;
   if (box.hidden) { if (fresh) box.replaceChildren(); return; }
   if (a.state !== "open") { if (fresh) refill(box, result(view, after)); return; }
-  const s = measures(view, equity);
-  if (fresh) {
-    for (const [k, label, cls] of [["day", "Günlük zarar"], ["most", "Toplam zarar"], ["goal", "Kâr hedefi", "target"]]) if (s[k]) built[k] = gauge(label, cls);
-    refill(box,
-      t.paused ? el("p", { class: "dd-paused", text: `Günlük zarar limiti doldu. ${stamp(t.nextReset)} itibarıyla yeniden işlem açılabilir.` }) : null,
-      built.day?.node, built.most?.node, built.goal?.node,
-      s.goal ? null : el("p", { class: "dd-asks", text: "Fonlanmış hesap: hedef yok, limitler geçerli." }));
-  }
-  if (s.day) built.day.set(s.day.left, s.day.share, [`taban ${cash(s.day.floor)}`, ...s.day.notes], s.day.tip, s.day.tone);
-  if (s.most) built.most.set(s.most.left, s.most.share, [`taban ${cash(s.most.floor)}`], s.most.tip, s.most.tone);
-  if (s.goal) built.goal.set(s.goal.left, s.goal.share, [s.goal.waits ? "açık pozisyon kapanınca geçer" : `hedef ${cash(s.goal.target)}`, ...s.goal.notes], s.goal.tip);
+  const now = standingOf(view, equity);
+  if (fresh || !box.firstChild || !amend(box.firstChild, now)) refill(box, now);
 }
 
 let starting = false; // two presses in a row start one demo

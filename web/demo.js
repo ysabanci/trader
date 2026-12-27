@@ -6,7 +6,7 @@
 // the chart — entry, stop and target as lines, the stop and target dragged to
 // move them, a pending order dragged to its new price.
 
-import { $, $$, el, api, reread, post, del, toast, guard, onLive, css, signed, quotes, placeMenu, money, compact, stamp, ask, markChange, claimTouch, FINGER, onPlot, goTo } from "./core.js";
+import { $, $$, el, api, reread, post, del, toast, guard, onLive, css, signed, marketQuote, shutWhy, placeMenu, money, compact, stamp, ask, markChange, claimTouch, FINGER, onPlot, goTo } from "./core.js";
 import { chime } from "./alerts.js";
 import { drawPart, tagBox, spread, between, priceTag, HOLDS } from "./labels.js";
 import { onPane, setPane, sidePane, setRailCount, isPhone } from "./sidebar.js";
@@ -171,10 +171,12 @@ function onEvent(ev) {
 
 /* ── prices ─────────────────────────────────────────────────────────── */
 
+const HALF = "Yarısını piyasa fiyatından kapat", WHOLE = "Piyasa fiyatından kapat";
+
 // bidAsk is what a symbol deals at: the feed's bid and ask, or its last price
 // both ways where the feed has none — the server does the same.
 function bidAsk(symbol) {
-  const q = quotes.get(symbol);
+  const q = marketQuote(symbol);
   if (!q || !(q.price > 0)) return null;
   let { bid, ask } = q;
   if (!(bid > 0) || !(ask > 0) || bid > ask) bid = ask = q.price;
@@ -212,6 +214,7 @@ export function closePrice(p) {
 
 function onQuote(q) {
   if (q.symbol === state.ctx?.symbol()) paintQuick();
+  if (q.symbol === state.ticket?.symbol) syncTicket(); // its prices, and the market opening meanwhile
   const v = state.view;
   if (!v || !state.on) return;
   if (!v.positions.some((p) => p.symbol === q.symbol)) return;
@@ -233,10 +236,10 @@ function paintQuick() {
   $("#dq-ask").textContent = ba ? fmt(ba.ask) : "—";
   const spread = ba ? ba.ask - ba.bid : 0;
   $("#dq-spread").textContent = ba && spread > 0 ? fmt(spread).replace(/^0[.,]/, ".") : "";
-  const why = locked(state.view), on = oneClick();
+  const why = locked(state.view), shut = shutWhy(sym), on = oneClick();
   for (const [id, one, slip] of [["#dq-sell", "Demo: tek tıkla sat (piyasa)", "Demo: sat"], ["#dq-buy", "Demo: tek tıkla al (piyasa)", "Demo: al"]]) {
     $(id).disabled = !!why || state.dealing;
-    $(id).title = why || (on ? one : slip);
+    $(id).title = why || shut || (on ? one : slip);
   }
   paintValue(sym, ba);
 }
@@ -310,8 +313,10 @@ async function toggleOneClick() {
   toast(on ? "Tek tıkla işlem açık" : "Tek tıkla işlem kapalı");
 }
 
+// In a closed market there is nothing to deal at once: the ticket takes an order
+// that waits for the open.
 function quick(side, anchor) {
-  if (oneClick()) quickOrder(side);
+  if (oneClick() && !shutWhy(state.ctx?.symbol())) quickOrder(side);
   else openTicket(side, anchor);
 }
 
@@ -343,7 +348,7 @@ function openTicket(side, anchor, at = {}) {
   closeTicket();
   const symbol = state.ctx?.symbol();
   if (!symbol) return;
-  const t = state.ticket = { symbol, side, type: at.type || "market", node: null };
+  const t = state.ticket = { symbol, side, type: at.type || (shutWhy(symbol) ? "limit" : "market"), node: null };
   const lots = Number($("#dq-lots").value) || 1;
   const node = t.node = el("div", { class: "popover demo-ticket", id: "demo-ticket", role: "dialog", "aria-label": "Demo emir" });
   node.innerHTML = `
@@ -369,7 +374,8 @@ function openTicket(side, anchor, at = {}) {
   document.body.append(node);
   $(".dt-sym", node).textContent = state.ctx.title?.(symbol) || symbol;
   $("#dt-lots", node).value = lots;
-  if (at.price) $("#dt-price", node).value = +at.price.toPrecision(10);
+  const from = at.price || (t.type === "market" ? 0 : bidAsk(symbol)?.bid);
+  if (from) $("#dt-price", node).value = +from.toPrecision(10);
   node.addEventListener("click", (ev) => {
     const b = ev.target.closest("button");
     if (!b) return;
@@ -436,11 +442,15 @@ function syncTicket() {
   $(".dt-bid", n).textContent = ba ? fmt(ba.bid) : "—";
   $(".dt-ask", n).textContent = ba ? fmt(ba.ask) : "—";
   for (const b of $$(".dt-side", n)) b.classList.toggle("on", b.dataset.side === t.side);
-  for (const b of $$(".dt-types button", n)) b.classList.toggle("on", b.dataset.type === t.type);
+  const shut = shutWhy(t.symbol);
+  for (const b of $$(".dt-types button", n)) {
+    b.classList.toggle("on", b.dataset.type === t.type);
+    if (b.dataset.type === "market") { b.disabled = !!shut; b.title = shut; }
+  }
   $(".dt-price", n).hidden = t.type === "market";
   const o = ticketOrder();
   const entry = o.type === "market" ? (ba ? (o.side === "short" ? ba.bid : ba.ask) : 0) : o.price;
-  const parts = [];
+  const parts = shut ? [`<span class="warn">${shut}; limit ve stop emri açılışı bekler.</span>`] : [];
   if (t.spec && entry > 0 && o.lots > 0 && t.spec.rate > 0) {
     const pos = { side: o.side, entry, lots: o.lots, contract: t.spec.contract, rate: t.spec.rate, fee: feeAt(t.spec, entry) };
     const bal = state.view?.account?.balance || 0;
@@ -589,7 +599,7 @@ function renderRows() {
   if (state.tab === "positions") {
     if (!v.positions.length) html = `<p class="dd-empty">Açık pozisyon yok.${locked(v) ? "" : " Grafikteki AL / SAT ile işlem aç."}</p>`;
     for (const p of v.positions) {
-      const px = closePrice(p), x = px ? pnl(p, px) : p.float;
+      const px = closePrice(p), x = px ? pnl(p, px) : p.float, shut = shutWhy(p.symbol), off = shut ? " disabled" : "";
       const level = (lv, val) => `<label class="dd-f"><span>${lv === "stop" ? "SL" : "TP"}</span><input class="dd-lv" data-pos="${p.id}" data-lv="${lv}" type="number" step="any" value="${val || ""}" placeholder="—"></label>`;
       html += card("position",
         `${sym(p.symbol)}${side(p.side, sideName(p.side))}<b class="dd-pnl ${tone(x)}" data-float="${p.id}">${usd(x || 0)}</b>`,
@@ -598,8 +608,8 @@ function renderRows() {
           + (p.realized ? `<div class="dd-f"><span>Alınan</span><b class="${tone(p.realized)}" title="Kısmi kapatılan ${lotsText(p.closedLots || 0)} lotun K/Z'si; bakiyeye işlendi">${usd(p.realized)}</b></div>` : ""),
         `<span>Açılış ${stamp(p.entryTime)}</span><span class="dd-act">`
           + `<button class="ghost small" data-be="${p.id}" title="Stop'u başabaşa çek: giriş, komisyon varsa onu da çıkaran fiyat">BE</button>`
-          + `<button class="ghost small" data-half="${p.id}" title="Yarısını piyasa fiyatından kapat">½</button>`
-          + `<button class="ghost small" data-close="${p.id}" title="Piyasa fiyatından kapat">Kapat</button></span>`);
+          + `<button class="ghost small" data-half="${p.id}" title="${shut || HALF}"${off}>½</button>`
+          + `<button class="ghost small" data-close="${p.id}" title="${shut || WHOLE}"${off}>Kapat</button></span>`);
     }
   } else if (state.tab === "orders") {
     if (!v.orders.length) html = `<p class="dd-empty">Bekleyen emir yok.</p>`;

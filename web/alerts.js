@@ -6,7 +6,7 @@
 // on the browsers it was turned on in (sw.js). What happens here is the part
 // that needs a screen.
 
-import { $, el, refill, svg, api, reread, post, put, patch, del, toast, guard, onLive, css, placeMenu, price, ticker, undoable, claimTouch, FINGER, onPlot, quotes } from "./core.js";
+import { $, el, refill, svg, api, reread, post, put, patch, del, toast, guard, onLive, css, placeMenu, price, ticker, undoable, claimTouch, FINGER, onPlot, quotes, marketQuote } from "./core.js";
 import { menuOpen } from "./popmenu.js";
 import { drawPart, tagBox, spread, between, HOLDS } from "./labels.js";
 import { TOOLS } from "./tools.js";
@@ -649,7 +649,7 @@ function nowPrice(sym) {
     const p = Number(state.ctx.lastPrice?.());
     if (p > 0) return p;
   }
-  const q = Number(quotes.get(sym)?.price);
+  const q = Number(marketQuote(sym)?.price);
   return q > 0 ? q : null;
 }
 

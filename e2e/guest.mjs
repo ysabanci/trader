@@ -110,7 +110,7 @@ try {
   await sleep(600);
   const stats = await js(`document.getElementById('view-book').textContent`);
   const shut = await ask("POST", "/api/demo/orders", { symbol: "binance:BTCUSDT", side: "long", type: "market", lots: 0.1 });
-  check("ÖR6b dolu hâli: örnek hesap her sayfada dolu ve salt okunur", !!inside && /Örnek hesap/.test(top.text) && ["Kâr hedefi", "Açık K/Z", "Günlük zarar", "Direnç"].every((t) => pano.includes(t))
+  check("ÖR6b dolu hâli: örnek hesap her sayfada dolu ve salt okunur", !!inside && /Örnek hesap/.test(top.text) && ["Prop hesabı", "Açık K/Z", "90,000", "110,000", "Direnç"].every((t) => pano.includes(t))
     && /Trend takibi/.test(stats) && /Geri dönüş/.test(stats) && shut.status === 403 && /kendi hesabını/.test(shut.error), JSON.stringify({ top, shut, pano: pano.slice(0, 300) }));
   await js(`fetch('/api/auth/logout', { method: 'POST' })`);
 

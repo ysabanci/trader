@@ -390,3 +390,51 @@ func TestFromDrawingReadsBothDataShapes(t *testing.T) {
 		}
 	}
 }
+
+// A price that moves over the weekend is the perpetual's: an alert on gold waits
+// for the market, and is told on Monday of a level the open went over.
+func TestTheWeekendFiresNoAlert(t *testing.T) {
+	const gold = "binancef:XAUUSDT"
+	weekend := func(price float64) live.Quote {
+		return live.Quote{Symbol: gold, Price: price, Closed: true, Market: 3640}
+	}
+	r := newRig(t)
+	id := r.add(store.Alert{Symbol: gold, Kind: store.AlertPrice, Price: 3650, Cond: store.CondUp})
+	r.e.OnQuote(live.Quote{Symbol: gold, Price: 3640})
+	r.e.OnQuote(weekend(3655))
+	r.e.OnQuote(weekend(3645))
+	r.e.OnQuote(weekend(3660))
+	if r.ph.count() != 0 || !r.active(id) {
+		t.Fatalf("hafta sonu çaldı: %d", r.ph.count())
+	}
+	r.e.OnQuote(live.Quote{Symbol: gold, Price: 3652})
+	if r.ph.count() != 1 {
+		t.Fatalf("açılışın aştığı seviye: %d bildirim", r.ph.count())
+	}
+
+	// The same for a process that was started over the weekend.
+	r = newRig(t)
+	r.add(store.Alert{Symbol: gold, Kind: store.AlertPrice, Price: 3650, Cond: store.CondUp})
+	r.e.OnQuote(weekend(3655))
+	r.e.OnQuote(live.Quote{Symbol: gold, Price: 3652})
+	if r.ph.count() != 1 {
+		t.Fatalf("hafta sonu açılan sunucuda: %d bildirim", r.ph.count())
+	}
+}
+
+// A new alert measures its first move from a price it has seen, not from the one
+// the symbol stood at when somebody last had it open.
+func TestANewAlertForgetsAnOldPrice(t *testing.T) {
+	const sym = "binance:DOGEUSDT"
+	r := newRig(t)
+	r.prices(sym, 0.10)
+	r.add(store.Alert{Symbol: sym, Kind: store.AlertPrice, Price: 0.15, Cond: store.CondUp})
+	r.prices(sym, 0.20)
+	if r.ph.count() != 0 {
+		t.Fatal("eski fiyattan ölçülüp hemen çaldı")
+	}
+	r.prices(sym, 0.14, 0.16)
+	if r.ph.count() != 1 {
+		t.Fatalf("%d bildirim, 1 bekleniyordu", r.ph.count())
+	}
+}

@@ -60,8 +60,11 @@ weekend price
 piyasa kapalı
 market closed
 
-Piyasa kapalı. Bu fiyat hafta sonu da süren vadeli kontratın; grafik cuma kapanışında durur, pazar 17:00'de (New York) yeniden başlar.
-Market closed. This is the price of a futures contract that keeps trading over the weekend; the chart stops at Friday's close and resumes Sunday at 17:00 (New York).
+Piyasa kapalı. Bu fiyat hafta sonu da süren vadeli kontratın. Grafik, alarmlar ve demo emirleri cuma kapanışında durur, pazar 17:00'de (New York) yeniden başlar.
+Market closed. This is the price of a futures contract that keeps trading over the weekend. The chart, the alerts and the demo's orders stop at Friday's close and resume Sunday at 17:00 (New York).
+
+Piyasa kapalı; pazar 17:00'de (New York) açılır
+Market closed; opens Sunday at 17:00 (New York)
 
 Piyasa pazar 17:00'de (New York) açılır.
 The market opens Sunday at 17:00 (New York).

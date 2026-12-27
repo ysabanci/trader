@@ -49,7 +49,7 @@ try {
   for (const [cls, v] of [["pp-firm", "FTMO"], ["pp-program", "1-Step"]]) await js(`(() => { const s = document.querySelector('#guard-pop .${cls}'); s.value = '${v}'; s.dispatchEvent(new Event('change')); })()`);
   await js(`[...document.querySelectorAll('#guard-pop .pp [aria-label="Boyut"] button')].find((x) => x.textContent.startsWith('10K')).click()`);
   await js(`document.getElementById('guard-real').click()`); await js(`document.getElementById('guard-start').click()`);
-  const filled = await until(`document.querySelector('#steps li')?.classList.contains('done') && /300\\.00 \\$/.test([...document.querySelectorAll('#home-root .home-card')].find((c) => /Prop hesabı/.test(c.textContent))?.textContent || '')`, 6000);
+  const filled = await until(`document.querySelector('#steps li')?.classList.contains('done') && /9,000.*11,000/.test([...document.querySelectorAll('#home-root .home-card')].find((c) => /Prop hesabı/.test(c.textContent))?.textContent || '')`, 6000);
   check("İA1a ilk adım prop firmasını soruyor, bulunduğun sayfada; seçince adım kapanıyor, Pano'daki kart doluyor", asked.path === "/pano" && asked.firms === 3 && filled, JSON.stringify({ ...asked, filled, card: await js(`[...document.querySelectorAll('#home-root .home-card')].find((c) => /Prop hesabı/.test(c.textContent))?.textContent.slice(0, 160)`) }));
   await js(`fetch('/api/prop/account', { method: 'DELETE' })`);
   await go("/"); await until(`document.querySelectorAll('#view-home > #steps li').length === 4 && !document.querySelector('#steps li.done')`);

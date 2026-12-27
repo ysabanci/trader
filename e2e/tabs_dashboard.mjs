@@ -94,6 +94,21 @@ try {
 
   await js(`document.querySelector('.tab[data-group="chart"]').click()`); await sleep(1500);
   check("T5 Grafik → canlı grafik", (await view()) === "view-chart" && (await selected())[0] === "Grafik", `${await view()} ${await selected()}`);
+  // The day stands in the bar on every page, in words and on the chart's clock;
+  // the time beside it, but for the chart's own page, whose bottom bar has it.
+  const barSays = () => js(`(() => { const shown = (id) => { const n = document.getElementById(id); return n.getClientRects().length ? n.textContent : ''; }, bar = document.querySelector('.topbar');
+    return { day: shown('top-date'), clock: shown('top-clock'), want: new Intl.DateTimeFormat('tr-TR', { timeZone: 'Etc/GMT-3', weekday: 'long', day: 'numeric', month: 'long' }).format(new Date()), over: bar.scrollWidth - bar.clientWidth }; })()`);
+  const barOnChart = await barSays();
+  await js(`document.querySelector('.tab[data-group="home"]').click()`); await sleep(1500);
+  const barOnHome = await barSays();
+  check("T5b üst çubukta bugünün tarihi: grafikte tek başına, öteki sayfalarda saatle", barOnChart.day === barOnChart.want && !barOnChart.clock && barOnHome.day === barOnHome.want && /^\d\d:\d\d:\d\d /.test(barOnHome.clock) && barOnChart.over <= 0 && barOnHome.over <= 0, JSON.stringify({ barOnChart, barOnHome }));
+  // Full screen is the browser's to give: the button asks for it, and is not
+  // there where the browser would refuse.
+  const full = await js(`(() => { const b = document.getElementById('full-btn'); if (!document.fullscreenEnabled) return { none: b.hidden };
+    const was = Element.prototype.requestFullscreen; let asked = ''; Element.prototype.requestFullscreen = function () { asked = this.tagName; return Promise.resolve(); };
+    b.click(); Element.prototype.requestFullscreen = was; return { asked, shown: b.getClientRects().length > 0, name: b.getAttribute('aria-label'), pressed: b.getAttribute('aria-pressed') }; })()`);
+  check("T5c tam ekran düğmesi tarayıcıdan bütün sayfa için ister", full.none || (full.asked === "HTML" && full.shown && full.name === "Tam ekran" && full.pressed === "false"), JSON.stringify(full));
+  await js(`document.querySelector('.tab[data-group="chart"]').click()`); await sleep(1500);
   await js(`document.querySelector('.tab[data-group="chart"] .tab-caret').click()`); await sleep(300);
   const chartPages = await js(`[...document.querySelectorAll('.group-menu button')].map((b) => b.textContent)`);
   await menuPick("ChartGo");
