@@ -77,7 +77,7 @@ function page(v) {
   return el("div", { class: "pz" }, [
     el("div", { class: "pz-whose" }, [
       el("span", { text: "Net değer ·" }),
-      el("button", { type: "button", class: "pz-account", "aria-haspopup": "dialog", text: demoName(v.account), onclick: () => setPane("account") }),
+      el("button", { type: "button", class: "pz-account", "aria-haspopup": "dialog", onclick: () => setPane("account") }, [el("span", { text: demoName(v.account) })]),
     ]),
     el("div", { class: "pz-worth" }, [
       el("b", { "data-money": "", text: dollars(v.equity) }),

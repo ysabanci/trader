@@ -1771,6 +1771,7 @@ td { font-family: var(--mono); font-variant-numeric: tabular-nums; }
   .topbar .brand, .topbar .tabs, #conn-text { display: none; }
   .m-title { display: block; margin: 0; font-size: 20px; font-weight: 700; letter-spacing: -.01em; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; flex: 1; }
   html[lang="en"] .m-title { font-size: 16px; } /* "Appearance" beside a prop account's room */
+  @media (max-width: 350px) { .m-title { font-size: 16px; } }
   .topbar-right { gap: 6px; margin-left: 0; }
   .guard-pill, .cal-pill { height: 32px; padding: 0 10px; }
   .cal-pill { max-width: 40vw; }
@@ -1968,9 +1969,11 @@ td { font-family: var(--mono); font-variant-numeric: tabular-nums; }
   :where(.pz, .pz-sheet) :where(button:not(.primary, .ghost)) { background: none; border: 0; padding: 0; color: inherit; font: inherit; text-align: left; cursor: pointer; }
   :is(.pz, .pz-sheet) button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
   :is(.pz, .pz-sheet) i { font-style: normal; }
-  .pz-whose { display: flex; align-items: center; gap: 5px; min-height: 40px; color: var(--text-muted); }
-  .pz-account { min-height: 40px; min-width: 0; color: var(--text); font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .pz-account::after { content: ""; display: inline-block; width: 6px; height: 6px; margin: 0 2px 3px 7px; border: solid var(--text-muted); border-width: 0 1.5px 1.5px 0; transform: rotate(45deg); }
+  .pz-whose { display: flex; align-items: center; gap: 5px; min-height: 40px; color: var(--text-muted); white-space: nowrap; }
+  /* A long name is cut before its arrow, which says it can be pressed. */
+  .pz-account { display: flex; align-items: center; min-height: 40px; min-width: 0; color: var(--text); font-weight: 500; }
+  .pz-account span { overflow: hidden; text-overflow: ellipsis; }
+  .pz-account::after { content: ""; flex: none; width: 6px; height: 6px; margin: -3px 2px 0 8px; border: solid var(--text-muted); border-width: 0 1.5px 1.5px 0; transform: rotate(45deg); }
   .pz-worth { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 2px 12px; color: var(--text-2); }
   .pz-worth > b { font-size: 28px; line-height: 1.15; font-weight: 600; letter-spacing: -.02em; color: var(--text); }
   .pz-worth span { font-size: 15px; } .pz-worth span b { font-weight: 600; }
@@ -1978,7 +1981,7 @@ td { font-family: var(--mono); font-variant-numeric: tabular-nums; }
   .pz-limits { display: grid; gap: 12px; margin-top: 18px; }
   .pz-limits p { margin: 0; }
   .pz-limit { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 6px 12px; color: var(--text-2); }
-  .pz-limit small { font-size: 13px; color: var(--text-muted); }
+  .pz-limit > span { flex: 1; } .pz-limit small { font-size: 13px; color: var(--text-muted); }
   .pz-limit b { font-weight: 600; color: var(--text); }
   .pz-limit > i { flex: 0 0 100%; height: 4px; border-radius: 2px; background: var(--surface-3); overflow: hidden; }
   .pz-limit > i::before { content: ""; display: block; width: var(--used); height: 100%; background: var(--text); }
