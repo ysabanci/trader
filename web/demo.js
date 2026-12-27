@@ -6,7 +6,7 @@
 // the chart — entry, stop and target as lines, the stop and target dragged to
 // move them, a pending order dragged to its new price.
 
-import { $, $$, el, api, reread, post, del, toast, guard, onLive, css, signed, marketQuote, shutWhy, placeMenu, money, compact, stamp, ask, markChange, claimTouch, FINGER, onPlot, goTo } from "./core.js";
+import { $, $$, el, amend, api, reread, post, del, toast, guard, onLive, css, signed, marketQuote, shutWhy, placeMenu, money, compact, stamp, ask, markChange, claimTouch, FINGER, onPlot, goTo } from "./core.js";
 import { chime } from "./alerts.js";
 import { drawPart, tagBox, spread, between, priceTag, HOLDS } from "./labels.js";
 import { onPane, setPane, sidePane, setRailCount, isPhone } from "./sidebar.js";
@@ -632,7 +632,16 @@ function renderRows() {
         p.exitTime ? `<span>Kapanış ${stamp(p.exitTime)}</span>` : "");
     }
   }
-  body.innerHTML = html;
+  // Written into the rows that stand (amend): this is drawn with every price, and a
+  // tip over a button, or a press on it, is lost with a button that is replaced.
+  const next = body.cloneNode(false);
+  next.innerHTML = html;
+  if (!amend(body, next)) { body.replaceChildren(...next.childNodes); return; }
+  const boxes = $$(".dd-lv", body); // amend leaves boxes alone; none is being typed in here
+  $$(".dd-lv", next).forEach((n, i) => {
+    Object.assign(boxes[i].dataset, { pos: n.dataset.pos, lv: n.dataset.lv });
+    if (boxes[i].value !== n.value) boxes[i].value = n.value;
+  });
 }
 
 // fmtFor writes a price in the chart's precision when it is the chart's

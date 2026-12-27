@@ -287,6 +287,42 @@ try {
     check("D25 art arda iki işlemden ikincisi de ekranda", missed.length === 0, `${missed.length} / 6`);
   }
 
+  // The rows are written with every price. The button under the pointer has to be
+  // the same one after it: with a new one its tip went and came, and a press that
+  // lasted over a price hit nothing.
+  {
+    const px = await js(`import('@/core.js').then((m) => m.quotes.get('binance:BTCUSDT').price)`);
+    const made = (await api("/api/demo/orders", { method: "POST", body: JSON.stringify({ symbol: "binance:BTCUSDT", side: "long", type: "market", lots: 0.4, price: 0, stop: Math.round(px * 0.97), target: Math.round(px * 1.05) }) })).body;
+    await js(`document.querySelector('#demo-dock [data-tab="positions"]').click()`); await sleep(1500);
+    const over = async (what) => { const at = await js(`(() => { const n = document.querySelector('#dd-body [data-row] ${what}'); n.scrollIntoView({ block: 'nearest' }); window.__held = n; const r = n.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; })()`);
+      await send("Input.dispatchMouseEvent", { type: "mouseMoved", x: at[0], y: at[1] }); return at; };
+    await over(`[data-be="${made.id}"]`); await sleep(700);
+    const read = () => js(`document.querySelector('#dd-body [data-float="${made.id}"]').textContent`);
+    const was = await read();
+    const tip = await js(`(async () => { const t = document.querySelector('.tip'); let gone = 0; for (let i = 0; i < 80; i++) { if (t.hidden) gone++; await new Promise((r) => setTimeout(r, 50)); }
+      return { gone, text: t.textContent, same: __held.isConnected, titled: __held.hasAttribute('title') }; })()`);
+    const now = await read();
+    check("D26 BE'nin açıklaması fiyat değişirken yerinde duruyor, düğme aynı düğme", tip.gone === 0 && /başabaşa/.test(tip.text) && tip.same && !tip.titled && was !== now, JSON.stringify({ ...tip, was, now }));
+    // Neither do the top bar's own come and go, whose words change every second.
+    const steady = {};
+    for (const id of ["guard-pill", "cal-pill"]) {
+      const spot = await js(`(() => { const n = document.getElementById('${id}'); if (!n || n.hidden) return null; const r = n.getBoundingClientRect(); return r.width ? [r.left + r.width / 2, r.top + r.height / 2] : null; })()`);
+      if (!spot) continue;
+      await send("Input.dispatchMouseEvent", { type: "mouseMoved", x: spot[0], y: spot[1] }); await sleep(700);
+      steady[id] = await js(`(async () => { const t = document.querySelector('.tip'); let gone = 0; for (let i = 0; i < 60; i++) { if (t.hidden) gone++; await new Promise((r) => setTimeout(r, 50)); } return gone; })()`);
+    }
+    check("D26c üst çubuktaki göstergelerin açıklaması da yerinde duruyor", Object.keys(steady).length > 0 && Object.values(steady).every((n) => n === 0), JSON.stringify(steady));
+    const at = await over(`[data-half="${made.id}"]`);
+    await send("Input.dispatchMouseEvent", { type: "mousePressed", x: at[0], y: at[1], button: "left", buttons: 1, clickCount: 1 }); await sleep(2200);
+    await send("Input.dispatchMouseEvent", { type: "mouseReleased", x: at[0], y: at[1], button: "left", buttons: 0, clickCount: 1 }); await sleep(1500);
+    const left = (await api("/api/demo")).body.positions.find((p) => p.id === made.id);
+    const stop = Math.round(px * 0.96);
+    await api(`/api/demo/positions/${made.id}`, { method: "POST", body: JSON.stringify({ stop, target: left?.target }) }); await sleep(1500);
+    const box = await js(`document.querySelector('#dd-body .dd-lv[data-pos="${made.id}"][data-lv="stop"]').value`);
+    check("D26b fiyat değişirken basılı tutulan ½ işliyor; başka yerden taşınan stop satırda", Math.abs((left?.lots ?? 0) - 0.2) < 1e-9 && Number(box) === stop, JSON.stringify({ lots: left?.lots, box, stop }));
+    await api(`/api/demo/positions/${made.id}/close`, { method: "POST", body: "{}" });
+  }
+
   // Off again: the panel goes, the chart has its room back.
   await js(`document.getElementById('dd-close').click()`); await sleep(500);
   const off = await js(`({ dock: document.getElementById('demo-dock').hidden, quick: document.getElementById('demo-quick').hidden })`);
