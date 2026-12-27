@@ -137,6 +137,11 @@ try {
     const r = body.getBoundingClientRect(), p = d.getBoundingClientRect(), out = { list: Math.round(r.height), below: Math.round(p.bottom - r.top), bars: document.querySelectorAll('#dd-trial .guard-meter').length,
       over: [...d.querySelectorAll('*')].filter((n) => n.getBoundingClientRect().right > innerWidth + 1).length }; d.scrollTop = was; return out; })()`);
   check("T21b telefonda bölme: liste yerinde, taşma yok", sheet.list > 30 && sheet.below > 30 && sheet.bars === 3 && !sheet.over, JSON.stringify(sheet));
+  // "Günlük zarar 40.00 $" alone reads as the loss made: it is what is left.
+  // An amount too long for its line does not push its own bar down.
+  const left = await js(`(() => { const all = [...document.querySelectorAll('#dd-trial .guard-meter')], sum = all[0].querySelector('.gm-left span'), was = sum.textContent; sum.textContent = '100,000.00 $';
+    const out = { said: all.map((n) => { const i = n.querySelector('.gm-left i'); return i.getClientRects().length ? i.textContent.trim() : ''; }), bars: [...new Set(all.map((n) => Math.round(n.querySelector('.gm-bar').getBoundingClientRect().top)))].length }; sum.textContent = was; return out; })()`);
+  check("T21c telefonda limitler 'kalan' diyor, çubuklar aynı hizada", left.said.join() === "kalan,kalan,kalan" && left.bars === 1, JSON.stringify(left));
   await shot("trials_phone_pane");
   await js(`(() => { const s = document.getElementById('dd-demo'); s.value = '${free}'; s.dispatchEvent(new Event('change', { bubbles: true })); })()`); await sleep(900);
   await send("Emulation.clearDeviceMetricsOverride");

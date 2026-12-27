@@ -1798,6 +1798,9 @@ td { font-family: var(--mono); font-variant-numeric: tabular-nums; }
     min-width: 16px; height: 16px; padding: 0 4px; border-radius: 8px; box-sizing: border-box;
     background: var(--down); color: var(--on-down); font: 600 11px/16px var(--sans); text-align: center; box-shadow: 0 0 0 2px var(--surface-1);
   }
+  /* A thumb picks one of a label's few actions: closing half, closing all. */
+  .draw-ctx.few button { min-height: 44px; }
+  .draw-ctx.few button.danger { color: var(--down); }
   .group-menu { z-index: 60; border-radius: 12px; padding: 6px; min-width: 180px; box-shadow: 0 12px 32px rgba(0, 0, 0, .35); }
   .group-menu button { min-height: 44px; font-size: 15px; border-radius: 8px; }
 
@@ -1963,9 +1966,12 @@ td { font-family: var(--mono); font-variant-numeric: tabular-nums; }
   .side-panel .dd-body { flex: none; overflow: visible; }
   .side-panel .dd-trial:has(.guard-meter) { display: grid; grid-template-columns: repeat(auto-fit, minmax(90px, 1fr)); gap: 0 14px; padding-inline: 0; }
   .side-panel .dd-trial > p { grid-column: 1 / -1; }
+  /* What is left, the bars and the notes are three rows the limits share: an
+     amount that takes a second line does not push its own bar down. */
+  .side-panel .dd-trial .guard-meter { display: grid; grid-row: span 3; grid-template-rows: subgrid; }
   .side-panel .dd-trial .gm-head { flex-direction: column; gap: 1px; }
   .side-panel .dd-trial .gm-left { font-size: 13px; }
-  .side-panel .dd-trial i { display: none; }
+  .side-panel .dd-trial .gm-sub i { display: none; }
   .side-panel .dd-trial .gm-sub span { display: block; }
   .side-panel .dd-over-acts .primary { min-height: 40px; }
 

@@ -7,7 +7,7 @@
 import {
   $, $$, el, refill, svg, api, post, css, toast, guard, onLive, quotes,
   signed, digitsFor, compact, ticker, onBinance, venueTag, venueName, signClass, placeMenu, ICON, ask,
-  claimTouch, guardTouch, touchSettling, fingerDown, THEMES, THEME_GROUPS, currentTheme, setTheme, grouped,
+  claimTouch, guardTouch, onPlot, touchSettling, fingerDown, THEMES, THEME_GROUPS, currentTheme, setTheme, grouped,
 } from "./core.js";
 
 // The chart page writes prices the way the chart's axis does (80,712.04), so
@@ -410,7 +410,7 @@ export function initChart() {
       const ts = state.chart.timeScale();
       ts.scrollToPosition(ts.scrollPosition(), false);
     },
-    waits: (ev) => !state.reading && ev.target.tagName === "CANVAS"
+    waits: (ev) => !state.reading && onPlot(ev)
       && ev.touches[0].clientX - host.getBoundingClientRect().left < state.chart.timeScale().width(),
   });
   // Safari reads a two-finger pinch as its own gesture as well: the chart

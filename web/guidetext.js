@@ -479,6 +479,7 @@ export const SECTIONS = [
           { ui: "Long 0.1 · −0.30 $ · ½ · ✕", t: "Pozisyon çizgisi", d: "Düz çizgi giriş fiyatıdır; etiket yönü, lotu ve canlı kâr/zararı gösterir. **½** yarısını, ✕ tamamını piyasa fiyatından kapatır. Fiyat girişin lehine geçince **BE** çıkar: stop'u girişe çeker. SL ya da TP yoksa etikette **SL** / **TP** kutuları çıkar: sürükleyip bırakınca o fiyata konur. SL ve TP girişe yakınsa etiketler alt alta dizilir; çizgileri yerinde kalır." },
           { ui: "SL · TP", t: "Stop ve hedef", d: "Kırmızı kesik çizgi SL, yeşil kesik çizgi TP; etiket o fiyatta kapanırsa kaç dolar edeceğini yazar. Çizgiyi sürükleyip bırakmak taşır, ✕ kaldırır. Fiyatın öbür yanına taşınamaz." },
           { ui: "Sat limit 0.1 · ✕", t: "Bekleyen emir", d: "Noktalı çizgi; sürükleyip bırakmak emri yeni fiyata taşır, ✕ iptal eder." },
+          { ui: "Etikete dokun", t: "Telefonda etiketler", d: "Pozisyon, SL, TP ya da emir etiketine dokununca ne yapabileceğin adıyla açılır (örneğin **Yarısını piyasa fiyatından kapat**); birini seçmeden hiçbir şey kapanmaz ya da kalkmaz." },
           { ui: "Sağ tık", t: "Fiyata emir", d: "Grafikte boş bir yere sağ tıklayınca (telefonda basılı tutup oynatmadan kaldırınca) alarmın altında o fiyata **Al limit / Sat stop** (fiyatın altında) ya da **Al stop / Sat limit** (üstünde) çıkar; bilet o fiyatla açılır." },
         ],
       },

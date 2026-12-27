@@ -6,7 +6,7 @@
 // on the browsers it was turned on in (sw.js). What happens here is the part
 // that needs a screen.
 
-import { $, el, refill, svg, api, post, put, patch, del, toast, guard, onLive, css, placeMenu, price, ticker, undoable, claimTouch, FINGER, quotes } from "./core.js";
+import { $, el, refill, svg, api, post, put, patch, del, toast, guard, onLive, css, placeMenu, price, ticker, undoable, claimTouch, FINGER, onPlot, quotes } from "./core.js";
 import { menuOpen } from "./popmenu.js";
 import { drawPart, spread, between, HOLDS } from "./labels.js";
 import { TOOLS } from "./tools.js";
@@ -1286,7 +1286,7 @@ function bindPointer() {
   const stage = () => state.ctx.stage?.();
   if (!grid || !stage()) return;
   grid.addEventListener("pointerdown", (ev) => {
-    if (ev.button !== 0 || !stage().contains(ev.target) || state.ctx.layer()?.tool) return;
+    if (ev.button !== 0 || !onPlot(ev) || !stage().contains(ev.target) || state.ctx.layer()?.tool) return;
     const { x, y } = local(ev);
     const finger = ev.pointerType === "touch";
     const hit = hitAt(x, y);
@@ -1295,14 +1295,17 @@ function bindPointer() {
     ev.preventDefault();
     ev.stopImmediatePropagation();
     claimTouch(ev);
-    if (hit?.act === "remove") {
+    // A finger's ✕ waits for it to lift where it landed (up): it may be
+    // moving the line.
+    const remove = hit?.act === "remove";
+    if (remove && !finger) {
       removeAlert(a);
       return;
     }
     // The line moves from where it was taken, not onto the pointer: its label
     // may stand beside it.
     const at = state.ctx.series().priceToCoordinate(levelOf(a));
-    state.drag = { id: a.id, price: levelOf(a), y0: y, off: at === null ? 0 : y - at, moved: false };
+    state.drag = { id: a.id, price: levelOf(a), x0: x, y0: y, off: at === null ? 0 : y - at, moved: false, swiped: false, remove };
     window.addEventListener("pointermove", move, true);
     window.addEventListener("pointerup", up, true);
     window.addEventListener("pointercancel", cancel, true);
@@ -1344,8 +1347,10 @@ function move(ev) {
   if (!d) return;
   ev.preventDefault();
   ev.stopImmediatePropagation();
-  const { y } = local(ev);
-  if (Math.abs(y - d.y0) > 3) d.moved = true;
+  const { x, y } = local(ev);
+  // A thumb's tap on the ✕ wavers by more than a line needs to start moving.
+  if (Math.abs(y - d.y0) > (d.remove ? 10 : 3)) d.moved = true;
+  if (Math.abs(x - d.x0) > 10) d.swiped = true;
   const a = byId(d.id);
   if (!d.moved || !a || !movable(a)) return;
   const p = state.ctx.series().coordinateToPrice(y - d.off);
@@ -1358,8 +1363,9 @@ function cancel(ev) {
   state.ctx.redraw();
 }
 
-// up ends a press: a press that did not move opens the alert to edit; a
-// price alert dragged goes to its new level.
+// up ends a press: one that did not move opens the alert to edit, or with a
+// finger on its ✕ deletes it; a price alert dragged goes to its new level. A
+// swipe along the line is neither.
 const up = guard(async (ev) => {
   const d = release(ev);
   const a = d && byId(d.id);
@@ -1369,8 +1375,9 @@ const up = guard(async (ev) => {
     // A finger held still opened the alert's menu (drawui.js) while it was
     // down: lifting it leaves the menu be. A press closes any menu open
     // before it, so one open now is that press's.
-    if (menuOpen()) return;
-    openAlertDialog({ alert: a, anchor: labelAnchor(a.id) });
+    if (menuOpen() || d.swiped) return;
+    if (!d.remove) openAlertDialog({ alert: a, anchor: labelAnchor(a.id) });
+    else if (!d.moved) removeAlert(a);
     return;
   }
   if (d.price === a.price) return;

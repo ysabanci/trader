@@ -509,6 +509,11 @@ function clearCssCache() { cssCache.clear(); }
 // pixels.
 export const FINGER = 20;
 
+// onPlot: the press is on the chart itself. SAT / AL, the legend's rows and the
+// drawings' list stand over it inside the same box, and what is painted under
+// one of them must not take the press meant for it.
+export const onPlot = (ev) => ev.target.tagName === "CANVAS";
+
 // The chart library follows a finger by its touch events. A press one of
 // ours takes — an alert's line, a demo position's or order's, a drawing, the
 // time axis — calls preventDefault on its pointerdown, and that holds back
