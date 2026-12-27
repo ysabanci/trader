@@ -6,7 +6,7 @@
 // the chart — entry, stop and target as lines, the stop and target dragged to
 // move them, a pending order dragged to its new price.
 
-import { $, $$, el, api, post, del, toast, guard, onLive, css, signed, quotes, placeMenu, money, compact, stamp, ask, markChange, claimTouch, FINGER, goTo } from "./core.js";
+import { $, $$, el, api, post, del, toast, guard, onLive, css, signed, quotes, placeMenu, money, compact, stamp, ask, markChange, claimTouch, FINGER, onPlot, goTo } from "./core.js";
 import { chime } from "./alerts.js";
 import { drawPart, spread, between, priceTag, HOLDS } from "./labels.js";
 import { onPane, setPane, sidePane, setRailCount } from "./sidebar.js";
@@ -834,8 +834,22 @@ function local(ev) {
   return { x: ev.clientX - r.left, y: ev.clientY - r.top };
 }
 
-function hitAt(x, y) {
-  return state.hits.find((h) => h.act && x >= h.x && x <= h.x + h.w && y >= h.y && y <= h.y + h.h) || null;
+// partAt is the part of a label under a point; hitAt only one that acts.
+const within = (x, y) => (h) => x >= h.x && x <= h.x + h.w && y >= h.y && y <= h.y + h.h;
+const partAt = (x, y) => state.hits.find(within(x, y)) || null;
+const hitAt = (x, y) => state.hits.filter((h) => h.act).find(within(x, y)) || null;
+
+// demoLabel is the label under a point and what its buttons do, each by its
+// name, for a finger to choose from (drawui.js). A ✕ 21 px wide lies under any
+// thumb that means to move the chart, and it closes at market.
+export function demoLabel(x, y) {
+  const on = partAt(x, y);
+  if (!on) return null;
+  const parts = state.hits.filter((h) => h.y === on.y);
+  return {
+    name: parts[0].text,
+    rows: parts.filter((h) => h.act && h.act !== "drag").map((h) => ({ label: h.tip, danger: h.text === "✕", run: () => act(h) })),
+  };
 }
 
 // demoHits is what was written where, for the browser tests.
@@ -845,7 +859,7 @@ export const demoHits = () => state.hits;
 // the hover tip: a label's part, or a line that can be dragged.
 export function demoTipAt(x, y) {
   if (!state.on || !state.ctx) return "";
-  const h = state.hits.find((p) => x >= p.x && x <= p.x + p.w && y >= p.y && y <= p.y + p.h);
+  const h = partAt(x, y);
   if (h?.tip) return h.tip;
   const ln = lineAt(x, y);
   if (!ln) return "";
@@ -866,11 +880,11 @@ function lineAt(x, y, near = NEAR) {
   return best;
 }
 
-// demoReach is how far a point is from what a press there would take: 0 on a
-// label's button, else the pixels to the nearest line within `near`.
+// demoReach is how far a point is from what a finger there would take: 0 on a
+// label, else the pixels to the nearest line within `near`.
 export function demoReach(x, y, near) {
   if (!state.on || !state.ctx) return Infinity;
-  if (hitAt(x, y)) return 0;
+  if (partAt(x, y)) return 0;
   const l = lineAt(x, y, near);
   return l ? Math.abs(l.y - y) : Infinity;
 }
@@ -882,10 +896,16 @@ function bindPointer() {
   const grid = $("#chart-grid");
   const stage = () => state.ctx.stage();
   grid.addEventListener("pointerdown", (ev) => {
-    if (!state.on || ev.button !== 0 || !stage().contains(ev.target)) return;
+    if (!state.on || ev.button !== 0 || !onPlot(ev) || !stage().contains(ev.target)) return;
     const { x, y } = local(ev);
+    const finger = ev.pointerType === "touch";
+    // A finger landing on a label says nothing yet: it may be about to move
+    // the chart. Lifted where it landed, it opens what the label does, by name
+    // (demoLabel).
+    const on = finger ? partAt(x, y) : null;
+    if (on && on.act !== "drag") return;
     const hit = hitAt(x, y);
-    const ln = hit ? null : lineAt(x, y, ev.pointerType === "touch" ? FINGER : NEAR);
+    const ln = hit ? null : lineAt(x, y, finger ? FINGER : NEAR);
     if (!hit && !ln) return;
     ev.preventDefault();
     ev.stopPropagation();
@@ -906,7 +926,6 @@ function bindPointer() {
     // The line moves from where it was taken, not onto the pointer: a label may
     // stand beside its line, a fingertip hides it, and a press that wavers does
     // not move a stop.
-    const finger = ev.pointerType === "touch";
     const at = state.ctx.series().priceToCoordinate(state.drag.price);
     state.drag.off = at === null ? 0 : y - at;
     state.drag.slop = finger ? 4 : 2;

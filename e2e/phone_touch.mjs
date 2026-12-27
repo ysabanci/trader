@@ -45,6 +45,15 @@ const menus = () => js(`[...document.querySelectorAll('.draw-ctx')].map((m) => m
 const shut = () => js(`document.querySelectorAll('.draw-ctx').forEach((m) => m.remove())`);
 const dialog = async () => !!(await box("#alert-pop"));
 const near = (a, z, tol) => Math.abs(a - z) <= tol;
+// labelX is where on the line y a label's button with this tip stands; rowsOf
+// the open menu's name and rows; pick presses one of them.
+const labelX = (y, tip) => js(`import('@/demo.js').then((d) => { for (let x = 4; x < innerWidth; x += 2) if (d.demoTipAt(x, ${y}) === ${JSON.stringify(tip)}) return x; return null; })`);
+const rowsOf = () => js(`[...(document.querySelector('.draw-ctx')?.children || [])].map((n) => n.textContent)`);
+const pick = async (text) => {
+  const r = await js(`(() => { const n = [...document.querySelectorAll('.draw-ctx button')].find((x) => x.textContent === ${JSON.stringify(text)}); if (!n) return null; const r = n.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; })()`);
+  if (r) await tap(...r);
+  return !!r;
+};
 
 try {
   // The demo account on, so its positions and orders are on the chart.
@@ -152,6 +161,11 @@ try {
 
   // The label's ✕, by the price axis, found by the tip the mouse would get.
   const rmX = await js(`import('@/alerts.js').then((m) => { for (let x = ${g.w} + 60; x > ${g.w / 2}; x -= 2) if (m.alertTipAt(x, ${yA}) === 'Alarmı sil') return x; return null; })`);
+  // Landing there says nothing yet: a finger that goes on along the line has
+  // neither deleted the alert nor opened it.
+  if (rmX !== null) await drag([[g.l + rmX, g.t + yA]], [[g.l + rmX - 90, g.t + yA]]);
+  const swiped = { there: await js(`import('@/alerts.js').then((m) => m.alertAt(${Math.round(xL - g.l)}, ${yA}) !== null)`), dialog: await dialog() };
+  check("PT10a alarmın ✕'inden başlayan yana kaydırma alarmı silmiyor, düzenlemeyi de açmıyor", rmX !== null && swiped.there && !swiped.dialog, JSON.stringify(swiped));
   if (rmX !== null) await tap(g.l + rmX, g.t + yA);
   const offChart = await js(`import('@/alerts.js').then((m) => m.alertAt(${Math.round(xL - g.l)}, ${yA}) === null)`);
   // Gone from the server once the toast's undo has run out (5 s).
@@ -246,25 +260,66 @@ try {
     const o2 = (await demoNow()).orders.find((o) => o.id === ord.id);
     check("PT13 bekleyen demo emir parmakla taşınıyor, grafik kımıldamıyor",
       od.x !== null && o2 && near(o2.price, od.want, od.px * 4) && od.still && od.menus === 0, JSON.stringify({ was: ord.price, now: o2?.price, ...od }));
-    // Its ✕, and then the position's: taps on a label's buttons.
+    // Its ✕, and then the position's: a tap names what the label does, and
+    // that is what is pressed.
     const yO = await yOf(o2?.price ?? ord.price);
-    const cx = await js(`import('@/demo.js').then((d) => { for (let x = 4; x < ${g.w}; x += 2) if (d.demoTipAt(x, ${yO}) === 'Emri iptal et') return x; return null; })`);
+    const cx = await labelX(yO, "Emri iptal et");
     if (cx !== null) await tap(g.l + cx + 2, g.t + yO);
+    const asked = { menu: await rowsOf(), there: !!(await demoNow()).orders.find((o) => o.id === ord.id) };
+    await pick("Emri iptal et");
     await sleep(1200);
     const left = (await demoNow()).orders.find((o) => o.id === ord.id);
-    check("PT14 emrin ✕'ine dokununca emir iptal", cx !== null && !left, JSON.stringify({ cx, left: !!left }));
+    check("PT14 emrin ✕'ine dokununca adıyla soruluyor, seçince emir iptal",
+      cx !== null && asked.there && asked.menu.join() === "Sat limit 0.1,Emri iptal et" && !left, JSON.stringify({ cx, ...asked, left: !!left }));
     if (left) await js(`fetch('/api/demo/orders/${ord.id}', { method: 'DELETE' })`);
   } else {
     check("PT13 bekleyen demo emir verildi", false, JSON.stringify(await demoNow()).slice(0, 200));
   }
   if (pos) {
-    const yP = await yOf(pos.entry);
-    const cx = await js(`import('@/demo.js').then((d) => { for (let x = 4; x < ${g.w}; x += 2) if (d.demoTipAt(x, ${yP}) === 'Pozisyonu piyasa fiyatından kapat') return x; return null; })`);
-    if (cx !== null) await tap(g.l + cx + 2, g.t + yP);
+    // The label stands beside its line when another is close: found by its ✕.
+    const CLOSE = "Pozisyonu piyasa fiyatından kapat";
+    const at = await js(`Promise.all([import('@/demo.js'), import('@/chart.js')]).then(([d]) => { const h = d.demoHits().find((h) => h.act === 'close'); return h ? { x: h.x + h.w / 2, y: h.y + h.h / 2 } : null; })`);
+    const open = async () => !!(await demoNow()).positions.find((p) => p.id === pos.id);
+    // A thumb that lands on the ✕ and moves the chart: the chart moves, and
+    // the position is not touched, neither on landing nor on lifting.
+    const before = await view();
+    let onLanding = null;
+    if (at) {
+      await touch("touchStart", [[g.l + at.x, g.t + at.y]]); await sleep(150);
+      onLanding = await open();
+      for (let i = 1; i <= 10; i++) { await touch("touchMove", [[g.l + at.x + i * 9, g.t + at.y]]); await sleep(16); }
+      await touch("touchEnd", []); await sleep(1200);
+    }
+    const panned = await view(), kept = { onLanding, lifted: await open(), menus: (await menus()).length };
+    check("PT15 pozisyonun ✕'inden başlayan kaydırma grafiği kaydırıyor, pozisyon açık kalıyor",
+      !!at && kept.onLanding && kept.lifted && kept.menus === 0 && before.from - panned.from > 5, JSON.stringify({ at, ...kept, from: before.from, to: panned.from }));
+    await chart(`S.chart.timeScale().scrollToRealTime(); return 0;`); await sleep(1200);
+    if (at) await tap(g.l + at.x, g.t + at.y);
+    const asked = { menu: await rowsOf(), there: await open() };
+    await shot("phone_touch_label");
+    await pick(CLOSE);
     await sleep(1500);
-    const still_open = (await demoNow()).positions.find((p) => p.id === pos.id);
-    check("PT15 pozisyonun ✕'ine dokununca pozisyon kapanıyor", cx !== null && !still_open, JSON.stringify({ cx, open: !!still_open }));
+    const still_open = await open();
+    check("PT15b pozisyonun ✕'ine dokununca adıyla soruluyor, seçince pozisyon kapanıyor",
+      !!at && asked.there && asked.menu[0] === "Long 0.1" && asked.menu.includes("Yarısını piyasa fiyatından kapat") && asked.menu.at(-1) === CLOSE && !still_open, JSON.stringify({ ...asked, open: still_open }));
     if (still_open) await api(`/api/demo/positions/${pos.id}/close`, { method: "POST", body: "{}" });
+  }
+
+  /* ── a button over the chart ─────────────────────────────────────── */
+
+  // SAT stands over the chart inside the same box: an alert whose line runs
+  // under it must not hear the tap.
+  {
+    const sat = await box("#dq-sell");
+    const under = (await api("/api/alerts", { method: "POST", body: JSON.stringify({ symbol: "binance:BTCUSDT", kind: "price", price: await priceAt(sat.t + sat.h / 2 - g.t), cond: "cross" }) })).body;
+    await js(`import('@/alerts.js').then((m) => m.refresh())`); await sleep(600);
+    const runs = await js(`import('@/alerts.js').then((m) => m.alertAt(${sat.l + sat.w / 2 - g.l}, ${sat.t + sat.h / 2 - g.t}, 20) !== null)`);
+    await tap(sat.l + sat.w / 2, sat.t + sat.h / 2);
+    const got = { runs, ticket: !!(await box("#demo-ticket")), form: await dialog() };
+    check("PT15c SAT'ın altından geçen alarm dokunuşu duymuyor: yalnız emir fişi açılıyor", got.runs && got.ticket && !got.form, JSON.stringify(got));
+    await js(`document.querySelector('#demo-ticket [data-act="close"]')?.click()`);
+    await api(`/api/alerts?id=${under.id}`, { method: "DELETE" });
+    await js(`import('@/alerts.js').then((m) => m.refresh())`); await sleep(400);
   }
 
   /* ── reading a price ─────────────────────────────────────────────── */
