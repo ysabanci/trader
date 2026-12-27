@@ -260,6 +260,10 @@ func (q Quote) shut() error {
 	return fmt.Errorf("piyasa kapalı; %s günü 17:00'de (New York) açılır", q.Opens.Format("02.01.2006"))
 }
 
+// atTheClose allows an order at the very price a closed market stands at, which the
+// ticket offers: it waits for the open like any other.
+func atTheClose(q Quote, price float64) bool { return q.Closed && price == q.Bid }
+
 // dealing is quote for a trade made now: an open market's.
 func (e *Engine) dealing(symbol string) (Quote, error) {
 	q, err := e.quote(symbol)
@@ -547,7 +551,7 @@ func (e *Engine) Place(ctx context.Context, owner string, r OrderRequest) (any, 
 		}
 		o := store.DemoOrder{Owner: owner, DemoID: a.ID, Symbol: r.Symbol, Side: r.Side, Type: r.Type, Lots: r.Lots,
 			Price: r.Price, Stop: r.Stop, Target: r.Target, Created: e.now().UTC()}
-		if triggered(o, q) {
+		if triggered(o, q) && !atTheClose(q, r.Price) {
 			// A buy limit above the market, or a buy stop below it, would fill
 			// at once: that is a market order typed in the wrong box.
 			return nil, fmt.Errorf("%s emri bu fiyatta hemen dolar; %s", typeName(r.Type), wrongSide(r.Side, r.Type))
@@ -656,7 +660,7 @@ func (e *Engine) Move(owner string, id int64, price, stop, target float64) (stor
 	}
 	next := o
 	next.Price, next.Stop, next.Target, next.Changed = price, stop, target, e.now().UTC()
-	if triggered(next, q) {
+	if triggered(next, q) && !atTheClose(q, price) {
 		return o, fmt.Errorf("%s emri bu fiyatta hemen dolar; %s", typeName(o.Type), wrongSide(o.Side, o.Type))
 	}
 	if err := checkLevels(o.Side, price, stop, target); err != nil {

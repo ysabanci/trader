@@ -136,6 +136,13 @@ func (e *Engine) load() {
 		armed[a.Symbol] = append(armed[a.Symbol], &a)
 	}
 	e.mu.Lock()
+	for sym := range armed {
+		if len(e.armed[sym]) == 0 {
+			// Nobody watched it: the price it was last seen at may be days old,
+			// and a move measured from there would fire a new alert at once.
+			delete(e.last, sym)
+		}
+	}
 	e.armed = armed
 	e.mu.Unlock()
 }

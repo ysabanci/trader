@@ -554,6 +554,14 @@ func TestTheWeekendMovesNothing(t *testing.T) {
 	if _, err := r.e.Place(ctx, me, OrderRequest{Symbol: gold, Side: "short", Type: "limit", Lots: 1, Price: 3650}); err != nil {
 		t.Errorf("limit emri: %v", err)
 	}
+	if got, err := r.e.Place(ctx, me, OrderRequest{Symbol: gold, Side: "long", Type: "limit", Lots: 1, Price: 3640}); err != nil {
+		t.Errorf("kapanış fiyatından limit: %v", err)
+	} else if err := r.e.Cancel(me, got.(store.DemoOrder).ID); err != nil {
+		t.Error(err)
+	}
+	if _, err := r.e.Place(ctx, me, OrderRequest{Symbol: gold, Side: "long", Type: "limit", Lots: 1, Price: 3641}); err == nil {
+		t.Error("piyasanın üstünde alış limiti kabul edildi")
+	}
 	if _, err := r.e.Modify(me, long.ID, 3625, 3670); err != nil {
 		t.Errorf("stop taşıma: %v", err)
 	}

@@ -212,6 +212,7 @@ export function closePrice(p) {
 
 function onQuote(q) {
   if (q.symbol === state.ctx?.symbol()) paintQuick();
+  if (q.symbol === state.ticket?.symbol) syncTicket(); // its prices, and the market opening meanwhile
   const v = state.view;
   if (!v || !state.on) return;
   if (!v.positions.some((p) => p.symbol === q.symbol)) return;

@@ -159,6 +159,9 @@ html[data-first] #view-chart { display: none; } /* themeboot.js */
 @media (max-width: 1100px) {
   .brand-name, #conn-text, .clock { display: none; }
 }
+/* The day needs a wide bar, and a wider one beside a trial's pill. */
+@media (max-width: 1240px) { .top-date { display: none; } }
+@media (max-width: 1400px) { html.guest .top-date { display: none; } }
 
 /* Focus (chart.js setFocus): the chart takes the window. The toolbar and the
    drawing rail stay — they are the chart's own controls. */
@@ -223,6 +226,7 @@ body.chart-focus .topbar, body.chart-focus .chart-status { display: none; }
 .conn.live .dot { background: var(--up); border-color: var(--up); box-shadow: 0 0 0 3px color-mix(in srgb, var(--up) 15%, transparent); }
 .conn.down .dot { border-color: var(--down); }
 .clock { font-family: var(--mono); font-size: 12px; color: var(--text-muted); font-variant-numeric: tabular-nums; }
+.top-date { font-size: 12px; color: var(--text-muted); white-space: nowrap; }
 /* The chart has its own, in its bottom bar. */
 body:has(#view-chart:not([hidden])) .topbar .clock { display: none; }
 
@@ -257,6 +261,12 @@ body:has(#view-chart:not([hidden])) .topbar .clock { display: none; }
 .stand::after, .stand > u { content: ""; position: absolute; inset-block: -4px; left: var(--s); width: 2px; margin-left: -1px; border-radius: 999px; background: var(--text); }
 .stand > u { left: var(--d); inset-block: -2px; background: var(--warn); }
 .stand.mini { height: 3px; } .stand.mini::after { inset-block: -2px; width: 1.5px; background: var(--text-2); }
+.standing { display: grid; gap: 10px; padding: 4px 0 6px; font-variant-numeric: tabular-nums; }
+.standing > b { font-size: var(--fs-20); font-weight: 600; line-height: 1.2; }
+.standing > b.pos { color: var(--up); } .standing > b.neg { color: var(--down); }
+.standing small, .st-ends { font-size: var(--fs-12); color: var(--text-muted); }
+.st-ends { position: relative; display: flex; justify-content: space-between; min-height: 18px; }
+.st-start { position: absolute; left: var(--s); transform: translateX(-50%); color: var(--text-2); }
 /* Room left to the nearer limit, as a short bar after the figure. */
 .guard-pill .meter { width: 36px; }
 @media (prefers-reduced-motion: reduce) { .guard-pill.breach { animation: none; } }
@@ -2020,10 +2030,6 @@ td { font-family: var(--mono); font-variant-numeric: tabular-nums; }
 
   .pz-limits { display: grid; gap: 14px; margin-top: 16px; padding: 14px 16px 16px; background: var(--surface-1); border: 1px solid var(--edge); border-radius: var(--r-l); }
   .pz-limits p { margin: 0; }
-  .pz-limit { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 6px 12px; color: var(--text-2); }
-  .pz-limit > span { flex: 1; } .pz-limit small { font-size: 13px; color: var(--text-muted); }
-  .pz-limit b { font-weight: 600; color: var(--text); }
-  .pz-limit > .meter { flex: 0 0 100%; }
   .pz .dd-over { margin-top: 16px; padding: 14px 16px 16px; background: var(--surface-1); border-radius: var(--r-l); } .pz .dd-over-acts .primary { min-height: 40px; }
 
   .pz-tabs { display: flex; gap: 4px; margin: 14px 0 6px; }
@@ -2509,7 +2515,10 @@ html:not(.guest) .guest-only, html.guest .no-guest { display: none !important; }
 
 /* topbar icons drawn as line art rather than emoji */
 .icon-btn svg, #account-btn svg { width: 16px; height: 16px; display: block; }
-#account-btn, #theme-toggle { display: inline-flex; align-items: center; justify-content: center; }
+#account-btn, #theme-toggle, #full-btn { display: inline-flex; align-items: center; justify-content: center; }
+#full-btn { width: 30px; height: 28px; padding: 0; }
+#full-menu-btn { display: none; } /* the bar has it, but for a phone's */
+@media (max-width: 720px), (pointer: coarse) and (max-height: 500px) { #full-btn { display: none; } #full-menu-btn { display: block; } }
 .guard-pill .gp-icon { width: 13px; height: 13px; flex: none; }
 
 /* On a phone the legend keeps the instrument and the move; the four prices
@@ -2670,11 +2679,10 @@ html:not(.guest) .guest-only, html.guest .no-guest { display: none !important; }
 .dd-figs .pos { color: var(--up); }
 .dd-figs .neg { color: var(--down); }
 /* What is left of a demo's limits and target, or how it ended
-   (demotrials.js); the bars are the prop panel's (.guard-meter). */
+   (demotrials.js); the bar is core.js's (.standing). */
 .dd-trial { grid-area: trial; padding: 4px 2px 0; }
-.dd-trial .guard-meter { padding: 6px 0 4px; border-bottom: 0; }
 .dd-trial i { font-style: normal; }
-.dd-asks, .dd-paused { margin: 4px 0; font-size: var(--fs-12); line-height: 1.45; color: var(--text-2); }
+.dd-paused { margin: 4px 0; font-size: var(--fs-12); line-height: 1.45; color: var(--text-2); }
 .dd-paused { color: var(--warn); }
 .dd-over { margin-top: 6px; padding: 12px; border-radius: var(--r-m); background: var(--surface-2); }
 .dd-over-head { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
@@ -2787,7 +2795,6 @@ html:not(.guest) .guest-only, html.guest .no-guest { display: none !important; }
 .bk-sheet tr.bk-draft td { background: var(--accent-dim); }
 .bk-del { opacity: .45; padding: 0 var(--space-3); }
 .bk-del:hover { opacity: 1; }
-.bk-legend { margin: var(--space-4) var(--space-1) 0; font-size: var(--fs-11); color: var(--text-muted); }
 .bk-empty { margin: var(--space-4) var(--space-1); color: var(--text-muted); }
 
 /* The list: a table to read beside the selected trade's card. */
@@ -2833,6 +2840,12 @@ html:not(.guest) .guest-only, html.guest .no-guest { display: none !important; }
 .bk-acct small { font-size: var(--fs-11); color: var(--text-muted); font-variant-numeric: tabular-nums; }
 .bk-acct .pos { color: var(--up); }
 .bk-acct .neg { color: var(--down); }
+.bk-acct > .stand { margin-top: 6px; background: color-mix(in srgb, var(--text) 14%, transparent); }
+/* How a demo under a firm's rules stands: running, passed, lost, left. */
+.bk-mark { display: inline-block; width: 15px; height: 15px; margin-right: 6px; border-radius: 50%; vertical-align: -3px; color: var(--text-muted); background: color-mix(in srgb, currentColor 18%, transparent); }
+.bk-mark svg { display: block; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.bk-mark.open { color: var(--text); } .bk-mark.open circle { fill: currentColor; stroke: none; }
+.bk-mark.passed { color: var(--up); } .bk-mark.failed { color: var(--down); }
 /* The figures stand together on one block. */
 .bk-kpis {
   display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 0 24px; flex: none; padding: 6px 20px;
@@ -3200,7 +3213,6 @@ text.bc-ref-t { font: 11px var(--sans); stroke: none; }
 .hh-made .muted { font-size: var(--fs-13); margin-left: 6px; }
 .hh-stats { display: flex; gap: 32px; }
 .hh-stats .home-fig b { font-size: 20px; font-weight: 500; }
-.hh-empty { grid-column: 1 / -1; }
 .hh-chart { grid-column: 1 / -1; min-width: 0; }
 .hh-ranges { display: flex; justify-content: flex-end; gap: 4px; }
 .hh-ranges button { all: unset; box-sizing: border-box; padding: 4px 8px; font-size: var(--fs-12); color: var(--text-muted); cursor: pointer; border-radius: var(--r); }
@@ -3244,13 +3256,6 @@ text.bc-ref-t { font: 11px var(--sans); stroke: none; }
 .home-fig b { font: 500 var(--fs-16) var(--sans); color: var(--text); font-variant-numeric: tabular-nums; }
 .home-empty, .home-sub { margin: 8px 0; font-size: var(--fs-13); line-height: 1.5; color: var(--text-muted); }
 
-/* A limit: what is left, from what, and a bar under it that empties. */
-.hp-row { display: grid; grid-template-columns: 1fr auto auto; align-items: baseline; gap: 2px 6px; padding: 9px 0 10px; font-size: var(--fs-13); }
-.hp-row b { font-weight: 600; font-variant-numeric: tabular-nums; }
-.hp-row small { font-size: var(--fs-12); color: var(--text-muted); }
-.hp-note { grid-column: 1 / -1; font-variant-numeric: tabular-nums; }
-.hp-row .meter { grid-column: 1 / -1; margin-top: 5px; }
-.hp-row.danger b { color: var(--down); }
 
 .hr-next { display: flex; flex-direction: column; gap: 6px; padding: 4px 0 14px; }
 .hr-left { font-size: 40px; font-weight: 500; line-height: 1.05; letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
@@ -3324,7 +3329,7 @@ button:not(:disabled):active { transform: translateY(0.5px) scale(.985); }
 .skel-list .head { height: 56px; margin-bottom: var(--space-3); }
 /* The Journal's month: the accounts, the figures and the days, where they will be. */
 .skel-month { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: var(--space-2); }
-.skel-month .accounts { grid-column: 1 / 4; height: 49px; border-radius: var(--r-m); }
+.skel-month .accounts { grid-column: 1 / 4; height: 58px; border-radius: var(--r-m); }
 .skel-month .figures { grid-column: 1 / -1; height: 76px; margin: 44px 0 20px; border-radius: var(--r-l); }
 .skel-month .day { height: 62px; }
 

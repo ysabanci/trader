@@ -648,12 +648,31 @@ export const nearness = (left) => (left <= 0.2 ? "danger" : left <= 0.5 ? "warn"
 // to the right; day, where today's own limit is nearer than the floor, is a tick.
 // Levels are balances. Without a target the right end lies as far as the floor.
 export function standBar({ floor, start, target, now, day }, mini = false) {
-  const lo = floor > 0 ? Math.min(floor, start, now) : Math.min(day || start, now), hi = Math.max(target || start + (start - lo), start, now);
+  // A floor that follows the best balance may have passed the start.
+  const lo = floor > 0 ? Math.min(floor, now) : Math.min(day || start, now);
+  const hi = Math.max(target || Math.max(start, lo) + (start > lo ? start - lo : start / 10), start, now);
   const at = (v) => (hi > lo ? Math.max(0, Math.min(1, (v - lo) / (hi - lo))) * 100 : 50).toFixed(1) + "%";
   const won = now > start;
   return el("i", { class: `stand${mini ? " mini" : ""}${now < start ? " neg" : won ? " pos" : ""}`, "aria-hidden": "true",
     style: `--a:${at(won ? start : now)};--b:${at(won ? now : start)};--s:${at(start)};--d:${at(day || lo)}` },
   [day > lo && !mini ? el("u") : null]);
+}
+
+// standRow is that bar with its figures: what was made so far over it, the
+// balances at its ends and at the start under it. The words are the tip's.
+export function standRow(s, tip = "", notes = []) {
+  const made = s.now - s.start, round = (v) => money(v).replace(/\.00$/, ""), bar = standBar(s), at = parseFloat(bar.style.getPropertyValue("--s"));
+  const low = s.floor > 0 ? s.floor : s.day;
+  return el("div", { class: "standing" }, [ // the tip is on what privacy covers, being money too
+    el("b", { class: made >= 0.005 ? "pos" : made <= -0.005 ? "neg" : "", "data-money": "", title: tip || null, text: `${signed(Math.abs(made) < 0.005 ? 0 : made, money)} $` }),
+    bar,
+    el("div", { class: "st-ends", "data-money": "", title: tip || null }, [
+      el("span", { text: low > 0 ? round(low) : "" }),
+      at > 20 && at < 80 ? el("span", { class: "st-start", style: `--s:${at}%`, text: round(s.start) }) : null,
+      el("span", { text: s.target > 0 ? round(s.target) : "" }),
+    ]),
+    notes.length ? el("small", { text: notes.join(" · ") }) : null,
+  ]);
 }
 
 /* ── theme ───────────────────────────────────────────────────────────── */
@@ -1120,12 +1139,16 @@ export function connectLive() {
 
 /* ── clock ───────────────────────────────────────────────────────────── */
 
-// startClock keeps the top bar's clock, which reads the time as the chart does:
-// now() is its text (chart.js zoneClock).
-export function startClock(now) {
-  const node = $("#top-clock");
+// startClock keeps the top bar's day and clock, which read the time as the chart
+// does: day() and now() are their texts (chart.js zoneDay, zoneClock).
+export function startClock(now, day) {
+  const node = $("#top-clock"), date = $("#top-date");
   if (!node) return;
-  const tick = () => { node.textContent = now(); };
+  const tick = () => {
+    node.textContent = now();
+    const today = day();
+    if (date.textContent !== today) date.textContent = today;
+  };
   tick();
   setInterval(tick, 1000);
 }

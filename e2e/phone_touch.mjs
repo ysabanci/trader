@@ -180,17 +180,21 @@ try {
   const ask = await js(`import('@/core.js').then((m) => { const q = m.quotes.get('binance:BTCUSDT'); return q.ask > 0 ? q.ask : q.price; })`);
   const yE = await yOf(ask);
   const r2 = (p) => Math.round(p * 100) / 100;
-  const stop = r2(await priceAt(yE + 110)), target = r2(await priceAt(yE - 110));
+  // The target stands below the trade buttons, which lie over the chart's top:
+  // where the price is high, 110 px above it is under them.
+  const under = await js(`document.querySelector('.dq-mid').getBoundingClientRect().bottom`);
+  const stop = r2(await priceAt(yE + 110)), target = r2(await priceAt(yE - Math.min(110, g.t + yE - under - 26)));
   await api("/api/demo/orders", { method: "POST", body: JSON.stringify({ symbol: "binance:BTCUSDT", side: "long", type: "market", lots: 0.1, price: 0, stop, target }) });
   await sleep(1500);
   const demoNow = async () => (await api("/api/demo")).body || { positions: [], orders: [] };
   const mine = (v) => v.positions.find((p) => p.symbol === "binance:BTCUSDT" && near(p.stop, stop, 0.02)) || null;
   let pos = mine(await demoNow());
   // A point on a demo line clear of its labels, found by the tip the mouse
-  // would get there.
-  const lineX = (y, tip) => js(`import('@/demo.js').then((d) => { for (let x = ${Math.round(g.w * 0.05)}; x < ${Math.round(g.w * 0.8)}; x += 6) if (${tip}.test(d.demoTipAt(x, ${y}))) return x; return null; })`);
+  // would get there. The finger, off px beside the line, has to land on the
+  // chart: at some prices the trade buttons lie over that end of the line.
+  const lineX = (y, tip, off = 0) => js(`import('@/demo.js').then((d) => { for (let x = ${Math.round(g.w * 0.05)}; x < ${Math.round(g.w * 0.8)}; x += 6) if (${tip}.test(d.demoTipAt(x, ${y})) && document.elementFromPoint(${g.l} + x, ${g.t + y + off})?.tagName === 'CANVAS') return x; return null; })`);
   const dragDemo = async (y, tip, dy, off = 0) => {
-    const x = await lineX(y, tip);
+    const x = await lineX(y, tip, off);
     if (x === null) return { x };
     const before = await view();
     await drag([[g.l + x, g.t + y + off]], [[g.l + x + 40, g.t + y + off + dy]]);
