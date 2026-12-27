@@ -73,6 +73,24 @@ try {
     verdict.facts.join("|") === "En iyi hedef|Challenge|Maliyetin payı" && verdict.folded, JSON.stringify(verdict));
   await shot("backtest_analysis");
 
+  // Cells typed faster than the line saves them: none undoes another, the new
+  // row is saved once, and the field being typed in keeps its place.
+  await b.send("Emulation.setFocusEmulationEnabled", { enabled: true });
+  await page("backtest");
+  await js(`document.getElementById('bk-new').click()`); await sleep(400);
+  await js(`(() => {
+    const at = (k) => document.querySelector('#bk-panel .dj-card [data-k="' + k + '"] input, #bk-panel .dj-card [data-k="' + k + '"] select');
+    const type = (k, v) => { const i = at(k); i.value = v; i.dispatchEvent(new Event('change', { bubbles: true })); };
+    type('symbol', 'GBPUSD'); type('side', 'Long'); type('entryPrice', '1.25'); type('stopPrice', '1.245'); type('targetPrice', '1.26');
+    at('exitPrice').focus(); document.execCommand('insertText', false, '1.26');
+  })()`);
+  await sleep(1500);
+  const kept = await js(`(() => { const f = document.activeElement.closest('.dj-f'); return { k: f?.dataset.k, v: document.activeElement.value, stop: document.querySelector('#bk-panel [data-k="stopPrice"] input')?.value }; })()`);
+  for (const type of ["rawKeyDown", "keyUp"]) await b.send("Input.dispatchKeyEvent", { type, key: "Tab", code: "Tab", windowsVirtualKeyCode: 9 });
+  await sleep(900);
+  const fast = (await api("/api/journal")).body.filter((t) => t.symbol === "GBPUSD" && t.book === "backtest").map((t) => [t.entryPrice, t.stopPrice, t.targetPrice, t.exitPrice].join());
+  check("K10 hızlı yazılan alanların hepsi kaydoluyor, satır bir kez; yazılan alan yerinde kalıyor", fast.length === 1 && fast[0] === "1.25,1.245,1.26,1.26" && kept.k === "exitPrice" && kept.v === "1.26" && kept.stop === "1.245", JSON.stringify({ kept, fast }));
+
   for (const t of (await api("/api/journal")).body || []) if (t.book === "backtest") await api(`/api/journal/${t.id}`, { method: "DELETE" });
 } catch (err) {
   check("betik", false, err.message);

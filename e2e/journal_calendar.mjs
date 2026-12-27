@@ -142,9 +142,9 @@ try {
       refs: [...c.querySelectorAll('.bc-ref-t')].map((t) => t.textContent), first: c.querySelector('.bc-card .bc-host') !== null && c === document.querySelector('.bk-stats').firstElementChild }; })()`);
   check("C15 istatistikte bakiye grafiği: 3 gün, 2 yukarı 1 aşağı sütun, limitler adlı", bc && bc.svg && bc.first && bc.up === 2 && bc.down === 1 &&
     ["Başlangıç", "Günlük limit", "Drawdown limiti"].every((r) => bc.refs.includes(r)), JSON.stringify(bc));
-  const tipText = await js(`(() => { const h = document.querySelector('.bc-hit'); const r = h.getBoundingClientRect();
+  const tipText = await js(`(() => { const h = document.querySelector('.bc-card .bc-hit'); const r = h.getBoundingClientRect();
     h.dispatchEvent(new PointerEvent('pointermove', { clientX: r.right - 3, clientY: r.top + 40, bubbles: true }));
-    const t = document.querySelector('.bc-tip'); return t.hidden ? '' : t.textContent; })()`);
+    const t = document.querySelector('.bc-card .bc-tip'); return t.hidden ? '' : t.textContent; })()`);
   check("C16 üzerine gelince son günün kutusu: tarih, bakiye, günün kaybı, DD", /14 Temmuz 2026/.test(tipText) && /Bakiye/.test(tipText) && /Gün −/.test(tipText) && /Drawdown −\d/.test(tipText), tipText);
   await shot("journal_balance_chart");
 
