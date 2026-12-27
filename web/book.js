@@ -258,7 +258,7 @@ const mark = (kind) => el("span", { class: `bk-mark ${kind}`, role: "img", "aria
 function placeOf(a) {
   const b = state.demoBooks[a.name], start = state.demoStarts[a.name];
   if (!start || !(b?.maxLimit > 0 || b?.dayLimit > 0 || b?.target > 0)) return null;
-  const floor = start - (b.maxLimit || b.dayLimit || 0), target = b.target > 0 ? start + b.target : 0;
+  const floor = b.floor || start - (b.maxLimit || b.dayLimit || 0), target = b.target > 0 ? start + b.target : 0;
   const now = a.state === "failed" ? floor : a.state === "passed" && target ? target : start + (a.pnl || 0);
   return standBar({ floor, start, target, now }, true);
 }

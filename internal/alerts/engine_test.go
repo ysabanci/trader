@@ -421,3 +421,20 @@ func TestTheWeekendFiresNoAlert(t *testing.T) {
 		t.Fatalf("hafta sonu açılan sunucuda: %d bildirim", r.ph.count())
 	}
 }
+
+// A new alert measures its first move from a price it has seen, not from the one
+// the symbol stood at when somebody last had it open.
+func TestANewAlertForgetsAnOldPrice(t *testing.T) {
+	const sym = "binance:DOGEUSDT"
+	r := newRig(t)
+	r.prices(sym, 0.10)
+	r.add(store.Alert{Symbol: sym, Kind: store.AlertPrice, Price: 0.15, Cond: store.CondUp})
+	r.prices(sym, 0.20)
+	if r.ph.count() != 0 {
+		t.Fatal("eski fiyattan ölçülüp hemen çaldı")
+	}
+	r.prices(sym, 0.14, 0.16)
+	if r.ph.count() != 1 {
+		t.Fatalf("%d bildirim, 1 bekleniyordu", r.ph.count())
+	}
+}

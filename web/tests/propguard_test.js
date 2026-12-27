@@ -114,6 +114,12 @@ const funded = bar({ floor: 4850, start: 5000, now: 5000, day: 4900 });
 check("hedefsiz hesapta başlangıç ortada", funded.s === 50 && funded.kind === "stand" && funded.tick === 1, JSON.stringify(funded));
 const trailed = bar({ floor: 5000, start: 5000, target: 5450, now: 5200 });
 check("taban başlangıca kadar çıkınca çizgi sol uçta", trailed.s === 0 && trailed.a === 0 && near(trailed.b, 44.4), JSON.stringify(trailed));
+// A floor that climbed with the best balance: a bar full at the first cent of
+// profit, or one that measures the room from the start, says nothing true.
+const locked = bar({ floor: 5000, start: 5000, now: 5050 });
+check("başlangıca kilitli tabanda hedefsiz çubuk hemen dolmaz", locked.s === 0 && near(locked.b, 10), JSON.stringify(locked));
+const above = bar({ floor: 5200, start: 5000, target: 6000, now: 5400 });
+check("başlangıcı geçmiş tabanda oda tabandan ölçülür", above.s === 0 && near(above.b, 25), JSON.stringify(above));
 
 if (failed) {
   console.log(`${failed} kontrol başarısız`);
