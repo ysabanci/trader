@@ -461,6 +461,26 @@ try {
     check("P24 telefonda paneller tek ölçekte: adlar 16, okunan 14, düğme 13 px; alarm satırı kesilmiyor",
       ["alerts", "account", "watch", "calendar"].every((k) => names[k] === 16) && names.line === 14 && names.button === 13 && names.cut === 0 && names.left === 0, JSON.stringify(names));
   }
+  // Into the Journal from Pano, as far from the server as a phone is: every part
+  // stands where it will from the first frame it is seen. Thick grey bars came up
+  // for a moment, a scrollbar took nine pixels and gave them back, and the +
+  // button stood 58px high until the page had settled.
+  await js(`localStorage.setItem('book.view', 'calendar')`);
+  await send("Page.navigate", { url: `${await js("location.origin")}/pano` });
+  await until(`document.querySelectorAll('.home-card').length > 2`); await sleep(1500);
+  await send("Network.enable");
+  const far = (latency) => send("Network.emulateNetworkConditions", { offline: false, latency, downloadThroughput: -1, uploadThroughput: -1 });
+  await far(150);
+  await js(`(() => { const seen = window.__seen = {}, end = performance.now() + 2200;
+    const put = (k, v) => { if (v !== null) (seen[k] ||= new Set()).add(v); };
+    const at = (sel) => { const n = document.querySelector('#view-book:not([hidden]) ' + sel); if (!n || !n.getClientRects().length) return null; const r = n.getBoundingClientRect(); return [r.left, r.top, r.width].map(Math.round).join(); };
+    const step = () => { for (const sel of ['.bk-tab', '#bk-mode', '#bk-new', '.cal-title', '.cal-d', '.bk-kpi']) put(sel, at(sel)); put('ekran', innerWidth);
+      const bar = document.querySelector('#view-book .skel'); if (bar && +getComputedStyle(bar).opacity > 0.05) put('yer tutucu göründü', true);
+      if (performance.now() < end) requestAnimationFrame(step); }; requestAnimationFrame(step); })()`);
+  await nav('[data-group="book"]'); await sleep(2700); await far(0);
+  const stood = await js(`Object.fromEntries(Object.entries(__seen).map(([k, v]) => [k, [...v]]))`);
+  check("P25 Pano'dan Journal'a geçerken hiçbir parça yerinden oynamıyor", Object.keys(stood).length === 7 && Object.values(stood).every((v) => v.length === 1), JSON.stringify(stood));
+  check("P25b tarayıcı yazıyı kendiliğinden büyütmüyor", (await js(`getComputedStyle(document.documentElement).textSizeAdjust`)) === "100%");
 } catch (err) {
   check("betik", false, err.message);
 }

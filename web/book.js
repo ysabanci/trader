@@ -123,9 +123,11 @@ export const loadBook = guard(async () => {
   // The first visit shows the page's shape until the trades arrive; later
   // visits keep the last page up while it refreshes.
   if (!state.settings) {
-    $("#bk-body").replaceChildren(el("div", { class: "skel-list" }, [
-      el("div", { class: "skel head" }), ...Array.from({ length: 8 }, () => el("div", { class: "skel row" })),
-    ]));
+    paintHead();
+    const block = (name, n = 1) => Array.from({ length: n }, () => el("div", { class: `skel ${name}` }));
+    $("#bk-body").replaceChildren(state.tab === "journal" && state.view !== "list"
+      ? el("div", { class: "skel-month" }, [...block("accounts"), ...block("figures"), ...block("day", 35)])
+      : el("div", { class: "skel-list" }, [...block("head"), ...block("row", 8)]));
   }
   const [trades, settings, demo] = await Promise.all([
     api("/api/journal"),
@@ -324,9 +326,9 @@ function dayLimit() {
   return mixed() ? 0 : startFor() * settingsNow().dailyLimit;
 }
 
-function render() {
-  if (!state.settings) return;
-  renderFilter();
+// paintHead says which page this is and shows its tools: known before the
+// trades are, so it does not change under the eye when they come.
+function paintHead() {
   for (const b of $$(".bk-tab")) b.classList.toggle("on", b.dataset.page === state.tab);
   $("#bk-new").hidden = state.tab !== "journal" && state.tab !== "backtest";
   $("#bk-excel").hidden = state.tab === "stats" || state.tab === "trials" || state.tab === "analysis";
@@ -334,6 +336,12 @@ function render() {
   $("#bk-count").hidden = !(state.tab === "backtest" || (state.tab === "journal" && state.view === "list"));
   $("#bk-mode").hidden = state.tab !== "journal";
   for (const b of $$("#bk-mode button")) b.classList.toggle("on", b.dataset.mode === (state.view === "list" ? "list" : "calendar"));
+}
+
+function render() {
+  if (!state.settings) return;
+  renderFilter();
+  paintHead();
   $("#bk-accounts").hidden = !state.tabs || (state.tab !== "journal" && state.tab !== "stats");
   state.rows = computeRows();
   const body = $("#bk-body");
