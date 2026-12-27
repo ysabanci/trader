@@ -9,7 +9,7 @@
 // trades are priced here against the live quotes — so the floors move with the
 // market, tick by tick.
 
-import { $, el, refill, amend, paced, svg, api, post, del, toast, guard, onLive, quotes, money, signed, ticker, ask } from "./core.js";
+import { $, el, refill, amend, paced, svg, api, post, del, toast, guard, onLive, quotes, money, signed, ticker, ask, meterBar, nearness } from "./core.js";
 import { chime } from "./alerts.js";
 import { propPicker, loadPresets, nextPhase, profileName, rulesOf, rule } from "./proppick.js";
 import { standing } from "./trialmath.js";
@@ -246,9 +246,7 @@ export function propRisk(amount) {
 function level(m) {
   if (!m?.binding) return "idle";
   const b = m.binding;
-  if (b.left <= 0) return "breach";
-  const frac = b.left / b.limit;
-  return frac < 0.2 ? "danger" : frac < 0.5 ? "warn" : "ok";
+  return b.left <= 0 ? "breach" : nearness(b.left / b.limit);
 }
 
 // whose names the account where there could be two.
@@ -274,13 +272,12 @@ function paintPill(m) {
   }
   // A limit that only stops the day is no breach: the account lives on.
   const text = lv !== "breach" ? money(m.binding.left) : pausesDay(m) ? "BUGÜN DUR" : "İHLAL";
-  // How much of the nearer limit is left, as a bar under the figure: the
-  // room is read at a glance, the colour says how worried to be.
-  const left = Math.max(0, Math.min(1, m.binding.limit > 0 ? m.binding.left / m.binding.limit : 0));
+  // How much of the nearer limit is left, as a bar beside the figure: the room
+  // is read at a glance, the colour says how worried to be.
   pill.replaceChildren(shield,
     el("span", { class: "gp-label", text: `${whose()}${m.kind}` }),
     el("span", { class: "gp-val", text }),
-    el("span", { class: "gp-bar", "aria-hidden": "true" }, [el("i", { style: `width:${(left * 100).toFixed(1)}%` })]));
+    meterBar(m.binding.limit > 0 ? m.binding.left / m.binding.limit : 0));
   pill.title = [
     `${state.view.trial ? "Demo · " : ""}${state.view.profile.name}`,
     `Net değer ${money(m.equity)}`,
@@ -410,7 +407,7 @@ function render() {
     m.daily ? meter("Günlük zarar", m.daily, `taban ${money(m.daily.floor)} · gün başı ${money(st.dayStart)}`,
       `Kalan = net değer − günlük taban = ${money(m.equity)} − ${money(m.daily.floor)}` +
       `\nGünlük taban = gün başı${demo ? "" : " bakiye"} − ${p.dailyOfDayStart ? `gün başı${demo ? "" : " bakiye"}` : "başlangıç"} × %${pctOf(p.dailyLossPct)} = ${money(st.dayStart)} − ${money(m.daily.limit)}` +
-      `\nKullanılan = (gün başı − net değer) ÷ günlük limit`) : null,
+      `\nYüzde = kalan ÷ günlük limit`) : null,
     m.overall ? meter("Toplam zarar", m.overall, `taban ${money(m.overall.floor)} · ${modeLabel(p)}`,
       `Kalan = net değer − toplam taban = ${money(m.equity)} − ${money(m.overall.floor)}\n${floorRule(p)}`) : null,
     m.target ? el("div", { class: "guard-meter target" }, [
@@ -422,7 +419,7 @@ function render() {
             : `Kalan = hedef bakiye − net değer = ${money(m.target.level)} − ${money(m.equity)}`,
         }),
       ]),
-      el("div", { class: "gm-bar" }, [bar(m.target.done)]),
+      meterBar(m.target.done),
       el("div", { class: "gm-sub", text: `hedef ${money(m.target.level - p.initialBalance)} · bakiye ${money(m.target.level)} olunca` }),
       !demo && m.target.left <= 0 && nextPhase(state.presets, p) ? el("button", { type: "button", class: "primary small guard-next", text: passed(nextPhase(state.presets, p)), onclick: () => advance(p, nextPhase(state.presets, p)) }) : null,
     ]) : null,
@@ -472,22 +469,15 @@ function figure(k, v, c = "", sub = "", tip = "") {
   ]);
 }
 
-function bar(frac, danger = false) {
-  const b = el("div", { class: "gm-fill" + (danger ? " danger" : "") });
-  b.style.width = `${Math.round(Math.max(0, Math.min(1, frac)) * 100)}%`;
-  return b;
-}
-
 function meter(label, x, sub, tip = "") {
-  const frac = x.used;
-  const tone = x.left <= 0 ? "breach" : frac >= 0.8 ? "danger" : frac >= 0.5 ? "warn" : "ok";
+  const left = Math.max(0, x.left / x.limit), tone = x.left <= 0 ? "breach" : nearness(left);
   return el("div", { class: `guard-meter ${tone}` }, [
     el("div", { class: "gm-head" }, [
       el("span", { text: label }),
       el("span", { class: "gm-left", text: x.left <= 0 ? `İHLAL · ${money(-x.left)} aşıldı` : `kalan ${money(x.left)}`, title: tip || null }),
     ]),
-    el("div", { class: "gm-bar" }, [bar(frac, tone !== "ok")]),
-    el("div", { class: "gm-sub", text: `${Math.round(frac * 100)}% kullanıldı · limit ${money(x.limit)} · ${sub}` }),
+    meterBar(left),
+    el("div", { class: "gm-sub", text: `${Math.round(Math.min(1, left) * 100)}% kaldı · limit ${money(x.limit)} · ${sub}` }),
   ]);
 }
 

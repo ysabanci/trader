@@ -148,6 +148,20 @@ try {
     demos.some((x) => /^Serbest demo/.test(x)) && /^Net değer · .*Faz 2$/.test(poz.whose) && poz.limits.length === 3
     && /^Günlük limite kalan · yenilenme \d\d:\d\d [\d,.]+ \$$/.test(poz.limits[0]) && /^Toplam limite kalan [\d,.]+ \$$/.test(poz.limits[1]) && /^Hedefe kalan/.test(poz.limits[2])
     && poz.list < 480 && !poz.sheet && poz.title && !poz.over, JSON.stringify({ demos, poz }));
+  // One limit is one bar: what is left of it, on every page that draws it. The
+  // positions' bar showed what was gone, so it stood empty beside Pano's full one.
+  const bars2 = (within) => js(`[...document.querySelectorAll('${within} .meter')].filter((n) => n.getClientRects().length).map((n) => n.style.getPropertyValue('--left'))`);
+  const onPage = await bars2(".pz-limits");
+  await js(`document.querySelector('.mn-btn[data-group="home"]').click()`); await sleep(2500);
+  const onPano = await bars2(".hp-list"), onPill = await bars2("#guard-pill");
+  await send("Emulation.setDeviceMetricsOverride", { width: 1440, height: 900, deviceScaleFactor: 1, mobile: false }); await sleep(500);
+  await js(`import('@/demo.js').then((m) => m.openDemo())`); await sleep(1500);
+  const onPane = await bars2("#dd-trial");
+  check("T21c bir limitin çubuğu her yerde aynı: dolu başlar, azaldıkça boşalır; hedefinki dolar",
+    onPage.join() === "100.0%,100.0%,0.0%" && onPano.join() === onPage.join() && onPane.join() === onPage.join() && onPill.join() === "100.0%", JSON.stringify({ onPage, onPano, onPane, onPill }));
+  await js(`import('@/sidebar.js').then((m) => m.setPane(''))`);
+  await send("Emulation.setDeviceMetricsOverride", { width: 390, height: 844, deviceScaleFactor: 2, mobile: true });
+  await js(`document.querySelector('.mn-btn[data-group="positions"]').click()`); await sleep(1500);
   await shot("trials_phone_page");
   await choose("Serbest demo");
   await send("Emulation.clearDeviceMetricsOverride");

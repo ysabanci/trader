@@ -15,7 +15,10 @@ for (let i = 0; i < 20 && !(await js(`fetch('/api/auth/guest', { method: 'POST',
 // faint lists the text under WCAG AA (4.5:1; 3:1 when large): the element, the
 // ratio and what it says. Dimmed parts are left out — what is past, disabled
 // or outside the month is quiet on purpose — and so is what is covered.
-const faint = () => js(`(() => {
+// With ink, only what is written in the theme's inks is read: the platform's own
+// green, red and blue in the TradingView theme are not ours to darken.
+const faint = (ink) => js(`(() => {
+  const rgb = (h) => 'rgb(' + [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16)).join(', ') + ')';
   const num = (s) => { const m = s.match(/^(rgba?|color)\\((?:srgb )?([^)]+)\\)/); if (!m) return [0, 0, 0, 0]; const p = m[2].split(/[ ,\\/]+/).filter(Boolean).map(Number), k = m[1] === 'color' ? 1 : 255; return [p[0] / k, p[1] / k, p[2] / k, p[3] ?? 1]; };
   const lay = (t, g) => [0, 1, 2].map((i) => t[i] * t[3] + g[i] * (1 - t[3])).concat(1);
   const lum = (c) => { const [r, g, b] = c.map((v) => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4)); return 0.2126 * r + 0.7152 * g + 0.0722 * b; };
@@ -26,6 +29,7 @@ const faint = () => js(`(() => {
     const range = document.createRange(); range.selectNodeContents(n); const q = range.getBoundingClientRect();
     if (q.width < 2 || q.bottom < 0 || q.top > innerHeight || q.right < 0 || q.left > innerWidth) continue;
     const cs = getComputedStyle(e), grounds = []; let op = 1;
+    if (${!!ink} && !['--text', '--text-2', '--text-muted'].some((t) => rgb(cs.getPropertyValue(t).trim()) === cs.color)) continue;
     for (let p = e; p; p = p.parentElement) { const c = getComputedStyle(p), g = num(c.backgroundColor); op *= +c.opacity; if (g[3] > 0) { grounds.push(g); if (g[3] > 0.999) break; } }
     const top = document.elementFromPoint(q.left + q.width / 2, q.top + q.height / 2);
     if (op < 0.95 || cs.visibility === 'hidden' || (top && !e.contains(top) && !top.contains(e))) continue;
@@ -69,8 +73,7 @@ await b.send("Page.navigate", { url: (await js("location.origin")) + "/pano" });
 // A price that just moved lies on its own flash for half a second; what is
 // read here is the page at rest.
 await js(`${b.MOD("core.js")}.then((m) => m.setLook('motion', 'less'))`);
-// TradingView's own green, red and blue stay as the platform draws them.
-const themes = (await js(`${b.MOD("themes.js")}.then((m) => m.THEMES.map((t) => t.id))`)).filter((id) => id !== "tradingview");
+const themes = await js(`${b.MOD("themes.js")}.then((m) => m.THEMES.map((t) => t.id))`);
 let read = 0;
 const voice = {};
 // A phone's own: the demo account as a page, and its sheets.
@@ -87,16 +90,17 @@ for (const [name, reach] of [...PLACES, ["", () => phone(true)], ...PHONE]) {
   const found = {};
   for (const id of themes) {
     await js(`${b.MOD("core.js")}.then((m) => m.setTheme('${id}'))`); await sleep(60);
-    let seen = await faint();
+    const ink = id === "tradingview";
+    let seen = await faint(ink);
     // Read again a moment later when something is faint: a colour still on
     // its way from the last theme is not one the page keeps.
-    if (Object.keys(seen).length) { await sleep(400); const still = await faint(); seen = Object.fromEntries(Object.entries(still).filter(([k]) => k in seen)); }
+    if (Object.keys(seen).length) { await sleep(400); const still = await faint(ink); seen = Object.fromEntries(Object.entries(still).filter(([k]) => k in seen)); }
     for (const [what, how] of Object.entries(seen)) (found[what] ||= []).push(`${id} ${how}`);
     read++;
   }
   check(`OK ${name}: her temada yazı okunuyor`, !Object.keys(found).length, JSON.stringify(found).slice(0, 700));
 }
-check("OK bütün temalar bütün yerlerde okundu", read === themes.length * (PLACES.length + PHONE.length) && themes.length === 15, `${read}`);
+check("OK bütün temalar bütün yerlerde okundu", read === themes.length * (PLACES.length + PHONE.length) && themes.length === 16, `${read}`);
 
 // The same places on a phone.
 await pane("");

@@ -108,7 +108,12 @@ form.addEventListener("submit", async (ev) => {
       credentials: "same-origin",
     });
     if (res.ok) {
-      try { localStorage.setItem("signed-in", "1"); } catch { /* storage off */ }
+      try {
+        localStorage.setItem("signed-in", "1");
+        // The account's look goes on before its first page here is drawn.
+        const { look } = await res.json();
+        if (look && !localStorage.getItem("look.unsent")) window.panelLook.keep(look);
+      } catch { /* storage off */ }
       // Replace rather than push: Back should not return to the form. The
       // page that sent here (next, and an old #address) is where it lands.
       location.replace(nextPage() + location.hash);

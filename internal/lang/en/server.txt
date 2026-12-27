@@ -2651,3 +2651,7 @@ P&L ($)
 
 aynı
 unchanged
+
+# look.go
+görünüm ayarı geçersiz
+the appearance setting isn't valid

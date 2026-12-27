@@ -205,10 +205,10 @@ const seen = [await look(), await flip(), await flip()];
 await put("krem");
 seen.push(await flip(), await flip());
 check("T11 tema düğmesi koyu ile son kullanılan açık arasında gider gelir", seen.map((x) => x.t).join(",") === "grafit,kagit,grafit,grafit,krem", JSON.stringify(seen.map((x) => x.t)));
-check("T11b grafik ve tarayıcı çubuğu temayla değişir", seen[0].chart === "#1a1b1d" && seen[0].meta === "#1a1b1d" && seen[1].chart === "#ffffff" && seen[1].meta === "#ffffff" && seen[4].chart === "#f5efe4" && seen.every((x) => x.lib === "transparent"), JSON.stringify(seen));
+check("T11b grafik ve tarayıcı çubuğu temayla değişir", seen[0].chart === "#1a1b1d" && seen[0].meta === "#121315" && seen[1].chart === "#ffffff" && seen[1].meta === "#f1f1ee" && seen[4].chart === "#f5efe4" && seen.every((x) => x.lib === "transparent"), JSON.stringify(seen));
 await put("tradingview");
 const tv = await look();
-check("T12 TradingView teması: beyaz grafik, siyah araç çubuğu", tv.chart === "#ffffff" && tv.bar === "rgb(0, 0, 0)" && tv.meta === "#000000", JSON.stringify(tv));
+check("T12 TradingView teması: beyaz grafik, siyah araç çubuğu", tv.chart === "#ffffff" && tv.bar === "rgb(19, 19, 19)" && tv.meta === "#000000", JSON.stringify(tv));
 
 // The theme is on before anything is painted (themeboot.js), and a name from
 // before the themes had names becomes the theme that took its place.
@@ -216,7 +216,7 @@ await js(`localStorage.setItem('terminal-theme', 'light')`);
 await send("Page.addScriptToEvaluateOnNewDocument", { source: `window.__at = null; new MutationObserver((_, o) => { if (document.body) { window.__at = document.documentElement.dataset.theme || 'yok'; o.disconnect(); } }).observe(document, { childList: true, subtree: true });` });
 await send("Page.reload"); await sleep(5000);
 const boot = await js(`({ at: window.__at, now: document.documentElement.dataset.theme, kept: localStorage.getItem('terminal-theme'), body: getComputedStyle(document.body).backgroundColor })`);
-check("T12b tema gövde çizilmeden önce takılı; eski ad yenisine geçer", boot.at === "kagit" && boot.now === "kagit" && boot.kept === "kagit" && boot.body === "rgb(255, 255, 255)", JSON.stringify(boot));
+check("T12b tema gövde çizilmeden önce takılı; eski ad yenisine geçer", boot.at === "kagit" && boot.now === "kagit" && boot.kept === "kagit" && boot.body === "rgb(241, 241, 238)", JSON.stringify(boot));
 await put("grafit");
 
 // Phone width: the page does not move sideways; the chart's head folds into

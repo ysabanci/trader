@@ -631,6 +631,17 @@ export function guardTouch(host, { stop, waits }) {
   host.addEventListener("touchcancel", done, { capture: true, passive: true });
 }
 
+/* ── a limit's bar ───────────────────────────────────────────────────── */
+
+// meterBar is how much is left of a limit, or how much is reached of a target:
+// a share from 0 to 1 (style.css .meter). The pill, Pano, the demo and the prop
+// panel draw this one, so a limit does not fill on one page and empty on another.
+export const meterBar = (share) => el("i", { class: "meter", "aria-hidden": "true", style: `--left:${(Math.max(0, Math.min(1, share || 0)) * 100).toFixed(1)}%` });
+
+// nearness is how worried to be with that share of a limit left: half of it gone
+// is a word of warning, four fifths of it more than that.
+export const nearness = (left) => (left <= 0.2 ? "danger" : left <= 0.5 ? "warn" : "ok");
+
 /* ── theme ───────────────────────────────────────────────────────────── */
 
 const themeListeners = new Set();
@@ -688,6 +699,7 @@ export function setTheme(id) {
   remember(themeOf(currentTheme()));
   remember(theme);
   wear(theme);
+  tellLook();
 }
 
 // pickTheme is the Görünüm page's choice: while the panel follows the
@@ -696,12 +708,14 @@ export function pickTheme(id) {
   if (!followsSystem()) { setTheme(id); return; }
   remember(themeOf(id));
   wear(slotOf(systemDark.matches));
+  tellLook();
 }
 
 export function followSystem(on) {
   keep("theme.auto", on ? "1" : "");
   remember(themeOf(currentTheme()));
   if (on) wear(slotOf(systemDark.matches));
+  tellLook();
 }
 
 // The choices beside the theme: which two colours say up and down, whether a
@@ -712,6 +726,61 @@ export function setLook(key, value) {
   if (value) page.dataset[key] = value; else delete page.dataset[key];
   keep(`look.${key}`, value);
   repaint();
+  tellLook();
+}
+
+// The look is the account's (internal/server/look.go): what is chosen here is
+// sent there, and what another device chose is put on here. worn is when the one
+// on this page was chosen, by the server's clock, and turn counts the choices
+// made here, of which only the last is sent. "look.unsent" stays behind when a
+// page is closed before that; the next one sends it. A guest's stays here.
+let mine = false, worn = kept("look.at"), turn = 0, sending = false;
+
+function tellLook() {
+  if (mine === null) return;
+  keep("look.unsent", "1");
+  const now = ++turn;
+  sending = true;
+  setTimeout(async () => {
+    if (now !== turn) return;
+    if (!mine) { sending = false; return; } // not known yet whose page this is: startLook sends it
+    try {
+      const { at } = await post("/api/look", globalThis.panelLook.kept());
+      if (now !== turn) return;
+      worn = String(at);
+      keep("look.at", worn);
+      keep("look.unsent", "");
+    } catch { /* offline: the next page sends it */ }
+    if (now === turn) sending = false;
+  }, 400);
+}
+
+// wearLook puts on the account's look, unless this page wears it already or has
+// a newer choice of its own on the way.
+function wearLook(look) {
+  if (!look || sending || String(look.at) === worn) return;
+  worn = String(look.at);
+  keep("look.at", worn);
+  globalThis.panelLook.keep(look);
+  globalThis.panelLook.wear();
+  repaint();
+}
+
+// startLook settles, once it is known who this is, whose choice counts: one made
+// here that never reached the account, the account's own, or, where it has none
+// yet, what was chosen in this browser while a choice stayed in the browser.
+export function startLook(me) {
+  if (me.guest) { mine = null; keep("look.unsent", ""); return; }
+  mine = true;
+  const settle = ({ look }) => {
+    const own = globalThis.panelLook.kept(), same = look && JSON.stringify({ ...look, at: undefined }) === JSON.stringify(own);
+    if (same) { worn = String(look.at); keep("look.at", worn); keep("look.unsent", ""); return; }
+    if (kept("look.unsent") || (!look && !worn && Object.keys(own).length)) tellLook();
+    else wearLook(look);
+  };
+  settle(me);
+  onLive("look", wearLook);
+  onLive("resync", () => whoAmI().then(settle).catch(() => { /* the stream says it again */ }));
 }
 
 // calm says movement is unwanted, by the system's setting or the panel's.
