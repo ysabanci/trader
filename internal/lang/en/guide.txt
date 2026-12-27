@@ -1764,6 +1764,15 @@ Pending order
 Noktalı çizgi; sürükleyip bırakmak emri yeni fiyata taşır, ✕ iptal eder.
 A dotted line. Drag and drop it to move the order to a new price; ✕ cancels it.
 
+Etikete dokun
+Tap a label
+
+Telefonda etiketler
+Labels on a phone
+
+Pozisyon, SL, TP ya da emir etiketine dokununca ne yapabileceğin adıyla açılır (örneğin **Yarısını piyasa fiyatından kapat**); birini seçmeden hiçbir şey kapanmaz ya da kalkmaz.
+Tapping a position, SL, TP or order label opens what you can do, by name (for example **Close half at market price**); nothing is closed or removed until you pick one.
+
 # 482
 
 Fiyata emir
