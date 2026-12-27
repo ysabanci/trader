@@ -948,6 +948,17 @@ function emit(type, data) {
 // The latest quote per symbol, so a page that renders later still has prices.
 export const quotes = new Map();
 
+// marketQuote is what a symbol is worth: its quote, or in the weekend what its
+// market closed at. The price that still moves then is the perpetual's, and no
+// stop, order or alert goes by it either (internal/live/hub.go).
+export function marketQuote(symbol) {
+  const q = quotes.get(symbol);
+  if (!q?.closed) return q || null;
+  return q.market > 0 ? { ...q, price: q.market, bid: q.market, ask: q.market } : null;
+}
+// shutWhy says why nothing can be dealt in a symbol now; "" while it can.
+export const shutWhy = (symbol) => (quotes.get(symbol)?.closed ? "Piyasa kapalı; pazar 17:00'de (New York) açılır" : "");
+
 let source, retry = 1000, retryTimer = null, snapshots = 0;
 
 // A machine that slept leaves the stream dead without an error, and what

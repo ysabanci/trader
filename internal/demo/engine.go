@@ -34,13 +34,20 @@ const maxQuoteAge = 3 * time.Minute
 // its quote currency is worth in the account's (US dollars).
 type Valuer func(ctx context.Context, symbol string) (contract, rate float64, err error)
 
-// Quote is the price a symbol can be dealt at now.
+// Quote is the price a symbol can be dealt at now, or, with its market in the
+// broker's weekend (Closed), the one it closed at: what a position is worth and
+// orders are held to until it opens, and nobody deals at.
 type Quote struct {
 	Bid, Ask float64
 	At       time.Time
+	Closed   bool
 }
 
 func quoteOf(q live.Quote) (Quote, bool) {
+	if q.Closed {
+		// The price that still moves is the perpetual's alone.
+		return Quote{Bid: q.Market, Ask: q.Market, At: q.Received, Closed: true}, q.Market > 0
+	}
 	if !(q.Price > 0) {
 		return Quote{}, false
 	}
@@ -240,8 +247,20 @@ func (e *Engine) Flush() {
 	}
 }
 
+// errShut answers whoever would deal in a market that is closed.
+var errShut = errors.New("piyasa kapalı; pazar 17:00'de (New York) açılır")
+
+// dealing is quote for a trade made now: an open market's.
+func (e *Engine) dealing(symbol string) (Quote, error) {
+	q, err := e.quote(symbol)
+	if err == nil && q.Closed {
+		err = errShut
+	}
+	return q, err
+}
+
 // quote returns symbol's latest price, from what the engine has seen or the
-// hub's memory, if it is fresh enough to deal at.
+// hub's memory, if it is fresh enough to deal at. A closed market's stands.
 func (e *Engine) quote(symbol string) (Quote, error) {
 	e.mu.Lock()
 	q, ok := e.quotes[symbol]
@@ -254,19 +273,27 @@ func (e *Engine) quote(symbol string) (Quote, error) {
 	if !ok {
 		return Quote{}, errors.New("bu sembolün canlı fiyatı yok; grafiği açıp birkaç saniye sonra tekrar dene")
 	}
-	if e.now().Sub(q.At) > maxQuoteAge {
+	if !q.Closed && e.now().Sub(q.At) > maxQuoteAge {
 		return Quote{}, errors.New("fiyat akışı durmuş; canlı fiyat gelmeden işlem yapılamaz")
 	}
 	return q, nil
 }
 
-// OnQuote fills the orders and closes the positions a new price reaches.
+// OnQuote fills the orders and closes the positions a new price reaches. In the
+// weekend it only keeps what the market closed at: the first price after it finds
+// everything as Friday left it, and what it jumps over it reaches.
 func (e *Engine) OnQuote(symbol string, q Quote) {
 	e.deal.Lock()
 	e.mu.Lock()
 	// A day opens with what stood before this price.
 	for _, t := range e.heldLocked(symbol) {
 		e.turnLocked(t, e.now())
+	}
+	if q.Closed {
+		e.quotes[symbol] = q
+		e.mu.Unlock()
+		e.deal.Unlock()
+		return
 	}
 	e.quotes[symbol] = q
 	var fills []store.DemoOrder
@@ -472,6 +499,9 @@ func (e *Engine) Place(ctx context.Context, owner string, r OrderRequest) (any, 
 	}
 	switch r.Type {
 	case "market":
+		if q.Closed {
+			return nil, errShut
+		}
 		px := q.openAt(r.Side)
 		if err := checkLevels(r.Side, px, r.Stop, r.Target); err != nil {
 			return nil, err
@@ -662,7 +692,7 @@ func (e *Engine) Close(owner string, id int64, lots float64) (store.DemoPosition
 	if lots < 0 || math.IsNaN(lots) || math.IsInf(lots, 0) {
 		return p, errors.New("lot negatif olamaz")
 	}
-	q, err := e.quote(p.Symbol)
+	q, err := e.dealing(p.Symbol)
 	if err != nil {
 		return p, err
 	}

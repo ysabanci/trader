@@ -1163,11 +1163,8 @@ Commission
 `<button class="ghost small" data-be="${p.id}" title="Stop'u başabaşa çek: giriş, komisyon varsa onu da çıkaran fiyat">BE</button>`
 `<button class="ghost small" data-be="${p.id}" title="Move the stop to breakeven: the entry price, adjusted for commission if there is any">BE</button>`
 
-`<button class="ghost small" data-half="${p.id}" title="Yarısını piyasa fiyatından kapat">½</button>`
-`<button class="ghost small" data-half="${p.id}" title="Close half at market price">½</button>`
-
-`<button class="ghost small" data-close="${p.id}" title="Piyasa fiyatından kapat">Kapat</button></span>`
-`<button class="ghost small" data-close="${p.id}" title="Close at market price">Close</button></span>`
+`<button class="ghost small" data-close="${p.id}" title="${shut || WHOLE}"${off}>Kapat</button></span>`
+`<button class="ghost small" data-close="${p.id}" title="${shut || WHOLE}"${off}>Close</button></span>`
 
 `<span>Verildi ${stamp(o.created)}</span><button class="ghost small" data-cancel="${o.id}">İptal</button>`
 `<span>Placed ${stamp(o.created)}</span><button class="ghost small" data-cancel="${o.id}">Cancel</button>`
@@ -1249,6 +1246,15 @@ Move the stop to breakeven
 
 Yarısını piyasa fiyatından kapat
 Close half at market price
+
+Piyasa fiyatından kapat
+Close at market price
+
+`<span class="warn">${shut}; limit ve stop emri açılışı bekler.</span>`
+`<span class="warn">${shut}; limit and stop orders wait for the open.</span>`
+
+`${shut}. Değeri kapanış fiyatında durur, SL ve TP açılışı bekler.`
+`${shut}. Its value stays at the closing price; the SL and TP wait for the open.`
 
 Pozisyonu piyasa fiyatından kapat
 Close the position at market price

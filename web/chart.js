@@ -1521,7 +1521,7 @@ function updateHeaderFreshness() {
     box.hidden = false;
     box.textContent = moves ? "hafta sonu fiyatı" : "piyasa kapalı";
     box.title = moves
-      ? "Piyasa kapalı. Bu fiyat hafta sonu da süren vadeli kontratın; grafik cuma kapanışında durur, pazar 17:00'de (New York) yeniden başlar."
+      ? "Piyasa kapalı. Bu fiyat hafta sonu da süren vadeli kontratın. Grafik, alarmlar ve demo emirleri cuma kapanışında durur, pazar 17:00'de (New York) yeniden başlar."
       : "Piyasa pazar 17:00'de (New York) açılır.";
     return;
   }

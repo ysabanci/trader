@@ -6,7 +6,7 @@
 // Colour says one thing here: what makes money and what loses it. Which way a
 // position faces is a word.
 
-import { $, el, refill, amend, paced, post, del, toast, guard, onLive, goTo, money, num0, signed, day, hhmm, stamp, meterBar } from "./core.js";
+import { $, el, refill, amend, paced, post, del, toast, guard, onLive, goTo, money, num0, signed, day, hhmm, stamp, meterBar, shutWhy } from "./core.js";
 import {
   demoView, refresh, showDemo, atQuotes, closePrice, pnl, usd, tone, sideName, orderName, lotsText, fmtFor, nameOf,
   closeHalf, breakeven, inProfit, evenPrice, isOn, setOn, tradeOnChart, openDemo, newDemo, endDemo, pickFees,
@@ -191,7 +191,7 @@ const head = (symbol, what, figure) => el("div", { class: "pz-head" }, [el("h2",
 function positionSheet(v) {
   const p = v.positions.find((x) => x.id === state.id);
   if (!p) return null;
-  const px = closePrice(p), onChart = !$("#view-chart").hidden;
+  const px = closePrice(p), onChart = !$("#view-chart").hidden, shut = shutWhy(p.symbol);
   // Whatever the server says, the account is read again: a position its stop
   // closed while the page slept answers 409, and its sheet should go.
   const act = (fn) => guard(async () => { try { await fn(); } finally { state.typed = {}; await refresh(); } });
@@ -222,13 +222,14 @@ function positionSheet(v) {
     el("div", { class: "pz-acts" }, [
       el("button", { type: "button", disabled: inProfit(p) && p.stop !== evenPrice(p) ? null : "", text: "Başabaşa çek",
         onclick: act(async () => { await breakeven(p.id); toast("Stop başabaşa çekildi"); }) }),
-      el("button", { type: "button", text: "Yarısını kapat", onclick: act(() => closeHalf(p.id)) }),
-      el("button", { type: "button", class: "danger", text: "Pozisyonu kapat", onclick: act(async () => {
+      el("button", { type: "button", disabled: shut ? "" : null, text: "Yarısını kapat", onclick: act(() => closeHalf(p.id)) }),
+      el("button", { type: "button", class: "danger", disabled: shut ? "" : null, text: "Pozisyonu kapat", onclick: act(async () => {
         const done = await post(`/api/demo/positions/${p.id}/close`, {});
         setPane("");
         toast(`${nameOf(p.symbol)} kapandı: ${usd(done.pnl)}`);
       }) }),
     ]),
+    shut ? el("p", { class: "pz-shut", text: `${shut}. Değeri kapanış fiyatında durur, SL ve TP açılışı bekler.` }) : null,
     el("button", { type: "button", class: "pz-link", text: onChart ? "Bütün pozisyonlar ›" : "Grafikte aç ›", onclick: () => (onChart ? openDemo() : tradeOnChart(p.symbol)) }),
   ]);
 }

@@ -115,7 +115,7 @@ func (e *Engine) Run(ctx context.Context) {
 				return
 			}
 			if q, isQuote := ev.Data.(live.Quote); isQuote && ev.Type == "quote" {
-				e.OnPrice(q.Symbol, q.Price)
+				e.OnQuote(q)
 			}
 		case <-tick.C:
 			e.Expire()
@@ -137,6 +137,22 @@ func (e *Engine) load() {
 	}
 	e.mu.Lock()
 	e.armed = armed
+	e.mu.Unlock()
+}
+
+// OnQuote takes a quote from the stream. A market in its weekend fires nothing:
+// the price that still moves is the perpetual's, and the chart the alert stands on
+// is still. Where it closed is where Monday's first move is measured from, so a
+// level the open jumps over is crossed.
+func (e *Engine) OnQuote(q live.Quote) {
+	if !q.Closed {
+		e.OnPrice(q.Symbol, q.Price)
+		return
+	}
+	e.mu.Lock()
+	if e.last[q.Symbol] <= 0 {
+		e.last[q.Symbol] = q.Market
+	}
 	e.mu.Unlock()
 }
 

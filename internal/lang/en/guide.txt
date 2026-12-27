@@ -1566,8 +1566,8 @@ The site asks for permission for browser notifications when you set your first a
 
 # 441
 
-Sanal parayla canlı fiyattan işlem: gerçek para ve broker yok. Emirler sunucuda dolar, SL ve TP sunucuda tetiklenir; sayfa kapalıyken de çalışır. İki fiyat arasında kalan bir iğne de kaçmaz: dakika kapanınca mumunun yükseğine ve düşüğüne bakılır. Açılış bakiyesi 100.000 $'dır.
-Trade at live prices with virtual money: no real money, no broker. Orders fill on the server, and SL and TP trigger on the server; it works with the page closed. A wick between two prices isn't missed either: when a minute closes, its candle's high and low are checked. The starting balance is $100,000.
+Sanal parayla canlı fiyattan işlem: gerçek para ve broker yok. Emirler sunucuda dolar, SL ve TP sunucuda tetiklenir; sayfa kapalıyken de çalışır. İki fiyat arasında kalan bir iğne de kaçmaz: dakika kapanınca mumunun yükseğine ve düşüğüne bakılır. Altın, gümüş, petrol, forex ve endekslerde piyasa hafta sonu kapalıyken hiçbir emir dolmaz, SL ve TP tetiklenmez; pozisyonun değeri kapanış fiyatında kalır, açılışta sürer. Açılış bakiyesi 100.000 $'dır.
+Trade at live prices with virtual money: no real money, no broker. Orders fill on the server, and SL and TP trigger on the server; it works with the page closed. A wick between two prices isn't missed either: when a minute closes, its candle's high and low are checked. In gold, silver, oil, forex and the indices, while the market is closed for the weekend no order fills and no SL or TP triggers; a position's value stays at the closing price and moves again at the open. The starting balance is $100,000.
 
 # 443
 
@@ -3057,8 +3057,8 @@ Real time. A one-second (**1s**) timeframe is available too. No limit on history
 Binance vadeli (altın, gümüş, petrol)
 Binance futures (gold, silver, oil)
 
-Gerçek zamanlı. **XAUUSD**, XAGUSD, USOIL, UKOIL, NATGAS, COPPER ve XPTUSD Binance'in sürekli vadeli kontratlarından (XAUUSDT gibi) gelir; fiyatları spotu yakından izler. Bu kontratlar hafta sonu da işlem görür, ama grafikte hafta sonu barı gösterilmez.
-Real time. **XAUUSD**, XAGUSD, USOIL, UKOIL, NATGAS, COPPER and XPTUSD come from Binance's perpetual futures contracts (such as XAUUSDT); their prices track spot closely. These contracts trade on weekends too, but the chart doesn't show weekend bars.
+Gerçek zamanlı. **XAUUSD**, XAGUSD, USOIL, UKOIL, NATGAS, COPPER ve XPTUSD Binance'in sürekli vadeli kontratlarından (XAUUSDT gibi) gelir; fiyatları spotu yakından izler. Bu kontratlar hafta sonu da işlem görür, ama grafikte hafta sonu barı gösterilmez; o fiyatla alarm çalmaz, demo emri dolmaz, SL ve TP tetiklenmez.
+Real time. **XAUUSD**, XAGUSD, USOIL, UKOIL, NATGAS, COPPER and XPTUSD come from Binance's perpetual futures contracts (such as XAUUSDT); their prices track spot closely. These contracts trade on weekends too, but the chart doesn't show weekend bars; at that price no alert fires, no demo order fills and no SL or TP triggers.
 
 # 894
 

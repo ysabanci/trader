@@ -9,7 +9,7 @@
 // trades are priced here against the live quotes — so the floors move with the
 // market, tick by tick.
 
-import { $, el, refill, amend, paced, svg, api, post, del, toast, guard, onLive, quotes, money, signed, ticker, ask, meterBar, nearness } from "./core.js";
+import { $, el, refill, amend, paced, svg, api, post, del, toast, guard, onLive, marketQuote, money, signed, ticker, ask, meterBar, nearness } from "./core.js";
 import { chime } from "./alerts.js";
 import { propPicker, loadPresets, nextPhase, profileName, rulesOf, rule } from "./proppick.js";
 import { standing } from "./trialmath.js";
@@ -172,7 +172,7 @@ export const holds = (view, symbol) => !!view?.positions?.some((p) => p.symbol =
 // mark is the price a position would close at now: a long sells at the bid, a
 // short buys back at the ask.
 function mark(p) {
-  const q = quotes.get(p.symbol);
+  const q = marketQuote(p.symbol);
   if (!q) return null;
   const px = p.side === "short" ? (q.ask || q.price) : (q.bid || q.price);
   return px > 0 ? px : null;

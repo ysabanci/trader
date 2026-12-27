@@ -5,10 +5,12 @@ import (
 	"errors"
 	"math"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
 
+	"trader/internal/live"
 	"trader/internal/store"
 )
 
@@ -501,5 +503,71 @@ func TestCommission(t *testing.T) {
 	open, _ := r.st.DemoOpen(me)
 	if len(open) != 1 || !(open[0].Fee > 2) {
 		t.Errorf("the filled order: %+v", open)
+	}
+}
+
+// Over the weekend gold's perpetual trades on while its market is shut: no stop,
+// target or order is reached by it, nothing is dealt, and what is open is worth
+// what it was on Friday. Monday's first price finds it all as it was left, and
+// closes what it jumped over.
+func TestTheWeekendMovesNothing(t *testing.T) {
+	const gold = "binancef:XAUUSDT"
+	r := newRig(t)
+	quote := func(mid float64) { r.e.OnQuote(gold, Quote{Bid: mid - 1, Ask: mid + 1, At: r.now}) }
+	weekend := func(price float64) {
+		r.now = r.now.Add(12 * time.Hour)
+		q, ok := quoteOf(live.Quote{Symbol: gold, Price: price, Closed: true, Market: 3640, Received: r.now})
+		if !ok || !q.Closed {
+			t.Fatalf("hafta sonu fiyatı: %+v %v", q, ok)
+		}
+		r.e.OnQuote(gold, q)
+	}
+	ctx := context.Background()
+	quote(3640)
+	got, err := r.e.Place(ctx, me, OrderRequest{Symbol: gold, Side: "long", Type: "market", Lots: 1, Stop: 3620, Target: 3660})
+	if err != nil {
+		t.Fatal(err)
+	}
+	long := got.(store.DemoPosition)
+	if _, err := r.e.Place(ctx, me, OrderRequest{Symbol: gold, Side: "long", Type: "limit", Lots: 1, Price: 3630}); err != nil {
+		t.Fatal(err)
+	}
+
+	weekend(3600) // through the stop and the limit
+	weekend(3700) // through the target
+	open, _ := r.st.DemoOpen(me)
+	pending, _ := r.st.DemoPending(me)
+	if len(open) != 1 || open[0].Stop != 3620 || len(pending) != 1 {
+		t.Fatalf("hafta sonu bir şey oldu: %d pozisyon, %d emir", len(open), len(pending))
+	}
+	if q, ok := r.e.Quote(gold); !ok || q.closeAt("long") != 3640 {
+		t.Errorf("değeri cumanın kapanışı değil: %+v %v", q, ok)
+	}
+	if _, err := r.e.Place(ctx, me, OrderRequest{Symbol: gold, Side: "short", Type: "market", Lots: 1}); !errors.Is(err, errShut) {
+		t.Errorf("piyasa emri: %v", err)
+	}
+	if _, err := r.e.Close(me, long.ID, 0); !errors.Is(err, errShut) {
+		t.Errorf("kapatma: %v", err)
+	}
+	// What waits for Monday can be prepared and changed.
+	if _, err := r.e.Place(ctx, me, OrderRequest{Symbol: gold, Side: "short", Type: "limit", Lots: 1, Price: 3650}); err != nil {
+		t.Errorf("limit emri: %v", err)
+	}
+	if _, err := r.e.Modify(me, long.ID, 3625, 3670); err != nil {
+		t.Errorf("stop taşıma: %v", err)
+	}
+
+	r.now = r.now.Add(24 * time.Hour)
+	quote(3610) // the open jumps the stop: closed where it stands
+	open, _ = r.st.DemoOpen(me)
+	for _, p := range open {
+		if p.ID == long.ID {
+			t.Fatal("açılışın atladığı stop kapanmadı")
+		}
+	}
+	hist, _ := r.st.DemoHistory(me, 5)
+	i := slices.IndexFunc(hist, func(p store.DemoPosition) bool { return p.ID == long.ID })
+	if i < 0 || hist[i].Outcome != store.DemoHitSL || hist[i].Exit != 3609 {
+		t.Fatalf("açılışta kapanan: %+v", hist)
 	}
 }

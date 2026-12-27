@@ -2655,3 +2655,7 @@ unchanged
 # look.go
 görünüm ayarı geçersiz
 the appearance setting isn't valid
+
+# demo/engine.go: a closed market
+piyasa kapalı; pazar 17:00'de (New York) açılır
+the market is closed; it opens Sunday at 17:00 (New York)

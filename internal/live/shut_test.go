@@ -27,3 +27,51 @@ func TestQuoteSaysTheMarketIsShut(t *testing.T) {
 		}
 	}
 }
+
+// Through the weekend a quote carries what its market closed at, whatever the
+// perpetual does meanwhile; Monday's first is a price like any other.
+func TestQuoteKeepsWhatTheMarketClosedAt(t *testing.T) {
+	gold := func(price float64, closed bool) Quote {
+		return Quote{Symbol: "binancef:XAUUSDT", Price: price, Closed: closed}
+	}
+	friday := gold(3640, false)
+	q := gold(3652, true)
+	q.Market = closedAt(q, friday)
+	if q.Market != 3640 {
+		t.Fatalf("cumartesi: %v", q.Market)
+	}
+	next := gold(3661, true)
+	if next.Market = closedAt(next, q); next.Market != 3640 {
+		t.Fatalf("pazar: %v", next.Market)
+	}
+	if got := closedAt(gold(3648, false), next); got != 0 {
+		t.Errorf("pazartesi: %v", got)
+	}
+	// Started over the weekend, nobody saw the close: not known until the
+	// week's last candle says it. A market that stands still says it itself.
+	if got := closedAt(gold(3652, true), Quote{}); got != 0 {
+		t.Errorf("görülmemiş kapanış: %v", got)
+	}
+	euro := Quote{Symbol: "yahoo:EURUSD=X", Price: 1.0704, Closed: true}
+	if got := closedAt(euro, Quote{}); got != 1.0704 {
+		t.Errorf("duran piyasa: %v", got)
+	}
+}
+
+func TestCloseIsTakenFromTheLastCandle(t *testing.T) {
+	h := NewHub()
+	defer h.Close()
+	h.quotes["hl:SP500"] = Quote{Symbol: "hl:SP500", Price: 7020, Closed: true}
+	h.quotes["binance:BTCUSDT"] = Quote{Symbol: "binance:BTCUSDT", Price: 50000}
+	if !h.unclosed("hl:SP500") || h.unclosed("binance:BTCUSDT") || h.unclosed("yok") {
+		t.Fatal("kapanışı bilinmeyen yanlış seçildi")
+	}
+	sub := h.SubscribeFor("")
+	defer sub.Close()
+	if !h.SetClose("hl:SP500", 6990) || h.SetClose("hl:SP500", 6000) || h.SetClose("binance:BTCUSDT", 1) {
+		t.Fatal("kapanış bir kez ve yalnız kapalı piyasaya yazılır")
+	}
+	if q := (<-sub.C).Data.(Quote); q.Market != 6990 || q.Price != 7020 {
+		t.Errorf("sayfalara giden: %+v", q)
+	}
+}
