@@ -10,7 +10,7 @@ import { standing } from "./trialmath.js";
 const usd = (v) => `${signed(Math.abs(v) < 0.005 ? 0 : v, money)} $`;
 const cash = (v) => `${money(v)}\u00a0$`; // never broken before its sign
 const FREE = "Demo"; // store.DemoName: the one without rules
-const ENDED = { passed: "geçti", failed: "kaldı", left: "bırakıldı" };
+export const ENDED = { passed: "geçti", failed: "kaldı", left: "bırakıldı" };
 
 export const demoName = (d) => (d.name === FREE ? "Serbest demo" : d.name);
 
@@ -79,7 +79,37 @@ function asks(view) {
   ].filter(Boolean);
 }
 
-let built = null; // what the box holds: {key, best, day, most, goal}
+// highest is the best net worth of the demo since the page began to watch it: a
+// limit that trails it live has gone up with it (trialmath.js).
+let high = { id: 0, equity: 0 };
+function highest(view, equity) {
+  if (high.id !== view.account.id) high = { id: view.account.id, equity };
+  high.equity = Math.max(high.equity, equity);
+  return high.equity;
+}
+
+// measures is the demo against its rules with equity on it: what is left of
+// each limit and of the target ("" once there is nothing left to do), the share
+// of it used, what it is worked out from, and that sum in words.
+export function measures(view, equity) {
+  const t = view.trial, s = standing(view, equity, highest(view, equity)), out = {};
+  if (s.day) out.day = {
+    left: cash(Math.max(0, s.day.left)), used: s.day.used, tone: toneOf(s.day.used), floor: s.day.floor, notes: [`yenilenme ${hhmm(t.nextReset)}`],
+    tip: `Kalan = net değer − günlük taban = ${money(equity)} − ${money(s.day.floor)}\nGünlük taban = gün başı ${money(t.dayStart)} − günlük limit ${money(s.day.limit)}`,
+  };
+  if (s.most) out.most = {
+    left: cash(Math.max(0, s.most.left)), used: s.most.used, tone: toneOf(s.most.used), floor: s.most.floor, notes: [],
+    tip: `Kalan = net değer − toplam taban = ${money(equity)} − ${money(s.most.floor)}`,
+  };
+  if (s.goal) out.goal = {
+    left: s.goal.left > 0 ? cash(s.goal.left) : "", used: s.goal.done, tone: "", target: s.goal.target,
+    waits: !t.progress.missing?.length && view.positions.length > 0, notes: asks(view),
+    tip: `Hedef kapanan işlemlerden sayılır: ${usd(s.goal.made)} / ${money(s.goal.target)} $`,
+  };
+  return out;
+}
+
+let built = null; // what the box holds: {key, day, most, goal}
 
 // paintTrial draws the demo's standing with equity on it, or its result.
 // after rereads the account.
@@ -91,8 +121,7 @@ export function paintTrial(view, equity, after) {
   if (fresh) built = { key };
   if (box.hidden) { if (fresh) box.replaceChildren(); return; }
   if (a.state !== "open") { if (fresh) refill(box, result(view, after)); return; }
-  built.best = Math.max(built.best ?? equity, equity);
-  const s = standing(view, equity, built.best);
+  const s = measures(view, equity);
   if (fresh) {
     for (const [k, label, cls] of [["day", "Günlük zarar"], ["most", "Toplam zarar"], ["goal", "Kâr hedefi", "target"]]) if (s[k]) built[k] = gauge(label, cls);
     refill(box,
@@ -100,26 +129,16 @@ export function paintTrial(view, equity, after) {
       built.day?.node, built.most?.node, built.goal?.node,
       s.goal ? null : el("p", { class: "dd-asks", text: "Fonlanmış hesap: hedef yok, limitler geçerli." }));
   }
-  if (s.day) {
-    built.day.set(cash(Math.max(0, s.day.left)), s.day.used, [`taban ${cash(s.day.floor)}`, `yenilenme ${hhmm(t.nextReset)}`],
-      `Kalan = net değer − günlük taban = ${money(equity)} − ${money(s.day.floor)}\nGünlük taban = gün başı ${money(t.dayStart)} − günlük limit ${money(s.day.limit)}`, toneOf(s.day.used));
-  }
-  if (s.most) {
-    built.most.set(cash(Math.max(0, s.most.left)), s.most.used, [`taban ${cash(s.most.floor)}`],
-      `Kalan = net değer − toplam taban = ${money(equity)} − ${money(s.most.floor)}`, toneOf(s.most.used));
-  }
-  if (s.goal) {
-    const waits = !t.progress.missing?.length && view.positions.length;
-    built.goal.set(s.goal.left > 0 ? cash(s.goal.left) : "", s.goal.done, [waits ? "açık pozisyon kapanınca geçer" : `hedef ${cash(s.goal.target)}`, ...asks(view)],
-      `Hedef kapanan işlemlerden sayılır: ${usd(s.goal.made)} / ${money(s.goal.target)} $`);
-  }
+  if (s.day) built.day.set(s.day.left, s.day.used, [`taban ${cash(s.day.floor)}`, ...s.day.notes], s.day.tip, s.day.tone);
+  if (s.most) built.most.set(s.most.left, s.most.used, [`taban ${cash(s.most.floor)}`], s.most.tip, s.most.tone);
+  if (s.goal) built.goal.set(s.goal.left, s.goal.used, [s.goal.waits ? "açık pozisyon kapanınca geçer" : `hedef ${cash(s.goal.target)}`, ...s.goal.notes], s.goal.tip);
 }
 
 let starting = false; // two presses in a row start one demo
 
 // result is what stands in the place of the limits once the demo has ended:
 // how, and the step that follows.
-function result(view, after) {
+export function result(view, after) {
   const a = view.account, r = a.rules, next = view.trial?.next;
   const run = (path, body) => guard(async () => {
     if (starting) return;

@@ -2,8 +2,9 @@
 // the recent-symbols menu and the list's editing mode. Split out of
 // chart.js, which it shares the chart's state with.
 
-import { $, $$, api, calm, compact, css, del, el, guard, hhmm, post, quotes, signClass, ticker, toast, venueTag } from "./core.js";
-import { recentMenu } from "./recent.js";
+import { $, $$, api, calm, compact, css, del, el, guard, hhmm, post, quotes, refill, signClass, ticker, toast, venueTag } from "./core.js";
+import { recentMenu, recentSymbols } from "./recent.js";
+import { setPane, isPhone } from "./sidebar.js";
 import { setTickerSymbols } from "./ticker.js";
 import { loadSymbol, pct, price, state } from "./chart.js";
 import { holdMenu, closeMenu } from "./popmenu.js";
@@ -130,6 +131,7 @@ export function renderWatchlist() {
   watchGroupOf.clear();
   setTickerSymbols(state.watch, price);
   paintFav();
+  paintNow();
   if (editingWatch) return renderWatchEditor(host);
 
   // Favourites first, as their own group; the rest under their kind.
@@ -184,16 +186,34 @@ export function renderWatchlist() {
 // The star beside the symbol. A favourite is on the price strip and at the
 // top of the watchlist; starring a symbol not on the watchlist adds it there
 // first, and unstarring keeps it listed.
+function favOf(symbol) {
+  const w = state.watch.find((x) => x.symbol === symbol), on = !!w?.favorite;
+  return { on, title: on ? "Favorilerden çıkar" : w ? "Favorilere ekle" : "İzleme listesine ve favorilere ekle" };
+}
+
 function paintFav() {
   const b = $("#chart-fav");
   if (!b) return;
-  const w = state.watch.find((x) => x.symbol === state.symbol);
-  const on = !!w?.favorite;
+  const { on, title } = favOf(state.symbol);
   b.hidden = !state.symbol;
   b.classList.toggle("on", on); // the outline fills in: see .sym-fav.on
   b.setAttribute("aria-pressed", String(on));
-  b.title = on ? "Favorilerden çıkar" : w ? "Favorilere ekle" : "İzleme listesine ve favorilere ekle";
-  b.setAttribute("aria-label", b.title);
+  b.title = title;
+  b.setAttribute("aria-label", title);
+}
+
+// paintNow heads a phone's list with what stands beside the symbol on a wide
+// screen: the open one's star, and the ones opened lately.
+function paintNow() {
+  const host = $("#watch-now");
+  if (!host) return;
+  host.hidden = !isPhone() || !state.symbol || editingWatch;
+  if (host.hidden) return;
+  const { on, title } = favOf(state.symbol), lately = recentSymbols().filter((s) => s !== state.symbol).slice(0, 8);
+  refill(host,
+    el("button", { type: "button", class: "wn-open" + (on ? " on" : ""), "aria-pressed": String(on), title, onclick: () => toggleFav() }, [el("b", { text: ticker(state.symbol) }), el("span", { "aria-hidden": "true", text: on ? "★" : "☆" })]),
+    lately.length ? el("p", { text: "Son bakılanlar" }) : null,
+    lately.length ? el("div", { class: "wn-recent" }, lately.map((s) => el("button", { type: "button", title: s, text: ticker(s), onclick: () => { setPane(""); loadSymbol(s, state.interval); } }))) : null);
 }
 
 export const toggleFav = guard(async () => {

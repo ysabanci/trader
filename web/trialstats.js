@@ -6,6 +6,7 @@
 
 import { $, el, refill, api, money, num0, signed, day, ticker } from "./core.js";
 import { openDemo, showDemo } from "./demo.js";
+import { isPhone } from "./sidebar.js";
 import { costOfAll, byFirm, habits, apart, whyFailed, linePoints, ENOUGH } from "./trialmath.js";
 const usd = (v) => `${signed(Math.abs(v) < 0.005 ? 0 : v, money)} $`;
 const tone = (v) => (v > 0.005 ? "pos" : v < -0.005 ? "neg" : "");
@@ -147,7 +148,7 @@ function rowOf(t, why, toJournal) {
     lineOf(t),
     el("div", { class: "tr-end" }, [
       el("b", { class: `dir ${tone(t.pnl)}`, "data-money": "", text: usd(t.pnl) }),
-      t.state === "open" ? el("button", { type: "button", class: "ghost small", text: "Grafikte aç", onclick: async () => { await showDemo(t.id); openDemo(); } })
+      t.state === "open" ? el("button", { type: "button", class: "ghost small", text: isPhone() ? "Pozisyonlar" : "Grafikte aç", onclick: async () => { await showDemo(t.id); openDemo(); } })
         : t.trades ? el("button", { type: "button", class: "ghost small", text: "İşlemleri", title: "Bu denemenin işlemlerini Journal'da göster", onclick: () => toJournal(t.name) }) : null,
     ]),
   ]);

@@ -138,7 +138,7 @@ func TestUnknownPathOpensTheApp(t *testing.T) {
 // read as a file name and 404.
 func TestPagePathsOpenTheApp(t *testing.T) {
 	h := newAssetHandler(assetFS("// v1"))
-	for _, p := range []string{"/pano", "/journal/istatistik", "/journal/2026-11-05", "/grafik/BTCUSDT/15m",
+	for _, p := range []string{"/pano", "/pozisyonlar", "/journal/istatistik", "/journal/2026-11-05", "/grafik/BTCUSDT/15m",
 		"/grafik/yahoo%3ADX-Y.NYB/1h", "/kayitli/42", "/kilavuz/demo-hesap"} {
 		w := getAsset(h, p, "")
 		if w.Code != http.StatusOK || !strings.Contains(w.Body.String(), `type="module"`) {

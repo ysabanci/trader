@@ -25,8 +25,14 @@ Tabs, connection status, clock, theme, guide and account menu.
 
 # 27
 
-Grafiğin sağında; en sağdaki ikon şeridinden bölme seçilir: **İzleme listesi**, **Demo hesap** (pozisyonlar, emirler, geçmiş), **Alarmlar** ve **Ekonomik takvim**. Bir anda bir bölme açık durur; aynı ikona yeniden tıklamak paneli kapatır, grafik genişliği geri alır. Açık bölme sayfa yenilenince de hatırlanır. Telefonda şerit yoktur: alttaki çubuktan **Pozisyon** demo hesabı, **Alarm** alarmları, sembolün adına dokunmak izleme listesini grafiğin üstünde alttan açılan bir sayfa olarak açar. Sayfa ekranın yarısında açılır; tutamacı yukarı çekmek onu iki çubuğun arasına büyütür, aşağı çekmek yarıya döndürür, yarıdan aşağı çekmek, karartılmış grafiğe dokunmak ya da **Grafik** kapatır. Alarm formu açılınca sayfa kendiliğinden tam boy olur. Journal telefonda işlemleri kart olarak listeler, dokunulan işlem tam ekran açılır (**← Liste** geri döner), **+** düğmesi sağ altta yüzer.
-To the right of the chart. Pick a pane from the icon rail at the far right: **Watchlist**, **Demo account** (positions, orders, history), **Alerts** and **Economic calendar**. One pane is open at a time; click the same icon again to close the panel and give the chart its width back. The open pane is remembered when you reload the page. On a phone there is no rail. Use the bar at the bottom: **Position** opens the demo account, **Alert** opens alerts, and tapping the symbol name opens the watchlist, each as a sheet that slides up over the chart. The sheet opens at half the screen. Drag the handle up to stretch it between the two bars, drag it down to return to half, and drag down from half, tap the dimmed chart or press **Chart** to close it. When the alert form opens, the sheet goes full height by itself. On a phone, Journal lists trades as cards; a tapped trade opens full screen (**← List** goes back), and the **+** button floats at the bottom right.
+Grafiğin sağında; en sağdaki ikon şeridinden bölme seçilir: **İzleme listesi**, **Demo hesap** (pozisyonlar, emirler, geçmiş), **Alarmlar** ve **Ekonomik takvim**. Bir anda bir bölme açık durur; aynı ikona yeniden tıklamak paneli kapatır, grafik genişliği geri alır. Açık bölme sayfa yenilenince de hatırlanır.
+To the right of the chart. Pick a pane from the icon rail at the far right: **Watchlist**, **Demo account** (positions, orders, history), **Alerts** and **Economic calendar**. One pane is open at a time; click the same icon again to close the panel and give the chart its width back. The open pane is remembered when you reload the page.
+
+Telefonda
+On a phone
+
+Alttaki çubukta dört sayfa durur: **Pano**, **Grafik**, **Pozisyonlar** ve **Journal**. Açık sayfanın düğmesine yeniden basmak o bölümün ilk sayfasına döndürür. Alarmlar grafiğin üstündeki zilde, izleme listesi, yıldız ve son bakılanlar sembolün adındadır; ikisi de alttan açılan bir bölmedir. Bölme ekranın yarısında açılır: tutamacı yukarı çekmek onu iki çubuğun arasına büyütür, aşağı çekmek yarıya döndürür, yarıdan aşağı çekmek ya da karartılmış yere dokunmak kapatır. Alarm formu açılınca bölme kendiliğinden tam boy olur. **ChartGo** ve **Kayıtlı grafikler** grafiğin **…** menüsündedir. Journal işlemleri kart olarak listeler, dokunulan işlem tam ekran açılır (**← Liste** geri döner), **+** düğmesi sağ altta yüzer.
+The bar at the bottom has four pages: **Dashboard**, **Chart**, **Positions** and **Journal**. Pressing the open page's button again goes back to that section's first page. Alerts are the bell above the chart; the watchlist, the star and recently viewed symbols are behind the symbol's name. Both open as a sheet from the bottom. A sheet opens at half the screen: drag its handle up to stretch it between the two bars, down to return to half, and down from half, or tap the dimmed part, to close it. When the alert form opens, the sheet goes full height by itself. **ChartGo** and **Saved charts** are in the chart's **…** menu. Journal lists trades as cards; a tapped trade opens full screen (**← List** goes back), and the **+** button floats at the bottom right.
 
 # 28
 
@@ -321,8 +327,8 @@ Makes the open symbol a favorite (★); if it isn't in the watchlist, it's added
 
 # 104
 
-Bu cihazda son açtığın sekiz sembol, en yenisi üstte, varsa canlı fiyatı ve günlük değişimiyle. Birine tıklamak grafiği o sembole geçirir; aramadan geri dönmek için.
-The last eight symbols you opened on this device, newest on top, with live price and daily change when available. Click one to switch the chart to that symbol; it's for going back without searching.
+Bu cihazda son açtığın sekiz sembol, en yenisi üstte, varsa canlı fiyatı ve günlük değişimiyle. Birine tıklamak grafiği o sembole geçirir; aramadan geri dönmek için. Telefonda sembolün adına dokununca açılan listenin başındadır; açık sembolün yıldızı da orada.
+The last eight symbols you opened on this device, newest on top, with live price and daily change when available. Click one to switch the chart to that symbol; it's for going back without searching. On a phone they head the list that opens when you tap the symbol's name, along with the open symbol's star.
 
 # 105
 
@@ -1208,8 +1214,8 @@ Four ways to set an alert
 Fiyata alarm
 Alert on a price
 
-Alarmlar panelinin başında. Formu listenin üstünde açar. Fiyat, grafikte son tıkladığın seviyeyle gelir; tıklamadıysan boş gelir (şu anki fiyatla açılan bir alarm hemen çalardı): fiyatı yaz, tekrarı ve süreyi seç, **Kur**. Telefonda alarm kurmanın yolu budur.
-At the top of the Alerts panel. Opens the form above the list. The price comes in as the level you last clicked on the chart; if you haven't clicked, it's empty (an alert opened at the current price would trigger right away): type the price, choose the repeat and duration, then **Set**. This is the way to set an alert on a phone.
+Alarmlar panelinin başında. Formu listenin üstünde açar. Fiyat, grafikte son tıkladığın seviyeyle gelir; tıklamadıysan boş gelir (şu anki fiyatla açılan bir alarm hemen çalardı): fiyatı yaz, tekrarı ve süreyi seç, **Kur**. Telefonda panel grafiğin üstündeki zilden açılır.
+At the top of the Alerts panel. Opens the form above the list. The price comes in as the level you last clicked on the chart; if you haven't clicked, it's empty (an alert opened at the current price would trigger right away): type the price, choose the repeat and duration, then **Set**. On a phone the panel opens from the bell above the chart.
 
 # 361
 
@@ -1260,8 +1266,8 @@ Click the label or the line to open the alert window with that alert: change the
 
 # 372
 
-Etiketin sağındaki ✕ alarmı siler; birkaç saniye içinde çıkan **Geri al** ile geri getirilir.
-The ✕ to the right of the label deletes the alert; it can be brought back with **Undo**, which appears for a few seconds.
+Etiketin sağındaki ✕ alarmı siler; birkaç saniye içinde çıkan **Geri al** ile geri getirilir. Telefonda etikette ✕ yoktur: dokununca açılan formda **Sil** vardır.
+The ✕ to the right of the label deletes the alert; it can be brought back with **Undo**, which appears for a few seconds. On a phone the label has no ✕: tap it, and the form that opens has **Delete**.
 
 # 373
 
@@ -1584,6 +1590,12 @@ Demo pane in the side panel
 Sağdaki şeritte kart ikonu. Üstte Bakiye, Net değer, Açık K/Z ve Toplam; altında **Pozisyonlar**, **Emirler** ve **Geçmiş** kart kart. **Komisyon**: firma kurallarıyla başlayan demo o firmanın, serbest demo Prop panelinde seçtiğin firmanın komisyonunu öder; düğmesinden başka firma ya da komisyonsuz seçilir. Tutar emir fişinde önceden yazar ve K/Z'den düşülür. Pozisyon kartında SL ve TP yazılarak değiştirilir, **Kapat** piyasa fiyatından kapatır. Başka bir bölmeye geçmek işlemi kapatmaz: SAT / AL grafikte kalır.
 The card icon in the rail on the right. At the top are Balance, Equity, Open P&L and Total; below, **Positions**, **Orders** and **History**, card by card. **Commission**: a demo started with a firm's rules pays that firm's commission, and a practice demo pays the commission of the firm you picked in the Prop panel; the button lets you pick another firm or none. The amount is shown in advance on the order ticket and is deducted from P&L. On a position card, SL and TP are changed by typing, and **Close** closes at the market price. Switching to another pane doesn't close the trade: SELL / BUY stays on the chart.
 
+Telefonda demo hesap
+The demo account on a phone
+
+Alttaki çubukta. Üstte seçili demonun net değeri ve açık K/Z'si; firma kurallarıyla başladıysa günlük ve toplam limite, hedefe ne kadar kaldığı. Altında **Açık**, **Emirler** ve **Geçmiş**. Bir pozisyona dokununca ayrıntısı alttan açılır: SL ve TP oraya yazılır, **Başabaşa çek**, **Yarısını kapat** ve **Pozisyonu kapat** oradadır. Demonun adına dokununca öteki demolar, **Yeni demo başlat**, komisyon, denemeler ve grafikteki SAT / AL düğmelerini gizlemek çıkar. Başka bir demoda da pozisyonun açıksa sayfanın altında yazar; çubuktaki sayı hepsini sayar.
+In the bar at the bottom. At the top are the chosen demo's equity and open P&L and, if it runs under a firm's rules, what is left to the daily limit, the max loss and the target. Below are **Open**, **Orders** and **History**. Tapping a position opens its details from the bottom: SL and TP are typed there, along with **Stop to breakeven**, **Close half** and **Close position**. Tapping the demo's name brings up your other demos, **Start a new demo**, the commission, your attempts and a switch that hides the SELL / BUY buttons on the chart. If you have positions open in another demo, the bottom of the page says so; the count on the bar includes them all.
+
 # 448
 
 SAT 75,798.85 · 0.1 · AL 75,798.86
@@ -1729,8 +1741,8 @@ Long 0.1 lots  −$0.30 ›
 Telefonda pozisyon satırı
 Position row on a phone
 
-Demo hesap açıkken grafikteki sembolde pozisyonun varsa grafiğin altında tek satırda yönü, lotu ve canlı K/Z'si durur. Dokununca demo hesabı açar; pozisyon kapanınca gider.
-With the demo account open, if you have a position on the symbol on the chart, a single line under the chart shows its side, lots and live P&L. Tap it to open the demo account; it goes away when the position closes.
+Demo hesap açıkken grafikteki sembolde pozisyonun varsa grafiğin altında tek satırda yönü, lotu ve canlı K/Z'si durur. Dokununca pozisyonun ayrıntısını açar (birden çoksa Pozisyonlar sayfasını); pozisyon kapanınca gider.
+With the demo account open, if you have a position on the symbol on the chart, a single line under the chart shows its side, lots and live P&L. Tap it to open the position's details (or the Positions page when there are several); it goes away when the position closes.
 
 # 479
 
@@ -1770,8 +1782,8 @@ Tap a label
 Telefonda etiketler
 Labels on a phone
 
-Pozisyon, SL, TP ya da emir etiketine dokununca ne yapabileceğin adıyla açılır (örneğin **Yarısını piyasa fiyatından kapat**); birini seçmeden hiçbir şey kapanmaz ya da kalkmaz.
-Tapping a position, SL, TP or order label opens what you can do, by name (for example **Close half at market price**); nothing is closed or removed until you pick one.
+Telefonda etiketlerin düğmesi yoktur: pozisyon, SL, TP ya da emir etiketine dokununca ayrıntısı alttan açılır, yapabileceklerin orada adıyla yazar. Tablette ve dokunmatik ekranlı bilgisayarda aynı dokunuş etiketin düğmelerini adlarıyla listeler. İkisinde de birini seçmeden hiçbir şey kapanmaz ya da kalkmaz.
+On a phone the labels have no buttons: tapping a position, SL, TP or order label opens its details from the bottom, with everything you can do written by name. On a tablet or a touchscreen computer the same tap lists the label's buttons by name. In both, nothing is closed or removed until you pick one.
 
 # 482
 

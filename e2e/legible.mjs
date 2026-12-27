@@ -73,7 +73,15 @@ await js(`${b.MOD("core.js")}.then((m) => m.setLook('motion', 'less'))`);
 const themes = (await js(`${b.MOD("themes.js")}.then((m) => m.THEMES.map((t) => t.id))`)).filter((id) => id !== "tradingview");
 let read = 0;
 const voice = {};
-for (const [name, reach] of PLACES) {
+// A phone's own: the demo account as a page, and its sheets.
+const tapped = (sel) => js(`document.querySelector(${JSON.stringify(sel)})?.click()`);
+const PHONE = [
+  ["Pozisyonlar", () => go("/pozisyonlar", 2000)], ["pozisyonun ayrıntısı", () => tapped(".pz-card")], ["demo hesaplar", () => tapped(".pz-account")],
+  ["emirler", async () => { await pane(""); await tapped(".pz-tabs button:nth-child(2)"); }], ["geçmiş", () => tapped(".pz-tabs button:nth-child(3)")],
+];
+const phone = async (on) => { await b.send("Emulation.setDeviceMetricsOverride", { width: on ? 390 : 1440, height: on ? 844 : 1000, deviceScaleFactor: 1, mobile: on }); await b.send("Emulation.setTouchEmulationEnabled", { enabled: on, maxTouchPoints: 5 }); await sleep(500); };
+for (const [name, reach] of [...PLACES, ["", () => phone(true)], ...PHONE]) {
+  if (!name) { await reach(); continue; }
   await reach(); await sleep(400);
   const off = await odd(); if (off.length) voice[name] = off;
   const found = {};
@@ -88,11 +96,10 @@ for (const [name, reach] of PLACES) {
   }
   check(`OK ${name}: her temada yazı okunuyor`, !Object.keys(found).length, JSON.stringify(found).slice(0, 700));
 }
-check("OK bütün temalar bütün yerlerde okundu", read === themes.length * PLACES.length && themes.length === 15, `${read}`);
+check("OK bütün temalar bütün yerlerde okundu", read === themes.length * (PLACES.length + PHONE.length) && themes.length === 15, `${read}`);
 
 // The same places on a phone.
-await b.send("Emulation.setDeviceMetricsOverride", { width: 390, height: 844, deviceScaleFactor: 1, mobile: true });
-await b.send("Emulation.setTouchEmulationEnabled", { enabled: true, maxTouchPoints: 5 });
+await pane("");
 for (const [name, reach] of PLACES) {
   await reach(); await sleep(400);
   const off = await odd(); if (off.length) voice[`${name}, telefon`] = off;
@@ -104,7 +111,7 @@ const wide = [];
 for (const [w, h] of [[320, 640], [390, 844], [600, 960], [820, 1180], [1024, 768], [844, 390]]) {
   await b.send("Emulation.setDeviceMetricsOverride", { width: w, height: h, deviceScaleFactor: 1, mobile: w < 1024 });
   await b.send("Emulation.setTouchEmulationEnabled", { enabled: w < 1024, maxTouchPoints: 5 });
-  for (const p of ["/pano", "/haberler", "/journal", "/journal/liste", "/journal/istatistik", "/journal/denemeler", "/journal/ayarlar", "/gorunum", "/grafik/BTCUSDT/15m"]) {
+  for (const p of ["/pano", "/haberler", "/journal", "/journal/liste", "/journal/istatistik", "/journal/denemeler", "/journal/ayarlar", "/gorunum", "/pozisyonlar", "/grafik/BTCUSDT/15m"]) {
     await go(p, 350);
     const over = await js(`(() => { const v = [...document.querySelectorAll('.view')].find((x) => !x.hidden); return Math.max(document.documentElement.scrollWidth - innerWidth, v.scrollWidth - v.clientWidth, (document.getElementById('bk-body')?.offsetParent ? document.getElementById('bk-body').scrollWidth - document.getElementById('bk-body').clientWidth : 0)); })()`);
     if (over > 0) wide.push(`${w}×${h} ${p} +${over}`);

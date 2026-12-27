@@ -43,6 +43,11 @@ Turn on
 kalan
 remaining
 
+## positions.js
+
+Açılış
+Opened
+
 ## guidetext.js
 
 Giriş

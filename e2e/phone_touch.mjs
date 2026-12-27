@@ -45,10 +45,13 @@ const menus = () => js(`[...document.querySelectorAll('.draw-ctx')].map((m) => m
 const shut = () => js(`document.querySelectorAll('.draw-ctx').forEach((m) => m.remove())`);
 const dialog = async () => !!(await box("#alert-pop"));
 const near = (a, z, tol) => Math.abs(a - z) <= tol;
-// labelX is where on the line y a label's button with this tip stands; rowsOf
-// the open menu's name and rows; pick presses one of them.
-const labelX = (y, tip) => js(`import('@/demo.js').then((d) => { for (let x = 4; x < innerWidth; x += 2) if (d.demoTipAt(x, ${y}) === ${JSON.stringify(tip)}) return x; return null; })`);
+// rowsOf is the open menu's name and rows; pick presses one of them.
 const rowsOf = () => js(`[...(document.querySelector('.draw-ctx')?.children || [])].map((n) => n.textContent)`);
+// labelAt is the middle of a demo label's part, on the page; sheetSays what a
+// phone's sheet shows, null while it is not up; press one of its buttons.
+const labelAt = (text) => js(`import('@/demo.js').then((d) => { const s = document.getElementById('chart-stage').getBoundingClientRect(), h = d.demoHits().find((h) => ${text}.test(h.text)); return h ? [s.left + h.x + h.w / 2, s.top + h.y + h.h / 2] : null; })`);
+const sheetSays = (pane) => js(`(() => { const p = document.getElementById('sp-${pane}'); return p.hidden || document.getElementById('side-panel').hidden ? null : { head: p.querySelector('.pz-head').innerText.replace(/\\s+/g, ' '), acts: [...p.querySelectorAll('.pz-acts button')].map((b) => b.textContent).join('|') }; })()`);
+const press = (pane, text) => js(`[...document.querySelectorAll('#sp-${pane} .pz-acts button')].find((b) => b.textContent === ${JSON.stringify(text)})?.click()`);
 const pick = async (text) => {
   const r = await js(`(() => { const n = [...document.querySelectorAll('.draw-ctx button')].find((x) => x.textContent === ${JSON.stringify(text)}); if (!n) return null; const r = n.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; })()`);
   if (r) await tap(...r);
@@ -159,18 +162,18 @@ try {
   await shut();
   await js(`document.getElementById('alert-pop')?.setAttribute('hidden', '')`);
 
-  // The label's ✕, by the price axis, found by the tip the mouse would get.
+  // A phone's label is its price alone, with no ✕ under the thumb; the form a
+  // tap opens deletes the alert.
   const rmX = await js(`import('@/alerts.js').then((m) => { for (let x = ${g.w} + 60; x > ${g.w / 2}; x -= 2) if (m.alertTipAt(x, ${yA}) === 'Alarmı sil') return x; return null; })`);
-  // Landing there says nothing yet: a finger that goes on along the line has
-  // neither deleted the alert nor opened it.
-  if (rmX !== null) await drag([[g.l + rmX, g.t + yA]], [[g.l + rmX - 90, g.t + yA]]);
-  const swiped = { there: await js(`import('@/alerts.js').then((m) => m.alertAt(${Math.round(xL - g.l)}, ${yA}) !== null)`), dialog: await dialog() };
-  check("PT10a alarmın ✕'inden başlayan yana kaydırma alarmı silmiyor, düzenlemeyi de açmıyor", rmX !== null && swiped.there && !swiped.dialog, JSON.stringify(swiped));
-  if (rmX !== null) await tap(g.l + rmX, g.t + yA);
+  await drag([[xL, g.t + yA]], [[xL + 90, g.t + yA]]);
+  const swiped = { there: !!(await alertNow()), dialog: await dialog() };
+  await tap(xL, g.t + yA);
+  await js(`[...document.querySelectorAll('#alert-pop .alert-foot button')].find((x) => x.textContent === 'Sil')?.click()`);
   const offChart = await js(`import('@/alerts.js').then((m) => m.alertAt(${Math.round(xL - g.l)}, ${yA}) === null)`);
   // Gone from the server once the toast's undo has run out (5 s).
   await sleep(5800);
-  check("PT10 alarm etiketindeki ✕'e dokununca alarm siliniyor", rmX !== null && offChart && !(await alertNow()), JSON.stringify({ rmX, offChart }));
+  check("PT10 telefonda alarm etiketinde ✕ yok; yana kaydırma alarma dokunmuyor, dokununca açılan formdaki Sil siliyor",
+    rmX === null && swiped.there && !swiped.dialog && offChart && !(await alertNow()), JSON.stringify({ rmX, swiped, offChart }));
 
   /* ── a demo position and a pending order ─────────────────────────── */
 
@@ -260,43 +263,41 @@ try {
     const o2 = (await demoNow()).orders.find((o) => o.id === ord.id);
     check("PT13 bekleyen demo emir parmakla taşınıyor, grafik kımıldamıyor",
       od.x !== null && o2 && near(o2.price, od.want, od.px * 4) && od.still && od.menus === 0, JSON.stringify({ was: ord.price, now: o2?.price, ...od }));
-    // Its ✕, and then the position's: a tap names what the label does, and
-    // that is what is pressed.
-    const yO = await yOf(o2?.price ?? ord.price);
-    const cx = await labelX(yO, "Emri iptal et");
-    if (cx !== null) await tap(g.l + cx + 2, g.t + yO);
-    const asked = { menu: await rowsOf(), there: !!(await demoNow()).orders.find((o) => o.id === ord.id) };
-    await pick("Emri iptal et");
+    // A tap on its label opens the order, and what can be done with it.
+    const at = await labelAt(/limit/);
+    if (at) await tap(...at);
+    const asked = { sheet: await sheetSays("order"), there: !!(await demoNow()).orders.find((o) => o.id === ord.id) };
+    await press("order", "Emri iptal et");
     await sleep(1200);
     const left = (await demoNow()).orders.find((o) => o.id === ord.id);
-    check("PT14 emrin ✕'ine dokununca adıyla soruluyor, seçince emir iptal",
-      cx !== null && asked.there && asked.menu.join() === "Sat limit 0.1,Emri iptal et" && !left, JSON.stringify({ cx, ...asked, left: !!left }));
+    check("PT14 emrin etiketine dokununca emrin sayfası açılıyor, Emri iptal et iptal ediyor",
+      !!at && asked.there && /Sat limit 0\.1 lot/.test(asked.sheet.head) && asked.sheet.acts === "Emri iptal et" && !left && (await sheetSays("order")) === null, JSON.stringify({ at, ...asked, left: !!left }));
     if (left) await js(`fetch('/api/demo/orders/${ord.id}', { method: 'DELETE' })`);
   } else {
     check("PT13 bekleyen demo emir verildi", false, JSON.stringify(await demoNow()).slice(0, 200));
   }
   if (pos) {
-    // The label stands beside its line when another is close: found by its ✕.
-    const CLOSE = "Pozisyonu piyasa fiyatından kapat";
-    const at = await js(`Promise.all([import('@/demo.js'), import('@/chart.js')]).then(([d]) => { const h = d.demoHits().find((h) => h.act === 'close'); return h ? { x: h.x + h.w / 2, y: h.y + h.h / 2 } : null; })`);
-    const open = async () => !!(await demoNow()).positions.find((p) => p.id === pos.id);
-    // A thumb that lands on the ✕ and moves the chart: the chart moves, and
+    // A thumb that lands on the label and moves the chart: the chart moves and
     // the position is not touched. It moves at once, as a swipe does: held for
     // a quarter of a second it would read the price instead (PT19).
+    const at = await labelAt(/^Long/), open = async () => !!(await demoNow()).positions.find((p) => p.id === pos.id);
+    const acts = await js(`import('@/demo.js').then((d) => d.demoHits().filter((h) => /^(close|half|be|clear|cancel)$/.test(h.act || '')).length)`);
     const before = await view();
-    if (at) await drag([[g.l + at.x, g.t + at.y]], [[g.l + at.x + 90, g.t + at.y]], 10);
-    const panned = await view(), kept = { open: await open(), menus: (await menus()).length };
-    check("PT15 pozisyonun ✕'inden başlayan kaydırma grafiği kaydırıyor, pozisyon açık kalıyor",
-      !!at && kept.open && kept.menus === 0 && before.from - panned.from > 5, JSON.stringify({ at, ...kept, from: before.from, to: panned.from }));
+    if (at) await drag([at], [[at[0] + 90, at[1]]], 10);
+    const panned = await view(), kept = { open: await open(), sheet: await sheetSays("position") };
+    check("PT15 telefonda etiketlerde düğme yok; etiketten başlayan kaydırma grafiği kaydırıyor, pozisyon açık kalıyor",
+      !!at && acts === 0 && kept.open && !kept.sheet && before.from - panned.from > 5, JSON.stringify({ at, acts, ...kept, from: before.from, to: panned.from }));
     await chart(`S.chart.timeScale().scrollToRealTime(); return 0;`); await sleep(1200);
-    if (at) await tap(g.l + at.x, g.t + at.y);
-    const asked = { menu: await rowsOf(), there: await open() };
+    const again = await labelAt(/^Long/);
+    // Seven pixels under it: a thumb means the label it nearly hits.
+    if (again) await tap(again[0], again[1] + 15);
+    const asked = { sheet: await sheetSays("position"), there: await open() };
     await shot("phone_touch_label");
-    await pick(CLOSE);
+    await press("position", "Pozisyonu kapat");
     await sleep(1500);
     const still_open = await open();
-    check("PT15b pozisyonun ✕'ine dokununca adıyla soruluyor, seçince pozisyon kapanıyor",
-      !!at && asked.there && asked.menu[0] === "Long 0.1" && asked.menu.includes("Yarısını piyasa fiyatından kapat") && asked.menu.at(-1) === CLOSE && !still_open, JSON.stringify({ ...asked, open: still_open }));
+    check("PT15b pozisyonun etiketine dokununca ayrıntısı açılıyor, Pozisyonu kapat kapatıyor, sayfa da gidiyor",
+      !!again && asked.there && /Long 0\.1 lot/.test(asked.sheet?.head) && /Başabaşa çek\|Yarısını kapat\|Pozisyonu kapat/.test(asked.sheet?.acts) && !still_open && (await sheetSays("position")) === null, JSON.stringify({ ...asked, open: still_open }));
     if (still_open) await api(`/api/demo/positions/${pos.id}/close`, { method: "POST", body: "{}" });
   }
 
@@ -424,6 +425,59 @@ try {
     await sleep(500);
   } else {
     check("PT16 çizim kondu", false, "commit bir çizim bırakmadı");
+  }
+
+  /* ── a wide touchscreen ──────────────────────────────────────────── */
+
+  // A tablet has the desktop's labels, buttons and all. A ✕ is 21 px wide and
+  // closes at market: landing on one says nothing yet, a tap names what the
+  // label does, and that is what is pressed.
+  {
+    await send("Emulation.setDeviceMetricsOverride", { width: 1024, height: 768, deviceScaleFactor: 2, mobile: true });
+    await js(`localStorage.setItem('side.pane', ''); location.assign('/grafik/BTCUSDT/15m')`);
+    await until(`document.getElementById('chart-symbol')?.textContent === 'BTCUSDT' && (window.terminal?.chartState?.()?.candles?.length || 0) >= 100`);
+    await sleep(2000);
+    await chart(`S.chart.timeScale().scrollToRealTime(); S.chart.priceScale('right').applyOptions({ autoScale: true, scaleMargins: { top: 0.35, bottom: 0.35 } }); return 0;`); await sleep(600);
+    await chart(`S.chart.priceScale('right').applyOptions({ autoScale: false }); return 0;`); await sleep(300);
+    g = await geo();
+    const seen = await priceAt(Math.round(g.h * 0.2)), under = await priceAt(Math.round(g.h * 0.8));
+    const bell = (await api("/api/alerts", { method: "POST", body: JSON.stringify({ symbol: "binance:BTCUSDT", kind: "price", price: seen, cond: "cross" }) })).body;
+    await api("/api/demo/orders", { method: "POST", body: JSON.stringify({ symbol: "binance:BTCUSDT", side: "long", type: "market", lots: 0.1, price: 0, stop: 0, target: 0 }) });
+    await api("/api/demo/orders", { method: "POST", body: JSON.stringify({ symbol: "binance:BTCUSDT", side: "long", type: "limit", lots: 0.1, price: r2(under), stop: 0, target: 0 }) });
+    await js(`import('@/alerts.js').then((m) => m.refresh())`); await sleep(1500);
+    const there = async () => ((await api("/api/alerts")).body?.alerts || []).some((a) => a.id === bell.id);
+    const bin = await js(`import('@/alerts.js').then((m) => { const s = document.getElementById('chart-stage').getBoundingClientRect(), h = m.alertHits().find((h) => h.act === 'remove' && h.id === ${bell.id}); return h ? [s.left + h.x + h.w / 2, s.top + h.y + h.h / 2] : null; })`);
+    const shown = () => js(`import('@/alerts.js').then((m) => m.alertHits().some((h) => h.id === ${bell.id}))`);
+    if (bin) await drag([bin], [[bin[0] - 90, bin[1]]]);
+    const swiped = { there: await shown(), dialog: await dialog() };
+    if (bin) await tap(...bin);
+    const off = !(await shown());
+    // Gone from the server once the toast's undo has run out (5 s).
+    await sleep(5800);
+    check("PT30 tablette alarmın ✕'inden başlayan yana kaydırma alarmı silmiyor, dokunuş siliyor", !!bin && swiped.there && !swiped.dialog && off && !(await there()), JSON.stringify({ bin, swiped, off }));
+
+    const one = async () => { const v = await demoNow(); return { pos: v.positions.find((p) => p.symbol === "binance:BTCUSDT"), order: v.orders.find((o) => near(o.price, r2(under), 0.02)) }; };
+    const cross = (act) => js(`import('@/demo.js').then((d) => { const s = document.getElementById('chart-stage').getBoundingClientRect(), h = d.demoHits().find((h) => h.act === ${JSON.stringify(act)}); return h ? [s.left + h.x + h.w / 2, s.top + h.y + h.h / 2] : null; })`);
+    const xo = await cross("cancel");
+    if (xo) await tap(...xo);
+    const order = { at: xo, menu: await rowsOf(), there: !!(await one()).order };
+    await shot("phone_touch_tablet");
+    await pick("Emri iptal et"); await sleep(1200);
+    check("PT31 tablette emrin ✕'ine dokununca adıyla soruluyor, seçince emir iptal", !!xo && order.there && order.menu.join() === "Al limit 0.1,Emri iptal et" && !(await one()).order, JSON.stringify(order));
+
+    const CLOSE = "Pozisyonu piyasa fiyatından kapat", xp = await cross("close"), before = await view();
+    if (xp) await drag([xp], [[xp[0] + 90, xp[1]]], 10);
+    const panned = await view(), kept = { open: !!(await one()).pos, menus: (await menus()).length };
+    await chart(`S.chart.timeScale().scrollToRealTime(); return 0;`); await sleep(1200);
+    const xq = await cross("close");
+    if (xq) await tap(...xq);
+    const asked = { menu: await rowsOf(), there: !!(await one()).pos };
+    await pick(CLOSE); await sleep(1500);
+    check("PT32 tablette pozisyonun ✕'inden başlayan kaydırma grafiği kaydırıyor; dokununca adıyla soruluyor, seçince kapanıyor",
+      !!xp && kept.open && kept.menus === 0 && before.from - panned.from > 5 && asked.there && asked.menu[0] === "Long 0.1" && asked.menu.includes("Yarısını piyasa fiyatından kapat") && asked.menu.at(-1) === CLOSE && !(await one()).pos,
+      JSON.stringify({ kept, from: before.from, to: panned.from, asked }));
+    if (await there()) await api(`/api/alerts?id=${bell.id}`, { method: "DELETE" });
+    for (const p of (await demoNow()).positions) await api(`/api/demo/positions/${p.id}/close`, { method: "POST", body: "{}" });
   }
 
   check("PT18 konsol temiz", issues.length === 0, issues.join(" | "));

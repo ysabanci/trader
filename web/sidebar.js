@@ -9,6 +9,9 @@ import { $, $$ } from "./core.js";
 
 const KEY = "side.pane";
 const PANES = ["watch", "demo", "alerts", "calendar"];
+// A phone's alone (positions.js): a position, an order, and the demos to choose
+// from. Each is as tall as what it holds, where a list takes half the screen.
+const SHEETS = ["position", "order", "account"];
 
 let current = "";
 const listeners = new Map(); // pane → Set of fn(open)
@@ -32,11 +35,14 @@ export function onPane(name, fn) {
 }
 
 export function setPane(name) {
-  const next = PANES.includes(name) ? name : "";
+  // On a phone the demo account is a page.
+  const known = isPhone() ? [...PANES.filter((p) => p !== "demo"), ...SHEETS] : PANES;
+  const next = known.includes(name) ? name : "";
   const prev = current;
   current = next;
   const panel = $("#side-panel");
   if (panel) panel.hidden = !next;
+  panel?.classList.toggle("fit", SHEETS.includes(next));
   // A sheet opens at half again once it has been closed.
   if (!next) sheetFull(false);
   for (const p of $$(".sp-pane")) p.hidden = p.dataset.pane !== next;
@@ -45,7 +51,7 @@ export function setPane(name) {
     b.classList.toggle("on", on);
     b.setAttribute("aria-pressed", String(on));
   }
-  try { localStorage.setItem(KEY, next); } catch { /* private window */ }
+  if (!SHEETS.includes(next)) try { localStorage.setItem(KEY, next); } catch { /* private window */ }
   const scrim = $("#sheet-scrim");
   if (scrim) scrim.hidden = !next;
   for (const fn of watchers) { try { fn(next); } catch (err) { console.error(err); } }
@@ -65,12 +71,24 @@ export function setPane(name) {
 
 export const togglePane = (name) => setPane(current === name ? "" : name);
 
-// setRailCount puts a count on a pane's icon: open positions, alerts set.
+// setRailCount puts a count on a pane's icon: open positions, alerts set. A
+// phone's bar has the positions' as well.
 export function setRailCount(name, n) {
-  for (const b of $$(`.sr-btn[data-pane="${name}"], .mn-btn[data-pane="${name}"]`)) b.dataset.count = n ? String(n) : "";
+  for (const b of $$(`.sr-btn[data-pane="${name}"], .mn-btn[data-counts="${name}"]`)) b.dataset.count = n ? String(n) : "";
+}
+
+// settle puts the panel where it belongs: beside the chart, or on a phone over
+// whatever page is open, since the alerts and a position are asked for from any.
+function settle() {
+  const parts = [$("#sheet-scrim"), $("#side-panel")];
+  if (isPhone()) document.body.append(...parts);
+  else $("#side-rail").before(...parts);
+  if (!isPhone() && SHEETS.includes(current)) setPane("");
 }
 
 export function initSidebar() {
+  settle();
+  matchMedia(PHONE).addEventListener("change", settle);
   for (const b of $$(".sr-btn")) b.addEventListener("click", () => togglePane(b.dataset.pane));
   $("#sp-close")?.addEventListener("click", () => setPane(""));
   $("#sheet-scrim")?.addEventListener("click", () => setPane(""));
@@ -109,11 +127,13 @@ export function sheetFull(on) {
 
 // dragSheet moves a phone's sheet by its handle between its stops: closed,
 // half and full. Let go, it takes the stop nearest its height; a flick takes
-// the next stop its way. A tap on the handle still closes it.
+// the next stop its way. A tap on the handle still closes it. One as tall as
+// what it holds has no stops: it is pulled down, or springs back.
 function dragSheet() {
   const grip = $("#sp-close"), panel = $("#side-panel");
   if (!grip || !panel) return;
   let y0 = 0, t0 = 0, dy = 0, h0 = 0, id = null;
+  const stopped = () => bottomSheet() && !panel.classList.contains("fit");
   grip.addEventListener("pointerdown", (ev) => {
     if (!isPhone()) return;
     id = ev.pointerId; y0 = ev.clientY; t0 = performance.now(); dy = 0;
@@ -124,7 +144,7 @@ function dragSheet() {
   grip.addEventListener("pointermove", (ev) => {
     if (ev.pointerId !== id) return;
     dy = ev.clientY - y0;
-    if (bottomSheet()) panel.style.height = `${Math.max(0, Math.min(fullHeight(), h0 - dy))}px`;
+    if (stopped()) panel.style.height = `${Math.max(0, Math.min(fullHeight(), h0 - dy))}px`;
     else panel.style.transform = `translateY(${Math.max(0, dy)}px)`;
   });
   const end = (ev) => {
@@ -141,8 +161,8 @@ function dragSheet() {
     const swallow = (e) => e.stopImmediatePropagation();
     grip.addEventListener("click", swallow, { capture: true, once: true });
     setTimeout(() => grip.removeEventListener("click", swallow, { capture: true }), 400);
-    if (!bottomSheet()) {
-      // The drawer: pulled down past a quarter, or flicked, it closes.
+    if (!stopped()) {
+      // Pulled down past a quarter, or flicked, it closes.
       if (dy > h0 / 4 || (dy > 30 && speed > 0.6)) setPane("");
       return;
     }

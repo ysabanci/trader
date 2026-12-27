@@ -49,6 +49,9 @@ function write(a, b) {
     if (a.data !== b.data) a.data = b.data;
     return;
   }
+  // A box is the person's: what is typed in it, and what the page has made of
+  // it (textNumbers), stay.
+  if (a.nodeName === "INPUT") return;
   for (const { name } of [...a.attributes]) if (name !== "style" && !b.hasAttribute(name)) a.removeAttribute(name);
   for (const { name, value } of b.attributes) if (name !== "style" && a.getAttribute(name) !== value) a.setAttribute(name, value);
   if (a.style.cssText !== b.style.cssText) a.style.cssText = b.style.cssText;
@@ -279,6 +282,16 @@ export const post = (p, body) => api(p, { method: "POST", body: JSON.stringify(b
 export const put = (p, body) => api(p, { method: "PUT", body: JSON.stringify(body) });
 export const patch = (p, body) => api(p, { method: "PATCH", body: JSON.stringify(body) });
 export const del = (p) => api(p, { method: "DELETE" });
+
+// reread wraps a read that every change asks for. Asked for while one is on its
+// way, it reads once more when that is in, for all who asked meanwhile: the
+// answer under way may have left before the change (and api() gives two asking
+// at once the one answer), which kept an order just placed off the page.
+export function reread(read) {
+  let now = null, next = null;
+  const run = () => (now = Promise.resolve(read()).finally(() => { now = null; }));
+  return () => (now ? next ||= now.catch(() => {}).then(() => { next = null; return run(); }) : run());
+}
 
 /* ── formatting ──────────────────────────────────────────────────────── */
 

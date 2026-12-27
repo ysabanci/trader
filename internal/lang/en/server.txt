@@ -1337,6 +1337,9 @@ to check by hand
 %d firma elle izleniyor
 %d firm(s) watched by hand
 
+henüz okunamadı
+not read yet
+
 ilk okuma birkaç dakika içinde
 first read within a few minutes
 
