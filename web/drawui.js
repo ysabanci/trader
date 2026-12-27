@@ -3,8 +3,8 @@
 // panel. Split out of chart.js, which it shares the chart's state with.
 
 import { alertAt, alertMenuItems, canAlert, openAlertDialog } from "./alerts.js";
-import { $, $$, css, el, guard, placeMenu, svg, toast, FINGER, touchIsClaimed } from "./core.js";
-import { demoMenuItems } from "./demo.js";
+import { $, $$, css, el, guard, placeMenu, svg, toast, FINGER, onPlot, touchIsClaimed } from "./core.js";
+import { demoMenuItems, demoLabel } from "./demo.js";
 import { PALETTE, TOOLS, TOOL_GROUPS, lookOf } from "./tools.js";
 import { TF_SECONDS, leaveSnapshot, price, state } from "./chart.js";
 import { holdMenu, closeMenu } from "./popmenu.js";
@@ -143,7 +143,15 @@ function menuAt(stage, cx, cy, finger = false) {
   // An alert's label or line, over whatever lies under it.
   const alert = finger ? alertAt(x, y, FINGER) : alertAt(x, y);
   if (alert) {
-    openAlertMenu(alert, cx, cy);
+    const anchor = pointAnchor(cx, cy);
+    openNamedMenu("Alarm", alertMenuItems(alert, anchor), anchor);
+    return true;
+  }
+  // A demo label's buttons, for a finger: held, it may yet drag the line.
+  const label = finger ? demoLabel(x, y) : null;
+  if (label) {
+    if (press.down) press.armed = true;
+    else openNamedMenu(label.name, label.rows, pointAnchor(cx, cy));
     return true;
   }
   const item = state.layer.hitItem(x, y);
@@ -183,7 +191,7 @@ function bindLongPress(stage) {
     cancel();
     press.opened = 0;
     press.down = true;
-    if (ev.touches.length !== 1) return;
+    if (ev.touches.length !== 1 || !onPlot(ev)) return;
     press.x = ev.touches[0].clientX;
     press.y = ev.touches[0].clientY;
     press.timer = setTimeout(() => {
@@ -199,12 +207,14 @@ function bindLongPress(stage) {
     if (ev.touches.length !== 1 || Math.hypot(t.clientX - press.x, t.clientY - press.y) > slop) cancel();
   }, { capture: true, passive: true });
   // Lifting the finger that opened the menu is not a tap on what lies under
-  // it now: the menu's first row.
+  // it now: the menu's first row. Lifted before the menu's time, where it
+  // landed, it was a tap: a demo label answers one, the rest is the chart's.
   stage.addEventListener("touchend", (ev) => {
-    const armed = press.armed;
+    const r = stage.getBoundingClientRect();
+    const asks = press.armed || (press.timer && demoLabel(press.x - r.left, press.y - r.top));
     cancel();
     press.down = ev.touches.length > 0;
-    if (armed && menuAt(stage, press.x, press.y, true)) press.opened = Date.now();
+    if (asks && menuAt(stage, press.x, press.y, true)) press.opened = Date.now();
     if (press.opened && ev.cancelable) ev.preventDefault();
   }, { capture: true, passive: false });
   stage.addEventListener("touchcancel", () => { cancel(); press.down = false; }, { capture: true, passive: true });
@@ -248,14 +258,13 @@ function openDrawingMenu(item, x, y) {
   holdMenu(menu);
 }
 
-// openAlertMenu is an alert's own menu, as TradingView's right click on an
-// alert line: edit, stop, remove.
-function openAlertMenu(a, x, y) {
+// openNamedMenu is one thing's own menu, under its name: an alert's, as
+// TradingView's right click on an alert line, or a demo label's.
+function openNamedMenu(name, rows, anchor) {
   closeMenu();
-  const anchor = pointAnchor(x, y);
-  const menu = el("div", { class: "rail-menu draw-ctx" }, [
-    el("div", { class: "grp", text: "Alarm" }),
-    ...alertMenuItems(a, anchor).map((o) => el("button", {
+  const menu = el("div", { class: "rail-menu draw-ctx few" }, [
+    el("div", { class: "grp", text: name }),
+    ...rows.map((o) => el("button", {
       type: "button", class: o.danger ? "danger" : "",
       onclick: () => { closeMenu(); o.run(); },
     }, [el("span", { text: o.label })])),
