@@ -112,7 +112,11 @@ check("OK tek ses: ölçek dışı boyut, büyük harf, kesik yazı, tireli eksi
 
 await pane("");
 const wide = [];
-for (const [w, h] of [[320, 640], [390, 844], [600, 960], [820, 1180], [1024, 768], [844, 390]]) {
+// The bar on top is measured with the longest countdown it can hold: the next
+// release is often days away, which the fixtures' never is.
+const bar = () => js(`(() => { document.querySelector('.cal-pill .cp-full').textContent = '13 g 23 sa'; document.querySelector('.cal-pill .cp-about').textContent = '~23 sa';
+  const top = document.querySelector('.topbar'); return Math.max(top.scrollWidth - top.clientWidth, document.documentElement.scrollWidth - innerWidth); })()`);
+for (const [w, h] of [[320, 640], [360, 780], [390, 844], [600, 960], [820, 1180], [1024, 768], [844, 390]]) {
   await b.send("Emulation.setDeviceMetricsOverride", { width: w, height: h, deviceScaleFactor: 1, mobile: w < 1024 });
   await b.send("Emulation.setTouchEmulationEnabled", { enabled: w < 1024, maxTouchPoints: 5 });
   for (const p of ["/pano", "/haberler", "/journal", "/journal/liste", "/journal/istatistik", "/journal/denemeler", "/journal/ayarlar", "/gorunum", "/pozisyonlar", "/grafik/BTCUSDT/15m"]) {
@@ -120,6 +124,7 @@ for (const [w, h] of [[320, 640], [390, 844], [600, 960], [820, 1180], [1024, 76
     const over = await js(`(() => { const v = [...document.querySelectorAll('.view')].find((x) => !x.hidden); return Math.max(document.documentElement.scrollWidth - innerWidth, v.scrollWidth - v.clientWidth, (document.getElementById('bk-body')?.offsetParent ? document.getElementById('bk-body').scrollWidth - document.getElementById('bk-body').clientWidth : 0)); })()`);
     if (over > 0) wide.push(`${w}×${h} ${p} +${over}`);
   }
+  const top = await bar(); if (top > 0) wide.push(`${w}×${h} üst çubuk +${top}`);
 }
 check("OK 320 pikselden tablete, dik ve yatay hiçbir sayfa yana taşmıyor", !wide.length, wide.join(" · "));
 

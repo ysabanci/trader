@@ -149,17 +149,19 @@ function paintPill(st, now) {
     pill.title = state.error ? `Ekonomik takvim · son indirme hatası: ${state.error}` : "Ekonomik takvim · yaklaşan önemli haber yok";
     return;
   }
-  let time;
+  let time, short;
   let label = headline(g);
   if (st.mode === "block") {
     // Before the print it counts to the release, after it to the end of the
     // window: either way, the time left before a trade may be opened again.
-    time = now < g.ms ? `−${clock(g.ms - now)}` : `+${clock(g.ms + windowMs() - now)}`;
+    short = time = now < g.ms ? `−${clock(g.ms - now)}` : `+${clock(g.ms + windowMs() - now)}`;
     label = (now < g.ms ? "⛔ " : "⛔ yayımlandı · ") + label;
   } else {
     time = countdown(g.ms - now);
+    short = about(g.ms - now);
   }
-  pill.replaceChildren(dot, el("span", { class: "cp-label", text: label }), el("span", { class: "cp-time", text: time }));
+  pill.replaceChildren(dot, el("span", { class: "cp-label", text: label }), el("span", { class: "cp-time" }, [
+    el("span", { class: "cp-full", text: time }), el("span", { class: "cp-about", text: short })]));
   pill.title = `${g.events.map((e) => `${e.currency} · ${e.title}`).join("\n")}\n${stamp(g.ms)} (${tzLabel()})` +
     (state.prefs?.windowMin ? `\nİşlem açma: ±${state.prefs.windowMin} dk` : "");
 }
@@ -175,6 +177,14 @@ function countdown(ms) {
   const m = Math.floor(ms / 60000);
   const d = Math.floor(m / 1440), h = Math.floor((m % 1440) / 60), mm = m % 60;
   return d ? `${d} g ${h} sa` : `${h} sa ${mm} dk`;
+}
+
+// about is the countdown for a phone's bar, which keeps its room for the page's
+// name: to the nearest hour or day, and to the second in the last hour.
+function about(ms) {
+  if (ms < 3600e3) return clock(ms);
+  const h = Math.round(ms / 3600e3);
+  return h < 24 ? `~${h} sa` : `~${Math.round(ms / 86400e3)} g`;
 }
 
 // warn tells the page once when a release enters its warning time and once

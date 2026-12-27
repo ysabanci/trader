@@ -140,6 +140,14 @@ try {
     return list;
   };
   const demos = await choose("Faz 2");
+  // The page's name is read whole beside the largest figures the bar holds.
+  const cut = [];
+  for (const w of [360, 390]) {
+    await send("Emulation.setDeviceMetricsOverride", { width: w, height: 844, deviceScaleFactor: 2, mobile: true }); await sleep(300);
+    const by = await js(`(() => { document.querySelector('#guard-pill .gp-val').textContent = '5,000.00'; const c = document.querySelector('.cal-pill .cp-about'); if (c) c.textContent = '~23 sa'; const t = document.getElementById('m-title'); return t.scrollWidth - t.clientWidth; })()`);
+    if (by > 0) cut.push(`${w}: ${by}`);
+  }
+  check("T21a dar ekranda sayfanın adı kısalmıyor", !cut.length, cut.join(" "));
   const poz = await js(`(() => { const say = (n) => n.innerText.replace(/\\s+/g, ' ').trim(), t = document.getElementById('m-title'); return { whose: say(document.querySelector('.pz-whose')), limits: [...document.querySelectorAll('.pz-limit')].map(say),
     list: Math.round(document.querySelector('.pz-tabs').getBoundingClientRect().bottom), sheet: !document.getElementById('side-panel').hidden, title: t.scrollWidth <= t.clientWidth + 1,
     over: [...document.querySelectorAll('#view-positions *')].filter((n) => n.getBoundingClientRect().right > innerWidth + 1).length }; })()`);
