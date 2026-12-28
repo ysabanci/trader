@@ -3844,5 +3844,5 @@ Arrows one after another: each click adds one. It shows where you expect the pri
 Grafiğin resmi: indir, kopyala, kaydet
 Picture of the chart: download, copy, save
 
-Firmanın vermediği piyasada işlem açılmaz: Breakout'ta forex, Fintokei'de kripto yoktur. Hangi piyasaların olduğu, firmayı seçerken altında yazar. Sayfasında bunu söylemeyen firmaya sınır konmaz.
-You can't trade a market the firm doesn't offer: Breakout has no forex and Fintokei no crypto. The markets a firm has are written under it as you choose it. A firm whose pages don't say so is not limited.
+Firmanın listesinde olmayan sembolde işlem açılmaz: Breakout'ta forex, FXIFY'ın forex planlarında kripto, FTMO'da USDTRY yoktur. Hangi piyasaların olduğu, firmayı seçerken altında kaynağıyla yazar. Listesini yayımlamayan firmaya sınır konmaz; tek hisseler hiçbir firmada denetlenmez.
+You can't trade a symbol that isn't on the firm's list: Breakout has no forex, FXIFY's forex plans no crypto, FTMO no USDTRY. The markets a firm has are written under it, with their source, as you choose it. A firm that doesn't publish its list is not limited, and single stocks are not checked at any firm.

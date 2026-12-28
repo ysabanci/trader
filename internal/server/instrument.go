@@ -9,6 +9,7 @@ import (
 	"strings"
 
 	"trader/internal/instrument"
+	"trader/internal/prop"
 )
 
 // routeInstrument registers the order-ticket endpoints.
@@ -40,8 +41,11 @@ func (s *Server) instrumentSpec(w http.ResponseWriter, r *http.Request) {
 	defer cancel()
 	rate, source := s.quoteRate(ctx, spec.QuoteCurrency, account)
 
+	market, name := prop.Listed(canon)
 	writeJSON(w, http.StatusOK, map[string]any{
-		"spec":            spec,
+		"spec": spec,
+		// What a firm's list of instruments would have it under (prop.Markets).
+		"market": market, "listed": name,
 		"accountCurrency": account,
 		"quoteToAccount":  rate,
 		"rateSource":      source,

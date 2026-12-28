@@ -245,17 +245,17 @@ function paintQuick() {
 }
 
 // refused is why no new trade can be dealt in a symbol: the demo has ended or rests
-// today, or the firm it is held to has no such market. The symbol's class is asked for
+// today, or the firm it is held to does not have it. What the symbol is listed as is asked for
 // once; until it is known nothing is said, and the server refuses by itself.
 function refused(sym) {
   const why = locked(state.view), markets = state.view?.markets;
   if (why || !markets || !sym) return why;
-  const cls = state.specs.get(sym)?.spec?.class;
-  if (!cls && !asked.has(sym)) {
+  const known = state.specs.get(sym);
+  if (!known?.spec && !asked.has(sym)) {
     asked.add(sym);
     specOf(sym).then(() => { paintQuick(); if (state.ticket) syncTicket(); }).catch(() => asked.delete(sym));
   }
-  const what = cls && lacks(markets, cls, sym);
+  const what = known?.spec && lacks(markets, known);
   return what ? `${state.view.account.rules.firm} hesabında ${what} yok` : "";
 }
 const asked = new Set();
@@ -292,7 +292,7 @@ function paintValue(sym, ba) {
 async function specOf(symbol) {
   if (state.specs.has(symbol) && state.specs.get(symbol).spec) return state.specs.get(symbol);
   const res = await api(`/api/instrument?symbol=${encodeURIComponent(symbol)}`);
-  const v = { spec: res.spec, contract: res.spec.contractSize, rate: res.quoteToAccount || 0 };
+  const v = { spec: res.spec, market: res.market, listed: res.listed, contract: res.spec.contractSize, rate: res.quoteToAccount || 0 };
   state.specs.set(symbol, v);
   return v;
 }

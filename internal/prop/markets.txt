@@ -1,0 +1,327 @@
+# What each firm's accounts can deal in, read on the page under its name on 28 December
+# 2026 and written by the names a broker uses. A class with * has instruments the page
+# does not list one by one, one with - has none, and a class that is missing is one the
+# page says nothing of: of those nothing is refused.
+#
+# Futures firms stand by their contracts: 6E for EURUSD, GC for XAUUSD, ES for US500.
+# MyFundedFutures has silver, copper, platinum and gas closed "temporarily" since February.
+# FXIFY sells coins on accounts of their own: "Crypto trading is not available on the FOREX
+# plans". Apex and Maven Trading turn automated readers away, and Audacity Capital and
+# TradeDay do not list what they have: they are not here.
+
+## Alpha Capital
+https://help.alphacapitalgroup.uk/en/articles/8786240-tradeable-assets
+forex AUDCAD AUDCHF AUDJPY AUDNZD AUDUSD CADCHF CADJPY CHFJPY EURAUD EURCAD EURCHF EURGBP EURJPY EURNZD EURUSD GBPAUD GBPCAD GBPCHF GBPJPY GBPNZD GBPSGD GBPUSD NZDCAD NZDCHF NZDJPY NZDUSD USDCAD USDCHF USDJPY
+metals XAUUSD XAGUSD
+energy USOIL UKOIL
+indices US30 NAS100 US500 GER40 UK100 EU50 JP225 HK50
+crypto -
+
+## AquaFunded
+https://www.aquafunded.com/help/cfds/trading-conditions/instruments
+forex *
+metals *
+energy *
+indices *
+crypto *
+
+## Atlas Funded
+https://www.atlasfunded.com/forex
+forex *
+metals *
+energy *
+indices *
+crypto -
+
+## BEM Funding
+https://bemfunding.com/symbols
+forex AUDCAD AUDCHF AUDJPY AUDNZD AUDUSD CADCHF CHFJPY EURAUD EURCAD EURCHF EURCZK EURGBP EURHUF EURJPY EURNOK EURNZD EURPLN EURUSD GBPAUD GBPCAD GBPCHF GBPJPY GBPNZD GBPUSD NZDCAD NZDCHF NZDJPY NZDUSD USDCAD USDCHF USDCZK USDHKD USDHUF USDILS USDJPY
+metals XAUUSD XAGUSD XPTUSD XPDUSD
+energy USOIL UKOIL
+indices US30 EU50 GER40 FRA40 HK50 JP225 US500 UK100 NAS100
+crypto AAVE ADA ATOM AVAX BNB BTC DOGE DOT ETC ETH FIL LINK LTC NEAR OP SOL TRX XRP
+
+## Blue Guardian
+https://blueguardian.com/faq/articles/18426741-cfd-trading-conditions-markets-commissions-and-leverage
+forex *
+metals *
+energy *
+indices *
+crypto *
+
+## Blueberry Funded
+https://help.blueberryfunded.com/en/articles/17060107-which-trading-symbols-are-available
+forex AUDCAD AUDCHF AUDCNH AUDJPY AUDNZD AUDSGD AUDUSD CADCHF CADJPY CHFJPY CHFSGD CNHJPY EURAUD EURCAD EURCHF EURCNH EURGBP EURHKD EURHUF EURJPY EURMXN EURNOK EURNZD EURSEK EURSGD EURUSD EURZAR GBPAUD GBPCAD GBPCHF GBPCNH GBPHKD GBPJPY GBPNOK GBPNZD GBPSEK GBPSGD GBPUSD NOKJPY NOKSEK NZDCAD NZDCHF NZDCNH NZDJPY NZDSGD NZDUSD SGDJPY USDCAD USDCHF USDCNH USDHKD USDHUF USDJPY USDMXN USDNOK USDSEK USDSGD USDTHB USDZAR ZARJPY
+metals XAUUSD XAGUSD XPTUSD XPDUSD COPPER
+energy USOIL UKOIL NATGAS
+indices US30 NAS100 US500 US2000 GER40 UK100 FRA40 EU50 JP225 HK50 AUS200
+crypto 1INCH AAVE ADA ALGO AR ATOM AVAX AXS BAR BAT BCH BNB BTC CELO CELR CHR CHZ COMP CRV DASH DOGE DOT EGLD ENJ ETH FIL FLOW GRT HBAR IOTA KAVA KNC KSM LINK LRC LTC MANA NEAR NEO ONT QTUM SAND SKL SNX SOL STORJ SXP THETA TRX UNI VET XLM XMR XRP XTZ YFI ZEC ZIL ZRX
+
+## Breakout
+https://intercom.help/breakoutprop/en/articles/11644138-what-is-the-available-leverage
+forex -
+metals XAUUSD XAGUSD COPPER
+energy USOIL UKOIL NATGAS
+indices NAS100 US500
+crypto AAVE ADA AIXBT ALGO APT ARB ASTER ATOM AVAX BCH BNB BONK BTC CRV DOGE DOT ENA ETC ETH ETHFI FARTCOIN FIL FLOKI GRASS HBAR HYPE ICP INJ JTO JUP KAITO LDO LIGHTER LINK LIT LTC MON MOODENG NEAR ONDO OP PENDLE PENGU PEPE PNUT POL POPCAT PUMP RENDER S SHIB SOL STX SUI TAO TIA TRUMP TRX UNI VIRTUAL WIF WLD XLM XPL XRP ZEC ZRO
+
+## BrightFunded
+https://brightfunded.com/trading-instruments
+forex AUDCAD AUDCHF AUDJPY AUDNZD AUDUSD CADCHF CADJPY CHFJPY EURAUD EURCAD EURCHF EURGBP EURHKD EURJPY EURMXN EURNOK EURNZD EURPLN EURSEK EURSGD EURTRY EURUSD EURZAR GBPAUD GBPCAD GBPCHF GBPJPY GBPNZD GBPUSD GBPZAR NZDCAD NZDCHF NZDJPY NZDUSD USDCAD USDCHF USDDKK USDHKD USDJPY USDMXN USDNOK USDPLN USDSEK USDSGD USDZAR ZARJPY
+metals *
+energy *
+indices *
+crypto *
+
+## City Traders Imperium
+https://citytradersimperium.com/helpcenter/articles/12877932-platforms-symbols-commissions-spreads-swaps/
+forex AUDCAD AUDCHF AUDJPY AUDNZD AUDUSD CADCHF CADJPY CHFJPY EURAUD EURCAD EURCHF EURGBP EURJPY EURNZD EURUSD GBPAUD GBPCAD GBPCHF GBPJPY GBPNZD GBPUSD NZDCAD NZDCHF NZDJPY NZDUSD USDCAD USDCHF USDJPY
+metals XAUUSD XAGUSD
+energy USOIL UKOIL
+indices US500 NAS100 US30 US2000 GER40 UK100 FRA40 EU50 ES35 JP225 AUS200
+crypto BTC ETH LTC XRP SOL ADA
+
+## Crypto Fund Trader
+https://cryptofundtrader.com/faq/
+forex *
+metals *
+energy *
+indices *
+crypto *
+
+## E8 Markets
+https://help.e8markets.com/en/articles/5514977-what-instruments-are-allowed-to
+forex *
+metals *
+energy *
+indices *
+crypto *
+
+## Finotive Funding
+https://finotivefunding.com/trading-symbols
+forex AUDCAD AUDCHF AUDJPY AUDNZD AUDUSD CADCHF CADJPY CHFJPY EURAUD EURCAD EURCHF EURGBP EURHUF EURJPY EURNZD EURSEK EURTRY EURUSD GBPAUD GBPCAD GBPCHF GBPJPY GBPNZD GBPUSD NZDCAD NZDCHF NZDJPY NZDUSD USDCAD USDCHF USDCNH USDHKD USDHUF USDJPY USDNOK USDSEK USDTRY USDZAR
+metals XAUUSD XAGUSD XPTUSD XPDUSD
+energy USOIL UKOIL NATGAS
+indices US30 NAS100 US500 GER40 UK100 FRA40 EU50 ES35 JP225 HK50 AUS200
+crypto *
+
+## Fintokei
+https://www.fintokei.com/symbols
+forex AUDCAD AUDCHF AUDJPY AUDNZD AUDSGD AUDUSD AUDZAR CADCHF CADJPY CHFHUF CHFJPY CHFZAR EURAUD EURCAD EURCHF EURCZK EURGBP EURHUF EURJPY EURMXN EURNOK EURNZD EURPLN EURSEK EURSGD EURUSD EURZAR GBPAUD GBPCAD GBPCHF GBPJPY GBPNZD GBPSGD GBPUSD GBPZAR NOKSEK NZDCAD NZDCHF NZDJPY NZDSEK NZDSGD NZDUSD SGDJPY USDCAD USDCHF USDCZK USDHUF USDILS USDJPY USDMXN USDNOK USDPLN USDSEK USDSGD USDZAR ZARJPY
+metals XAUUSD XAGUSD XPTUSD XPDUSD
+energy USOIL UKOIL NATGAS
+indices US30 NAS100 US500 GER40 UK100 FRA40 EU50 JP225 AUS200
+crypto ADA BTC DOGE ETH LINK SOL XLM XRP
+
+## For Traders
+https://fortraders.com/trading-instruments
+forex AUDCAD AUDCHF AUDJPY AUDNZD AUDUSD CADCHF CADJPY CHFJPY EURAUD EURCAD EURCHF EURGBP EURJPY EURNOK EURNZD EURPLN EURSEK EURUSD GBPAUD GBPCAD GBPCHF GBPJPY GBPNZD GBPUSD NZDCAD NZDCHF NZDJPY NZDUSD SGDJPY USDCAD USDCHF USDHKD USDJPY USDMXN USDNOK USDPLN USDSEK USDSGD USDZAR
+metals XAUUSD XAGUSD XPTUSD XPDUSD COPPER
+energy USOIL UKOIL NATGAS
+indices US30 NAS100 US500 GER40 UK100 FRA40 EU50 JP225 HK50 AUS200
+crypto *
+
+## FTMO
+https://ftmo.com/en/symbols/
+forex AUDCAD AUDCHF AUDJPY AUDNZD AUDUSD CADCHF CADJPY CHFJPY EURAUD EURCAD EURCHF EURCZK EURGBP EURHUF EURJPY EURNOK EURNZD EURPLN EURUSD GBPAUD GBPCAD GBPCHF GBPJPY GBPNZD GBPUSD NZDCAD NZDCHF NZDJPY NZDUSD USDCAD USDCHF USDCNH USDCZK USDHKD USDHUF USDILS USDJPY USDMXN USDNOK USDPLN USDSEK USDSGD USDZAR
+metals XAUUSD XAGUSD XPTUSD XPDUSD COPPER
+energy USOIL UKOIL NATGAS
+indices US30 NAS100 US500 US2000 GER40 UK100 FRA40 EU50 ES35 JP225 HK50 AUS200 DXY
+crypto AAVE ADA ALGO AVAX BAR BCH BNB BTC DASH DOGE DOT ETC ETH FET GALA GRT HBAR ICP IMX LINK LTC MANA NEAR NEO SAND SOL UNI VET XLM XMR XRP XTZ
+
+## Funded Trader Markets
+https://fundedtradermarkets.com/instruments-specification
+forex AUDCAD AUDJPY AUDNZD AUDUSD CADCHF CADJPY CHFJPY EURAUD EURCAD EURCHF EURGBP EURJPY EURNZD EURUSD GBPAUD GBPCAD GBPCHF GBPJPY GBPNZD GBPUSD NZDCAD NZDCHF NZDJPY NZDUSD USDCAD USDCHF USDJPY
+metals XAUUSD XAGUSD
+energy USOIL UKOIL
+indices US30 NAS100 US500 GER40 UK100 JP225
+crypto AAVE ADA ALGO APT ARB ATOM AVAX BCH BNB BTC CAKE DASH DOGE DOT DYDX EGLD ETC ETH FIL GRT HBAR IMX LINK LTC MKR NEAR RENDER SOL SUI THETA TON TRUMP TRX UNI WIF XLM XMR XRP XTZ
+
+## FundedNext
+https://fundednext.com/general-rules/cfds/symbols-and-conditions
+forex *
+metals *
+energy *
+indices *
+crypto *
+
+## FunderPro
+https://funderpro.com/
+forex *
+metals *
+energy *
+indices *
+crypto *
+
+## Funding Traders
+https://fundingtraders.com/prop-firm-markets
+forex *
+metals XAUUSD XAGUSD
+energy *
+indices *
+crypto *
+
+## FundingPips
+https://ctrader.com/prop-firms/fundingpips
+forex *
+metals *
+energy *
+indices *
+crypto *
+
+## FXIFY
+https://fxify.com/faqs/all-faqs/what-instruments-are-offered-by-fxify/
+forex AUDCAD AUDCHF AUDJPY AUDNZD AUDUSD CADCHF CADJPY CHFJPY EURAUD EURCAD EURCHF EURGBP EURJPY EURMXN EURNZD EURTRY EURUSD GBPAUD GBPCAD GBPCHF GBPJPY GBPNZD GBPUSD NZDCAD NZDCHF NZDJPY NZDUSD USDCAD USDCHF USDCNH USDCZK USDDKK USDHKD USDHUF USDILS USDJPY USDMXN USDNOK USDPLN USDSEK USDSGD USDTRY USDZAR
+metals XAUUSD XAGUSD XPTUSD XPDUSD
+energy USOIL UKOIL NATGAS
+indices US30 NAS100 US500 US2000 GER40 UK100 EU50 ES35 JP225 HK50 AUS200 VIX
+crypto -
+
+## Goat Funded Trader
+https://help.goatfundedtrader.com/1-step.html
+forex *
+metals *
+energy *
+indices *
+crypto *
+
+## HyroTrader
+https://www.hyrotrader.com/faq/hyro-platform/what-can-i-trade-on-hyro/
+forex -
+metals *
+energy *
+indices *
+crypto *
+
+## IC Funded
+https://ctrader.com/prop-firms/icfunded
+forex *
+metals *
+energy *
+indices *
+crypto *
+
+## Instant Funding
+https://instantfunding.com/help/what-instruments-do-you-have/
+forex AUDCAD AUDCHF AUDJPY AUDNZD AUDUSD CADCHF CADJPY CHFJPY EURAUD EURCAD EURCHF EURGBP EURHUF EURJPY EURNZD EURPLN EURTRY EURUSD GBPAUD GBPCAD GBPCHF GBPJPY GBPNZD GBPUSD GBPZAR NZDCAD NZDCHF NZDJPY NZDUSD USDCAD USDCHF USDCNH USDCZK USDHUF USDJPY USDMXN USDPLN USDSEK USDSGD USDZAR
+metals XAUUSD XAGUSD
+energy USOIL UKOIL
+indices US30 NAS100 US500 GER40 UK100 FRA40 EU50 ES35 JP225 HK50 AUS200
+crypto BTC ETH LTC SOL DOGE BCH XRP DOT ADA
+
+## Lark Funding
+https://larkfunding.com/
+forex *
+metals *
+indices *
+crypto *
+
+## Leveraged
+https://getleveraged.com/faq/what-symbols-can-i-trade/
+forex *
+metals *
+energy *
+indices *
+crypto *
+
+## Ment Funding
+https://mentfunding.com/commissions-and-products/
+forex AUDCAD AUDCHF AUDJPY AUDNZD AUDUSD CADCHF CADJPY CHFJPY EURAUD EURCAD EURCHF EURGBP EURJPY EURNOK EURNZD EURSEK EURSGD EURUSD GBPAUD GBPCAD GBPCHF GBPJPY GBPNZD GBPUSD NZDCAD NZDCHF NZDJPY NZDUSD USDCAD USDCHF USDCNH USDJPY USDMXN USDNOK USDSEK USDSGD USDZAR
+metals XAUUSD XAGUSD XPTUSD COPPER
+energy USOIL UKOIL NATGAS
+indices US30 NAS100 US500 US2000 GER40 UK100 FRA40 EU50 JP225
+crypto *
+
+## Mubite
+https://mubite.com/en/frequently-asked-questions/can-i-trade-forex
+forex -
+metals *
+energy *
+crypto *
+
+## MyFundedFutures
+https://help.myfundedfutures.com/en/articles/9735811-futures-instrument-list
+forex EURUSD GBPUSD USDJPY AUDUSD USDCAD USDCHF NZDUSD
+metals XAUUSD
+energy USOIL
+indices US500 NAS100 US30 US2000 JP225
+crypto BTC ETH
+
+## Nordic Funder
+https://www.nordicfunder.com/programs/fx-cfd/
+forex *
+metals *
+energy *
+indices *
+crypto *
+
+## OneFunded
+https://help.onefunded.com/instruments/
+forex *
+metals *
+energy *
+indices *
+crypto *
+
+## QT Funded
+https://qtfunded.quanttekel.com/faq.html
+forex *
+metals *
+indices *
+crypto *
+
+## SFX Funded
+https://sfxfunded.com/help/instruments
+forex AUDCAD AUDCHF AUDJPY AUDNZD AUDUSD CADCHF CADJPY CHFJPY EURAUD EURCAD EURCHF EURGBP EURJPY EURNOK EURNZD EURPLN EURSEK EURTRY EURUSD GBPAUD GBPCAD GBPCHF GBPJPY GBPNZD GBPUSD NZDCAD NZDCHF NZDJPY NZDUSD USDCAD USDCHF USDCNH USDJPY USDMXN USDNOK USDSEK USDSGD USDTRY USDZAR
+metals XAUUSD XAGUSD XPTUSD COPPER
+energy USOIL UKOIL NATGAS
+indices US30 NAS100 US2000 UK100 FRA40 EU50 JP225 HK50 AUS200 DXY
+crypto AAVE ADA BCH BNB BSV BTC DASH DOGE EOS ETH LINK LTC SOL THETA TRX UNI VET XEM XLM XMR XRP
+
+## The Trading Pit
+https://www.thetradingpit.com/cfds-prop-trading
+forex AUDCAD AUDCHF AUDJPY AUDNZD AUDUSD CADCHF CADJPY CHFJPY EURAUD EURCAD EURCHF EURCZK EURDKK EURGBP EURHKD EURHUF EURJPY EURMXN EURNOK EURNZD EURPLN EURSEK EURSGD EURUSD EURZAR GBPAUD GBPCAD GBPCHF GBPCZK GBPDKK GBPHKD GBPHUF GBPJPY GBPNOK GBPNZD GBPPLN GBPSEK GBPUSD GBPZAR NZDCAD NZDCHF NZDJPY NZDSGD NZDUSD USDCAD USDCHF USDCNH USDCZK USDDKK USDHKD USDHUF USDJPY USDMXN USDNOK USDPLN USDSEK USDSGD USDZAR
+metals XAUUSD XAGUSD XPTUSD XPDUSD COPPER
+energy USOIL UKOIL NATGAS
+indices US30 NAS100 US500 GER40 UK100 EU50 JP225 HK50 AUS200 DXY VIX
+crypto ADA AVAX BCH BTC DOGE EOS ETH LINK LTC POL SOL SUI TRUMP XLM XRP
+
+## The5ers
+https://the5ers.com/asset-specifications/
+forex *
+metals *
+energy *
+indices *
+crypto *
+
+## ThinkCapital
+https://www.thinkcapital.com/tc-faqs/general-faqs/leverage-commission-and-swap-charges-structure/
+forex *
+metals *
+energy *
+indices *
+crypto *
+
+## Top One Trader
+https://help.toponetrader.com/en/articles/8318925-which-instruments-can-i-trade
+forex *
+metals XAUUSD XAGUSD
+energy -
+indices US30 NAS100 US500 US2000 GER40 UK100 FRA40 EU50 ES35 JP225 HK50 AUS200
+crypto BTC ETH
+
+## Topstep
+https://help.topstep.com/en/articles/8284206-when-and-what-products-can-i-trade
+forex EURUSD GBPUSD USDJPY AUDUSD USDCAD USDCHF NZDUSD USDMXN
+metals XAUUSD XAGUSD COPPER XPTUSD
+energy USOIL NATGAS
+indices US500 NAS100 US30 US2000 JP225
+crypto BTC ETH
+
+## WSFunded
+https://ctrader.com/prop-firms/wsfunded
+forex *
+metals *
+energy *
+indices *
+crypto *

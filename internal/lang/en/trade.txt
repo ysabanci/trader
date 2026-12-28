@@ -2630,11 +2630,17 @@ P&L ($)
 `${state.view.account.rules.firm} hesabında ${what} yok`
 `${state.view.account.rules.firm} accounts have no ${what}`
 
-bu sembol
-such symbol
-
 enerji
 energy
 
-`Yalnız şunlar işlem görüyor: ${marketText(p.markets)}.`
-`Only these can be traded: ${marketText(p.markets)}.`
+`${name} yok`
+`no ${name}`
+
+İşlem gören piyasalar (
+Markets you can trade (
+
+firmanın sayfası
+the firm's page
+
+. Demo başkasını açtırmaz.
+. The demo allows no others.

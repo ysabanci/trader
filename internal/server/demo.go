@@ -87,8 +87,8 @@ type demoView struct {
 	Starts map[string]float64  `json:"starts"`
 	Books  map[string]demoBook `json:"books"`
 	Fees   demoFees            `json:"fees"`
-	// Markets is what the firm it is held to has, nil when nothing is left out.
-	Markets   prop.Markets         `json:"markets,omitempty"`
+	// Markets is what the firm it is held to has, nil where nobody says.
+	Markets   *prop.Markets        `json:"markets,omitempty"`
 	Equity    float64              `json:"equity"`
 	Float     float64              `json:"float"`
 	Positions []demoPosition       `json:"positions"`

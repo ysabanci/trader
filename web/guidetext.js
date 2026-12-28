@@ -502,7 +502,7 @@ export const SECTIONS = [
       { h: "Günlük, prop ve Telegram" },
       { p: "Açılan her demo pozisyonu **İşlem günlüğüne** de yazılır ve kapanınca orada da kapanır; böylece R, isabet ve beklenti istatistikleri demo işlemlerini de sayar. Pozisyon açıkken gördüğü en kötü ve en iyi fiyatı (MAE / MFE; long'da bid, short'ta ask) sunucu izler ve kapanışta günlüğe yazar. Günlükte bir demo işleminin fiyatları değiştirilemez, setup ve not yazılabilir. Üst çubuktaki **Prop bekçisi** firma kurallarıyla süren demonu izler; gerçek hesabını izliyorsan demo işlemleri ona sayılmaz. Denemenin işlemleri günlükte kendi adıyla ayrı bir hesaptır. Telegram bağlıysa dolan limit/stop emri, SL, TP ve denemenin sonucu tek satırla gelir (örneğin **🛑 Demo BTC long SL 74.7K · −111.70$**); yönetici hesabında tablodaki **Demo hesap** satırından açılıp kapanır." },
       { tip: "Maliyet, seçilen firmanın komisyonu ve spread'dir; swap ve gece taşıma ücreti kesilmez. Binance'te gerçek bid/ask kullanılır, Yahoo'dan gelen piyasalarda (forex, vadeli, hisse) bid ve ask son fiyattır, yani spread sıfırdır. Fiyat bir seviyenin üstünden atlarsa SL o anki fiyattan dolar; gerçek bir stop emri gibi kayma olur." },
-      { tip: "Firmanın vermediği piyasada işlem açılmaz: Breakout'ta forex, Fintokei'de kripto yoktur. Hangi piyasaların olduğu, firmayı seçerken altında yazar. Sayfasında bunu söylemeyen firmaya sınır konmaz." },
+      { tip: "Firmanın listesinde olmayan sembolde işlem açılmaz: Breakout'ta forex, FXIFY'ın forex planlarında kripto, FTMO'da USDTRY yoktur. Hangi piyasaların olduğu, firmayı seçerken altında kaynağıyla yazar. Listesini yayımlamayan firmaya sınır konmaz; tek hisseler hiçbir firmada denetlenmez." },
     ],
   },
 

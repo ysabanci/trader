@@ -1,88 +1,142 @@
 package prop
 
 import (
+	_ "embed"
+	"fmt"
 	"slices"
 	"strings"
 
 	"trader/internal/instrument"
 )
 
-// Markets is what a firm's accounts can deal in: the classes by the names Costs has
-// for them, each with the only instruments of it the firm has (as the panel refers to
-// them), or none where it has them all.
-type Markets map[string][]string
-
-// all stands for every instrument of a class.
-var all = []string{}
-
-// cfds are the markets of a firm with everything but coins.
-var cfds = Markets{"forex": all, "metals": all, "energy": all, "indices": all}
-
-// markets is kept for the firms that leave out something the demo account deals in,
-// read on their own pages on 28 December 2026. A firm that is not here has all five
-// classes, or does not say: what cannot be shown is not refused. A key may name one
-// programme ("Firm/Program"), as in costs.
-var markets = map[string]Markets{
-	// "Forex, metals, indices, and commodities from one account."
-	// https://alphacapitalgroup.uk/symbols
-	"Alpha Capital": cfds,
-	// "44 FX pairs, metals, energy and 10 index CFDs." https://www.atlasfunded.com/forex
-	"Atlas Funded": cfds,
-	// "We currently don't offer crypto or stock trading." https://www.fintokei.com/protrader/
-	"Fintokei": cfds,
-	// Besides coins: "XYZ100, S&P500, Crude Oil, Silver, Gold, Brent Oil, Copper, Natgas,
-	// and single stocks". https://intercom.help/breakoutprop/en/articles/16003913
-	"Breakout": {"crypto": all, "metals": {"binancef:XAUUSDT", "binancef:XAGUSDT", "binancef:COPPERUSDT"},
-		"energy": {"binancef:CLUSDT", "binancef:BZUSDT", "binancef:NATGASUSDT"}, "indices": {"hl:XYZ100", "hl:SP500"}},
-	// "700+ USDT perpetual pairs … Besides crypto, this includes tokenized stocks and
-	// metals, for example … the S&P 500, gold and silver": the rest of those is not told.
-	// https://www.hyrotrader.com/faq/hyro-platform/what-can-i-trade-on-hyro/
-	"HyroTrader": {"crypto": all, "metals": all, "energy": all, "indices": all},
-	// "Trade Bitcoin, Ethereum, Solana and more, on Bybit or Cleo." https://mubite.com/en
-	"Mubite": {"crypto": all},
+// Markets is what a firm's accounts can deal in: by the name Costs has for a class,
+// the instruments of it by their brokers' names, Every alone where the firm has more
+// of them than it lists, and none where it has none. A class that is not there is one
+// the firm says nothing of.
+type Markets struct {
+	Has map[string][]string `json:"has"`
+	// Page is where the firm says so, read on MarketsRead.
+	Page string `json:"page"`
 }
 
-// marketsOf is a firm's markets, a programme's own where it has them; nil where
-// nothing is known to be left out.
-func marketsOf(firm, program string) Markets {
-	if m, ok := markets[firm+"/"+program]; ok {
-		return m
+// Every stands for all of a class.
+const Every = "*"
+
+// MarketsRead is the day the firms' pages were read.
+const MarketsRead = "2026-12-28"
+
+//go:embed markets.txt
+var marketsText string
+
+var markets = parseMarkets(marketsText)
+
+// parseMarkets reads markets.txt: a firm, its page, and a line to a class.
+func parseMarkets(text string) map[string]*Markets {
+	out, firm := map[string]*Markets{}, (*Markets)(nil)
+	for line := range strings.Lines(text) {
+		line = strings.TrimSpace(line)
+		name, titled := strings.CutPrefix(line, "## ")
+		class, what, _ := strings.Cut(line, " ")
+		switch {
+		case titled:
+			firm = &Markets{Has: map[string][]string{}}
+			out[name] = firm
+		case line == "" || strings.HasPrefix(line, "#"):
+		case strings.HasPrefix(line, "https://"):
+			firm.Page = line
+		case marketNames[class] == "":
+			panic(fmt.Sprintf("prop: markets.txt: %q", line)) // a release that cannot be read; markets_test reads it
+		case what == "-":
+			firm.Has[class] = []string{}
+		default:
+			firm.Has[class] = strings.Fields(what)
+		}
 	}
-	return markets[firm]
+	return out
 }
 
-// MarketsFor is what an account held to p can deal in, nil when that is not limited.
-func MarketsFor(p *Profile) Markets {
+// MarketsFor is what an account held to p can deal in, nil for one held to nobody's
+// rules, or to those of a firm that does not say.
+func MarketsFor(p *Profile) *Markets {
 	if p == nil {
 		return nil
 	}
-	return marketsOf(p.Firm, p.Program)
+	return markets[p.Firm]
 }
 
-// classes are the instrument classes by Markets' names, with what each is called.
-var classes = map[instrument.Class][2]string{
-	instrument.ClassForex: {"forex", "forex"}, instrument.ClassForexJPY: {"forex", "forex"},
-	instrument.ClassMetal: {"metals", "metal"}, instrument.ClassEnergy: {"energy", "enerji"},
-	instrument.ClassIndex: {"indices", "endeks"}, instrument.ClassCrypto: {"crypto", "kripto"},
-}
+// marketNames is what each class is called where a firm has none of it.
+var marketNames = map[string]string{"forex": "forex", "metals": "metal", "energy": "enerji", "indices": "endeks", "crypto": "kripto"}
 
-// Lacks is what m has not that symbol needs: its class, or the instrument alone; ""
-// for one that can be dealt in. A single share is never refused: it is classed with the
-// indices, and which shares a firm has is not kept here.
-func (m Markets) Lacks(symbol string) string {
-	c, known := classes[instrument.Infer(symbol).Class]
-	if m == nil || !known {
+// Lacks is what m has not that symbol needs: the class where the firm has none of it,
+// else the instrument by its broker's name; "" for one that can be dealt in, and for one
+// nothing is known of.
+func (m *Markets) Lacks(symbol string) string {
+	if m == nil {
 		return ""
 	}
-	if c[0] == "indices" && !strings.HasPrefix(symbol, "hl:") && !strings.HasPrefix(symbol, "yahoo:^") {
-		return ""
-	}
-	only, has := m[c[0]]
+	class, name := Listed(symbol)
+	has, said := m.Has[class]
 	switch {
-	case !has:
-		return c[1]
-	case len(only) > 0 && !slices.Contains(only, symbol):
-		return "bu sembol"
+	case !said || slices.Contains(has, Every):
+		return ""
+	case len(has) == 0:
+		return marketNames[class]
+	case name == "" || slices.Contains(has, name):
+		return ""
 	}
-	return ""
+	return name
+}
+
+// Listed is the class of the instrument symbol refers to and what a broker lists it as;
+// no name for one a firm's list would not have by a name of ours (a single share), whose
+// class is then none either. The futures and the tokens the panel has beside gold stand
+// for what they follow.
+func Listed(symbol string) (class, name string) {
+	_, sym, _ := strings.Cut(strings.ToUpper(symbol), ":")
+	if at, ok := listed[sym]; ok {
+		return at[0], at[1]
+	}
+	if pair, ok := strings.CutSuffix(sym, "=X"); ok { // Yahoo's
+		if len(pair) == 3 { // JPY=X is the dollar's
+			pair = "USD" + pair
+		}
+		return "forex", pair
+	}
+	switch instrument.Infer(symbol).Class {
+	case instrument.ClassForex, instrument.ClassForexJPY:
+		return "forex", sym
+	case instrument.ClassMetal:
+		return "metals", sym
+	case instrument.ClassEnergy:
+		return "energy", sym
+	case instrument.ClassIndex:
+		if strings.HasPrefix(sym, "^") {
+			return "indices", sym
+		}
+	case instrument.ClassCrypto:
+		for _, quote := range []string{"USDT", "USDC", "FDUSD", "BUSD", "USD", "TRY", "EUR"} {
+			if base, ok := strings.CutSuffix(sym, quote); ok && base != "" {
+				return "crypto", strings.TrimPrefix(base, "1000")
+			}
+		}
+		return "crypto", sym
+	}
+	return "", ""
+}
+
+// listed are the instruments whose name here is not the one a broker lists.
+var listed = map[string][2]string{
+	"XAUUSDT": {"metals", "XAUUSD"}, "PAXGUSDT": {"metals", "XAUUSD"}, "GC=F": {"metals", "XAUUSD"},
+	"XAGUSDT": {"metals", "XAGUSD"}, "SI=F": {"metals", "XAGUSD"},
+	"XPTUSDT": {"metals", "XPTUSD"}, "PL=F": {"metals", "XPTUSD"},
+	"COPPERUSDT": {"metals", "COPPER"}, "HG=F": {"metals", "COPPER"},
+	"CLUSDT": {"energy", "USOIL"}, "CL=F": {"energy", "USOIL"},
+	"BZUSDT": {"energy", "UKOIL"}, "BZ=F": {"energy", "UKOIL"},
+	"NATGASUSDT": {"energy", "NATGAS"}, "NG=F": {"energy", "NATGAS"},
+	"SP500": {"indices", "US500"}, "^GSPC": {"indices", "US500"}, "ES=F": {"indices", "US500"},
+	"XYZ100": {"indices", "NAS100"}, "^NDX": {"indices", "NAS100"}, "NQ=F": {"indices", "NAS100"},
+	"^DJI": {"indices", "US30"}, "YM=F": {"indices", "US30"}, "^RUT": {"indices", "US2000"}, "RTY=F": {"indices", "US2000"},
+	"^GDAXI": {"indices", "GER40"}, "^FTSE": {"indices", "UK100"}, "^FCHI": {"indices", "FRA40"}, "^STOXX50E": {"indices", "EU50"},
+	"^IBEX": {"indices", "ES35"}, "^N225": {"indices", "JP225"}, "^HSI": {"indices", "HK50"}, "^AXJO": {"indices", "AUS200"},
+	"^XU100.IS": {"indices", "TR100"}, "DX-Y.NYB": {"indices", "DXY"}, "^VIX": {"indices", "VIX"}, "^TNX": {"indices", "US10Y"},
 }

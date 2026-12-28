@@ -245,10 +245,11 @@ try {
   await js(`document.querySelector('.tab[data-view="chart"]').click()`); await load("yahoo:EURUSD=X", "15m"); await sleep(1500);
   const euro = await js(`({ off: document.getElementById('dq-buy').disabled, why: document.getElementById('dq-buy').title || document.getElementById('dq-buy').dataset.tip })`);
   const refusedOrder = await postJSON("/api/demo/orders", { symbol: "yahoo:EURUSD=X", side: "long", type: "limit", lots: 0.1, price: 0.5 });
+  await shot("trials_refused");
   await load(SYM, "15m"); await sleep(1500);
   const coin = await js(`({ off: document.getElementById('dq-buy').disabled, why: document.getElementById('dq-buy').title || document.getElementById('dq-buy').dataset.tip })`);
   check("T28 Breakout demosunda forex açılmıyor, nedeni düğmede; kripto açılıyor; firmanın notu piyasalarını yazıyor",
-    firm === "Breakout" && /işlem görüyor: metal \(XAUUSD.*endeks \(NAS100, US500\), kripto/.test(picked.note) && euro.off && euro.why === "Breakout hesabında forex yok"
+    firm === "Breakout" && /forex yok · metal: XAUUSD, XAGUSD, COPPER · enerji: USOIL, UKOIL, NATGAS · endeks: NAS100, US500 · kripto \(\d+\)/.test(picked.note) && euro.off && euro.why === "Breakout hesabında forex yok"
     && refusedOrder.status === 400 && /Breakout hesabında forex yok/.test(JSON.stringify(refusedOrder.body)) && !coin.off, JSON.stringify({ firm, picked, euro, refusedOrder, coin }));
   // The suites after this one find a free demo, as it did.
   for (const p of (await view()).positions) await postJSON(`/api/demo/positions/${p.id}/close`, {});
