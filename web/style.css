@@ -2966,7 +2966,7 @@ h2.cal-title { margin: 0 var(--space-2); font: 600 var(--fs-16) var(--sans); }
 .dj-side.pos { color: var(--up); }
 .dj-side.neg { color: var(--down); }
 .dj-res { font-size: var(--fs-11); padding: 1px var(--space-3); border-radius: var(--r-s); }
-.dj-sum { font-size: var(--fs-12); }
+.dj-sum { flex: 1 1 110px; min-width: 0; font-size: var(--fs-12); } /* its pieces wrap, not the buttons after it */
 .dj-sum > span { margin-inline-end: 10px; }
 .dj-pnl { margin-left: auto; font: 600 var(--fs-14) var(--sans); font-variant-numeric: tabular-nums; }
 .dj-pnl.pos { color: var(--up); }

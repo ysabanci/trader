@@ -32,7 +32,7 @@ export const refill = (node, ...parts) => node.replaceChildren(...parts.filter((
 
 // figures is a text with its numbers in the text's own ink (<b>, .facts): they are
 // what a grey line is read for, and in one grey string they are lost.
-const FIGURE = /([+−±-]?[%$]?\d[\d.,:/]*(?:\s?[%$€]|[KMBRZ](?!\p{L}))?)/u;
+const FIGURE = /([+−±-]?[%$]?\d[\d.,:/]*(?:\s?[%$€]|[KMBRZhdmw](?!\p{L}))?)/u;
 export const figures = (text) => String(text).split(FIGURE).map((x, i) => (i % 2 ? el("b", { text: x }) : x)).filter(Boolean);
 
 // facts takes a line of "a · b · c" apart: its pieces stand apart by room. The dots

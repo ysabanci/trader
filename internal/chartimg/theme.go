@@ -25,7 +25,7 @@ type Theme struct {
 // web/themes.css.
 var Default = Theme{
 	Page: rgb(0x121315), Ground: rgb(0x1a1b1d), Grid: rgb(0x2d2e30), Border: rgb(0x2d2e30),
-	Ink: rgb(0xefeff1), Ink2: rgb(0xa6a8aa), Muted: rgb(0x939597),
+	Ink: rgb(0xefeff1), Ink2: rgb(0xb4b6b8), Muted: rgb(0x9c9ea0),
 	Up: rgb(0x4fd1a6), Down: rgb(0xfe615f), CandleUp: rgb(0x4fd1a6), CandleDown: rgb(0xfe615f),
 	EdgeUp: rgb(0x4fd1a6), EdgeDown: rgb(0xfe615f), Last: rgb(0xefeff1), OnLast: rgb(0x1a1b1d),
 }
