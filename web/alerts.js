@@ -924,7 +924,7 @@ function levelSwitches(sym) {
           }
           await refresh();
         }),
-      }, [el("b", { text: label }), el("small", { text: sub })]);
+      }, [el("b", { text: label }), el("small", {}, figures(sub))]);
     })),
   ]);
 }
@@ -957,7 +957,7 @@ function ictSection() {
       p.zones.length ? p.zones.join(", ") : null].filter(Boolean).join(" · ")
     : "kapalı";
   return el("details", { class: "alert-ict", open: st.open ? "" : null, ontoggle: (ev) => { st.open = ev.currentTarget.open; } }, [
-    el("summary", {}, [el("span", { text: "Seçim" }), el("span", { class: "muted alert-ict-sum", text: summary })]),
+    el("summary", {}, [el("span", { text: "Seçim" }), el("span", { class: "alert-ict-sum facts" }, facts(summary))]),
     el("div", { class: "alert-ict-body" }, [
       d.phone ? null : el("div", { class: "muted", text: "Telegram ya da bildirim açık değil — ICT alarmları yalnız oralara gelir." }),
       el("span", { class: "muted", text: `Semboller · izleme listen, en fazla ${d.max}` }),
