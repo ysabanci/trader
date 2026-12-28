@@ -9,9 +9,10 @@
 // trades are priced here against the live quotes — so the floors move with the
 // market, tick by tick.
 
-import { $, el, refill, amend, paced, svg, api, post, del, toast, guard, onLive, marketQuote, money, signed, ticker, ask, meterBar, nearness } from "./core.js";
+import { $, el, refill, amend, paced, svg, api, post, del, toast, guard, onLive, marketQuote, money, signed, ticker, ask, meterBar, nearness, standRow } from "./core.js";
 import { chime } from "./alerts.js";
 import { propPicker, loadPresets, nextPhase, profileName, rulesOf, rule } from "./proppick.js";
+import { asks } from "./demotrials.js";
 import { standing } from "./trialmath.js";
 
 const state = {
@@ -381,50 +382,37 @@ function render() {
   }
   const m = measure();
   const p = v.profile;
-  const st = v.standing, demo = !!v.trial;
+  const st = v.standing, demo = !!v.trial, cash = cashOf(p);
   const tab = (of, text) => el("button", { type: "button", class: "tf-chip" + ((of === "demo") === demo ? " on" : ""), "aria-pressed": String((of === "demo") === demo), text, onclick: () => { choose(of); render(); } });
   const parts = [
     el("div", { class: "pop-head guard-head" }, [
       el("div", {}, [
         el("div", { text: demo ? p.name : profileName(p) }),
-        el("div", { class: "guard-sub", title: demo ? null : "Firmadaki gerçek hesabını izler; demo işlemlerin buna sayılmaz. Platformdan saparsa Bakiye'den düzelt.", text: `${demo ? "demo hesabın" : "gerçek hesabın"}${p.currency === "USD" ? "" : ` · ${p.currency}`} · günlük limitin yenilenmesi ${clock(st.nextReset)}` }),
+        el("div", { class: "guard-sub", title: demo ? null : "Firmadaki gerçek hesabını izler; demo işlemlerin buna sayılmaz. Platformdan saparsa Bakiye'den düzelt.", text: demo ? "demo hesabın" : "gerçek hesabın" }),
       ]),
       demo ? null : el("button", { type: "button", class: "ghost small", text: "Bakiye", title: "Platformdaki bakiyeyi gir", onclick: () => { state.editing = true; render(); } }),
     ]),
     // Both there: which one the figures, and the one in the top bar, are of.
     state.demo && state.real?.standing ? el("div", { class: "tf-chips guard-of", role: "group", "aria-label": "Hangi hesap" }, [tab("demo", "Demo"), tab("real", "Gerçek hesap")]) : null,
-    el("div", { class: "guard-figures" }, [
-      figure("Net değer", money(m.equity), "", m.unpriced ? `${m.unpriced} pozisyonun fiyatı yok` : "canlı",
-        `Net değer = bakiye + açık K/Z\n= ${money(st.balance)} ${plus(m.open)}`),
-      figure("Bakiye", money(st.balance), "", "", demo
+    // Between losing and passing on one bar, as on Pano and in the demo's pane;
+    // under its two ends what is left on either side, in words.
+    el("div", { class: "guard-stand" }, [
+      standRow({ floor: m.overall?.floor, start: p.initialBalance, target: m.target?.level, now: m.equity, day: m.daily?.floor, unit: unitOf(p) }, "", [],
+        el("span", { class: "st-worth", "data-money": "", text: `net değer ${cash(m.equity)}`, title: `Net değer = bakiye + açık K/Z\n= ${money(st.balance)} ${plus(m.open)}` })),
+      m.binding || m.target ? el("div", { class: "guard-ends" }, [toLose(m, v) || el("div"), toPass(m, v)]) : null,
+      !demo && m.target?.left <= 0 && nextPhase(state.presets, p) ? el("button", { type: "button", class: "primary small guard-next", text: passed(nextPhase(state.presets, p)), onclick: () => advance(p, nextPhase(state.presets, p)) }) : null,
+    ]),
+    el("div", { class: "guard-rows" }, [
+      stopsRow(m, cash),
+      otherLimit(m, v),
+      row("Bugün kapanan", `${change(st.today)}\u00a0${unitOf(p)}`, cls(st.today),
+        `Bu prop gününde (${clock(st.nextReset)} sıfırlamasından beri) kapanan işlemlerin K/Z toplamı`),
+      row("Bakiye", cash(st.balance), "", demo
         ? `Bakiye = başlangıç + kapanan işlemler\n= ${money(v.account.balance)} ${plus(st.balance - v.account.balance)}`
         : "Bakiye = girdiğin bakiye + o andan sonra Journal'da kapanan lotlu işlemlerin K/Z'si" + `\n= ${money(v.account.balance)} (${stamp(v.account.balanceAt)}) ${plus(st.sinceAnchor || 0)}`),
-      figure("Açık K/Z", change(m.open), cls(m.open), "",
-        `Her açık pozisyon: (canlı fiyat − giriş) × lot × kontrat büyüklüğü × kur${demo ? " − komisyon" : ""}` + "\nLong bid'le, short ask'le değerlenir (kapatınca alacağın fiyat)"),
-      figure("Bugün kapanan", change(st.today), cls(st.today), "",
-        `Bu prop gününde (${clock(st.nextReset)} sıfırlamasından beri) kapanan işlemlerin K/Z toplamı`),
+      m.unpriced ? el("div", { class: "gr warn", text: `${m.unpriced} pozisyonun fiyatı yok` }) : null,
     ]),
-    m.daily ? meter("Günlük zarar", m.daily, `taban ${money(m.daily.floor)} · gün başı ${money(st.dayStart)}`,
-      `Kalan = net değer − günlük taban = ${money(m.equity)} − ${money(m.daily.floor)}` +
-      `\nGünlük taban = gün başı${demo ? "" : " bakiye"} − ${p.dailyOfDayStart ? `gün başı${demo ? "" : " bakiye"}` : "başlangıç"} × %${pctOf(p.dailyLossPct)} = ${money(st.dayStart)} − ${money(m.daily.limit)}` +
-      `\nYüzde = kalan ÷ günlük limit`) : null,
-    m.overall ? meter("Toplam zarar", m.overall, `taban ${money(m.overall.floor)} · ${modeLabel(p)}`,
-      `Kalan = net değer − toplam taban = ${money(m.equity)} − ${money(m.overall.floor)}\n${floorRule(p)}`) : null,
-    m.target ? el("div", { class: "guard-meter target" }, [
-      el("div", { class: "gm-head" }, [
-        el("span", { text: "Kâr hedefi" }),
-        el("span", {
-          class: "gm-left", text: m.target.left > 0 ? `kalan ${money(m.target.left)}` : "ulaşıldı ✓",
-          title: demo ? `Kalan = hedef bakiye − bakiye = ${money(m.target.level)} − ${money(st.balance)}\nAçık işlemler kapanınca sayılır`
-            : `Kalan = hedef bakiye − net değer = ${money(m.target.level)} − ${money(m.equity)}`,
-        }),
-      ]),
-      meterBar(m.target.done),
-      el("div", { class: "gm-sub", text: `hedef ${money(m.target.level - p.initialBalance)} · bakiye ${money(m.target.level)} olunca` }),
-      !demo && m.target.left <= 0 && nextPhase(state.presets, p) ? el("button", { type: "button", class: "primary small guard-next", text: passed(nextPhase(state.presets, p)), onclick: () => advance(p, nextPhase(state.presets, p)) }) : null,
-    ]) : null,
-    stopsLine(m),
-    positions(v.positions, demo ? "Demoda açık pozisyon yok." : "Açık pozisyon yok."),
+    positions(v.positions, m, unitOf(p)),
     el("div", { class: "guard-foot muted" }, demo ? [
       el("div", { class: "guard-links" }, [
         el("button", { type: "button", class: "linkish", text: "Demoyu aç", onclick: () => { close(); state.openDemo(); } }),
@@ -457,56 +445,92 @@ function floorRule(p) {
   return `Toplam taban = başlangıç bakiyesi − ${limit} (sabit)`;
 }
 
-function figure(k, v, c = "", sub = "", tip = "") {
-  return el("div", { class: "gf" }, [
-    el("div", { class: "gf-k", text: k }),
-    el("div", { class: `gf-v ${c}`, text: v, title: tip || null }),
-    sub ? el("div", { class: "gf-s", text: sub }) : null,
-  ]);
+const unitOf = (p) => (p.currency === "USD" || !p.currency ? "$" : p.currency);
+const cashOf = (p) => (v) => `${money(v)}\u00a0${unitOf(p)}`; // never broken before its sign
+const trails = (p) => String(p.maxLossMode).startsWith("trailing");
+
+// side is what is left towards one end of the bar: the figure, what comes of it,
+// and a note.
+const side = (tone, figure, words, note, tip) => el("div", { class: `guard-end ${tone}` }, [
+  el("b", { "data-money": "", title: tip, text: figure }),
+  el("span", { text: words }),
+  note ? el("small", { text: note }) : null,
+]);
+
+// limitTip is how a limit's room is worked out.
+function limitTip(m, v, x) {
+  const p = v.profile, demo = !!v.trial, open = demo ? "gün başı" : "gün başı bakiye";
+  return x === m.daily
+    ? `Kalan = net değer − günlük taban = ${money(m.equity)} − ${money(x.floor)}` +
+      `\nGünlük taban = ${open} − ${p.dailyOfDayStart ? open : "başlangıç"} × %${pctOf(p.dailyLossPct)} = ${money(v.standing.dayStart)} − ${money(x.limit)}`
+    : `Kalan = net değer − toplam taban = ${money(m.equity)} − ${money(x.floor)}\n${floorRule(p)}`;
 }
 
-function meter(label, x, sub, tip = "") {
-  const left = Math.max(0, x.left / x.limit), tone = x.left <= 0 ? "breach" : nearness(left);
-  return el("div", { class: `guard-meter ${tone}` }, [
-    el("div", { class: "gm-head" }, [
-      el("span", { text: label }),
-      el("span", { class: "gm-left", text: x.left <= 0 ? `İHLAL · ${money(-x.left)} aşıldı` : `kalan ${money(x.left)}`, title: tip || null }),
-    ]),
-    meterBar(left),
-    el("div", { class: "gm-sub", text: `${Math.round(Math.min(1, left) * 100)}% kaldı · limit ${money(x.limit)} · ${sub}` }),
-  ]);
+// toLose is how much may still be lost and what comes after it, by the limit that
+// is nearer; null under none.
+function toLose(m, v) {
+  const x = m.binding, p = v.profile, cash = cashOf(p);
+  if (!x) return null;
+  const day = x === m.daily, over = x.left <= 0, stops = day && !!p.dailyPauses;
+  return side(over ? "breach" : nearness(x.left / x.limit),
+    !over ? cash(x.left) : stops ? "BUGÜN DUR" : "İHLAL",
+    over ? `limit ${cash(-x.left)} aşıldı` : stops ? "kaybedersen bugünlük durursun" : v.trial ? "kaybedersen kalırsın" : "kaybedersen hesap kapanır",
+    day ? `günlük limit, yenilenme ${clock(v.standing.nextReset)}` : trails(p) ? "toplam limit, kârla yükselir" : "toplam limit",
+    limitTip(m, v, x));
 }
 
-function modeLabel(p) {
-  const mode = { trailing_eod: "gün sonu takipli", trailing_balance: "bakiye takipli", trailing_live: "anlık takipli" }[p.maxLossMode];
-  return mode ? mode + (p.trailStopsAtInitial ? ", başlangıçta durur" : "") : "statik";
+// toPass is what is still to be made, null in a phase without a target. A demo
+// counts what is closed; one that asks for days too does not pass by it alone.
+function toPass(m, v) {
+  const t = m.target, cash = cashOf(v.profile);
+  if (!t) return null;
+  const days = v.trial?.trial.progress.missing?.some((x) => x !== "target"), open = !!v.trial && v.positions.length > 0;
+  const wants = v.trial ? asks(v.trial).join(" · ") : "";
+  const tip = v.trial ? `Kalan = hedef bakiye − bakiye = ${money(t.level)} − ${money(v.standing.balance)}\nAçık işlemler kapanınca sayılır`
+    : `Kalan = hedef bakiye − net değer = ${money(t.level)} − ${money(m.equity)}`;
+  if (t.left <= 0) return side("reached", "hedef tamam", days ? "firmanın istediği günler dolunca geçersin" : open ? "açık işlemler kapanınca geçersin" : "", wants, tip);
+  return side("", cash(t.left), days || !v.trial ? "kazanırsan hedef dolar" : "kazanırsan geçersin", wants || (open ? "kapanan işlemler sayılır" : ""), tip);
 }
 
-// stopsLine answers the question to ask before adding a trade: if every open
-// stop is hit, is the account still inside its floors?
-function stopsLine(m) {
-  const n = state.view.positions.length;
-  if (!n || !m.binding) return null;
+const row = (name, value, tone = "", tip = "") => el("div", { class: "gr" }, [
+  el("span", { text: name }),
+  el("b", { class: tone, "data-money": "", title: tip || null, text: value }),
+]);
+
+// otherLimit is the limit that is further off, where there are two.
+function otherLimit(m, v) {
+  const x = m.binding === m.daily ? m.overall : m.daily;
+  if (!x || !m.binding) return null;
+  return row(x === m.daily ? `Günlük limite kalan (yenilenme ${clock(v.standing.nextReset)})` : "Toplam limite kalan",
+    cashOf(v.profile)(x.left), "", limitTip(m, v, x));
+}
+
+// stopsRow answers the question to ask before adding a trade: if every open stop
+// is hit, is the account still inside its limits?
+function stopsRow(m, cash) {
+  if (!state.view.positions.length || !m.binding) return null;
+  if (m.unstopped) return el("div", { class: "gr bad", text: `${m.unstopped} pozisyonun stopu yok — zararı sınırsız` });
   const after = m.binding.afterStops;
-  const text = m.unstopped
-    ? `${m.unstopped} pozisyonun stopu yok — zararı sınırsız`
-    : after < 0
-      ? `Stoplar vurursa ${m.kind} limiti ${money(-after)} aşılır`
-      : `Stoplar vurursa ${m.kind} limitine ${money(after)} kalır`;
-  return el("div", { class: "guard-stops" + (m.unstopped || after < 0 ? " bad" : "") }, [text]);
+  return row("Stoplar vurursa", after < 0 ? `limit ${cash(-after)} aşılır` : `limite ${cash(after)} kalır`, after < 0 ? "bad" : "",
+    `Açık işlemlerin hepsi stop olursa net değer = ${money(m.st.balance + m.ifStops)}\nYakın olan limitin tabanı ${money(m.binding.floor)}`);
 }
 
-function positions(list, none) {
-  if (!list?.length) return el("div", { class: "guard-pos-empty muted", text: none });
-  return el("div", { class: "guard-pos" }, list.map((p) => {
-    const f = floating(p);
-    return el("div", { class: "gp-row" }, [
-      el("span", { class: "gp-sym", text: ticker(p.symbol) }),
-      el("span", { class: `gp-side ${p.side}`, text: p.side === "short" ? "SAT" : "AL" }),
-      el("span", { class: "gp-lots", text: `${p.lots} lot @ ${p.entry}` }),
-      el("span", { class: `gp-pnl ${cls(f)}`, text: f === null ? (p.rate ? "fiyat yok" : "kur yok") : change(f) }),
-    ]);
-  }));
+// positions are the open trades, with their sum over them from the second on.
+function positions(list, m, unit) {
+  if (!list?.length) return null;
+  return el("div", { class: "guard-pos" }, [
+    list.length > 1 ? el("div", { class: "gr" }, [el("span", { text: "Açık işlemler" }), el("b", { class: cls(m.open), "data-money": "", text: `${change(m.open)}\u00a0${unit}`,
+      title: "Her açık pozisyon: (canlı fiyat − giriş) × lot × kontrat büyüklüğü × kur − komisyon\nLong satış, short alış fiyatından değerlenir (kapatınca alacağın fiyat)" })]) : null,
+    ...list.map((p) => {
+      const f = floating(p);
+      return el("div", { class: "gp-row" }, [
+        el("span", { class: "gp-sym", text: ticker(p.symbol) }),
+        el("span", { class: `gp-side ${p.side}`, text: p.side === "short" ? "SAT" : "AL" }),
+        el("span", { class: "gp-lots", text: `${p.lots} lot @ ${p.entry}` }),
+        el("span", { class: `gp-pnl ${cls(f)}`, text: f === null ? (p.rate ? "fiyat yok" : "kur yok") : change(f) }),
+      ]);
+    }),
+  ]);
 }
 
 function stamp(iso) {

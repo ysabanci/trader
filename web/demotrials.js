@@ -43,7 +43,7 @@ export function paintDemos(view) {
 /* ── where it stands ────────────────────────────────────────────────── */
 
 // asks lists what the phase wants beside the profit, with how far that is.
-function asks(view) {
+export function asks(view) {
   const r = view.account.rules, p = view.trial.progress;
   return [
     r.minTradingDays ? `işlem günü ${p.tradingDays}/${r.minTradingDays}` : "",

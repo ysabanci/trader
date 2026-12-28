@@ -659,13 +659,15 @@ export function standBar({ floor, start, target, now, day }, mini = false) {
   [day > lo && !mini ? el("u") : null]);
 }
 
-// standRow is that bar with its figures: what was made so far over it, the
-// balances at its ends and at the start under it. The words are the tip's.
-export function standRow(s, tip = "", notes = []) {
+// standRow is that bar with its figures: what was made so far over it, with
+// beside at the line's other end, and the balances at its ends and at the start
+// under it. The words are the tip's.
+export function standRow(s, tip = "", notes = [], beside = null) {
   const made = s.now - s.start, round = (v) => money(v).replace(/\.00$/, ""), bar = standBar(s), at = parseFloat(bar.style.getPropertyValue("--s"));
   const low = s.floor > 0 ? s.floor : s.day;
   return el("div", { class: "standing" }, [ // the tip is on what privacy covers, being money too
-    el("b", { class: made >= 0.005 ? "pos" : made <= -0.005 ? "neg" : "", "data-money": "", title: tip || null, text: `${signed(Math.abs(made) < 0.005 ? 0 : made, money)} $` }),
+    el("b", { class: made >= 0.005 ? "pos" : made <= -0.005 ? "neg" : "", "data-money": "", title: tip || null, text: `${signed(Math.abs(made) < 0.005 ? 0 : made, money)} ${s.unit || "$"}` }),
+    beside,
     bar,
     el("div", { class: "st-ends", "data-money": "", title: tip || null }, [
       el("span", { text: low > 0 ? round(low) : "" }),

@@ -1877,8 +1877,8 @@ The cost is the chosen firm's commission plus the spread. Swap and overnight fee
 
 # 505
 
-Grafiği açmadan önce bakılanlar tek sayfada. Her bölümün sağ üstündeki bağlantı, konunun asıl yerine götürür. Altı noktalı bir değerin üzerine gelince nasıl hesaplandığı yazar. Sayfa bu cihazda en son gördüğün rakamlarla hemen açılır ve yenileri gelince yerinde güncellenir; çıkış yapınca bu kopya silinir.
-What you check before opening a chart, on one page. The link at the top right of each section takes you to where that topic lives. Hover over a value with a dotted underline to see how it is calculated. The page opens right away with the numbers you saw last on this device and updates them in place when fresh ones arrive; signing out deletes this copy.
+Grafiği açmadan önce bakılanlar tek sayfada. Her bölümün sağ üstündeki bağlantı, konunun asıl yerine götürür. Bir değerin üzerine gelince nasıl hesaplandığı yazar. Sayfa bu cihazda en son gördüğün rakamlarla hemen açılır ve yenileri gelince yerinde güncellenir; çıkış yapınca bu kopya silinir.
+What you check before opening a chart, on one page. The link at the top right of each section takes you to where that topic lives. Hover over a value to see how it is calculated. The page opens right away with the numbers you saw last on this device and updates them in place when fresh ones arrive; signing out deletes this copy.
 
 # 509
 
@@ -1957,8 +1957,8 @@ Satırın sonundaki **Hafta** o haftanın toplamıdır. Üstteki şeritte ayın 
 Yön işareti
 Direction marks
 
-Kazanç ▲, zarar ▼ ile de gösterilir; yeşil ile kırmızı ayırt edilemese de yön okunur. Fiyat değişimlerinde (izleme listesi, grafik başlığı, Pano) de aynıdır. Altı noktalı bir değerin (KPI'lar, İstatistik satırları) üzerine gelince formülü yazar.
-Profit is also shown with ▲ and loss with ▼, so you can read direction even if you can't tell green from red. The same goes for price changes (watchlist, chart title, Dashboard). Hover over a value with a dotted underline (KPIs, Statistics rows) to see its formula.
+Kazanç ▲, zarar ▼ ile de gösterilir; yeşil ile kırmızı ayırt edilemese de yön okunur. Fiyat değişimlerinde (izleme listesi, grafik başlığı, Pano) de aynıdır. Bir değerin (KPI'lar, İstatistik satırları) üzerine gelince formülü yazar.
+Profit is also shown with ▲ and loss with ▼, so you can read direction even if you can't tell green from red. The same goes for price changes (watchlist, chart title, Dashboard). Hover over a value (KPIs, Statistics rows) to see its formula.
 
 # 534
 
@@ -2627,34 +2627,43 @@ It shows at the top of the panel when you have both. The account you pick is sho
 
 # 756
 
-Net değer · Bakiye · Açık K/Z · Bugün kapanan
-Equity · Balance · Open P&L · Closed today
-
-Net değer = bakiye + açık pozisyonların canlı kâr/zararı (long satış fiyatından, short alış fiyatından). **Bugün kapanan**, firmanın gününde kapanan işlemlerin toplamı.
-Equity = balance + the live profit/loss of open positions (longs at the bid, shorts at the ask). **Closed today** is the total of trades that closed in the firm's day.
-
 # 757
-
-Firmanın sıfırlama saatindeki bakiyeden (gün başı) başlangıç bakiyesinin yüzdesi kadar aşağısı tabandır. Çubuk kalanı gösterir: dolu başlar, limite yaklaştıkça boşalır; yarısı kalınca sarı, beşte biri kalınca kırmızı olur. Net değer tabanın altına inerse **İHLAL**; firman bu limitte hesabı kapatmayıp yalnız günü durduruyorsa **BUGÜN DUR**.
-The floor is a percentage of the starting balance below the balance at the firm's reset time (start of day). The bar shows what is left: it starts full and empties as you get closer to the limit, amber once half is left and red once a fifth is. If equity falls below the floor, it says **BREACH**; if your firm doesn't close the account at this limit but only stops you for the day, it says **STOP FOR TODAY**.
 
 # 758
 
-Statik limitte başlangıç bakiyesinden, takipli limitte ulaşılan zirveden ölçülür. **Başlangıçta durur** seçiliyse taban yukarı kayar ama başlangıç bakiyesini geçmez.
-Measured from the starting balance with a static limit, and from the peak reached with a trailing limit. With **Stop trailing at the starting balance**, the floor moves up but doesn't go past the starting balance.
-
 # 759
-
-Hedefe kalan tutar ve ilerleme. Demoda yalnız kapanan işlemler sayılır.
-The amount left to the target and your progress. In a demo only closed trades count.
 
 # 760
 
+Çubuk
+The bar
+
+Sol ucu kaldığın, sağ ucu geçtiğin bakiye, üstündeki çizgi başladığın yer. Başlangıçtan bu yana kazandığın yeşil, kaybettiğin kırmızı dolar; sarı çentik bugünün limitidir. Üstünde başlangıçtan beri kazandığın ve net değerin (bakiye + açık işlemlerin canlı kâr/zararı) yazar.
+Its left end is the balance you fail at, its right end the one you pass at, and the line on it is where you started. What you have made since fills it green, what you have lost red; the yellow notch is today's limit. Over it stand what you have made since the start and your equity (balance + the live profit/loss of open trades).
+
+… kaybedersen kalırsın
+… to lose before you fail
+
+Yakın olan limite kalan; hangisi olduğu altında yazar. **Günlük limit** gün başındaki bakiyeden, **toplam limit** başlangıçtan ölçülür; takipli toplam limit kâr ettikçe yükselir. Yarısı kalınca sarı, beşte biri kalınca kırmızı olur. Net değer tabanın altına inerse **İHLAL**; firma bu limitte hesabı kapatmayıp yalnız günü durduruyorsa **BUGÜN DUR**.
+What is left of the nearer limit; which one it is stands under it. The **daily limit** is measured from the balance the day began with, the **max loss limit** from the starting balance; a trailing one rises as you profit. It turns yellow with half of it left and red with a fifth. Once equity is below the floor it reads **BREACH**, or **STOP FOR TODAY** where the firm only ends the day and keeps the account open.
+
+… kazanırsan geçersin
+… to make before you pass
+
+Hedefe kalan. Demoda yalnız kapanan işlemler sayılır; firma en az gün de istiyorsa kaçının dolduğu altında yazar.
+What is left to the target. In a demo only closed trades count; where the firm asks for a number of days too, how many are done stands under it.
+
+Açık pozisyonların hepsi stop olsa yakın limite ne kalır. Stopsuz pozisyon varsa uyarır: zararı sınırsızdır.
+What would be left to the nearer limit if all your open positions were stopped out. It warns you of a position without a stop: its loss is unlimited.
+
+Uzak limit · Bugün kapanan · Bakiye
+The further limit · Closed today · Balance
+
+İki limitten uzak olana kalan, firmanın gününde kapanan işlemlerin toplamı ve kapanmış işlemlerle bakiyen. Bir sayının üstüne gelince nasıl hesaplandığı çıkar.
+What is left to the limit that is further off, the total of the trades that closed in the firm's day, and your balance with closed trades only. Point at a figure to see how it is worked out.
+
 Stoplar vurursa
 If stops hit
-
-Açık pozisyonların hepsi stop olsa hangi limite ne kalır. Stopsuz pozisyon varsa uyarır: zararı sınırsızdır.
-If all your open positions were stopped out, what would be left of each limit. If a position has no stop, it warns you: the loss is unlimited.
 
 # 761
 

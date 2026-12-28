@@ -26,7 +26,9 @@ const near = (a, c, by) => Math.abs(a - c) <= by;
 
 try {
   await b.load("binance:BTCUSDT", "15m");
-  await S(`L.items = []; L.undoStack = []; L.redraw();`);
+  // The axis is held still: a new high of the moving price would shift what has just
+  // been drawn from under the pointer.
+  await S(`L.items = []; L.undoStack = []; S.main.priceScale().applyOptions({ autoScale: false }); L.redraw();`);
   const area = await S(`const r = document.getElementById('chart-stage').getBoundingClientRect(), p = L.plot(); return { x: r.left, y: r.top, w: p.w, h: L.paneH || p.h, at: S.main.priceToCoordinate(S.candles.at(-1).close) + r.top };`);
   const X = Math.round(area.x + area.w * 0.45), Y = Math.round(area.y + area.h * 0.5);
 
@@ -49,9 +51,12 @@ try {
   await drag(mid + 20, s.at[1][1], mid + 20, s.at[2][1] + 30);
   s = await last();
   check("D3 stop girişin öbür yanına geçmiyor", s.p[1] > s.p[0] && s.p[2] < s.p[0], JSON.stringify(s.p));
-  await drag(s.at[2][0], (s.at[0][1] + s.at[2][1]) / 2, s.at[2][0] + 60, (s.at[0][1] + s.at[2][1]) / 2);
+  // Where nothing lies over the edge: the drawing's small bar finds its own place.
+  const [edge, y0, y1] = [s.at[2][0], s.at[0][1], s.at[2][1]];
+  const free = await js(`(() => { const all = []; for (let k = 1; k < 12; k++) { const y = ${y0} + (${y1} - ${y0}) * k / 12, n = document.elementFromPoint(${edge}, y); all.push(n?.id || n?.className || n?.tagName); if (n?.tagName === 'CANVAS') return { y, all }; } return { y: (${y0} + ${y1}) / 2, all }; })()`);
+  await drag(edge, free.y, edge + 60, free.y);
   const wide = await last();
-  check("D3b sağ kenar kutuyu uzatıyor, fiyatlar yerinde", wide.t[1] > s.t[1] && wide.t[1] === wide.t[2] && wide.p.join() === s.p.join(), JSON.stringify({ was: s.t, now: wide.t }));
+  check("D3b sağ kenar kutuyu uzatıyor, fiyatlar yerinde", wide.t[1] > s.t[1] && wide.t[1] === wide.t[2] && wide.p.join() === s.p.join(), JSON.stringify({ was: s.t, now: wide.t, edge, y0, y1, free }));
 
   await tool("longPosition");
   await drag(X - 260, Y - 20, X - 260, Y + 40);
@@ -82,7 +87,7 @@ try {
   const none = await bar();
   await click((way[0][0] + way[1][0]) / 2, (way[0][1] + way[1][1]) / 2);
   const shown = await bar();
-  check("D7 çizime tıklayınca küçük çubuk açılıyor, boşa tıklayınca gidiyor", none === null && shown && ["Renk", "Kalınlık", "Kilitle", "Ayarlar", "Sil", "Diğer"].every((n) => shown.names.includes(n)) && shown.names.some((n) => n.startsWith("Çizgi")), JSON.stringify({ none, shown }));
+  check("D7 çizime tıklayınca küçük çubuk açılıyor, boşa tıklayınca gidiyor", none === null && shown && ["Renk", "Kalınlık", "Kilitle", "Ayarlar", "Sil", "Diğer"].every((n) => shown.names.includes(n)) && shown.names.some((n) => n.startsWith("Çizgi")), JSON.stringify({ none, shown, way: way[0], now: (await S(`return L.corners(L.items[0]).map((q) => [q.x, q.y]);`))[0], area, over: await js(`(() => { const n = document.elementFromPoint(${(way[0][0] + way[1][0]) / 2}, ${(way[0][1] + way[1][1]) / 2}); return n?.id || n?.className || n?.tagName; })()`) }));
   await shot("drawing_bar");
   const held = () => S(`const i = L.selectedItem(); return i && { color: i.style.color, width: i.style.width, locked: i.locked };`);
   const push = (name) => js(`[...document.querySelectorAll('.db-btn')].find((n) => n.title.startsWith(${JSON.stringify(name)})).click()`);

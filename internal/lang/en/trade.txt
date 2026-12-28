@@ -1782,9 +1782,6 @@ Demo ·
 `⚠ ${v.trial ? "Demo: günlük" : "Günlük"} zarar limitinin %${Math.round(l * 100)}${l === 0.5 ? "'si" : "'i"} kullanıldı · kalan ${money(m.daily.left)}`
 `⚠ ${v.trial ? "Demo: daily" : "Daily"} loss limit ${Math.round(l * 100)}% used · ${money(m.daily.left)} left`
 
-`${demo ? "demo hesabın" : "gerçek hesabın"}${p.currency === "USD" ? "" : ` · ${p.currency}`} · günlük limitin yenilenmesi ${clock(st.nextReset)}`
-`${demo ? "your demo account" : "your live account"}${p.currency === "USD" ? "" : ` · ${p.currency}`} · daily limit resets ${clock(st.nextReset)}`
-
 Platformdaki bakiyeyi gir
 Enter the balance shown on your platform
 
@@ -1793,6 +1790,96 @@ Which account
 
 `${m.unpriced} pozisyonun fiyatı yok`
 `${m.unpriced} position${m.unpriced === 1 ? "" : "s"} without a price`
+
+demo hesabın
+your demo account
+
+gerçek hesabın
+your live account
+
+`net değer ${cash(m.equity)}`
+`equity ${cash(m.equity)}`
+
+gün başı
+day start
+
+gün başı bakiye
+day start balance
+
+başlangıç
+starting balance
+
+`Kalan = net değer − günlük taban = ${money(m.equity)} − ${money(x.floor)}`
+`Remaining = equity − daily floor = ${money(m.equity)} − ${money(x.floor)}`
+
+`\nGünlük taban = ${open} − ${p.dailyOfDayStart ? open : "başlangıç"} × %${pctOf(p.dailyLossPct)} = ${money(v.standing.dayStart)} − ${money(x.limit)}`
+`\nDaily floor = ${open} − ${p.dailyOfDayStart ? open : "starting balance"} × ${pctOf(p.dailyLossPct)}% = ${money(v.standing.dayStart)} − ${money(x.limit)}`
+
+`Kalan = net değer − toplam taban = ${money(m.equity)} − ${money(x.floor)}\n${floorRule(p)}`
+`Remaining = equity − max loss floor = ${money(m.equity)} − ${money(x.floor)}\n${floorRule(p)}`
+
+`limit ${cash(-x.left)} aşıldı`
+`over the limit by ${cash(-x.left)}`
+
+kaybedersen bugünlük durursun
+to lose before today stops
+
+kaybedersen kalırsın
+to lose before you fail
+
+kaybedersen hesap kapanır
+to lose before the account closes
+
+`günlük limit, yenilenme ${clock(v.standing.nextReset)}`
+`daily limit, resets ${clock(v.standing.nextReset)}`
+
+toplam limit, kârla yükselir
+max loss limit, rises with profit
+
+toplam limit
+max loss limit
+
+`Kalan = hedef bakiye − bakiye = ${money(t.level)} − ${money(v.standing.balance)}\nAçık işlemler kapanınca sayılır`
+`Remaining = target balance − balance = ${money(t.level)} − ${money(v.standing.balance)}\nOpen trades count once they close`
+
+`Kalan = hedef bakiye − net değer = ${money(t.level)} − ${money(m.equity)}`
+`Remaining = target balance − equity = ${money(t.level)} − ${money(m.equity)}`
+
+hedef tamam
+target reached
+
+firmanın istediği günler dolunca geçersin
+you pass once the firm's days are done
+
+açık işlemler kapanınca geçersin
+you pass once your open trades close
+
+kazanırsan hedef dolar
+to make to reach the target
+
+kazanırsan geçersin
+to make before you pass
+
+kapanan işlemler sayılır
+closed trades count
+
+`Günlük limite kalan (yenilenme ${clock(v.standing.nextReset)})`
+`Left of the daily limit (resets ${clock(v.standing.nextReset)})`
+
+`limit ${cash(-after)} aşılır`
+`${cash(-after)} over the limit`
+
+`limite ${cash(after)} kalır`
+`${cash(after)} left to the limit`
+
+`Açık işlemlerin hepsi stop olursa net değer = ${money(m.st.balance + m.ifStops)}\nYakın olan limitin tabanı ${money(m.binding.floor)}`
+`Equity if every open trade is stopped out = ${money(m.st.balance + m.ifStops)}\nThe nearer limit's floor is ${money(m.binding.floor)}`
+
+Açık işlemler
+Open trades
+
+Her açık pozisyon: (canlı fiyat − giriş) × lot × kontrat büyüklüğü × kur − komisyon\nLong satış, short alış fiyatından değerlenir (kapatınca alacağın fiyat)
+Each open position: (live price − entry) × lots × contract size × rate − commission\nA long is valued at the bid, a short at the ask (the price you'd get on closing)
 
 `Net değer = bakiye + açık K/Z\n= ${money(st.balance)} ${plus(m.open)}`
 `Equity = balance + open P&L\n= ${money(st.balance)} ${plus(m.open)}`
@@ -1803,53 +1890,11 @@ Which account
 Bakiye = girdiğin bakiye + o andan sonra Journal'da kapanan lotlu işlemlerin K/Z'si
 Balance = the balance you entered + P&L of trades with lots that closed in the Journal since then
 
-`Her açık pozisyon: (canlı fiyat − giriş) × lot × kontrat büyüklüğü × kur${demo ? " − komisyon" : ""}`
-`Each open position: (live price − entry) × lots × contract size × rate${demo ? " − commission" : ""}`
-
-\nLong bid'le, short ask'le değerlenir (kapatınca alacağın fiyat)
-\nLong is valued at bid, short at ask (the price you'd get on closing)
-
 Bugün kapanan
 Closed today
 
 `Bu prop gününde (${clock(st.nextReset)} sıfırlamasından beri) kapanan işlemlerin K/Z toplamı`
 `Total P&L of trades closed in this prop day (since the ${clock(st.nextReset)} reset)`
-
-`taban ${money(m.daily.floor)} · gün başı ${money(st.dayStart)}`
-`floor ${money(m.daily.floor)} · day start ${money(st.dayStart)}`
-
-`Kalan = net değer − günlük taban = ${money(m.equity)} − ${money(m.daily.floor)}`
-`Remaining = equity − daily floor = ${money(m.equity)} − ${money(m.daily.floor)}`
-
-`\nGünlük taban = gün başı${demo ? "" : " bakiye"} − ${p.dailyOfDayStart ? `gün başı${demo ? "" : " bakiye"}` : "başlangıç"} × %${pctOf(p.dailyLossPct)} = ${money(st.dayStart)} − ${money(m.daily.limit)}`
-`\nDaily floor = day start${demo ? "" : " balance"} − ${p.dailyOfDayStart ? `day start${demo ? "" : " balance"}` : "starting balance"} × ${pctOf(p.dailyLossPct)}% = ${money(st.dayStart)} − ${money(m.daily.limit)}`
-
-`\nYüzde = kalan ÷ günlük limit`
-`\nPercentage = left ÷ daily limit`
-
-`taban ${money(m.overall.floor)} · ${modeLabel(p)}`
-`floor ${money(m.overall.floor)} · ${modeLabel(p)}`
-
-`Kalan = net değer − toplam taban = ${money(m.equity)} − ${money(m.overall.floor)}\n${floorRule(p)}`
-`Remaining = equity − max loss floor = ${money(m.equity)} − ${money(m.overall.floor)}\n${floorRule(p)}`
-
-`kalan ${money(m.target.left)}`
-`${money(m.target.left)} left`
-
-ulaşıldı ✓
-reached ✓
-
-`Kalan = hedef bakiye − bakiye = ${money(m.target.level)} − ${money(st.balance)}\nAçık işlemler kapanınca sayılır`
-`Remaining = target balance − balance = ${money(m.target.level)} − ${money(st.balance)}\nCounts once open trades close`
-
-`Kalan = hedef bakiye − net değer = ${money(m.target.level)} − ${money(m.equity)}`
-`Remaining = target balance − equity = ${money(m.target.level)} − ${money(m.equity)}`
-
-`hedef ${money(m.target.level - p.initialBalance)} · bakiye ${money(m.target.level)} olunca`
-`target ${money(m.target.level - p.initialBalance)} · at a balance of ${money(m.target.level)}`
-
-Demoda açık pozisyon yok.
-No open positions in the demo.
 
 Demoyu aç
 Open the demo
@@ -1887,15 +1932,6 @@ intraday balance
 `Toplam taban = başlangıç bakiyesi − ${limit} (sabit)`
 `Max loss floor = starting balance − ${limit} (static)`
 
-`İHLAL · ${money(-x.left)} aşıldı`
-`BREACH · ${money(-x.left)} over`
-
-`kalan ${money(x.left)}`
-`${money(x.left)} left`
-
-`${Math.round(Math.min(1, left) * 100)}% kaldı · limit ${money(x.limit)} · ${sub}`
-`${Math.round(Math.min(1, left) * 100)}% left · limit ${money(x.limit)} · ${sub}`
-
 gün sonu takipli
 end-of-day trailing
 
@@ -1910,12 +1946,6 @@ intraday trailing
 
 `${m.unstopped} pozisyonun stopu yok — zararı sınırsız`
 `${m.unstopped} position${m.unstopped === 1 ? "" : "s"} without a stop — loss is unlimited`
-
-`Stoplar vurursa ${m.kind} limiti ${money(-after)} aşılır`
-`If stops are hit, the ${m.kind} limit is breached by ${money(-after)}`
-
-`Stoplar vurursa ${m.kind} limitine ${money(after)} kalır`
-`If stops are hit, ${money(after)} is left to the ${m.kind} limit`
 
 `${p.lots} lot @ ${p.entry}`
 `${p.lots} lot${p.lots === 1 ? "" : "s"} @ ${p.entry}`
@@ -2425,14 +2455,32 @@ Symbol of the worst loss
 `Üst kenar hedef${t.target ? ` (${whole(t.target)} $)` : " (yok)"}, alt kenar toplam limit (${whole(t.maxLimit || 0)} $), kesik çizgi başlangıç`
 `Top edge is the target${t.target ? ` ($${whole(t.target)})` : " (none)"}, bottom edge is the max loss limit ($${whole(t.maxLimit || 0)}), dashed line is the start`
 
-`${t.reason === "daily" ? "günlük" : "toplam"} limit doldu${t.loss ? `; en ağır zarar ${ticker(t.loss.symbol)} ${usd(t.loss.pnl)}, limitin ${used(why.share(t))} kadarı` : ""}`
-`${t.reason === "daily" ? "daily" : "max loss"} limit reached${t.loss ? `; worst loss ${ticker(t.loss.symbol)} ${usd(t.loss.pnl)}, ${used(why.share(t))} of the limit` : ""}`
+En zorlandığı anda limitin ne kadarı gitmişti
+How much of the limit was gone at the hardest moment
 
-`en çok günlük limitin ${used(t.worstDay)}, toplam limitin ${used(t.worstMax)} kadarı kullanıldı`
-`peak use: ${used(t.worstDay)} of the daily limit, ${used(t.worstMax)} of the max loss limit`
+doldu
+reached
 
-`${from}${to && to !== from ? ` – ${to}` : ""} · ${t.trades ? `${t.trades} işlem · ${t.tradingDays} işlem günü` : "işlem yok"}`
-`${from}${to && to !== from ? ` – ${to}` : ""} · ${t.trades ? `${t.trades} trade${t.trades === 1 ? "" : "s"} · ${t.tradingDays} trading day${t.tradingDays === 1 ? "" : "s"}` : "no trades"}`
+`${t.trades} işlem`
+`${t.trades} trade${t.trades === 1 ? "" : "s"}`
+
+`${t.tradingDays} işlem günü`
+`${t.tradingDays} trading day${t.tradingDays === 1 ? "" : "s"}`
+
+`Dolan limitin ${Math.round((why.share(t) || 0) * 100)}% kadarı`
+`${Math.round((why.share(t) || 0) * 100)}% of the limit that was reached`
+
+en ağır zarar
+worst loss
+
+Toplam limit
+Max loss limit
+
+Performans, hesap, seans, sembol, setup, gün ve yön kırılımı
+Performance, account, and by session, symbol, setup, day and direction
+
+Güvenilirlik testi, TP simülasyonu, Challenge simülasyonu ve maliyet etkisi
+Reliability test, TP simulation, Challenge simulation and the effect of costs
 
 Grafikte aç
 Open on chart
