@@ -56,6 +56,7 @@ func (s *Server) DemoValue(ctx context.Context, symbol string) (contract, rate f
 
 func (s *Server) routeDemo(mux *http.ServeMux) {
 	mux.HandleFunc("GET /api/demo", s.demoGet)
+	mux.HandleFunc("GET /api/demo/day", s.demoDay)
 	mux.HandleFunc("POST /api/demo/orders", s.demoOrder)
 	mux.HandleFunc("POST /api/demo/orders/{id}", s.demoMove)
 	mux.HandleFunc("DELETE /api/demo/orders/{id}", s.demoCancel)

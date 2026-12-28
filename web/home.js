@@ -142,8 +142,8 @@ function writeCache(key, data) {
   try { localStorage.setItem(key, JSON.stringify({ at: Date.now(), shape: SHAPE, data })); } catch { /* full: the page still works */ }
 }
 
-// How far back the balance line looks, in days.
-const RANGES = [["7", "Hafta"], ["30", "Ay"], ["90", "3 Ay"], ["", "Tümü"]];
+// How far back the balance line looks, in days; "day" is today by the hour.
+const RANGES = [["day", "Gün"], ["7", "Hafta"], ["30", "Ay"], ["90", "3 Ay"], ["", "Tümü"]];
 const rangeKept = () => { try { return localStorage.getItem("home.range") || ""; } catch { return ""; } };
 
 // hero opens the page on the one figure looked at first: what the account
@@ -163,7 +163,7 @@ function hero(trades, s, demo) {
   const a = account(rs, s, start);
   const days = equityDays(rs);
   const worth = (d) => (live ? d.equity : a.balance), made = (d) => worth(d) - start;
-  const today = new Date().toLocaleDateString("sv-SE", { timeZone: "Europe/Istanbul" });
+  const dayOf = (t) => new Date(t).toLocaleDateString("sv-SE", { timeZone: "Europe/Istanbul" }), today = dayOf(Date.now());
   const day = days.find((d) => d.date === today)?.pnl ?? 0;
   // A demo has its firm's target, none once it is funded or without a firm. It
   // counts what has been closed: an open profit passes nothing.
@@ -193,7 +193,7 @@ function hero(trades, s, demo) {
   // from where the account began to what it is worth now, level until a trade
   // moves it.
   const lived = days.filter((d) => d.pnl !== null).length > 1;
-  const opened = new Date(live?.account.created || Date.now() - 7 * 86400e3).toLocaleDateString("sv-SE", { timeZone: "Europe/Istanbul" });
+  const opened = dayOf(live?.account.created || Date.now() - 7 * 86400e3);
   const began = days[0]?.date < opened ? days[0].date : opened;
   const path = lived ? days : [
     { date: began, balance: start, pnl: null, n: 0 },
@@ -208,24 +208,47 @@ function hero(trades, s, demo) {
     const i = days.findIndex((d) => d.date >= from);
     return i < 0 ? [] : days.slice(Math.max(0, i - 1));
   };
+  // today's line runs by the hour. A demo's comes from the server, which weighs what was
+  // open by the candles of the time; of any other account only what closed is known.
+  const hours = async () => {
+    const now = Date.now();
+    if (live) {
+      const { points } = await api("/api/demo/day");
+      return [...points.map(([t, v]) => ({ date: t, balance: v, worth: true })), { date: now, balance: worth(live), now: true }];
+    }
+    const made = rs.map((x) => x.t).filter((t) => t.exitTime && Number.isFinite(t.pnl) && dayOf(t.exitTime) === today)
+      .sort((x, y) => Date.parse(x.exitTime) - Date.parse(y.exitTime));
+    let sum = a.balance - made.reduce((n, t) => n + t.pnl, 0);
+    const out = [{ date: Date.parse(`${today}T00:00:00+03:00`), balance: sum }];
+    for (const t of made) { const when = Date.parse(t.exitTime); out.push({ date: when, balance: sum }, { date: when, balance: sum += t.pnl }); }
+    return [...out, { date: now, balance: a.balance }];
+  };
   const line = el("div", { class: "hh-line" });
+  const drawn = (range) => range === "day" || since(range).length >= 2;
   const buttons = RANGES.map(([range, label]) => el("button", {
-    type: "button", text: label, disabled: since(range).length < 2 ? "" : null, "data-range": range, onclick: () => draw(range, true),
+    type: "button", text: label, disabled: drawn(range) ? null : "", "data-range": range, onclick: () => draw(range, true),
   }));
-  function draw(range, chosen) {
-    const shown = since(range).length < 2 ? "" : range;
+  let asked = 0; // a slow day's answer must not come over the range chosen since
+  async function draw(range, chosen) {
+    const shown = drawn(range) ? range : "", mine = ++asked;
     if (chosen) try { localStorage.setItem("home.range", range); } catch { /* a preference */ }
     for (const b of buttons) b.setAttribute("aria-pressed", String(b.dataset.range === shown));
-    line.replaceChildren(balanceLine(since(shown), {
+    const all = {
       start, goal: target > 0 ? start + target : 0, least: lived ? 0 : start / 100,
       startText: `Başlangıç ${fmt(start, 0)} $`, goalText: `Hedef ${fmt(start + target, 0)} $`,
       money: (v) => `${fmt(v)} $`,
       signed: (v) => `${v > 0 ? "+" : v < 0 ? "−" : ""}${fmt(Math.abs(v))} $`,
       day: (d, long) => (long ? dayLong : dayShort).format(at(d)),
-    }));
+    };
+    const points = shown === "day" ? await hours().catch(() => null) : null;
+    if (mine !== asked) return;
+    if (!points || points.length < 2) { line.replaceChildren(balanceLine(since(shown === "day" ? "" : shown), all)); return; }
+    const came = points[0].balance;
+    line.replaceChildren(balanceLine(points, { ...all, timed: true, start: came, least: start / 400, startText: `Gün başı ${fmt(came, 0)} $`, day: (t) => hhmm(t) }));
   }
-  draw(lived ? rangeKept() : "", false);
-  box.append(el("div", { class: "hh-chart" }, [lived ? el("div", { class: "hh-ranges", role: "group", "aria-label": "Bakiye çizgisinin süresi" }, buttons) : null, line]));
+  const kept = rangeKept();
+  draw(lived || kept === "day" ? kept : "", false);
+  box.append(el("div", { class: "hh-chart" }, [lived || live ? el("div", { class: "hh-ranges", role: "group", "aria-label": "Bakiye çizgisinin süresi" }, buttons) : null, line]));
   return box;
 }
 

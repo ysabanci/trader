@@ -236,13 +236,16 @@ export function balanceLine(days, o) {
   function draw(W, H0) {
     host.querySelector("svg")?.remove();
     const n = days.length, bals = days.map((d) => d.balance), top = 18, bottom = 22, edge = 5;
-    const X = (i) => edge + (i / (n - 1)) * (W - 2 * edge);
+    // A day's points stand where their time is (date is then a moment); days, trading
+    // or not, a step apart.
+    const from = days[0].date, long = o.timed && days.at(-1).date - from;
+    const X = (i) => edge + (long > 0 ? (days[i].date - from) / long : i / (n - 1)) * (W - 2 * edge);
     const low = Math.min(o.start, ...bals), high = Math.max(o.start, ...bals);
     const goal = o.goal > high && o.goal - high <= 1.5 * (high - low) ? o.goal : 0;
     const slack = goal ? 0 : Math.max(0, (o.least || 0) - (high - low)) / 2;
     const y = scale(low - slack, (goal || high) + slack, top, H0 - top - bottom, 0.06);
     const root = svg("svg", { width: W, height: H0, class: "bc-svg", role: "img",
-      "aria-label": `Bakiye ${n} işlem gününde ${o.money(days[0].balance)} → ${o.money(days.at(-1).balance)}` });
+      "aria-label": o.timed ? `Bugün ${o.money(days[0].balance)} → ${o.money(days.at(-1).balance)}` : `Bakiye ${n} işlem gününde ${o.money(days[0].balance)} → ${o.money(days.at(-1).balance)}` });
     const pts = days.map((d, i) => `${X(i).toFixed(1)},${y(d.balance).toFixed(1)}`);
     const text = (x, ty, t, anchor) => svg("text", { x, y: ty, class: "bc-tick", "text-anchor": anchor }, [document.createTextNode(t)]);
     // A level's name goes where the balance leaves it the most room: at the
@@ -275,13 +278,15 @@ export function balanceLine(days, o) {
     root.append(cross, dot, hit);
     const show = (ev) => {
       const r = root.getBoundingClientRect();
-      const i = Math.max(0, Math.min(n - 1, Math.round(((ev.clientX - r.left - edge) / (W - 2 * edge)) * (n - 1))));
+      const at = ev.clientX - r.left;
+      let i = Math.max(0, Math.min(n - 1, Math.round(((at - edge) / (W - 2 * edge)) * (n - 1))));
+      if (o.timed) i = days.reduce((best, _, k) => (Math.abs(X(k) - at) <= Math.abs(X(best) - at) ? k : best), 0);
       const d = days[i], x = X(i);
       cross.setAttribute("x1", x); cross.setAttribute("x2", x); cross.setAttribute("visibility", "visible");
       dot.setAttribute("cx", x); dot.setAttribute("cy", y(d.balance)); dot.setAttribute("visibility", "visible");
       tip.replaceChildren(
         el("b", { text: o.day(d.date, true) }),
-        el("span", { text: d.now ? `Net değer ${o.money(d.balance)}` : `Bakiye ${o.money(d.balance)}` }),
+        el("span", { text: d.now || d.worth ? `Net değer ${o.money(d.balance)}` : `Bakiye ${o.money(d.balance)}` }),
         // A point no trade made: where the account began, or where it is now.
         ...(d.n ? [
           el("span", { class: d.pnl === null ? "" : `dir ${d.pnl > 0 ? "pos" : d.pnl < 0 ? "neg" : ""}`, text: `Gün ${d.pnl === null ? "—" : o.signed(d.pnl)}` }),
