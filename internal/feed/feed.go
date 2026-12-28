@@ -6,11 +6,13 @@ import (
 	"context"
 	"fmt"
 	"log"
+	"strings"
 	"sync"
 	"time"
 
 	"trader/internal/instrument"
 	"trader/internal/keylevels"
+	"trader/internal/level"
 	"trader/internal/market"
 	"trader/internal/store"
 )
@@ -19,6 +21,10 @@ import (
 type Feed struct {
 	Reg   *market.Registry
 	Store *store.Store
+
+	// Level brings gold's bars and quotes to spot (package level); nil leaves
+	// every symbol at its source's prices. The database keeps the source's.
+	Level *level.Levels
 
 	// TailFresh is how long the bar still being formed may be served from the
 	// cache before the provider is asked for it again. Zero selects
@@ -275,14 +281,26 @@ func (f *Feed) brokerBars(ctx context.Context, ref string, iv market.Interval, s
 	return bars, nil
 }
 
-// candles returns the source's own bars for ref in [start, end).
+// candles returns ref's bars in [start, end) as its source cuts them, gold's at
+// spot's level.
+func (f *Feed) candles(ctx context.Context, ref string, iv market.Interval, start, end time.Time) ([]market.Candle, error) {
+	cs, err := f.Raw(ctx, ref, iv, start, end)
+	if f.Level != nil {
+		if p, sym, rerr := f.Reg.Resolve(ref); rerr == nil {
+			f.Level.Candles(p.Name()+":"+strings.ToUpper(sym), cs)
+		}
+	}
+	return cs, err
+}
+
+// Raw returns the source's own bars for ref in [start, end), at its own prices.
 //
 // Only windows that have never been downloaded are fetched; the cache records
 // what it asked for, not merely the oldest and newest bar it holds, so a hole in
 // the middle of a series is detected and refilled instead of silently persisting.
 // If a download fails but the cache already holds bars for the window, those are
 // returned rather than an error, so the app keeps working offline.
-func (f *Feed) candles(ctx context.Context, ref string, iv market.Interval, start, end time.Time) ([]market.Candle, error) {
+func (f *Feed) Raw(ctx context.Context, ref string, iv market.Interval, start, end time.Time) ([]market.Candle, error) {
 	p, sym, err := f.Reg.Resolve(ref)
 	if err != nil {
 		return nil, err
@@ -463,5 +481,11 @@ func minTime(a, b time.Time) time.Time {
 // every other screen, because a futures contract's reference is the prior
 // settlement rather than the previous bar's close.
 func (f *Feed) Quote(ctx context.Context, ref string) (market.Quote, error) {
-	return f.Reg.Quote(ctx, ref)
+	q, err := f.Reg.Quote(ctx, ref)
+	if err == nil && f.Level.At(q.Symbol, f.clock()) != 1 {
+		for _, p := range []*float64{&q.Price, &q.Open, &q.High, &q.Low, &q.PrevClose} {
+			*p = f.Level.Price(q.Symbol, f.clock(), *p)
+		}
+	}
+	return q, err
 }

@@ -13,6 +13,7 @@ import (
 	"github.com/coder/websocket"
 
 	"trader/internal/keylevels"
+	"trader/internal/level"
 	"trader/internal/market"
 )
 
@@ -33,6 +34,7 @@ type Binance struct {
 	hub    *Hub
 	prefix string // the provider in the references it publishes: binance, binancef
 	ws     string
+	levels *level.Levels // brings gold to spot; nil leaves the stream's prices
 
 	mu      sync.Mutex
 	streams []string
@@ -344,6 +346,11 @@ func (b *Binance) handleTicker(data []byte) {
 		Ask:         f(t.Ask),
 		Time:        time.UnixMilli(t.EventTime).UTC(),
 	}
+	// Gold is brought to spot here, before anything measures from it; its day,
+	// from the feed, is there already.
+	for _, p := range []*float64{&q.Price, &q.Open, &q.High, &q.Low, &q.PrevClose, &q.Change, &q.Bid, &q.Ask} {
+		*p = b.levels.Price(q.Symbol, q.Time, *p)
+	}
 	// The ticker's figures are a rolling 24 hours. The chart's day — its daily
 	// candle, its daily open line, TradingView's change — starts at 00:00 UTC,
 	// and the forex rows beside it measure from the previous close: so once
@@ -425,14 +432,15 @@ func (b *Binance) handleKline(data []byte) {
 	if keylevels.BrokerDay(ref) && keylevels.BrokerClosed(time.UnixMilli(k.K.Start)) {
 		return
 	}
+	at := time.UnixMilli(k.K.Start).UTC()
 	b.hub.PublishBar(Bar{
 		Symbol:   ref,
 		Interval: k.K.Interval,
-		Time:     time.UnixMilli(k.K.Start).UTC(),
-		Open:     f(k.K.Open),
-		High:     f(k.K.High),
-		Low:      f(k.K.Low),
-		Close:    f(k.K.Close),
+		Time:     at,
+		Open:     b.levels.Price(ref, at, f(k.K.Open)),
+		High:     b.levels.Price(ref, at, f(k.K.High)),
+		Low:      b.levels.Price(ref, at, f(k.K.Low)),
+		Close:    b.levels.Price(ref, at, f(k.K.Close)),
 		Volume:   f(k.K.Volume),
 		Closed:   k.K.Closed,
 	})

@@ -2687,3 +2687,12 @@ the market is closed; it opens Sunday at 17:00 (New York)
 
 piyasa kapalı; %s günü 17:00'de (New York) açılır
 the market is closed; it opens on %s at 17:00 (New York)
+
+çarpan %.5f, önceki günün %.5f'inden inanılmayacak kadar uzak
+factor %.5f is too far from the day before's %.5f to be believed
+
+nokta %d okunamadı
+point %d could not be read
+
+sayı değil: %v
+not a number: %v

@@ -485,9 +485,10 @@ export function venue(ref) {
 export const onBinance = (ref) => venue(ref) === "binance" || venue(ref) === "binancef";
 // venueTag is the venue in three letters, as a list row shows it.
 export const venueTag = (ref) => (onBinance(ref) ? "BIN" : venue(ref) === "hl" ? "HL" : "FX");
-// venueName is the venue as a chart's legend names it.
+// venueName is the venue as a chart's legend names it. Gold's candles are Binance's
+// contract's brought to spot (internal/level): its price is nobody's order book.
 export const venueName = (ref) =>
-  ({ binancef: "Binance vadeli", binance: "Binance", hl: "Hyperliquid" })[venue(ref)] || "Yahoo";
+  ref === "binancef:XAUUSDT" ? "Spot" : ({ binancef: "Binance vadeli", binance: "Binance", hl: "Hyperliquid" })[venue(ref)] || "Yahoo";
 
 /* ── css tokens ──────────────────────────────────────────────────────── */
 
