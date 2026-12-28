@@ -11,7 +11,7 @@ import { chime } from "./alerts.js";
 import { drawPart, tagBox, spread, between, priceTag, HOLDS } from "./labels.js";
 import { onPane, setPane, sidePane, setRailCount, isPhone } from "./sidebar.js";
 import { openPosition, openOrder } from "./positions.js";
-import { costOf } from "./proppick.js";
+import { costOf, lacks } from "./proppick.js";
 import { feeLabel, openFees } from "./demofees.js";
 import { locked, paintDemos, paintTrial, openNew, leave } from "./demotrials.js";
 
@@ -236,13 +236,29 @@ function paintQuick() {
   $("#dq-ask").textContent = ba ? fmt(ba.ask) : "—";
   const spread = ba ? ba.ask - ba.bid : 0;
   $("#dq-spread").textContent = ba && spread > 0 ? fmt(spread).replace(/^0[.,]/, ".") : "";
-  const why = locked(state.view), shut = shutWhy(sym), on = oneClick();
+  const why = refused(sym), shut = shutWhy(sym), on = oneClick();
   for (const [id, one, slip] of [["#dq-sell", "Demo: tek tıkla sat (piyasa)", "Demo: sat"], ["#dq-buy", "Demo: tek tıkla al (piyasa)", "Demo: al"]]) {
     $(id).disabled = !!why || state.dealing;
     $(id).title = why || shut || (on ? one : slip);
   }
   paintValue(sym, ba);
 }
+
+// refused is why no new trade can be dealt in a symbol: the demo has ended or rests
+// today, or the firm it is held to does not have it. What the symbol is listed as is asked for
+// once; until it is known nothing is said, and the server refuses by itself.
+function refused(sym) {
+  const why = locked(state.view), markets = state.view?.markets;
+  if (why || !markets || !sym) return why;
+  const known = state.specs.get(sym);
+  if (!known?.spec && !asked.has(sym)) {
+    asked.add(sym);
+    specOf(sym).then(() => { paintQuick(); if (state.ticket) syncTicket(); }).catch(() => asked.delete(sym));
+  }
+  const what = known?.spec && lacks(markets, known);
+  return what ? `${state.view.account.rules.firm} hesabında ${what} yok` : "";
+}
+const asked = new Set();
 
 // paintValue writes, while one-click is on, what the lots in the box are
 // worth: a click there deals them at once, and 1 lot is a whole bitcoin. It
@@ -276,7 +292,7 @@ function paintValue(sym, ba) {
 async function specOf(symbol) {
   if (state.specs.has(symbol) && state.specs.get(symbol).spec) return state.specs.get(symbol);
   const res = await api(`/api/instrument?symbol=${encodeURIComponent(symbol)}`);
-  const v = { spec: res.spec, contract: res.spec.contractSize, rate: res.quoteToAccount || 0 };
+  const v = { spec: res.spec, market: res.market, listed: res.listed, contract: res.spec.contractSize, rate: res.quoteToAccount || 0 };
   state.specs.set(symbol, v);
   return v;
 }
@@ -449,7 +465,8 @@ function syncTicket() {
   $(".dt-price", n).hidden = t.type === "market";
   const o = ticketOrder();
   const entry = o.type === "market" ? (ba ? (o.side === "short" ? ba.bid : ba.ask) : 0) : o.price;
-  const parts = shut ? [`<span class="warn">${shut}; limit ve stop emri açılışı bekler.</span>`] : [];
+  const no = refused(t.symbol);
+  const parts = no ? [`<span class="warn">${no}</span>`] : shut ? [`<span class="warn">${shut}; limit ve stop emri açılışı bekler.</span>`] : [];
   if (t.spec && entry > 0 && o.lots > 0 && t.spec.rate > 0) {
     const pos = { side: o.side, entry, lots: o.lots, contract: t.spec.contract, rate: t.spec.rate, fee: feeAt(t.spec, entry) };
     const bal = state.view?.account?.balance || 0;
@@ -464,6 +481,7 @@ function syncTicket() {
   }
   $("#dt-read", n).innerHTML = parts.join(" · ");
   const go = $("#dt-go", n);
+  if (!t.sending) go.disabled = !!no;
   const verb = o.side === "short" ? "SAT" : "AL";
   go.textContent = o.type === "market"
     ? `${verb} ${lotsText(o.lots || 0)} · piyasa`
@@ -476,10 +494,11 @@ const submit = guard(async () => {
   if (!t) return;
   const o = ticketOrder();
   if (!(o.lots > 0)) throw new Error("lot gir");
-  $("#dt-go", t.node).disabled = true;
+  t.sending = $("#dt-go", t.node).disabled = true;
   try {
     await post("/api/demo/orders", o);
   } finally {
+    t.sending = false;
     if (state.ticket === t) $("#dt-go", t.node).disabled = false;
   }
   $("#dq-lots").value = o.lots;

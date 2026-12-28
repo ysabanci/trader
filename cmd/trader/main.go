@@ -30,6 +30,7 @@ import (
 	"trader/internal/feed"
 	"trader/internal/health"
 	"trader/internal/ictalert"
+	"trader/internal/level"
 	"trader/internal/liqmap"
 	"trader/internal/live"
 	"trader/internal/mail"
@@ -136,6 +137,16 @@ func run(parent context.Context, cfg config) error {
 	}
 
 	fd := feed.New(reg, st)
+	// Gold is drawn from a contract and brought to spot. The synthetic markets'
+	// gold stands where it stands.
+	var levels *level.Levels
+	if cfg.markets == nil {
+		levels = level.New()
+		if err := levels.Load(st); err != nil {
+			return fmt.Errorf("altının seviyeleri okunamadı: %w", err)
+		}
+		fd.Level = levels
+	}
 	srv := server.New(fd, st, assets, cfg.addr)
 	// The administrator's Sistem page: each part reports how it last fared
 	// to the board. Its lines are named here, in the page's order; a part
@@ -190,6 +201,7 @@ func run(parent context.Context, cfg config) error {
 	hub := live.NewHub()
 	manager := live.NewManager(hub, fd)
 	manager.SetHealth(board)
+	manager.SetLevels(levels)
 	if cfg.pollOnly {
 		// In place of Binance's stream, which ticks every second: prices and
 		// the forming bars are read every two seconds from markets, which costs
@@ -240,6 +252,11 @@ func run(parent context.Context, cfg config) error {
 		go liqWatch.Run(ctx)
 	}
 
+	if levels != nil {
+		go levels.Run(ctx, func(ctx context.Context, from, to time.Time) ([]market.Candle, error) {
+			return fd.Raw(ctx, level.Gold, market.Min15, from, to)
+		}, st)
+	}
 	go manager.Run(ctx)
 	go alertEngine.Run(ctx)
 	go demoEngine.Run(ctx)

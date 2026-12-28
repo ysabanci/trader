@@ -15,6 +15,7 @@ import (
 	"trader/internal/instrument"
 	"trader/internal/live"
 	"trader/internal/notify"
+	"trader/internal/prop"
 	"trader/internal/store"
 )
 
@@ -55,6 +56,7 @@ func (s *Server) DemoValue(ctx context.Context, symbol string) (contract, rate f
 
 func (s *Server) routeDemo(mux *http.ServeMux) {
 	mux.HandleFunc("GET /api/demo", s.demoGet)
+	mux.HandleFunc("GET /api/demo/day", s.demoDay)
 	mux.HandleFunc("POST /api/demo/orders", s.demoOrder)
 	mux.HandleFunc("POST /api/demo/orders/{id}", s.demoMove)
 	mux.HandleFunc("DELETE /api/demo/orders/{id}", s.demoCancel)
@@ -83,9 +85,11 @@ type demoView struct {
 	Failed int `json:"failed"`
 	// Starts is what each demo there ever was began with, and Books how it
 	// stands and what it is held to, by the name its trades carry in the Journal.
-	Starts    map[string]float64   `json:"starts"`
-	Books     map[string]demoBook  `json:"books"`
-	Fees      demoFees             `json:"fees"`
+	Starts map[string]float64  `json:"starts"`
+	Books  map[string]demoBook `json:"books"`
+	Fees   demoFees            `json:"fees"`
+	// Markets is what the firm it is held to has, nil where nobody says.
+	Markets   *prop.Markets        `json:"markets,omitempty"`
 	Equity    float64              `json:"equity"`
 	Float     float64              `json:"float"`
 	Positions []demoPosition       `json:"positions"`
@@ -114,7 +118,7 @@ func (s *Server) demoGet(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, http.StatusInternalServerError, err)
 		return
 	}
-	view := demoView{Account: acct, Fees: s.demoFeesOf(acct), Positions: []demoPosition{}, Orders: []store.DemoOrder{}, Starts: map[string]float64{}, Books: map[string]demoBook{}}
+	view := demoView{Account: acct, Fees: s.demoFeesOf(acct), Markets: prop.MarketsFor(acct.Rules), Positions: []demoPosition{}, Orders: []store.DemoOrder{}, Starts: map[string]float64{}, Books: map[string]demoBook{}}
 	demos, err := s.store.Demos(ownerKey)
 	if err != nil {
 		writeErr(w, http.StatusInternalServerError, err)

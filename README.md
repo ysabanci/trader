@@ -305,7 +305,7 @@ otomatik seçilir.
 | Sağlayıcı | Kapsam                            | Örnek             |
 |-----------|-----------------------------------|-------------------|
 | `binance` | Spot kripto                       | `BTCUSDT`, `ETHUSDT` |
-| `binancef` | Binance vadeli: altın, gümüş, petrol, doğalgaz, bakır, platin | `binancef:XAUUSDT` (panelde XAUUSD), `binancef:CLUSDT` (USOIL) |
+| `binancef` | Binance vadeli: altın (her gün spot seviyesine çekilir), gümüş, petrol, doğalgaz, bakır, platin | `binancef:XAUUSDT` (panelde XAUUSD), `binancef:CLUSDT` (USOIL) |
 | `hl`      | Hyperliquid: S&P 500 ve Nasdaq 100 | `hl:SP500` (US500), `hl:XYZ100` (NAS100) |
 | `yahoo`   | Forex, endeks, hisse, borsa vadelileri | `yahoo:EURUSD=X`, `yahoo:USDTRY=X`, `yahoo:GC=F` (vadeli altın), `yahoo:^GSPC` |
 

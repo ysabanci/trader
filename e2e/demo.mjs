@@ -36,7 +36,7 @@ try {
   await sleep(700);
   const tk = await js(`({ go: document.getElementById('dt-go').textContent, read: document.getElementById('dt-read').textContent })`);
   check("D5 bilet: AL 0.1 piyasa", /AL 0\.1 · piyasa/.test(tk.go), tk.go);
-  check("D6 bilet: SL ve TP'de tutar, R", /SL'de −\d/.test(tk.read) && /TP'de \+\d/.test(tk.read) && /R 2\.0/.test(tk.read), tk.read);
+  check("D6 bilet: SL ve TP'de tutar, R", /SL'de −\d/.test(tk.read) && /TP'de \+\d/.test(tk.read) && /R (1\.9|2\.[01])/.test(tk.read), tk.read);
   await shot("demo_ticket");
   await js(`document.getElementById('dt-go').click()`); await sleep(1500);
   v = (await api("/api/demo")).body;

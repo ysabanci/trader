@@ -12,6 +12,7 @@ import (
 
 	"trader/internal/health"
 	"trader/internal/keylevels"
+	"trader/internal/level"
 	"trader/internal/market"
 )
 
@@ -112,6 +113,13 @@ const PollerHealthKey = "poller"
 // that stopped coming shows by its age. Call it before Run.
 func (m *Manager) SetHealth(b *health.Board) {
 	m.poller.health = b
+}
+
+// SetLevels brings gold's stream to spot, as the feed's candles are.
+func (m *Manager) SetLevels(l *level.Levels) {
+	if m.futures != nil {
+		m.futures.levels = l
+	}
 }
 
 // streamers are the Binance collectors in use, by provider.

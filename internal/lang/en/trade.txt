@@ -2626,3 +2626,21 @@ P&L ($)
 
 `${a.n} açık`
 `${a.n} open`
+
+`${state.view.account.rules.firm} hesabında ${what} yok`
+`${state.view.account.rules.firm} accounts have no ${what}`
+
+enerji
+energy
+
+`${name} yok`
+`no ${name}`
+
+İşlem gören piyasalar (
+Markets you can trade (
+
+firmanın sayfası
+the firm's page
+
+. Demo başkasını açtırmaz.
+. The demo allows no others.

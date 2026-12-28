@@ -311,8 +311,8 @@ How many symbols are in the list and, if any, how many of them are in folded gro
 
 # 91
 
-**XAUUSD** gerçek zamanlı altındır; Binance'in XAUUSDT sürekli vadeli kontratından gelir ve spot altını yakından izler. **PAXG** altına endeksli bir token'dır, **GC·vadeli** ise CME altın vadeli kontratıdır ve 10 dakika gecikmelidir.
-**XAUUSD** is real-time gold; it comes from Binance's XAUUSDT perpetual futures contract and tracks spot gold closely. **PAXG** is a token pegged to gold, and **GC·futures** is the CME gold futures contract, delayed by 10 minutes.
+**XAUUSD** gerçek zamanlı spot altındır: mumları Binance'in XAUUSDT sürekli kontratından gelir, seviyesi her gün borsaların açık altın endekslerine göre spota çekilir. **PAXG** altına endeksli bir token'dır, **GC·vadeli** ise CME altın vadeli kontratıdır ve 10 dakika gecikmelidir.
+**XAUUSD** is real-time spot gold: its candles come from Binance's XAUUSDT perpetual contract, and their level is brought to spot every day by the exchanges' public gold indices. **PAXG** is a token pegged to gold, and **GC·futures** is the CME gold futures contract, delayed by 10 minutes.
 
 # 97
 
@@ -1038,8 +1038,8 @@ Click the name or the gear of the **Key levels** or **Session table** row at the
 
 # 280
 
-Bir sembol ilk açıldığında seviyeler birkaç saniye gecikebilir: istatistikler için yaklaşık iki yıllık saatlik veri bir kez indirilir. Oranlar TradingView'dekinden birkaç puan farklı olabilir; orada örnek sayısı grafiğin yüklediği geçmişe göre değişir, burada hep son 20 (ya da seçtiğin sayıda) örnektir. Aralıklar ve seviyeler aynıdır; yalnız XAUUSD'nin verisi Binance'in vadeli kontratından geldiği için OANDA'dan birkaç dolar farklı olabilir.
-When a symbol is first opened, the levels may be delayed by a few seconds: about two years of hourly data is downloaded once for the statistics. The rates may differ from TradingView's by a few points: there the sample count depends on the history the chart has loaded, while here it's always the last 20 samples (or the number you chose). Ranges and levels are the same; only XAUUSD may differ from OANDA by a few dollars, because its data comes from Binance's futures contract.
+Bir sembol ilk açıldığında seviyeler birkaç saniye gecikebilir: istatistikler için yaklaşık iki yıllık saatlik veri bir kez indirilir. Oranlar TradingView'dekinden birkaç puan farklı olabilir; orada örnek sayısı grafiğin yüklediği geçmişe göre değişir, burada hep son 20 (ya da seçtiğin sayıda) örnektir. Aralıklar ve seviyeler aynıdır; XAUUSD'de OANDA ile arada genellikle bir doların altında fark kalır.
+When a symbol is first opened, the levels may be delayed by a few seconds: about two years of hourly data is downloaded once for the statistics. The rates may differ from TradingView's by a few points: there the sample count depends on the history the chart has loaded, while here it's always the last 20 samples (or the number you chose). Ranges and levels are the same; on XAUUSD a difference from OANDA of usually less than a dollar remains.
 
 # 287
 
@@ -3078,8 +3078,8 @@ Real time. A one-second (**1s**) timeframe is available too. No limit on history
 Binance vadeli (altın, gümüş, petrol)
 Binance futures (gold, silver, oil)
 
-Gerçek zamanlı. **XAUUSD**, XAGUSD, USOIL, UKOIL, NATGAS, COPPER ve XPTUSD Binance'in sürekli vadeli kontratlarından (XAUUSDT gibi) gelir; fiyatları spotu yakından izler. Bu kontratlar hafta sonu da işlem görür, ama grafikte hafta sonu barı gösterilmez; o fiyatla alarm çalmaz, demo emri dolmaz, SL ve TP tetiklenmez. Noel'de (25 Aralık) ve yılbaşında (1 Ocak) da piyasa kapalıdır; o günler hafta sonu gibidir.
-Real time. **XAUUSD**, XAGUSD, USOIL, UKOIL, NATGAS, COPPER and XPTUSD come from Binance's perpetual futures contracts (such as XAUUSDT); their prices track spot closely. These contracts trade on weekends too, but the chart doesn't show weekend bars; at that price no alert fires, no demo order fills and no SL or TP triggers. On Christmas Day (25 December) and New Year's Day (1 January) the market is closed as well, and those days are treated like a weekend.
+Gerçek zamanlı. **XAUUSD**, XAGUSD, USOIL, UKOIL, NATGAS, COPPER ve XPTUSD Binance'in sürekli vadeli kontratlarından (XAUUSDT gibi) gelir; fiyatları spotu yakından izler. **Altının** seviyesi ayrıca her gün, piyasa açılmadan, borsaların açık altın endekslerine göre spota çekilir ve gün boyu o oranda kalır: mumların şekli değişmez, aracı kurumundaki fiyatla arada genellikle bir doların altında fark olur. Bu kontratlar hafta sonu da işlem görür, ama grafikte hafta sonu barı gösterilmez; o fiyatla alarm çalmaz, demo emri dolmaz, SL ve TP tetiklenmez. Noel'de (25 Aralık) ve yılbaşında (1 Ocak) da piyasa kapalıdır; o günler hafta sonu gibidir.
+Real time. **XAUUSD**, XAGUSD, USOIL, UKOIL, NATGAS, COPPER and XPTUSD come from Binance's perpetual futures contracts (such as XAUUSDT); their prices track spot closely. **Gold's** level is also brought to spot every day before the market opens, by the exchanges' public gold indices, and keeps that ratio all day: the candles keep their shape, and the difference from your broker's price is usually under a dollar. These contracts trade on weekends too, but the chart doesn't show weekend bars; at that price no alert fires, no demo order fills and no SL or TP triggers. On Christmas Day (25 December) and New Year's Day (1 January) the market is closed as well, and those days are treated like a weekend.
 
 # 894
 
@@ -3843,3 +3843,6 @@ Arrows one after another: each click adds one. It shows where you expect the pri
 
 Grafiğin resmi: indir, kopyala, kaydet
 Picture of the chart: download, copy, save
+
+Firmanın listesinde olmayan sembolde işlem açılmaz: Breakout'ta forex, FXIFY'ın forex planlarında kripto, FTMO'da USDTRY yoktur. Hangi piyasaların olduğu, firmayı seçerken altında kaynağıyla yazar. Listesini yayımlamayan firmaya sınır konmaz; tek hisseler hiçbir firmada denetlenmez.
+You can't trade a symbol that isn't on the firm's list: Breakout has no forex, FXIFY's forex plans no crypto, FTMO no USDTRY. The markets a firm has are written under it, with their source, as you choose it. A firm that doesn't publish its list is not limited, and single stocks are not checked at any firm.

@@ -9,6 +9,7 @@ import (
 	"sync"
 	"time"
 
+	"trader/internal/level"
 	"trader/internal/market"
 
 	_ "modernc.org/sqlite" // pure-Go driver, no cgo
@@ -93,7 +94,7 @@ func Open(path string) (*Store, error) {
 	}
 	// The driver serializes writes anyway; a small pool avoids SQLITE_BUSY churn.
 	db.SetMaxOpenConns(4)
-	if _, err := db.Exec(schema + terminalSchema + propSchema + propRulesSchema + journalSchema + newsSourceSchema + usersSchema + registrationsSchema + alertsSchema + calendarSchema + demoSchema + demosSchema + outboxSchema + telegramSchema + pushSchema + activitySchema); err != nil {
+	if _, err := db.Exec(schema + terminalSchema + propSchema + propRulesSchema + journalSchema + newsSourceSchema + usersSchema + registrationsSchema + alertsSchema + calendarSchema + demoSchema + demosSchema + outboxSchema + telegramSchema + pushSchema + activitySchema + levelsSchema); err != nil {
 		db.Close()
 		return nil, fmt.Errorf("schema: %w", err)
 	}
@@ -203,6 +204,7 @@ func migrate(db *sql.DB) error {
 var onceMigrations = []struct {
 	name  string
 	stmts []string
+	run   func(*sql.Tx) error // what SQL alone cannot do, after stmts
 }{
 	{
 		// The one demo account each had becomes the first of their demos, with
@@ -377,6 +379,10 @@ var onceMigrations = []struct {
 			 WHERE e.kind IN ('login_ok', 'account_activated')`,
 		},
 	},
+	{
+		name: "gold-at-spot",
+		run:  func(tx *sql.Tx) error { return goldAtSpot(tx, level.New(), time.Now()) },
+	},
 }
 
 // runOnce applies each one-off migration not yet recorded, together with its
@@ -398,6 +404,12 @@ func runOnce(db *sql.DB) error {
 		}
 		for _, q := range m.stmts {
 			if _, err := tx.Exec(q); err != nil {
+				tx.Rollback()
+				return fmt.Errorf("%s: %w", m.name, err)
+			}
+		}
+		if m.run != nil {
+			if err := m.run(tx); err != nil {
 				tx.Rollback()
 				return fmt.Errorf("%s: %w", m.name, err)
 			}

@@ -90,7 +90,7 @@ export const SECTIONS = [
           { t: "Alt satır", d: "Listede kaç sembol olduğu; varsa katlı gruplarda kaçının durduğu." },
         ],
       },
-      { tip: "**XAUUSD** gerçek zamanlı altındır; Binance'in XAUUSDT sürekli vadeli kontratından gelir ve spot altını yakından izler. **PAXG** altına endeksli bir token'dır, **GC·vadeli** ise CME altın vadeli kontratıdır ve 10 dakika gecikmelidir." },
+      { tip: "**XAUUSD** gerçek zamanlı spot altındır: mumları Binance'in XAUUSDT sürekli kontratından gelir, seviyesi her gün borsaların açık altın endekslerine göre spota çekilir. **PAXG** altına endeksli bir token'dır, **GC·vadeli** ise CME altın vadeli kontratıdır ve 10 dakika gecikmelidir." },
     ],
   },
 
@@ -281,7 +281,7 @@ export const SECTIONS = [
       { tip: "Tablo canlı fiyatla güncellenir; bir seans ya da gün bitince kendiliğinden yeniden okunur. Geri oynatmada çizgiler ve tablo imlecin bulunduğu anı okur, sonrasını görmez; tablo kesik kenarlı görünür. Dar ekranda (telefonda) tablo köşede **İstatistik** düğmesine katlanır: dokununca açılır, köşesindeki **✕** ile yeniden katlanır." },
       { h: "Ayarlar" },
       { p: "Sol üstteki **Anahtar seviyeler** ya da **Seans tablosu** satırının adına veya dişlisine bas. Seviyelerde hangi çizgilerin çizileceğini, etiketin uzun (**Prev Day High**) mı kısa (**PDH**) mı olacağını ve fiyatın yazılıp yazılmayacağını; tabloda satırları, konumu (sağ üst, sağ alt, sol alt) ve örnek sayısını (10–50) seçersin. Kapatmak için satırdaki **✕**'e bas; geri açmak için **Göstergeler** aramasına “seviye” ya da “seans” yaz." },
-      { warn: "Bir sembol ilk açıldığında seviyeler birkaç saniye gecikebilir: istatistikler için yaklaşık iki yıllık saatlik veri bir kez indirilir. Oranlar TradingView'dekinden birkaç puan farklı olabilir; orada örnek sayısı grafiğin yüklediği geçmişe göre değişir, burada hep son 20 (ya da seçtiğin sayıda) örnektir. Aralıklar ve seviyeler aynıdır; yalnız XAUUSD'nin verisi Binance'in vadeli kontratından geldiği için OANDA'dan birkaç dolar farklı olabilir." },
+      { warn: "Bir sembol ilk açıldığında seviyeler birkaç saniye gecikebilir: istatistikler için yaklaşık iki yıllık saatlik veri bir kez indirilir. Oranlar TradingView'dekinden birkaç puan farklı olabilir; orada örnek sayısı grafiğin yüklediği geçmişe göre değişir, burada hep son 20 (ya da seçtiğin sayıda) örnektir. Aralıklar ve seviyeler aynıdır; XAUUSD'de OANDA ile arada genellikle bir doların altında fark kalır." },
     ],
   },
 
@@ -502,6 +502,7 @@ export const SECTIONS = [
       { h: "Günlük, prop ve Telegram" },
       { p: "Açılan her demo pozisyonu **İşlem günlüğüne** de yazılır ve kapanınca orada da kapanır; böylece R, isabet ve beklenti istatistikleri demo işlemlerini de sayar. Pozisyon açıkken gördüğü en kötü ve en iyi fiyatı (MAE / MFE; long'da bid, short'ta ask) sunucu izler ve kapanışta günlüğe yazar. Günlükte bir demo işleminin fiyatları değiştirilemez, setup ve not yazılabilir. Üst çubuktaki **Prop bekçisi** firma kurallarıyla süren demonu izler; gerçek hesabını izliyorsan demo işlemleri ona sayılmaz. Denemenin işlemleri günlükte kendi adıyla ayrı bir hesaptır. Telegram bağlıysa dolan limit/stop emri, SL, TP ve denemenin sonucu tek satırla gelir (örneğin **🛑 Demo BTC long SL 74.7K · −111.70$**); yönetici hesabında tablodaki **Demo hesap** satırından açılıp kapanır." },
       { tip: "Maliyet, seçilen firmanın komisyonu ve spread'dir; swap ve gece taşıma ücreti kesilmez. Binance'te gerçek bid/ask kullanılır, Yahoo'dan gelen piyasalarda (forex, vadeli, hisse) bid ve ask son fiyattır, yani spread sıfırdır. Fiyat bir seviyenin üstünden atlarsa SL o anki fiyattan dolar; gerçek bir stop emri gibi kayma olur." },
+      { tip: "Firmanın listesinde olmayan sembolde işlem açılmaz: Breakout'ta forex, FXIFY'ın forex planlarında kripto, FTMO'da USDTRY yoktur. Hangi piyasaların olduğu, firmayı seçerken altında kaynağıyla yazar. Listesini yayımlamayan firmaya sınır konmaz; tek hisseler hiçbir firmada denetlenmez." },
     ],
   },
 
@@ -898,7 +899,7 @@ export const SECTIONS = [
       {
         items: [
           { t: "Binance (kripto)", d: "Gerçek zamanlı. Saniyelik (**1s**) periyot da vardır. Geçmişte sınır yok." },
-          { t: "Binance vadeli (altın, gümüş, petrol)", d: "Gerçek zamanlı. **XAUUSD**, XAGUSD, USOIL, UKOIL, NATGAS, COPPER ve XPTUSD Binance'in sürekli vadeli kontratlarından (XAUUSDT gibi) gelir; fiyatları spotu yakından izler. Bu kontratlar hafta sonu da işlem görür, ama grafikte hafta sonu barı gösterilmez; o fiyatla alarm çalmaz, demo emri dolmaz, SL ve TP tetiklenmez. Noel'de (25 Aralık) ve yılbaşında (1 Ocak) da piyasa kapalıdır; o günler hafta sonu gibidir." },
+          { t: "Binance vadeli (altın, gümüş, petrol)", d: "Gerçek zamanlı. **XAUUSD**, XAGUSD, USOIL, UKOIL, NATGAS, COPPER ve XPTUSD Binance'in sürekli vadeli kontratlarından (XAUUSDT gibi) gelir; fiyatları spotu yakından izler. **Altının** seviyesi ayrıca her gün, piyasa açılmadan, borsaların açık altın endekslerine göre spota çekilir ve gün boyu o oranda kalır: mumların şekli değişmez, aracı kurumundaki fiyatla arada genellikle bir doların altında fark olur. Bu kontratlar hafta sonu da işlem görür, ama grafikte hafta sonu barı gösterilmez; o fiyatla alarm çalmaz, demo emri dolmaz, SL ve TP tetiklenmez. Noel'de (25 Aralık) ve yılbaşında (1 Ocak) da piyasa kapalıdır; o günler hafta sonu gibidir." },
           { t: "Hyperliquid (US500, NAS100)", d: "Fiyatlar 15 saniyede bir yenilenir, gecikme yoktur. **US500** ve **NAS100** Hyperliquid'in S&P 500 ve Nasdaq 100 sürekli kontratlarıdır: nakit endeksin seviyesinde, aracı kurumdaki gibi borsa kapalıyken de işlem görür. Nadiren tek barlık sahte bir iğne görülebilir. Geçmişte saatlik ve altı periyotlarda son 5000 bar vardır (**1m** için ~3,5 gün), sonrası sitede birikir. Borsanın kendi nakit endeksleri **SPX** ve **NDX** adıyla Yahoo'dan aranabilir." },
           { t: "Yahoo (forex, vadeli, endeks)", d: "Fiyatlar 15 saniyede bir yenilenir. Borsa vadelileri (GC·vadeli altın, SI·vadeli gümüş, CL·vadeli petrol) borsa lisansı nedeniyle 10 dakika gecikmelidir. PAXG ise Binance'te altına endeksli bir token'dır; spot altından biraz farklı fiyatlanır." },
           { t: "Mumların günü", d: "Forex, metal, enerji ve US500/NAS100'de 4 saatlik, günlük ve haftalık mumlar saatlik barlardan aracı kurumun gününe göre kurulur: gün New York 17:00'de başlar, 4 saatlikler 17:00, 21:00, 01:00… New York saatinde açılır, Cuma 17:00 ile Pazar 17:00 arası bar yoktur. Kripto Binance'in UTC gününde, Yahoo'nun endeksleri borsanın gününde kalır; Yahoo endekslerinde 4 saatlikler UTC 00, 04, 08… saatlerine göre kurulur." },

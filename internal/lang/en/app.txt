@@ -2203,3 +2203,9 @@ Open position; opens its details
 
 Emir
 Order
+
+`Gün başı ${fmt(came, 0)} $`
+`Day's start ${fmt(came, 0)} $`
+
+`Bugün ${o.money(days[0].balance)} → ${o.money(days.at(-1).balance)}`
+`Today ${o.money(days[0].balance)} → ${o.money(days.at(-1).balance)}`

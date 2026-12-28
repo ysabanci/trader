@@ -231,9 +231,42 @@ try {
   check("T27 açık işlemde üst çubuk, panel ve Pano aynı sayıyı söylüyor, fiyatla birlikte ve yerinde", agree(now) && now.standing
     && now.tip.includes(`− ${floor.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`), JSON.stringify({ floor, opened, now }));
   await shot("trials_live");
+  // The day by the hour: from midnight, or from when the demo began, to now, what is
+  // open weighed all along.
+  await js(`document.querySelector('.tab[data-view="home"]').click()`); await sleep(1500);
+  await js(`document.querySelector('.hh-ranges [data-range="day"]').click()`); await sleep(1500);
+  const hours = await js(`(async () => { const root = document.querySelector('.hh-line svg'), r = root.getBoundingClientRect(), hit = root.querySelector('.bc-hit');
+    hit.dispatchEvent(new PointerEvent('pointermove', { clientX: r.right - 4, clientY: r.top + 30, bubbles: true })); const tip = document.querySelector('.hh-line .bc-tip').textContent;
+    const pts = root.querySelector('.bl-line').getAttribute('points').split(' ').map((p) => p.split(',').map(Number));
+    return { on: document.querySelector('.hh-ranges [aria-pressed="true"]').textContent, n: pts.length, forward: pts.every((p, i) => !i || p[0] >= pts[i - 1][0]), wide: pts.at(-1)[0] - pts[0][0] > r.width * 0.9,
+      ticks: [...root.querySelectorAll('.bc-tick:not(.bl-name)')].map((t) => t.textContent), name: root.querySelector('.bl-name').textContent, tip, said: root.getAttribute('aria-label'), sent: (await (await fetch('/api/demo/day')).json()).points.length }; })()`);
+  check("T27b Pano'da Gün: bakiye saat saat, son nokta şu anki net değer", hours.on === "Gün" && hours.n >= 2 && hours.n === hours.sent + 1 && hours.forward && hours.wide && hours.ticks.length === 2 && hours.ticks.every((t) => /^\d\d:\d\d$/.test(t))
+    && /^Gün başı /.test(hours.name) && /Net değer/.test(hours.tip) && /^Bugün /.test(hours.said), JSON.stringify(hours));
+  await shot("pano_day");
+  await js(`localStorage.removeItem('home.range')`);
+  // A firm deals in some markets only: what it has not is refused by the server, and
+  // the buttons and the ticket say so before it is asked.
+  for (const p of (await view()).positions) await postJSON(`/api/demo/positions/${p.id}/close`, {});
+  await postJSON("/api/demo/leave", { id: (await view()).account.id });
+  await js(`import('@/demotrials.js').then((m) => m.openNew())`); await sleep(1500);
+  const picked = await js(`(async () => { const wait = (ms) => new Promise((r) => setTimeout(r, ms)), root = document.querySelector('dialog[open]');
+    for (const [cls, v] of [['pp-firm', 'Breakout'], ['pp-program', '1-Step Classic']]) { const n = root.querySelector('.' + cls); n.value = v; n.dispatchEvent(new Event('change')); await wait(200); }
+    [...root.querySelectorAll('[aria-label="Boyut"] button')][0].click(); await wait(200);
+    const note = root.querySelector('.pp-note').textContent; [...root.querySelectorAll('button')].find((n) => /Başlat/.test(n.textContent)).click(); await wait(1500);
+    return { note, open: !!document.querySelector('dialog[open]') }; })()`);
+  const firm = (await view()).account.rules?.firm;
+  await js(`document.querySelector('.tab[data-view="chart"]').click()`); await load("yahoo:EURUSD=X", "15m"); await sleep(1500);
+  const euro = await js(`({ off: document.getElementById('dq-buy').disabled, why: document.getElementById('dq-buy').title || document.getElementById('dq-buy').dataset.tip })`);
+  const refusedOrder = await postJSON("/api/demo/orders", { symbol: "yahoo:EURUSD=X", side: "long", type: "limit", lots: 0.1, price: 0.5 });
+  await shot("trials_refused");
+  await load(SYM, "15m"); await sleep(1500);
+  const coin = await js(`({ off: document.getElementById('dq-buy').disabled, why: document.getElementById('dq-buy').title || document.getElementById('dq-buy').dataset.tip })`);
+  check("T28 Breakout demosunda forex açılmıyor, nedeni düğmede; kripto açılıyor; firmanın notu piyasalarını yazıyor",
+    firm === "Breakout" && /forex yok · metal: XAUUSD, XAGUSD, COPPER · enerji: USOIL, UKOIL, NATGAS · endeks: NAS100, US500 · kripto \(\d+\)/.test(picked.note) && euro.off && euro.why === "Breakout hesabında forex yok"
+    && refusedOrder.status === 400 && /Breakout hesabında forex yok/.test(JSON.stringify(refusedOrder.body)) && !coin.off, JSON.stringify({ firm, picked, euro, refusedOrder, coin }));
   // The suites after this one find a free demo, as it did.
   for (const p of (await view()).positions) await postJSON(`/api/demo/positions/${p.id}/close`, {});
-  await postJSON("/api/demo/leave", { id: v.account.id }); await postJSON("/api/demo/reset", { balance: 100000 });
+  await postJSON("/api/demo/leave", { id: (await view()).account.id }); await postJSON("/api/demo/reset", { balance: 100000 });
 
   check("T25 konsolda hata yok", issues.filter((x) => !/^http 400|status of 400|favicon/.test(x)).length === 0, JSON.stringify(issues.slice(0, 4)));
 } catch (e) {
