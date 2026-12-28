@@ -40,6 +40,20 @@ try {
     return { said: document.querySelector('.front-about').innerText, view: view.naturalWidth, title: og('title'), pic: pic.status + ' ' + pic.headers.get('content-type'), lost: new URL(lost.url).pathname, icon: (await fetch('/favicon.ico')).status }; })()`);
   check("ÖR0 giriş sayfası ne olduğunu, ücretsiz olduğunu ve deneme hesabının silineceğini söylüyor; paylaşılan bağlantının başlığı ve resmi var",
     /Ücretsiz/.test(front.said) && /silinir/.test(front.said) && front.view > 600 && front.title.startsWith("Terminal") && front.pic === "200 image/jpeg" && front.lost === "/login" && front.icon === 200, JSON.stringify(front));
+  // A small screen, or one with the keyboard up, shows a part of these pages: a
+  // finger brings up the rest, to the button at the end of the form.
+  await send("Emulation.setDeviceMetricsOverride", { width: 360, height: 420, deviceScaleFactor: 2, mobile: true });
+  const reach = {};
+  for (const [page, last] of [["/register", "#auth-submit"], ["/login", "#login-form [type=submit]"], ["/forgot", "#auth-submit"]]) {
+    await go(page);
+    const at = () => js(`(() => { const r = document.querySelector('${last}').getBoundingClientRect(); return { top: Math.round(r.top), seen: r.top >= 0 && r.bottom <= innerHeight, y: Math.round(scrollY) }; })()`);
+    let now = await at();
+    for (let i = 0; i < 12 && !now.seen; i++) { await send("Input.synthesizeScrollGesture", { x: 180, y: 300, yDistance: -200, gestureSourceType: "touch", speed: 1600 }); await sleep(120); now = await at(); }
+    reach[page] = now;
+  }
+  check("ÖR0b küçük ekranda kayıt ve giriş sayfaları parmakla kayıyor, düğmeye ulaşılıyor", Object.values(reach).every((x) => x.seen) && reach["/register"].y > 0 && reach["/login"].y > 0, JSON.stringify(reach));
+  await send("Emulation.clearDeviceMetricsOverride");
+  await go("/login"); await until(`!!document.getElementById('login-guest')`);
   let inside = await letIn("login-guest");
   await until(`!!document.querySelector('.guest-pill b')`);
   let top = await pill();
