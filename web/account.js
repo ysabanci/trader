@@ -2,7 +2,7 @@
 // everywhere — and, for an admin, the sign-up requests waiting for review
 // and the Sistem page: how each part of the service last fared.
 
-import { $, el, api, post, guard, toast, ask, whoAmI, setGuest, pageLang, setLang, LANGS } from "./core.js";
+import { $, el, api, post, guard, toast, ask, whoAmI, setGuest, pageLang, setLang, LANGS, facts, refill } from "./core.js";
 
 export function initAccount() {
   const btn = $("#account-btn");
@@ -257,5 +257,5 @@ async function renderSystem() {
   }
   $("#sys-list").replaceChildren(el("table", { class: "sys-table" }, [el("tbody", {}, rows)]));
   const t = new Date(res.time).toLocaleTimeString("tr-TR", { hour: "2-digit", minute: "2-digit", second: "2-digit" });
-  $("#sys-summary").textContent = `${count.ok} iyi · ${count.warn} uyarı · ${count.fail} hata · ${t}`;
+  refill($("#sys-summary"), ...facts(`${count.ok} iyi · ${count.warn} uyarı · ${count.fail} hata · ${t}`));
 }

@@ -3,7 +3,7 @@
 // floors, the next release, the watchlist, the demo account, the last alerts
 // and the latest news. Each section leads to where the thing lives.
 
-import { $, el, amend, paced, api, guard, onLive, quotes, money, signed, ticker, ago, hhmm, extLink, NUM_LOCALE, markChange, whoAmI, goTo, pageLang, standRow } from "./core.js";
+import { $, el, amend, paced, api, guard, onLive, quotes, money, signed, ticker, ago, hhmm, extLink, NUM_LOCALE, markChange, whoAmI, goTo, pageLang, standRow, facts } from "./core.js";
 import { nextReleases } from "./calendar.js";
 import { rows, account, equityDays, latestAccount } from "./bookmath.js";
 import { balanceLine } from "./bookcharts.js";
@@ -277,8 +277,8 @@ function releasesBody() {
   box.append(el("div", { class: "hr-next" }, [
     el("b", { class: "hr-left", text: next.left }),
     el("span", { class: "hr-title", text: name(next) }),
-    el("span", { class: "hr-meta" }, [
-      el("i", { class: `home-dot ${next.high ? "high" : "medium"}` }), `${next.high ? "Yüksek" : "Orta"} etki · ${e.currency} · ${when}`,
+    el("span", { class: "hr-meta facts" }, [
+      el("i", { class: `home-dot ${next.high ? "high" : "medium"}` }), ...facts(`${next.high ? "Yüksek" : "Orta"} etki · ${e.currency} · ${when}`),
     ]),
     e.forecast || e.previous ? el("span", { class: "hr-nums" }, [
       e.forecast ? el("span", {}, ["Beklenti ", el("b", { text: e.forecast })]) : null,
@@ -307,7 +307,7 @@ function demoBody(v) {
   ]);
   const a = v.account, others = v.demos.filter((d) => d.id !== a.id);
   return el("div", {}, [
-    others.length || a.rules ? el("p", { class: "home-sub", text: demoName(a) }) : null,
+    others.length || a.rules ? el("p", { class: "home-sub home-who", text: demoName(a) }) : null,
     el("div", { class: "home-figs" }, [
       markFig(fig("Bakiye", `${money(a.balance)} $`, "", "Bakiye = başlangıç + kapanan işlemlerin K/Z'si"), "home.demo.balance", a.balance),
       moves(v, (d) => fig("Net değer", `${money(d.equity)} $`, "", `Net değer = bakiye + açık K/Z\n= ${money(a.balance)} ${usd(d.float)}`)),
@@ -346,7 +346,7 @@ function propBody(v) {
   // the top bar's figure and its panel are drawn from (propguard.js), and as live.
   const start = v.profile.initialBalance;
   return el("div", { class: "hp-list" }, [
-    el("p", { class: "home-sub", text: `${v.trial ? "Demo" : "Gerçek hesap"} · ${v.profile.name}` }),
+    el("p", { class: "home-sub home-who", text: `${v.trial ? "Demo" : "Gerçek hesap"} · ${v.profile.name}` }),
     moves(null, () => {
       const m = measure(v);
       return standRow({ floor: m.overall?.floor, start, target: m.target?.level, now: m.equity, day: m.daily?.floor }, [

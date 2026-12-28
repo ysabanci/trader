@@ -30,6 +30,15 @@ export function el(tag, attrs = {}, children = []) {
 // browser's own replaceChildren writes a null out as the word "null".
 export const refill = (node, ...parts) => node.replaceChildren(...parts.filter((c) => c !== null && c !== undefined && c !== false));
 
+// figures is a text with its numbers in the text's own ink (<b>, .facts): they are
+// what a grey line is read for, and in one grey string they are lost.
+const FIGURE = /([+−±-]?[%$]?\d[\d.,:/]*(?:\s?[%$€]|[KMBRZhdmw](?!\p{L}))?)/u;
+export const figures = (text) => String(text).split(FIGURE).map((x, i) => (i % 2 ? el("b", { text: x }) : x)).filter(Boolean);
+
+// facts takes a line of "a · b · c" apart: its pieces stand apart by room. The dots
+// stay in the text, which is copied and read aloud, and are not seen (.facts > i).
+export const facts = (line) => String(line).split(" · ").filter(Boolean).flatMap((part, i) => [i ? el("i", { text: " · " }) : null, el("span", {}, figures(part))]).filter(Boolean);
+
 // amend writes into a node what a newly built one like it says differently — its
 // words, class, tip and style — and leaves it standing: a tip being read or a
 // press under way is lost with a node that is replaced, and figures that go with

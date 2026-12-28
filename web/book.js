@@ -5,7 +5,7 @@
 // list, with the İstatistik and Ayarlar sheets beside it. Demo trades arrive
 // on their own, prices and K/Z filled.
 
-import { $, $$, el, refill, api, post, del, toast, guard, onLive, money, ticker, placeMenu, NUM_LOCALE, undoable, markChange, minus, signed, isSet, standBar } from "./core.js";
+import { $, $$, el, refill, api, post, del, toast, guard, onLive, money, ticker, placeMenu, NUM_LOCALE, undoable, markChange, minus, signed, isSet, standBar, facts } from "./core.js";
 import { rows, perf, account, accountBook, breakdown, fromTR, trParts, DAYS, dayTotals, monthGrid, monthTotals, equityDays, totalDays, latestAccount } from "./bookmath.js";
 import { balanceChart } from "./bookcharts.js";
 import { openDialog as openTradeDialog } from "./journal.js";
@@ -776,8 +776,8 @@ function kpi(label, value, cls = "", sub = "", tip = "") {
   // drawn again with the same figure does not.
   markChange(b, `kpi|${state.tab}|${state.view === "day" ? state.day : state.month}|${state.filter}|${label}`, value);
   if (/\$/.test(value)) b.dataset.money = "";
-  const small = sub ? el("small", { text: sub }) : null;
-  if (small && /\$/.test(sub)) small.dataset.money = "";
+  const small = sub ? el("small", { class: "facts" }, typeof sub === "string" ? facts(sub) : [sub]) : null;
+  if (small && /\$/.test(small.textContent)) small.dataset.money = "";
   return el("div", { class: "bk-kpi" }, [el("span", { text: label }), b, small]);
 }
 
@@ -813,8 +813,8 @@ function renderCalendar(body) {
     kpi("Kazanma oranı", m.winRate === null ? "—" : `${(m.winRate * 100).toFixed(0)}%`, "",
       `${m.n} işlem · ${counts(m)}`,
       `Kazanma oranı = kazanç ÷ (kazanç + zarar), BE sayılmaz\n${TIP.result(state.settings.breakevenR)}\n${TIP.noR}`),
-    kpi("En iyi gün", m.best ? usdText(m.best.pnl) : "—", m.best ? sign(m.best.pnl) : "", m.best ? dayShort(m.best.date) : ""),
-    kpi("En kötü gün", m.worst ? usdText(m.worst.pnl) : "—", m.worst ? sign(m.worst.pnl) : "", m.worst ? dayShort(m.worst.date) : ""),
+    kpi("En iyi gün", m.best ? usdText(m.best.pnl) : "—", m.best ? sign(m.best.pnl) : "", m.best ? el("span", { text: dayShort(m.best.date) }) : ""),
+    kpi("En kötü gün", m.worst ? usdText(m.worst.pnl) : "—", m.worst ? sign(m.worst.pnl) : "", m.worst ? el("span", { text: dayShort(m.worst.date) }) : ""),
   ]);
 
   // A day whose trades are all still open has no result yet, not a zero one.
@@ -975,7 +975,7 @@ function topParts(x, draft) {
     el("b", { class: "dj-sym", text: t.symbol ? ticker(t.symbol) : "Yeni işlem" }),
     t.side ? el("span", { class: "dj-side " + (t.side === "short" ? "neg" : "pos"), text: t.side === "short" ? "Short" : "Long" }) : null,
     x.result ? el("span", { class: "dj-res " + ({ Win: "bk-win", Loss: "bk-loss", BE: "bk-be" }[x.result] || ""), text: RESULT[x.result] || x.result }) : null,
-    el("span", { class: "dj-sum", text: bits.join(" · ") }),
+    el("span", { class: "dj-sum facts" }, facts(bits.join(" · "))),
     el("b", { class: "dj-pnl " + sign(t.pnl), text: typeof t.pnl === "number" ? usdText(t.pnl) : "" }),
     detailBtn(x, draft),
     el("button", { type: "button", class: "ghost small bk-del", title: draft ? "Taslağı sil" : "İşlemi sil", text: "✕", onclick: guard(() => removeRow(x, draft)) }),
@@ -1333,8 +1333,8 @@ function edgeCard(R) {
     el("div", { class: "edge-bar", role: "img", "aria-label": `%95 güven aralığı ${r(e.low)} ile ${r(e.high)} arası`, style: `--lo: ${at(e.low)}; --hi: ${at(e.high)}; --zero: ${at(0)}; --at: ${at(e.mean)}` }, [
       el("i", { class: "edge-range" }), el("i", { class: "edge-zero" }), el("i", { class: "edge-mean" }), el("span", { text: "0" }),
     ]),
-    el("span", { class: "edge-facts", text: `%95 güven aralığı ${r(e.low)} ile ${r(e.high)} arası · ${e.n} işlem${e.t === null ? "" : ` · t = ${fmtN(e.t)}`}`,
-      title: "Ortalama ± t × standart hata. t: ortalamanın sıfırdan kaç standart hata uzakta olduğu; kabaca 2'nin üstü şansla kolay açıklanmaz." }),
+    el("span", { class: "edge-facts facts", title: "Ortalama ± t × standart hata. t: ortalamanın sıfırdan kaç standart hata uzakta olduğu; kabaca 2'nin üstü şansla kolay açıklanmaz." },
+      facts(`%95 güven aralığı ${r(e.low)} ile ${r(e.high)} arası · ${e.n} işlem${e.t === null ? "" : ` · t = ${fmtN(e.t)}`}`)),
     el("p", { class: "edge-why" }, [el("b", { text: head }), ` ${why}`]),
   ]);
 }
@@ -1448,7 +1448,7 @@ function verdictCard(rs) {
     : g.decision === "Kenar yok" ? ["Kenar yok", "neg"]
     : ["Pozitif, ama şans olabilir", "warn"];
   const R = (v) => (v === null || v === undefined ? "—" : `${fmtN(v)}R`);
-  const facts = g.n ? `${g.n} işlem · ortalama ${R(g.mean)} · %95 alt sınır ${R(g.lower)}` : "";
+  const measured = g.n ? `${g.n} işlem · ortalama ${R(g.mean)} · %95 alt sınır ${R(g.lower)}` : "";
   const why = blind.length ? "Kör teste göre." : g.n ? "Kör test işlemi yok: bu, Geliştirme dahil bütün işlemlere göre; gerçekte daha iyimser." : "";
   const progress = g.n < MIN_TRADES ? el("div", { class: "bt-progress", role: "progressbar", "aria-valuemin": "0", "aria-valuemax": String(MIN_TRADES), "aria-valuenow": String(g.n), title: `Güvenilir karar için en az ${MIN_TRADES} işlem` }, [
     el("i", { style: `width: ${Math.min(100, (g.n / MIN_TRADES) * 100).toFixed(1)}%` }),
@@ -1457,7 +1457,7 @@ function verdictCard(rs) {
   return el("section", { class: `bt-verdict ${cls}`, id: "bt-verdict" }, [
     el("div", { class: "bt-v-name", text: name }),
     el("h2", { class: "bt-v-head", text: head }),
-    facts ? el("p", { class: "bt-v-facts", text: facts }) : null,
+    measured ? el("p", { class: "bt-v-facts facts" }, facts(measured)) : null,
     progress,
     why ? el("p", { class: "bt-v-why", text: why }) : null,
   ]);

@@ -52,7 +52,7 @@ try {
   await choose(PANEL, "pp-firm", "FTMO"); await choose(PANEL, "pp-program", "1-Step"); await chip(PANEL, "Boyut", "10K");
   const byName = await js(`[...document.querySelectorAll('${PANEL} .pp-firm optgroup')].map((g) => [...g.children].map((o) => o.textContent))`);
   const cost = await js(`document.querySelector('${PANEL} .pp-note')?.textContent || ''`);
-  check("P0c1 firmalar ada göre sıralı; seçilen programın işlem komisyonu yazıyor", byName.flat().length > 40 && byName.every((g) => g.every((x, i) => !i || g[i - 1].toLowerCase() <= x.toLowerCase())) && /komisyonu: forex lot başına 5 \$/.test(cost),
+  check("P0c1 firmalar ada göre sıralı; seçilen programın işlem komisyonu yazıyor", byName.flat().length > 40 && byName.every((g) => g.every((x, i) => !i || g[i - 1].toLowerCase() <= x.toLowerCase())) && /Komisyonforex lot başına 5 \$/.test(cost),
     JSON.stringify({ n: byName.map((g) => g.length), cost: cost.slice(-260) }));
   check("P0c2 sıfırlama yeri tek adla: Prag", (await steps(PANEL)).sum.some((t) => /00:00 Prag$/.test(t)), JSON.stringify((await steps(PANEL)).sum));
   // Another firm takes the place of all of it; one programme alone is taken.

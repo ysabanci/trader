@@ -1134,12 +1134,6 @@ Demo order
 `\n    <div class="pop-head"><span>Demo emir · <b class="dt-sym"></b></span><button class="ghost small" data-act="close" title="Kapat">✕</button></div>\n    <div class="dt-body">\n      <div class="dt-sides">\n        <button type="button" class="dt-side sell" data-side="short"><span>SAT</span><b class="dt-bid">—</b></button>\n        <button type="button" class="dt-side buy" data-side="long"><span>AL</span><b class="dt-ask">—</b></button>\n      </div>\n      <div class="dt-types" role="group" aria-label="Emir türü">\n        <button type="button" data-type="market">Piyasa</button>\n        <button type="button" data-type="limit">Limit</button>\n        <button type="button" data-type="stop">Stop</button>\n      </div>\n      <label class="dt-row dt-price">Fiyat<input type="number" step="any" id="dt-price"></label>\n      <label class="dt-row">Lot<input type="number" step="any" min="0" id="dt-lots"></label>\n      <label class="dt-row">Stop loss<input type="number" step="any" min="0" id="dt-stop" placeholder="yok"></label>\n      <label class="dt-row">Take profit<input type="number" step="any" min="0" id="dt-target" placeholder="yok"></label>\n      <div class="dt-read" id="dt-read"></div>\n      <button type="button" class="primary dt-go" id="dt-go"></button>\n    </div>`
 `\n    <div class="pop-head"><span>Demo order · <b class="dt-sym"></b></span><button class="ghost small" data-act="close" title="Close">✕</button></div>\n    <div class="dt-body">\n      <div class="dt-sides">\n        <button type="button" class="dt-side sell" data-side="short"><span>SELL</span><b class="dt-bid">—</b></button>\n        <button type="button" class="dt-side buy" data-side="long"><span>BUY</span><b class="dt-ask">—</b></button>\n      </div>\n      <div class="dt-types" role="group" aria-label="Order type">\n        <button type="button" data-type="market">Market</button>\n        <button type="button" data-type="limit">Limit</button>\n        <button type="button" data-type="stop">Stop</button>\n      </div>\n      <label class="dt-row dt-price">Price<input type="number" step="any" id="dt-price"></label>\n      <label class="dt-row">Lots<input type="number" step="any" min="0" id="dt-lots"></label>\n      <label class="dt-row">Stop loss<input type="number" step="any" min="0" id="dt-stop" placeholder="none"></label>\n      <label class="dt-row">Take profit<input type="number" step="any" min="0" id="dt-target" placeholder="none"></label>\n      <div class="dt-read" id="dt-read"></div>\n      <button type="button" class="primary dt-go" id="dt-go"></button>\n    </div>`
 
-`<span class="muted">değer ${money(worth)} $ · fiyat %1 oynarsa ±${money(worth / 100)} $</span>`
-`<span class="muted">value $${money(worth)} · if price moves 1%, ±$${money(worth / 100)}</span>`
-
-`<span class="muted" title="${state.view.fees.firm}: açılış ve kapanış toplamı; SL ve TP sonuçlarından düşüldü">komisyon ${money(pos.fee * o.lots)} $</span>`
-`<span class="muted" title="${state.view.fees.firm}: opening and closing combined; deducted from SL and TP results">commission $${money(pos.fee * o.lots)}</span>`
-
 `${verb} ${lotsText(o.lots || 0)} · piyasa`
 `${verb} ${lotsText(o.lots || 0)} · market`
 
@@ -1253,9 +1247,6 @@ Close half at market price
 Piyasa fiyatından kapat
 Close at market price
 
-`<span class="warn">${shut}; limit ve stop emri açılışı bekler.</span>`
-`<span class="warn">${shut}; limit and stop orders wait for the open.</span>`
-
 `${shut}. Değeri kapanış fiyatında durur, SL ve TP açılışı bekler.`
 `${shut}. Its value stays at the closing price; the SL and TP wait for the open.`
 
@@ -1314,9 +1305,6 @@ If you pick your account in the Prop panel, the firm's commission is charged her
 `${f.firm} komisyonunu açık bir sayfada yazmıyor; bu yüzden kesilmiyor.`
 `${f.firm} doesn't publish its commission on an open page, so none is charged.`
 
-`${f.firm}, açılış ve kapanış toplamı: ${line}.`
-`${f.firm}, opening and closing combined: ${line}.`
-
 `${f.firm} komisyon almıyor.`
 `${f.firm} charges no commission.`
 
@@ -1325,9 +1313,6 @@ It charges this only on a funded account; you're in an evaluation, so it isn't c
 
 Bu sayı firmayı inceleyen sitelerden; kendi panelinle karşılaştır.
 This figure comes from sites that review the firm; compare it with your own panel.
-
-Yeni açılan işlemlerden, açılışta kesilir; açık olanlar değişmez.
-Charged on newly opened trades, at open; trades already open don't change.
 
 Demo komisyonu
 Demo commission
@@ -2056,20 +2041,8 @@ Consistency
 altın ve gümüş
 gold and silver
 
-`${name} lot başına ${String(c.lot)} $`
-`${name} $${String(c.lot)} per lot`
-
 doğrudan fonlanmış
 funded directly
-
-`Liste ücreti ${feeText(p, size.fee)}${p.monthly ? ", her ay" : ", tek sefer"}; indirimler hariç.`
-`List fee ${feeText(p, size.fee)}${p.monthly ? ", every month" : ", one-time"}; discounts not included.`
-
-Ücretini yalnız ödeme sayfasında gösteriyor.
-It shows the fee only on the checkout page.
-
-`Kurallar ${dayText(p.read)}'da okundu${p.checked ? `, ${dayText(p.checked)}'da hâlâ aynıydı` : ""}:`
-`Rules read on ${dayText(p.read)}${p.checked ? `, still the same on ${dayText(p.checked)}` : ""}:`
 
 Firma sayfasını o günden sonra değiştirdi, bu sayılar eskimiş olabilir.
 The firm changed its page after that day; these numbers may be out of date.
@@ -2079,9 +2052,6 @@ It doesn't state the reset time; server midnight is assumed, so check it in your
 
 Bu site otomatik okumaya kapalı, sayılar arama motorundaki kopyasından; satın almadan önce karşılaştır.
 This site blocks automatic reading; the numbers come from a search engine copy. Compare them before you buy.
-
-`İşlem komisyonu${p.costs.fundedOnly ? " (yalnız fonlanınca)" : ""}: ${costText(p.costs)}; demo hesabın da bunu keser.`
-`Trade commission${p.costs.fundedOnly ? " (funded only)" : ""}: ${costText(p.costs)}; your demo account charges it too.`
 
 Geçerli olan her zaman firmanın kendi panelidir.
 What counts is always the firm's own panel.
@@ -2500,12 +2470,6 @@ Unscored
 `${num0(st.wins)}K / ${num0(st.losses)}Z / ${num0(st.breakeven)}B`
 `${num0(st.wins)}W / ${num0(st.losses)}L / ${num0(st.breakeven)}BE`
 
-`<span class="neg">SL'de ${usd(v)}${share(v)}</span>`
-`<span class="neg">${usd(v)}${share(v)} at SL</span>`
-
-`<span class="pos">TP'de ${usd(v)}${share(v)}</span>`
-`<span class="pos">${usd(v)}${share(v)} at TP</span>`
-
 Long bid'le, short ask'le değerlenir (kapatınca alacağın fiyat)
 Longs are valued at the bid, shorts at the ask (the price you would get by closing)
 
@@ -2684,11 +2648,53 @@ energy
 `${name} yok`
 `no ${name}`
 
-İşlem gören piyasalar (
-Markets you can trade (
-
 firmanın sayfası
 the firm's page
 
-. Demo başkasını açtırmaz.
-. The demo allows no others.
+`${shut}; limit ve stop emri açılışı bekler.`
+`${shut}; limit and stop orders wait for the open.`
+
+`SL'de ${usd(v)}${share(v)}`
+`At SL ${usd(v)}${share(v)}`
+
+`TP'de ${usd(v)}${share(v)}`
+`At TP ${usd(v)}${share(v)}`
+
+`değer ${money(worth)} $`
+`value ${money(worth)} $`
+
+`fiyat %1 oynarsa ±${money(worth / 100)} $`
+`a 1% price move is ±${money(worth / 100)} $`
+
+`komisyon ${money(pos.fee * o.lots)} $`
+`commission ${money(pos.fee * o.lots)} $`
+
+`${state.view.fees.firm}: açılış ve kapanış toplamı; SL ve TP sonuçlarından düşüldü`
+`${state.view.fees.firm}: opening and closing combined; already taken off the SL and TP results`
+
+Açılış ve kapanış toplamıdır; yeni açılan işlemlerden, açılışta kesilir.
+Opening and closing combined; charged on newly opened trades, at the open.
+
+`lot başına ${String(c.lot)} $`
+`${String(c.lot)} $ per lot`
+
+`${feeText(p, size.fee)}${p.monthly ? ", her ay" : ", tek sefer"}; indirimler hariç`
+`${feeText(p, size.fee)}${p.monthly ? ", every month" : ", once"}; discounts not included`
+
+yalnız ödeme sayfasında gösteriyor
+shown on its checkout page only
+
+Piyasalar
+Markets
+
+Komisyon (fonlanınca)
+Commission (once funded)
+
+piyasa listesi
+list of markets
+
+`${dayText(p.checked || p.read)}'da okundu`
+`read on ${dayText(p.checked || p.read)}`
+
+Demo bu listede olmayanı açtırmaz, komisyonu da keser. Geçerli olan her zaman firmanın kendi panelidir.
+The demo opens nothing that is not listed here and charges the commission too. The firm's own dashboard always has the last word.

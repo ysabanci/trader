@@ -6,7 +6,7 @@
 // the chart — entry, stop and target as lines, the stop and target dragged to
 // move them, a pending order dragged to its new price.
 
-import { $, $$, el, amend, api, reread, post, del, toast, guard, onLive, css, signed, marketQuote, shutWhy, placeMenu, money, compact, stamp, ask, markChange, claimTouch, FINGER, onPlot, goTo } from "./core.js";
+import { $, $$, el, amend, api, reread, post, del, toast, guard, onLive, css, signed, marketQuote, shutWhy, placeMenu, money, compact, stamp, ask, markChange, claimTouch, FINGER, onPlot, goTo, refill, figures as inked } from "./core.js";
 import { chime } from "./alerts.js";
 import { drawPart, tagBox, spread, between, priceTag, HOLDS } from "./labels.js";
 import { onPane, setPane, sidePane, setRailCount, isPhone } from "./sidebar.js";
@@ -383,7 +383,7 @@ function openTicket(side, anchor, at = {}) {
       <label class="dt-row">Lot<input type="number" step="any" min="0" id="dt-lots"></label>
       <label class="dt-row">Stop loss<input type="number" step="any" min="0" id="dt-stop" placeholder="yok"></label>
       <label class="dt-row">Take profit<input type="number" step="any" min="0" id="dt-target" placeholder="yok"></label>
-      <div class="dt-read" id="dt-read"></div>
+      <div class="dt-read facts" id="dt-read"></div>
       <button type="button" class="primary dt-go" id="dt-go"></button>
     </div>`;
   document.body.append(node);
@@ -466,20 +466,23 @@ function syncTicket() {
   const o = ticketOrder();
   const entry = o.type === "market" ? (ba ? (o.side === "short" ? ba.bid : ba.ask) : 0) : o.price;
   const no = refused(t.symbol);
-  const parts = no ? [`<span class="warn">${no}</span>`] : shut ? [`<span class="warn">${shut}; limit ve stop emri açılışı bekler.</span>`] : [];
+  const parts = [], say = (text, cls = "", tip = null) => parts.push(el("span", { class: cls, title: tip }, inked(text)));
+  if (no) say(no, "warn");
+  else if (shut) say(`${shut}; limit ve stop emri açılışı bekler.`, "warn");
   if (t.spec && entry > 0 && o.lots > 0 && t.spec.rate > 0) {
     const pos = { side: o.side, entry, lots: o.lots, contract: t.spec.contract, rate: t.spec.rate, fee: feeAt(t.spec, entry) };
     const bal = state.view?.account?.balance || 0;
     const share = (v) => (bal > 0 ? ` (${(Math.abs(v) / bal * 100).toFixed(2)}%)` : "");
-    if (o.stop) { const v = pnl(pos, o.stop); parts.push(`<span class="neg">SL'de ${usd(v)}${share(v)}</span>`); }
-    if (o.target) { const v = pnl(pos, o.target); parts.push(`<span class="pos">TP'de ${usd(v)}${share(v)}</span>`); }
-    if (o.stop && o.target) parts.push(`R ${(Math.abs(o.target - entry) / Math.abs(entry - o.stop)).toFixed(2)}`);
+    if (o.stop) { const v = pnl(pos, o.stop); say(`SL'de ${usd(v)}${share(v)}`, "neg"); }
+    if (o.target) { const v = pnl(pos, o.target); say(`TP'de ${usd(v)}${share(v)}`, "pos"); }
+    if (o.stop && o.target) say(`R ${(Math.abs(o.target - entry) / Math.abs(entry - o.stop)).toFixed(2)}`);
     // What a move costs says more about a size than its value does.
     const worth = entry * o.lots * t.spec.contract * t.spec.rate;
-    parts.push(`<span class="muted">değer ${money(worth)} $ · fiyat %1 oynarsa ±${money(worth / 100)} $</span>`);
-    if (pos.fee > 0) parts.push(`<span class="muted" title="${state.view.fees.firm}: açılış ve kapanış toplamı; SL ve TP sonuçlarından düşüldü">komisyon ${money(pos.fee * o.lots)} $</span>`);
+    say(`değer ${money(worth)} $`);
+    say(`fiyat %1 oynarsa ±${money(worth / 100)} $`);
+    if (pos.fee > 0) say(`komisyon ${money(pos.fee * o.lots)} $`, "", `${state.view.fees.firm}: açılış ve kapanış toplamı; SL ve TP sonuçlarından düşüldü`);
   }
-  $("#dt-read", n).innerHTML = parts.join(" · ");
+  refill($("#dt-read", n), ...parts);
   const go = $("#dt-go", n);
   if (!t.sending) go.disabled = !!no;
   const verb = o.side === "short" ? "SAT" : "AL";
