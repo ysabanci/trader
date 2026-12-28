@@ -760,11 +760,11 @@ export const SECTIONS = [
       {
         items: [
           { ui: "Demo · Gerçek hesap", t: "Hangi hesap", d: "İkisi birden varsa panelin üstünde çıkar. Seçtiğin hesap hem panelde hem üst çubukta hem Pano'daki **Prop hesabı** kartında gösterilir; başlığın altında hangisi olduğu yazar." },
-          { t: "Net değer · Bakiye · Açık K/Z · Bugün kapanan", d: "Net değer = bakiye + açık pozisyonların canlı kâr/zararı (long satış fiyatından, short alış fiyatından). **Bugün kapanan**, firmanın gününde kapanan işlemlerin toplamı." },
-          { t: "Günlük zarar", d: "Firmanın sıfırlama saatindeki bakiyeden (gün başı) başlangıç bakiyesinin yüzdesi kadar aşağısı tabandır. Çubuk kalanı gösterir: dolu başlar, limite yaklaştıkça boşalır; yarısı kalınca sarı, beşte biri kalınca kırmızı olur. Net değer tabanın altına inerse **İHLAL**; firman bu limitte hesabı kapatmayıp yalnız günü durduruyorsa **BUGÜN DUR**." },
-          { t: "Toplam zarar", d: "Statik limitte başlangıç bakiyesinden, takipli limitte ulaşılan zirveden ölçülür. **Başlangıçta durur** seçiliyse taban yukarı kayar ama başlangıç bakiyesini geçmez." },
-          { t: "Kâr hedefi", d: "Hedefe kalan tutar ve ilerleme. Demoda yalnız kapanan işlemler sayılır." },
-          { t: "Stoplar vurursa", d: "Açık pozisyonların hepsi stop olsa hangi limite ne kalır. Stopsuz pozisyon varsa uyarır: zararı sınırsızdır." },
+          { t: "Çubuk", d: "Sol ucu kaldığın, sağ ucu geçtiğin bakiye, üstündeki çizgi başladığın yer. Başlangıçtan bu yana kazandığın yeşil, kaybettiğin kırmızı dolar; sarı çentik bugünün limitidir. Üstünde başlangıçtan beri kazandığın ve net değerin (bakiye + açık işlemlerin canlı kâr/zararı) yazar." },
+          { t: "… kaybedersen kalırsın", d: "Yakın olan limite kalan; hangisi olduğu altında yazar. **Günlük limit** gün başındaki bakiyeden, **toplam limit** başlangıçtan ölçülür; takipli toplam limit kâr ettikçe yükselir. Yarısı kalınca sarı, beşte biri kalınca kırmızı olur. Net değer tabanın altına inerse **İHLAL**; firma bu limitte hesabı kapatmayıp yalnız günü durduruyorsa **BUGÜN DUR**." },
+          { t: "… kazanırsan geçersin", d: "Hedefe kalan. Demoda yalnız kapanan işlemler sayılır; firma en az gün de istiyorsa kaçının dolduğu altında yazar." },
+          { t: "Stoplar vurursa", d: "Açık pozisyonların hepsi stop olsa yakın limite ne kalır. Stopsuz pozisyon varsa uyarır: zararı sınırsızdır." },
+          { t: "Uzak limit · Bugün kapanan · Bakiye", d: "İki limitten uzak olana kalan, firmanın gününde kapanan işlemlerin toplamı ve kapanmış işlemlerle bakiyen. Bir sayının üstüne gelince nasıl hesaplandığı çıkar." },
           { t: "Pozisyonlar", d: "Demoda açık işlemlerin; gerçek hesapta Journal'da açık duran, lotu yazılı işlemler: sembol, yön, lot, giriş ve canlı kâr/zarar." },
           { ui: "Bakiye", t: "Bakiyeyi güncelle", d: "Platformdaki bakiyeyi yeniden yaz. Yeni bakiye, o ana kadar kapanan işlemleri zaten içerir; gün başı bakiyesi aynı gün içinde değişmez." },
           { t: "Hesabı değiştir · Kuralları düzenle", d: "**Bakiye**'nin içinde. Başka bir hesaba geçmek firma seçimine döner; daha önce kurdukların **Kayıtlı profillerin** arasında durur. **Hesabı kaldır** yalnız takibi kapatır." },

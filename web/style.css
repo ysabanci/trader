@@ -264,7 +264,10 @@ body:has(#view-chart:not([hidden])) .topbar .clock { display: none; }
 .standing { display: grid; gap: 10px; padding: 4px 0 6px; font-variant-numeric: tabular-nums; }
 .standing > b { font-size: var(--fs-20); font-weight: 600; line-height: 1.2; }
 .standing > b.pos { color: var(--up); } .standing > b.neg { color: var(--down); }
-.standing small, .st-ends { font-size: var(--fs-12); color: var(--text-muted); }
+.standing small, .st-ends, .st-worth { font-size: var(--fs-12); color: var(--text-muted); }
+.standing:has(> .st-worth) { grid-template-columns: auto 1fr; }
+.standing > :is(.stand, .st-ends, small) { grid-column: 1 / -1; }
+.st-worth { justify-self: end; align-self: center; }
 .st-ends { position: relative; display: flex; justify-content: space-between; min-height: 18px; }
 .st-start { position: absolute; left: var(--s); transform: translateX(-50%); color: var(--text-2); }
 /* Room left to the nearer limit, as a short bar after the figure. */
@@ -272,31 +275,34 @@ body:has(#view-chart:not([hidden])) .topbar .clock { display: none; }
 @media (prefers-reduced-motion: reduce) { .guard-pill.breach { animation: none; } }
 @media (max-width: 720px) { .guard-pill .gp-label { display: none; } }
 
-.guard-pop { width: 420px; max-width: calc(100vw - 16px); }
+/* The panel under it: where the account stands between losing and passing, on the
+   one bar; what is left at either end, in words; and the rest as a quiet list. */
+.guard-pop { width: 392px; max-width: calc(100vw - 16px); }
 .guard-head { gap: 10px; align-items: flex-start; }
 .guard-sub { font-weight: 400; color: var(--text-muted); font-size: 11px; margin-top: 2px; }
-.guard-figures { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; padding: 10px; border-bottom: 1px solid var(--border); }
-.gf-k { font-size: var(--fs-12); color: var(--text-muted); }
-.gf-v { font-family: var(--mono); font-variant-numeric: tabular-nums; font-size: 13px; color: var(--text); margin-top: 2px; }
-.gf-v.pos { color: var(--up); } .gf-v.neg { color: var(--down); }
-.gf-s { font-size: var(--fs-11); color: var(--text-muted); }
-.guard-meter { padding: 8px 10px 6px; border-bottom: 1px solid var(--border); }
-.gm-head { display: flex; justify-content: space-between; font-size: 12px; color: var(--text-2); }
-.gm-left { font-family: var(--mono); font-variant-numeric: tabular-nums; color: var(--text); }
-.guard-meter .meter { margin: 6px 0 5px; }
-.guard-meter.breach .gm-left { color: var(--down); font-weight: 600; }
-.gm-sub { font-size: 11px; color: var(--text-muted); }
-.guard-stops { padding: 7px 10px; font-size: 12px; color: var(--text-2); border-bottom: 1px solid var(--border); }
-.guard-stops.bad { color: var(--down); }
-.guard-pos { padding: 4px 0; border-bottom: 1px solid var(--border); }
-.guard-pos-empty { padding: 8px 10px; border-bottom: 1px solid var(--border); }
+.guard-head:has(~ .guard-stand) { padding: 12px 12px 0; border-bottom: 0; }
+.guard-stand { padding: 10px 12px 12px; }
+.guard-ends { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 6px; }
+.guard-end { display: grid; gap: 1px; align-content: start; font-size: var(--fs-12); color: var(--text-2); }
+.guard-end + .guard-end { text-align: end; }
+.guard-end > b { justify-self: start; font-size: var(--fs-16); font-weight: 600; color: var(--text); font-variant-numeric: tabular-nums; }
+.guard-end + .guard-end > b { justify-self: end; }
+.guard-end.warn > b { color: var(--warn); } .guard-end:is(.danger, .breach) > b { color: var(--down); } .guard-end.reached > b { color: var(--up); }
+.guard-end > small { font-size: var(--fs-11); color: var(--text-muted); }
+.guard-rows, .guard-pos { padding: 7px 12px; border-top: 1px solid var(--border); }
+.gr { display: flex; justify-content: space-between; gap: 12px; padding: 3px 0; font-size: var(--fs-12); color: var(--text-muted); }
+.gr > b { font-weight: 500; color: var(--text); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.gr > b.pos { color: var(--up); } .gr > b.neg { color: var(--down); }
+.gr > b:is([title], [data-tip]) { cursor: help; }
+.gr.bad, .gr > b.bad { color: var(--down); } .gr.warn { color: var(--warn); }
+.guard-pos .gp-row { padding: 3px 0; }
 .gp-row { display: grid; grid-template-columns: 70px 34px minmax(0, 1fr) auto; gap: 6px; align-items: center; padding: 3px 10px; font-size: 12px; }
 .gp-sym { font-family: var(--mono); color: var(--text); }
 .gp-side { font-size: var(--fs-11); font-weight: 600; } .gp-side.long { color: var(--up); } .gp-side.short { color: var(--down); }
 .gp-lots { color: var(--text-muted); font-family: var(--mono); font-size: 11px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .gp-pnl { font-family: var(--mono); font-variant-numeric: tabular-nums; text-align: right; }
 .gp-pnl.pos { color: var(--up); } .gp-pnl.neg { color: var(--down); }
-.guard-foot { padding: 7px 10px; font-size: 11px; display: flex; flex-direction: column; gap: 3px; }
+.guard-foot { padding: 9px 12px; border-top: 1px solid var(--border); font-size: 11px; display: flex; flex-direction: column; gap: 3px; }
 .guard-warn { color: var(--warn); }
 .guard-form { padding: 10px; display: flex; flex-direction: column; gap: 8px; }
 .guard-field { display: flex; flex-direction: column; gap: 3px; font-size: 12px; color: var(--text-2); }
@@ -309,11 +315,10 @@ body:has(#view-chart:not([hidden])) .topbar .clock { display: none; }
 .guard-saved { display: grid; gap: 4px; font-size: 12px; color: var(--text-muted); }
 .guard-acct { display: grid; gap: 4px; }
 .guard-next { margin-top: 6px; justify-self: start; }
-.guard-of { padding: 8px 10px 0; }
+.guard-of { padding: 8px 12px 0; }
 .guard-links { display: flex; flex-wrap: wrap; gap: 4px 16px; }
 .guard-ways { display: flex; flex-wrap: wrap; gap: 8px; }
 .guard-actions { display: flex; justify-content: space-between; align-items: center; }
-@media (max-width: 520px) { .guard-figures { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 
 /* economic calendar: the pill counts down to the next release that counts,
    amber inside the warning time, red inside the stand-aside window */
@@ -3175,18 +3180,18 @@ text.bc-ref-t { font: 11px var(--sans); stroke: none; }
    grey screen. A change or a profit wears ▲, a fall or a loss ▼. The mark is
    painted, not written, so the figure's text — what is copied, what tests
    read — stays the number; screen readers skip it (the sign says it). */
-:is(.dir, .bk-kpi > b, .dj-pnl, .home-fig b, .gf-v, .dd-figs b).pos::before,
+:is(.dir, .bk-kpi > b, .dj-pnl, .home-fig b, .gr > b, .dd-figs b).pos::before,
 :is(.cal-d.pos .cd-pnl, .cal-w.pos b)::before { content: "▲\2009" / ""; }
-:is(.dir, .bk-kpi > b, .dj-pnl, .home-fig b, .gf-v, .dd-figs b).neg::before,
+:is(.dir, .bk-kpi > b, .dj-pnl, .home-fig b, .gr > b, .dd-figs b).neg::before,
 :is(.cal-d.neg .cd-pnl, .cal-w.neg b)::before { content: "▼\2009" / ""; }
-:is(.dir, .bk-kpi > b, .dj-pnl, .home-fig b, .gf-v, .dd-figs b, .cd-pnl, .cal-w b)::before {
+:is(.dir, .bk-kpi > b, .dj-pnl, .home-fig b, .gr > b, .dd-figs b, .cd-pnl, .cal-w b)::before {
   font-size: .72em; vertical-align: .1em;
 }
 /* A limit nearly or wholly spent is a warning, not a direction: red, no ▼. */
 :is(.bk-kpi > b, .home-fig b).bad { color: var(--down); }
 /* A figure that explains itself says so: a dotted underline, as on cTrader. */
-:is(.bk-kpi > b, .home-fig b, .gf-v, .gm-left, .bk-kv b, .dd-figs b)[data-tip],
-:is(.bk-kpi > b, .home-fig b, .gf-v, .gm-left, .bk-kv b, .dd-figs b)[title] {
+:is(.bk-kpi > b, .home-fig b, .guard-end > b, .bk-kv b, .dd-figs b)[data-tip],
+:is(.bk-kpi > b, .home-fig b, .guard-end > b, .bk-kv b, .dd-figs b)[title] {
   cursor: help; text-decoration: underline dotted color-mix(in srgb, currentColor 45%, transparent); text-underline-offset: 3px;
 }
 /* So does a name, where there is a mouse to open its tip with. */
@@ -3457,7 +3462,7 @@ input[type="number"]::-webkit-inner-spin-button, input[type="number"]::-webkit-o
 /* ── privacy mode (core.js setPrivacy) ───────────────────────────────────
    Amounts of money blur; percentages, R and prices stay. */
 :root.privacy :is(
-  [data-money], .home-fig b, .dd-figs b, .dd-pnl:not(.dd-px), .dj-pnl, .cd-pnl, .cal-w b, .gp-val, .gp-pnl, .gf-v,
+  [data-money], .home-fig b, .dd-figs b, .dd-pnl:not(.dd-px), .dj-pnl, .cd-pnl, .cal-w b, .gp-val, .gp-pnl,
   .bc-ytick, .bc-ref-t, .bc-tip, .bk-list td[data-c="pnl"],
   .dj-f:is([data-k="pnl"], [data-k="riskUsd"]) :is(.bk-in, dd, .dj-lock), .dj-rf:is([data-k="pnl"], [data-k="riskUsd"]) dd
 ) {
