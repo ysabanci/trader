@@ -49,9 +49,12 @@ try {
   await drag(mid + 20, s.at[1][1], mid + 20, s.at[2][1] + 30);
   s = await last();
   check("D3 stop girişin öbür yanına geçmiyor", s.p[1] > s.p[0] && s.p[2] < s.p[0], JSON.stringify(s.p));
-  await drag(s.at[2][0], (s.at[0][1] + s.at[2][1]) / 2, s.at[2][0] + 60, (s.at[0][1] + s.at[2][1]) / 2);
+  // Where nothing lies over the edge: the drawing's small bar finds its own place.
+  const [edge, y0, y1] = [s.at[2][0], s.at[0][1], s.at[2][1]];
+  const free = await js(`(() => { const all = []; for (let k = 1; k < 12; k++) { const y = ${y0} + (${y1} - ${y0}) * k / 12, n = document.elementFromPoint(${edge}, y); all.push(n?.id || n?.className || n?.tagName); if (n?.tagName === 'CANVAS') return { y, all }; } return { y: (${y0} + ${y1}) / 2, all }; })()`);
+  await drag(edge, free.y, edge + 60, free.y);
   const wide = await last();
-  check("D3b sağ kenar kutuyu uzatıyor, fiyatlar yerinde", wide.t[1] > s.t[1] && wide.t[1] === wide.t[2] && wide.p.join() === s.p.join(), JSON.stringify({ was: s.t, now: wide.t }));
+  check("D3b sağ kenar kutuyu uzatıyor, fiyatlar yerinde", wide.t[1] > s.t[1] && wide.t[1] === wide.t[2] && wide.p.join() === s.p.join(), JSON.stringify({ was: s.t, now: wide.t, edge, y0, y1, free }));
 
   await tool("longPosition");
   await drag(X - 260, Y - 20, X - 260, Y + 40);
