@@ -4,7 +4,7 @@
 // A demo is one phase, so one row here is one phase tried. The sums are
 // trialmath.js's; the free demo is held to nothing and is not here.
 
-import { $, el, refill, api, money, num0, signed, day, ticker } from "./core.js";
+import { $, el, refill, api, money, num0, signed, day, ticker, meterBar, nearness } from "./core.js";
 import { openDemo, showDemo } from "./demo.js";
 import { isPhone } from "./sidebar.js";
 import { costOfAll, byFirm, habits, apart, whyFailed, linePoints, ENOUGH } from "./trialmath.js";
@@ -135,14 +135,22 @@ function lineOf(t) {
 
 function rowOf(t, why, toJournal) {
   const [chip, word] = STATE[t.state], from = day(t.created), to = t.ended ? day(t.ended) : "";
-  const used = (v) => `${Math.round((v || 0) * 100)}%`;
-  const how = t.state === "failed" ? `${t.reason === "daily" ? "günlük" : "toplam"} limit doldu${t.loss ? `; en ağır zarar ${ticker(t.loss.symbol)} ${usd(t.loss.pnl)}, limitin ${used(why.share(t))} kadarı` : ""}`
-    : `en çok günlük limitin ${used(t.worstDay)}, toplam limitin ${used(t.worstMax)} kadarı kullanıldı`;
+  const fact = (said) => el("span", {}, [el("b", { text: said.split(" ", 1)[0] }), said.slice(said.indexOf(" "))]); // "4 işlem", the figure first
+  // used is how much of a limit was gone at the hardest moment.
+  const used = (name, share, full) => {
+    const v = full ? 1 : Math.min(1, share || 0);
+    return el("span", { class: `tr-use ${full ? "breach" : nearness(1 - v)}`, title: "En zorlandığı anda limitin ne kadarı gitmişti" },
+      [el("span", { text: name }), meterBar(v), el("b", { text: full ? "doldu" : `${Math.round(v * 100)}%` })]);
+  };
+  const failed = t.state === "failed", loss = failed && t.loss;
   return el("div", { class: "tr-row", "data-id": String(t.id) }, [
     el("div", { class: "tr-what" }, [
-      el("div", { class: "tr-name" }, [el("b", { text: t.name }), el("span", { class: `bk-flag ${chip}`, text: word })]),
-      el("span", { class: "tr-meta", text: `${from}${to && to !== from ? ` – ${to}` : ""} · ${t.trades ? `${t.trades} işlem · ${t.tradingDays} işlem günü` : "işlem yok"}` }),
-      t.trades ? el("span", { class: "tr-meta", "data-money": "", text: how }) : null,
+      el("div", { class: "tr-name" }, [el("b", { text: t.name }), el("span", { class: `bk-flag ${chip}`, text: word }), el("small", { text: `${from}${to && to !== from ? ` – ${to}` : ""}` })]),
+      el("div", { class: "tr-facts" }, t.trades ? [
+        fact(`${t.trades} işlem`), fact(`${t.tradingDays} işlem günü`),
+        loss ? el("span", { "data-money": "", title: `Dolan limitin ${Math.round((why.share(t) || 0) * 100)}% kadarı` }, ["en ağır zarar", " ", el("b", { text: `${ticker(loss.symbol)} ${usd(loss.pnl)}` })]) : null,
+      ] : [el("span", { text: "işlem yok" })]),
+      t.trades ? el("div", { class: "tr-used" }, [used("Günlük limit", t.worstDay, failed && t.reason === "daily"), used("Toplam limit", t.worstMax, failed && t.reason !== "daily")]) : null,
     ]),
     lineOf(t),
     el("div", { class: "tr-end" }, [

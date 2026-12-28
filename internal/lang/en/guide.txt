@@ -1877,8 +1877,8 @@ The cost is the chosen firm's commission plus the spread. Swap and overnight fee
 
 # 505
 
-Grafiği açmadan önce bakılanlar tek sayfada. Her bölümün sağ üstündeki bağlantı, konunun asıl yerine götürür. Altı noktalı bir değerin üzerine gelince nasıl hesaplandığı yazar. Sayfa bu cihazda en son gördüğün rakamlarla hemen açılır ve yenileri gelince yerinde güncellenir; çıkış yapınca bu kopya silinir.
-What you check before opening a chart, on one page. The link at the top right of each section takes you to where that topic lives. Hover over a value with a dotted underline to see how it is calculated. The page opens right away with the numbers you saw last on this device and updates them in place when fresh ones arrive; signing out deletes this copy.
+Grafiği açmadan önce bakılanlar tek sayfada. Her bölümün sağ üstündeki bağlantı, konunun asıl yerine götürür. Bir değerin üzerine gelince nasıl hesaplandığı yazar. Sayfa bu cihazda en son gördüğün rakamlarla hemen açılır ve yenileri gelince yerinde güncellenir; çıkış yapınca bu kopya silinir.
+What you check before opening a chart, on one page. The link at the top right of each section takes you to where that topic lives. Hover over a value to see how it is calculated. The page opens right away with the numbers you saw last on this device and updates them in place when fresh ones arrive; signing out deletes this copy.
 
 # 509
 
@@ -1957,8 +1957,8 @@ Satırın sonundaki **Hafta** o haftanın toplamıdır. Üstteki şeritte ayın 
 Yön işareti
 Direction marks
 
-Kazanç ▲, zarar ▼ ile de gösterilir; yeşil ile kırmızı ayırt edilemese de yön okunur. Fiyat değişimlerinde (izleme listesi, grafik başlığı, Pano) de aynıdır. Altı noktalı bir değerin (KPI'lar, İstatistik satırları) üzerine gelince formülü yazar.
-Profit is also shown with ▲ and loss with ▼, so you can read direction even if you can't tell green from red. The same goes for price changes (watchlist, chart title, Dashboard). Hover over a value with a dotted underline (KPIs, Statistics rows) to see its formula.
+Kazanç ▲, zarar ▼ ile de gösterilir; yeşil ile kırmızı ayırt edilemese de yön okunur. Fiyat değişimlerinde (izleme listesi, grafik başlığı, Pano) de aynıdır. Bir değerin (KPI'lar, İstatistik satırları) üzerine gelince formülü yazar.
+Profit is also shown with ▲ and loss with ▼, so you can read direction even if you can't tell green from red. The same goes for price changes (watchlist, chart title, Dashboard). Hover over a value (KPIs, Statistics rows) to see its formula.
 
 # 534
 

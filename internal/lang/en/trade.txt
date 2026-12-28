@@ -2455,14 +2455,32 @@ Symbol of the worst loss
 `Üst kenar hedef${t.target ? ` (${whole(t.target)} $)` : " (yok)"}, alt kenar toplam limit (${whole(t.maxLimit || 0)} $), kesik çizgi başlangıç`
 `Top edge is the target${t.target ? ` ($${whole(t.target)})` : " (none)"}, bottom edge is the max loss limit ($${whole(t.maxLimit || 0)}), dashed line is the start`
 
-`${t.reason === "daily" ? "günlük" : "toplam"} limit doldu${t.loss ? `; en ağır zarar ${ticker(t.loss.symbol)} ${usd(t.loss.pnl)}, limitin ${used(why.share(t))} kadarı` : ""}`
-`${t.reason === "daily" ? "daily" : "max loss"} limit reached${t.loss ? `; worst loss ${ticker(t.loss.symbol)} ${usd(t.loss.pnl)}, ${used(why.share(t))} of the limit` : ""}`
+En zorlandığı anda limitin ne kadarı gitmişti
+How much of the limit was gone at the hardest moment
 
-`en çok günlük limitin ${used(t.worstDay)}, toplam limitin ${used(t.worstMax)} kadarı kullanıldı`
-`peak use: ${used(t.worstDay)} of the daily limit, ${used(t.worstMax)} of the max loss limit`
+doldu
+reached
 
-`${from}${to && to !== from ? ` – ${to}` : ""} · ${t.trades ? `${t.trades} işlem · ${t.tradingDays} işlem günü` : "işlem yok"}`
-`${from}${to && to !== from ? ` – ${to}` : ""} · ${t.trades ? `${t.trades} trade${t.trades === 1 ? "" : "s"} · ${t.tradingDays} trading day${t.tradingDays === 1 ? "" : "s"}` : "no trades"}`
+`${t.trades} işlem`
+`${t.trades} trade${t.trades === 1 ? "" : "s"}`
+
+`${t.tradingDays} işlem günü`
+`${t.tradingDays} trading day${t.tradingDays === 1 ? "" : "s"}`
+
+`Dolan limitin ${Math.round((why.share(t) || 0) * 100)}% kadarı`
+`${Math.round((why.share(t) || 0) * 100)}% of the limit that was reached`
+
+en ağır zarar
+worst loss
+
+Toplam limit
+Max loss limit
+
+Performans, hesap, seans, sembol, setup, gün ve yön kırılımı
+Performance, account, and by session, symbol, setup, day and direction
+
+Güvenilirlik testi, TP simülasyonu, Challenge simülasyonu ve maliyet etkisi
+Reliability test, TP simulation, Challenge simulation and the effect of costs
 
 Grafikte aç
 Open on chart

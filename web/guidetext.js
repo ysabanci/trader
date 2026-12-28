@@ -509,7 +509,7 @@ export const SECTIONS = [
   {
     id: "pano",
     title: "Pano",
-    lead: "Grafiği açmadan önce bakılanlar tek sayfada. Her bölümün sağ üstündeki bağlantı, konunun asıl yerine götürür. Altı noktalı bir değerin üzerine gelince nasıl hesaplandığı yazar. Sayfa bu cihazda en son gördüğün rakamlarla hemen açılır ve yenileri gelince yerinde güncellenir; çıkış yapınca bu kopya silinir.",
+    lead: "Grafiği açmadan önce bakılanlar tek sayfada. Her bölümün sağ üstündeki bağlantı, konunun asıl yerine götürür. Bir değerin üzerine gelince nasıl hesaplandığı yazar. Sayfa bu cihazda en son gördüğün rakamlarla hemen açılır ve yenileri gelince yerinde güncellenir; çıkış yapınca bu kopya silinir.",
     blocks: [
       {
         items: [
@@ -537,7 +537,7 @@ export const SECTIONS = [
           { ui: "Takvim · Liste", t: "Görünüm", d: "Journal bir ay takvimiyle açılır; **Liste** eski tabloyu (Excel'in Journal sayfası) gösterir. Seçim hatırlanır." },
           { t: "Gün hücresi", d: "Günün K/Z'si (K/Z girilmemişse R), R'si ve işlem sayısı. Yeşil kazanç, kırmızı zarar; renk koyuluğu ayın en büyük gününe göre. **!** bir kural bozuldu, **✎** not ya da ders var, **●** açık işlem. Günlük zarar limitini aşan gün kırmızı çerçevelidir, bugün mavi." },
           { t: "Hafta ve ay", d: "Satırın sonundaki **Hafta** o haftanın toplamıdır. Üstteki şeritte ayın K/Z'si, toplam R, kazanma oranı, en iyi ve en kötü gün. ‹ › ile ay değişir, **Bugün** bu aya döner." },
-          { ui: "▲ ▼", t: "Yön işareti", d: "Kazanç ▲, zarar ▼ ile de gösterilir; yeşil ile kırmızı ayırt edilemese de yön okunur. Fiyat değişimlerinde (izleme listesi, grafik başlığı, Pano) de aynıdır. Altı noktalı bir değerin (KPI'lar, İstatistik satırları) üzerine gelince formülü yazar." },
+          { ui: "▲ ▼", t: "Yön işareti", d: "Kazanç ▲, zarar ▼ ile de gösterilir; yeşil ile kırmızı ayırt edilemese de yön okunur. Fiyat değişimlerinde (izleme listesi, grafik başlığı, Pano) de aynıdır. Bir değerin (KPI'lar, İstatistik satırları) üzerine gelince formülü yazar." },
           { t: "Günün sayfası", d: "Bir güne tıklayınca açılır ve ekrana sığar: günün K/Z'si, R'si, işlemleri, günlük limitin ne kadarının kullanıldığı ve gün sonu bakiyesi; altında o günün işlemleri kart kart. Kart önce okunur: yalnız doldurulmuş alanlar, ders ve not; **Düzenle** (ya da çift tık) onu forma çevirir, değiştirdiğin her alan kaydedilir ve özet hemen güncellenir; **Bitti** ya da Esc okumaya döner. **+ İşlem** o güne işlem ekler; ‹ › önceki/sonraki gün, **← Takvim** geri döner." },
         ],
       },

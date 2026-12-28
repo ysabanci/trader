@@ -1168,9 +1168,9 @@ async function commitImport() {
 
 // fold is the "Ayrıntılar" of a page: the headline stays in view, the full
 // tables wait one click away, and the page remembers having been opened.
-function fold(key, label, kids) {
-  const d = el("details", { class: "bk-fold", id: `bk-fold-${key}` }, [
-    el("summary", { text: label }), el("div", { class: "bk-stats" }, kids),
+function fold(key, label, inside, kids) {
+  const d = el("details", { class: "bk-fold bk-more", id: `bk-fold-${key}` }, [
+    el("summary", {}, [el("span", {}, [el("b", { text: label }), el("small", { text: inside })])]), el("div", { class: "bk-stats" }, kids),
   ]);
   d.open = localStorage.getItem(`book.more.${key}`) === "1";
   d.addEventListener("toggle", () => localStorage.setItem(`book.more.${key}`, d.open ? "1" : "0"));
@@ -1302,7 +1302,7 @@ function renderStats(body) {
     hero ? el("div", { class: "bk-edge" }, [hero, kpis]) : kpis,
     flags.length ? el("div", { class: "bk-flags" }, flags.map(([t, c]) => el("span", { class: `bk-flag ${c}`, text: t }))) : "",
     el("div", { class: "bk-stats bk-charts" }, [chart, rsR.length > 4 ? spreadCard(rsR) : null].filter(Boolean)),
-    fold("stats", "Ayrıntılar", [
+    fold("stats", "Ayrıntılar", "Performans, hesap, seans, sembol, setup, gün ve yön kırılımı", [
       perfBox, acctBox,
       cut("Seans", (x) => x.session), cut("Sembol", (x) => ticker(x.t.symbol)), cut("Setup", (x) => x.t.setup),
       cut("Gün", (x) => x.day), cut("Yön", (x) => (x.t.side === "short" ? "Short" : "Long")),
@@ -1421,7 +1421,7 @@ function renderAnalysis(body) {
       "Backtest sırasıyla, Ayarlar'daki risk ve kurallarla oynanan challenge denemeleri"),
     kpi("Maliyetin payı", c.share === null ? "—" : P(c.share), c.share !== null && c.share >= 0.5 ? "neg" : "",
       c.cost === null ? "" : `İşlem başı ${R(c.cost, 3)}`, "Spread + komisyonun brüt beklentiden yediği pay"),
-  ]), fold("analysis", "Ayrıntılar", [
+  ]), fold("analysis", "Ayrıntılar", "Güvenilirlik testi, TP simülasyonu, Challenge simülasyonu ve maliyet etkisi", [
     card("1) Güvenilirlik — beklenti gerçek mi, şans mı?", "t: ortalama R'nin kaç standart hatayla sıfırdan uzak olduğu; kabaca t > 2 şansla açıklanmaz. %95 alt sınır: gerçek beklentinin %95 ihtimalle bundan büyük olduğu değer; 0'ın üstünde değilse kenar kanıtlanmamıştır. Asıl karar Kör test satırına göre: Geliştirme'deki sonuç her zaman iyimserdir.", rel),
     card("2) TP simülasyonu — hangi hedef en iyi?", "MFE girilen işlemler: MFE ≥ hedef ise +hedef, değilse −1R (temkinli); hepsinden maliyet düşülür. En iyi hedef yeşil. Az işlemle (≲50) çıkan en iyi hedef çoğunlukla gürültüdür; Kör testte doğrula.", tpTable),
     el("section", { class: "bk-card" }, [el("h3", { text: "3) Challenge simülasyonu", title: "Backtest sırasıyla, Ayarlar'daki risk ve kurallarla oynanır; geçince ya da kalınca yeni deneme başlar. Günlük limit gün içi kapanan K/Z ile ölçülür (işlem içi dalgalanma görünmez)." }), ...chBox]),
