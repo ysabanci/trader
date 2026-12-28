@@ -45,6 +45,8 @@ func TestInferPicksTheRightClass(t *testing.T) {
 		{"yahoo:GC=F", ClassMetal, 0.1},
 		{"binance:PAXGUSDT", ClassMetal, 0.1}, // real-time gold, sized as XAUUSD
 		{"yahoo:SI=F", ClassMetal, 0.01},
+		{"binancef:XPTUSDT", ClassMetal, 0.1}, // Tether's in the name makes it no coin
+		{"binancef:COPPERUSDT", ClassMetal, 0.001},
 		{"yahoo:CL=F", ClassEnergy, 0.01},
 		{"yahoo:^GSPC", ClassIndex, 1},
 		{"binance:BTCUSDT", ClassCrypto, 1},

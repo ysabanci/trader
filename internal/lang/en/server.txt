@@ -2696,3 +2696,6 @@ point %d could not be read
 
 sayı değil: %v
 not a number: %v
+
+%s hesabında %s yok
+%s accounts have no %s

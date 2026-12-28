@@ -88,6 +88,8 @@ var metalSymbols = map[string]bool{
 	// position measured on it means what it would at the broker.
 	"XAUUSD": true, "GC=F": true, "GOLD": true, "PAXGUSDT": true, "XAUUSDT": true,
 	"XAGUSD": true, "SI=F": true, "SILVER": true, "XAGUSDT": true,
+	"XPTUSD": true, "PL=F": true, "XPTUSDT": true,
+	"COPPER": true, "HG=F": true, "COPPERUSDT": true,
 }
 
 var energySymbols = map[string]bool{
@@ -108,7 +110,7 @@ func Infer(ref string) Spec {
 
 	switch {
 	case metalSymbols[up] || strings.HasPrefix(bare, "XAU") || strings.HasPrefix(bare, "XAG"):
-		return goldLike(ref, bare)
+		return metal(ref, bare)
 
 	case energySymbols[up]:
 		return Spec{
@@ -161,9 +163,18 @@ func Infer(ref string) Spec {
 	}
 }
 
-func goldLike(ref, bare string) Spec {
-	silver := strings.HasPrefix(bare, "XAG") || bare == "SI" || bare == "SILVER"
-	if silver {
+// metal is a metal's contract: 100 oz of gold or platinum, 5,000 of silver, 25,000 lb
+// of copper.
+func metal(ref, bare string) Spec {
+	switch {
+	case strings.HasPrefix(bare, "COPPER") || bare == "HG":
+		return Spec{
+			Symbol: ref, Class: ClassMetal, ContractSize: 25_000,
+			TickSize: 0.0001, PipSize: 0.001, Digits: 4,
+			LotMin: 0.01, LotMax: 100, LotStep: 0.01,
+			QuoteCurrency: "USD", Leverage: 100,
+		}
+	case strings.HasPrefix(bare, "XAG") || bare == "SI" || bare == "SILVER":
 		return Spec{
 			Symbol: ref, Class: ClassMetal, ContractSize: 5000,
 			TickSize: 0.001, PipSize: 0.01, Digits: 3,

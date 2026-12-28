@@ -3843,3 +3843,6 @@ Arrows one after another: each click adds one. It shows where you expect the pri
 
 Grafiğin resmi: indir, kopyala, kaydet
 Picture of the chart: download, copy, save
+
+Firmanın vermediği piyasada işlem açılmaz: Breakout'ta forex, Fintokei'de kripto yoktur. Hangi piyasaların olduğu, firmayı seçerken altında yazar. Sayfasında bunu söylemeyen firmaya sınır konmaz.
+You can't trade a market the firm doesn't offer: Breakout has no forex and Fintokei no crypto. The markets a firm has are written under it as you choose it. A firm whose pages don't say so is not limited.

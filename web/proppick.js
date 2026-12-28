@@ -4,7 +4,7 @@
 // panel sets an account up with it and the profile dialog fills a profile with
 // it, so there is one way of saying it.
 
-import { el, refill, api, money, num0, extLink } from "./core.js";
+import { el, refill, api, money, num0, extLink, ticker } from "./core.js";
 
 const MARKETS = [["forex", "Forex ve CFD"], ["crypto", "Kripto"], ["futures", "Vadeli (futures)"]];
 const MODE_LABEL = {
@@ -63,6 +63,22 @@ export function costOf(costs, cls, value) {
   return c ? (c.lot || 0) + value * (c.pct || 0) / 100 : 0;
 }
 
+// lacks is what a firm's markets have not that an instrument of class cls needs: the
+// class, "bu sembol" where it has others of it, "" where it can be dealt in. The
+// server refuses the same (prop.Markets.Lacks).
+const CALLED = { forex: "forex", metals: "metal", energy: "enerji", indices: "endeks", crypto: "kripto" };
+export function lacks(markets, cls, symbol) {
+  const key = COSTS.find(([, , of]) => of.includes(cls))?.[0];
+  // A single share is classed with the indices; which ones a firm has is not kept.
+  if (!markets || !key || (key === "indices" && !/^(hl:|yahoo:\^)/.test(symbol))) return "";
+  if (!markets[key]) return CALLED[key];
+  return markets[key].length && !markets[key].includes(symbol) ? "bu sembol" : "";
+}
+
+// marketText names a firm's markets, "" when none is known to be left out.
+export const marketText = (markets) => (markets ? Object.keys(CALLED).filter((k) => markets[k])
+  .map((k) => (markets[k].length ? `${CALLED[k]} (${markets[k].map(ticker).join(", ")})` : CALLED[k])).join(", ") : "");
+
 // costText says a firm's commission in a line, "" when it takes none.
 export function costText(costs) {
   const said = COSTS.map(([k, name]) => {
@@ -99,6 +115,7 @@ function sourceNote(p, size) {
     p.changed ? el("b", { class: "warn", text: "Firma sayfasını o günden sonra değiştirdi, bu sayılar eskimiş olabilir. " }) : null,
     p.assumedReset ? "Sıfırlama saatini yazmıyor; sunucunun gece yarısı varsayıldı, panelinden kontrol et. " : null,
     p.copied ? "Bu site otomatik okumaya kapalı, sayılar arama motorundaki kopyasından; satın almadan önce karşılaştır. " : null,
+    p.markets ? `Yalnız şunlar işlem görüyor: ${marketText(p.markets)}. ` : null,
     costText(p.costs) ? `İşlem komisyonu${p.costs.fundedOnly ? " (yalnız fonlanınca)" : ""}: ${costText(p.costs)}; demo hesabın da bunu keser. ` : null,
     "Geçerli olan her zaman firmanın kendi panelidir.",
   ];

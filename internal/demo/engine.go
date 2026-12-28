@@ -22,6 +22,7 @@ import (
 
 	"trader/internal/live"
 	"trader/internal/notify"
+	"trader/internal/prop"
 	"trader/internal/store"
 )
 
@@ -506,6 +507,9 @@ func (e *Engine) Place(ctx context.Context, owner string, r OrderRequest) (any, 
 	}
 	if err := ended(a); err != nil {
 		return nil, err
+	}
+	if what := prop.MarketsFor(a.Rules).Lacks(r.Symbol); what != "" {
+		return nil, fmt.Errorf("%s hesabında %s yok", a.Rules.Firm, what)
 	}
 	q, err := e.quote(r.Symbol)
 	if err != nil {
