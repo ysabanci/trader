@@ -2,7 +2,7 @@
 // scored in R and — with a firm profile selected — put through the same rule
 // engine a simulation goes through.
 
-import { $, el, api, post, del, toast, guard, money, num0, ok, ticker, venue, venueTag, ask, signed } from "./core.js";
+import { $, el, api, post, del, toast, guard, money, num0, ok, ticker, venue, venueTag, ask, signed, facts, refill } from "./core.js";
 import { profileName } from "./proppick.js";
 import { renderPropReport } from "./prop.js";
 import { loadSpec, recalc, showQuote, currentSize } from "./ticket.js";
@@ -421,8 +421,8 @@ function updatePreview() {
   if (exit && $("#jr-outcome").value !== "open") {
     parts.push(`gerçekleşen ${((exit - entry) * dir / unit).toFixed(2)}R`);
   }
-  box.textContent = parts.join(" · ");
-  box.className = "jr-preview";
+  refill(box, ...facts(parts.join(" · ")));
+  box.className = "jr-preview facts";
 }
 
 function collect() {
@@ -515,8 +515,8 @@ function applyResolution(r) {
   if (r.mfePrice) bits.push(`en iyi ${r.mfePrice}`);
   if (r.resolvedOn) bits.push(`${r.resolvedOn} çözünürlükte`);
   const note = $("#jr-resolved");
-  note.textContent = bits.join(" · ");
-  note.className = "jr-preview";
+  refill(note, ...facts(bits.join(" · ")));
+  note.className = "jr-preview facts";
 
   if (r.ambiguous) {
     // The finest bar available still held both levels. Saying so is the only

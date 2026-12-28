@@ -6,7 +6,7 @@
 // pill in the top bar counts down, turns amber inside the warning time and red
 // inside the stand-aside window prop firms put around red-folder news.
 
-import { $, el, api, post, toast, guard, onLive, css, extLink } from "./core.js";
+import { $, el, api, post, toast, guard, onLive, css, extLink, facts } from "./core.js";
 import { logicalToX } from "./coords.js";
 import { chime, pushOnHere } from "./alerts.js";
 import { onPane, togglePane, sidePane } from "./sidebar.js";
@@ -413,7 +413,7 @@ function row(e, now, st) {
     el("span", { class: "cal-imp", title: IMPACT_LABEL[e.impact] || e.impact }),
     el("span", { class: "cal-ccy", text: e.currency === "ALL" ? "Tümü" : e.currency }),
     el("span", { class: "cal-title", title: e.title }, [e.url ? extLink(e.url, e.title) : document.createTextNode(e.title)]),
-    el("span", { class: "cal-nums", text: nums, title: "Beklenti ve önceki değer" }),
+    el("span", { class: "cal-nums facts", title: "Beklenti ve önceki değer" }, facts(nums)),
     el("span", { class: "cal-left", text: isNext ? countdown(e.ms - now) : "" }),
   ]);
 }

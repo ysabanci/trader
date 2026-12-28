@@ -165,7 +165,8 @@ function tokensOf(p) {
     // border parts what lies in one block; edge is a block's or a filled
     // control's own outline, which only the high contrast theme draws.
     "--border": hair, "--border-2": p.dash, "--edge": p.outlined ? p.hair : "transparent",
-    "--text": p.ink, "--text-2": read(p.t2, grounds), "--text-muted": read(p.t3, grounds),
+    // The two greys stand well over AA's 4.5: at it a page of them reads as faded.
+    "--text": p.ink, "--text-2": read(p.t2, grounds, 6.6), "--text-muted": read(p.t3, grounds, 5),
     // One ink instead of a brand colour: what is chosen, focused or primary
     // is the text's own colour, and green, red and amber keep their meaning.
     "--accent": p.ink, "--on-accent": bg, "--accent-dim": p.ink + Math.round(CHOSEN * 255).toString(16),

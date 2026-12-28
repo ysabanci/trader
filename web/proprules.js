@@ -4,7 +4,7 @@
 // here: take the new fee, correct a programme, or say the numbers are right.
 // Loaded when it is first opened; the server answers only an administrator.
 
-import { el, refill, api, post, put, del, toast, guard, ask, money, extLink } from "./core.js";
+import { el, refill, api, post, put, del, toast, guard, ask, money, extLink, facts, figures } from "./core.js";
 import { costText } from "./proppick.js";
 
 const ORDER = ["changed", "failing", "due", "unread", "same", "manual"];
@@ -163,9 +163,9 @@ function programs(f) {
     el("div", {}, [
       el("b", { text: p.program }),
       p.edited ? el("span", { class: "rl-edited", text: `düzeltildi ${since(p.read)}` }) : null,
-      el("div", { class: "muted", text: said(p) }),
-      el("div", { class: "muted", text: p.sizes.map((s) => `${sizeName(s.initialBalance)} ${s.fee ? fee(p, s.fee) : "?"}`).join(" · ") }),
-      p.costs ? el("div", { class: "muted", text: `Komisyon: ${costText(p.costs) || "yok"}` }) : null,
+      el("div", { class: "muted facts" }, facts(said(p))),
+      el("div", { class: "muted facts" }, facts(p.sizes.map((s) => `${sizeName(s.initialBalance)} ${s.fee ? fee(p, s.fee) : "?"}`).join(" · "))),
+      p.costs ? el("div", { class: "muted facts" }, figures(`Komisyon: ${costText(p.costs) || "yok"}`)) : null,
     ]),
     el("div", { class: "rl-tools" }, [
       el("button", { type: "button", class: "ghost small", text: "Düzelt", onclick: () => { editing = keyOf(p); open.add(f.firm); render(); list.querySelector(".rl-edit input")?.focus(); } }),

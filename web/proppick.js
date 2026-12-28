@@ -4,7 +4,7 @@
 // panel sets an account up with it and the profile dialog fills a profile with
 // it, so there is one way of saying it.
 
-import { el, refill, api, money, num0, extLink } from "./core.js";
+import { el, refill, api, money, num0, extLink, figures } from "./core.js";
 
 const MARKETS = [["forex", "Forex ve CFD"], ["crypto", "Kripto"], ["futures", "Vadeli (futures)"]];
 const MODE_LABEL = {
@@ -78,27 +78,24 @@ export function lacks(markets, { market, listed } = {}) {
 // marketNodes names a firm's markets: the few of a class one by one, many of them by
 // their number, with the list as its tip.
 export function marketNodes(markets) {
-  const out = [];
-  for (const [k, name] of Object.entries(CALLED)) {
+  return Object.entries(CALLED).flatMap(([k, name]) => {
     const has = markets.has[k];
-    if (!has) continue;
-    if (out.length) out.push(" · ");
-    if (!has.length) out.push(`${name} yok`);
-    else if (has[0] === "*") out.push(name);
-    else if (has.length > 6) out.push(el("span", { class: "pp-many", title: has.join(", "), text: `${name} (${has.length})` }));
-    else out.push(`${name}: ${has.join(", ")}`);
-  }
-  return out;
+    if (!has) return [];
+    if (!has.length) return [el("span", { class: "pp-none", text: `${name} yok` })];
+    if (has[0] === "*") return [el("span", { text: name })];
+    if (has.length > 6) return [el("span", { class: "pp-many", title: has.join(", ") }, [`${name} `, el("b", { text: String(has.length) })])];
+    return [el("span", {}, [`${name} `, el("b", { text: has.join(", ") })])];
+  });
 }
 
-// costText says a firm's commission in a line, "" when it takes none.
-export function costText(costs) {
-  const said = COSTS.map(([k, name]) => {
-    const c = costs?.[k];
-    return c?.lot ? `${name} lot başına ${String(c.lot)} $` : c?.pct ? `${name} ${share(c.pct)}` : "";
-  }).filter(Boolean);
-  return said.length ? said.join(", ") : "";
-}
+// costList is a firm's commission by what is dealt in, none when it takes none.
+export const costList = (costs) => COSTS.map(([k, name]) => {
+  const c = costs?.[k];
+  return c?.lot ? [name, `lot başına ${String(c.lot)} $`] : c?.pct ? [name, share(c.pct)] : null;
+}).filter(Boolean);
+
+// costText says it in a line, "" when there is none.
+export const costText = (costs) => costList(costs).map((x) => x.join(" ")).join(", ");
 
 const sizeName = (s) => `${s.initialBalance / 1000}K`;
 const feeText = (p, fee) => `${money(fee).replace(/\.00$/, "")} ${{ USD: "$", EUR: "€" }[p.feeCurrency] || p.feeCurrency}`;
@@ -119,17 +116,22 @@ function aims(p) {
   return targets.length ? `hedef ${targets.map((t) => `${t}%`).join(" + ")}` : "doğrudan fonlanmış";
 }
 
-// sourceNote is where the numbers come from and what a size costs.
+// sourceNote is what to know before a programme is chosen, a line to each: the
+// price, what can be dealt in, what dealing costs, and where the numbers are from.
 function sourceNote(p, size) {
+  const line = (name, ...said) => el("div", { class: "pp-fact" }, [el("span", { text: name }), el("div", {}, said)]);
+  const said = (text, cls = "") => el("p", { class: cls, text });
   return [
-    size.fee ? `Liste ücreti ${feeText(p, size.fee)}${p.monthly ? ", her ay" : ", tek sefer"}; indirimler hariç. ` : "Ücretini yalnız ödeme sayfasında gösteriyor. ",
-    `Kurallar ${dayText(p.read)}'da okundu${p.checked ? `, ${dayText(p.checked)}'da hâlâ aynıydı` : ""}: `, extLink(p.source, new URL(p.source).hostname.replace(/^www\./, "")), ". ",
-    p.changed ? el("b", { class: "warn", text: "Firma sayfasını o günden sonra değiştirdi, bu sayılar eskimiş olabilir. " }) : null,
-    p.assumedReset ? "Sıfırlama saatini yazmıyor; sunucunun gece yarısı varsayıldı, panelinden kontrol et. " : null,
-    p.copied ? "Bu site otomatik okumaya kapalı, sayılar arama motorundaki kopyasından; satın almadan önce karşılaştır. " : null,
-    ...(p.markets ? ["İşlem gören piyasalar (", extLink(p.markets.page, "firmanın sayfası"), "): ", ...marketNodes(p.markets), ". Demo başkasını açtırmaz. "] : []),
-    costText(p.costs) ? `İşlem komisyonu${p.costs.fundedOnly ? " (yalnız fonlanınca)" : ""}: ${costText(p.costs)}; demo hesabın da bunu keser. ` : null,
-    "Geçerli olan her zaman firmanın kendi panelidir.",
+    line("Ücret", ...figures(size.fee ? `${feeText(p, size.fee)}${p.monthly ? ", her ay" : ", tek sefer"}; indirimler hariç` : "yalnız ödeme sayfasında gösteriyor")),
+    p.markets ? line("Piyasalar", ...marketNodes(p.markets)) : null,
+    costText(p.costs) ? line(p.costs.fundedOnly ? "Komisyon (fonlanınca)" : "Komisyon", ...costList(p.costs).map((x) => el("span", {}, figures(x.join(" "))))) : null,
+    line("Kaynak", extLink(p.source, new URL(p.source).hostname.replace(/^www\./, "")), p.markets ? ", " : null, p.markets ? extLink(p.markets.page, "piyasa listesi") : null,
+      " · ", `${dayText(p.checked || p.read)}'da okundu`),
+    p.changed ? said("Firma sayfasını o günden sonra değiştirdi, bu sayılar eskimiş olabilir.", "warn") : null,
+    p.assumedReset ? said("Sıfırlama saatini yazmıyor; sunucunun gece yarısı varsayıldı, panelinden kontrol et.") : null,
+    p.copied ? said("Bu site otomatik okumaya kapalı, sayılar arama motorundaki kopyasından; satın almadan önce karşılaştır.") : null,
+    said(p.markets && costText(p.costs) ? "Demo bu listede olmayanı açtırmaz, komisyonu da keser. Geçerli olan her zaman firmanın kendi panelidir."
+      : "Geçerli olan her zaman firmanın kendi panelidir."),
   ];
 }
 
@@ -141,7 +143,7 @@ export function propPicker({ onPick = () => {}, onOwn = null } = {}) {
   const firms = el("select", { class: "pp-firm" }, [el("option", { value: "", text: "Yükleniyor…" })]);
   const programs = el("select", { class: "pp-program", disabled: "" }, [el("option", { value: "", text: "Önce firmanı seç" })]);
   const rest = el("div", { class: "pp-rest" });
-  const note = el("p", { class: "dlg-note pp-note", hidden: "" });
+  const note = el("div", { class: "dlg-note pp-note", hidden: "" });
   const node = el("div", { class: "pp" }, [el("label", {}, ["Firma", firms]), el("label", {}, ["Program", programs]), rest]);
 
   const ready = loadPresets().then((got) => {

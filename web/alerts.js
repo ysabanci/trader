@@ -6,7 +6,7 @@
 // on the browsers it was turned on in (sw.js). What happens here is the part
 // that needs a screen.
 
-import { $, el, refill, svg, api, reread, post, put, patch, del, toast, guard, onLive, css, placeMenu, price, ticker, undoable, claimTouch, FINGER, onPlot, quotes, marketQuote } from "./core.js";
+import { $, el, refill, svg, api, reread, post, put, patch, del, toast, guard, onLive, css, placeMenu, price, ticker, undoable, claimTouch, FINGER, onPlot, quotes, marketQuote, facts, figures } from "./core.js";
 import { menuOpen } from "./popmenu.js";
 import { drawPart, tagBox, spread, between, HOLDS } from "./labels.js";
 import { TOOLS } from "./tools.js";
@@ -755,15 +755,15 @@ function listTab(sym) {
         onclick: fold, onkeydown: fold ? (ev) => { if (ev.key === "Enter" || ev.key === " ") { ev.preventDefault(); fold(); } } : null,
       }, [
         el("div", { class: "alert-main" }, [
-          el("span", { class: "alert-what", text: `${state.scope === "all" ? ticker(a.symbol) + " · " : ""}${told(a)}` }),
+          el("span", { class: "alert-what" }, figures(`${state.scope === "all" ? ticker(a.symbol) + " · " : ""}${told(a)}`)),
           el("span", { class: "alert-dist", "data-dist": a.id, title: "Şu anki fiyattan uzaklık: ▲ fiyat yükselip gelecek, ▼ düşüp gelecek", text: distance(a) }),
         ]),
-        el("div", { class: "alert-meta", text: [
+        el("div", { class: "alert-meta facts" }, facts([
           a.active ? null : status(a), // the armed ones stand under "Aktif"
           a.kind === "level" && a.mode === "every" ? "her yeni seviyede" : MODE[a.mode],
           a.active && a.triggered ? `son ${when(a.triggered)}` : null,
           a.expires && a.active ? `bitiş ${when(a.expires)}` : null,
-        ].filter(Boolean).join(" · ") }),
+        ].filter(Boolean).join(" · "))),
         a.note ? el("div", { class: "alert-note-text", text: a.note }) : null,
       ]),
       editable(a) ? el("button", {

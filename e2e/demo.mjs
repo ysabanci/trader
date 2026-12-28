@@ -244,7 +244,7 @@ try {
     const said = await js(`({ button: document.getElementById('dd-fees').textContent, about: document.querySelector('.df-about').innerText })`);
     await shot("demo_fees");
     check("D22 komisyon seçilene kadar yok; firmalar ada göre sıralı; seçince düğme ve açıklama firmayı söylüyor",
-      unset === "Komisyon yok" && offered.length === 2 && offered[0].length > 30 && sorted && said.button === "Komisyon: FTMO" && /forex lot başına 5 \$.*kripto %0\.065/.test(said.about),
+      unset === "Komisyon yok" && offered.length === 2 && offered[0].length > 30 && sorted && said.button === "Komisyon: FTMO" && /forex lot başına 5 \$[^]*kripto %0\.065/.test(said.about),
       JSON.stringify({ unset, n: offered.map((g) => g.length), sorted, said }));
     await js(`document.querySelector('#demo-fees .pop-head button').click()`);
     await js(`document.getElementById('dq-buy').click()`); await sleep(500);

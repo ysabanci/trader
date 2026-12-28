@@ -2,8 +2,8 @@
 // account being tracked, so that practising costs what the evaluation will;
 // another firm's can be charged instead, or nobody's.
 
-import { $, el, refill, post, guard, placeMenu } from "./core.js";
-import { loadPresets, costText } from "./proppick.js";
+import { $, el, refill, figures, post, guard, placeMenu } from "./core.js";
+import { loadPresets, costText, costList } from "./proppick.js";
 
 const NONE = "none"; // store.DemoNoFees
 const MARKETS = [["forex", "Forex ve CFD"], ["crypto", "Kripto"]];
@@ -35,11 +35,11 @@ function about(f, setting) {
   if (!f.costs) return [`${f.firm} komisyonunu açık bir sayfada yazmıyor; bu yüzden kesilmiyor.`];
   const line = costText(f.costs);
   return [
-    line ? `${f.firm}, açılış ve kapanış toplamı: ${line}.` : f.costs.note ? null : `${f.firm} komisyon almıyor.`,
+    line ? costList(f.costs) : f.costs.note ? null : `${f.firm} komisyon almıyor.`,
     f.free ? "Bunu yalnız fonlanmış hesapta alıyor; değerlendirmede olduğun için kesilmiyor." : null,
     f.costs.note || null,
     f.costs.secondhand ? "Bu sayı firmayı inceleyen sitelerden; kendi panelinle karşılaştır." : null,
-    line && !f.free ? "Yeni açılan işlemlerden, açılışta kesilir; açık olanlar değişmez." : null,
+    line && !f.free ? "Açılış ve kapanış toplamıdır; yeni açılan işlemlerden, açılışta kesilir." : null,
   ].filter(Boolean);
 }
 
@@ -61,7 +61,8 @@ export async function openFees(anchor, view, got) {
     el("option", { value: "", text: own ? `Prop hesabımın firması (${own})` : "Prop hesabımın firması" }),
     el("option", { value: NONE, text: "Komisyonsuz" }),
     ...MARKETS.map(([id, label]) => el("optgroup", { label }, choices(presets, id).map((o) => el("option", { value: o.value, text: o.name })))));
-  const show = (fees, setting) => refill(text, ...about(fees, setting).map((t) => el("p", { text: t })));
+  const show = (fees, setting) => refill(text, ...about(fees, setting).map((t) => (typeof t === "string" ? el("p", { text: t })
+    : el("div", { class: "df-costs" }, t.map(([name, cost]) => el("div", {}, [el("span", { text: name }), " ", el("span", {}, figures(cost))]))))));
   // A programme priced like another of its firm is chosen by that one's name.
   const all = MARKETS.flatMap(([id]) => choices(presets, id)), [firm, program] = view.account.fees.split("|");
   pick.value = view.account.fees.includes("|") ? all.find((o) => o.firm === firm && o.programs.includes(program))?.value || "" : view.account.fees;
