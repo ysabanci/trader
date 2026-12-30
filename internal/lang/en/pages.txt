@@ -369,8 +369,8 @@ Prop profile
 Varsayılan risk %
 Default risk %
 
-Kırılım
-Breakdown
+Gruplara göre
+By group
 
 setup, seans ve sembole göre
 by setup, session and symbol
@@ -574,7 +574,8 @@ SL distance (pips)
 TP mesafe (pip)
 TP distance (pips)
 
-FVG, Order block, BOS…
+Kırılım, Geri çekilme…
+Breakout, Pullback…
 
 Neden girdin, ne öğrendin
 Why you entered, what you learned

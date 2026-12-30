@@ -52,6 +52,91 @@ Challenge Phase 2
 Killzone dışı
 Outside KZ
 
+# the ready-made names of the journal's lists (web/booksets.js). None of them is
+# also a word an account or a firm is likely to be called: those are data too.
+# "Breakout" is, and is a setup only where a setup is written (keptAs).
+
+Kırılım
+Breakout
+
+Geri çekilme
+Pullback
+
+Trend devamı
+Trend continuation
+
+Dönüş
+Reversal
+
+Yatay piyasa
+Ranging market
+
+Haber
+News
+
+Seans dışı
+Outside sessions
+
+Destekten dönüş
+Bounce off support
+
+Dirençten dönüş
+Rejection at resistance
+
+Kırılım ve tekrar test
+Break and retest
+
+Çift tepe/dip
+Double top/bottom
+
+Omuz baş omuz
+Head and shoulders
+
+Üçgen
+Triangle
+
+Bayrak
+Flag
+
+Ortalama kesişimi
+Moving average cross
+
+Ortalamadan dönüş
+Bounce off the average
+
+RSI uyumsuzluğu
+RSI divergence
+
+MACD kesişimi
+MACD cross
+
+Bollinger sıkışması
+Bollinger squeeze
+
+VWAP dönüşü
+VWAP reversal
+
+FVG doldurma
+FVG fill
+
+Likidite süpürme
+Liquidity sweep
+
+BOS sonrası geri çekilme
+Pullback after BOS
+
+CHoCH dönüşü
+CHoCH reversal
+
+61.8 geri çekilme
+61.8 retracement
+
+78.6 geri çekilme
+78.6 retracement
+
+Uzatma hedefi
+Extension target
+
 # sessions
 
 Asya

@@ -12,8 +12,9 @@ import (
 )
 
 // The Journal page's settings: the account it is measured against, the rules
-// it is held to, and the lists its columns choose from. They start as the
-// trader's own workbook had them (Trade_Journal_v2.xlsx, Ayarlar).
+// it is held to, and the lists its columns choose from. The lists start with
+// words any way of trading knows; the names of a method are added from its set on
+// the page (web/booksets.js).
 const bookSettingsKey = "book.settings"
 
 // BookSettings is the Ayarlar sheet.
@@ -28,8 +29,8 @@ type BookSettings struct {
 	// with no cost set, pays in R.
 	PricelessCostR float64 `json:"pricelessCostR"`
 	// Lists are the drop-downs: Parite, Seans, Setup, Hesap, Duygu, Giriş TF,
-	// Kural sürümü. Yön, HTF Bias and Evet/Hayır are fixed: the arithmetic
-	// reads them.
+	// Kural sürümü. Yön, Üst zaman yönü and Evet/Hayır are fixed: the
+	// arithmetic reads them.
 	Lists map[string][]string `json:"lists"`
 	// Costs are spread plus commission per symbol, in price, open and close
 	// together: what a backtest's net R subtracts.
@@ -41,8 +42,8 @@ func defaultBookSettings() BookSettings {
 		StartBalance: 10000, RiskTarget: 0.01, DailyLimit: 0.05, MaxDrawdown: 0.10, ProfitTarget: 0.08, BreakevenR: 0.1, PricelessCostR: 0.05,
 		Lists: map[string][]string{
 			"symbol":  {"XAUUSD", "EURUSD", "GBPUSD", "BTCUSD", "NAS100", "US30", "DOGEUSD"},
-			"session": {"Asya", "London KZ", "NY AM KZ", "Silver Bullet", "London Close", "NY PM", "Killzone dışı"},
-			"setup":   {"MMXM Buy Model", "MMXM Sell Model", "Sweep + CHoCH + FVG", "Order Block retest", "Silver Bullet FVG", "Diğer"},
+			"session": {"Asya", "Londra", "New York", "Seans dışı"},
+			"setup":   {"Kırılım", "Geri çekilme", "Trend devamı", "Dönüş", "Yatay piyasa", "Haber", "Diğer"},
 			"account": {"Demo", "Challenge Faz 1", "Challenge Faz 2", "Funded", "Kişisel"},
 			"emotion": {"Sakin", "Odaklı", "FOMO", "İntikam", "Yorgun", "Aşırı güven", "Kararsız"},
 			"tf":      {"1m", "3m", "5m", "15m", "1h", "4h"},
@@ -85,8 +86,8 @@ func (b *BookSettings) validate() error {
 			seen[v] = true
 			keep = append(keep, v)
 		}
-		if len(keep) > 40 {
-			return errors.New("bir listede en fazla 40 seçenek olur")
+		if len(keep) > 80 {
+			return errors.New("bir listede en fazla 80 seçenek olur")
 		}
 		lists[name] = keep
 	}

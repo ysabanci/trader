@@ -27,9 +27,13 @@ export function fromTR(date, time) {
   return new Date(Date.UTC(y, m - 1, d, hh, mm) - TR_OFFSET).toISOString();
 }
 
-// The journal's own session names, as the workbook's list writes them.
-const SESSION_NAMES = { "Asya": "Asya", "Londra": "London KZ", "NY AM": "NY AM KZ", "NY PM": "NY PM", "NY öğle": "Killzone dışı", "seans dışı": "Killzone dışı" };
-export const sessionOf = (t) => t.sessionTag || SESSION_NAMES[t.session] || t.session || "";
+// The journal's own session names as the list in use writes them: the killzones'
+// where it has those (the ICT set, and the lists the first accounts began with),
+// the plain ones otherwise.
+const SESSION_NAMES = { "Asya": ["Asya", "Asya"], "Londra": ["London KZ", "Londra"], "NY AM": ["NY AM KZ", "New York"], "NY PM": ["NY PM", "New York"],
+  "NY öğle": ["Killzone dışı", "New York"], "seans dışı": ["Killzone dışı", "Seans dışı"] };
+const KILLZONES = ["London KZ", "NY AM KZ", "NY PM", "Killzone dışı"];
+export const sessionOf = (t, list = []) => t.sessionTag || SESSION_NAMES[t.session]?.[list.some((n) => KILLZONES.includes(n)) ? 0 : 1] || t.session || "";
 
 const num = (v) => (typeof v === "number" && isFinite(v) ? v : null);
 
@@ -107,7 +111,7 @@ export function rows(trades, settings, start = settings.startBalance) {
     }
     return {
       t, no: i + 1, ...tr,
-      session: sessionOf(t),
+      session: sessionOf(t, settings.lists?.session),
       overnight: overnightOf(t),
       planRR: planRR(t),
       r, result,

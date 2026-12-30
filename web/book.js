@@ -8,6 +8,7 @@
 import { $, $$, el, refill, api, post, del, toast, guard, onLive, money, ticker, placeMenu, NUM_LOCALE, undoable, markChange, minus, signed, isSet, standBar, facts } from "./core.js";
 import { rows, perf, account, accountBook, breakdown, fromTR, trParts, DAYS, dayTotals, monthGrid, monthTotals, equityDays, totalDays, latestAccount } from "./bookmath.js";
 import { balanceChart } from "./bookcharts.js";
+import { SETS, isOn, turned } from "./booksets.js";
 import { openDialog as openTradeDialog } from "./journal.js";
 import { btRows, btGroup, edge, btTargets, btChallenges, btCosts } from "./btmath.js";
 import { PHONE } from "./sidebar.js";
@@ -48,7 +49,7 @@ const COLS = [
   { k: "session", h: "Seans / KZ", list: "session" },
   { k: "side", h: "Yön", fixed: ["Long", "Short"], demo: true },
   { k: "setup", h: "Setup", list: "setup", free: true },
-  { k: "bias", h: "HTF Bias", fixed: ["Bullish", "Bearish", "Nötr"] },
+  { k: "bias", h: "Üst zaman yönü", fixed: ["Bullish", "Bearish", "Nötr"], shown: ["Yükseliş", "Düşüş", "Yatay"] },
   { k: "lots", h: "Lot", type: "number", demo: true },
   { k: "riskUsd", h: "Risk ($)", type: "number", demo: true },
   { k: "entryPrice", h: "Giriş", type: "number", demo: true },
@@ -85,7 +86,7 @@ const BT_COLS = [
   { k: "session", h: "Seans / KZ", list: "session" },
   { k: "side", h: "Yön", fixed: ["Long", "Short"] },
   { k: "setup", h: "Setup", list: "setup", free: true },
-  { k: "bias", h: "HTF Bias", fixed: ["Bullish", "Bearish", "Nötr"] },
+  { k: "bias", h: "Üst zaman yönü", fixed: ["Bullish", "Bearish", "Nötr"], shown: ["Yükseliş", "Düşüş", "Yatay"] },
   { k: "interval", h: "Giriş TF", list: "tf" },
   { k: "ruleVersion", h: "Kural sürümü", list: "version" },
   { k: "sample", h: "Örneklem", fixed: ["Geliştirme", "Kör test"] },
@@ -410,6 +411,9 @@ function optionsFor(c) {
   return state.settings.lists[c.list] || [];
 }
 
+// textOf is how a fixed choice is read, where the journal keeps another word for it.
+const textOf = (c, v) => c.shown?.[c.fixed.indexOf(v)] || v;
+
 // The list (Journal and Backtest): a table to read, newest first, and the
 // selected trade's card beside it, where it is edited. The workbook's every
 // column stays in the Excel import and export; on screen a row is what tells
@@ -516,7 +520,7 @@ function inputFor(c, x, draft) {
   const v = inputValue(c, x);
   let node;
   if (c.fixed || (c.list && !c.free)) {
-    node = el("select", {}, [el("option", { value: "", text: "" }), ...optionsFor(c).map((o) => el("option", { value: o, text: o }))]);
+    node = el("select", {}, [el("option", { value: "", text: "" }), ...optionsFor(c).map((o) => el("option", { value: o, text: textOf(c, o) }))]);
     if (v && !optionsFor(c).includes(v)) node.append(el("option", { value: v, text: v }));
     node.value = v;
   } else {
@@ -927,7 +931,7 @@ function dayCard(x) {
 
 function readCard(x) {
   const t = x.t;
-  const show = (c) => { const v = inputValue(c, x); return c.type === "number" && v !== "" ? fmtN(Number(v), c.k === "lots" ? 2 : undefined) : v; };
+  const show = (c) => { const v = inputValue(c, x); return c.type === "number" && v !== "" ? fmtN(Number(v), c.k === "lots" ? 2 : undefined) : textOf(c, v); };
   const pairs = READ_FIELDS.map((k) => [COL[k], show(COL[k])]).filter(([, v]) => v !== "");
   const notes = ["lesson", "note"].filter((k) => t[k]);
   const shot = /^https?:\/\//i.test(t.shot || "") ? t.shot : "";
@@ -1505,11 +1509,17 @@ function renderSettings(body) {
       ]),
     ]),
     el("section", { class: "bk-card bk-chips-card" }, [
-      el("h3", { text: "Seçenek listeleri", title: "Kartlardaki açılır listelerde çıkanlar. Yön, HTF Bias ve Evet/Hayır sabittir; hesaplar onları okur." }),
-      ...LIST_NAMES.map(([k, label]) => el("div", { class: "bk-chips-row" }, [
+      el("h3", { text: "Seçenek listeleri", title: "Kartlardaki açılır listelerde çıkanlar. Yön, Üst zaman yönü ve Evet/Hayır sabittir; hesaplar onları okur." }),
+      ...LIST_NAMES.flatMap(([k, label]) => [k === "session" ? el("div", { class: "bk-chips-row" }, [
+        el("span", { class: "bk-chips-label", text: "Hazır setler" }),
+        el("div", {}, [
+          el("div", { class: "bk-chips", id: "bs-sets", role: "group", "aria-label": "Hazır setler" }),
+          el("p", { class: "muted bk-note", text: "Seçtiğin yöntemin adları Setup listesine eklenir; Genel ve ICT seans adlarını da getirir." }),
+        ]),
+      ]) : null, el("div", { class: "bk-chips-row" }, [
         el("span", { class: "bk-chips-label", text: label }),
         el("div", { class: "bk-chips", id: `bs-list-${k}`, "data-list": k }),
-      ])),
+      ])]),
     ]),
     el("section", { class: "bk-card" }, [
       el("h3", { text: "Sembol maliyetleri", title: "Backtest'in net R'si bunu düşer." }),
@@ -1531,7 +1541,27 @@ function renderSettings(body) {
   drawCosts();
 }
 
+// drawSets shows the ready-made names by way of trading, each on while all of its
+// names are on the lists.
+function drawSets() {
+  $("#bs-sets")?.replaceChildren(...SETS.map((set) => el("button", {
+    type: "button", class: "bk-pick", text: set.name, title: set.setup.join(", "), "aria-pressed": String(isOn(set, settingsDraft.lists)),
+    onclick: () => pickSet(set),
+  })));
+}
+
+function pickSet(set) {
+  const filed = (k, v) => state.trades.some((t) => (k === "setup" ? t.setup : t.sessionTag) === v);
+  const was = JSON.stringify(settingsDraft.lists);
+  settingsDraft.lists = turned(settingsDraft.lists, set, filed);
+  if (JSON.stringify(settingsDraft.lists) === was) { toast("Bu setin adları işlemlerinde kullanılıyor; listede kalıyor"); return; }
+  for (const k of ["session", "setup"]) drawChips(k);
+  [...$("#bs-sets").children].find((b) => b.textContent === set.name)?.focus();
+  queueSettings($("#bs-sets"));
+}
+
 function drawChips(k) {
+  if (k === "session" || k === "setup") drawSets();
   const box = $(`#bs-list-${k}`);
   if (!box) return;
   const items = settingsDraft.lists[k] || [];

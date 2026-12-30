@@ -80,7 +80,7 @@ export function btRows(trades, settings) {
     if (trialPct >= settings.profitTarget) challenge = "Geçti";
     else if (trialPct <= -settings.maxDrawdown || dayPct <= -settings.dailyLimit) challenge = "Kaldı";
     const row = {
-      t, no: i + 1, ...tr, session: sessionOf(t), planRR: planRR(t),
+      t, no: i + 1, ...tr, session: sessionOf(t, settings.lists?.session), planRR: planRR(t),
       gross, cost, net, result,
       cum: net === null ? null : cum, dd: net === null ? null : cum - Math.max(0, peak),
       lossRun: result ? lossRun : null, winRun: result ? winRun : null,

@@ -54,6 +54,9 @@ func TestBookExportRoundTrip(t *testing.T) {
 		col[j.Cell(1, c).Text] = c
 	}
 	x := func(head string) xlsx.Cell { return j.Cell(2, col[head]) }
+	if x("Üst zaman yönü").Text != "Düşüş" {
+		t.Errorf("yön: %q", x("Üst zaman yönü").Text)
+	}
 	// 46309 is 2026-10-14; 15:05 is 0.62847 of a day.
 	if x("Tarih").Num != 46309 || x("Giriş saati (TR)").Num < 0.6284 || x("Giriş saati (TR)").Num > 0.6285 {
 		t.Errorf("tarih/saat: %v %v", x("Tarih").Num, x("Giriş saati (TR)").Num)

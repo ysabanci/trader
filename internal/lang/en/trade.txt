@@ -22,7 +22,11 @@ Session / KZ
 
 Setup
 
-HTF Bias
+Üst zaman yönü
+Higher timeframe
+
+Yatay
+Sideways
 
 Lot
 Lots
@@ -933,8 +937,26 @@ Deducted from backtest trades that have a manual R or a symbol with no cost defi
 Seçenek listeleri
 Dropdown lists
 
-Kartlardaki açılır listelerde çıkanlar. Yön, HTF Bias ve Evet/Hayır sabittir; hesaplar onları okur.
-What shows in the dropdowns on the cards. Side, HTF Bias and Yes/No are fixed; the calculations read them.
+Kartlardaki açılır listelerde çıkanlar. Yön, Üst zaman yönü ve Evet/Hayır sabittir; hesaplar onları okur.
+What shows in the dropdowns on the cards. Side, Higher timeframe and Yes/No are fixed; the calculations read them.
+
+Hazır setler
+Ready-made sets
+
+Seçtiğin yöntemin adları Setup listesine eklenir; Genel ve ICT seans adlarını da getirir.
+The names of the method you pick are added to the Setup list; General and ICT bring session names too.
+
+Bu setin adları işlemlerinde kullanılıyor; listede kalıyor
+Your trades use the names of this set, so they stay on the list
+
+Genel
+General
+
+Destek-direnç
+Support/resistance
+
+İndikatör
+Indicators
 
 Sembol maliyetleri
 Symbol costs

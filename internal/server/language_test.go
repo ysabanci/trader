@@ -2,6 +2,7 @@ package server
 
 import (
 	"bytes"
+	"encoding/json"
 	"log"
 	"net/http"
 	"net/http/httptest"
@@ -195,13 +196,56 @@ func TestLiveTextIsInTheReadersLanguage(t *testing.T) {
 	}
 }
 
+// TestJournalListsInEnglish: the lists a new account begins with are read in
+// English and saved back as they are kept, and a setup's name is not mistaken for
+// a firm's.
+func TestJournalListsInEnglish(t *testing.T) {
+	_, h := languageServer(t)
+	type settings struct {
+		Lists map[string][]string `json:"lists"`
+	}
+	read := func(l string) (string, settings) {
+		var s settings
+		w := ask(h, "GET", "/api/book/settings", "", "Cookie", "lang="+l)
+		if err := json.Unmarshal(w.Body.Bytes(), &s); err != nil {
+			t.Fatal(err)
+		}
+		return w.Body.String(), s
+	}
+	body, en := read("en")
+	if got := strings.Join(en.Lists["setup"], ","); got != "Breakout,Pullback,Trend continuation,Reversal,Ranging market,News,Other" {
+		t.Errorf("setup: %s", got)
+	}
+	if got := strings.Join(en.Lists["session"], ","); got != "Asia,London,New York,Outside sessions" {
+		t.Errorf("seans: %s", got)
+	}
+	if w := ask(h, "POST", "/api/book/settings", body, "Cookie", "lang=en"); w.Code != http.StatusOK {
+		t.Fatal(w.Body)
+	}
+	if _, tr := read("tr"); strings.Join(tr.Lists["setup"], ",") != "Kırılım,Geri çekilme,Trend devamı,Dönüş,Yatay piyasa,Haber,Diğer" ||
+		strings.Join(tr.Lists["session"], ",") != "Asya,Londra,New York,Seans dışı" {
+		t.Errorf("saklanan: %v", tr.Lists)
+	}
+	for _, x := range [][3]string{{"setup", "Breakout", "Kırılım"}, {"account", "Breakout", "Breakout"}, {"name", "Breakout", "Breakout"}, {"account", "Funded", "Funded"}} {
+		if got := keptAs(x[0], x[1]); got != x[2] {
+			t.Errorf("%s %q: %q", x[0], x[1], got)
+		}
+	}
+	for name, kept := range map[string]string{"Yükseliş": "Bullish", "Bullish": "Bullish", "DÜŞÜŞ": "Bearish", "Bearish": "Bearish", "Yatay": "Nötr", "Nötr": "Nötr",
+		"Sideways": "Nötr", "neutral": "Nötr", "": "", "başka": "başka"} {
+		if got := biasKept(name); got != kept {
+			t.Errorf("yön %q: %q", name, got)
+		}
+	}
+}
+
 // TestWorkbookGoesBothWays: a workbook exported in one language is read back by
 // a reader of the other, with nothing new in it.
 func TestWorkbookGoesBothWays(t *testing.T) {
 	_, h := languageServer(t)
 	for _, body := range []string{
 		`{"symbol":"XAUUSD","side":"short","entryTime":"2026-10-14T12:05:00Z","entryPrice":3718.5,"stopPrice":3723.5,"targetPrice":3708.5,"exitPrice":3708.5,"exitTime":"2026-10-14T12:05:00Z",
-		  "outcome":"target","lots":0.02,"riskUsd":10,"pnl":19.4,"account":"Funded","sessionTag":"Killzone dışı","setup":"Diğer","bias":"Nötr","rulesOk":"Evet","emotion":"Sakin","note":"iyi"}`,
+		  "outcome":"target","lots":0.02,"riskUsd":10,"pnl":19.4,"account":"Funded","sessionTag":"Seans dışı","setup":"Kırılım ve tekrar test","bias":"Nötr","rulesOk":"Evet","emotion":"Sakin","note":"iyi"}`,
 		`{"book":"backtest","symbol":"EURUSD","side":"short","entryTime":"2026-09-16T09:00:00Z","manualR":-1,"mfeR":0.3,"ruleVersion":"v2","sample":"Kör test"}`,
 	} {
 		if w := ask(h, "POST", "/api/journal", body); w.Code != http.StatusOK {
