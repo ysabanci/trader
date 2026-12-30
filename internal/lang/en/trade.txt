@@ -1876,6 +1876,12 @@ a sell limit must be above the price
 sell stop fiyatın altında olmalı
 a sell stop must be below the price
 
+önce SL koy: takip onun uzaklığından başlar
+set an SL first: following starts from its distance
+
+1R ilk stop'tan ölçülür; bu pozisyonun ilk stop'u zarar tarafında değildi
+1R is measured from the first stop; this position's first stop was not on the losing side
+
 emir ya da pozisyon artık açık değil
 the order or position is no longer open
 
