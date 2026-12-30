@@ -3402,10 +3402,14 @@ button:not(:disabled):active { transform: translateY(0.5px) scale(.985); }
 /* The undo toast and the page's own question dialog. */
 .toast.toast-undo { display: flex; align-items: center; gap: var(--space-4); }
 .toast.toast-undo button { color: var(--accent); font-weight: 600; }
-.ask-dlg { width: min(420px, calc(100vw - 32px)); }
+.ask-dlg { width: min(420px, calc(100vw - 32px)); border-radius: var(--r-l); }
 .ask-dlg form { display: flex; flex-direction: column; gap: var(--space-3); }
 .ask-dlg h3 { margin: 0; font-size: var(--fs-14, 14px); }
 .ask-dlg .ask-text { white-space: pre-line; }
+.ask-close { display: flex; align-items: baseline; justify-content: space-between; gap: var(--space-4); font-size: 13px; }
+.ask-close b { font-size: 18px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.dlg .ask-never { flex-direction: row; align-items: center; gap: var(--space-3); width: fit-content; padding: 6px 0; cursor: pointer; }
+.dlg .ask-never input { width: auto; }
 .primary.danger { background: var(--down); border-color: var(--down); color: var(--on-down); }
 
 /* A figure that just changed (markChange in core.js) glows for a moment:

@@ -22,6 +22,7 @@ const TAB_KEY = "demo.tab";
 // and the first time on a device it asks.
 const ONE_KEY = "demo.oneclick";
 const ONE_ASKED = "demo.oneclick.asked";
+const SURE_KEY = "demo.closeask"; // "0" once told to close without asking
 
 const state = {
   ctx: null,        // what the chart hands over (attachDemo)
@@ -59,6 +60,7 @@ export function attachDemo(ctx) {
   $("#dd-trials")?.addEventListener("click", () => goTo("/journal/denemeler"));
   $("#dd-demo")?.addEventListener("change", (ev) => showDemo(Number(ev.target.value)));
   $("#dd-fees")?.addEventListener("click", (ev) => pickFees(ev.currentTarget));
+  $("#dd-asks")?.addEventListener("click", () => { setAsksClose(true); renderFigures(); toast("Kapatmadan önce yine sorulacak"); });
   $("#pos-strip")?.addEventListener("click", () => {
     const here = onSymbol();
     if (here.length === 1) openPosition(here[0].id); else openDemo();
@@ -560,6 +562,8 @@ function renderFigures() {
     fees.textContent = feeLabel(state.view);
     fees.hidden = state.view.account.state !== "open";
   }
+  const asks = $("#dd-asks");
+  if (asks) asks.hidden = asksClose();
   paintTrial(state.view, f.equity, refresh);
 }
 
@@ -678,7 +682,7 @@ function bindDock() {
     const b = ev.target.closest("button");
     if (!b) return;
     if (b.dataset.open) state.ctx?.open(b.dataset.open);
-    const run = b.dataset.close ? () => post(`/api/demo/positions/${b.dataset.close}/close`, {})
+    const run = b.dataset.close ? () => closeWhole(Number(b.dataset.close))
       : b.dataset.half ? () => closeHalf(Number(b.dataset.half))
       : b.dataset.be ? () => breakeven(Number(b.dataset.be))
       : b.dataset.cancel ? () => del(`/api/demo/orders/${b.dataset.cancel}`)
@@ -705,14 +709,55 @@ function bindDock() {
   }));
 }
 
+// A close is at market and cannot be taken back, and the buttons that do it
+// stand a few pixels from those that do not. Each asks first, until told not to.
+export const asksClose = () => { try { return localStorage.getItem(SURE_KEY) !== "0"; } catch { return true; } };
+export function setAsksClose(on) {
+  try { if (on) localStorage.removeItem(SURE_KEY); else localStorage.setItem(SURE_KEY, "0"); } catch { /* private window */ }
+}
+
+// sure asks before lots of a position are closed, with what they make now: the
+// figure goes on with the price while the question stands.
+async function sure(p, lots) {
+  if (!asksClose()) return true;
+  const makes = el("b", { "data-money": "" }), never = el("input", { type: "checkbox" });
+  const tell = () => {
+    const px = closePrice(p), x = (px ? pnl(p, px) : p.float || 0) * lots / p.lots;
+    makes.textContent = usd(x);
+    makes.className = tone(x);
+  };
+  tell();
+  const live = setInterval(tell, 500);
+  const yes = await ask({
+    title: lots < p.lots ? "Yarısı kapatılsın mı?" : "Pozisyon kapatılsın mı?",
+    body: [
+      el("div", { class: "ask-close" }, [el("span", { text: `${nameOf(p.symbol)} ${sideName(p.side)} ${lotsText(lots)} lot` }), makes]),
+      el("label", { class: "ask-never" }, [never, el("span", { text: "Bir daha sorma" })]),
+    ],
+    ok: "Kapat",
+  });
+  clearInterval(live);
+  if (yes && never.checked) setAsksClose(false);
+  return yes;
+}
+
+// closeWhole closes a position and gives it back as it ended, or null if it was
+// let be. asked is for a press that already said what it does (demoLabel).
+export async function closeWhole(id, asked = false) {
+  const p = state.view?.positions.find((x) => x.id === id);
+  if (p && !asked && !(await sure(p, p.lots))) return null;
+  return post(`/api/demo/positions/${id}/close`, {});
+}
+
 // closeHalf closes half of a position, rounded down to the symbol's lot step.
-export async function closeHalf(id) {
+export async function closeHalf(id, asked = false) {
   const p = state.view?.positions.find((x) => x.id === id);
   if (!p) return;
   const s = await specOf(p.symbol).catch(() => null);
   const step = s?.spec?.lotStep > 0 ? s.spec.lotStep : 0.01;
   const half = +(Math.floor(p.lots / 2 / step + 1e-9) * step).toFixed(8);
   if (!(half > 0)) throw new Error(`${lotsText(p.lots)} lot yarıya bölünemez (lot adımı ${lotsText(step)})`);
+  if (!asked && !(await sure(p, half))) return;
   await post(`/api/demo/positions/${p.id}/close`, { lots: half });
   toast(`${lotsText(half)} lot kapatıldı, ${lotsText(p.lots - half)} lot açık`);
 }
@@ -924,7 +969,7 @@ export function demoLabel(x, y) {
   const parts = state.hits.filter((h) => h.y === on.y);
   return {
     name: parts[0].text,
-    rows: parts.filter((h) => h.act && h.act !== "drag").map((h) => ({ label: h.tip, danger: h.text === "✕", run: () => act(h) })),
+    rows: parts.filter((h) => h.act && h.act !== "drag").map((h) => ({ label: h.tip, danger: h.text === "✕", run: () => act({ ...h, asked: true }) })),
   };
 }
 
@@ -1089,9 +1134,9 @@ const up = guard(async (ev) => {
 const act = guard(async (hit) => {
   try {
     if (hit.act === "close") {
-      await post(`/api/demo/positions/${hit.id}/close`, {});
+      await closeWhole(hit.id, hit.asked);
     } else if (hit.act === "half") {
-      await closeHalf(hit.id);
+      await closeHalf(hit.id, hit.asked);
     } else if (hit.act === "be") {
       await breakeven(hit.id);
     } else if (hit.act === "cancel") {
