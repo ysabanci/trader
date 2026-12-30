@@ -50,10 +50,14 @@ try {
   const after = await card();
   check("B4 parite+yön+giriş girilince kaydedildi, kart kayıtlı işleme döndü", !!gold && gold.side === "short" && gold.account === "Challenge Faz 1" && after && !after.draft && after.id === String(gold.id),
     JSON.stringify({ gold: gold && gold.id, after }));
-  for (const [k, v] of [["stopPrice", "3723.5"], ["targetPrice", "3708.5"], ["exitPrice", "3713.5"], ["lots", "0.02"], ["riskUsd", "10"], ["pnl", "9.4"], ["session", "NY AM KZ"], ["rulesOk", "Evet"], ["emotion", "Sakin"], ["lesson", "TP'ye gelmeden erken kapattım"], ["shot", "https://www.tradingview.com/x/abc/"]]) await fill(k, v);
+  for (const [k, v] of [["stopPrice", "3723.5"], ["targetPrice", "3708.5"], ["exitPrice", "3713.5"], ["lots", "0.02"], ["riskUsd", "10"], ["pnl", "9.4"], ["session", "NY AM KZ"], ["setup", "Sweep + CHoCH + FVG"], ["rulesOk", "Evet"], ["emotion", "Sakin"], ["lesson", "TP'ye gelmeden erken kapattım"], ["shot", "https://www.tradingview.com/x/abc/"]]) await fill(k, v);
   await sleep(800);
   gold = (await api("/api/journal")).body.find((t) => t.symbol === "XAUUSD");
-  check("B5 alanlar kaydedildi", gold.pnl === 9.4 && gold.riskUsd === 10 && gold.outcome === "manual" && gold.sessionTag === "NY AM KZ" && gold.rulesOk === "Evet" && gold.shot.startsWith("https://"), JSON.stringify(gold).slice(0, 300));
+  check("B5 alanlar kaydedildi", gold.pnl === 9.4 && gold.riskUsd === 10 && gold.outcome === "manual" && gold.sessionTag === "NY AM KZ" && gold.setup === "Sweep + CHoCH + FVG" && gold.rulesOk === "Evet" && gold.shot.startsWith("https://"), JSON.stringify(gold).slice(0, 300));
+  // The direction of the higher timeframe is read by one name and kept by another.
+  const bias = await js(`(() => { const i = document.querySelector('#bk-body .dj-card .dj-f[data-k="bias"] select'); if (!i) return null; const names = [...i.options].map((o) => o.text).join(); i.value = 'Bullish'; i.dispatchEvent(new Event('change', { bubbles: true })); return { names, head: i.closest('.dj-f').querySelector('span').textContent, now: i.selectedOptions[0].text }; })()`); await sleep(900);
+  const kept = (await api("/api/journal")).body.find((t) => t.id === gold.id)?.bias;
+  check("B5b Üst zaman yönü: Yükseliş diye okunuyor, eski değeriyle saklanıyor", bias?.names === ",Yükseliş,Düşüş,Yatay" && bias.head === "Üst zaman yönü" && bias.now === "Yükseliş" && kept === "Bullish", JSON.stringify({ bias, kept }));
 
   // ✎ opens a typed trade in the trade ticket (where the candles give its
   // outcome); a demo trade's card has none, the demo account dealt it.
@@ -148,6 +152,27 @@ try {
   check("B12c Ayarlar: etiket eklendi/çıkarıldı, maliyet eklendi, kendiliğinden kaydedildi",
     added.includes("E2E Setup") && !removed.includes("E2E Setup") && costs.E2EUSD === 0.7 && ui.textareas === 0 && !ui.submit && ui.status === "✓ Kaydedildi" && ui.row,
     JSON.stringify({ added: added.slice(-2), removed: removed.slice(-2), cost: costs.E2EUSD, ui }));
+
+  // The ready-made names by way of trading: a press puts them on the list, another
+  // takes back those nobody uses.
+  const sets = () => js(`[...document.querySelectorAll('#bs-sets button')].map((b) => b.textContent + (b.getAttribute('aria-pressed') === 'true' ? '+' : '')).join()`);
+  const pick = (name) => js(`[...document.querySelectorAll('#bs-sets button')].find((b) => b.textContent === ${JSON.stringify(name)}).click()`);
+  const lists = async () => (await api("/api/book/settings")).body.lists;
+  const seen = [await sets()], was = await lists();
+  await pick("Fibonacci"); await sleep(900);
+  seen.push(await sets());
+  const fib = (await lists()).setup, chips = await js(`[...document.querySelectorAll('#bs-list-setup .bk-chip span')].map((x) => x.textContent)`);
+  await shot("book_sets");
+  await pick("Fibonacci"); await sleep(900);
+  await pick("ICT"); await sleep(900);
+  await pick("ICT"); await sleep(900);
+  seen.push(await sets());
+  const left = await lists();
+  check("B12e hazır set: adları listeye ekleniyor ve kaydediliyor; kapatınca yalnız kullanılmayanlar çıkıyor",
+    seen[0] === "Genel,Destek-direnç,İndikatör,SMC,ICT,Fibonacci" && seen[1] === seen[0] + "+" && seen[2] === seen[0]
+      && ["61.8 geri çekilme", "78.6 geri çekilme", "Uzatma hedefi"].every((n) => fib.includes(n) && chips.includes(n) && !left.setup.includes(n))
+      && was.setup.every((n) => fib.includes(n)) && left.setup.includes("Sweep + CHoCH + FVG") && !left.setup.includes("MMXM Buy Model") && left.session.length > 0,
+    JSON.stringify({ seen, was, left }));
 
   // Delete the trade from its card.
   await js(`document.querySelector('.bk-tab[data-page="journal"]').click()`); await sleep(500);
