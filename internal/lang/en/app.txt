@@ -36,7 +36,7 @@ Bu cihaz dahil her yerden çıkış yapılır; yeniden giriş gerekir.
 This signs you out everywhere, including this device; you'll need to sign in again.
 
 Hepsini kapat
-End all
+Close all
 
 `${res.ended} oturum kapatıldı`
 `${res.ended} session${res.ended === 1 ? "" : "s"} ended`

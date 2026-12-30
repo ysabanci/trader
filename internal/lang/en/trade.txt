@@ -1639,9 +1639,6 @@ Close the position?
 `${open.length} pozisyon kapatılsın mı?`
 `Close ${open.length} position${open.length === 1 ? "" : "s"}?`
 
-Hepsini kapat
-Close all
-
 Açık pozisyonların piyasası şu an kapalı.
 The markets of your open positions are closed right now.
 
