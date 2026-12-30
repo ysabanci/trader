@@ -1,0 +1,225 @@
+# What a night costs or pays, read on 29 December 2026 in the figures of the firm: the
+# instrument by its broker's name, what one point of the figures is worth in the price
+# of one unit, and the points for a long and for a short. In place of a point, "year%"
+# is an interest a year on the price (of 360 days, as MetaTrader reckons one) and "day%"
+# a share of it a night. A class by its name stands for what is not listed of it.
+#
+# FTMO writes them for every symbol in the data of its symbols page. Copper is left out:
+# the page does not say what its price is quoted in.
+## FTMO
+https://ftmo.com/en/symbols/
+AUDCAD 0.00001 2.09 -8.98
+AUDJPY 0.001 2.38 -12.77
+AUDNZD 0.00001 2.41 -11.11
+AUDCHF 0.00001 3.08 -10.63
+AUDUSD 0.00001 -3.01 -6.71
+GBPAUD 0.00001 -11.78 -1.59
+GBPCAD 0.00001 1.33 -14.88
+GBPJPY 0.001 2.99 -22.11
+GBPNZD 0.00001 1.06 -17.75
+GBPCHF 0.00001 3.61 -21
+GBPUSD 0.00001 -5.31 -4.96
+CADJPY 0.001 0.12 -5.71
+CADCHF 0.00001 0.53 -7.63
+EURAUD 0.00001 -13.83 1.71
+EURGBP 0.00001 -6.34 -0.2
+EURCAD 0.00001 -1.5 -8.06
+EURJPY 0.001 1.13 -11.73
+EURCHF 0.00001 2.35 -14.94
+EURUSD 0.00001 -8.16 0.13
+EURNZD 0.00001 -2.85 -7.01
+NZDCAD 0.00001 -1.75 -2.55
+NZDCHF 0.00001 1 -6.02
+NZDJPY 0.001 0.23 -4.07
+NZDUSD 0.00001 -4.92 0.05
+CHFJPY 0.001 -15.65 3.25
+USDCAD 0.00001 0.67 -12.03
+USDCHF 0.00001 1.57 -15.02
+USDJPY 0.001 0.34 -18.99
+EURCZK 0.0001 -17.88 -1.49
+EURHUF 0.001 -27.35 2.17
+EURNOK 0.00001 -71.43 7.8
+EURPLN 0.00001 -24.53 1.11
+USDCNH 0.00001 6.32 -79.31
+USDCZK 0.0001 -8.9 -9.86
+USDHKD 0.00001 -42.98 -4.18
+USDHUF 0.001 -13.43 -5.38
+USDILS 0.00001 0.06 -21.16
+USDMXN 0.00001 -286.45 5.79
+USDNOK 0.00001 -32.89 -12
+USDPLN 0.00001 -6.41 -12.3
+USDSGD 0.00001 0.53 -12.79
+USDZAR 0.00001 -148.5 -34.07
+USDSEK 0.00001 8.67 -89.16
+XAGUSD 0.001 -12.27 -1.59
+XAUUSD 0.01 -75 -42
+XPDUSD 0.01 -42.47 -20.3
+XPTUSD 0.01 -44.77 -43.44
+AUS200 0.01 -252.79 13.17
+US30 0.01 -1277.03 47.4
+ES35 0.01 -384.17 -38.77
+EU50 0.01 -123.15 -12.43
+FRA40 0.01 -164.68 -16.62
+GER40 0.01 -519.08 -52.38
+HK50 0.01 -573.01 21.27
+JP225 0.01 -991.46 -330.49
+NAS100 0.01 -710.21 26.36
+US500 0.01 -188.06 6.98
+UK100 0.01 -276.62 9.12
+UKOIL 0.001 20.15 -100.25
+USOIL 0.001 2.69 -23.27
+NATGAS 0.001 4.18 -18.61
+DXY 0.001 -27.08 1.01
+US2000 0.01 -68.62 2.55
+crypto year% -30 -30
+
+# FundedNext's are its calculator's. What a lot of an index, of oil and of most coins is
+# there it does not say, so for those FTMO's stand.
+## FundedNext
+https://fundednext.com/calculator/swap-calculator
+AUDCAD 0.00001 -2.4 -5
+AUDCHF 0.00001 -2.41 -9.69
+AUDJPY 0.001 -11.27 -19.841
+AUDNZD 0.00001 1.35 -0.78
+AUDUSD 0.00001 -8.24 -19.44
+CADCHF 0.00001 -3.3456 -13.245
+CADJPY 0.001 -15.315 -26.82
+CHFJPY 0.001 -6 -10
+EURAUD 0.00001 -4 -9
+EURCAD 0.00001 -11.235 0.085
+EURCHF 0.00001 -6.539 -13.32
+EURGBP 0.00001 -7.16 0.056
+EURJPY 0.001 -17 -25
+EURNZD 0.00001 -19.005 2.25
+EURUSD 0.00001 -10.78 -32.1
+GBPAUD 0.00001 -2.73 -15.135
+GBPCAD 0.00001 -4.59 -11.835
+GBPCHF 0.00001 -8.251 -26.37
+GBPJPY 0.001 -26.66 -99
+GBPNZD 0.00001 -10.905 -6.555
+GBPUSD 0.00001 -15.42 -41.68
+NZDCAD 0.00001 -1.17 -6.818
+NZDCHF 0.00001 0.347 -11.58
+NZDJPY 0.001 -15.837 -21.783
+NZDUSD 0.00001 -0.81 -5.42
+USDCAD 0.00001 -2.6 -8.04
+USDCHF 0.00001 -24.93 -9
+USDJPY 0.001 -78.36 -36.68
+XAUUSD 0.01 -123.22 -154.83
+XAGUSD 0.001 -0.5 -3
+BTC 0.01 -6300 -12600
+ETH 0.01 -385 -385
+
+# BrightFunded keeps a table its help page links to. It bears no date and the exchange
+# rates in it are old; oil is left to FTMO's, which moves from month to month.
+## BrightFunded
+https://help.brightfunded.com/en/articles/9286673-what-are-the-swap-fees
+AAVE 0.01 -12.564 -12.564
+ADA 0.0001 -5.258 -5.258
+ALGO 0.0001 -1.926 -1.926
+APT 0.01 -0.987 -0.987
+ARB 0.001 -1.35 -1.35
+AUS200 1 -2.6 -0.3
+ATOM 0.01 -0.683 -0.683
+AUDCAD 0.0001 -0.363 -0.221
+AUDCHF 0.0001 0 -0.906
+AUDJPY 0.01 0 -1.839
+AUDNZD 0.0001 -0.594 0
+AUDUSD 0.0001 -0.628 -0.271
+AVAX 0.1 -0.38 -0.38
+BNB 1 -0.8 -0.8
+BTC 1 -130.425 -130.425
+CADCHF 0.0001 0 -2.079
+CADJPY 0.01 0 -2.079
+CHFJPY 0.01 0 -1.408
+CRV 0.0001 -3.7377 -3.738
+DASH 1 -0.02 -0.02
+GER40 1 -5.5819 -1.1286
+DOT 0.001 -6.563 -0.217
+DYDX 0.01 -0.217 -0.217
+EU50 0.1 -15.17 -3.068
+ETH 1 -7.977 -7.98
+EURAUD 0.0001 -0.849 -0.308
+EURCAD 0.0001 -0.798 0
+EURCHF 0.0001 0 -1.24
+EURGBP 0.0001 -0.764 0
+EURJPY 0.01 0 -2.527
+EURNOK 0.0001 -5.165 -1.056
+EURNZD 0.0001 -1.381 0
+EURPLN 0.0001 -6.671 0
+EURSEK 0.0001 0 -6.836
+EURUSD 0.0001 -1.033 -0.631
+FET 0.001 -1.1845 -1.1845
+FIL 0.01 -0.575 -0.575
+FRA40 0.1 0 -0.833
+FTM 0.001 -0.8331 -0.8331
+GBPAUD 0.0001 -0.298 -1.083
+GBPCAD 0.0001 -0.327 -0.979
+GBPCHF 0.0001 0 -2.267
+GBPJPY 0.01 0 -4.119
+GBPNZD 0.0001 -0.889 -0.636
+GBPUSD 0.0001 -0.94 -0.82
+INJ 0.1 -0.38 -0.38
+LDO 0.01 -0.301 -0.301
+LINK 0.01 -2.116 -2.116
+LTC 1 -0.07 -0.07
+MATIC 0.001 -0.8105 -0.8105
+NEAR 0.01 -1.208 -1.208
+NEO 1 -0.01 -0.01
+NZDCAD 0.0001 -0.117 -0.426
+NZDCHF 0.0001 0 -0.975
+NZDJPY 0.01 0 -1.953
+NZDUSD 0.0001 -0.24 -0.29
+OP 0.01 -0.3 -0.3
+RNDR 0.01 -0.92 -0.92
+RUNE 0.01 -0.491 -0.491
+SEI 0.001 -0.3868 -0.3868
+SOL 0.1 -4.02 -4.02
+STX 0.01 -0.386 -0.386
+SUI 0.01 -0.202 -0.202
+TRX 0.0001 -2.1015 -2.1015
+UK100 0.1 -29.696 -0.833
+NAS100 1 -9.1 -1.0981
+US30 1 -17.05 -3.19
+US500 1 -1.97 -0.03
+JP225 1 -3.62 -0.301
+UNI 0.01 -1.177 -1.177
+USDCAD 0.0001 -0.118 -0.784
+USDCHF 0.0001 0 -1.627
+USDDKK 0.001 0 -3.913
+USDHKD 0.0001 0 -5.521
+USDJPY 0.01 -0.341 -0.6331
+USDMXN 0.0001 -50.332 0
+USDNOK 0.001 0 -0.6921
+USDPLN 0.001 -0.4026 -0.06921
+USDTRY 0.0001 -227.9 -51.4
+USDSEK 0.001 0 -0.8609
+USDZAR 0.0001 -37.801 0
+WOO 0.0001 -2.1178 -2.1178
+XAGUSD 0.01 -0.655 0
+XAUUSD 0.01 -71.18 -71.18
+DOGE 0.00001 -18.3841 -18.3841
+XLM 0.001 -0.1979 -0.1979
+XPDUSD 0.1 -2.61 0
+XPTUSD 0.1 -2.71 0
+XRP 1 -0.001 -0.001
+
+# Breakout takes one share whatever the side, six times a day from the opening on; here it
+# is a night's.
+## Breakout
+https://intercom.help/breakoutprop/en/articles/14211148
+forex day% -0.033 -0.033
+metals day% -0.033 -0.033
+energy day% -0.033 -0.033
+indices day% -0.033 -0.033
+crypto day% -0.033 -0.033
+
+# For Traders writes the rates of its 24/7 account, taken by the hour; on MetaTrader and
+# TradeLocker the broker's are charged, which it does not list.
+## For Traders
+https://fortraders.com/swap-fee-calculator
+forex day% -0.005 -0.005
+metals day% -0.015 -0.015
+energy day% -0.015 -0.015
+indices day% -0.015 -0.015
+crypto day% -0.03 -0.03

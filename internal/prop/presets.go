@@ -50,6 +50,8 @@ type Preset struct {
 	DayHigher bool `json:"dayHigher,omitempty"`
 	// Costs is what the firm takes for dealing, nil where that is not known.
 	Costs *Costs `json:"costs,omitempty"`
+	// Swap is what it says of positions held overnight.
+	Swap *SwapPolicy `json:"swap,omitempty"`
 	// Markets is what its accounts can deal in, nil where the firm does not say.
 	Markets *Markets `json:"markets,omitempty"`
 
@@ -174,7 +176,7 @@ func (b *book) add(firm string, list ...Preset) {
 			p.FeeCurrency = "USD"
 		}
 		p.Costs, p.DayHigher = costsOf(firm, p.Program), strings.Contains(p.Rules.Note, higher)
-		p.Markets = markets[firm]
+		p.Markets, p.Swap = markets[firm], SwapPolicyOf(firm)
 		b.out = append(b.out, p)
 	}
 }
