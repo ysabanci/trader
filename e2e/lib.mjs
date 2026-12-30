@@ -118,6 +118,12 @@ export async function open({ port = 19291, width = 1440, height = 810, scale = 2
   return { send, js, shot, MOD, load, issues, close, on };
 }
 
+// closing is the question a close asks (null when it stands not); answer is what
+// the reader says to it.
+export const closing = (js) => js(`(() => { const d = document.querySelector('.ask-dlg[open]'); return d && {
+  title: d.querySelector('h3').textContent, what: d.querySelector('.ask-close span')?.textContent, makes: d.querySelector('.ask-close b')?.textContent }; })()`);
+export const answer = (js, yes = true) => js(`document.querySelector('.ask-dlg[open] button[value="${yes ? "ok" : "cancel"}"]')?.click()`);
+
 // Results, printed the way the other suites print them.
 export function tally() {
   const results = [];

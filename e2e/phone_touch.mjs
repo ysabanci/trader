@@ -4,7 +4,7 @@
 // A finger on something the chart carries — an alert, a demo position's or
 // order's line, a drawing, the time axis — moves that and nothing else; a
 // finger on the empty plot moves the chart; the page itself never moves.
-import { open, tally, sleep } from "./lib.mjs";
+import { open, tally, sleep, closing, answer } from "./lib.mjs";
 
 const { check, print } = tally();
 const b = await open({ port: 19362, width: 390, height: 844, scale: 2, theme: "grafit" });
@@ -297,11 +297,12 @@ try {
     if (again) await tap(again[0], again[1] + 15);
     const asked = { sheet: await sheetSays("position"), there: await open() };
     await shot("phone_touch_label");
-    await press("position", "Pozisyonu kapat");
-    await sleep(1500);
+    await press("position", "Pozisyonu kapat"); await sleep(400);
+    const sure = { ...await closing(js), there: await open() };
+    await answer(js); await sleep(1300);
     const still_open = await open();
-    check("PT15b pozisyonun etiketine dokununca ayrıntısı açılıyor, Pozisyonu kapat kapatıyor, sayfa da gidiyor",
-      !!again && asked.there && /Long 0\.1 lot/.test(asked.sheet?.head) && /Başabaşa çek\|Yarısını kapat\|Pozisyonu kapat/.test(asked.sheet?.acts) && !still_open && (await sheetSays("position")) === null, JSON.stringify({ ...asked, open: still_open }));
+    check("PT15b pozisyonun etiketine dokununca ayrıntısı açılıyor, Pozisyonu kapat sorup kapatıyor, sayfa da gidiyor",
+      !!again && sure.title === "Pozisyon kapatılsın mı?" && sure.there && asked.there && /Long 0\.1 lot/.test(asked.sheet?.head) && /Başabaşa çek\|Yarısını kapat\|Pozisyonu kapat/.test(asked.sheet?.acts) && !still_open && (await sheetSays("position")) === null, JSON.stringify({ ...asked, sure, open: still_open }));
     if (still_open) await api(`/api/demo/positions/${pos.id}/close`, { method: "POST", body: "{}" });
   }
 

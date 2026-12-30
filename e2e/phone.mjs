@@ -2,7 +2,7 @@
 // pages are on a bar at the bottom, the chart fills what is between them,
 // what belongs to the chart opens as a sheet over it, the demo account is a
 // page, and nothing moves sideways.
-import { open, tally, sleep } from "./lib.mjs";
+import { open, tally, sleep, closing, answer } from "./lib.mjs";
 
 const { check, print } = tally();
 const b = await open({ port: 19360, width: 390, height: 844, scale: 2, theme: "grafit" });
@@ -434,14 +434,24 @@ try {
     // Half of it, then the rest, from the page's card.
     await js(`document.querySelector('.pz-card').click()`); await sleep(700);
     const press = (text) => js(`[...document.querySelectorAll('#sp-position .pz-acts button')].find((b) => b.textContent === ${JSON.stringify(text)}).click()`);
-    await press("Yarısını kapat"); await sleep(1500);
+    await press("Yarısını kapat"); await sleep(400);
+    await answer(js); await sleep(1300);
     const halved = await acts();
-    await press("Pozisyonu kapat"); await sleep(1800);
+    await press("Pozisyonu kapat"); await sleep(400);
+    const asked = await closing(js), fits = await js(`(() => { const d = document.querySelector('.ask-dlg[open]'), r = d?.getBoundingClientRect(); return !!r && r.left >= 0 && r.right <= innerWidth && d.scrollWidth <= d.clientWidth; })()`);
+    await shot("phone_close");
+    await answer(js); await sleep(1500);
     const left = await js(`({ open: document.querySelectorAll('.pz-card').length, none: document.querySelector('.pz-none')?.textContent, go: document.querySelector('.pz .primary')?.textContent, sheet: !document.getElementById('side-panel').hidden, toast: document.getElementById('toast').textContent })`);
     await js(`[...document.querySelectorAll('.pz-tabs button')].find((b) => b.textContent === 'Geçmiş').click()`); await sleep(300);
     const done = await js(`document.querySelector('.pz-card')?.innerText.replace(/\\s+/g, ' ')`);
-    check("P23c yarısı kapanınca bölme açık ve 0.05 lot, tamamı kapanınca bölme gidiyor, işlem Geçmiş'te",
-      /Long 0\.05 lot/.test(halved.head) && left.open === 0 && left.none === "Açık pozisyon yok." && left.go === "Grafikte işlem aç" && !left.sheet && / kapandı: /.test(left.toast) && /Long .*Giriş [\d,.]+ Ort\. çıkış [\d,.]+ Elle · kısmi · /.test(done), JSON.stringify({ halved, left, done }));
+    check("P23c kapatmadan soruyor; yarısı kapanınca bölme açık ve 0.05 lot, tamamı kapanınca bölme gidiyor, işlem Geçmiş'te",
+      asked?.title === "Pozisyon kapatılsın mı?" && /Long 0\.05 lot$/.test(asked.what) && fits && /Long 0\.05 lot/.test(halved.head) && left.open === 0 && left.none === "Açık pozisyon yok." && left.go === "Grafikte işlem aç" && !left.sheet && / kapandı: /.test(left.toast) && /Long .*Giriş [\d,.]+ Ort\. çıkış [\d,.]+ Elle · kısmi · /.test(done), JSON.stringify({ asked, fits, halved, left, done }));
+    // The list of demos says whether a close asks, and changes it.
+    await js(`document.querySelector('.pz-account').click()`); await sleep(600);
+    const says = [], flip = () => js(`(() => { const b = [...document.querySelectorAll('#sp-account .pz-row')].find((x) => x.textContent.startsWith('Kapatmadan önce')), was = b?.innerText.replace(/\\s+/g, ' '); b?.click(); return was; })()`);
+    for (let i = 0; i < 2; i++) { says.push(await flip()); await sleep(300); }
+    check("P23e Demo hesaplar'da Kapatmadan önce soruyor / sormuyor", says.join("|") === "Kapatmadan önce soruyor|Kapatmadan önce sormuyor" && (await js(`localStorage.getItem('demo.closeask')`)) === null, JSON.stringify(says));
+    await js(`document.querySelector('#sp-account .pz-demo[aria-pressed="true"]').click()`); await sleep(500);
     await js(`[...document.querySelectorAll('.pz-tabs button')][0].click()`);
     await js(`[...document.querySelectorAll('.pz .primary')][0].click()`); await sleep(1500);
     const gone = await strip();
