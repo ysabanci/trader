@@ -1820,6 +1820,83 @@ shown
 gizli
 hidden
 
+# trading while the chart is played back (replaytrade.js, demo.js)
+
+gösterilen bardan deneme; canlı demona dokunmaz
+practice on the bar shown; your live demo is not touched
+
+Geri oynatma: bu barın kapanışından sat
+Replay: sell at this bar's close
+
+Geri oynatma: bu barın kapanışından al
+Replay: buy at this bar's close
+
+Geri oynatma ·
+Replay ·
+
+Bitir
+Finish
+
+Geri oynatmadan çık; işlemleri deftere yazmak sorulur
+Leave the replay; you are asked whether to write the trades to the book
+
+Bu bardan sonra yaptıkların geri alındı
+What you did after this bar was taken back
+
+`${sideName(p.side)} ${lotsText(p.lots)} lot ${p.type} emri doldu: ${fmt(p.entry)}`
+`${sideName(p.side)} ${lotsText(p.lots)} lot${p.lots === 1 ? "" : "s"}, ${p.type} order filled: ${fmt(p.entry)}`
+
+`${done.length} işlem geri oynatma defterine yazılsın mı?`
+`Write ${done.length} trade${done.length === 1 ? "" : "s"} to the replay book?`
+
+Bu denemenin toplamı
+This practice in all
+
+Yaz
+Write
+
+Yazma
+Don't write
+
+Yazılmayan işlemler silinir. Defter: Journal › Backtest.
+Trades that are not written are dropped. The book: Journal › Backtest.
+
+`${done.length} işlem Journal › Backtest'e yazıldı`
+`${done.length} trade${done.length === 1 ? "" : "s"} written to Journal › Backtest`
+
+buy limit fiyatın altında olmalı
+a buy limit must be below the price
+
+buy stop fiyatın üstünde olmalı
+a buy stop must be above the price
+
+sell limit fiyatın üstünde olmalı
+a sell limit must be above the price
+
+sell stop fiyatın altında olmalı
+a sell stop must be below the price
+
+emir ya da pozisyon artık açık değil
+the order or position is no longer open
+
+lot sıfırdan büyük olmalı
+lots must be greater than zero
+
+bekleyen emir için fiyat gerekli
+a pending order needs a price
+
+`short'ta SL fiyatın (${say(px)}) üstünde olmalı`
+`for a short the SL must be above the price (${say(px)})`
+
+`short'ta TP fiyatın (${say(px)}) altında olmalı`
+`for a short the TP must be below the price (${say(px)})`
+
+`long'da SL fiyatın (${say(px)}) altında olmalı`
+`for a long the SL must be below the price (${say(px)})`
+
+`long'da TP fiyatın (${say(px)}) üstünde olmalı`
+`for a long the TP must be above the price (${say(px)})`
+
 Denemeyi bırak
 Abandon this attempt
 

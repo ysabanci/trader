@@ -585,15 +585,24 @@ export const SECTIONS = [
   {
     id: "geri-oynatma",
     title: "Geri oynatma",
-    lead: "Bir setup'ı sonucunu bilmeden yeniden okumak için: grafiğin sağ tarafı gizlenir, barları tek tek açarsın.",
+    lead: "Bir setup'ı sonucunu bilmeden yeniden okumak, istersen o anda işlem denemek için: grafiğin sağ tarafı gizlenir, barları tek tek açarsın.",
     blocks: [
       {
         steps: [
           "Grafiği incelemek istediğin yere kaydır.",
           "Araç çubuğunda geri oynatma düğmesine (çift sola ok) bas: ekranın sağ kenarındaki bardan sonrası gizlenir.",
           "**→** ile bir bar ileri, **←** ile bir bar geri git.",
-          "Girmek istediğin anda **J**'ye bas (ya da **İşlem**): işlem penceresi o barın kapanışı ve zamanıyla açılır.",
-          "Çıkmak için **Esc** ya da aynı düğme.",
+          "Girmek istediğin anda **SAT** ya da **AL**'a bas (Demo hesap açık olmalı): işlem ekrandaki son barın kapanışından açılır. **J** ile (ya da **İşlem**) elle de kaydedebilirsin.",
+          "Çıkmak için **Esc**, aynı düğme ya da paneldeki **Bitir**. Açtığın işlemler geri oynatma defterine (Journal › Backtest) yazılsın mı diye sorulur.",
+        ],
+      },
+      { h: "Geçmişte işlem denemek" },
+      {
+        items: [
+          { t: "Hangi fiyattan", d: "Piyasa emri ve **Kapat**, ekrandaki son barın kapanışından işler; alış satış farkı yoktur. Komisyon, seçili demonunki kadardır." },
+          { t: "SL, TP ve bekleyen emirler", d: "Her yeni barda denenir. İkisine de değen barda SL sayılır; bar seviyenin ötesinde açıldıysa açılış fiyatından kapanır." },
+          { t: "Geri gitmek", d: "**←** o bardan sonra yaptıklarını geri alır: açtığın işlem kalkar, kapanan yeniden açılır." },
+          { t: "Hangi hesapla", d: "Seçili demonun bakiyesiyle başlar, demonun kendisi değişmez. Sembolü ya da periyodu değiştirmek denemeyi bitirir; sayfayı yenilersen kaydedilmemiş işlemler kaybolur." },
         ],
       },
       { warn: "Geri oynatma sürerken canlı barlar ve geçmiş yükleme durur. Göstergeler yalnız açılmış barlarla hesaplanır, geleceği görmezler." },

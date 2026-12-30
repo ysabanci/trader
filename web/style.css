@@ -2661,6 +2661,10 @@ html:not(.guest) .guest-only, html.guest .no-guest { display: none !important; }
 .dq-one svg { width: 14px; height: 14px; display: block; }
 .dq-one.on svg { fill: currentColor; }
 .demo-quick.armed { box-shadow: 0 0 0 1px var(--warn); }
+/* Played back, the buttons deal in the past: they say so. */
+.demo-quick.practice { box-shadow: 0 0 0 1px var(--accent); }
+.dq-past { display: flex; align-items: center; padding: 0 9px; background: var(--surface-1); color: var(--accent); font-size: var(--fs-11); font-weight: 600; }
+.dq-past[hidden], .dd-title[hidden] { display: none; }
 
 /* The ticket. */
 .demo-ticket { width: 270px; }

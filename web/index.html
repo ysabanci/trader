@@ -181,6 +181,7 @@
             <!-- The demo account's sell and buy, as TradingView's trading
                  panel puts them under the title: web/demo.js. -->
             <div id="demo-quick" class="demo-quick" hidden>
+              <span class="dq-past" id="dq-past" hidden>Geri oynatma</span>
               <button type="button" class="dq-btn sell" id="dq-sell" title="Demo: sat"><span>SAT</span><b id="dq-bid">—</b></button>
               <span class="dq-mid"><input id="dq-lots" type="number" step="any" min="0" value="1" title="Lot" aria-label="Lot"><i id="dq-spread"></i><i id="dq-value" hidden></i></span>
               <button type="button" class="dq-btn buy" id="dq-buy" title="Demo: al"><span>AL</span><b id="dq-ask">—</b></button>
@@ -257,7 +258,8 @@
       <!-- The demo account: TradingView's trading panel, over play money. -->
       <div class="demo-dock sp-pane" id="demo-dock" data-pane="demo" hidden>
         <div class="dd-head">
-          <div class="dd-title">Demo hesap <small>sanal para, gerçek fiyatlar</small></div>
+          <div class="dd-title" id="dd-title">Demo hesap <small>sanal para, gerçek fiyatlar</small></div>
+          <div class="dd-title" id="dd-practice" hidden>Geri oynatma <small>gösterilen bardan deneme; canlı demona dokunmaz</small></div>
           <button type="button" class="ghost small" id="dd-new" title="Bir prop firmasının kurallarıyla yeni demo başlat" aria-haspopup="dialog">Yeni demo</button>
           <select id="dd-demo" aria-label="Hangi demo" hidden></select>
           <div class="dd-tabs" role="tablist" aria-label="Demo hesap">
