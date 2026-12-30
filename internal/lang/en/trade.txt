@@ -1633,6 +1633,36 @@ Close half
 Pozisyonu kapat
 Close position
 
+Pozisyon kapatılsın mı?
+Close the position?
+
+Yarısı kapatılsın mı?
+Close half of it?
+
+`${nameOf(p.symbol)} ${sideName(p.side)} ${lotsText(lots)} lot`
+`${nameOf(p.symbol)} ${sideName(p.side)} ${lotsText(lots)} lot${lots === 1 ? "" : "s"}`
+
+Bir daha sorma
+Don't ask again
+
+Sormadan kapatıyor
+Closes without asking
+
+Basınca kapatmadan önce yine sorar
+Press to be asked before closing again
+
+Kapatmadan önce yine sorulacak
+You will be asked before closing again
+
+Kapatmadan önce
+Before closing
+
+soruyor
+asks
+
+sormuyor
+doesn't ask
+
 `${nameOf(p.symbol)} kapandı: ${usd(done.pnl)}`
 `${nameOf(p.symbol)} closed: ${usd(done.pnl)}`
 

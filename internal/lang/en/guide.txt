@@ -1614,8 +1614,8 @@ The card icon in the rail on the right. At the top are Balance, Equity, Open P&L
 Telefonda demo hesap
 The demo account on a phone
 
-Alttaki çubukta. Üstte seçili demonun net değeri ve açık K/Z'si; firma kurallarıyla başladıysa hesabın nerede durduğunu gösteren çubuk. Altında **Açık**, **Emirler** ve **Geçmiş**. Bir pozisyona dokununca ayrıntısı alttan açılır: SL ve TP oraya yazılır, **Başabaşa çek**, **Yarısını kapat** ve **Pozisyonu kapat** oradadır. Demonun adına dokununca öteki demolar, **Yeni demo başlat**, komisyon, denemeler ve grafikteki SAT / AL düğmelerini gizlemek çıkar. Başka bir demoda da pozisyonun açıksa sayfanın altında yazar; çubuktaki sayı hepsini sayar.
-In the bar at the bottom. At the top are the chosen demo's equity and open P&L and, if it runs under a firm's rules, the bar that shows where the account stands. Below are **Open**, **Orders** and **History**. Tapping a position opens its details from the bottom: SL and TP are typed there, along with **Stop to breakeven**, **Close half** and **Close position**. Tapping the demo's name brings up your other demos, **Start a new demo**, the commission, your attempts and a switch that hides the SELL / BUY buttons on the chart. If you have positions open in another demo, the bottom of the page says so; the count on the bar includes them all.
+Alttaki çubukta. Üstte seçili demonun net değeri ve açık K/Z'si; firma kurallarıyla başladıysa hesabın nerede durduğunu gösteren çubuk. Altında **Açık**, **Emirler** ve **Geçmiş**. Bir pozisyona dokununca ayrıntısı alttan açılır: SL ve TP oraya yazılır, **Başabaşa çek**, **Yarısını kapat** ve **Pozisyonu kapat** oradadır. Demonun adına dokununca öteki demolar, **Yeni demo başlat**, komisyon, denemeler, grafikteki SAT / AL düğmelerini gizlemek ve kapatmadan önce sorulup sorulmaması çıkar. Başka bir demoda da pozisyonun açıksa sayfanın altında yazar; çubuktaki sayı hepsini sayar.
+In the bar at the bottom. At the top are the chosen demo's equity and open P&L and, if it runs under a firm's rules, the bar that shows where the account stands. Below are **Open**, **Orders** and **History**. Tapping a position opens its details from the bottom: SL and TP are typed there, along with **Stop to breakeven**, **Close half** and **Close position**. Tapping the demo's name brings up your other demos, **Start a new demo**, the commission, your attempts, a switch that hides the SELL / BUY buttons on the chart and one for asking before a close. If you have positions open in another demo, the bottom of the page says so; the count on the bar includes them all.
 
 # 448
 
@@ -1773,8 +1773,8 @@ Long 0.1 · −$0.30 · ½ · ✕
 Pozisyon çizgisi
 Position line
 
-Düz çizgi giriş fiyatıdır; etiket yönü, lotu ve canlı kâr/zararı gösterir. **½** yarısını, ✕ tamamını piyasa fiyatından kapatır. Fiyat girişin lehine geçince **BE** çıkar: stop'u girişe çeker. SL ya da TP yoksa etikette **SL** / **TP** kutuları çıkar: sürükleyip bırakınca o fiyata konur. SL ve TP girişe yakınsa etiketler alt alta dizilir; çizgileri yerinde kalır.
-The solid line is the entry price; the label shows the side, lots and live profit/loss. **½** closes half and ✕ closes all of it, at the market price. When price moves past the entry in your favor, **BE** appears: it moves the stop to the entry. If there's no SL or TP, **SL** / **TP** boxes appear in the label: drag and drop one to set it at that price. When SL and TP are close to the entry, the labels stack; their lines stay where they are.
+Düz çizgi giriş fiyatıdır; etiket yönü, lotu ve canlı kâr/zararı gösterir. **½** yarısını, ✕ tamamını piyasa fiyatından kapatır, önce sorar. Fiyat girişin lehine geçince **BE** çıkar: stop'u girişe çeker. SL ya da TP yoksa etikette **SL** / **TP** kutuları çıkar: sürükleyip bırakınca o fiyata konur. SL ve TP girişe yakınsa etiketler alt alta dizilir; çizgileri yerinde kalır.
+The solid line is the entry price; the label shows the side, lots and live profit/loss. **½** closes half and ✕ closes all of it, at the market price, after asking. When price moves past the entry in your favor, **BE** appears: it moves the stop to the entry. If there's no SL or TP, **SL** / **TP** boxes appear in the label: drag and drop one to set it at that price. When SL and TP are close to the entry, the labels stack; their lines stay where they are.
 
 # 480
 
@@ -1829,8 +1829,8 @@ Balance changes only when a trade closes. Equity also includes the live value of
 
 # 489
 
-Açık pozisyonlar; SL ve TP kutusuna yazıp Enter'a basmak taşır, **Kapat** piyasa fiyatından kapatır. Sembole tıklamak grafiği o sembole götürür.
-Your open positions. Type in the SL or TP box and press Enter to move it. **Close** closes at the market price. Click a symbol to take the chart to it.
+Açık pozisyonlar; SL ve TP kutusuna yazıp Enter'a basmak taşır, **Kapat** piyasa fiyatından kapatır. Kapatmadan önce o anki K/Z'siyle sorar; pencerede **Bir daha sorma** işaretlenirse sormaz, panelin üstündeki **Sormadan kapatıyor** yazısına basınca yine sorar. Sembole tıklamak grafiği o sembole götürür.
+Your open positions. Type in the SL or TP box and press Enter to move it. **Close** closes at the market price. It asks first, with the P&L at that moment; tick **Don't ask again** in the window and it no longer does, press **Closes without asking** at the top of the panel and it asks again. Click a symbol to take the chart to it.
 
 # 490
 

@@ -9,7 +9,7 @@
 import { $, el, refill, amend, paced, post, del, toast, guard, onLive, goTo, money, num0, signed, day, hhmm, shutWhy } from "./core.js";
 import {
   demoView, refresh, showDemo, atQuotes, closePrice, pnl, usd, tone, sideName, orderName, lotsText, fmtFor, nameOf,
-  closeHalf, breakeven, inProfit, evenPrice, isOn, setOn, tradeOnChart, openDemo, newDemo, endDemo, pickFees,
+  closeWhole, closeHalf, asksClose, setAsksClose, breakeven, inProfit, evenPrice, isOn, setOn, tradeOnChart, openDemo, newDemo, endDemo, pickFees,
 } from "./demo.js";
 import { demoName, locked, measures, result, standingOf, tallyText, ENDED } from "./demotrials.js";
 import { feeLabel } from "./demofees.js";
@@ -206,7 +206,8 @@ function positionSheet(v) {
         onclick: act(async () => { await breakeven(p.id); toast("Stop başabaşa çekildi"); }) }),
       el("button", { type: "button", disabled: shut ? "" : null, text: "Yarısını kapat", onclick: act(() => closeHalf(p.id)) }),
       el("button", { type: "button", class: "danger", disabled: shut ? "" : null, text: "Pozisyonu kapat", onclick: act(async () => {
-        const done = await post(`/api/demo/positions/${p.id}/close`, {});
+        const done = await closeWhole(p.id);
+        if (!done) return;
         setPane("");
         toast(`${nameOf(p.symbol)} kapandı: ${usd(done.pnl)}`);
       }) }),
@@ -259,6 +260,7 @@ function accountSheet(v) {
     open ? row(feeLabel(v), "", (ev) => pickFees(ev.currentTarget)) : null,
     row("Denemeler", tallyText(v), () => goTo("/journal/denemeler")),
     row("Grafikte SAT / AL", isOn() ? "görünüyor" : "gizli", () => { setOn(!isOn()); paintSheet(); }, { role: "switch", "aria-checked": String(!!isOn()) }),
+    row("Kapatmadan önce", asksClose() ? "soruyor" : "sormuyor", () => { setAsksClose(!asksClose()); paintSheet(); }, { role: "switch", "aria-checked": String(asksClose()) }),
     open ? row(a.rules ? "Denemeyi bırak" : "Demoyu sıfırla", "", endDemo, { class: "pz-row danger" }) : null,
   ]);
 }

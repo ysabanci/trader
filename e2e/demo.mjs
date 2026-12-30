@@ -2,7 +2,7 @@
 // buttons, the ticket, a market position with its lines, dragging its stop,
 // the right-click limit, dragging that order, cancelling and closing, and
 // the journal record.
-import { open, tally, sleep } from "./lib.mjs";
+import { open, tally, sleep, closing, answer } from "./lib.mjs";
 
 const { check, print } = tally();
 const b = await open({ width: 1440, height: 900 });
@@ -134,12 +134,24 @@ try {
   await js(`document.querySelector('.dd-tab[data-tab="positions"]').click()`); await sleep(300);
   const acts = await js(`[...document.querySelectorAll('#dd-body .dd-act button')].map((b) => b.textContent)`);
   check("D14b kartta BE · ½ · Kapat", acts.join(",") === "BE,½,Kapat", JSON.stringify(acts));
-  await js(`document.querySelector('#dd-body [data-half]').click()`); await sleep(1500);
+  await js(`document.querySelector('#dd-body [data-half]').click()`); await sleep(400);
+  const askedHalf = await closing(js);
+  await answer(js); await sleep(1300);
   v = (await api("/api/demo")).body;
   const half = v.positions[0];
   check("D14c ½ yarısını kapattı, K/Z bakiyede", half && Math.abs(half.lots - 0.05) < 1e-9 && Math.abs(half.closedLots - 0.05) < 1e-9
     && Math.abs(v.account.balance - (100000 + (half.realized || 0))) < 0.01, JSON.stringify(half || {}).slice(0, 200));
-  await js(`document.querySelector('#dd-body [data-close]').click()`); await sleep(1500);
+  await js(`document.querySelector('#dd-body [data-close]').click()`); await sleep(400);
+  const askedAll = await closing(js);
+  await shot("demo_close");
+  await answer(js, false); await sleep(900);
+  const spared = (await api("/api/demo")).body.positions.length;
+  await js(`document.querySelector('#dd-body [data-close]').click()`); await sleep(400);
+  for (const type of ["keyDown", "keyUp"]) await send("Input.dispatchKeyEvent", { type, key: "Enter", code: "Enter", windowsVirtualKeyCode: 13, text: type === "keyDown" ? "\r" : undefined });
+  await sleep(1300);
+  check("D14d kapatmadan önce soruyor: ne kapanacağı ve K/Z'si; Vazgeç'te pozisyon duruyor, Enter kapatıyor",
+    askedHalf?.title === "Yarısı kapatılsın mı?" && /Long 0\.05 lot$/.test(askedHalf.what) && askedAll?.title === "Pozisyon kapatılsın mı?" && /Long 0\.05 lot$/.test(askedAll.what)
+      && /^[+−]?[\d,.]+ \$$/.test(askedAll.makes) && spared === 1 && !(await closing(js)), JSON.stringify({ askedHalf, askedAll, spared }));
   v = (await api("/api/demo")).body;
   const h = v.history[0];
   check("D15 pozisyon kapandı, geçmişte", v.positions.length === 0 && h?.outcome === "manual", JSON.stringify(h || {}).slice(0, 140));
@@ -174,7 +186,8 @@ try {
   v = (await api("/api/demo")).body;
   await api(`/api/demo/positions/${v.positions[0].id}/close`, { method: "POST", body: "{}" }); await sleep(1500);
   const stale = await cards();
-  await js(`document.querySelector('#dd-body [data-close]')?.click()`); await sleep(1500);
+  await js(`document.querySelector('#dd-body [data-close]')?.click()`); await sleep(400);
+  await answer(js); await sleep(1300);
   check("D19b akış yokken sunucuda kapanan satır: Kapat 409 alıp listeyi yeniliyor", stale === 1 && (await cards()) === 0, JSON.stringify({ stale, after: await cards() }));
   const pb2 = await placeBuy(); await sleep(1000);
   const before = await cards();
@@ -314,13 +327,41 @@ try {
     check("D26c üst çubuktaki göstergelerin açıklaması da yerinde duruyor", Object.keys(steady).length > 0 && Object.values(steady).every((n) => n === 0), JSON.stringify(steady));
     const at = await over(`[data-half="${made.id}"]`);
     await send("Input.dispatchMouseEvent", { type: "mousePressed", x: at[0], y: at[1], button: "left", buttons: 1, clickCount: 1 }); await sleep(2200);
-    await send("Input.dispatchMouseEvent", { type: "mouseReleased", x: at[0], y: at[1], button: "left", buttons: 0, clickCount: 1 }); await sleep(1500);
+    await send("Input.dispatchMouseEvent", { type: "mouseReleased", x: at[0], y: at[1], button: "left", buttons: 0, clickCount: 1 }); await sleep(400);
+    await answer(js); await sleep(1300);
     const left = (await api("/api/demo")).body.positions.find((p) => p.id === made.id);
     const stop = Math.round(px * 0.96);
     await api(`/api/demo/positions/${made.id}`, { method: "POST", body: JSON.stringify({ stop, target: left?.target }) }); await sleep(1500);
     const box = await js(`document.querySelector('#dd-body .dd-lv[data-pos="${made.id}"][data-lv="stop"]').value`);
     check("D26b fiyat değişirken basılı tutulan ½ işliyor; başka yerden taşınan stop satırda", Math.abs((left?.lots ?? 0) - 0.2) < 1e-9 && Number(box) === stop, JSON.stringify({ lots: left?.lots, box, stop }));
-    await api(`/api/demo/positions/${made.id}/close`, { method: "POST", body: "{}" });
+
+    // The label's ✕ on the chart is 18 px from its ½. A press asks; the second half
+    // of a double click is no answer, wherever the question opened. Told not to ask
+    // again, a close no longer does, and the panel says so and takes it back.
+    const click = async ([x, y], n = 1) => { for (const [type, buttons] of [["mousePressed", 1], ["mouseReleased", 0]]) await send("Input.dispatchMouseEvent", { type, x, y, button: "left", buttons, clickCount: n }); };
+    const middle = (sel) => js(`(() => { const r = document.querySelector('${sel}').getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; })()`);
+    const there = async (id) => (await api("/api/demo")).body.positions.some((p) => p.id === id), quiet = () => js(`!document.getElementById('dd-asks').hidden`);
+    const cross = await js(`import('@/demo.js').then((d) => { const s = document.getElementById('chart-stage').getBoundingClientRect(), h = d.demoHits().find((h) => h.act === 'close'); return h ? [s.left + h.x + h.w / 2, s.top + h.y + h.h / 2] : null; })`);
+    if (cross) await click(cross);
+    await sleep(300);
+    const asked = await closing(js);
+    if (asked) await click(await middle('.ask-dlg button[value="ok"]'), 2);
+    await sleep(700);
+    const twice = { asked: !!(await closing(js)), open: await there(made.id), quiet: await quiet() };
+    await js(`document.querySelector('.ask-dlg[open] .ask-never input')?.click()`);
+    if (twice.asked) await click(await middle('.ask-dlg button[value="ok"]'));
+    await sleep(1300);
+    check("D27 grafikteki ✕ soruyor; çift tıkın ikinci yarısı cevap sayılmıyor, tek tık kapatıyor",
+      !!cross && /Long 0\.2 lot$/.test(asked?.what) && twice.asked && twice.open && !twice.quiet && !(await there(made.id)), JSON.stringify({ cross, asked, twice }));
+    const next = (await api("/api/demo/orders", { method: "POST", body: JSON.stringify({ symbol: "binance:BTCUSDT", side: "long", type: "market", lots: 0.1, price: 0, stop: 0, target: 0 }) })).body;
+    await sleep(1500);
+    const said = await quiet();
+    await js(`document.querySelector('#dd-body [data-close="${next.id}"]').click()`); await sleep(1300);
+    const unasked = { asked: !!(await closing(js)), open: await there(next.id) };
+    await js(`document.getElementById('dd-asks').click()`); await sleep(300);
+    const again = { quiet: await quiet(), kept: await js(`localStorage.getItem('demo.closeask')`) };
+    check("D27b Bir daha sorma: sonraki kapanış sormuyor, panel söylüyor; yazıya basınca yine soracak",
+      said && !unasked.asked && !unasked.open && !again.quiet && again.kept === null, JSON.stringify({ said, unasked, again }));
   }
 
   // Off again: the panel goes, the chart has its room back.

@@ -902,11 +902,11 @@ export function goTo(path) {
 }
 
 // ask is the page's own question in place of the browser's confirm() and
-// prompt(): a title, a line of text, the action's name, and optionally one
-// field. It resolves to true (or the field's value) when confirmed, to
-// false (or null) otherwise.
+// prompt(): a title, a line of text or the nodes of body, the action's name,
+// and optionally one field. It resolves to true (or the field's value) when
+// confirmed, to false (or null) otherwise.
 let askDlg = null;
-export function ask({ title, text = "", ok = "Tamam", danger = false, field = null }) {
+export function ask({ title, text = "", body = [], ok = "Tamam", danger = false, field = null }) {
   if (!askDlg) {
     askDlg = el("dialog", { class: "dlg ask-dlg" });
     document.body.append(askDlg);
@@ -915,12 +915,16 @@ export function ask({ title, text = "", ok = "Tamam", danger = false, field = nu
   const form = el("form", { method: "dialog" }, [
     el("h3", { text: title }),
     text ? el("p", { class: "dlg-note ask-text", text }) : null,
+    ...body,
     input ? el("label", {}, [field.label, input]) : null,
     el("div", { class: "dlg-actions" }, [
       el("button", { type: "submit", value: "cancel", class: "ghost", formnovalidate: "" , text: "Vazgeç" }),
       el("button", { type: "submit", value: "ok", class: danger ? "primary danger" : "primary", text: ok }),
     ]),
   ].filter(Boolean));
+  // The second half of a double click is no answer: the question may have
+  // opened under the pointer.
+  form.addEventListener("click", (ev) => { if (ev.detail > 1 && ev.target.closest("button")) ev.preventDefault(); });
   askDlg.replaceChildren(form);
   askDlg.returnValue = "";
   return new Promise((resolve) => {
@@ -954,12 +958,13 @@ export function markChange(node, key, value) {
 
 // When the action was a button's and takes a moment, the button says it is
 // working (a small spinner) and takes no second press until it is done; a
-// quick one shows nothing, so nothing flickers.
+// quick one shows nothing, so nothing flickers. Nor does one that is asking:
+// the time a question stands is the reader's.
 export function guard(fn) {
   return (...args) => {
     const btn = args[0]?.currentTarget instanceof HTMLButtonElement ? args[0].currentTarget : null;
     const before = btn?.disabled;
-    const slow = btn && setTimeout(() => { btn.classList.add("busy"); btn.disabled = true; }, 150);
+    const slow = btn && setTimeout(() => { if (askDlg?.open) return; btn.classList.add("busy"); btn.disabled = true; }, 150);
     // The action runs now, not on a later tick: a handler's preventDefault
     // or stopPropagation only counts while the event is still dispatching.
     let run;
