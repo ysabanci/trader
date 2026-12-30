@@ -17,8 +17,10 @@ const view = {
 let s = standing(view, 98500);
 check("günün limitinden kalan", near(s.day.left, 2500) && near(s.day.used, 0.5) && near(s.day.limit, 5000), JSON.stringify(s.day));
 check("toplam limitten kalan", near(s.most.left, 8500) && near(s.most.used, 0.15), JSON.stringify(s.most));
-check("hedef yalnız kapananı sayar", near(s.goal.made, 2000) && near(s.goal.left, 8000) && near(s.goal.done, 0.2), JSON.stringify(s.goal));
+check("hedefin üstünden zararda dönen işlem kalanı büyütür", near(s.goal.made, -1500) && near(s.goal.left, 11500) && s.goal.done === 0, JSON.stringify(s.goal));
 s = standing(view, 104000);
+check("hedefe kalan açık kârla birlikte iner", near(s.goal.made, 4000) && near(s.goal.left, 6000) && near(s.goal.done, 0.4), JSON.stringify(s.goal));
+check("hedef geçilince kalan sıfır", standing(view, 110250).goal.left === 0 && standing(view, 110250).goal.done === 1);
 check("kârdayken limit kullanılmamış", s.day.used === 0 && s.most.used === 0);
 s = standing({ ...view, trial: { ...view.trial, dayFloor: null, progress: { target: 0 } } }, 100000);
 check("olmayan limit ve hedef", s.day === null && s.goal === null && s.most !== null);

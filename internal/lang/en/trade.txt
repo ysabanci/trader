@@ -1854,9 +1854,6 @@ max loss limit, rises with profit
 toplam limit
 max loss limit
 
-`Kalan = hedef bakiye − bakiye = ${money(t.level)} − ${money(v.standing.balance)}\nAçık işlemler kapanınca sayılır`
-`Remaining = target balance − balance = ${money(t.level)} − ${money(v.standing.balance)}\nOpen trades count once they close`
-
 `Kalan = hedef bakiye − net değer = ${money(t.level)} − ${money(m.equity)}`
 `Remaining = target balance − equity = ${money(t.level)} − ${money(m.equity)}`
 
@@ -1875,8 +1872,8 @@ to make to reach the target
 kazanırsan geçersin
 to make before you pass
 
-kapanan işlemler sayılır
-closed trades count
+açık işlemler kapanınca sayılır
+counted once your open trades close
 
 `Günlük limite kalan (yenilenme ${clock(v.standing.nextReset)})`
 `Left of the daily limit (resets ${clock(v.standing.nextReset)})`

@@ -165,10 +165,15 @@ function hero(trades, s, demo) {
   const worth = (d) => (live ? d.equity : a.balance), made = (d) => worth(d) - start;
   const dayOf = (t) => new Date(t).toLocaleDateString("sv-SE", { timeZone: "Europe/Istanbul" }), today = dayOf(Date.now());
   const day = days.find((d) => d.date === today)?.pnl ?? 0;
-  // A demo has its firm's target, none once it is funded or without a firm. It
-  // counts what has been closed: an open profit passes nothing.
-  const target = live ? live.trial?.progress.target || 0 : a.target, closed = live ? live.account.balance : a.balance;
-  const left = Math.max(0, start + target - closed);
+  // A demo has its firm's target, none once it is funded or without a firm. What
+  // is left to it goes with the net worth, as the limits do; the firm counts it
+  // once the open trades are closed.
+  const target = live ? live.trial?.progress.target || 0 : a.target, goal = start + target;
+  const toGoal = (d) => {
+    const left = goal - worth(d), made = left <= 0;
+    return stat("Hedefe kalan", !made ? `${fmt(left)} $` : live && d.positions.length ? "kapatınca tamam" : "tamam", made ? "pos" : "",
+      `Kalan = hedef − ${live ? "net değer" : "bakiye"} = ${fmt(goal)} − ${fmt(worth(d))}\nHedef ${fmt(target, 0)} $ kâr (${live ? "firmanın kuralı; açık işlemler kapanınca sayılır" : "Journal › Ayarlar"})`);
+  };
   const at = (d) => new Date(`${d}T00:00:00Z`);
   const date = (o) => new Intl.DateTimeFormat("tr-TR", { timeZone: "UTC", ...o });
   const dayShort = date({ day: "numeric", month: "short" }), dayLong = date({ weekday: "short", day: "numeric", month: "long", year: "numeric" });
@@ -185,8 +190,7 @@ function hero(trades, s, demo) {
     el("div", { class: "hh-stats" }, [
       stat("Bugün", usd(day), cls(day), "Bugün kapanan işlemlerin K/Z toplamı"),
       live ? moves(live, (d) => stat("Açık K/Z", usd(d.float), cls(d.float), "Açık pozisyonların canlı fiyatla K/Z'si; net değere dahildir")) : null,
-      target > 0 ? stat("Hedefe kalan", left > 0 ? `${fmt(left)} $` : "tamam", left > 0 ? "" : "pos",
-        `Kalan = hedef − bakiye = ${fmt(start + target)} − ${fmt(closed)}\nHedef ${fmt(target, 0)} $ kâr (${live ? "firmanın kuralı" : "Journal › Ayarlar"}); açık işlemler kapanınca sayılır`) : null,
+      target > 0 ? moves(live, toGoal) : null,
     ]),
   ]);
   // The line is there from the first day on. Until two days have a result it runs
@@ -234,8 +238,8 @@ function hero(trades, s, demo) {
     if (chosen) try { localStorage.setItem("home.range", range); } catch { /* a preference */ }
     for (const b of buttons) b.setAttribute("aria-pressed", String(b.dataset.range === shown));
     const all = {
-      start, goal: target > 0 ? start + target : 0, least: lived ? 0 : start / 100,
-      startText: `Başlangıç ${fmt(start, 0)} $`, goalText: `Hedef ${fmt(start + target, 0)} $`,
+      start, goal: target > 0 ? goal : 0, least: lived ? 0 : start / 100,
+      startText: `Başlangıç ${fmt(start, 0)} $`, goalText: `Hedef ${fmt(goal, 0)} $`,
       money: (v) => `${fmt(v)} $`,
       signed: (v) => `${v > 0 ? "+" : v < 0 ? "−" : ""}${fmt(Math.abs(v))} $`,
       day: (d, long) => (long ? dayLong : dayShort).format(at(d)),

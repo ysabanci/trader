@@ -220,20 +220,21 @@ try {
     const card = (t) => [...document.querySelectorAll('.home-card')].find((c) => c.querySelector('h3').textContent === t);
     const fig = (box, t) => [...box.querySelectorAll('.home-fig')].find((x) => x.querySelector('span').textContent === t).querySelector('b');
     const at = window.kept ||= { worth: document.querySelector('.hh-value'), open: fig(document.querySelector('.home-hero'), 'Açık K/Z'), card: fig(card('Demo hesap'), 'Net değer'),
-      made: card('Prop hesabı').querySelector('.standing > b'), panel: document.querySelector('#guard-pop .st-worth'), room: document.querySelector('#guard-pop .guard-end > b') };
+      made: card('Prop hesabı').querySelector('.standing > b'), panel: document.querySelector('#guard-pop .st-worth'), room: document.querySelector('#guard-pop .guard-end > b'),
+      left: fig(document.querySelector('.home-hero'), 'Hedefe kalan'), toGo: document.querySelectorAll('#guard-pop .guard-end > b')[1] };
     const num = (n) => parseFloat(n.textContent.replace('−', '-').replace(/[^\\d.-]/g, ''));
     return { ...Object.fromEntries(Object.entries(at).map(([k, n]) => [k, num(n)])), bar: num(document.querySelector('#guard-pill .gp-val')), standing: Object.values(at).every((n) => n.isConnected), tip: at.room.title };
   })()`);
-  const { trial: { dayFloor: floor }, account: { start } } = await view(), same2 = (...x) => x.every((n) => Math.abs(n - x[0]) < 0.016), opened = await says();
-  const agree = (x) => x.worth !== opened.worth && same2(x.worth, x.card, x.panel) && same2(x.bar, x.room, x.worth - floor) && same2(x.made, x.worth - start);
+  const { trial: { dayFloor: floor, progress: { target } }, account: { start } } = await view(), same2 = (...x) => x.every((n) => Math.abs(n - x[0]) < 0.016), opened = await says();
+  const agree = (x) => x.worth !== opened.worth && same2(x.worth, x.card, x.panel) && same2(x.bar, x.room, x.worth - floor) && same2(x.made, x.worth - start) && same2(x.left, x.toGo, start + target - x.worth);
   let now = opened;
   for (let i = 0; i < 40 && !agree(now); i++) { await sleep(250); now = await says(); }
-  check("T27 açık işlemde üst çubuk, panel ve Pano aynı sayıyı söylüyor, fiyatla birlikte ve yerinde", agree(now) && now.standing
+  check("T27 açık işlemde üst çubuk, panel ve Pano aynı sayıyı söylüyor (hedefe kalan da), fiyatla birlikte ve yerinde", agree(now) && now.standing
     && now.tip.includes(`− ${floor.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`), JSON.stringify({ floor, opened, now }));
   // One bar and two sentences; the rest is a list under them.
   const words = await js(`(() => { const say = (n) => n.innerText.replace(/\\s+/g, ' ').trim(), pop = document.getElementById('guard-pop');
     return { ends: [...pop.querySelectorAll('.guard-end')].map(say), rows: [...pop.querySelectorAll('.guard-rows > .gr')].map(say), bars: pop.querySelectorAll('.stand').length, meters: pop.querySelectorAll('.meter').length }; })()`);
-  check("T27a panelde tek çubuk ve iki cümle: ne kaybedersen kalırsın, ne kazanırsan geçersin", words.bars === 1 && words.meters === 0 && /^[\d.,]+ \$ kaybedersen kalırsın günlük limit, yenilenme \d\d:\d\d$/.test(words.ends[0]) && /^60\.00 \$ kazanırsan geçersin kapanan işlemler sayılır$/.test(words.ends[1])
+  check("T27a panelde tek çubuk ve iki cümle: ne kaybedersen kalırsın, ne kazanırsan geçersin", words.bars === 1 && words.meters === 0 && /^[\d.,]+ \$ kaybedersen kalırsın günlük limit, yenilenme \d\d:\d\d$/.test(words.ends[0]) && /^[\d.,]+ \$ kazanırsan geçersin açık işlemler kapanınca sayılır$/.test(words.ends[1])
     && /stopu yok/.test(words.rows[0]) && /^Toplam limite kalan [\d.,]+ \$$/.test(words.rows[1]), JSON.stringify(words));
   await shot("trials_live");
   // The day by the hour: from midnight, or from when the demo began, to now, what is
