@@ -278,6 +278,15 @@ try {
     const paid = v.positions[0], start = v.account.balance, due = paid ? paid.entry * 0.1 * 0.00065 : 0;
     await js(`document.querySelector('.dd-tab[data-tab="positions"]').click()`); await sleep(300);
     const onCard = await js(`document.querySelector('.dd-card')?.innerText.replace(/\\s+/g, ' ') || ''`);
+    // Two nights pass: what they took is on the card and off the position's result.
+    const worth = () => js(`parseFloat(document.querySelector('.dd-card [data-float]').textContent.replace('−', '-').replace(/[^\\d.-]/g, ''))`);
+    const night = await js(`import('@/demo.js').then((d) => { const p = d.demoView().positions[0]; p.nights = 2; return p.swap * p.lots; })`);
+    const card = () => js(`document.querySelector('.dd-card')?.innerText.replace(/\\s+/g, ' ') || ''`);
+    for (let i = 0; i < 40 && !/Swap/.test(await card()); i++) await sleep(150); // it is drawn with the next price
+    const held = await card(), after = await worth();
+    check("D23b gecelik swap fişte önceden yazıyor; geceye kalan pozisyonun kartında Swap var ve K/Z'sinden düşmüş",
+      /geceye kalırsa −\d+\.\d\d \$/.test(quoted) && night < 0 && Math.abs(night + paid.entry * 0.1 * 0.3 / 360) < 0.001 && !/Swap/.test(onCard)
+        && held.includes(`Swap −${(-night * 2).toFixed(2)} $`) && after < night * 1.5, JSON.stringify({ quoted, night, held, after }));
     await api(`/api/demo/positions/${paid?.id}/close`, { method: "POST", body: "{}" }); await sleep(900);
     v = (await api("/api/demo")).body;
     const past = v.history[0], move = past ? (past.exit - past.entry) * 0.1 : 0;
@@ -286,6 +295,17 @@ try {
       JSON.stringify({ quoted, onCard, fee: paid?.fee, due, pnl: past?.pnl, move }));
     await js(`document.getElementById('dd-fees').click()`); for (let i = 0; i < 30 && !(await js(`document.querySelectorAll('#df-firm optgroup').length`)); i++) await sleep(150);
     const kept = await js(`document.getElementById('df-firm').value`);
+    // A firm that sells an account without swap has a switch for it.
+    const about = () => js(`({ text: document.querySelector('.df-about').innerText.replace(/\\s+/g, ' '), shown: !document.querySelector('.df-free').hidden, on: document.getElementById('df-swapfree').checked })`);
+    const own = await about();
+    await pickFirm(await js(`[...document.querySelectorAll('#df-firm option')].find((o) => o.textContent.startsWith('BrightFunded')).value`));
+    const sold = await about();
+    await js(`document.getElementById('df-swapfree').click()`); await sleep(700);
+    const without = await about(), bare = (await api("/api/demo")).body.fees;
+    check("D24b swapsız hesap satan firmada anahtarı var, açınca oran kalmıyor",
+      /Gecelik swap: alıyor; kendi oranlarıyla\./.test(own.text) && !own.shown && sold.shown && !sold.on && without.on && /swapsız hesap, kesilmiyor/.test(without.text) && bare.swapFree === true && !bare.rates,
+      JSON.stringify({ own, sold, without, bare: Object.keys(bare) }));
+    await js(`document.getElementById('df-swapfree').click()`); await sleep(500);
     await pickFirm("none");
     const free = await feeButton();
     await js(`document.querySelector('#demo-fees .pop-head button').click()`);
