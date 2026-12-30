@@ -9,7 +9,7 @@
 import { $, el, refill, amend, paced, post, del, toast, guard, onLive, goTo, money, num0, signed, day, hhmm, shutWhy } from "./core.js";
 import {
   demoView, refresh, showDemo, atQuotes, closePrice, pnl, usd, tone, sideName, orderName, lotsText, fmtFor, nameOf,
-  closeWhole, closeHalf, closeAll, asksClose, setAsksClose, breakeven, inProfit, evenPrice, isOn, setOn, tradeOnChart, openDemo, newDemo, endDemo, pickFees,
+  closeWhole, closeHalf, closeAll, asksClose, setAsksClose, breakeven, inProfit, evenPrice, canEven, setFollow, trails, evens, isOn, setOn, tradeOnChart, openDemo, newDemo, endDemo, pickFees,
 } from "./demo.js";
 import { demoName, locked, measures, result, standingOf, tallyText, ENDED } from "./demotrials.js";
 import { feeLabel } from "./demofees.js";
@@ -164,7 +164,12 @@ function paintSheet(live = false) {
   const host = $(`#sp-${pane}`), next = SHEET[pane](atQuotes(v));
   if (!next) { setPane(""); return; } // closed or filled meanwhile
   const typing = host.contains(document.activeElement) && document.activeElement.tagName === "INPUT";
-  if ((live || typing) && host.firstChild && (amend(host.firstChild, next) || typing)) return;
+  if ((live || typing) && host.firstChild && (amend(host.firstChild, next) || typing)) {
+    // amend leaves the boxes alone; one nobody writes in goes on with a stop that follows.
+    const boxes = host.querySelectorAll("input");
+    if (!typing) next.querySelectorAll("input").forEach((n, i) => { if (boxes[i].value !== n.value) boxes[i].value = n.value; });
+    return;
+  }
   refill(host, next);
 }
 
@@ -186,13 +191,15 @@ function positionSheet(v) {
         onchange: (ev) => {
           const now = demoView().positions.find((x) => x.id === p.id), price = Number(ev.target.value) || 0;
           ev.target.blur();
-          if (now) act(() => post(`/api/demo/positions/${p.id}`, { stop: now.stop, target: now.target, [key]: price }))();
+          if (now) act(() => post(`/api/demo/positions/${p.id}`, { [key]: price }))();
         },
       }),
       to > 0 ? el("small", { "data-money": "", class: tone(pnl(p, to)), text: `kapanırsa ${usd(pnl(p, to))}` })
         : el("small", { class: key === "stop" ? "warn" : "", text: key === "stop" ? "zarar sınırsız" : "hedef yok" }),
     ]);
   };
+  const toggle = (what, name, on) => el("button", { type: "button", class: "pz-row", role: "switch", "aria-checked": String(!!on), onclick: act(() => setFollow(p.id, what)) },
+    [el("span", { text: name }), el("span", { text: on || "kapalı" })]);
   return el("div", { class: "pz-sheet" }, [
     head(p.symbol, `${sideName(p.side)} ${lots(p.lots)}`, made(p.float || 0)),
     facts([["Giriş", fmtFor(p.symbol, p.entry)], ["Şimdi", px ? fmtFor(p.symbol, px) : "—"], ["Açılış", at(p.entryTime)]]),
@@ -201,6 +208,10 @@ function positionSheet(v) {
       p.realized && ["Alınan", usd(p.realized), { "data-money": "", class: tone(p.realized), title: `Kısmi kapatılan ${lotsText(p.closedLots || 0)} lotun K/Z'si; bakiyeye işlendi` }],
     ]) : null,
     el("div", { class: "pz-levels" }, [field("stop", "SL"), field("target", "TP")]),
+    p.stop > 0 ? el("div", { class: "pz-follow" }, [
+      toggle("trail", "Takip eden stop", trails(p)),
+      canEven(p) ? toggle("even", "1R'de başabaş", evens(p)) : null,
+    ]) : null,
     el("div", { class: "pz-acts" }, [
       el("button", { type: "button", disabled: inProfit(p) && p.stop !== evenPrice(p) ? null : "", text: "Başabaşa çek",
         onclick: act(async () => { await breakeven(p.id); toast("Stop başabaşa çekildi"); }) }),

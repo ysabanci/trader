@@ -168,6 +168,9 @@ func migrate(db *sql.DB) error {
 		{"demo_orders", "demo_id", "INTEGER NOT NULL DEFAULT 0"},
 		// The first stop a position was given: what was put at risk.
 		{"demo_positions", "first_stop", "REAL NOT NULL DEFAULT 0"},
+		// What moves the stop by itself (DemoPosition.Trail, EvenAt).
+		{"demo_positions", "trail", "REAL NOT NULL DEFAULT 0"},
+		{"demo_positions", "even_at", "REAL NOT NULL DEFAULT 0"},
 		{"demo_accounts", "fees", "TEXT NOT NULL DEFAULT ''"},
 		// The address a headline came from, which decides who sees it.
 		{"news", "feed", "TEXT NOT NULL DEFAULT ''"},

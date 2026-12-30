@@ -76,6 +76,38 @@ func TestDemoTradesStayOutOfTheProp(t *testing.T) {
 	wantStatus(t, w, http.StatusConflict)
 }
 
+// A stop follows the price once it is told to, and one level moves without the other.
+func TestDemoStopFollows(t *testing.T) {
+	h, e := demoServer(t)
+	do(t, h, "GET", "/api/demo", "")
+	e.OnQuote("binance:BTCUSDT", demo.Quote{Bid: 75000, Ask: 75010, At: time.Now()})
+	w, got := do(t, h, "POST", "/api/demo/orders", `{"symbol":"binance:BTCUSDT","side":"long","type":"market","lots":0.1}`)
+	wantStatus(t, w, http.StatusOK)
+	at := fmt.Sprintf("/api/demo/positions/%d", int64(got["id"].(float64)))
+	w, _ = do(t, h, "POST", at+"/follow", `{"trail":true}`)
+	wantStatus(t, w, http.StatusBadRequest) // no stop to follow with
+	w, _ = do(t, h, "POST", at, `{"stop":74500}`)
+	wantStatus(t, w, http.StatusOK)
+	w, got = do(t, h, "POST", at+"/follow", `{"trail":true,"even":true}`)
+	wantStatus(t, w, http.StatusOK)
+	if got["trail"] != 500.0 || got["evenAt"] != 75520.0 { // 75000 − 74500; 75010 + 510
+		t.Fatalf("takip: %v", got)
+	}
+	e.OnQuote("binance:BTCUSDT", demo.Quote{Bid: 75300, Ask: 75310, At: time.Now()})
+	w, got = do(t, h, "POST", at, `{"target":78000}`)
+	wantStatus(t, w, http.StatusOK)
+	if got["stop"] != 74800.0 || got["target"] != 78000.0 || got["trail"] != 500.0 {
+		t.Fatalf("hedef taşınınca: %v", got)
+	}
+	w, got = do(t, h, "POST", at+"/follow", `{}`)
+	wantStatus(t, w, http.StatusOK)
+	if got["trail"] != nil || got["evenAt"] != nil || got["stop"] != 74800.0 {
+		t.Fatalf("takip kapanınca: %v", got)
+	}
+	w, _ = do(t, h, "POST", "/api/demo/positions/999/follow", `{"trail":true}`)
+	wantStatus(t, w, http.StatusConflict)
+}
+
 func TestDemoJournalTradeKeepsItsPrices(t *testing.T) {
 	h, e := demoServer(t)
 	do(t, h, "GET", "/api/demo", "")

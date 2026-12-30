@@ -152,26 +152,37 @@ func (e *Engine) onBar(symbol string, b market.Candle) {
 		}
 		return ok
 	})
-	e.open[symbol] = slices.DeleteFunc(e.open[symbol], func(p store.DemoPosition) bool {
-		return !b.Time.Before(p.Changed) && func() bool {
-			px, outcome := endedIn(p, b, spread)
-			if outcome != "" {
-				delete(e.moved, p.ID)
-				hits = append(hits, hit{p, px, outcome})
+	stay := e.open[symbol][:0]
+	for _, p := range e.open[symbol] {
+		px, outcome := 0.0, ""
+		if !b.Time.Before(p.Changed) {
+			px, outcome = endedIn(p, b, spread)
+			if best := bestIn(p, b, spread); outcome == "" && p.Follow(best) {
+				// The candle was held to the stop as it stood, and only now moves it.
+				// One that ended past where its own best price put the stop went
+				// through it on the way back.
+				p.Changed, e.followed[p.ID] = b.Time.Add(time.Minute), true
+				if p.Ahead(b.Close, p.Stop) <= 0 {
+					p.Stretch(best)
+					px, outcome = p.Stop, store.DemoHitSL
+				}
 			}
-			return outcome != ""
-		}()
-	})
-	for i := range e.open[symbol] {
-		p := &e.open[symbol][i]
-		if b.Time.Before(p.EntryTime) {
+		}
+		if outcome != "" {
+			delete(e.moved, p.ID)
+			delete(e.followed, p.ID)
+			hits = append(hits, hit{p, px, outcome})
 			continue
 		}
-		low, high := p.Stretch(b.Low), p.Stretch(b.High)
-		if low || high {
-			e.moved[p.ID] = true
+		if !b.Time.Before(p.EntryTime) {
+			low, high := p.Stretch(b.Low), p.Stretch(b.High)
+			if low || high {
+				e.moved[p.ID] = true
+			}
 		}
+		stay = append(stay, p)
 	}
+	e.open[symbol] = stay
 	e.mu.Unlock()
 
 	when := b.Time.In(trTime).Format("15:04") + " mumunda"
@@ -224,6 +235,15 @@ func endedIn(p store.DemoPosition, b market.Candle, spread float64) (float64, st
 		return min(p.Target, b.Open+spread), store.DemoHitTP
 	}
 	return 0, ""
+}
+
+// bestIn is the best price candle b offered to close p at: its trades' best, less
+// the spread, as endedIn weighs a target.
+func bestIn(p store.DemoPosition, b market.Candle, spread float64) float64 {
+	if p.Side == "short" {
+		return b.Low + spread
+	}
+	return b.High - spread
 }
 
 func later(a, b time.Time) time.Time {

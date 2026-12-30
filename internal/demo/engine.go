@@ -110,6 +110,8 @@ type Engine struct {
 	// were last written: every quote can move them, so they are written
 	// every flushEvery rather than on every tick.
 	moved map[int64]bool
+	// followed holds the ones whose stop has moved by itself since then.
+	followed map[int64]bool
 	// trials holds the running demos that are held to rules, by id.
 	trials map[int64]*trial
 
@@ -131,7 +133,7 @@ func New(st *store.Store, hub *live.Hub, value Valuer) *Engine {
 	return &Engine{
 		store: st, hub: hub, value: value, now: time.Now,
 		orders: map[string][]store.DemoOrder{}, open: map[string][]store.DemoPosition{},
-		quotes: map[string]Quote{}, moved: map[int64]bool{}, barDone: map[string]time.Time{},
+		quotes: map[string]Quote{}, moved: map[int64]bool{}, followed: map[int64]bool{}, barDone: map[string]time.Time{},
 		trials: map[int64]*trial{},
 	}
 }
@@ -220,18 +222,23 @@ func (e *Engine) Run(ctx context.Context) {
 	}
 }
 
-// Flush writes the MAE and MFE the quotes have moved since the last flush.
+// Flush writes the MAE and MFE the quotes have moved since the last flush, and
+// the stops that followed them. The pages work out a following stop from the same
+// prices; told here, they read what it is.
 func (e *Engine) Flush() {
 	e.mu.Lock()
-	var due []store.DemoPosition
+	var due, stops []store.DemoPosition
 	for _, ps := range e.open {
 		for _, p := range ps {
 			if e.moved[p.ID] {
 				due = append(due, p)
 			}
+			if e.followed[p.ID] {
+				stops = append(stops, p)
+			}
 		}
 	}
-	e.moved = map[int64]bool{}
+	e.moved, e.followed = map[int64]bool{}, map[int64]bool{}
 	var days []store.DemoAccount
 	for _, t := range e.trials {
 		if t.moved {
@@ -248,6 +255,12 @@ func (e *Engine) Flush() {
 		if err := e.store.SetDemoExcursions(p.ID, p.MAE, p.MFE); err != nil {
 			log.Printf("demo: pozisyon %d MAE/MFE yazılamadı: %v", p.ID, err)
 		}
+	}
+	for _, p := range stops {
+		if err := e.store.SetDemoStop(p); err != nil {
+			log.Printf("demo: pozisyon %d stop'u yazılamadı: %v", p.ID, err)
+		}
+		e.tellPages(p.Owner, map[string]any{"event": "modify", "position": p.ID})
 	}
 }
 
@@ -332,8 +345,12 @@ func (e *Engine) OnQuote(symbol string, q Quote) {
 		if p.Stretch(q.closeAt(p.Side)) {
 			e.moved[p.ID] = true
 		}
+		if p.Follow(q.closeAt(p.Side)) {
+			p.Changed, e.followed[p.ID] = e.now().UTC(), true
+		}
 		if out := reached(p, q); out != "" {
 			delete(e.moved, p.ID)
+			delete(e.followed, p.ID)
 			hits = append(hits, hit{p, out})
 		} else {
 			stay = append(stay, p)
@@ -438,6 +455,12 @@ func also(remark string) string {
 // close ends a position whose stop or target was reached. when is fill's.
 // e.deal is held.
 func (e *Engine) close(p store.DemoPosition, price float64, outcome, when string) {
+	if outcome == store.DemoHitSL && p.Stop != p.FirstStop {
+		// The history keeps the stop that was hit, not the one last written.
+		if err := e.store.SetDemoStop(p); err != nil {
+			log.Printf("demo: pozisyon %d stop'u yazılamadı: %v", p.ID, err)
+		}
+	}
 	done, err := e.store.CloseDemoPosition(p.Owner, p.ID, price, outcome, e.now(), p.MAE, p.MFE)
 	if err != nil {
 		if !errors.Is(err, store.ErrDemoGone) {
@@ -793,29 +816,99 @@ func (e *Engine) closePart(p store.DemoPosition, lots, price float64) (store.Dem
 // Modify moves an open position's stop and target; 0 removes one. Each must
 // still be on its own side of the price the position would close at now.
 func (e *Engine) Modify(owner string, id int64, stop, target float64) (store.DemoPosition, error) {
+	return e.Levels(owner, id, &stop, &target)
+}
+
+// Levels is Modify for one level or both: nil leaves the one there is, which for a
+// stop that follows the price is not the one a page has read. Moved by hand, such a
+// stop goes on from the distance it is given; removed, nothing moves it any more.
+func (e *Engine) Levels(owner string, id int64, stop, target *float64) (store.DemoPosition, error) {
+	return e.change(owner, id, func(p *store.DemoPosition, px float64) error {
+		was := p.Stop
+		if stop != nil {
+			p.Stop = *stop
+		}
+		if target != nil {
+			p.Target = *target
+		}
+		if p.Stop < 0 || p.Target < 0 {
+			return errors.New("SL ve TP negatif olamaz")
+		}
+		if err := checkLevels(p.Side, px, p.Stop, p.Target); err != nil {
+			return err
+		}
+		if p.Stop == 0 {
+			p.Trail, p.EvenAt = 0, 0
+		} else if p.Trail > 0 && p.Stop != was {
+			p.Trail = store.Tidy(p.Ahead(px, p.Stop))
+		}
+		if p.EvenAt > 0 && p.Ahead(p.Stop, p.EvenPrice()) >= 0 {
+			p.EvenAt = 0 // it is there already
+		}
+		return nil
+	})
+}
+
+// Follow sets what moves an open position's stop by itself. With trail it stays as
+// far behind the best price as it stands from the price now; with even it goes, once
+// the position is ahead by what its first stop risked, to where nothing is lost.
+// What is on already goes on as it is.
+func (e *Engine) Follow(owner string, id int64, trail, even bool) (store.DemoPosition, error) {
+	return e.change(owner, id, func(p *store.DemoPosition, px float64) error {
+		if (trail || even) && !(p.Stop > 0) {
+			return errors.New("önce SL koy: takip onun uzaklığından başlar")
+		}
+		switch far := p.Ahead(px, p.Stop); {
+		case !trail:
+			p.Trail = 0
+		case p.Trail > 0:
+		case !(far > 0):
+			return errors.New("fiyat stop'un ötesinde; takip başlatılamaz")
+		default:
+			p.Trail = store.Tidy(far)
+		}
+		switch at, ok := p.OneR(); {
+		case !even:
+			p.EvenAt = 0
+		case p.EvenAt > 0:
+		case p.Ahead(p.Stop, p.EvenPrice()) >= 0:
+			return errors.New("stop zaten başabaşta ya da ilerisinde")
+		case !ok:
+			return errors.New("1R ilk stop'tan ölçülür; bu pozisyonun ilk stop'u zarar tarafında değildi")
+		default:
+			p.EvenAt = at
+		}
+		return nil
+	})
+}
+
+// change moves an open position's levels by edit, which is given what it could close
+// at now, and writes them. No quote comes between what edit saw and what it left.
+func (e *Engine) change(owner string, id int64, edit func(p *store.DemoPosition, px float64) error) (store.DemoPosition, error) {
+	e.deal.Lock()
+	defer e.deal.Unlock()
 	p, ok := e.find(owner, id)
 	if !ok {
 		return p, store.ErrDemoGone
-	}
-	if stop < 0 || target < 0 {
-		return p, errors.New("SL ve TP negatif olamaz")
 	}
 	q, err := e.quote(p.Symbol)
 	if err != nil {
 		return p, err
 	}
-	if err := checkLevels(p.Side, q.closeAt(p.Side), stop, target); err != nil {
+	if err := edit(&p, q.closeAt(p.Side)); err != nil {
 		return p, err
 	}
-	changed := e.now().UTC()
-	if err := e.store.SetDemoLevels(owner, id, stop, target, changed); err != nil {
+	if p.FirstStop == 0 {
+		p.FirstStop = p.Stop
+	}
+	p.Changed = e.now().UTC()
+	if err := e.store.SaveDemoLevels(owner, p, p.Changed); err != nil {
 		return p, err
 	}
 	e.mu.Lock()
 	for i, x := range e.open[p.Symbol] {
 		if x.ID == id {
-			e.open[p.Symbol][i].Stop, e.open[p.Symbol][i].Target, e.open[p.Symbol][i].Changed = stop, target, changed
-			p = e.open[p.Symbol][i]
+			e.open[p.Symbol][i] = p
 		}
 	}
 	e.mu.Unlock()

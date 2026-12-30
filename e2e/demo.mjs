@@ -345,6 +345,31 @@ try {
     const box = await js(`document.querySelector('#dd-body .dd-lv[data-pos="${made.id}"][data-lv="stop"]').value`);
     check("D26b fiyat değişirken basılı tutulan ½ işliyor; başka yerden taşınan stop satırda", Math.abs((left?.lots ?? 0) - 0.2) < 1e-9 && Number(box) === stop, JSON.stringify({ lots: left?.lots, box, stop }));
 
+    // What moves the stop by itself: two chips on the card while there is an SL. On,
+    // each says how, the line's tip too; the target moves without the stop, and with the
+    // SL both are gone.
+    const chips = () => js(`[...document.querySelectorAll('#dd-body .dd-chip')].map((b) => b.getAttribute('aria-pressed') + ' ' + b.textContent)`);
+    const press = (what) => js(`document.querySelector('#dd-body [data-follow="${what}"]').click()`), held = async () => (await api("/api/demo")).body.positions.find((p) => p.id === made.id);
+    await api(`/api/demo/positions/${made.id}`, { method: "POST", body: JSON.stringify({ stop: Math.round(px) - 600 }) }); await sleep(1300); // near enough for its line to be on the chart
+    const idle = await chips();
+    await press("trail"); await sleep(1200);
+    await press("even"); await sleep(1200);
+    const lit = await chips(), set = await held();
+    const said2 = await js(`import('@/demo.js').then((d) => d.demoHits().find((h) => h.kind === 'stop' && h.act === 'drag')?.tip || '')`);
+    await shot("demo_follow");
+    await api(`/api/demo/positions/${made.id}`, { method: "POST", body: JSON.stringify({ target: Math.round(px * 1.06) }) });
+    const apart = await held();
+    await press("trail"); await sleep(1200);
+    await press("even"); await sleep(1200);
+    const dark = await chips(), quietly = await held();
+    check("D28 takip eden stop ve 1R'de başabaş: kartta iki düğme, uzaklığı ve fiyatı yazıyor, basınca kapanıyor",
+      idle.join("|") === "false Takip eden stop|false 1R'de başabaş" && /^true Takip eden stop [\d,.]+ geriden\|true 1R'de başabaş [\d,.]+ olunca$/.test(lit.join("|"))
+        && set.trail > 0 && set.evenAt > set.entry && /geriden takip ediyor/.test(said2) && dark.join("|") === idle.join("|") && !quietly.trail && !quietly.evenAt, JSON.stringify({ idle, lit, set: { trail: set.trail, evenAt: set.evenAt, stop: set.stop }, said2, dark }));
+    check("D28b hedef tek başına taşınıyor, stop ve uzaklığı yerinde", apart.target === Math.round(px * 1.06) && apart.stop >= set.stop && apart.trail === set.trail && apart.evenAt === set.evenAt, JSON.stringify(apart));
+    await api(`/api/demo/positions/${made.id}`, { method: "POST", body: JSON.stringify({ stop: 0 }) }); await sleep(1300);
+    check("D28c SL yokken düğmeler yok", (await chips()).length === 0, JSON.stringify(await chips()));
+    await api(`/api/demo/positions/${made.id}`, { method: "POST", body: JSON.stringify({ stop }) }); await sleep(1000);
+
     // The label's ✕ on the chart is 18 px from its ½. A press asks; the second half
     // of a double click is no answer, wherever the question opened. Told not to ask
     // again, a close no longer does, and the panel says so and takes it back.

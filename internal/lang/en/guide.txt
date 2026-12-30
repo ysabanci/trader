@@ -1838,6 +1838,15 @@ Balance changes only when a trade closes. Equity also includes the live value of
 Açık pozisyonlar; SL ve TP kutusuna yazıp Enter'a basmak taşır, **Kapat** piyasa fiyatından kapatır. Kapatmadan önce o anki K/Z'siyle sorar; pencerede **Bir daha sorma** işaretlenirse sormaz, panelin üstündeki **Sormadan kapatıyor** yazısına basınca yine sorar. Sembole tıklamak grafiği o sembole götürür.
 Your open positions. Type in the SL or TP box and press Enter to move it. **Close** closes at the market price. It asks first, with the P&L at that moment; tick **Don't ask again** in the window and it no longer does, press **Closes without asking** at the top of the panel and it asks again. Click a symbol to take the chart to it.
 
+Takip eden stop · 1R'de başabaş
+Trailing stop · Breakeven at 1R
+
+Kendiliğinden taşınan stop
+A stop that moves by itself
+
+Karttaki iki düğme, SL varken çıkar. **Takip eden stop**: fiyat lehine gittikçe stop, açtığın andaki uzaklığıyla arkasından gelir, dönüşte yerinde kalır; stop'u elle taşırsan yeni uzaklığıyla devam eder. **1R'de başabaş**: kâr, ilk stop'un riske attığı kadar olunca stop bir kez başabaş fiyatına gelir. İkisi birlikte de çalışır, sayfa kapalıyken de sürer; SL silinince ikisi de kapanır. Telefonda pozisyonun ayrıntısındadır.
+Two buttons on the card, shown while there is an SL. **Trailing stop**: as price goes your way the stop comes along at the distance it stood when you turned it on, and stays put when price turns; move the stop by hand and it goes on from the new distance. **Breakeven at 1R**: once the profit equals what the first stop risked, the stop goes to the breakeven price, once. They work together and go on while the page is closed; removing the SL turns both off. On a phone they are in the position's details.
+
 Hepsini birden kapatmak
 Closing everything at once
 
