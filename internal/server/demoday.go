@@ -106,7 +106,7 @@ func dayWorth(balance float64, trades []store.DemoPosition, bars map[string][]ma
 			if k := next[i] - 1; k >= 0 && cs[k].Time.Add(dayStep).After(p.EntryTime) {
 				price = cs[k].Close
 			}
-			worth += p.PnLAt(price)
+			worth += p.PnLAt(price, t)
 		}
 		out = append(out, [2]float64{float64(t.UnixMilli()), round2(worth)})
 	}

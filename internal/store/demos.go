@@ -41,7 +41,8 @@ CREATE TABLE IF NOT EXISTS demos (
   peak           REAL NOT NULL DEFAULT 0,
   paused         TEXT NOT NULL DEFAULT '',
   worst_day      REAL NOT NULL DEFAULT 0,
-  worst_max      REAL NOT NULL DEFAULT 0
+  worst_max      REAL NOT NULL DEFAULT 0,
+  swap_free      INTEGER NOT NULL DEFAULT 0
 );
 CREATE INDEX IF NOT EXISTS demos_owner ON demos (owner, picked);
 `
@@ -77,6 +78,9 @@ type DemoAccount struct {
 	// runs under, or of the prop account being tracked for a free demo;
 	// DemoNoFees nobody's, else a programme's as "firm|program".
 	Fees string `json:"fees"`
+	// SwapFree says it is held on the account without swap that some firms sell;
+	// of a firm that sells none it says nothing.
+	SwapFree bool `json:"swapFree,omitempty"`
 	// Rules are the firm's as they were when it began, nil for a free demo,
 	// which is held to nothing and never ends by itself. DayHigher says the
 	// firm measures the day from the better of the balance and the equity it
@@ -106,14 +110,14 @@ type DemoAccount struct {
 }
 
 const demoColumns = `id, owner, name, currency, start_balance, balance, created, picked, fees, rules, day_higher, price, price_currency, price_monthly,
-	state, reason, ended, day_key, day_start, peak, paused, worst_day, worst_max`
+	state, reason, ended, day_key, day_start, peak, paused, worst_day, worst_max, swap_free`
 
 func scanDemo(sc scanner) (DemoAccount, error) {
 	var a DemoAccount
 	var created, picked, ended int64
 	var rules string
 	err := sc.Scan(&a.ID, &a.Owner, &a.Name, &a.Currency, &a.Start, &a.Balance, &created, &picked, &a.Fees, &rules, &a.DayHigher, &a.Price, &a.PriceCurrency, &a.PriceMonthly,
-		&a.State, &a.Reason, &ended, &a.DayKey, &a.DayStart, &a.Peak, &a.Paused, &a.WorstDay, &a.WorstMax)
+		&a.State, &a.Reason, &ended, &a.DayKey, &a.DayStart, &a.Peak, &a.Paused, &a.WorstDay, &a.WorstMax, &a.SwapFree)
 	if err != nil {
 		return a, err
 	}
@@ -234,9 +238,9 @@ func startDemo(tx *sql.Tx, a DemoAccount, now time.Time) (DemoAccount, error) {
 	a.Balance, a.State, a.Reason, a.Ended, a.Peak = a.Start, DemoRunning, "", nil, a.Start
 	a.DayKey, a.DayStart, a.Paused, a.WorstDay, a.WorstMax = "", a.Start, "", 0, 0
 	a.Created = now.UTC()
-	res, err := tx.Exec(`INSERT INTO demos (owner, name, currency, start_balance, balance, created, picked, fees, rules, day_higher, price, price_currency, price_monthly, day_start, peak)
-		VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`, a.Owner, a.Name, a.Currency, a.Start, a.Balance, now.UnixMilli(), now.UnixMilli(), a.Fees, rules, a.DayHigher,
-		a.Price, a.PriceCurrency, a.PriceMonthly, a.DayStart, a.Peak)
+	res, err := tx.Exec(`INSERT INTO demos (owner, name, currency, start_balance, balance, created, picked, fees, rules, day_higher, price, price_currency, price_monthly, day_start, peak, swap_free)
+		VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`, a.Owner, a.Name, a.Currency, a.Start, a.Balance, now.UnixMilli(), now.UnixMilli(), a.Fees, rules, a.DayHigher,
+		a.Price, a.PriceCurrency, a.PriceMonthly, a.DayStart, a.Peak, a.SwapFree)
 	if err != nil {
 		return a, err
 	}
@@ -270,6 +274,12 @@ func (s *Store) PickDemo(owner string, id int64, now time.Time) error {
 // SetDemoFees says whose commission one of owner's demos pays from now on.
 func (s *Store) SetDemoFees(owner string, id int64, fees string) error {
 	return changedOne(s.db.Exec(`UPDATE demos SET fees=? WHERE owner=? AND id=?`, fees, owner, id))
+}
+
+// SetDemoSwapFree puts one of owner's demos on its firm's account without swap, or
+// takes it off.
+func (s *Store) SetDemoSwapFree(owner string, id int64, free bool) error {
+	return changedOne(s.db.Exec(`UPDATE demos SET swap_free=? WHERE owner=? AND id=?`, free, owner, id))
 }
 
 func changedOne(res sql.Result, err error) error {
@@ -444,7 +454,7 @@ func (s *Store) ResetDemo(owner string, balance float64, now time.Time) (DemoAcc
 	case err != nil:
 		return DemoAccount{}, err
 	default:
-		next.Fees = was.Fees
+		next.Fees, next.SwapFree = was.Fees, was.SwapFree
 		if err := endDemo(tx, was.ID, DemoLeft, "", now); err != nil {
 			return DemoAccount{}, err
 		}

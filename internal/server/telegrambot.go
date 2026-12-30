@@ -494,7 +494,7 @@ func (s *Server) botPositions(ctx context.Context, c bot.Call) (bot.Reply, error
 				prices[p.Symbol] = price
 			}
 			if price > 0 {
-				float += p.PnLAt(price)
+				float += p.PnLAt(price, time.Now())
 			}
 			if shown++; shown <= 10 {
 				b.WriteString(describeDemo(p, price, money))
@@ -531,7 +531,7 @@ func describeDemo(p store.DemoPosition, price float64, money func(float64) strin
 	}
 	fmt.Fprintf(&b, "\n\n%s %s %s lot @ %s", arrow, botSymbolOf(p.Symbol, "").name, trimNum(p.Lots), chartimg.Price(p.Entry, d))
 	if price > 0 {
-		fmt.Fprintf(&b, "\n   şimdi %s · %s", chartimg.Price(price, d), signedNum(money(p.PnLAt(price))))
+		fmt.Fprintf(&b, "\n   şimdi %s · %s", chartimg.Price(price, d), signedNum(money(p.PnLAt(price, time.Now()))))
 	}
 	var risk []string
 	if p.Stop > 0 {

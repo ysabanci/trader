@@ -951,17 +951,53 @@ Commission is charged per contract; since the demo account trades in lots, not c
 Endekste de lot başına komisyon alıyor; lotunun büyüklüğünü yazmadığı için burada sayılmaz.
 It also charges a per-lot commission on indices; its lot size isn't published, so it isn't counted here.
 
-Açık pozisyondan ayrıca günde %0.033 swap alır; burada sayılmaz.
-It also charges a daily swap on open positions (0.033%); not counted here.
+Kesin tutar platformda sembolün özelliklerinde yazar.
+The exact amount is in the symbol's specification on the platform.
+
+Vadeli sözleşmede gecelik swap olmaz; pozisyon gün sonunda kapanır.
+Futures have no overnight swap; positions close at the end of the day.
+
+Açılıştan sonra her dört saatte bir, günde %0.033 alır; burada gecede bir kesilir.
+It charges 0.033% a day, every four hours after the opening; here it is taken once a night.
+
+Oranlar kendi tablosundan; tablonun tarihi yok, eski olabilir.
+The rates are from its own table; the table has no date and may be old.
+
+Endeks, enerji ve küçük coin'lerde lotunun büyüklüğünü yazmadığı için FTMO'nun oranları.
+For indices, energy and the smaller coins FTMO's rates, as it does not say how large its lot is.
+
+24/7 hesabının oranları; MT5 ve TradeLocker hesabında broker'ınki geçerli, onu yazmıyor.
+The rates of its 24/7 account; on MT5 and TradeLocker the broker's apply, which it does not list.
+
+Classic Swing hesabı baştan swapsız.
+The Classic Swing account is swap-free from the start.
+
+ProTrader Swing hesabı baştan swapsız.
+The ProTrader Swing account is swap-free from the start.
+
+Swapsız seçeneği yalnız forex ve metalde geçerli.
+Its swap-free option covers forex and metals only.
+
+MT5 ve Match-Trader hesabında; Bybit'te ve kendi terminalinde borsanın funding'i işler.
+On MT5 and Match-Trader; on Bybit and its own terminal the exchange's funding applies.
+
+Bybit hesabında borsanın funding'i işler.
+On a Bybit account the exchange's funding applies.
+
+Classic Swing hesabı baştan swapsız. Kesin tutar platformda sembolün özelliklerinde yazar.
+The Classic Swing account is swap-free from the start. The exact amount is in the symbol's specification on the platform.
+
+ProTrader Swing hesabı baştan swapsız. Kesin tutar platformda sembolün özelliklerinde yazar.
+The ProTrader Swing account is swap-free from the start. The exact amount is in the symbol's specification on the platform.
+
+Swapsız seçeneği yalnız forex ve metalde geçerli. Kesin tutar platformda sembolün özelliklerinde yazar.
+Its swap-free option covers forex and metals only. The exact amount is in the symbol's specification on the platform.
 
 Match-Trader, MT5 ve kendi terminalinde; Bybit hesabında Bybit'in komisyonu geçerli.
 Applies on Match-Trader, MT5 and its own terminal; on a Bybit account, Bybit's commission applies.
 
 Raw (ham spread) hesabın komisyonu; Standard hesapta komisyon yok, spread daha geniştir. Kriptoda coin başına komisyonu burada sayılmaz.
 Commission of the Raw (raw spread) account; the Standard account has no commission but a wider spread. Per-coin commission on crypto isn't counted here.
-
-Gecelik swap almıyor.
-No overnight swap.
 
 Endeks ve kriptoda da lot başına 7 $ alıyor; lotunun büyüklüğünü yazmadığı için burada sayılmaz.
 It also charges $7 per lot on indices and crypto; its lot size isn't published, so it isn't counted here.

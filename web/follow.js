@@ -2,12 +2,14 @@
 // (internal/store/demo.go: Follow) and from the same prices, so that its line goes
 // with the chart between two reads of the account. What counts is the server's.
 
+import { lotCost } from "./core.js";
+
 const tidy = (v) => +v.toPrecision(10);
 
 // evenPrice is where a position makes nothing: its entry, or past it by what
-// the commission takes.
+// the commission and the nights take.
 export function evenPrice(p) {
-  const cost = (p.fee || 0) / ((p.contract || 1) * (p.rate || 1));
+  const cost = lotCost(p) / ((p.contract || 1) * (p.rate || 1));
   return tidy(p.entry + (p.side === "short" ? -cost : cost));
 }
 

@@ -157,7 +157,7 @@ func (e *Engine) onBar(symbol string, b market.Candle) {
 		px, outcome := 0.0, ""
 		if !b.Time.Before(p.Changed) {
 			px, outcome = endedIn(p, b, spread)
-			if best := bestIn(p, b, spread); outcome == "" && p.Follow(best) {
+			if best := bestIn(p, b, spread); outcome == "" && p.Follow(best, b.Time) {
 				// The candle was held to the stop as it stood, and only now moves it.
 				// One that ended past where its own best price put the stop went
 				// through it on the way back.

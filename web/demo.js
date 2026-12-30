@@ -6,7 +6,7 @@
 // the chart — entry, stop and target as lines, the stop and target dragged to
 // move them, a pending order dragged to its new price.
 
-import { $, $$, el, amend, api, reread, post, del, toast, guard, onLive, css, signed, marketQuote, shutWhy, placeMenu, money, compact, stamp, ask, markChange, claimTouch, FINGER, onPlot, goTo, refill, figures as inked } from "./core.js";
+import { $, $$, el, amend, api, reread, post, del, toast, guard, onLive, css, signed, marketQuote, shutWhy, placeMenu, money, compact, stamp, hhmm, ask, markChange, claimTouch, FINGER, onPlot, goTo, refill, lotCost, swapMade, figures as inked } from "./core.js";
 import { chime } from "./alerts.js";
 import { drawPart, tagBox, spread, between, priceTag, HOLDS } from "./labels.js";
 import { onPane, setPane, sidePane, setRailCount, isPhone } from "./sidebar.js";
@@ -39,6 +39,7 @@ const state = {
   dealing: false,   // a one-click order is on its way
   dockTimer: 0,
   turnTimer: 0,     // the firm's next day, when the limits are new
+  nightTimer: 0,    // the broker's, when the next swap is taken
 };
 
 /* ── wiring ─────────────────────────────────────────────────────────── */
@@ -149,6 +150,9 @@ export const refresh = reread(guard(async () => {
   clearTimeout(state.turnTimer);
   const next = Date.parse(state.view.trial?.nextReset || "") - Date.now();
   if (next > -60e3 && next < 26 * 3600e3) state.turnTimer = setTimeout(refresh, Math.max(0, next) + 2000);
+  clearTimeout(state.nightTimer);
+  const night = Date.parse(state.view.night.at) - Date.now();
+  if (night > 0 && state.view.positions.some((p) => p.swap)) state.nightTimer = setTimeout(refresh, night + 3000);
 }));
 
 // showDemo puts one of the demos before its owner, here and on the server: the
@@ -196,18 +200,36 @@ export const tone = (v) => (cent(v) > 0 ? "pos" : cent(v) < 0 ? "neg" : "");
 export const sideName = (s) => (s === "short" ? "Short" : "Long");
 export const orderName = (o) => `${o.side === "short" ? "Sat" : "Al"} ${o.type}`;
 export const lotsText = (v) => String(+v.toFixed(4));
+// nightsTip says how many nights a position has been held over and what one takes.
+export const nightsTip = (p) => (p.nights ? `${p.nights} gece; bir gecesi ${usd(p.swap * p.lots)}` : "Geceye kalan pozisyondan kesilen ya da ona ödenen");
 
 // pnl is what a position makes at price, as the server books it: its
-// commission, both ways, is off it from the start.
+// commission, both ways, is off it from the start, and the nights as they pass.
 export function pnl(p, price) {
   const move = (price - p.entry) * (p.side === "short" ? -1 : 1);
-  return (move * (p.contract || 1) * (p.rate || 1) - (p.fee || 0)) * p.lots;
+  return (move * (p.contract || 1) * (p.rate || 1) - lotCost(p)) * p.lots;
 }
 
 // feeAt is what a lot of a symbol opened at entry will pay (s: specOf's).
 function feeAt(s, entry) {
   const f = state.view?.fees;
   return f?.costs && !f.free && s?.spec ? costOf(f.costs, s.spec.class, entry * s.contract * s.rate) : 0;
+}
+
+// nightOf is what a lot of a symbol opened at entry on a side pays for a night, below
+// 0, or gets (s: specOf's), by the rates of the firm the demo pays.
+function nightOf(s, side, entry) {
+  const rates = state.view?.fees?.rates, r = rates && s?.spec && (rates[s.listed] || rates[s.market]);
+  if (!r) return 0;
+  const v = side === "short" ? r.short : r.long;
+  return (r.pct ? entry * v / 100 : v) * s.contract * s.rate;
+}
+
+// nightTip says when the next night is taken and whose rate it is.
+function nightTip(s, nights) {
+  const f = state.view.fees, r = f.rates[s.listed] || f.rates[s.market];
+  return [`${f.firm}: her gece ${hhmm(state.view.night.at)}'de (New York 17:00) kesilir`, nights > 1 ? `Bu gece hafta sonuyla birlikte ${nights} gecelik` : "",
+    r.approx ? "Yaklaşık: firma oranını yayımlamıyor, FTMO'nun oranı" : ""].filter(Boolean).join("\n");
 }
 
 export function closePrice(p) {
@@ -525,6 +547,8 @@ function syncTicket() {
     const worth = entry * o.lots * t.spec.contract * t.spec.rate;
     say(`değer ${money(worth)} $`);
     say(`fiyat %1 oynarsa ±${money(worth / 100)} $`);
+    const night = nightOf(t.spec, o.side, entry) * o.lots, nights = state.view.night.counts[t.spec.market] || 1;
+    if (night) say(`geceye kalırsa ${usd(night * nights)}${nights > 1 ? ` (${nights} gece)` : ""}`, "", nightTip(t.spec, nights));
     if (pos.fee > 0) say(`komisyon ${money(pos.fee * o.lots)} $`, "", `${state.view.fees.firm}: açılış ve kapanış toplamı; SL ve TP sonuçlarından düşüldü`);
   }
   refill($("#dt-read", n), ...parts);
@@ -659,6 +683,8 @@ function renderRows() {
   const sym = (s) => `<button class="dd-sym" data-open="${s}">${nameOf(s)}</button>`;
   const side = (s, text) => `<span class="dd-side ${s === "short" ? "neg" : "pos"}">${text}</span>`;
   const field = (label, value, cls = "") => `<div class="dd-f ${cls}"><span>${label}</span><b>${value}</b></div>`;
+  // What its nights have taken or given, once there has been one.
+  const nights = (p) => (cent(swapMade(p)) ? `<div class="dd-f"><span>Swap</span><b class="${tone(swapMade(p))}" title="${nightsTip(p)}">${usd(swapMade(p))}</b></div>` : "");
   // Each position, order or closed trade is a card: what and which way with
   // its result on top, the figures under it, what can be done at the foot.
   const card = (kind, top, fields, foot = "", more = "") =>
@@ -677,7 +703,7 @@ function renderRows() {
       html += card("position",
         `${sym(p.symbol)}${side(p.side, sideName(p.side))}<b class="dd-pnl ${tone(x)}" data-float="${p.id}">${usd(x || 0)}</b>`,
         field("Lot", lotsText(p.lots)) + field("Giriş", fmtFor(p.symbol, p.entry)) + field("Fiyat", px ? fmtFor(p.symbol, px) : "—") + level("stop", p.stop) + level("target", p.target)
-          + (p.fee ? field("Komisyon", `${money(p.fee * (p.lots + (p.closedLots || 0)))} $`) : "")
+          + (p.fee ? field("Komisyon", `${money(p.fee * (p.lots + (p.closedLots || 0)))} $`) : "") + nights(p)
           + (p.realized ? `<div class="dd-f"><span>Alınan</span><b class="${tone(p.realized)}" title="Kısmi kapatılan ${lotsText(p.closedLots || 0)} lotun K/Z'si; bakiyeye işlendi">${usd(p.realized)}</b></div>` : ""),
         `<span>Açılış ${stamp(p.entryTime)}</span><span class="dd-act">`
           + `<button class="ghost small" data-be="${p.id}" title="Stop'u başabaşa çek: giriş, komisyon varsa onu da çıkaran fiyat">BE</button>`
@@ -703,7 +729,7 @@ function renderRows() {
           + field(p.closedLots ? "Ort. çıkış" : "Çıkış", fmtFor(p.symbol, p.exit))
           + field("Sonuç", (how[p.outcome] || p.outcome) + (p.closedLots ? " · kısmi" : ""))
           + (p.mae ? field("En kötü", fmtFor(p.symbol, p.mae)) + field("En iyi", fmtFor(p.symbol, p.mfe)) : "")
-          + (p.fee ? field("Komisyon", `${money(p.fee * p.lots)} $`) : ""),
+          + (p.fee ? field("Komisyon", `${money(p.fee * p.lots)} $`) : "") + nights(p),
         p.exitTime ? `<span>Kapanış ${stamp(p.exitTime)}</span>` : "");
     }
   }

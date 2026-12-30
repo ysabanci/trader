@@ -85,3 +85,61 @@ func TestDemoCommission(t *testing.T) {
 		t.Errorf("after a reset: %v", view["account"])
 	}
 }
+
+// A demo pays for its nights what the firm it pays its commission to does: at the
+// firm's own rate, at FTMO's where it does not publish one, and nothing on an account
+// without swap.
+func TestDemoSwap(t *testing.T) {
+	h, e := demoServer(t)
+	do(t, h, "GET", "/api/demo", "")
+	buy := func() (swap float64) {
+		t.Helper()
+		e.OnQuote("binance:BTCUSDT", demo.Quote{Bid: 100000, Ask: 100000, At: time.Now()})
+		w, got := do(t, h, "POST", "/api/demo/orders", `{"symbol":"binance:BTCUSDT","side":"long","type":"market","lots":0.5}`)
+		wantStatus(t, w, http.StatusOK)
+		swap, _ = got["swap"].(float64)
+		return swap
+	}
+	view := func() map[string]any { _, v := do(t, h, "GET", "/api/demo", ""); return v }
+	if swap := buy(); swap != 0 || view()["fees"].(map[string]any)["rates"] != nil {
+		t.Errorf("firması olmayan demo gecede %v ödüyor, %v", swap, view()["fees"])
+	}
+	for _, c := range []struct {
+		body   string
+		want   float64
+		approx any
+	}{
+		{`{"fees":"Breakout|1-Step Turbo"}`, -33, nil},
+		{`{"fees":"FTMO|2-Step"}`, -100000 * 0.3 / 360, nil},
+		{`{"fees":"The5ers|High Stakes"}`, -100000 * 0.3 / 360, true},
+		{`{"fees":"Maven Trading|1-Step"}`, 0, nil},
+		{`{"fees":"BrightFunded|x"}`, -130.425, nil},
+		{`{"fees":"BrightFunded|x","swapFree":true}`, 0, nil},
+		{`{"fees":"BrightFunded|x"}`, 0, nil}, // the choice stays
+		{`{"fees":"FTMO|2-Step"}`, -100000 * 0.3 / 360, nil},
+		{`{"fees":"BrightFunded|x","swapFree":false}`, -130.425, nil},
+	} {
+		w, got := do(t, h, "POST", "/api/demo/fees", c.body)
+		wantStatus(t, w, http.StatusOK)
+		if swap := buy(); math.Abs(swap-c.want) > 1e-9 {
+			t.Errorf("%s: gecede %v, %v bekleniyordu", c.body, swap, c.want)
+		}
+		rates, _ := got["rates"].(map[string]any)
+		if (rates != nil) != (c.want != 0) {
+			t.Errorf("%s: %d oran", c.body, len(rates))
+		}
+		if rates != nil && rates["XAUUSD"] != nil && rates["XAUUSD"].(map[string]any)["approx"] != c.approx {
+			t.Errorf("%s: altının oranı %v", c.body, rates["XAUUSD"])
+		}
+	}
+	v := view()
+	night := v["night"].(map[string]any)
+	if at, err := time.Parse(time.RFC3339, night["at"].(string)); err != nil || time.Until(at) <= 0 || time.Until(at) > 25*time.Hour || night["counts"].(map[string]any)["crypto"] != 1.0 {
+		t.Errorf("sıradaki gece: %v", night)
+	}
+	for _, p := range v["positions"].([]any) {
+		if p.(map[string]any)["nights"] != nil {
+			t.Errorf("yeni açılan pozisyonun gecesi var: %v", p)
+		}
+	}
+}

@@ -509,8 +509,8 @@ func TestCommission(t *testing.T) {
 	if want := 2 + p.Entry*0.01; math.Abs(p.Fee-want) > 1e-9 {
 		t.Fatalf("fee a lot %v, want %v", p.Fee, want)
 	}
-	if want := -4 * p.Fee; math.Abs(p.PnLAt(p.Entry)-want) > 1e-9 {
-		t.Errorf("at its entry it makes %v, want %v", p.PnLAt(p.Entry), want)
+	if want := -4 * p.Fee; math.Abs(p.PnLAt(p.Entry, r.now)-want) > 1e-9 {
+		t.Errorf("at its entry it makes %v, want %v", p.PnLAt(p.Entry, r.now), want)
 	}
 	r.at(200)
 	part, err := r.e.Close(me, p.ID, 1)

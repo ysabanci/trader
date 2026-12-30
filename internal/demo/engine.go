@@ -90,6 +90,9 @@ type Engine struct {
 	// fee is what one lot worth value dollars costs owner to open and close;
 	// nil, or 0, is free of commission.
 	fee func(owner string, demo int64, symbol string, value float64) float64
+	// swap is what a night takes from one lot of a position, below 0, or gives
+	// it; nil, or 0, is free of swap.
+	swap func(p store.DemoPosition) float64
 	// tell sends owner a one-line message (Telegram), publish tells owner's
 	// pages something changed. Either may be nil.
 	tell    func(owner, text string)
@@ -146,6 +149,19 @@ func (e *Engine) Tell(tell func(owner, text string), publish func(owner string, 
 // Charge sets what a lot costs an owner to deal, asked once as it opens.
 func (e *Engine) Charge(fee func(owner string, demo int64, symbol string, value float64) float64) {
 	e.fee = fee
+}
+
+// Overnight sets what holding a position over a night costs. It is asked as one
+// opens and stays the position's own.
+func (e *Engine) Overnight(swap func(p store.DemoPosition) float64) {
+	e.swap = swap
+}
+
+func (e *Engine) swapOf(p store.DemoPosition) float64 {
+	if e.swap == nil {
+		return 0
+	}
+	return e.swap(p)
 }
 
 func (e *Engine) feeOf(p store.DemoPosition) float64 {
@@ -345,7 +361,7 @@ func (e *Engine) OnQuote(symbol string, q Quote) {
 		if p.Stretch(q.closeAt(p.Side)) {
 			e.moved[p.ID] = true
 		}
-		if p.Follow(q.closeAt(p.Side)) {
+		if p.Follow(q.closeAt(p.Side), e.now()) {
 			p.Changed, e.followed[p.ID] = e.now().UTC(), true
 		}
 		if out := reached(p, q); out != "" {
@@ -426,7 +442,7 @@ func (e *Engine) fill(o store.DemoOrder, q Quote, when string) {
 		Owner: o.Owner, DemoID: o.DemoID, Symbol: o.Symbol, Side: o.Side, Lots: o.Lots, Entry: q.openAt(o.Side),
 		EntryTime: e.now().UTC(), Stop: o.Stop, Target: o.Target, Contract: contract, Rate: rate,
 	}
-	p.Fee = e.feeOf(p)
+	p.Fee, p.Swap = e.feeOf(p), e.swapOf(p)
 	p.Stretch(q.closeAt(p.Side))
 	e.deal.Lock()
 	defer e.deal.Unlock()
@@ -556,7 +572,7 @@ func (e *Engine) Place(ctx context.Context, owner string, r OrderRequest) (any, 
 			Owner: owner, DemoID: a.ID, Symbol: r.Symbol, Side: r.Side, Lots: r.Lots, Entry: px, EntryTime: e.now().UTC(),
 			Stop: r.Stop, Target: r.Target, Contract: contract, Rate: rate,
 		}
-		p.Fee = e.feeOf(p)
+		p.Fee, p.Swap = e.feeOf(p), e.swapOf(p)
 		p.Stretch(q.closeAt(p.Side))
 		e.deal.Lock()
 		defer e.deal.Unlock()
@@ -794,7 +810,7 @@ func (e *Engine) CloseAll(owner string, demo int64) (done, left []store.DemoPosi
 
 // closePart closes lots of p at price and keeps the rest open. e.deal is held.
 func (e *Engine) closePart(p store.DemoPosition, lots, price float64) (store.DemoPosition, error) {
-	left, err := e.store.PartCloseDemoPosition(p.Owner, p.ID, lots, price)
+	left, err := e.store.PartCloseDemoPosition(p.Owner, p.ID, lots, price, e.now())
 	if err != nil {
 		return left, err
 	}
@@ -802,6 +818,7 @@ func (e *Engine) closePart(p store.DemoPosition, lots, price float64) (store.Dem
 	for i, x := range e.open[p.Symbol] {
 		if x.ID == p.ID {
 			x.Lots, x.ClosedLots, x.ClosedSum, x.Realized = left.Lots, left.ClosedLots, left.ClosedSum, left.Realized
+			x.Swapped = left.Swapped
 			e.open[p.Symbol][i] = x
 			left.MAE, left.MFE = x.MAE, x.MFE
 		}
@@ -842,7 +859,7 @@ func (e *Engine) Levels(owner string, id int64, stop, target *float64) (store.De
 		} else if p.Trail > 0 && p.Stop != was {
 			p.Trail = store.Tidy(p.Ahead(px, p.Stop))
 		}
-		if p.EvenAt > 0 && p.Ahead(p.Stop, p.EvenPrice()) >= 0 {
+		if p.EvenAt > 0 && p.Ahead(p.Stop, p.EvenPrice(e.now())) >= 0 {
 			p.EvenAt = 0 // it is there already
 		}
 		return nil
@@ -871,7 +888,7 @@ func (e *Engine) Follow(owner string, id int64, trail, even bool) (store.DemoPos
 		case !even:
 			p.EvenAt = 0
 		case p.EvenAt > 0:
-		case p.Ahead(p.Stop, p.EvenPrice()) >= 0:
+		case p.Ahead(p.Stop, p.EvenPrice(e.now())) >= 0:
 			return errors.New("stop zaten başabaşta ya da ilerisinde")
 		case !ok:
 			return errors.New("1R ilk stop'tan ölçülür; bu pozisyonun ilk stop'u zarar tarafında değildi")

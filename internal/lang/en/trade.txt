@@ -1318,8 +1318,56 @@ Forex and CFDs
 Komisyon yok
 No commission
 
-Demo işlemlerinden komisyon kesilmiyor.
-No commission is charged on demo trades.
+`${p.nights} gece; bir gecesi ${usd(p.swap * p.lots)}`
+`${p.nights} night${p.nights === 1 ? "" : "s"}; ${usd(p.swap * p.lots)} each`
+
+Geceye kalan pozisyondan kesilen ya da ona ödenen
+Taken from a position held overnight, or paid to it
+
+`${f.firm}: her gece ${hhmm(state.view.night.at)}'de (New York 17:00) kesilir`
+`${f.firm}: charged every night at ${hhmm(state.view.night.at)} (17:00 New York)`
+
+`Bu gece hafta sonuyla birlikte ${nights} gecelik`
+`Tonight counts for ${nights} nights, the weekend with it`
+
+Yaklaşık: firma oranını yayımlamıyor, FTMO'nun oranı
+Approximate: the firm does not publish its rate, this is FTMO's
+
+`geceye kalırsa ${usd(night * nights)}${nights > 1 ? ` (${nights} gece)` : ""}`
+`held overnight ${usd(night * nights)}${nights > 1 ? ` (${nights} nights)` : ""}`
+
+Demo işlemlerinden komisyon ve swap kesilmiyor.
+No commission or swap is charged on demo trades.
+
+Gecelik swap: swapsız hesap, kesilmiyor.
+Overnight swap: swap-free account, none is charged.
+
+`Gecelik swap: ${swapText(f.swap).join(", ")}.${f.swap.takes ? " Yeni açılan işlemlerden, her gece New York 17:00'de kesilir." : ""}`
+`Overnight swap: ${swapText(f.swap).join(", ")}.${f.swap.takes ? " Charged on newly opened trades, every night at 17:00 New York." : ""}`
+
+Swapsız hesap
+Swap-free account
+
+Gecelik swap
+Overnight swap
+
+ücretini yazmıyor, burada kesilmez
+the firm does not say, none is charged here
+
+almıyor
+none
+
+alıyor; yaklaşık (FTMO'nun oranları)
+charged; approximate (FTMO's rates)
+
+alıyor; kendi oranlarıyla
+charged, at its own rates
+
+swapsız hesabı da var
+it sells a swap-free account too
+
+`${dayText(p.swap.read)}'da okundu`
+`read on ${dayText(p.swap.read)}`
 
 Prop panelinde hesabını seçersen firmanın komisyonu buradan da kesilir. Şimdilik komisyon yok.
 If you pick your account in the Prop panel, the firm's commission is charged here too. No commission for now.
@@ -1963,8 +2011,8 @@ counted once your open trades close
 Açık işlemler
 Open trades
 
-Her açık pozisyon: (canlı fiyat − giriş) × lot × kontrat büyüklüğü × kur − komisyon\nLong satış, short alış fiyatından değerlenir (kapatınca alacağın fiyat)
-Each open position: (live price − entry) × lots × contract size × rate − commission\nA long is valued at the bid, a short at the ask (the price you'd get on closing)
+Her açık pozisyon: (canlı fiyat − giriş) × lot × kontrat büyüklüğü × kur − komisyon ± swap\nLong satış, short alış fiyatından değerlenir (kapatınca alacağın fiyat)
+Each open position: (live price − entry) × lots × contract size × rate − commission ± swap\nA long is valued at the bid, a short at the ask (the price you'd get on closing)
 
 `Net değer = bakiye + açık K/Z\n= ${money(st.balance)} ${plus(m.open)}`
 `Equity = balance + open P&L\n= ${money(st.balance)} ${plus(m.open)}`

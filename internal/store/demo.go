@@ -8,6 +8,9 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"trader/internal/instrument"
+	"trader/internal/prop"
 )
 
 // demoSchema holds what the demos (demos.go) trade: play money at live prices.
@@ -72,7 +75,9 @@ CREATE TABLE IF NOT EXISTS demo_positions (
   demo_id    INTEGER NOT NULL DEFAULT 0,
   first_stop REAL NOT NULL DEFAULT 0,
   trail      REAL NOT NULL DEFAULT 0,
-  even_at    REAL NOT NULL DEFAULT 0
+  even_at    REAL NOT NULL DEFAULT 0,
+  swap       REAL NOT NULL DEFAULT 0,
+  swapped    REAL NOT NULL DEFAULT 0
 );
 CREATE INDEX IF NOT EXISTS demo_positions_owner ON demo_positions (owner, outcome);
 `
@@ -134,7 +139,8 @@ type DemoOrder struct {
 // DemoPosition is a position, open or closed. Contract and Rate are fixed at
 // the fill: units per lot, and account currency per unit of the quote
 // currency. Fee is fixed there too: what one lot pays the firm to be opened
-// and closed. So P&L = (move × contract × rate − fee) × lots.
+// and closed, and Swap: what a night takes from one lot, below 0, or gives it.
+// So P&L = (move × contract × rate − fee + swap × nights) × lots.
 //
 // MAE and MFE are the worst and the best price it could have closed at while
 // open (the bid for a long, the ask for a short). A part closed early is
@@ -159,12 +165,16 @@ type DemoPosition struct {
 	Contract   float64    `json:"contract"`
 	Rate       float64    `json:"rate"`
 	Fee        float64    `json:"fee,omitempty"`
+	Swap       float64    `json:"swap,omitempty"`
 	JournalID  int64      `json:"journalId,omitempty"`
 	MAE        float64    `json:"mae,omitempty"`
 	MFE        float64    `json:"mfe,omitempty"`
 	ClosedLots float64    `json:"closedLots,omitempty"`
 	ClosedSum  float64    `json:"-"`
 	Realized   float64    `json:"realized,omitempty"`
+	// Swapped is what the nights have made on the lots closed so far: on all of
+	// them once the position is closed.
+	Swapped float64 `json:"swapped,omitempty"`
 	// Booked is what the close that returned it put on the balance.
 	Booked float64 `json:"-"`
 	// Changed is when it was opened or its stop and target last moved, as
@@ -193,14 +203,24 @@ func (p DemoPosition) Risk() (float64, bool) {
 	return move * p.Lots * p.Contract * p.Rate, true
 }
 
-// PnLAt is what the position makes if it closes at price, in the account's
-// currency and with the commission for both ways taken off.
-func (p DemoPosition) PnLAt(price float64) float64 {
+// Nights is how many nights the position has been charged for by at; none are
+// counted for one that pays nothing.
+func (p DemoPosition) Nights(at time.Time) int {
+	if p.Swap == 0 {
+		return 0
+	}
+	return prop.Nights(instrument.Infer(p.Symbol).Class, p.EntryTime, at)
+}
+
+// PnLAt is what the position makes if it closes at price at that moment, in the
+// account's currency, with the commission for both ways and the nights it has
+// been held over taken in.
+func (p DemoPosition) PnLAt(price float64, at time.Time) float64 {
 	move := price - p.Entry
 	if p.Side == "short" {
 		move = -move
 	}
-	return (move*p.Contract*p.Rate - p.Fee) * p.Lots
+	return (move*p.Contract*p.Rate - p.LotCost(at)) * p.Lots
 }
 
 // Stretch widens the position's MAE and MFE to take in price, a price it
@@ -237,10 +257,14 @@ func (p DemoPosition) side() float64 {
 // Ahead is how far price is ahead of level for the position, below 0 past it.
 func (p DemoPosition) Ahead(price, level float64) float64 { return p.side() * (price - level) }
 
-// EvenPrice is where the position makes nothing: its entry, or past it by what
-// the commission takes.
-func (p DemoPosition) EvenPrice() float64 {
-	return Tidy(p.Entry + p.side()*p.Fee/(p.Contract*p.Rate))
+// LotCost is what one lot has paid by at: the commission, and the nights it was
+// held over, which a swap above 0 gives back from.
+func (p DemoPosition) LotCost(at time.Time) float64 { return p.Fee - p.Swap*float64(p.Nights(at)) }
+
+// EvenPrice is where the position makes nothing at that moment: its entry, or past
+// it by what the commission and the nights take.
+func (p DemoPosition) EvenPrice(at time.Time) float64 {
+	return Tidy(p.Entry + p.side()*p.LotCost(at)/(p.Contract*p.Rate))
 }
 
 // OneR is where the position is ahead by what its first stop risked, false for
@@ -253,11 +277,11 @@ func (p DemoPosition) OneR() (float64, bool) {
 	return Tidy(p.Entry + p.side()*risk), true
 }
 
-// Follow moves the stop after price, one the position could close at now, and
+// Follow moves the stop after price, one the position could close at then, and
 // says whether anything about it changed. One that trails keeps its distance; one
 // that waits for EvenAt goes to where the position loses nothing and has then done
 // its work. A stop is only ever tightened, and never put at or past the price.
-func (p *DemoPosition) Follow(price float64) bool {
+func (p *DemoPosition) Follow(price float64, at time.Time) bool {
 	if !(price > 0) || !(p.Stop > 0) {
 		return false
 	}
@@ -270,8 +294,8 @@ func (p *DemoPosition) Follow(price float64) bool {
 	if p.Trail > 0 {
 		tighten(Tidy(price - p.side()*p.Trail))
 	}
-	if p.EvenAt > 0 && p.Ahead(price, p.EvenAt) >= 0 && p.Ahead(price, p.EvenPrice()) > 0 {
-		tighten(p.EvenPrice())
+	if p.EvenAt > 0 && p.Ahead(price, p.EvenAt) >= 0 && p.Ahead(price, p.EvenPrice(at)) > 0 {
+		tighten(p.EvenPrice(at))
 		p.EvenAt, done = 0, true
 	}
 	return done || p.Stop != was
@@ -304,14 +328,14 @@ func scanDemoOrder(sc scanner) (DemoOrder, error) {
 }
 
 const demoPositionColumns = `id, owner, symbol, side, lots, entry, entry_ts, stop, target, exit, exit_ts,
-	outcome, pnl, contract, rate, journal_id, mae, mfe, closed_lots, closed_sum, realized, fee, changed, demo_id, first_stop, trail, even_at`
+	outcome, pnl, contract, rate, journal_id, mae, mfe, closed_lots, closed_sum, realized, fee, changed, demo_id, first_stop, trail, even_at, swap, swapped`
 
 func scanDemoPosition(sc scanner) (DemoPosition, error) {
 	var p DemoPosition
 	var entry, exit, changed int64
 	err := sc.Scan(&p.ID, &p.Owner, &p.Symbol, &p.Side, &p.Lots, &p.Entry, &entry, &p.Stop, &p.Target,
 		&p.Exit, &exit, &p.Outcome, &p.PnL, &p.Contract, &p.Rate, &p.JournalID,
-		&p.MAE, &p.MFE, &p.ClosedLots, &p.ClosedSum, &p.Realized, &p.Fee, &changed, &p.DemoID, &p.FirstStop, &p.Trail, &p.EvenAt)
+		&p.MAE, &p.MFE, &p.ClosedLots, &p.ClosedSum, &p.Realized, &p.Fee, &changed, &p.DemoID, &p.FirstStop, &p.Trail, &p.EvenAt, &p.Swap, &p.Swapped)
 	p.EntryTime = time.UnixMilli(entry).UTC()
 	p.Changed = time.UnixMilli(max(entry, changed)).UTC()
 	if exit > 0 {
@@ -526,9 +550,9 @@ func (s *Store) OpenDemoPosition(p DemoPosition, orderID int64) (DemoPosition, e
 	if p.JournalID, err = res.LastInsertId(); err != nil {
 		return p, err
 	}
-	res, err = tx.Exec(`INSERT INTO demo_positions (owner, symbol, side, lots, entry, entry_ts, stop, target, contract, rate, journal_id, mae, mfe, fee, demo_id, first_stop)
-		VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`, p.Owner, p.Symbol, p.Side, p.Lots, p.Entry, at, p.Stop, p.Target, p.Contract, p.Rate, p.JournalID,
-		p.MAE, p.MFE, p.Fee, p.DemoID, p.Stop)
+	res, err = tx.Exec(`INSERT INTO demo_positions (owner, symbol, side, lots, entry, entry_ts, stop, target, contract, rate, journal_id, mae, mfe, fee, demo_id, first_stop, swap)
+		VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`, p.Owner, p.Symbol, p.Side, p.Lots, p.Entry, at, p.Stop, p.Target, p.Contract, p.Rate, p.JournalID,
+		p.MAE, p.MFE, p.Fee, p.DemoID, p.Stop, p.Swap)
 	if err != nil {
 		return p, err
 	}
@@ -572,8 +596,9 @@ func (s *Store) CloseDemoPosition(owner string, id int64, price float64, outcome
 	p.Stretch(mae)
 	p.Stretch(mfe)
 	p.Stretch(price)
-	p.Booked = round2(p.PnLAt(price))
+	p.Booked = round2(p.PnLAt(price, now))
 	p.PnL = round2(p.Realized + p.Booked)
+	p.Swapped = round2(p.Swapped + p.Swap*float64(p.Nights(now))*p.Lots)
 	p.Exit, p.Outcome = price, outcome
 	if p.ClosedLots > 0 {
 		p.Exit = (p.ClosedSum + p.Lots*price) / (p.ClosedLots + p.Lots)
@@ -581,8 +606,8 @@ func (s *Store) CloseDemoPosition(owner string, id int64, price float64, outcome
 	}
 	t := now.UTC()
 	p.ExitTime = &t
-	if _, err := tx.Exec(`UPDATE demo_positions SET lots=?, exit=?, exit_ts=?, outcome=?, pnl=?, mae=?, mfe=? WHERE id=?`,
-		p.Lots, p.Exit, t.UnixMilli(), outcome, p.PnL, p.MAE, p.MFE, id); err != nil {
+	if _, err := tx.Exec(`UPDATE demo_positions SET lots=?, exit=?, exit_ts=?, outcome=?, pnl=?, mae=?, mfe=?, swapped=? WHERE id=?`,
+		p.Lots, p.Exit, t.UnixMilli(), outcome, p.PnL, p.MAE, p.MFE, p.Swapped, id); err != nil {
 		return p, err
 	}
 	if _, err := tx.Exec(`UPDATE demos SET balance = balance + ? WHERE id=?`, p.Booked, p.DemoID); err != nil {
@@ -600,7 +625,7 @@ func (s *Store) CloseDemoPosition(owner string, id int64, price float64, outcome
 // PartCloseDemoPosition closes lots of an open position at price, less than
 // all of it, and books what that part made into the balance at once. The
 // journal hears of it when the rest closes.
-func (s *Store) PartCloseDemoPosition(owner string, id int64, lots, price float64) (DemoPosition, error) {
+func (s *Store) PartCloseDemoPosition(owner string, id int64, lots, price float64, now time.Time) (DemoPosition, error) {
 	tx, err := s.db.Begin()
 	if err != nil {
 		return DemoPosition{}, err
@@ -618,13 +643,14 @@ func (s *Store) PartCloseDemoPosition(owner string, id int64, lots, price float6
 	}
 	part := p
 	part.Lots = lots
-	p.Booked = round2(part.PnLAt(price))
+	p.Booked = round2(part.PnLAt(price, now))
+	p.Swapped = round2(p.Swapped + p.Swap*float64(p.Nights(now))*lots)
 	p.Lots -= lots
 	p.ClosedLots += lots
 	p.ClosedSum += lots * price
 	p.Realized = round2(p.Realized + p.Booked)
-	if _, err := tx.Exec(`UPDATE demo_positions SET lots=?, closed_lots=?, closed_sum=?, realized=? WHERE id=?`,
-		p.Lots, p.ClosedLots, p.ClosedSum, p.Realized, id); err != nil {
+	if _, err := tx.Exec(`UPDATE demo_positions SET lots=?, closed_lots=?, closed_sum=?, realized=?, swapped=? WHERE id=?`,
+		p.Lots, p.ClosedLots, p.ClosedSum, p.Realized, p.Swapped, id); err != nil {
 		return p, err
 	}
 	if _, err := tx.Exec(`UPDATE demos SET balance = balance + ? WHERE id=?`, p.Booked, p.DemoID); err != nil {
