@@ -274,7 +274,7 @@ func asKept(r *http.Request) *http.Request {
 		if v := q.Get(name); v != "" {
 			words := strings.Split(v, ",")
 			for i := range words {
-				words[i] = d.Unword(words[i])
+				words[i] = keptAs(name, words[i])
 			}
 			q.Set(name, strings.Join(words, ","))
 			changed = true
@@ -312,9 +312,10 @@ func asKept(r *http.Request) *http.Request {
 }
 
 // keptAs is what a word that is data, sent in English, is kept as. "Funded" is an
-// account of the journal's own in both languages, and a phase only among phases.
+// account of the journal's own in both languages, and a phase only among phases;
+// "Breakout" is a firm wherever it is not a setup.
 func keptAs(field, value string) string {
-	if field == "account" && value == "Funded" {
+	if field == "account" && value == "Funded" || field != "setup" && value == "Breakout" {
 		return value
 	}
 	return lang.Load(lang.English).Unword(value)

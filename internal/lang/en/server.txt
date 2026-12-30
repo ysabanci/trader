@@ -1447,8 +1447,8 @@ cost of a trade without prices must be between 0 and 5R
 liste değeri en fazla 60 karakter: %q
 list value can be 60 characters at most: %q
 
-bir listede en fazla 40 seçenek olur
-a list can have 40 options at most
+bir listede en fazla 80 seçenek olur
+a list can have 80 options at most
 
 sembol maliyetleri geçersiz
 invalid symbol costs
@@ -1479,6 +1479,18 @@ Side
 Setup
 
 HTF Bias
+
+Üst zaman yönü
+Higher timeframe
+
+Yükseliş
+Bullish
+
+Düşüş
+Bearish
+
+Yatay
+Sideways
 
 Lot
 Lots

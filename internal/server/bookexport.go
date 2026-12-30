@@ -69,6 +69,20 @@ func resultWord(r, be float64) string {
 	}
 }
 
+// biasShown is the higher timeframe's direction as it is read; the journal keeps
+// the words it had first (journal.Trade.Bias).
+func biasShown(kept string) string {
+	switch kept {
+	case "Bullish":
+		return "Yükseliş"
+	case "Bearish":
+		return "Düşüş"
+	case "Nötr":
+		return "Yatay"
+	}
+	return kept
+}
+
 func workbookSheets(trades []journal.Trade, b BookSettings, d *lang.Dict) []xlsx.WSheet {
 	sort.SliceStable(trades, func(i, j int) bool {
 		if !trades[i].EntryTime.Equal(trades[j].EntryTime) {
@@ -112,10 +126,10 @@ func workbookSheets(trades []journal.Trade, b BookSettings, d *lang.Dict) []xlsx
 		return out
 	}
 
-	jr := [][]xlsx.WCell{heads("No", "Tarih", "Giriş saati (TR)", "Hesap", "Parite", "Seans / KZ", "Yön", "Setup", "HTF Bias",
+	jr := [][]xlsx.WCell{heads("No", "Tarih", "Giriş saati (TR)", "Hesap", "Parite", "Seans / KZ", "Yön", "Setup", "Üst zaman yönü",
 		"Lot", "Risk ($)", "Giriş", "Stop", "TP", "Çıkış", "Gece taşındı?", "K/Z ($)", "Plan R:R", "Sonuç R", "Sonuç",
 		"Kurallara uydum?", "Duygu", "Hata / Ders", "Ekran görüntüsü (link)", "Not")}
-	bt := [][]xlsx.WCell{heads("No", "Tarih", "Saat (TR)", "Parite", "Seans / KZ", "Yön", "Setup", "HTF Bias", "Giriş TF",
+	bt := [][]xlsx.WCell{heads("No", "Tarih", "Saat (TR)", "Parite", "Seans / KZ", "Yön", "Setup", "Üst zaman yönü", "Giriş TF",
 		"Kural sürümü", "Örneklem", "Giriş", "Stop", "TP", "Çıkış", "Manuel R (fiyatsız)", "MFE (R)",
 		"Tüm kurallar sağlandı?", "Ekran görüntüsü (link)", "Not")}
 	for _, t := range trades {
@@ -130,7 +144,7 @@ func workbookSheets(trades []journal.Trade, b BookSettings, d *lang.Dict) []xlsx
 		}
 		if t.Book == journal.BookBacktest {
 			bt = append(bt, []xlsx.WCell{xlsx.Num(float64(len(bt))), date, clock, xlsx.Str(t.Symbol), xlsx.Str(d.Word(session)), xlsx.Str(side(t.Side)),
-				xlsx.Str(d.Word(t.Setup)), xlsx.Str(d.Word(t.Bias)), xlsx.Str(t.Interval), xlsx.Str(t.RuleVersion), xlsx.Str(d.Word(t.Sample)),
+				xlsx.Str(d.Word(t.Setup)), xlsx.Str(d.Say(biasShown(t.Bias))), xlsx.Str(t.Interval), xlsx.Str(t.RuleVersion), xlsx.Str(d.Word(t.Sample)),
 				price(t.EntryPrice), price(t.StopPrice), price(t.TargetPrice), price(exit), opt(t.ManualR), opt(t.MFER),
 				xlsx.Str(d.Word(t.RulesOK)), xlsx.Str(t.Shot), xlsx.Str(t.Note)})
 			continue
@@ -143,7 +157,7 @@ func workbookSheets(trades []journal.Trade, b BookSettings, d *lang.Dict) []xlsx
 			rCell, res = xlsx.Num(round(r)), xlsx.Str(resultWord(r, b.BreakevenR))
 		}
 		jr = append(jr, []xlsx.WCell{xlsx.Num(float64(len(jr))), date, clock, xlsx.Str(d.Word(t.Account)), xlsx.Str(t.Symbol), xlsx.Str(d.Word(session)),
-			xlsx.Str(side(t.Side)), xlsx.Str(d.Word(t.Setup)), xlsx.Str(d.Word(t.Bias)), price(t.Lots), opt(t.RiskUSD),
+			xlsx.Str(side(t.Side)), xlsx.Str(d.Word(t.Setup)), xlsx.Str(d.Say(biasShown(t.Bias))), price(t.Lots), opt(t.RiskUSD),
 			price(t.EntryPrice), price(t.StopPrice), price(t.TargetPrice), price(exit), xlsx.Str(d.Word(t.Overnight)), opt(t.PnL),
 			planRR, rCell, res, xlsx.Str(d.Word(t.RulesOK)), xlsx.Str(d.Word(t.Emotion)), xlsx.Str(t.Lesson), xlsx.Str(t.Shot), xlsx.Str(t.Note)})
 	}

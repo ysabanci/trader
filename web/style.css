@@ -3186,6 +3186,10 @@ text.bc-ref-t { font: 11px var(--sans); stroke: none; }
 .bk-chip-x:hover { color: var(--down); background: color-mix(in srgb, var(--down) 12%, transparent); }
 .bk-chip-add { width: 90px; height: 24px; padding: 0 8px; border-radius: 999px; border: 1px dashed var(--border); background: transparent; font-size: var(--fs-12); }
 .bk-chip-add:focus { width: 140px; border-style: solid; }
+.bk-pick { height: 28px; padding: 0 12px; border-radius: 999px; border: 1px solid var(--edge); background: var(--surface-2); color: var(--text-2); font-size: var(--fs-12); }
+#bs-sets + .bk-note { margin: 8px 0 2px; }
+.bk-pick[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+.bk-pick[aria-pressed="true"]:focus-visible { outline-color: var(--on-accent); }
 .bk-costs { width: 100%; }
 .bk-costs input { width: 100%; min-width: 0; height: 26px; }
 .bk-costs td.r input { text-align: right; font-variant-numeric: tabular-nums; max-width: 110px; }

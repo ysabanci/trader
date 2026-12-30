@@ -3,6 +3,7 @@ package store
 
 import (
 	"database/sql"
+	"encoding/json"
 	"fmt"
 	"sort"
 	"strings"
@@ -386,6 +387,30 @@ var onceMigrations = []struct {
 		name: "gold-at-spot",
 		run:  func(tx *sql.Tx) error { return goldAtSpot(tx, level.New(), time.Now()) },
 	},
+	{
+		// The journal's lists began with one method's names, the killzones and
+		// models of ICT, and begin with general ones now. Whoever has written in
+		// the journal and never changed the lists keeps the ones their trades
+		// were filed under.
+		name: "journal-lists-kept",
+		run:  keepJournalLists,
+	},
+}
+
+// keepJournalLists writes the first lists into the settings of every account that
+// has a trade in its journal and no settings of its own. The rest of the settings
+// still come from the defaults (internal/server/book.go).
+func keepJournalLists(tx *sql.Tx) error {
+	first, err := json.Marshal(map[string]any{"lists": map[string][]string{
+		"session": {"Asya", "London KZ", "NY AM KZ", "Silver Bullet", "London Close", "NY PM", "Killzone dışı"},
+		"setup":   {"MMXM Buy Model", "MMXM Sell Model", "Sweep + CHoCH + FVG", "Order Block retest", "Silver Bullet FVG", "Diğer"},
+	}})
+	if err != nil {
+		return err
+	}
+	_, err = tx.Exec(`INSERT OR IGNORE INTO user_prefs (owner, key, value, updated)
+		SELECT DISTINCT owner, 'book.settings', ?, ? FROM journal_trades`, string(first), time.Now().UnixMilli())
+	return err
 }
 
 // runOnce applies each one-off migration not yet recorded, together with its

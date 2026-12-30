@@ -1340,9 +1340,6 @@ Shapes
 Elips
 Ellipse
 
-Üçgen
-Triangle
-
 Çoklu çizgi
 Polyline
 
@@ -1419,9 +1416,6 @@ Callout
 
 Fiyat etiketi
 Price label
-
-Bayrak
-Flag
 
 Fırça
 Brush

@@ -228,31 +228,6 @@ export const SECTIONS = [
   },
 
   {
-    id: "ict",
-    title: "ICT kavramları",
-    lead: "Terminal, ICT ve Smart Money çalışmasına göre kuruldu. Kavramlar ve hangi araçla işaretlendikleri:",
-    blocks: [
-      {
-        items: [
-          { t: "Killzone", d: "Kurumsal işlemlerin yoğunlaştığı seans pencereleri (New York saatiyle): **Asya** 20:00–00:00, **Londra** 02:00–05:00, **NY AM** 09:30–11:00, **NY öğle** 12:00–13:00, **NY PM** 13:30–16:00. Grafikte kutu olarak çizilir; günlükteki **Seans** etiketi de bunlardır." },
-          { t: "FVG (adil değer boşluğu)", d: "Üç mumluk bir dizide birinci mumun fitiliyle üçüncü mumun fitili arasında kalan, fiyatın hızla geçip boş bıraktığı alan. Fiyat çoğu zaman bu boşluğa geri döner. **FVG** aracıyla kutula: bölge sağa doğru uzar, orta noktası (CE) noktalı çizgidir. Fiyat sonradan içine girince bölge o mumda biter ve solar." },
-          { t: "Order block (OB)", d: "Güçlü bir hareketten önceki son karşı yönlü mum. Fiyat geri geldiğinde tepki beklenen bölge. **Order block** aracı bölgeyi sağa uzatır; fiyat içine girince o mumda biter ve solar." },
-          { t: "Breaker block", d: "Kırılıp görevi tersine dönmüş order block: eski destek dirence, eski direnç desteğe dönüşür. **Breaker block** aracı kesik kenarla çizer." },
-          { t: "Likidite (BSL / SSL)", d: "Tepelerin üstünde (buy-side, BSL) ve diplerin altında (sell-side, SSL) biriken stop emirleri. Fiyat çoğu zaman önce bu likiditeyi alır. **Likidite** aracı tek tıkla seviyeyi işaretler." },
-          { t: "Eşit tepe / dip", d: "Aynı seviyede oluşmuş iki tepe ya da dip; üstünde ya da altında yoğun likidite vardır. **Eşit tepe/dip** aracı." },
-          { t: "BOS ve CHoCH", d: "**BOS** (yapı kırılımı): trend yönünde son tepenin ya da dibin aşılması. **CHoCH** (karakter değişimi): trendin tersine ilk kırılım. **Yapı kırılımı** aracı kırılan seviyeden kırılma noktasına bir çizgi çeker ve **BOS** yazar: yukarı kırılım yeşil, aşağı kırılım kırmızı. CHoCH için yanına **Metin** ekleyebilirsin." },
-          { t: "OTE (optimal giriş)", d: "Bir hareketin %62 ile %79 arasındaki düzeltme bölgesi. **Fib düzeltme** aracı 0.705 ve 0.79 seviyelerini de çizer ve 0,618–0,79 arasını, yani OTE bölgesini boyar." },
-          { t: "Süpürme (sweep)", d: "Fiyatın bir seviyeyi kısa süreliğine aşıp geri dönmesi; oradaki stoplar alınmıştır. PDH/PDL, önceki hafta ve Asya seviyelerinden biri süpürülünce alarm alabilirsin." },
-          { t: "PDH / PDL / PDC", d: "Önceki günün yükseği, düşüğü ve kapanışı. Grafikteki **Anahtar seviyeler** PDH ve PDL'yi her periyotta çizer; Asya H/L de ayarlardan açılır." },
-          { t: "PWH / PWL", d: "Önceki haftanın yükseği ve düşüğü." },
-          { t: "Asya H / L", d: "Asya seansının yükseği ve düşüğü. Londra seansında çoğu zaman bunlardan biri süpürülür." },
-          { t: "Gün açılışı", d: "Günün açılış fiyatı (**Daily Open**); fiyatın günün pahalı mı ucuz mu bölgesinde olduğunu okumak için referans." },
-        ],
-      },
-    ],
-  },
-
-  {
     id: "seviyeler",
     title: "Anahtar seviyeler ve seans tablosu",
     lead: "Her periyotta grafiğin üstünde duran iki gösterge: günün, haftanın, ayın açılışı ile önceki dönemin yükseği, düşüğü ve ortası, sağ üstte de killzone'ların ve gün/hafta/ayın istatistik tablosu. İkisi de başlangıçta açıktır ve **⌥H** ile öteki göstergelerle birlikte gizlenir.",
@@ -550,8 +525,8 @@ export const SECTIONS = [
           { ui: "Takvim · Liste", t: "Liste", d: "İşlemler en yenisi üstte, okumak için bir tablo: tarih, (bütün hesaplar seçiliyken) hesap, sembol, yön, setup, seans, **R**, **K/Z** ve kurallara uyup uymadığın. Bir satıra tıklamak o işlemin kartını sağda açar; düzenleme kartta yapılır ve her alan değişince kaydedilir (alanın yanında kısa bir **✓ kaydedildi** belirir). Klavyeyle: **↑ ↓** satır seçer, **Enter** kartın ilk alanına geçer, kartta **Esc** tabloya döner." },
           { ui: "+ İşlem", t: "Yeni işlem", d: "Bugünün tarihi ve saatiyle (Türkiye saati) boş bir kart açar. Sembol, yön ve giriş fiyatı girilince kaydedilir." },
           { ui: "Toplam · Breakout 5K geçti · Challenge", t: "Her hesabın kendi Journal'ı", d: "Takvimin üstündeki sekmeler. Her demo ve işlem yazdığın her hesap ayrı bir Journal'dır; sekmesinde durumu (sürüyor, geçti, kaldı) ve K/Z'si yazar. Bakiye, drawdown, limitler ve istatistikler o hesaba göredir; bir firmanın kurallarıyla açılan demoda o firmanın limitleri kullanılır. **Toplam** hepsini birlikte gösterir: K/Z'ler toplanır, çizgisi sıfırdan başlar. Journal, son işlem yaptığın hesapla açılır; tek hesabın varsa sekmeler çıkmaz." },
-          { t: "Kart", d: "İşlemin bütün alanları: tarih, saat, hesap, sembol, seans/KZ, yön, setup, HTF bias, lot, risk ($), giriş, stop, TP, çıkış, gece taşındı, K/Z ($, komisyon dahil), kurallara uydum, duygu, hata/ders, not, ekran görüntüsü. Başlığında sonuç (Kazanç/Zarar/BE), R, plan R:R ve risk % kendiliğinden hesaplanır. **✎** elle girdiğin işlemi grafikteki işlem penceresinde açar (sonucu mumlardan bulmak için), **✕** siler; birkaç saniye boyunca bildirimdeki **Geri al** silmeyi geri alır." },
-          { t: "Demo işlemleri", d: "Solunda bir çizgiyle görünür. Fiyat, lot, K/Z ve tarih demo hesaptan gelir ve kilitlidir; seans, setup, bias, duygu, ders ve not senin." },
+          { t: "Kart", d: "İşlemin bütün alanları: tarih, saat, hesap, sembol, seans/KZ, yön, setup, üst zaman yönü, lot, risk ($), giriş, stop, TP, çıkış, gece taşındı, K/Z ($, komisyon dahil), kurallara uydum, duygu, hata/ders, not, ekran görüntüsü. Başlığında sonuç (Kazanç/Zarar/BE), R, plan R:R ve risk % kendiliğinden hesaplanır. **✎** elle girdiğin işlemi grafikteki işlem penceresinde açar (sonucu mumlardan bulmak için), **✕** siler; birkaç saniye boyunca bildirimdeki **Geri al** silmeyi geri alır." },
+          { t: "Demo işlemleri", d: "Solunda bir çizgiyle görünür. Fiyat, lot, K/Z ve tarih demo hesaptan gelir ve kilitlidir; seans, setup, üst zaman yönü, duygu, ders ve not senin." },
           { t: "Excel", d: "Excel'in Journal sayfasındaki bütün sütunlar (MAE/MFE, bakiye, seriler…) dışa ve içe aktarmada aynen durur; ekranda tablo yalnız işlemleri ayırt eden sütunları gösterir." },
         ],
       },
@@ -572,12 +547,12 @@ export const SECTIONS = [
       { p: "En üstte **Bakiye ve drawdown** grafiği: işlem günlerinin gün sonu bakiyesi (başlangıç ve kâr hedefi çizgileriyle), her günün K/Z'si (günlük zarar limiti çizgisiyle) ve zirveden drawdown (drawdown limiti çizgisiyle), aynı zaman ekseninde. Üzerine gelince o günün tarihi, bakiyesi, K/Z'si, drawdown'ı ve işlem sayısı çıkar. Yalnız K/Z'si girilmiş işlemler bakiyeyi değiştirir; grafik için en az iki böyle gün gerekir." },
       { p: "**Ayrıntılar** (tıklayınca açılır, açık kaldığını hatırlar): seçili hesap için performans (kazanma oranı, ortalama kazanç/zarar, beklenti, toplam R, kâr faktörü, seriler, kurallara uyunca ve bozunca kazanma oranı), hesap durumu (bakiye, getiri, kâr hedefine kalan, maks. drawdown, drawdown limitine kalan, en kötü gün, ortalama risk, durum) ve seans, sembol, setup, gün ve yön bazında kırılımlar." },
       { h: "Ayarlar" },
-      { p: "Değişiklikler kendiliğinden kaydedilir: sayı alanı kutudan çıkınca, liste ve maliyet değiştiği anda (✓ Kaydedildi). **Hesap ve kurallar**: başlangıç bakiyesi, işlem başı risk hedefi, günlük zarar ve toplam drawdown limitleri, kâr hedefi. Bunlar her hesaba ayrı ayrı uygulanır; Demo hesap yalnız başlangıç bakiyesinde kendi başlangıcını kullanır; **Gelişmiş** altında breakeven eşiği ve fiyatsız işlem maliyeti. **Seçenek listeleri** (hesap, sembol, seans, setup, duygu, giriş TF, kural sürümü) etiket olarak: yazıp Enter ile eklenir, × ile çıkar. **Sembol maliyetleri** bir tablo: sembol ve değer yazıp **Ekle**; satırdaki değeri değiştirmek kaydeder, × siler. Varsayılanlar Trade_Journal_v2.xlsx'in Ayarlar sayfasındakilerdir." },
+      { p: "Değişiklikler kendiliğinden kaydedilir: sayı alanı kutudan çıkınca, liste ve maliyet değiştiği anda (✓ Kaydedildi). **Hesap ve kurallar**: başlangıç bakiyesi, işlem başı risk hedefi, günlük zarar ve toplam drawdown limitleri, kâr hedefi. Bunlar her hesaba ayrı ayrı uygulanır; Demo hesap yalnız başlangıç bakiyesinde kendi başlangıcını kullanır; **Gelişmiş** altında breakeven eşiği ve fiyatsız işlem maliyeti. **Seçenek listeleri** (hesap, sembol, seans, setup, duygu, giriş TF, kural sürümü) etiket olarak: yazıp Enter ile eklenir, × ile çıkar. **Sembol maliyetleri** bir tablo: sembol ve değer yazıp **Ekle**; satırdaki değeri değiştirmek kaydeder, × siler. **Hazır setler** bir yöntemin adlarını Setup listesine tek dokunuşla ekler: Genel, Destek-direnç, İndikatör, SMC, ICT, Fibonacci. Birkaçı birden açık olabilir; Genel ve ICT seans adlarını da getirir. Kapatınca yalnız o setin kullanılmayan adları çıkar: kendi yazdıkların ve işlemlerinde geçenler kalır." },
       { h: "Backtest" },
       { p: "Replay (geri oynatma) işlemlerin, Journal'dan ayrı bir defterde. Liste en yenisi üstte: tarih, sembol, setup, seans, **kural sürümü**, **örneklem**, **net R** ve **MFE**; satırda **!** varsa o işlemde bir sorun vardır. Satıra tıklamak kartını açar. Grafikte geri oynatma açıkken **İşlem kaydet** ile kaydettiğin işlem buraya düşer; **+ İşlem** ile elle de eklenir. Fiyat girmeden yalnız **Manuel R** ile de kaydedilebilir." },
       {
         items: [
-          { t: "Kart", d: "Tarih, saat, sembol, seans/KZ, yön, setup, HTF bias, giriş TF, **kural sürümü** (v1, v2…), **örneklem** (Geliştirme ya da Kör test), giriş, stop, TP, çıkış, manuel R, **MFE (R)** (stop vurulana kadar, en geç gün sonu, lehine gidilen en uzak nokta), tüm kurallar sağlandı mı, ekran görüntüsü, not." },
+          { t: "Kart", d: "Tarih, saat, sembol, seans/KZ, yön, setup, üst zaman yönü, giriş TF, **kural sürümü** (v1, v2…), **örneklem** (Geliştirme ya da Kör test), giriş, stop, TP, çıkış, manuel R, **MFE (R)** (stop vurulana kadar, en geç gün sonu, lehine gidilen en uzak nokta), tüm kurallar sağlandı mı, ekran görüntüsü, not." },
           { t: "Hesaplananlar", d: "Plan R:R, **brüt R** (manuel R ya da fiyattan), **maliyet (R)** (Ayarlar'daki sembol maliyeti ÷ stop mesafesi; fiyatsız işlemde ve maliyeti tanımsız sembolde **fiyatsız işlem maliyeti**), **net R**, sonuç, kümülatif net R, drawdown (R), seriler, challenge simülasyonunun deneme no, deneme ve gün K/Z yüzdesi ve **Geçti/Kaldı**." },
           { t: "Kontrol", d: "Satırda bir sorun varsa **!** çıkar, üzerine gelince ne olduğunu yazar: stop ya da TP yanlış tarafta, sonuç eksik, MFE sonuçtan küçük, MFE eksik, sürüm/örneklem eksik, sembol maliyeti yok. Boş değilse satırı düzelt." },
         ],
@@ -911,6 +886,31 @@ export const SECTIONS = [
           { t: "Hacim", d: "Forex'te hacim verisi yoktur; hacim çubukları ve VWAP boş kalır." },
           { t: "Ekonomik takvim (ForexFactory)", d: "Haftalık takvim saatte bir indirilir. Etki dereceleri prop firmaların \"kırmızı haber\" dediği ForexFactory derecelendirmesidir. Gerçekleşen değerler kaynakta yoktur; olayın adına tıklayıp ForexFactory'de bakabilirsin." },
           { t: "Saatler", d: "Barlar UTC'de saklanır. Saat dilimi seçimi yalnız gösterimi değiştirir; seans kutuları New York saatine göre çizilir." },
+        ],
+      },
+    ],
+  },
+
+  {
+    id: "ict",
+    title: "ICT kavramları",
+    lead: "ICT ve Smart Money ile çalışanlar için kavramlar ve hangi araçla işaretlendikleri:",
+    blocks: [
+      {
+        items: [
+          { t: "Killzone", d: "Kurumsal işlemlerin yoğunlaştığı seans pencereleri (New York saatiyle): **Asya** 20:00–00:00, **Londra** 02:00–05:00, **NY AM** 09:30–11:00, **NY öğle** 12:00–13:00, **NY PM** 13:30–16:00. Grafikte kutu olarak çizilir; günlükteki **Seans** etiketi de bunlardır." },
+          { t: "FVG (adil değer boşluğu)", d: "Üç mumluk bir dizide birinci mumun fitiliyle üçüncü mumun fitili arasında kalan, fiyatın hızla geçip boş bıraktığı alan. Fiyat çoğu zaman bu boşluğa geri döner. **FVG** aracıyla kutula: bölge sağa doğru uzar, orta noktası (CE) noktalı çizgidir. Fiyat sonradan içine girince bölge o mumda biter ve solar." },
+          { t: "Order block (OB)", d: "Güçlü bir hareketten önceki son karşı yönlü mum. Fiyat geri geldiğinde tepki beklenen bölge. **Order block** aracı bölgeyi sağa uzatır; fiyat içine girince o mumda biter ve solar." },
+          { t: "Breaker block", d: "Kırılıp görevi tersine dönmüş order block: eski destek dirence, eski direnç desteğe dönüşür. **Breaker block** aracı kesik kenarla çizer." },
+          { t: "Likidite (BSL / SSL)", d: "Tepelerin üstünde (buy-side, BSL) ve diplerin altında (sell-side, SSL) biriken stop emirleri. Fiyat çoğu zaman önce bu likiditeyi alır. **Likidite** aracı tek tıkla seviyeyi işaretler." },
+          { t: "Eşit tepe / dip", d: "Aynı seviyede oluşmuş iki tepe ya da dip; üstünde ya da altında yoğun likidite vardır. **Eşit tepe/dip** aracı." },
+          { t: "BOS ve CHoCH", d: "**BOS** (yapı kırılımı): trend yönünde son tepenin ya da dibin aşılması. **CHoCH** (karakter değişimi): trendin tersine ilk kırılım. **Yapı kırılımı** aracı kırılan seviyeden kırılma noktasına bir çizgi çeker ve **BOS** yazar: yukarı kırılım yeşil, aşağı kırılım kırmızı. CHoCH için yanına **Metin** ekleyebilirsin." },
+          { t: "OTE (optimal giriş)", d: "Bir hareketin %62 ile %79 arasındaki düzeltme bölgesi. **Fib düzeltme** aracı 0.705 ve 0.79 seviyelerini de çizer ve 0,618–0,79 arasını, yani OTE bölgesini boyar." },
+          { t: "Süpürme (sweep)", d: "Fiyatın bir seviyeyi kısa süreliğine aşıp geri dönmesi; oradaki stoplar alınmıştır. PDH/PDL, önceki hafta ve Asya seviyelerinden biri süpürülünce alarm alabilirsin." },
+          { t: "PDH / PDL / PDC", d: "Önceki günün yükseği, düşüğü ve kapanışı. Grafikteki **Anahtar seviyeler** PDH ve PDL'yi her periyotta çizer; Asya H/L de ayarlardan açılır." },
+          { t: "PWH / PWL", d: "Önceki haftanın yükseği ve düşüğü." },
+          { t: "Asya H / L", d: "Asya seansının yükseği ve düşüğü. Londra seansında çoğu zaman bunlardan biri süpürülür." },
+          { t: "Gün açılışı", d: "Günün açılış fiyatı (**Daily Open**); fiyatın günün pahalı mı ucuz mu bölgesinde olduğunu okumak için referans." },
         ],
       },
     ],

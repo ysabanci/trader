@@ -848,8 +848,8 @@ ICT concepts
 
 # 229
 
-Terminal, ICT ve Smart Money çalışmasına göre kuruldu. Kavramlar ve hangi araçla işaretlendikleri:
-Terminal is built around ICT and Smart Money study. The concepts and the tools that mark them:
+ICT ve Smart Money ile çalışanlar için kavramlar ve hangi araçla işaretlendikleri:
+For those who work with ICT and Smart Money, the concepts and the tools that mark them:
 
 # 233
 
@@ -2015,16 +2015,16 @@ The tabs above the calendar. Every demo and every account you log trades for is 
 Kart
 Card
 
-İşlemin bütün alanları: tarih, saat, hesap, sembol, seans/KZ, yön, setup, HTF bias, lot, risk ($), giriş, stop, TP, çıkış, gece taşındı, K/Z ($, komisyon dahil), kurallara uydum, duygu, hata/ders, not, ekran görüntüsü. Başlığında sonuç (Kazanç/Zarar/BE), R, plan R:R ve risk % kendiliğinden hesaplanır. **✎** elle girdiğin işlemi grafikteki işlem penceresinde açar (sonucu mumlardan bulmak için), **✕** siler; birkaç saniye boyunca bildirimdeki **Geri al** silmeyi geri alır.
-All the fields of a trade: date, time, account, symbol, session/killzone, side, setup, HTF bias, lots, risk ($), entry, stop, TP, exit, held overnight, P&L ($, commission included), followed rules, emotion, mistake/lesson, note, screenshot. In its header the result (Win/Loss/BE), R, planned R:R and risk % calculate themselves. **✎** opens a trade you entered by hand in the chart's trade window (to find the result from the candles). **✕** deletes it, and for a few seconds **Undo** in the notification reverses the delete.
+İşlemin bütün alanları: tarih, saat, hesap, sembol, seans/KZ, yön, setup, üst zaman yönü, lot, risk ($), giriş, stop, TP, çıkış, gece taşındı, K/Z ($, komisyon dahil), kurallara uydum, duygu, hata/ders, not, ekran görüntüsü. Başlığında sonuç (Kazanç/Zarar/BE), R, plan R:R ve risk % kendiliğinden hesaplanır. **✎** elle girdiğin işlemi grafikteki işlem penceresinde açar (sonucu mumlardan bulmak için), **✕** siler; birkaç saniye boyunca bildirimdeki **Geri al** silmeyi geri alır.
+All the fields of a trade: date, time, account, symbol, session/killzone, side, setup, higher-timeframe direction, lots, risk ($), entry, stop, TP, exit, held overnight, P&L ($, commission included), followed rules, emotion, mistake/lesson, note, screenshot. In its header the result (Win/Loss/BE), R, planned R:R and risk % calculate themselves. **✎** opens a trade you entered by hand in the chart's trade window (to find the result from the candles). **✕** deletes it, and for a few seconds **Undo** in the notification reverses the delete.
 
 # 544
 
 Demo işlemleri
 Demo trades
 
-Solunda bir çizgiyle görünür. Fiyat, lot, K/Z ve tarih demo hesaptan gelir ve kilitlidir; seans, setup, bias, duygu, ders ve not senin.
-Shown with a line on their left. Price, lots, P&L and date come from the demo account and are locked. Session, setup, bias, emotion, lesson and note are yours.
+Solunda bir çizgiyle görünür. Fiyat, lot, K/Z ve tarih demo hesaptan gelir ve kilitlidir; seans, setup, üst zaman yönü, duygu, ders ve not senin.
+Shown with a line on their left. Price, lots, P&L and date come from the demo account and are locked. Session, setup, higher-timeframe direction, emotion, lesson and note are yours.
 
 # 545
 
@@ -2085,8 +2085,8 @@ At the very top is the **Balance and drawdown** chart: the end-of-day balance of
 
 # 565
 
-Değişiklikler kendiliğinden kaydedilir: sayı alanı kutudan çıkınca, liste ve maliyet değiştiği anda (✓ Kaydedildi). **Hesap ve kurallar**: başlangıç bakiyesi, işlem başı risk hedefi, günlük zarar ve toplam drawdown limitleri, kâr hedefi. Bunlar her hesaba ayrı ayrı uygulanır; Demo hesap yalnız başlangıç bakiyesinde kendi başlangıcını kullanır; **Gelişmiş** altında breakeven eşiği ve fiyatsız işlem maliyeti. **Seçenek listeleri** (hesap, sembol, seans, setup, duygu, giriş TF, kural sürümü) etiket olarak: yazıp Enter ile eklenir, × ile çıkar. **Sembol maliyetleri** bir tablo: sembol ve değer yazıp **Ekle**; satırdaki değeri değiştirmek kaydeder, × siler. Varsayılanlar Trade_Journal_v2.xlsx'in Ayarlar sayfasındakilerdir.
-Changes are saved automatically: a number field when you leave it, lists and costs the moment they change (✓ Saved). **Account and rules**: starting balance, risk per trade target, daily loss and max drawdown limits, profit target. These apply to each account separately; the Demo account uses its own start only for the starting balance. Under **Advanced**: the breakeven threshold and the cost of a trade without a price. **Dropdown lists** (account, symbol, session, setup, emotion, entry TF, rule version) are tags: type and press Enter to add, × to remove. **Symbol costs** is a table: type a symbol and a value and press **Add**; changing a value in a row saves it, × deletes it. The defaults are the ones on the Settings sheet of Trade_Journal_v2.xlsx.
+Değişiklikler kendiliğinden kaydedilir: sayı alanı kutudan çıkınca, liste ve maliyet değiştiği anda (✓ Kaydedildi). **Hesap ve kurallar**: başlangıç bakiyesi, işlem başı risk hedefi, günlük zarar ve toplam drawdown limitleri, kâr hedefi. Bunlar her hesaba ayrı ayrı uygulanır; Demo hesap yalnız başlangıç bakiyesinde kendi başlangıcını kullanır; **Gelişmiş** altında breakeven eşiği ve fiyatsız işlem maliyeti. **Seçenek listeleri** (hesap, sembol, seans, setup, duygu, giriş TF, kural sürümü) etiket olarak: yazıp Enter ile eklenir, × ile çıkar. **Sembol maliyetleri** bir tablo: sembol ve değer yazıp **Ekle**; satırdaki değeri değiştirmek kaydeder, × siler. **Hazır setler** bir yöntemin adlarını Setup listesine tek dokunuşla ekler: Genel, Destek-direnç, İndikatör, SMC, ICT, Fibonacci. Birkaçı birden açık olabilir; Genel ve ICT seans adlarını da getirir. Kapatınca yalnız o setin kullanılmayan adları çıkar: kendi yazdıkların ve işlemlerinde geçenler kalır.
+Changes are saved automatically: a number field when you leave it, lists and costs the moment they change (✓ Saved). **Account and rules**: starting balance, risk per trade target, daily loss and max drawdown limits, profit target. These apply to each account separately; the Demo account uses its own start only for the starting balance. Under **Advanced**: the breakeven threshold and the cost of a trade without a price. **Dropdown lists** (account, symbol, session, setup, emotion, entry TF, rule version) are tags: type and press Enter to add, × to remove. **Symbol costs** is a table: type a symbol and a value and press **Add**; changing a value in a row saves it, × deletes it. **Ready-made sets** add the names of a way of trading to the Setup list in one press: General, Support/resistance, Indicators, SMC, ICT, Fibonacci. Several can be on at once; General and ICT bring session names too. Turning one off removes only its unused names: what you typed yourself and what your trades use stay.
 
 # 567
 
@@ -2095,8 +2095,8 @@ Replay trades, in a notebook separate from the Journal. The list shows the newes
 
 # 570
 
-Tarih, saat, sembol, seans/KZ, yön, setup, HTF bias, giriş TF, **kural sürümü** (v1, v2…), **örneklem** (Geliştirme ya da Kör test), giriş, stop, TP, çıkış, manuel R, **MFE (R)** (stop vurulana kadar, en geç gün sonu, lehine gidilen en uzak nokta), tüm kurallar sağlandı mı, ekran görüntüsü, not.
-Date, time, symbol, session/KZ, side, setup, HTF bias, entry TF, **rule version** (v1, v2…), **sample** (Development or Blind test), entry, stop, TP, exit, manual R, **MFE (R)** (the furthest point price went in your favor before the stop was hit, or by the end of the day at the latest), whether all rules were met, screenshot, note.
+Tarih, saat, sembol, seans/KZ, yön, setup, üst zaman yönü, giriş TF, **kural sürümü** (v1, v2…), **örneklem** (Geliştirme ya da Kör test), giriş, stop, TP, çıkış, manuel R, **MFE (R)** (stop vurulana kadar, en geç gün sonu, lehine gidilen en uzak nokta), tüm kurallar sağlandı mı, ekran görüntüsü, not.
+Date, time, symbol, session/KZ, side, setup, higher-timeframe direction, entry TF, **rule version** (v1, v2…), **sample** (Development or Blind test), entry, stop, TP, exit, manual R, **MFE (R)** (the furthest point price went in your favor before the stop was hit, or by the end of the day at the latest), whether all rules were met, screenshot, note.
 
 # 571
 

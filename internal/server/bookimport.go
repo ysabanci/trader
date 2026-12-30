@@ -200,7 +200,7 @@ func norm(s string) string {
 // A file exported in English has them in English (bookexport.go), and either is
 // read whatever language its reader has now.
 var bookHeads = []string{
-	"Tarih", "Giriş saati (TR)", "Saat (TR)", "Saat", "Hesap", "Parite", "Seans / KZ", "Seans", "Yön", "Setup", "HTF Bias", "Lot", "Risk ($)",
+	"Tarih", "Giriş saati (TR)", "Saat (TR)", "Saat", "Hesap", "Parite", "Seans / KZ", "Seans", "Yön", "Setup", "Üst zaman yönü", "HTF Bias", "Lot", "Risk ($)",
 	"Giriş", "Stop", "TP", "Çıkış", "Gece taşındı?", "K/Z ($)", "Kurallara uydum?", "Tüm kurallar sağlandı?", "Duygu", "Hata / Ders",
 	"Ekran görüntüsü (link)", "Not", "Giriş TF", "Kural sürümü", "Örneklem", "Manuel R (fiyatsız)", "MFE (R)",
 	"Başlangıç bakiyesi ($)", "İşlem başı risk hedefi", "Günlük maks. kayıp limiti", "Maks. toplam drawdown limiti", "Kâr hedefi",
@@ -236,7 +236,7 @@ var importColumns = func() map[string]string {
 		"session":     {"Seans / KZ", "Seans"},
 		"side":        {"Yön"},
 		"setup":       {"Setup"},
-		"bias":        {"HTF Bias"},
+		"bias":        {"Üst zaman yönü", "HTF Bias"},
 		"lots":        {"Lot"},
 		"riskUsd":     {"Risk ($)"},
 		"entry":       {"Giriş"},
@@ -331,6 +331,27 @@ type importRow struct {
 
 // word is a cell whose words are data, as they are kept.
 func (x importRow) word(field string) string { return keptAs(field, x.text(field)) }
+
+// biasNames is the higher timeframe's direction as the journal keeps it, by every
+// name a file may have it under: today's, those before them, the English.
+var biasNames = func() map[string]string {
+	m := map[string]string{}
+	for kept, names := range map[string][]string{
+		"Bullish": {"Yükseliş", "Bullish"}, "Bearish": {"Düşüş", "Bearish"}, "Nötr": {"Yatay", "Nötr", "Sideways", "Neutral"},
+	} {
+		for _, n := range names {
+			m[norm(n)] = kept
+		}
+	}
+	return m
+}()
+
+func biasKept(s string) string {
+	if kept, ok := biasNames[norm(s)]; ok {
+		return kept
+	}
+	return s
+}
 
 func (x importRow) cell(field string) xlsx.Cell {
 	if c := x.cols[field]; c > 0 {
@@ -508,7 +529,7 @@ func (x importRow) trade(bookName string) (journal.Trade, string, error) {
 		t.ExitTime = t.EntryTime
 	}
 
-	t.Account, t.SessionTag, t.Setup, t.Bias = x.word("account"), x.word("session"), x.word("setup"), x.word("bias")
+	t.Account, t.SessionTag, t.Setup, t.Bias = x.word("account"), x.word("session"), x.word("setup"), biasKept(x.text("bias"))
 	t.Overnight, t.RulesOK, t.Emotion = x.word("overnight"), x.word("rulesOk"), x.word("emotion")
 	t.Lesson, t.Note = x.text("lesson"), x.text("note")
 	if bookName == journal.BookBacktest {
