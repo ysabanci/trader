@@ -379,6 +379,7 @@ var guestWrites = func() map[string]bool {
 	for _, line := range strings.Fields(`
 		POST:/api/demo/start POST:/api/demo/count POST:/api/demo/pick POST:/api/demo/next POST:/api/demo/leave POST:/api/demo/reset POST:/api/demo/fees
 		POST:/api/demo/orders POST:/api/demo/orders/{id} DELETE:/api/demo/orders/{id} POST:/api/demo/positions/{id} POST:/api/demo/positions/{id}/close
+		POST:/api/demo/positions/{id}/follow POST:/api/demo/close
 		POST:/api/prop/profiles DELETE:/api/prop/profiles/{id} POST:/api/prop/account DELETE:/api/prop/account
 		POST:/api/alerts PATCH:/api/alerts DELETE:/api/alerts
 		POST:/api/watchlist DELETE:/api/watchlist POST:/api/watchlist/favorite POST:/api/watchlist/order

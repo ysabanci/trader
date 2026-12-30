@@ -233,6 +233,27 @@ func TestAGuestHasAnAccountOfTheirOwn(t *testing.T) {
 
 // Whatever a visitor left when the service stopped goes as it starts again, and
 // nobody else's.
+// A guest's demo does all that a demo does: a new action of it is a guest's too, and
+// one forgotten in the list would say an account is needed for it.
+func TestAGuestTakesEveryActionOfTheDemo(t *testing.T) {
+	n := 0
+	for _, file := range []string{"demo.go", "demotrials.go"} {
+		src, err := os.ReadFile(file)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, m := range regexp.MustCompile(`HandleFunc\("((?:POST|PUT|PATCH|DELETE) /api/demo[^"]*)"`).FindAllSubmatch(src, -1) {
+			n++
+			if !guestWrites[string(m[1])] {
+				t.Errorf("%s ziyaretçinin listesinde yok", m[1])
+			}
+		}
+	}
+	if n < 12 {
+		t.Fatalf("yalnız %d adres okundu", n)
+	}
+}
+
 func TestClearGuestsLeavesAccountsAlone(t *testing.T) {
 	e := guestEnv(t)
 	for _, own := range []string{"guest:abc", "guest", "user:1"} {
