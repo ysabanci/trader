@@ -434,6 +434,16 @@ try {
     // Half of it, then the rest, from the page's card.
     await js(`document.querySelector('.pz-card').click()`); await sleep(700);
     const press = (text) => js(`[...document.querySelectorAll('#sp-position .pz-acts button')].find((b) => b.textContent === ${JSON.stringify(text)}).click()`);
+    // With an SL the sheet can have it move by itself: two switches under the boxes.
+    const switches = () => js(`[...document.querySelectorAll('#sp-position .pz-follow .pz-row')].map((b) => b.getAttribute('aria-checked') + ' ' + b.innerText.replace(/\\s+/g, ' '))`);
+    const turn = (n) => js(`document.querySelectorAll('#sp-position .pz-follow .pz-row')[${n}].click()`);
+    const still = await switches();
+    await turn(0); await sleep(1300);
+    const going = await switches(), sheetFits = await js(`(() => { const p = document.getElementById('sp-position'); return p.scrollWidth <= p.clientWidth; })()`);
+    await shot("phone_follow");
+    await turn(0); await sleep(1300);
+    check("P23f SL varken Takip eden stop ve 1R'de başabaş anahtarları; açılınca uzaklığı yazıyor", still.join("|") === "false Takip eden stop kapalı|false 1R'de başabaş kapalı"
+      && /^true Takip eden stop [\d,.]+ geriden\|false 1R'de başabaş kapalı$/.test(going.join("|")) && sheetFits && (await switches()).join("|") === still.join("|"), JSON.stringify({ still, going, sheetFits }));
     await press("Yarısını kapat"); await sleep(400);
     await answer(js); await sleep(1300);
     const halved = await acts();
