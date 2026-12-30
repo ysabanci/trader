@@ -479,17 +479,17 @@ function toLose(m, v) {
     limitTip(m, v, x));
 }
 
-// toPass is what is still to be made, null in a phase without a target. A demo
-// counts what is closed; one that asks for days too does not pass by it alone.
+// toPass is what is still to be made, null in a phase without a target. It goes
+// with the open trades, and a demo passes once they are closed; one that asks for
+// days too does not pass by it alone.
 function toPass(m, v) {
   const t = m.target, cash = cashOf(v.profile);
   if (!t) return null;
   const days = v.trial?.trial.progress.missing?.some((x) => x !== "target"), open = !!v.trial && v.positions.length > 0;
   const wants = v.trial ? asks(v.trial).join(" · ") : "";
-  const tip = v.trial ? `Kalan = hedef bakiye − bakiye = ${money(t.level)} − ${money(v.standing.balance)}\nAçık işlemler kapanınca sayılır`
-    : `Kalan = hedef bakiye − net değer = ${money(t.level)} − ${money(m.equity)}`;
+  const tip = `Kalan = hedef bakiye − net değer = ${money(t.level)} − ${money(m.equity)}`;
   if (t.left <= 0) return side("reached", "hedef tamam", days ? "firmanın istediği günler dolunca geçersin" : open ? "açık işlemler kapanınca geçersin" : "", wants, tip);
-  return side("", cash(t.left), days || !v.trial ? "kazanırsan hedef dolar" : "kazanırsan geçersin", wants || (open ? "kapanan işlemler sayılır" : ""), tip);
+  return side("", cash(t.left), days || !v.trial ? "kazanırsan hedef dolar" : "kazanırsan geçersin", wants || (open ? "açık işlemler kapanınca sayılır" : ""), tip);
 }
 
 const row = (name, value, tone = "", tip = "") => el("div", { class: "gr" }, [

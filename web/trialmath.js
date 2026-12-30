@@ -15,7 +15,9 @@ export function standing(view, equity, best = equity) {
   const a = view.account, t = view.trial, limits = a.rules;
   const room = (floor, limit) => (floor === null || floor === undefined ? null
     : { floor, limit, left: equity - floor, used: clamp(1 - (equity - floor) / limit) });
-  const target = t.progress.target, made = a.balance - a.start, limit = limits.initialBalance * limits.maxLossPct / 100;
+  // The target is measured like the limits, by the net worth: what is left to it
+  // goes with an open trade. The firm counts it once the trade is closed.
+  const target = t.progress.target, made = equity - a.start, limit = limits.initialBalance * limits.maxLossPct / 100;
   const climbed = limits.trailStopsAtInitial ? Math.min(best - limit, limits.initialBalance) : best - limit;
   return {
     day: room(t.dayFloor, t.dayStart - t.dayFloor),

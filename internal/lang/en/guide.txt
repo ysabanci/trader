@@ -2650,8 +2650,8 @@ What is left of the nearer limit; which one it is stands under it. The **daily l
 … kazanırsan geçersin
 … to make before you pass
 
-Hedefe kalan. Demoda yalnız kapanan işlemler sayılır; firma en az gün de istiyorsa kaçının dolduğu altında yazar.
-What is left to the target. In a demo only closed trades count; where the firm asks for a number of days too, how many are done stands under it.
+Hedefe kalan; açık işlemle birlikte oynar. Demoda hedef, açık işlemler kapanınca sayılır; firma en az gün de istiyorsa kaçının dolduğu altında yazar.
+What is left to the target; it moves with an open trade. In a demo the target counts once the open trades close; where the firm asks for a number of days too, how many are done stands under it.
 
 Açık pozisyonların hepsi stop olsa yakın limite ne kalır. Stopsuz pozisyon varsa uyarır: zararı sınırsızdır.
 What would be left to the nearer limit if all your open positions were stopped out. It warns you of a position without a stop: its loss is unlimited.
