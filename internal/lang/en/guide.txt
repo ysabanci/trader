@@ -1739,6 +1739,12 @@ Lots, SL, TP
 SL ve TP isteğe bağlıdır; verilirse doğru tarafta olmalıdır (long'da SL altta, TP üstte). Bilet SL'de ve TP'de kaç dolar edeceğini, bakiyenin yüzde kaçı olduğunu ve R oranını yazar.
 SL and TP are optional; if you give them, they must be on the right side (for a long, SL below and TP above). The ticket shows how many dollars you'd make at SL and at TP, what percent of your balance that is, and the R ratio.
 
+Riskten lot
+Lots from the risk
+
+Stop vurursa bakiyenin yüzde kaçı gitsin: yazınca lotu stop'a göre hesaplar, komisyonu da sayar ve lot adımına aşağı yuvarlar. SL gerekir. Yazdığın yüzde bu cihazda hatırlanır; lotu elle yazınca bırakılır ve kutu o lotun riskini gösterir.
+What share of the balance a stop may cost: type it and the lots are worked out from the stop, the commission in them, rounded down to the lot step. It needs an SL. The percent is remembered on this device; typing lots lets go of it, and the box then shows the risk of those lots.
+
 # 472
 
 Enter · Esc
@@ -1831,6 +1837,12 @@ Balance changes only when a trade closes. Equity also includes the live value of
 
 Açık pozisyonlar; SL ve TP kutusuna yazıp Enter'a basmak taşır, **Kapat** piyasa fiyatından kapatır. Kapatmadan önce o anki K/Z'siyle sorar; pencerede **Bir daha sorma** işaretlenirse sormaz, panelin üstündeki **Sormadan kapatıyor** yazısına basınca yine sorar. Sembole tıklamak grafiği o sembole götürür.
 Your open positions. Type in the SL or TP box and press Enter to move it. **Close** closes at the market price. It asks first, with the P&L at that moment; tick **Don't ask again** in the window and it no longer does, press **Closes without asking** at the top of the panel and it asks again. Click a symbol to take the chart to it.
+
+Hepsini birden kapatmak
+Closing everything at once
+
+İki ya da daha çok pozisyon açıkken listenin başında (telefonda sonunda) çıkar. Toplam K/Z'siyle sorar ve hepsini piyasa fiyatından kapatır; piyasası kapalı olan açık kalır.
+Shows at the top of the list (at its end on a phone) while two or more positions are open. It asks, with their P&L together, and closes them all at the market price; one whose market is closed stays open.
 
 # 490
 
@@ -3651,8 +3663,8 @@ A three-point curve: start, bend and end.
 
 # 1012
 
-Giriş fiyatına bir kez tıkla: stop altta, hedef üstte, 2R uzakta gelir. Çizgileri her yerinden tutup sürükle; tıkladığın yerden basılı tutup çekersen stop da o an seçilir. Risk (kırmızı) ve kazanç (yeşil) alanlarını, her birinin girişe uzaklığını ve kazancın riske oranını (**2.50R** gibi) gösterir.
-Click your entry price once: the stop comes below and the target above, 2R away. Take a line anywhere along it and drag; hold and pull from where you clicked and the stop is chosen at the same time. It shows the risk (red) and reward (green) areas, how far each is from the entry, and the reward-to-risk ratio (such as **2.50R**).
+Giriş fiyatına bir kez tıkla: stop altta, hedef üstte, 2R uzakta gelir. Çizgileri her yerinden tutup sürükle; tıkladığın yerden basılı tutup çekersen stop da o an seçilir. Risk (kırmızı) ve kazanç (yeşil) alanlarını, her birinin girişe uzaklığını ve kazancın riske oranını (**2.50R** gibi) gösterir. Seçiliyken üstteki çubukta çıkan **Emir ver**, giriş, SL ve TP'yi demo biletine taşır: giriş şu anki fiyattaysa piyasa, değilse limit ya da stop emri olur.
+Click your entry price once: the stop comes below and the target above, 2R away. Take a line anywhere along it and drag; hold and pull from where you clicked and the stop is chosen at the same time. It shows the risk (red) and reward (green) areas, how far each is from the entry, and the reward-to-risk ratio (such as **2.50R**). While it is selected, **Order** in the bar above carries the entry, SL and TP to the demo ticket: a market order if the entry is the price of now, a limit or stop order otherwise.
 
 # 1013
 

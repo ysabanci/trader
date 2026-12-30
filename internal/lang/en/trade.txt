@@ -1636,6 +1636,36 @@ Close position
 Pozisyon kapatılsın mı?
 Close the position?
 
+`${open.length} pozisyon kapatılsın mı?`
+`Close ${open.length} position${open.length === 1 ? "" : "s"}?`
+
+Açık pozisyonların piyasası şu an kapalı.
+The markets of your open positions are closed right now.
+
+`${done.closed} pozisyon kapandı: ${usd(done.pnl)}${stay ? ` · açık kalan: ${stay} (piyasası kapalı)` : ""}`
+`${done.closed} position${done.closed === 1 ? "" : "s"} closed: ${usd(done.pnl)}${stay ? ` · still open: ${stay} (market closed)` : ""}`
+
+SL gir
+enter SL
+
+Stop vurursa bakiyenin yüzde kaçı gitsin: yazınca lotu stop'a göre hesaplar
+What share of the balance a stop may cost: type it and the lots are worked out from the stop
+
+risk için stop gir
+enter a stop to size by risk
+
+`en küçük lot (${lotsText(least)}) bile bu riski aşar`
+`even the smallest lot (${lotsText(least)}) risks more than that`
+
+Emir ver
+Order
+
+Bu kutunun girişi, SL'i ve TP'siyle demo emri
+A demo order with this box's entry, SL and TP
+
+Demo emri ver…
+Place a demo order…
+
 Yarısı kapatılsın mı?
 Close half of it?
 

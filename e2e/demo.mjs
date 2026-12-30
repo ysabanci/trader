@@ -37,6 +37,16 @@ try {
   const tk = await js(`({ go: document.getElementById('dt-go').textContent, read: document.getElementById('dt-read').textContent })`);
   check("D5 bilet: AL 0.1 piyasa", /AL 0\.1 · piyasa/.test(tk.go), tk.go);
   check("D6 bilet: SL ve TP'de tutar, R", /SL'de −\d/.test(tk.read) && /TP'de \+\d/.test(tk.read) && /R (1\.9|2\.[01])/.test(tk.read), tk.read);
+  // One percent of 100,000 is 1,000 $, some 600 $ away: about 1.66 lots, never more
+  // than the risk. Lots typed after it let go of the percent and show their own.
+  const sized = await js(`(async () => { const t = document.getElementById('demo-ticket'), wait = () => new Promise((r) => setTimeout(r, 300));
+    const set = (id, v) => { const i = t.querySelector(id); i.value = v; i.dispatchEvent(new Event('input', { bubbles: true })); };
+    const own = t.querySelector('#dt-risk').value; set('#dt-risk', '1'); await wait();
+    const out = { own, lots: Number(t.querySelector('#dt-lots').value), read: t.querySelector('#dt-read').textContent, kept: localStorage.getItem('demo.risk') };
+    set('#dt-lots', '0.1'); await wait();
+    return { ...out, back: t.querySelector('#dt-risk').value, left: localStorage.getItem('demo.risk') }; })()`);
+  check("D6b risk yazınca lot stop'tan: %1 bakiyenin yüzde birini aşmıyor; lot yazınca risk ona göre", /^0\.0[5-7]$/.test(sized.own) && sized.lots > 1.4 && sized.lots < 1.9
+    && /SL'de −(9[789]\d|1,000)[.\d]* \$ \((0\.9[789]|1\.00)%\)/.test(sized.read) && sized.kept === "1" && /^0\.0[5-7]$/.test(sized.back) && sized.left === null, JSON.stringify(sized));
   await shot("demo_ticket");
   await js(`document.getElementById('dt-go').click()`); await sleep(1500);
   v = (await api("/api/demo")).body;
@@ -362,6 +372,34 @@ try {
     const again = { quiet: await quiet(), kept: await js(`localStorage.getItem('demo.closeask')`) };
     check("D27b Bir daha sorma: sonraki kapanış sormuyor, panel söylüyor; yazıya basınca yine soracak",
       said && !unasked.asked && !unasked.open && !again.quiet && again.kept === null, JSON.stringify({ said, unasked, again }));
+  }
+
+  // Everything at once, after one question with what it makes together.
+  {
+    const start = (await api("/api/demo")).body.positions.length;
+    for (const lots of [0.1, 0.2]) await api("/api/demo/orders", { method: "POST", body: JSON.stringify({ symbol: "binance:BTCUSDT", side: "long", type: "market", lots, price: 0, stop: 0, target: 0 }) });
+    await sleep(1500);
+    await js(`document.querySelector('#dd-body [data-all]').click()`); await sleep(400);
+    const asked = await closing(js);
+    await shot("demo_close_all");
+    await answer(js); await sleep(1500);
+    const gone = { open: (await api("/api/demo")).body.positions.length, button: await js(`!!document.querySelector('#dd-body [data-all]')`), toast: await js(`document.getElementById('toast').textContent`) };
+    check("D28 Hepsini kapat: tek soru, toplam K/Z, hepsi kapanıyor", start === 0 && asked?.title === "2 pozisyon kapatılsın mı?" && asked.what === "BTCUSDT" && /^[+−]?[\d,.]+ \$$/.test(asked.makes)
+      && gone.open === 0 && !gone.button && /^2 pozisyon kapandı: [+−]?[\d,.]+ \$$/.test(gone.toast), JSON.stringify({ start, asked, gone }));
+  }
+
+  // A position drawing's order: at market where its entry is the price of now, on
+  // the waiting side anywhere else.
+  {
+    const box = (side, at) => js(`(async () => { const d = await import('@/demo.js'), { quotes } = await import('@/core.js'), px = quotes.get('binance:BTCUSDT').price;
+      await d.tradeBox('${side}', [px * ${at}, px * ${at} * ${side === "long" ? 0.99 : 1.01}, px * ${at} * ${side === "long" ? 1.02 : 0.98}], document.getElementById('dq-buy'));
+      await new Promise((r) => setTimeout(r, 300)); const t = document.getElementById('demo-ticket'), v = (id) => Number(t.querySelector(id).value);
+      const out = { side: t.querySelector('.dt-side.on').dataset.side, type: t.querySelector('.dt-types .on').dataset.type, price: v('#dt-price') / px, stop: v('#dt-stop') / px, target: v('#dt-target') / px };
+      t.querySelector('[data-act="close"]').click(); return out; })()`);
+    const now = await box("long", 1), low = await box("long", 0.97), high = await box("short", 0.97);
+    const near = (a, b) => Math.abs(a - b) < 0.002;
+    check("D29 kutudan emir: giriş fiyattaysa piyasa, altta al limit, sat stop; SL ve TP kutudan", now.type === "market" && now.side === "long" && near(now.stop, 0.99) && near(now.target, 1.02)
+      && low.type === "limit" && near(low.price, 0.97) && near(low.stop, 0.97 * 0.99) && high.side === "short" && high.type === "stop" && near(high.target, 0.97 * 0.98), JSON.stringify({ now, low, high }));
   }
 
   // Off again: the panel goes, the chart has its room back.

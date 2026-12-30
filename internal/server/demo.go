@@ -62,6 +62,7 @@ func (s *Server) routeDemo(mux *http.ServeMux) {
 	mux.HandleFunc("DELETE /api/demo/orders/{id}", s.demoCancel)
 	mux.HandleFunc("POST /api/demo/positions/{id}", s.demoModify)
 	mux.HandleFunc("POST /api/demo/positions/{id}/close", s.demoClose)
+	mux.HandleFunc("POST /api/demo/close", s.demoCloseAll)
 	mux.HandleFunc("POST /api/demo/reset", s.demoReset)
 	mux.HandleFunc("POST /api/demo/fees", s.demoSetFees)
 	s.routeDemoTrials(mux)
@@ -317,6 +318,31 @@ func (s *Server) demoClose(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, http.StatusOK, p)
+}
+
+// demoCloseAll closes everything open in one demo: how many, what they put on
+// the balance, and the symbols whose market is shut and stay open.
+func (s *Server) demoCloseAll(w http.ResponseWriter, r *http.Request) {
+	if !s.demoReady(w) {
+		return
+	}
+	var req struct {
+		Demo int64 `json:"demo"`
+	}
+	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 1<<12)).Decode(&req); err != nil {
+		writeErr(w, http.StatusBadRequest, fmt.Errorf("geçersiz istek: %w", err))
+		return
+	}
+	done, left, booked, err := s.demo.CloseAll(owner(r), req.Demo)
+	if err != nil {
+		demoErr(w, err)
+		return
+	}
+	stay := make([]string, 0, len(left))
+	for _, p := range left {
+		stay = append(stay, p.Symbol)
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"closed": len(done), "pnl": booked, "left": stay})
 }
 
 func (s *Server) demoReset(w http.ResponseWriter, r *http.Request) {

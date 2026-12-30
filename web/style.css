@@ -2093,6 +2093,7 @@ td { font-family: var(--mono); font-variant-numeric: tabular-nums; }
   .pz-pair i, .pz-pair small, .pz-note { color: var(--text-muted); } .pz-pair small { font-size: inherit; white-space: nowrap; }
   .pz-bare, .pz-note { display: block; margin-top: 7px; } .pz-bare { color: var(--warn); } .pz-note { font-size: 13px; }
   .pz-none { margin: 22px 6px 14px; font-size: 15px; color: var(--text-2); }
+  .pz-all { width: 100%; min-height: 48px; margin-top: 12px; border-radius: var(--r-l); font-size: 15px; }
   .pz .primary { min-height: 44px; padding: 0 18px; font-size: 15px; }
   .pz-others { margin-top: 24px; padding: 0 6px; } .pz-others p { margin: 0 0 2px; font-size: 13px; color: var(--text-muted); }
   .pz-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%; min-height: 48px; border-bottom: 1px solid var(--border); font-size: 15px; }
@@ -2747,6 +2748,7 @@ html:not(.guest) .guest-only, html.guest .no-guest { display: none !important; }
 .dd-body { flex: 1; overflow: auto; min-height: 150px; }
 .demo-dock { overflow: auto; }
 .dd-empty { margin: 0; padding: 18px 8px; color: var(--text-muted); }
+.dd-all { display: flex; justify-content: flex-end; padding: 8px 8px 0; }
 /* A position, order or closed trade: symbol, side and result on top, the
    figures in a three-column grid, the time and the actions at the foot. */
 .dd-card { padding: 9px 8px; border-bottom: 1px solid var(--border); }

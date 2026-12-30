@@ -5,6 +5,7 @@
 import { canAlert, openAlertDialog } from "./alerts.js";
 import { $, css, el, guard, placeMenu, svg } from "./core.js";
 import { state } from "./chart.js";
+import { tradeBox } from "./demo.js";
 import { RAIL_ICON, deleteSelectedDrawing, openDrawingMenu, openStylePanel } from "./drawui.js";
 import { closeMenu, holdMenu } from "./popmenu.js";
 import { PALETTE, TOOLS } from "./tools.js";
@@ -49,6 +50,8 @@ function buttons(item) {
   const coloured = !def.side, lined = coloured && !def.prompt;
   const ink = PALETTE.find((c) => c.color === look.color);
   return [
+    def.side ? button("Bu kutunun girişi, SL'i ve TP'siyle demo emri", el("span", { class: "db-w", text: "Emir ver" }),
+      (ev) => tradeBox(def.side > 0 ? "long" : "short", item.points.map((p) => p.price), ev.currentTarget)) : null,
     coloured ? button("Renk", [svg(ICON.pen), el("i", { class: "db-ink", style: `background:${ink ? css(ink.token) : look.color}` })],
       (ev) => popFrom(ev.currentTarget, "db-colours", PALETTE.map((c) => el("button", {
         type: "button", class: c === ink ? "on" : "", style: `background:${css(c.token)}`, title: c.name, "aria-label": c.name, onclick: () => set({ color: c.color }),
