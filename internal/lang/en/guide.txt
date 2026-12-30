@@ -1832,6 +1832,12 @@ Balance changes only when a trade closes. Equity also includes the live value of
 Açık pozisyonlar; SL ve TP kutusuna yazıp Enter'a basmak taşır, **Kapat** piyasa fiyatından kapatır. Kapatmadan önce o anki K/Z'siyle sorar; pencerede **Bir daha sorma** işaretlenirse sormaz, panelin üstündeki **Sormadan kapatıyor** yazısına basınca yine sorar. Sembole tıklamak grafiği o sembole götürür.
 Your open positions. Type in the SL or TP box and press Enter to move it. **Close** closes at the market price. It asks first, with the P&L at that moment; tick **Don't ask again** in the window and it no longer does, press **Closes without asking** at the top of the panel and it asks again. Click a symbol to take the chart to it.
 
+Hepsini birden kapatmak
+Closing everything at once
+
+İki ya da daha çok pozisyon açıkken listenin başında (telefonda sonunda) çıkar. Toplam K/Z'siyle sorar ve hepsini piyasa fiyatından kapatır; piyasası kapalı olan açık kalır.
+Shows at the top of the list (at its end on a phone) while two or more positions are open. It asks, with their P&L together, and closes them all at the market price; one whose market is closed stays open.
+
 # 490
 
 BE · ½

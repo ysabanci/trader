@@ -4,7 +4,7 @@
 
 import { alertAt, alertMenuItems, canAlert, openAlertDialog } from "./alerts.js";
 import { $, $$, css, el, guard, placeMenu, svg, toast, FINGER, onPlot, touchIsClaimed } from "./core.js";
-import { demoMenuItems, demoLabel } from "./demo.js";
+import { demoMenuItems, demoLabel, tradeBox } from "./demo.js";
 import { PALETTE, TOOLS, TOOL_GROUPS, lookOf } from "./tools.js";
 import { TF_SECONDS, leaveSnapshot, price, state } from "./chart.js";
 import { holdMenu, closeMenu } from "./popmenu.js";
@@ -255,6 +255,7 @@ export function openDrawingMenu(item, x, y) {
     row("Canlı çizimlere dön", "", () => leaveSnapshot()),
   ]) : el("div", { class: "rail-menu draw-ctx" }, [
     el("div", { class: "grp", text: def.name || item.tool }),
+    def.side ? row("Demo emri ver…", "", () => tradeBox(def.side > 0 ? "long" : "short", item.points.map((p) => p.price), anchor)) : null,
     canAlert(item.tool)
       ? row("Alarm kur…", "", () => openAlertDialog({ symbol: state.symbol, drawing: item, space: L.space, anchor }))
       : null,

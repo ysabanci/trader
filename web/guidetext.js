@@ -493,6 +493,7 @@ export const SECTIONS = [
         items: [
           { t: "Bakiye · Net değer · Açık K/Z · Toplam", d: "Bakiye yalnız kapanan işlemlerle değişir; net değer açık pozisyonların canlı değeriyle birlikte; toplam başlangıca göre." },
           { t: "Pozisyonlar", d: "Açık pozisyonlar; SL ve TP kutusuna yazıp Enter'a basmak taşır, **Kapat** piyasa fiyatından kapatır. Kapatmadan önce o anki K/Z'siyle sorar; pencerede **Bir daha sorma** işaretlenirse sormaz, panelin üstündeki **Sormadan kapatıyor** yazısına basınca yine sorar. Sembole tıklamak grafiği o sembole götürür." },
+          { ui: "Hepsini kapat", t: "Hepsini birden kapatmak", d: "İki ya da daha çok pozisyon açıkken listenin başında (telefonda sonunda) çıkar. Toplam K/Z'siyle sorar ve hepsini piyasa fiyatından kapatır; piyasası kapalı olan açık kalır." },
           { ui: "BE · ½", t: "Başabaş ve kısmi kapatma", d: "**BE** stop'u başabaş fiyatına çeker: giriş, komisyon varsa onu da çıkaran fiyat. Fiyat orayı lehine geçmeden çalışmaz. **½** pozisyonun yarısını (lot adımına aşağı yuvarlanır) piyasa fiyatından kapatır: o kısmın K/Z'si hemen bakiyeye işlenir ve kartta **Alınan** olarak görünür, kalan açık kalır. Günlükte işlem tek satırdır; son parça kapanınca çıkış lot ağırlıklı ortalama, K/Z hepsinin toplamı olur." },
           { t: "Emirler", d: "Bekleyen limit ve stop emirleri; **İptal** siler." },
           { t: "Geçmiş", d: "Kapanan işlemler: nasıl kapandığı (SL, TP, Elle; parça parça kapandıysa **kısmi** ve ortalama çıkış), kâr/zararı, açıkken gördüğü en kötü ve en iyi fiyat ve zamanı." },

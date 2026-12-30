@@ -23,6 +23,7 @@ const TAB_KEY = "demo.tab";
 const ONE_KEY = "demo.oneclick";
 const ONE_ASKED = "demo.oneclick.asked";
 const SURE_KEY = "demo.closeask"; // "0" once told to close without asking
+const RISK_KEY = "demo.risk"; // percent of the balance the lots are worked out from; away once lots are typed
 
 const state = {
   ctx: null,        // what the chart hands over (attachDemo)
@@ -383,6 +384,7 @@ function openTicket(side, anchor, at = {}) {
       </div>
       <label class="dt-row dt-price">Fiyat<input type="number" step="any" id="dt-price"></label>
       <label class="dt-row">Lot<input type="number" step="any" min="0" id="dt-lots"></label>
+      <label class="dt-row">Risk %<input type="number" step="any" min="0" id="dt-risk" placeholder="SL gir" title="Stop vurursa bakiyenin yüzde kaçı gitsin: yazınca lotu stop'a göre hesaplar"></label>
       <label class="dt-row">Stop loss<input type="number" step="any" min="0" id="dt-stop" placeholder="yok"></label>
       <label class="dt-row">Take profit<input type="number" step="any" min="0" id="dt-target" placeholder="yok"></label>
       <div class="dt-read facts" id="dt-read"></div>
@@ -393,6 +395,9 @@ function openTicket(side, anchor, at = {}) {
   $("#dt-lots", node).value = lots;
   const from = at.price || (t.type === "market" ? 0 : bidAsk(symbol)?.bid);
   if (from) $("#dt-price", node).value = +from.toPrecision(10);
+  for (const [id, level] of [["#dt-stop", at.stop], ["#dt-target", at.target]]) if (level > 0) $(id, node).value = +level.toPrecision(10);
+  t.risk = riskKept();
+  $("#dt-risk", node).value = t.risk || "";
   node.addEventListener("click", (ev) => {
     const b = ev.target.closest("button");
     if (!b) return;
@@ -408,7 +413,11 @@ function openTicket(side, anchor, at = {}) {
       syncTicket();
     }
   });
-  node.addEventListener("input", () => syncTicket());
+  node.addEventListener("input", (ev) => {
+    if (ev.target.id === "dt-risk") keepRisk(t, Number(ev.target.value));
+    if (ev.target.id === "dt-lots") keepRisk(t, 0);
+    syncTicket();
+  });
   node.addEventListener("keydown", (ev) => {
     if (ev.key === "Escape") closeTicket();
     if (ev.key === "Enter") { ev.preventDefault(); submit(); }
@@ -449,6 +458,35 @@ function ticketOrder() {
   };
 }
 
+// The risk last sized by is kept on the device: who trades one percent does so
+// every time. Typing lots lets go of it.
+const riskKept = () => { try { return Number(localStorage.getItem(RISK_KEY)) || 0; } catch { return 0; } };
+function keepRisk(t, percent) {
+  t.risk = percent > 0 && percent <= 100 ? percent : 0;
+  try { if (t.risk) localStorage.setItem(RISK_KEY, String(t.risk)); else localStorage.removeItem(RISK_KEY); } catch { /* private window */ }
+}
+
+// sizeTicket keeps the ticket's lots and risk in step: the one typed last holds,
+// and the other follows from what a lot loses at the stop, the commission in it.
+// It says what is in the way: no stop to measure by, or a lot too large for it.
+function sizeTicket(t, entry, stop) {
+  const lotsIn = $("#dt-lots", t.node), riskIn = $("#dt-risk", t.node), bal = state.view?.account?.balance || 0, s = t.spec;
+  const lost = s && s.rate > 0 && entry > 0 && stop > 0
+    ? -pnl({ side: t.side, entry, lots: 1, contract: s.contract, rate: s.rate, fee: feeAt(s, entry) }, stop) : 0;
+  if (!(lost > 0) || !(bal > 0)) {
+    if (!t.risk && riskIn !== document.activeElement) riskIn.value = "";
+    return t.risk ? "risk için stop gir" : "";
+  }
+  if (!t.risk) {
+    if (riskIn !== document.activeElement) riskIn.value = +(Number(lotsIn.value) * lost / bal * 100).toFixed(2) || "";
+    return "";
+  }
+  const { lotStep, lotMin, lotMax } = s.spec, step = lotStep > 0 ? lotStep : 0.01, least = lotMin > 0 ? lotMin : step;
+  const lots = Math.min(lotMax > 0 ? lotMax : Infinity, Math.floor(bal * t.risk / 100 / lost / step + 1e-9) * step);
+  lotsIn.value = +Math.max(lots, least).toFixed(8);
+  return lots < least ? `en küçük lot (${lotsText(least)}) bile bu riski aşar` : "";
+}
+
 // syncTicket redraws the ticket from its inputs: the side and type chosen,
 // the prices, and what the stop and target would make.
 function syncTicket() {
@@ -465,12 +503,15 @@ function syncTicket() {
     if (b.dataset.type === "market") { b.disabled = !!shut; b.title = shut; }
   }
   $(".dt-price", n).hidden = t.type === "market";
-  const o = ticketOrder();
+  let o = ticketOrder();
   const entry = o.type === "market" ? (ba ? (o.side === "short" ? ba.bid : ba.ask) : 0) : o.price;
+  const sizing = sizeTicket(t, entry, o.stop);
+  o = ticketOrder();
   const no = refused(t.symbol);
   const parts = [], say = (text, cls = "", tip = null) => parts.push(el("span", { class: cls, title: tip }, inked(text)));
   if (no) say(no, "warn");
   else if (shut) say(`${shut}; limit ve stop emri açılışı bekler.`, "warn");
+  if (sizing) say(sizing, "warn");
   if (t.spec && entry > 0 && o.lots > 0 && t.spec.rate > 0) {
     const pos = { side: o.side, entry, lots: o.lots, contract: t.spec.contract, rate: t.spec.rate, fee: feeAt(t.spec, entry) };
     const bal = state.view?.account?.balance || 0;
@@ -623,6 +664,7 @@ function renderRows() {
   let html = "";
   if (state.tab === "positions") {
     if (!v.positions.length) html = `<p class="dd-empty">Açık pozisyon yok.</p>`;
+    if (v.positions.length > 1) html = `<div class="dd-all"><button class="ghost small" data-all>Hepsini kapat</button></div>`;
     for (const p of v.positions) {
       const px = closePrice(p), x = px ? pnl(p, px) : p.float, shut = shutWhy(p.symbol), off = shut ? " disabled" : "";
       const level = (lv, val) => `<label class="dd-f"><span>${lv === "stop" ? "SL" : "TP"}</span><input class="dd-lv" data-pos="${p.id}" data-lv="${lv}" type="number" step="any" value="${val || ""}" placeholder="—"></label>`;
@@ -682,6 +724,7 @@ function bindDock() {
     const b = ev.target.closest("button");
     if (!b) return;
     if (b.dataset.open) state.ctx?.open(b.dataset.open);
+    if (b.dataset.all !== undefined) { await closeAll(); return; }
     const run = b.dataset.close ? () => closeWhole(Number(b.dataset.close))
       : b.dataset.half ? () => closeHalf(Number(b.dataset.half))
       : b.dataset.be ? () => breakeven(Number(b.dataset.be))
@@ -716,30 +759,43 @@ export function setAsksClose(on) {
   try { if (on) localStorage.removeItem(SURE_KEY); else localStorage.setItem(SURE_KEY, "0"); } catch { /* private window */ }
 }
 
-// sure asks before lots of a position are closed, with what they make now: the
-// figure goes on with the price while the question stands.
-async function sure(p, lots) {
-  if (!asksClose()) return true;
-  const makes = el("b", { "data-money": "" }), never = el("input", { type: "checkbox" });
-  const tell = () => {
-    const px = closePrice(p), x = (px ? pnl(p, px) : p.float || 0) * lots / p.lots;
-    makes.textContent = usd(x);
-    makes.className = tone(x);
-  };
+// askClose is the question itself: what is closed, and what it makes, which goes
+// on with the price while the question stands.
+async function askClose(title, what, worth, more = []) {
+  const makes = el("b", { "data-money": "" });
+  const tell = () => { const x = worth(); makes.textContent = usd(x); makes.className = tone(x); };
   tell();
   const live = setInterval(tell, 500);
-  const yes = await ask({
-    title: lots < p.lots ? "Yarısı kapatılsın mı?" : "Pozisyon kapatılsın mı?",
-    body: [
-      el("div", { class: "ask-close" }, [el("span", { text: `${nameOf(p.symbol)} ${sideName(p.side)} ${lotsText(lots)} lot` }), makes]),
-      el("label", { class: "ask-never" }, [never, el("span", { text: "Bir daha sorma" })]),
-    ],
-    ok: "Kapat",
-  });
+  const yes = await ask({ title, body: [el("div", { class: "ask-close" }, [el("span", { text: what }), makes]), ...more], ok: "Kapat" });
   clearInterval(live);
+  return yes;
+}
+const makesNow = (p) => { const px = closePrice(p); return px ? pnl(p, px) : p.float || 0; };
+
+// sure asks before lots of a position are closed, unless told not to.
+async function sure(p, lots) {
+  if (!asksClose()) return true;
+  const never = el("input", { type: "checkbox" });
+  const yes = await askClose(lots < p.lots ? "Yarısı kapatılsın mı?" : "Pozisyon kapatılsın mı?",
+    `${nameOf(p.symbol)} ${sideName(p.side)} ${lotsText(lots)} lot`, () => makesNow(p) * lots / p.lots,
+    [el("label", { class: "ask-never" }, [never, el("span", { text: "Bir daha sorma" })])]);
   if (yes && never.checked) setAsksClose(false);
   return yes;
 }
+
+// closeAll closes everything open in the demo looked at. So much at once is
+// always asked about; what is in a market that is shut stays, by name.
+export const closeAll = guard(async () => {
+  const open = state.view?.positions.filter((p) => !shutWhy(p.symbol)) || [], names = [...new Set(open.map((p) => nameOf(p.symbol)))];
+  if (!open.length) throw new Error("Açık pozisyonların piyasası şu an kapalı.");
+  const what = names.slice(0, 3).join(", ") + (names.length > 3 ? ` +${names.length - 3}` : "");
+  if (!(await askClose(`${open.length} pozisyon kapatılsın mı?`, what, () => open.reduce((sum, p) => sum + makesNow(p), 0)))) return;
+  try {
+    const done = await post("/api/demo/close", { demo: state.view.account.id });
+    const stay = [...new Set(done.left.map(nameOf))].join(", ");
+    toast(`${done.closed} pozisyon kapandı: ${usd(done.pnl)}${stay ? ` · açık kalan: ${stay} (piyasası kapalı)` : ""}`);
+  } finally { await refresh(); }
+});
 
 // closeWhole closes a position and gives it back as it ended, or null if it was
 // let be. asked is for a press that already said what it does (demoLabel).
@@ -1149,6 +1205,18 @@ const act = guard(async (hit) => {
     await refresh(); // as in the dock: a 409 means the list on screen is old
   }
 });
+
+// tradeBox opens the ticket with what a long or short position drawing says: its
+// entry, stop and target. An entry at the price of now is dealt at once; anywhere
+// else the order waits for it, on the side the menu's would.
+export async function tradeBox(side, [entry, stop, target], anchor) {
+  const ba = bidAsk(state.ctx?.symbol()), now = ba && (side === "short" ? ba.bid : ba.ask);
+  const at = { price: entry, stop, target };
+  if (now) at.type = Math.abs(entry / now - 1) < 0.0002 ? "market" : (entry < now) === (side === "long") ? "limit" : "stop";
+  if (at.type === "market") delete at.price;
+  if (!state.on) { setOn(true); await refresh(); }
+  openTicket(side, anchor, at);
+}
 
 // demoMenuItems offers TradingView's right-click orders at a price on the
 // chart: a limit on the side that waits for price to come back, a stop on

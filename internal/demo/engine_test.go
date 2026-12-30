@@ -394,6 +394,47 @@ func TestPartialCloseBooksAtOnceAndTheJournalAverages(t *testing.T) {
 	}
 }
 
+// Everything open in the demo goes at its price now. A market that is shut keeps
+// its own, and says so.
+func TestCloseAll(t *testing.T) {
+	r := newRig(t)
+	const eur = "yahoo:EURUSD=X"
+	r.at(75000)
+	r.e.OnQuote(eur, Quote{Bid: 1.1, Ask: 1.1, At: r.now})
+	for _, o := range []OrderRequest{
+		{Symbol: "binance:BTCUSDT", Side: "long", Type: "market", Lots: 0.1},
+		{Symbol: "binance:BTCUSDT", Side: "long", Type: "market", Lots: 0.2},
+		{Symbol: eur, Side: "short", Type: "market", Lots: 1},
+	} {
+		if _, err := r.e.Place(context.Background(), me, o); err != nil {
+			t.Fatal(err)
+		}
+	}
+	a, err := r.st.DemoAccountOf(me)
+	if err != nil {
+		t.Fatal(err)
+	}
+	r.at(75100)
+	r.e.OnQuote(eur, Quote{Bid: 1.1, Ask: 1.1, At: r.now, Closed: true})
+	if done, left, _, err := r.e.CloseAll("user:2", a.ID); err != nil || len(done)+len(left) != 0 {
+		t.Fatalf("başkasının demosu: %v %v %v", done, left, err)
+	}
+	done, left, booked, err := r.e.CloseAll(me, a.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	// (75095 − 75005) × 0.3 = 27
+	if len(done) != 2 || math.Abs(booked-27) > 1e-6 || math.Abs(r.balance(t)-10027) > 1e-6 {
+		t.Fatalf("kapanan %d, deftere %v, bakiye %v", len(done), booked, r.balance(t))
+	}
+	if len(left) != 1 || left[0].Symbol != eur {
+		t.Fatalf("açık kalan: %+v", left)
+	}
+	if open, _ := r.st.DemoOpen(me); len(open) != 1 || open[0].Symbol != eur {
+		t.Fatalf("depoda açık: %+v", open)
+	}
+}
+
 func TestStopAfterAPartialCloseTakesTheRest(t *testing.T) {
 	r := newRig(t)
 	r.at(75000)

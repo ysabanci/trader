@@ -9,7 +9,7 @@
 import { $, el, refill, amend, paced, post, del, toast, guard, onLive, goTo, money, num0, signed, day, hhmm, shutWhy } from "./core.js";
 import {
   demoView, refresh, showDemo, atQuotes, closePrice, pnl, usd, tone, sideName, orderName, lotsText, fmtFor, nameOf,
-  closeWhole, closeHalf, asksClose, setAsksClose, breakeven, inProfit, evenPrice, isOn, setOn, tradeOnChart, openDemo, newDemo, endDemo, pickFees,
+  closeWhole, closeHalf, closeAll, asksClose, setAsksClose, breakeven, inProfit, evenPrice, isOn, setOn, tradeOnChart, openDemo, newDemo, endDemo, pickFees,
 } from "./demo.js";
 import { demoName, locked, measures, result, standingOf, tallyText, ENDED } from "./demotrials.js";
 import { feeLabel } from "./demofees.js";
@@ -123,13 +123,13 @@ const level = (p, key) => {
 const none = (text, more = null) => [el("p", { class: "pz-none", text }), more];
 
 const LIST = {
-  open: (v) => (v.positions.length ? v.positions.map((p) => {
+  open: (v) => (v.positions.length ? [...v.positions.map((p) => {
     const px = closePrice(p);
     return card(p.symbol, `${sideName(p.side)} ${lots(p.lots)}`, made(p.float || 0), [
       pair(["Giriş", fmtFor(p.symbol, p.entry)], ["Şimdi", px ? fmtFor(p.symbol, px) : "—"]),
       p.stop || p.target ? pair(level(p, "stop"), level(p, "target")) : el("span", { class: "pz-bare", text: "SL ve TP yok" }),
     ], () => openPosition(p.id));
-  }) : none(locked(v) || "Açık pozisyon yok.", locked(v) ? null
+  }), v.positions.length > 1 ? el("button", { type: "button", class: "pz-all", text: "Hepsini kapat", onclick: closeAll }) : null] : none(locked(v) || "Açık pozisyon yok.", locked(v) ? null
     : el("button", { type: "button", class: "primary", text: "Grafikte işlem aç", onclick: () => tradeOnChart() }))),
 
   orders: (v) => (v.orders.length ? v.orders.map((o) => card(o.symbol, `${orderName(o)} ${lots(o.lots)}`, el("b", { text: fmtFor(o.symbol, o.price) }), [

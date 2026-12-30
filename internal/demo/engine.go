@@ -10,6 +10,7 @@
 package demo
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -734,6 +735,38 @@ func (e *Engine) Close(owner string, id int64, lots float64) (store.DemoPosition
 	e.tellPages(owner, map[string]any{"event": "close", "position": id})
 	e.settle(p.DemoID, "")
 	return done, nil
+}
+
+// CloseAll closes what owner has open in one demo, each at its price now, and
+// says what that put on the balance. What nobody can deal in at the moment, its
+// market shut or its price stopped, stays open and comes back in left.
+func (e *Engine) CloseAll(owner string, demo int64) (done, left []store.DemoPosition, booked float64, err error) {
+	e.mu.Lock()
+	var all []store.DemoPosition
+	for _, ps := range e.open {
+		for _, p := range ps {
+			if p.Owner == owner && p.DemoID == demo {
+				all = append(all, p)
+			}
+		}
+	}
+	e.mu.Unlock()
+	slices.SortFunc(all, func(a, b store.DemoPosition) int { return cmp.Compare(a.ID, b.ID) })
+	for _, p := range all {
+		if _, err := e.dealing(p.Symbol); err != nil {
+			left = append(left, p)
+			continue
+		}
+		x, err := e.Close(owner, p.ID, 0)
+		if errors.Is(err, store.ErrDemoGone) {
+			continue // its stop, or the end of the demo, came first
+		}
+		if err != nil {
+			return done, left, booked, err
+		}
+		done, booked = append(done, x), booked+x.Booked
+	}
+	return done, left, booked, nil
 }
 
 // closePart closes lots of p at price and keeps the rest open. e.deal is held.
