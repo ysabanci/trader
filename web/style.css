@@ -2110,6 +2110,7 @@ td { font-family: var(--mono); font-variant-numeric: tabular-nums; }
   .pz-levels label { font-size: 12px; color: var(--text-muted); }
   .pz-levels input { display: block; width: 100%; height: 44px; margin: 4px 0 5px; padding: 0 12px; box-sizing: border-box; }
   .pz-levels small { font-size: 13px; }
+  .pz-follow { margin-top: 10px; border-top: 1px solid var(--border); }
   .pz-acts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin-top: 16px; }
   .pz-acts button { height: 46px; border-radius: var(--r-m); background: var(--surface-3); font-size: 15px; font-weight: 500; text-align: center; }
   .pz-acts button:disabled { opacity: .45; } .pz-acts .danger { grid-column: 1 / -1; color: var(--down); }
@@ -2766,6 +2767,11 @@ html:not(.guest) .guest-only, html.guest .no-guest { display: none !important; }
 .dd-f > span { font-size: var(--fs-11); color: var(--text-muted); }
 .dd-f > b { font: 500 12px var(--mono); font-variant-numeric: tabular-nums; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .dd-act { display: flex; gap: 4px; }
+.dd-follow { display: flex; flex-wrap: wrap; gap: 4px 6px; margin-top: 9px; }
+.dd-chip { padding: 2px 9px; border: 1px solid var(--edge); border-radius: var(--r); background: none; color: var(--text-2); font-size: var(--fs-11); }
+.dd-chip:hover { color: var(--text); }
+.dd-chip[aria-pressed="true"] { border-color: var(--border-2); background: var(--surface-3); color: var(--text); }
+.dd-chip b { font-weight: 600; font-variant-numeric: tabular-nums; }
 .dd-foot { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 7px; font-size: var(--fs-11); color: var(--text-muted); }
 .dd-sym { background: none; border: 0; padding: 0; color: var(--text); cursor: pointer; font: 500 12px var(--sans); }
 .dd-sym:hover { color: var(--accent); }

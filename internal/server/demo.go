@@ -61,6 +61,7 @@ func (s *Server) routeDemo(mux *http.ServeMux) {
 	mux.HandleFunc("POST /api/demo/orders/{id}", s.demoMove)
 	mux.HandleFunc("DELETE /api/demo/orders/{id}", s.demoCancel)
 	mux.HandleFunc("POST /api/demo/positions/{id}", s.demoModify)
+	mux.HandleFunc("POST /api/demo/positions/{id}/follow", s.demoFollow)
 	mux.HandleFunc("POST /api/demo/positions/{id}/close", s.demoClose)
 	mux.HandleFunc("POST /api/demo/close", s.demoCloseAll)
 	mux.HandleFunc("POST /api/demo/reset", s.demoReset)
@@ -270,6 +271,35 @@ func (s *Server) demoMove(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, o)
 }
 
+// demoFollow sets what moves a position's stop by itself: trail has it follow the
+// price, even takes it to breakeven at 1R.
+func (s *Server) demoFollow(w http.ResponseWriter, r *http.Request) {
+	if !s.demoReady(w) {
+		return
+	}
+	id, err := pathID(r)
+	if err != nil {
+		writeErr(w, http.StatusBadRequest, err)
+		return
+	}
+	var req struct {
+		Trail bool `json:"trail"`
+		Even  bool `json:"even"`
+	}
+	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 1<<12)).Decode(&req); err != nil {
+		writeErr(w, http.StatusBadRequest, fmt.Errorf("geçersiz istek: %w", err))
+		return
+	}
+	p, err := s.demo.Follow(owner(r), id, req.Trail, req.Even)
+	if err != nil {
+		demoErr(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, p)
+}
+
+// demoModify moves the levels it is given; the other stays where it is, which for a
+// stop that follows the price is not where the page has it.
 func (s *Server) demoModify(w http.ResponseWriter, r *http.Request) {
 	if !s.demoReady(w) {
 		return
@@ -280,14 +310,14 @@ func (s *Server) demoModify(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var req struct {
-		Stop   float64 `json:"stop"`
-		Target float64 `json:"target"`
+		Stop   *float64 `json:"stop"`
+		Target *float64 `json:"target"`
 	}
 	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 1<<12)).Decode(&req); err != nil {
 		writeErr(w, http.StatusBadRequest, fmt.Errorf("geçersiz istek: %w", err))
 		return
 	}
-	p, err := s.demo.Modify(owner(r), id, req.Stop, req.Target)
+	p, err := s.demo.Levels(owner(r), id, req.Stop, req.Target)
 	if err != nil {
 		demoErr(w, err)
 		return

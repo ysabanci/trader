@@ -14,6 +14,7 @@ import { openPosition, openOrder } from "./positions.js";
 import { costOf, lacks } from "./proppick.js";
 import { feeLabel, openFees } from "./demofees.js";
 import { locked, paintDemos, paintTrial, openNew, leave } from "./demotrials.js";
+import { evenPrice, follow, canEven } from "./follow.js";
 
 const KEY = "demo.on";
 const TAB_KEY = "demo.tab";
@@ -219,8 +220,9 @@ function onQuote(q) {
   if (q.symbol === state.ctx?.symbol()) paintQuick();
   if (q.symbol === state.ticket?.symbol) syncTicket(); // its prices, and the market opening meanwhile
   const v = state.view;
-  if (!v || !state.on) return;
-  if (!v.positions.some((p) => p.symbol === q.symbol)) return;
+  if (!v?.positions.some((p) => p.symbol === q.symbol)) return;
+  if (!shutWhy(q.symbol)) v.positions = v.positions.map((p) => (p.symbol === q.symbol ? follow(p, closePrice(p)) : p));
+  if (!state.on) return;
   // A tick a second per symbol is plenty for the figures; the chart redraws
   // with its own candles anyway.
   if (!state.dockTimer) {
@@ -659,14 +661,18 @@ function renderRows() {
   const field = (label, value, cls = "") => `<div class="dd-f ${cls}"><span>${label}</span><b>${value}</b></div>`;
   // Each position, order or closed trade is a card: what and which way with
   // its result on top, the figures under it, what can be done at the foot.
-  const card = (kind, top, fields, foot = "") =>
-    `<div class="dd-card" data-row="${kind}"><div class="dd-top">${top}</div><div class="dd-fields">${fields}</div>${foot ? `<div class="dd-foot">${foot}</div>` : ""}</div>`;
+  const card = (kind, top, fields, foot = "", more = "") =>
+    `<div class="dd-card" data-row="${kind}"><div class="dd-top">${top}</div><div class="dd-fields">${fields}</div>${more}${foot ? `<div class="dd-foot">${foot}</div>` : ""}</div>`;
   let html = "";
   if (state.tab === "positions") {
     if (!v.positions.length) html = `<p class="dd-empty">Açık pozisyon yok.</p>`;
     if (v.positions.length > 1) html = `<div class="dd-all"><button class="ghost small" data-all>Hepsini kapat</button></div>`;
     for (const p of v.positions) {
       const px = closePrice(p), x = px ? pnl(p, px) : p.float, shut = shutWhy(p.symbol), off = shut ? " disabled" : "";
+      const chip = (what, name, on, tip) => `<button class="dd-chip" data-follow="${what}" data-id="${p.id}" aria-pressed="${!!on}" title="${tip}">${name}${on ? ` <b>${on}</b>` : ""}</button>`;
+      const follows = !(p.stop > 0) ? "" : '<div class="dd-follow">'
+        + chip("trail", "Takip eden stop", trails(p), "Fiyat lehine gittikçe stop, şimdiki uzaklığıyla arkasından gelir; geri dönmez")
+        + (canEven(p) ? chip("even", "1R'de başabaş", evens(p), "Kâr, ilk stop'un riski kadar olunca (1R) stop başabaşa gelir") : "") + "</div>";
       const level = (lv, val) => `<label class="dd-f"><span>${lv === "stop" ? "SL" : "TP"}</span><input class="dd-lv" data-pos="${p.id}" data-lv="${lv}" type="number" step="any" value="${val || ""}" placeholder="—"></label>`;
       html += card("position",
         `${sym(p.symbol)}${side(p.side, sideName(p.side))}<b class="dd-pnl ${tone(x)}" data-float="${p.id}">${usd(x || 0)}</b>`,
@@ -676,7 +682,8 @@ function renderRows() {
         `<span>Açılış ${stamp(p.entryTime)}</span><span class="dd-act">`
           + `<button class="ghost small" data-be="${p.id}" title="Stop'u başabaşa çek: giriş, komisyon varsa onu da çıkaran fiyat">BE</button>`
           + `<button class="ghost small" data-half="${p.id}" title="${shut || HALF}"${off}>½</button>`
-          + `<button class="ghost small" data-close="${p.id}" title="${shut || WHOLE}"${off}>Kapat</button></span>`);
+          + `<button class="ghost small" data-close="${p.id}" title="${shut || WHOLE}"${off}>Kapat</button></span>`,
+        follows);
     }
   } else if (state.tab === "orders") {
     if (!v.orders.length) html = `<p class="dd-empty">Bekleyen emir yok.</p>`;
@@ -728,6 +735,7 @@ function bindDock() {
     const run = b.dataset.close ? () => closeWhole(Number(b.dataset.close))
       : b.dataset.half ? () => closeHalf(Number(b.dataset.half))
       : b.dataset.be ? () => breakeven(Number(b.dataset.be))
+      : b.dataset.follow ? () => setFollow(Number(b.dataset.id), b.dataset.follow)
       : b.dataset.cancel ? () => del(`/api/demo/orders/${b.dataset.cancel}`)
       : null;
     if (!run) return;
@@ -742,9 +750,8 @@ function bindDock() {
     const p = state.view.positions.find((x) => String(x.id) === inp.dataset.pos);
     if (!p) return;
     const v = Number(inp.value) || 0;
-    const next = { stop: p.stop, target: p.target, [inp.dataset.lv]: v };
     try {
-      await post(`/api/demo/positions/${p.id}`, next);
+      await post(`/api/demo/positions/${p.id}`, { [inp.dataset.lv]: v }); // alone: a stop that follows is not where it was read
     } finally {
       inp.blur();
       await refresh();
@@ -825,19 +832,24 @@ export function inProfit(p) {
   return !!px && (p.side === "short" ? px < evenPrice(p) : px > evenPrice(p));
 }
 
-// evenPrice is where a position makes nothing: its entry, or past it by what
-// the commission takes.
-export function evenPrice(p) {
-  const cost = (p.fee || 0) / ((p.contract || 1) * (p.rate || 1));
-  return +(p.entry + (p.side === "short" ? -cost : cost)).toPrecision(10);
+export { evenPrice, canEven };
+
+// setFollow turns what moves a position's stop by itself on or off: "trail" has it
+// follow the price at the distance it stands from it, "even" takes it to breakeven once
+// the trade is ahead by what its first stop risked. trails and evens say how, "" while off.
+export async function setFollow(id, what) {
+  const p = state.view?.positions.find((x) => x.id === id);
+  if (p) await post(`/api/demo/positions/${id}/follow`, { trail: !!p.trail !== (what === "trail"), even: !!p.evenAt !== (what === "even") });
 }
+export const trails = (p) => (p.trail ? `${fmtFor(p.symbol, p.trail)} geriden` : "");
+export const evens = (p) => (p.evenAt ? `${fmtFor(p.symbol, p.evenAt)} olunca` : "");
 
 // breakeven moves a position's stop to where it would lose nothing.
 export async function breakeven(id) {
   const p = state.view?.positions.find((x) => x.id === id);
   if (!p) return;
   if (!inProfit(p)) throw new Error(p.fee ? "Başabaş için fiyat, komisyonu da çıkaracak kadar lehine geçmiş olmalı" : "Başabaş için fiyat girişin lehine geçmiş olmalı");
-  await post(`/api/demo/positions/${p.id}`, { stop: evenPrice(p), target: p.target });
+  await post(`/api/demo/positions/${p.id}`, { stop: evenPrice(p) });
 }
 
 // reset starts the free demo over: from its own button, or as a new one.
@@ -921,7 +933,7 @@ export function paintDemo(ctx, env) {
       line(ctx, yl, right, hue.line, [4, 3]);
       const at = pnl(p, lv);
       label(yl, of, [
-        { text: kind === "stop" ? "SL" : "TP", fill: hue.line, color: hue.ink, act: "drag", kind, id: p.id, tip: `${kind === "stop" ? "Stop loss" : "Take profit"}: taşımak için sürükle` },
+        { text: kind === "stop" ? "SL" : "TP", fill: hue.line, color: hue.ink, act: "drag", kind, id: p.id, tip: kind === "stop" && p.trail ? `Stop loss fiyatı ${trails(p)} takip ediyor; sürüklersen yeni uzaklığıyla devam eder` : `${kind === "stop" ? "Stop loss" : "Take profit"}: taşımak için sürükle` },
         { text: usd(at), fill: ground, color: hue.line, border: hue.line, act: "drag", kind, id: p.id, tip: "Bu seviyede kapanırsa kâr/zarar" },
         ...(plain ? [] : [{ text: "✕", fill: ground, color: quiet, border: quiet, act: "clear", kind, id: p.id, tip: `${kind === "stop" ? "Stop loss" : "Take profit"}'u kaldır` }]),
       ], drag?.id === p.id && drag.what === "position" && drag.kind === kind);
@@ -1179,7 +1191,7 @@ const up = guard(async (ev) => {
       if (o) await post(`/api/demo/orders/${o.id}`, { price: d.price, stop: o.stop, target: o.target });
     } else {
       const p = state.view.positions.find((x) => x.id === d.id);
-      if (p) await post(`/api/demo/positions/${p.id}`, { stop: p.stop, target: p.target, [d.kind]: d.price });
+      if (p) await post(`/api/demo/positions/${p.id}`, { [d.kind]: d.price });
     }
   } finally {
     state.drag = null;
@@ -1199,7 +1211,7 @@ const act = guard(async (hit) => {
       await del(`/api/demo/orders/${hit.id}`);
     } else if (hit.act === "clear") {
       const p = state.view.positions.find((x) => x.id === hit.id);
-      if (p) await post(`/api/demo/positions/${p.id}`, { stop: p.stop, target: p.target, [hit.kind]: 0 });
+      if (p) await post(`/api/demo/positions/${p.id}`, { [hit.kind]: 0 });
     }
   } finally {
     await refresh(); // as in the dock: a 409 means the list on screen is old

@@ -387,6 +387,18 @@ lots must be greater than zero
 SL ve TP negatif olamaz
 SL and TP can't be negative
 
+önce SL koy: takip onun uzaklığından başlar
+set an SL first: following starts from its distance
+
+fiyat stop'un ötesinde; takip başlatılamaz
+price is past the stop; following can't start
+
+stop zaten başabaşta ya da ilerisinde
+the stop is already at breakeven or past it
+
+1R ilk stop'tan ölçülür; bu pozisyonun ilk stop'u zarar tarafında değildi
+1R is measured from the first stop; this position's first stop was not on the losing side
+
 pozisyon değerlenemedi: %w
 couldn't value the position: %w
 

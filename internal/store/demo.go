@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"math"
+	"strconv"
 	"strings"
 	"time"
 )
@@ -69,7 +70,9 @@ CREATE TABLE IF NOT EXISTS demo_positions (
   fee        REAL NOT NULL DEFAULT 0,
   changed    INTEGER NOT NULL DEFAULT 0,
   demo_id    INTEGER NOT NULL DEFAULT 0,
-  first_stop REAL NOT NULL DEFAULT 0
+  first_stop REAL NOT NULL DEFAULT 0,
+  trail      REAL NOT NULL DEFAULT 0,
+  even_at    REAL NOT NULL DEFAULT 0
 );
 CREATE INDEX IF NOT EXISTS demo_positions_owner ON demo_positions (owner, outcome);
 `
@@ -170,6 +173,11 @@ type DemoPosition struct {
 	// FirstStop is the first stop it was given, at the open or later: what was
 	// put at risk, wherever the stop has been moved since.
 	FirstStop float64 `json:"-"`
+	// Trail is the distance the stop keeps behind the best price the position
+	// could close at, 0 for a stop that stays where it was put. EvenAt is the
+	// price at which it goes, once, to where the position loses nothing.
+	Trail  float64 `json:"trail,omitempty"`
+	EvenAt float64 `json:"evenAt,omitempty"`
 }
 
 // Risk is what the position stood to lose at its first stop, in the account's
@@ -217,6 +225,68 @@ func (p *DemoPosition) Stretch(price float64) bool {
 	return moved
 }
 
+// side is 1 for a long and −1 for a short: a price ahead of another by it is the
+// better one to close at, and the tighter one for a stop.
+func (p DemoPosition) side() float64 {
+	if p.Side == "short" {
+		return -1
+	}
+	return 1
+}
+
+// Ahead is how far price is ahead of level for the position, below 0 past it.
+func (p DemoPosition) Ahead(price, level float64) float64 { return p.side() * (price - level) }
+
+// EvenPrice is where the position makes nothing: its entry, or past it by what
+// the commission takes.
+func (p DemoPosition) EvenPrice() float64 {
+	return Tidy(p.Entry + p.side()*p.Fee/(p.Contract*p.Rate))
+}
+
+// OneR is where the position is ahead by what its first stop risked, false for
+// one that had no stop on the losing side.
+func (p DemoPosition) OneR() (float64, bool) {
+	risk := p.Ahead(p.Entry, p.FirstStop)
+	if !(p.FirstStop > 0) || !(risk > 0) {
+		return 0, false
+	}
+	return Tidy(p.Entry + p.side()*risk), true
+}
+
+// Follow moves the stop after price, one the position could close at now, and
+// says whether anything about it changed. One that trails keeps its distance; one
+// that waits for EvenAt goes to where the position loses nothing and has then done
+// its work. A stop is only ever tightened, and never put at or past the price.
+func (p *DemoPosition) Follow(price float64) bool {
+	if !(price > 0) || !(p.Stop > 0) {
+		return false
+	}
+	was, done := p.Stop, false
+	tighten := func(to float64) {
+		if p.Ahead(to, p.Stop) > 0 && p.Ahead(price, to) > 0 {
+			p.Stop = to
+		}
+	}
+	if p.Trail > 0 {
+		tighten(Tidy(price - p.side()*p.Trail))
+	}
+	if p.EvenAt > 0 && p.Ahead(price, p.EvenAt) >= 0 && p.Ahead(price, p.EvenPrice()) > 0 {
+		tighten(p.EvenPrice())
+		p.EvenAt, done = 0, true
+	}
+	return done || p.Stop != was
+}
+
+// Tidy drops the noise a sum of prices leaves in its last digits, as the pages do
+// (toPrecision(10)): a level is compared and shown as it was meant.
+func Tidy(v float64) float64 {
+	out, err := strconv.ParseFloat(strconv.FormatFloat(v, 'g', 10, 64), 64)
+	if err != nil {
+		return v
+	}
+	return out
+}
+
 const demoOrderColumns = `id, owner, symbol, side, type, lots, price, stop, target, status, created, done, position_id, changed, demo_id`
 
 func scanDemoOrder(sc scanner) (DemoOrder, error) {
@@ -234,14 +304,14 @@ func scanDemoOrder(sc scanner) (DemoOrder, error) {
 }
 
 const demoPositionColumns = `id, owner, symbol, side, lots, entry, entry_ts, stop, target, exit, exit_ts,
-	outcome, pnl, contract, rate, journal_id, mae, mfe, closed_lots, closed_sum, realized, fee, changed, demo_id, first_stop`
+	outcome, pnl, contract, rate, journal_id, mae, mfe, closed_lots, closed_sum, realized, fee, changed, demo_id, first_stop, trail, even_at`
 
 func scanDemoPosition(sc scanner) (DemoPosition, error) {
 	var p DemoPosition
 	var entry, exit, changed int64
 	err := sc.Scan(&p.ID, &p.Owner, &p.Symbol, &p.Side, &p.Lots, &p.Entry, &entry, &p.Stop, &p.Target,
 		&p.Exit, &exit, &p.Outcome, &p.PnL, &p.Contract, &p.Rate, &p.JournalID,
-		&p.MAE, &p.MFE, &p.ClosedLots, &p.ClosedSum, &p.Realized, &p.Fee, &changed, &p.DemoID, &p.FirstStop)
+		&p.MAE, &p.MFE, &p.ClosedLots, &p.ClosedSum, &p.Realized, &p.Fee, &changed, &p.DemoID, &p.FirstStop, &p.Trail, &p.EvenAt)
 	p.EntryTime = time.UnixMilli(entry).UTC()
 	p.Changed = time.UnixMilli(max(entry, changed)).UTC()
 	if exit > 0 {
@@ -570,6 +640,15 @@ func (s *Store) SetDemoExcursions(id int64, mae, mfe float64) error {
 	return err
 }
 
+// SetDemoStop writes the stop the engine has moved by itself, and what is left of
+// what moves it. A stop its owner has moved since is newer and stands.
+func (s *Store) SetDemoStop(p DemoPosition) error {
+	at := p.Changed.UnixMilli()
+	_, err := s.db.Exec(`UPDATE demo_positions SET stop=?, even_at=?, changed=? WHERE id=? AND outcome=? AND changed<=?`,
+		p.Stop, p.EvenAt, at, p.ID, DemoOpen, at)
+	return err
+}
+
 func lotsText(v float64) string {
 	return strings.TrimRight(strings.TrimRight(fmt.Sprintf("%.4f", v), "0"), ".")
 }
@@ -577,8 +656,14 @@ func lotsText(v float64) string {
 // SetDemoLevels moves an open position's stop and target. The journal keeps
 // the stop the trade was opened with: that is the risk R is measured in.
 func (s *Store) SetDemoLevels(owner string, id int64, stop, target float64, now time.Time) error {
-	res, err := s.db.Exec(`UPDATE demo_positions SET stop=?, target=?, changed=?, first_stop=CASE WHEN first_stop=0 THEN ? ELSE first_stop END
-		WHERE owner=? AND id=? AND outcome=?`, stop, target, now.UnixMilli(), stop, owner, id, DemoOpen)
+	return s.SaveDemoLevels(owner, DemoPosition{ID: id, Stop: stop, Target: target}, now)
+}
+
+// SaveDemoLevels writes an open position's stop and target, and what moves the
+// stop by itself.
+func (s *Store) SaveDemoLevels(owner string, p DemoPosition, now time.Time) error {
+	res, err := s.db.Exec(`UPDATE demo_positions SET stop=?, target=?, trail=?, even_at=?, changed=?, first_stop=CASE WHEN first_stop=0 THEN ? ELSE first_stop END
+		WHERE owner=? AND id=? AND outcome=?`, p.Stop, p.Target, p.Trail, p.EvenAt, now.UnixMilli(), p.Stop, owner, p.ID, DemoOpen)
 	if err != nil {
 		return err
 	}

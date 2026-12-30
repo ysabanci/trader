@@ -1627,6 +1627,27 @@ Stop to breakeven
 Stop başabaşa çekildi
 Stop moved to breakeven
 
+Takip eden stop
+Trailing stop
+
+1R'de başabaş
+Breakeven at 1R
+
+`${fmtFor(p.symbol, p.trail)} geriden`
+`${fmtFor(p.symbol, p.trail)} behind`
+
+`${fmtFor(p.symbol, p.evenAt)} olunca`
+`at ${fmtFor(p.symbol, p.evenAt)}`
+
+Fiyat lehine gittikçe stop, şimdiki uzaklığıyla arkasından gelir; geri dönmez
+As price goes your way the stop comes along at the distance it stands now; it never goes back
+
+Kâr, ilk stop'un riski kadar olunca (1R) stop başabaşa gelir
+Once the profit equals the first stop's risk (1R) the stop goes to breakeven
+
+`Stop loss fiyatı ${trails(p)} takip ediyor; sürüklersen yeni uzaklığıyla devam eder`
+`The stop loss follows the price, ${trails(p)}; drag it and it goes on from the new distance`
+
 Yarısını kapat
 Close half
 
