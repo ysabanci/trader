@@ -172,6 +172,11 @@ func migrate(db *sql.DB) error {
 		// What moves the stop by itself (DemoPosition.Trail, EvenAt).
 		{"demo_positions", "trail", "REAL NOT NULL DEFAULT 0"},
 		{"demo_positions", "even_at", "REAL NOT NULL DEFAULT 0"},
+		// What a night takes from or gives to a lot of it, what the nights have made on
+		// the lots closed so far, and the demos held on an account free of swap.
+		{"demo_positions", "swap", "REAL NOT NULL DEFAULT 0"},
+		{"demo_positions", "swapped", "REAL NOT NULL DEFAULT 0"},
+		{"demos", "swap_free", "INTEGER NOT NULL DEFAULT 0"},
 		{"demo_accounts", "fees", "TEXT NOT NULL DEFAULT ''"},
 		// The address a headline came from, which decides who sees it.
 		{"news", "feed", "TEXT NOT NULL DEFAULT ''"},

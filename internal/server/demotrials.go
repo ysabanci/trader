@@ -296,7 +296,7 @@ func (s *Server) demoNext(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, http.StatusBadRequest, err)
 		return
 	}
-	a.Fees = was.Fees
+	a.Fees, a.SwapFree = was.Fees, was.SwapFree
 	s.startDemo(w, a)
 }
 

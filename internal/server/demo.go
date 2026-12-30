@@ -27,6 +27,7 @@ const demoStart = 100000
 func (s *Server) SetDemo(e *demo.Engine) {
 	s.demo = e
 	e.Charge(s.demoFee)
+	e.Overnight(s.demoSwap)
 	e.Tell(func(ownerKey, text string) {
 		s.Tell(ownerKey, notify.KindDemo, text)
 	}, func(ownerKey string, data map[string]any) {
@@ -74,6 +75,8 @@ type demoPosition struct {
 	store.DemoPosition
 	Price float64 `json:"price,omitempty"` // what it would close at now; 0 without a price
 	Float float64 `json:"float"`
+	// Nights is how many its swap has been taken for so far.
+	Nights int `json:"nights,omitempty"`
 }
 
 type demoView struct {
@@ -90,6 +93,8 @@ type demoView struct {
 	Starts map[string]float64  `json:"starts"`
 	Books  map[string]demoBook `json:"books"`
 	Fees   demoFees            `json:"fees"`
+	// Night is when the next one is charged for.
+	Night demoNight `json:"night"`
 	// Markets is what the firm it is held to has, nil where nobody says.
 	Markets   *prop.Markets        `json:"markets,omitempty"`
 	Equity    float64              `json:"equity"`
@@ -150,15 +155,17 @@ func (s *Server) demoGet(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, http.StatusInternalServerError, err)
 		return
 	}
+	now := time.Now()
+	view.Night = nextNight(now)
 	for _, p := range open {
-		dp := demoPosition{DemoPosition: p}
+		dp := demoPosition{DemoPosition: p, Nights: p.Nights(now)}
 		if q, ok := s.demo.Quote(p.Symbol); ok {
 			if p.Side == "short" {
 				dp.Price = q.Ask
 			} else {
 				dp.Price = q.Bid
 			}
-			dp.Float = round2(p.PnLAt(dp.Price))
+			dp.Float = round2(p.PnLAt(dp.Price, now))
 		}
 		if i := slices.IndexFunc(view.Demos, func(d demoBrief) bool { return d.ID == p.DemoID }); i >= 0 {
 			view.Demos[i].Open++

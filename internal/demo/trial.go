@@ -156,7 +156,7 @@ func (e *Engine) equityLocked(t *trial) (float64, bool) {
 		if !ok {
 			return 0, false
 		}
-		equity += p.PnLAt(q.closeAt(p.Side))
+		equity += p.PnLAt(q.closeAt(p.Side), e.now())
 	}
 	return equity, true
 }
@@ -214,7 +214,7 @@ func (e *Engine) judgeBar(symbol string, b market.Candle, when string) {
 		worth := func(price float64) float64 {
 			equity := t.a.Balance
 			for _, p := range held {
-				equity += p.PnLAt(price)
+				equity += p.PnLAt(price, b.Time)
 			}
 			return equity
 		}

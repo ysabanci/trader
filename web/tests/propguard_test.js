@@ -77,6 +77,8 @@ check("demonun kalanı bugünkü zararı sayar", near(m.binding.left, 96.08) && 
 quotes.set("X", { symbol: "X", price: 100, bid: 100, ask: 100 });
 m = measure(fromDemo({ ...demo, positions: [{ symbol: "X", side: "long", lots: 2, entry: 110, stop: 105, contract: 1, rate: 1, fee: 1 }] }));
 check("demonun açık pozisyonu komisyonuyla sayılır, stopu da", near(m.equity, 4946.08 - 22) && near(m.binding.left, 74.08) && near(m.binding.afterStops, 4946.08 - 12 - 4850), JSON.stringify({ e: m.equity, b: m.binding }));
+m = measure(fromDemo({ ...demo, positions: [{ symbol: "X", side: "long", lots: 2, entry: 110, stop: 105, contract: 1, rate: 1, fee: 1, swap: -3, nights: 4 }] }));
+check("geceleri de sayılır, stopa kadar olanda da", near(m.equity, 4946.08 - 22 - 24) && near(m.binding.afterStops, 4946.08 - 12 - 24 - 4850), JSON.stringify({ e: m.equity, b: m.binding }));
 check("biten ya da kuralsız demo izlenmez", fromDemo({ ...demo, account: { ...demo.account, state: "passed" } }) === null && fromDemo({ ...demo, trial: undefined }) === null && fromDemo(null) === null);
 const real = (balanceAt) => ({ account: { balanceAt }, standing: {}, profile: {} });
 const older = real("2026-12-23T23:23:47Z"), newer = real("2026-12-24T12:00:00Z");

@@ -6,10 +6,10 @@
 // Colour says one thing here: what makes money and what loses it. Which way a
 // position faces is a word.
 
-import { $, el, refill, amend, paced, post, del, toast, guard, onLive, goTo, money, num0, signed, day, hhmm, shutWhy } from "./core.js";
+import { $, el, refill, amend, paced, post, del, toast, guard, onLive, goTo, money, num0, signed, day, hhmm, shutWhy, swapMade } from "./core.js";
 import {
   demoView, refresh, showDemo, atQuotes, closePrice, pnl, usd, tone, sideName, orderName, lotsText, fmtFor, nameOf,
-  closeWhole, closeHalf, closeAll, asksClose, setAsksClose, breakeven, inProfit, evenPrice, canEven, setFollow, trails, evens, isOn, setOn, tradeOnChart, openDemo, newDemo, endDemo, pickFees,
+  nightsTip, closeWhole, closeHalf, closeAll, asksClose, setAsksClose, breakeven, inProfit, evenPrice, canEven, setFollow, trails, evens, isOn, setOn, tradeOnChart, openDemo, newDemo, endDemo, pickFees,
 } from "./demo.js";
 import { demoName, locked, measures, result, standingOf, tallyText, ENDED } from "./demotrials.js";
 import { feeLabel } from "./demofees.js";
@@ -203,8 +203,9 @@ function positionSheet(v) {
   return el("div", { class: "pz-sheet" }, [
     head(p.symbol, `${sideName(p.side)} ${lots(p.lots)}`, made(p.float || 0)),
     facts([["Giriş", fmtFor(p.symbol, p.entry)], ["Şimdi", px ? fmtFor(p.symbol, px) : "—"], ["Açılış", at(p.entryTime)]]),
-    p.fee || p.realized ? facts([
+    p.fee || p.realized || swapMade(p) ? facts([
       p.fee && ["Komisyon", dollars(p.fee * (p.lots + (p.closedLots || 0))), { "data-money": "" }],
+      swapMade(p) && ["Swap", usd(swapMade(p)), { "data-money": "", class: tone(swapMade(p)), title: nightsTip(p) }],
       p.realized && ["Alınan", usd(p.realized), { "data-money": "", class: tone(p.realized), title: `Kısmi kapatılan ${lotsText(p.closedLots || 0)} lotun K/Z'si; bakiyeye işlendi` }],
     ]) : null,
     el("div", { class: "pz-levels" }, [field("stop", "SL"), field("target", "TP")]),

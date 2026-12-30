@@ -687,6 +687,14 @@ export function standRow(s, tip = "", notes = [], beside = null) {
   ]);
 }
 
+/* ── what a demo position has cost ───────────────────────────────────── */
+
+// lotCost is what a lot of a demo position has paid so far: its commission, and
+// the nights it was held over (a swap below 0 takes, one above it gives). swapMade
+// is those nights' alone, for all of it.
+export const lotCost = (p) => (p.fee || 0) - (p.swap || 0) * (p.nights || 0);
+export const swapMade = (p) => (p.swapped || 0) + (p.swap || 0) * (p.nights || 0) * p.lots;
+
 /* ── theme ───────────────────────────────────────────────────────────── */
 
 const themeListeners = new Set();

@@ -9,7 +9,7 @@
 // trades are priced here against the live quotes — so the floors move with the
 // market, tick by tick.
 
-import { $, el, refill, amend, paced, svg, api, post, del, toast, guard, onLive, marketQuote, money, signed, ticker, ask, meterBar, nearness, standRow } from "./core.js";
+import { $, el, refill, amend, paced, svg, api, post, del, toast, guard, onLive, marketQuote, money, signed, ticker, ask, meterBar, nearness, standRow, lotCost } from "./core.js";
 import { chime } from "./alerts.js";
 import { propPicker, loadPresets, nextPhase, profileName, rulesOf, rule } from "./proppick.js";
 import { asks } from "./demotrials.js";
@@ -117,7 +117,7 @@ export function inUse(real, demo, chosen = choice()) {
 export function fromDemo(v) {
   const a = v?.account, t = v?.trial, p = a?.rules;
   if (!t || a.state !== "open") return null;
-  const made = (x, price) => ((x.side === "short" ? x.entry - price : price - x.entry) * x.contract * x.rate - (x.fee || 0)) * x.lots;
+  const made = (x, price) => ((x.side === "short" ? x.entry - price : price - x.entry) * x.contract * x.rate - lotCost(x)) * x.lots;
   return {
     trial: v, equity: v.equity, profile: { ...p, name: a.name }, account: { balance: a.start }, picked: a.picked,
     standing: {
@@ -183,7 +183,7 @@ function floating(p) {
   const px = mark(p);
   if (px === null || !p.rate) return p.float ?? null; // a demo's comes priced
   const move = p.side === "short" ? p.entry - px : px - p.entry;
-  return (move * p.contractSize * p.rate - (p.fee || 0)) * p.lots;
+  return (move * p.contractSize * p.rate - lotCost(p)) * p.lots;
 }
 
 // measure is everything the pill and the panel show, from one reading of the
@@ -520,7 +520,7 @@ function positions(list, m, unit) {
   if (!list?.length) return null;
   return el("div", { class: "guard-pos" }, [
     list.length > 1 ? el("div", { class: "gr" }, [el("span", { text: "Açık işlemler" }), el("b", { class: cls(m.open), "data-money": "", text: `${change(m.open)}\u00a0${unit}`,
-      title: "Her açık pozisyon: (canlı fiyat − giriş) × lot × kontrat büyüklüğü × kur − komisyon\nLong satış, short alış fiyatından değerlenir (kapatınca alacağın fiyat)" })]) : null,
+      title: "Her açık pozisyon: (canlı fiyat − giriş) × lot × kontrat büyüklüğü × kur − komisyon ± swap\nLong satış, short alış fiyatından değerlenir (kapatınca alacağın fiyat)" })]) : null,
     ...list.map((p) => {
       const f = floating(p);
       return el("div", { class: "gp-row" }, [

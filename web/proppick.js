@@ -97,6 +97,13 @@ export const costList = (costs) => COSTS.map(([k, name]) => {
 // costText says it in a line, "" when there is none.
 export const costText = (costs) => costList(costs).map((x) => x.join(" ")).join(", ");
 
+// swapText is what a firm does with a position held overnight, in a phrase or two:
+// what is charged here, and whether it sells an account without it.
+export const swapText = (p) => (!p ? [] : [
+  p.unsaid ? "ücretini yazmıyor, burada kesilmez" : !p.takes ? "almıyor" : p.approx ? "alıyor; yaklaşık (FTMO'nun oranları)" : "alıyor; kendi oranlarıyla",
+  p.sellsFree ? "swapsız hesabı da var" : null,
+].filter(Boolean));
+
 const sizeName = (s) => `${s.initialBalance / 1000}K`;
 const feeText = (p, fee) => `${money(fee).replace(/\.00$/, "")} ${{ USD: "$", EUR: "€" }[p.feeCurrency] || p.feeCurrency}`;
 const dayText = (iso) => new Date(iso).toLocaleDateString("tr-TR", { day: "numeric", month: "long", year: "numeric" });
@@ -125,6 +132,8 @@ function sourceNote(p, size) {
     line("Ücret", ...figures(size.fee ? `${feeText(p, size.fee)}${p.monthly ? ", her ay" : ", tek sefer"}; indirimler hariç` : "yalnız ödeme sayfasında gösteriyor")),
     p.markets ? line("Piyasalar", ...marketNodes(p.markets)) : null,
     costText(p.costs) ? line(p.costs.fundedOnly ? "Komisyon (fonlanınca)" : "Komisyon", ...costList(p.costs).map((x) => el("span", {}, figures(x.join(" "))))) : null,
+    p.swap ? el("div", { class: "pp-fact", title: p.swap.note || null }, [el("span", { text: "Gecelik swap" }), el("div", {}, [
+      ...swapText(p.swap).map((text) => el("span", { text })), el("small", { text: `${dayText(p.swap.read)}'da okundu` })])]) : null,
     line("Kaynak", extLink(p.source, new URL(p.source).hostname.replace(/^www\./, "")), p.markets ? ", " : null, p.markets ? extLink(p.markets.page, "piyasa listesi") : null,
       " · ", `${dayText(p.checked || p.read)}'da okundu`),
     p.changed ? said("Firma sayfasını o günden sonra değiştirdi, bu sayılar eskimiş olabilir.", "warn") : null,

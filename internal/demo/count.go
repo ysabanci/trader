@@ -114,7 +114,7 @@ func (s *stretch) take(group []store.DemoPosition) (string, error) {
 			if err != nil {
 				return "", err
 			}
-			rule = s.broken(s.a.Balance+p.PnLAt(p.MAE), entered == key)
+			rule = s.broken(s.a.Balance+p.PnLAt(p.MAE, *p.ExitTime), entered == key)
 		}
 		s.a.Balance += p.PnL
 	}
