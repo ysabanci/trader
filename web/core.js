@@ -914,7 +914,7 @@ export function goTo(path) {
 // and optionally one field. It resolves to true (or the field's value) when
 // confirmed, to false (or null) otherwise.
 let askDlg = null;
-export function ask({ title, text = "", body = [], ok = "Tamam", danger = false, field = null }) {
+export function ask({ title, text = "", body = [], ok = "Tamam", no = "Vazgeç", danger = false, field = null }) {
   if (!askDlg) {
     askDlg = el("dialog", { class: "dlg ask-dlg" });
     document.body.append(askDlg);
@@ -926,7 +926,7 @@ export function ask({ title, text = "", body = [], ok = "Tamam", danger = false,
     ...body,
     input ? el("label", {}, [field.label, input]) : null,
     el("div", { class: "dlg-actions" }, [
-      el("button", { type: "submit", value: "cancel", class: "ghost", formnovalidate: "" , text: "Vazgeç" }),
+      el("button", { type: "submit", value: "cancel", class: "ghost", formnovalidate: "" , text: no }),
       el("button", { type: "submit", value: "ok", class: danger ? "primary danger" : "primary", text: ok }),
     ]),
   ].filter(Boolean));

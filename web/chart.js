@@ -20,7 +20,7 @@ import { Extremes } from "./extremes.js";
 import { killzoneAt } from "./sessions.js";
 import { logicalToX } from "./coords.js";
 import { attachAlerts, bindAlerts, paintAlerts, openAlertDialog, alertsSymbolChanged, alertTipAt } from "./alerts.js";
-import { attachDemo, bindDemo, paintDemo, demoSymbolChanged, demoTipAt, demoReach } from "./demo.js";
+import { attachDemo, bindDemo, paintDemo, demoSymbolChanged, demoTipAt, demoReach, startPractice, stepPractice, endPractice, isOn } from "./demo.js";
 import { setPane, sidePane, isPhone, PHONE } from "./sidebar.js";
 import { rememberSymbol } from "./recent.js";
 import {
@@ -960,7 +960,11 @@ async function loadSymbolNow(symbol, interval) {
   // The page's first symbol is named at once; a later one with its bars, so
   // the last one's bars never stand under its name.
   if ($("#chart-symbol").textContent === "—") $("#chart-symbol").textContent = ticker(symbol);
-  state.replay = null;
+  if (state.replay !== null) { // another chart: the one played back ends
+    state.replay = null;
+    $("#draw-hint").hidden = true;
+    endPractice();
+  }
   $("#btn-replay").classList.remove("on");
 
   // The first page is asked for alongside the symbol's timeframes, not after
@@ -2739,7 +2743,12 @@ function bindSymbolSearch() {
 // Replay hides the future and steps forward one bar at a time. It is the tool
 // that makes "kayıtlı chart" review honest: you re-read the setup without
 // already knowing how it resolved.
+//
+// The bars on screen stay where they are as it begins and ends. The chart would
+// keep its distance from the last bar instead, and jump by as many as were
+// hidden: the bar played back from was off the screen, and a trade on it too.
 function toggleReplay(btn) {
+  const scale = state.chart.timeScale(), range = scale.getVisibleLogicalRange();
   if (state.replay !== null) {
     state.replay = null;
     btn.classList.remove("on");
@@ -2748,18 +2757,23 @@ function toggleReplay(btn) {
     recomputeIndicators();
     keyLevelsReplay(null);
     ictReplay(null);
+    if (range) scale.setVisibleLogicalRange(range);
+    endPractice();
     return;
   }
-  const range = state.chart.timeScale().getVisibleLogicalRange();
   state.replay = Math.max(10, Math.min(state.candles.length, Math.round(range ? range.to : state.candles.length)));
   btn.classList.add("on");
   const hint = $("#draw-hint");
   hint.hidden = false;
-  hint.textContent = "Geri oynatma: → ileri, ← geri, Esc çık";
+  hint.textContent = isOn() ? "Geri oynatma: → ileri, ← geri, Esc çık · SAT / AL bu barın fiyatından dener"
+    : "Geri oynatma: → ileri, ← geri, Esc çık · işlem denemek için Demo hesap'ı aç";
   applySeriesData();
   recomputeIndicators();
   keyLevelsReplay(replayMoment());
   ictReplay(replayMoment());
+  if (range) scale.setVisibleLogicalRange(range);
+  // SAT and AL deal on the bars shown from here on, in an account of their own.
+  startPractice({ symbol: state.symbol, interval: state.interval, candles: () => state.candles, at: state.replay - 1, leave: () => toggleReplay(btn) });
 }
 
 function stepReplay(delta) {
@@ -2769,6 +2783,7 @@ function stepReplay(delta) {
   recomputeIndicators();
   keyLevelsReplay(replayMoment());
   ictReplay(replayMoment());
+  stepPractice(state.candles[state.replay - 1].time);
 }
 
 // replayMoment is when the bar at the replay cursor closed: everything the

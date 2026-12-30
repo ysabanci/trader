@@ -15,6 +15,7 @@ import { costOf, lacks } from "./proppick.js";
 import { feeLabel, openFees } from "./demofees.js";
 import { locked, paintDemos, paintTrial, openNew, leave } from "./demotrials.js";
 import { evenPrice, follow, canEven } from "./follow.js";
+import { practiceDesk, asTrade } from "./replaytrade.js";
 
 const KEY = "demo.on";
 const TAB_KEY = "demo.tab";
@@ -28,7 +29,8 @@ const RISK_KEY = "demo.risk"; // percent of the balance the lots are worked out 
 
 const state = {
   ctx: null,        // what the chart hands over (attachDemo)
-  view: null,       // /api/demo
+  view: null,       // the account shown: /api/demo, or the practice one while the chart is played back
+  live: null,       // /api/demo as last read, whichever is shown
   on: false,        // the panel and the trade buttons are shown
   tab: "positions",
   specs: new Map(), // symbol -> {spec, rate}
@@ -58,7 +60,7 @@ export function attachDemo(ctx) {
   // Opening the pane from the rail is asking to trade.
   onPane("demo", (open) => { if (open && !state.on) setOn(true); else if (open) refresh(); });
   $("#dd-close")?.addEventListener("click", () => setOn(false));
-  $("#dd-reset")?.addEventListener("click", endDemo);
+  $("#dd-reset")?.addEventListener("click", () => (practice ? practice.leave() : endDemo()));
   $("#dd-new")?.addEventListener("click", newDemo);
   $("#dd-trials")?.addEventListener("click", () => goTo("/journal/denemeler"));
   $("#dd-demo")?.addEventListener("change", (ev) => showDemo(Number(ev.target.value)));
@@ -139,11 +141,9 @@ function apply() {
 export const demoView = () => state.view;
 
 export const refresh = reread(guard(async () => {
-  state.view = await api("/api/demo");
-  for (const p of state.view.positions) state.specs.set(p.symbol, { ...state.specs.get(p.symbol), contract: p.contract, rate: p.rate });
-  renderDock();
-  paintQuick();
-  document.dispatchEvent(new CustomEvent("demo-read", { detail: state.view })); // the figure in the top bar is its (propguard.js)
+  if (practice) { showPractice(); return; }
+  await readLive();
+  if (practice) return; // begun while the answer was on its way
   state.ctx?.redraw();
   // The firm's day turns with nothing said: its limit, and whether trades are
   // taken, are asked for again as it does.
@@ -154,6 +154,25 @@ export const refresh = reread(guard(async () => {
   const night = Date.parse(state.view.night.at) - Date.now();
   if (night > 0 && state.view.positions.some((p) => p.swap)) state.nightTimer = setTimeout(refresh, night + 3000);
 }));
+
+// readLive reads the demo and shows it, unless the chart is being played back. Who
+// hears of it (demo-read) finds it in demoView already.
+async function readLive() {
+  const v = state.live = await api("/api/demo");
+  for (const p of v.positions) state.specs.set(p.symbol, { ...state.specs.get(p.symbol), contract: p.contract, rate: p.rate });
+  if (!practice) {
+    state.view = v;
+    renderDock();
+    paintQuick();
+  }
+  document.dispatchEvent(new CustomEvent("demo-read", { detail: v })); // the figure in the top bar is its (propguard.js)
+}
+
+function show() {
+  renderDock();
+  paintQuick();
+  state.ctx?.redraw();
+}
 
 // showDemo puts one of the demos before its owner, here and on the server: the
 // chooser's, or one picked on another page.
@@ -174,16 +193,112 @@ function onEvent(ev) {
     toast(ev.text);
     chime();
   }
-  refresh();
+  if (practice) readLive().catch(() => {}); // the live demo goes on behind it
+  else refresh();
 }
+
+/* ── playing the chart back ─────────────────────────────────────────── */
+
+// The desk is where orders go: the server's demo or, while the chart is played
+// back, an account kept in the page (replaytrade.js) that answers to the same
+// calls. It takes the demo's place in the panel, on the chart and in the
+// ticket; the demo itself is not touched.
+const SERVER = {
+  place: (o) => post("/api/demo/orders", o),
+  move: (id, o) => post(`/api/demo/orders/${id}`, o),
+  cancel: (id) => del(`/api/demo/orders/${id}`),
+  modify: (id, levels) => post(`/api/demo/positions/${id}`, levels),
+  follow: (id, what) => post(`/api/demo/positions/${id}/follow`, what),
+  close: (id, lots) => post(`/api/demo/positions/${id}/close`, lots ? { lots } : {}),
+  closeAll: (demo) => post("/api/demo/close", { demo }),
+};
+let practice = null; // { symbol, interval, desk, calls, leave }
+const desk = () => practice?.calls || SERVER;
+
+// startPractice opens the account on the bar under the cursor, with the balance and
+// the commission of the demo looked at. What a lot of the symbol is comes from
+// the server: a call made before it is known waits for it.
+export function startPractice({ symbol, interval, candles, at, leave: away }) {
+  const lot = { symbol, contract: 1, rate: 1, fee: () => 0 }, own = state.live?.account;
+  const known = specOf(symbol).then((s) => { lot.contract = s.contract; lot.rate = s.rate || 1; lot.fee = (entry) => feeAt(s, entry); });
+  known.catch(() => {}); // said to whoever trades
+  const account = practiceDesk({ balance: own?.balance > 0 ? own.balance : 100000, candles, at, lot, fees: state.live?.fees ? { ...state.live.fees, rates: null } : null, say: fmt }); // no nights here
+  const calls = Object.fromEntries(Object.keys(SERVER).map((k) => [k, async (...args) => { await known; return account[k](...args); }]));
+  practice = { symbol, interval, desk: account, calls, leave: away };
+  closeTicket();
+  showPractice();
+}
+
+// stepPractice moves it to the bar of time to and says what happened on the way.
+export function stepPractice(to) {
+  if (!practice) return;
+  const { undone, told } = practice.desk.go(to);
+  showPractice();
+  if (state.ticket) syncTicket();
+  const last = told.at(-1), p = last?.p;
+  if (undone) toast("Bu bardan sonra yaptıkların geri alındı");
+  else if (last?.what === "fill") toast(`${sideName(p.side)} ${lotsText(p.lots)} lot ${p.type} emri doldu: ${fmt(p.entry)}`);
+  else if (last) toast(`${last.what === "stop" ? "SL" : "TP"}: ${usd(p.pnl)}`);
+}
+
+function showPractice() {
+  state.view = practice.desk.view();
+  show();
+}
+
+// endPractice puts the demo back and asks whether what was traded goes to the replay
+// book, where İşlem kaydet writes during a replay.
+export function endPractice() {
+  if (!practice) return;
+  const { interval } = practice, done = practice.desk.finish();
+  practice = null;
+  state.view = state.live;
+  if (state.ticket) closeTicket();
+  show();
+  refresh();
+  if (done.length) keepPractice(done, interval);
+}
+const keepPractice = guard(async (done, interval) => {
+  const sum = done.reduce((n, p) => n + p.pnl, 0);
+  const yes = await askClose(`${done.length} işlem geri oynatma defterine yazılsın mı?`, "Bu denemenin toplamı", () => sum,
+    { ok: "Yaz", no: "Yazma", text: "Yazılmayan işlemler silinir. Defter: Journal › Backtest." });
+  if (!yes) return;
+  for (const p of done) await post("/api/journal", asTrade(p, interval));
+  document.dispatchEvent(new Event("journal-changed"));
+  toast(`${done.length} işlem Journal › Backtest'e yazıldı`);
+});
+
+// paintPractice names the panel and the trade buttons for what they are, and puts
+// away what only the live demo has.
+function paintPractice() {
+  const on = !!practice;
+  $("#dd-title").hidden = on;
+  $("#dd-practice").hidden = !on;
+  $("#dd-new").hidden = on;
+  $("#dd-trials").hidden = on;
+  if (on) {
+    $("#dd-reset").textContent = "Bitir";
+    $("#dd-reset").title = "Geri oynatmadan çık; işlemleri deftere yazmak sorulur";
+  }
+}
+
+// shutAt is why a symbol cannot be dealt in now; a bar of the past always can.
+const shutAt = (symbol) => (practice ? "" : shutWhy(symbol));
 
 /* ── prices ─────────────────────────────────────────────────────────── */
 
 const HALF = "Yarısını piyasa fiyatından kapat", WHOLE = "Piyasa fiyatından kapat";
 
 // bidAsk is what a symbol deals at: the feed's bid and ask, or its last price
-// both ways where the feed has none — the server does the same.
+// both ways where the feed has none — the server does the same. While the chart is
+// played back its symbol deals at the close of the bar under the cursor.
 function bidAsk(symbol) {
+  if (practice?.symbol !== symbol) return liveBidAsk(symbol);
+  const px = practice.desk.price();
+  return { bid: px, ask: px };
+}
+
+function liveBidAsk(symbol) {
   const q = marketQuote(symbol);
   if (!q || !(q.price > 0)) return null;
   let { bid, ask } = q;
@@ -233,12 +348,13 @@ function nightTip(s, nights) {
 }
 
 export function closePrice(p) {
-  const ba = bidAsk(p.symbol);
+  const ba = p.practice ? bidAsk(p.symbol) : liveBidAsk(p.symbol);
   if (!ba) return null;
   return p.side === "short" ? ba.ask : ba.bid;
 }
 
 function onQuote(q) {
+  if (practice) return;
   if (q.symbol === state.ctx?.symbol()) paintQuick();
   if (q.symbol === state.ticket?.symbol) syncTicket(); // its prices, and the market opening meanwhile
   const v = state.view;
@@ -263,11 +379,14 @@ function paintQuick() {
   $("#dq-ask").textContent = ba ? fmt(ba.ask) : "—";
   const spread = ba ? ba.ask - ba.bid : 0;
   $("#dq-spread").textContent = ba && spread > 0 ? fmt(spread).replace(/^0[.,]/, ".") : "";
-  const why = refused(sym), shut = shutWhy(sym), on = oneClick();
-  for (const [id, one, slip] of [["#dq-sell", "Demo: tek tıkla sat (piyasa)", "Demo: sat"], ["#dq-buy", "Demo: tek tıkla al (piyasa)", "Demo: al"]]) {
+  const why = refused(sym), shut = shutAt(sym), on = oneClick();
+  for (const [id, one, slip, past] of [["#dq-sell", "Demo: tek tıkla sat (piyasa)", "Demo: sat", "Geri oynatma: bu barın kapanışından sat"],
+    ["#dq-buy", "Demo: tek tıkla al (piyasa)", "Demo: al", "Geri oynatma: bu barın kapanışından al"]]) {
     $(id).disabled = !!why || state.dealing;
-    $(id).title = why || shut || (on ? one : slip);
+    $(id).title = why || shut || (practice ? past : on ? one : slip);
   }
+  $("#demo-quick").classList.toggle("practice", !!practice);
+  $("#dq-past").hidden = !practice;
   paintValue(sym, ba);
 }
 
@@ -275,6 +394,7 @@ function paintQuick() {
 // today, or the firm it is held to does not have it. What the symbol is listed as is asked for
 // once; until it is known nothing is said, and the server refuses by itself.
 function refused(sym) {
+  if (practice) return "";
   const why = locked(state.view), markets = state.view?.markets;
   if (why || !markets || !sym) return why;
   const known = state.specs.get(sym);
@@ -359,7 +479,7 @@ async function toggleOneClick() {
 // In a closed market there is nothing to deal at once: the ticket takes an order
 // that waits for the open.
 function quick(side, anchor) {
-  if (oneClick() && !shutWhy(state.ctx?.symbol())) quickOrder(side);
+  if (oneClick() && !shutAt(state.ctx?.symbol())) quickOrder(side);
   else openTicket(side, anchor);
 }
 
@@ -375,13 +495,13 @@ const quickOrder = guard(async (side) => {
   paintQuick();
   let got;
   try {
-    got = await post("/api/demo/orders", { demo: state.view?.account.id, symbol, side, type: "market", lots, price: 0, stop: 0, target: 0 });
+    got = await desk().place({ demo: state.view?.account.id, symbol, side, type: "market", lots, price: 0, stop: 0, target: 0 });
   } finally {
     state.dealing = false;
     paintQuick();
   }
   const name = state.ctx.title?.(symbol) || symbol;
-  toast(`Demo ${side === "short" ? "SAT" : "AL"} ${lotsText(lots)} ${name}${got?.entry > 0 ? ` @ ${fmt(got.entry)}` : ""}`);
+  if (!practice) toast(`Demo ${side === "short" ? "SAT" : "AL"} ${lotsText(lots)} ${name}${got?.entry > 0 ? ` @ ${fmt(got.entry)}` : ""}`);
   await refresh();
 });
 
@@ -391,7 +511,7 @@ function openTicket(side, anchor, at = {}) {
   closeTicket();
   const symbol = state.ctx?.symbol();
   if (!symbol) return;
-  const t = state.ticket = { symbol, side, type: at.type || (shutWhy(symbol) ? "limit" : "market"), node: null };
+  const t = state.ticket = { symbol, side, type: at.type || (shutAt(symbol) ? "limit" : "market"), node: null };
   const lots = Number($("#dq-lots").value) || 1;
   const node = t.node = el("div", { class: "popover demo-ticket", id: "demo-ticket", role: "dialog", "aria-label": "Demo emir" });
   node.innerHTML = `
@@ -415,6 +535,7 @@ function openTicket(side, anchor, at = {}) {
       <button type="button" class="primary dt-go" id="dt-go"></button>
     </div>`;
   document.body.append(node);
+  if (practice) $(".pop-head span", node).firstChild.textContent = "Geri oynatma · ";
   $(".dt-sym", node).textContent = state.ctx.title?.(symbol) || symbol;
   $("#dt-lots", node).value = lots;
   const from = at.price || (t.type === "market" ? 0 : bidAsk(symbol)?.bid);
@@ -521,7 +642,7 @@ function syncTicket() {
   $(".dt-bid", n).textContent = ba ? fmt(ba.bid) : "—";
   $(".dt-ask", n).textContent = ba ? fmt(ba.ask) : "—";
   for (const b of $$(".dt-side", n)) b.classList.toggle("on", b.dataset.side === t.side);
-  const shut = shutWhy(t.symbol);
+  const shut = shutAt(t.symbol);
   for (const b of $$(".dt-types button", n)) {
     b.classList.toggle("on", b.dataset.type === t.type);
     if (b.dataset.type === "market") { b.disabled = !!shut; b.title = shut; }
@@ -547,7 +668,7 @@ function syncTicket() {
     const worth = entry * o.lots * t.spec.contract * t.spec.rate;
     say(`değer ${money(worth)} $`);
     say(`fiyat %1 oynarsa ±${money(worth / 100)} $`);
-    const night = nightOf(t.spec, o.side, entry) * o.lots, nights = state.view.night.counts[t.spec.market] || 1;
+    const night = nightOf(t.spec, o.side, entry) * o.lots, nights = state.view.night?.counts[t.spec.market] || 1;
     if (night) say(`geceye kalırsa ${usd(night * nights)}${nights > 1 ? ` (${nights} gece)` : ""}`, "", nightTip(t.spec, nights));
     if (pos.fee > 0) say(`komisyon ${money(pos.fee * o.lots)} $`, "", `${state.view.fees.firm}: açılış ve kapanış toplamı; SL ve TP sonuçlarından düşüldü`);
   }
@@ -568,7 +689,7 @@ const submit = guard(async () => {
   if (!(o.lots > 0)) throw new Error("lot gir");
   t.sending = $("#dt-go", t.node).disabled = true;
   try {
-    await post("/api/demo/orders", o);
+    await desk().place(o);
   } finally {
     t.sending = false;
     if (state.ticket === t) $("#dt-go", t.node).disabled = false;
@@ -627,7 +748,7 @@ function renderFigures() {
   const fees = $("#dd-fees");
   if (fees) {
     fees.textContent = feeLabel(state.view);
-    fees.hidden = state.view.account.state !== "open";
+    fees.hidden = !!practice || state.view.account.state !== "open";
   }
   const asks = $("#dd-asks");
   if (asks) asks.hidden = asksClose();
@@ -637,12 +758,13 @@ function renderFigures() {
 function renderDock() {
   if (!state.view) return;
   const v = state.view;
-  setRailCount("demo", v.demos.reduce((n, d) => n + d.open, 0));
+  if (!practice) setRailCount("demo", v.demos.reduce((n, d) => n + d.open, 0));
   paintStrip();
   if (isPhone()) return; // its page draws itself (positions.js)
   $("#dd-n-pos").textContent = v.positions.length || "";
   $("#dd-n-ord").textContent = v.orders.length || "";
   paintDemos(v);
+  paintPractice();
   for (const b of $$(".dd-tab")) b.classList.toggle("on", b.dataset.tab === state.tab);
   renderFigures();
   renderRows();
@@ -694,7 +816,7 @@ function renderRows() {
     if (!v.positions.length) html = `<p class="dd-empty">Açık pozisyon yok.</p>`;
     if (v.positions.length > 1) html = `<div class="dd-all"><button class="ghost small" data-all>Hepsini kapat</button></div>`;
     for (const p of v.positions) {
-      const px = closePrice(p), x = px ? pnl(p, px) : p.float, shut = shutWhy(p.symbol), off = shut ? " disabled" : "";
+      const px = closePrice(p), x = px ? pnl(p, px) : p.float, shut = shutAt(p.symbol), off = shut ? " disabled" : "";
       const chip = (what, name, on, tip) => `<button class="dd-chip" data-follow="${what}" data-id="${p.id}" aria-pressed="${!!on}" title="${tip}">${name}${on ? ` <b>${on}</b>` : ""}</button>`;
       const follows = !(p.stop > 0) ? "" : '<div class="dd-follow">'
         + chip("trail", "Takip eden stop", trails(p), "Fiyat lehine gittikçe stop, şimdiki uzaklığıyla arkasından gelir; geri dönmez")
@@ -762,7 +884,7 @@ function bindDock() {
       : b.dataset.half ? () => closeHalf(Number(b.dataset.half))
       : b.dataset.be ? () => breakeven(Number(b.dataset.be))
       : b.dataset.follow ? () => setFollow(Number(b.dataset.id), b.dataset.follow)
-      : b.dataset.cancel ? () => del(`/api/demo/orders/${b.dataset.cancel}`)
+      : b.dataset.cancel ? () => desk().cancel(Number(b.dataset.cancel))
       : null;
     if (!run) return;
     // Reread whatever the answer: a position the server already closed (its
@@ -777,7 +899,7 @@ function bindDock() {
     if (!p) return;
     const v = Number(inp.value) || 0;
     try {
-      await post(`/api/demo/positions/${p.id}`, { [inp.dataset.lv]: v }); // alone: a stop that follows is not where it was read
+      await desk().modify(p.id, { [inp.dataset.lv]: v }); // alone: a stop that follows is not where it was read
     } finally {
       inp.blur();
       await refresh();
@@ -794,12 +916,12 @@ export function setAsksClose(on) {
 
 // askClose is the question itself: what is closed, and what it makes, which goes
 // on with the price while the question stands.
-async function askClose(title, what, worth, more = []) {
+async function askClose(title, what, worth, { more = [], ok = "Kapat", ...rest } = {}) {
   const makes = el("b", { "data-money": "" });
   const tell = () => { const x = worth(); makes.textContent = usd(x); makes.className = tone(x); };
   tell();
   const live = setInterval(tell, 500);
-  const yes = await ask({ title, body: [el("div", { class: "ask-close" }, [el("span", { text: what }), makes]), ...more], ok: "Kapat" });
+  const yes = await ask({ title, body: [el("div", { class: "ask-close" }, [el("span", { text: what }), makes]), ...more], ok, ...rest });
   clearInterval(live);
   return yes;
 }
@@ -811,7 +933,7 @@ async function sure(p, lots) {
   const never = el("input", { type: "checkbox" });
   const yes = await askClose(lots < p.lots ? "Yarısı kapatılsın mı?" : "Pozisyon kapatılsın mı?",
     `${nameOf(p.symbol)} ${sideName(p.side)} ${lotsText(lots)} lot`, () => makesNow(p) * lots / p.lots,
-    [el("label", { class: "ask-never" }, [never, el("span", { text: "Bir daha sorma" })])]);
+    { more: [el("label", { class: "ask-never" }, [never, el("span", { text: "Bir daha sorma" })])] });
   if (yes && never.checked) setAsksClose(false);
   return yes;
 }
@@ -819,12 +941,12 @@ async function sure(p, lots) {
 // closeAll closes everything open in the demo looked at. So much at once is
 // always asked about; what is in a market that is shut stays, by name.
 export const closeAll = guard(async () => {
-  const open = state.view?.positions.filter((p) => !shutWhy(p.symbol)) || [], names = [...new Set(open.map((p) => nameOf(p.symbol)))];
+  const open = state.view?.positions.filter((p) => !shutAt(p.symbol)) || [], names = [...new Set(open.map((p) => nameOf(p.symbol)))];
   if (!open.length) throw new Error("Açık pozisyonların piyasası şu an kapalı.");
   const what = names.slice(0, 3).join(", ") + (names.length > 3 ? ` +${names.length - 3}` : "");
   if (!(await askClose(`${open.length} pozisyon kapatılsın mı?`, what, () => open.reduce((sum, p) => sum + makesNow(p), 0)))) return;
   try {
-    const done = await post("/api/demo/close", { demo: state.view.account.id });
+    const done = await desk().closeAll(state.view.account.id);
     const stay = [...new Set(done.left.map(nameOf))].join(", ");
     toast(`${done.closed} pozisyon kapandı: ${usd(done.pnl)}${stay ? ` · açık kalan: ${stay} (piyasası kapalı)` : ""}`);
   } finally { await refresh(); }
@@ -835,7 +957,7 @@ export const closeAll = guard(async () => {
 export async function closeWhole(id, asked = false) {
   const p = state.view?.positions.find((x) => x.id === id);
   if (p && !asked && !(await sure(p, p.lots))) return null;
-  return post(`/api/demo/positions/${id}/close`, {});
+  return desk().close(id);
 }
 
 // closeHalf closes half of a position, rounded down to the symbol's lot step.
@@ -847,7 +969,7 @@ export async function closeHalf(id, asked = false) {
   const half = +(Math.floor(p.lots / 2 / step + 1e-9) * step).toFixed(8);
   if (!(half > 0)) throw new Error(`${lotsText(p.lots)} lot yarıya bölünemez (lot adımı ${lotsText(step)})`);
   if (!asked && !(await sure(p, half))) return;
-  await post(`/api/demo/positions/${p.id}/close`, { lots: half });
+  await desk().close(p.id, half);
   toast(`${lotsText(half)} lot kapatıldı, ${lotsText(p.lots - half)} lot açık`);
 }
 
@@ -865,7 +987,7 @@ export { evenPrice, canEven };
 // the trade is ahead by what its first stop risked. trails and evens say how, "" while off.
 export async function setFollow(id, what) {
   const p = state.view?.positions.find((x) => x.id === id);
-  if (p) await post(`/api/demo/positions/${id}/follow`, { trail: !!p.trail !== (what === "trail"), even: !!p.evenAt !== (what === "even") });
+  if (p) await desk().follow(id, { trail: !!p.trail !== (what === "trail"), even: !!p.evenAt !== (what === "even") });
 }
 export const trails = (p) => (p.trail ? `${fmtFor(p.symbol, p.trail)} geriden` : "");
 export const evens = (p) => (p.evenAt ? `${fmtFor(p.symbol, p.evenAt)} olunca` : "");
@@ -875,7 +997,7 @@ export async function breakeven(id) {
   const p = state.view?.positions.find((x) => x.id === id);
   if (!p) return;
   if (!inProfit(p)) throw new Error(p.fee ? "Başabaş için fiyat, komisyonu da çıkaracak kadar lehine geçmiş olmalı" : "Başabaş için fiyat girişin lehine geçmiş olmalı");
-  await post(`/api/demo/positions/${p.id}`, { stop: evenPrice(p) });
+  await desk().modify(p.id, { stop: evenPrice(p) });
 }
 
 // reset starts the free demo over: from its own button, or as a new one.
@@ -1214,10 +1336,10 @@ const up = guard(async (ev) => {
   try {
     if (d.what === "order") {
       const o = state.view.orders.find((x) => x.id === d.id);
-      if (o) await post(`/api/demo/orders/${o.id}`, { price: d.price, stop: o.stop, target: o.target });
+      if (o) await desk().move(o.id, { price: d.price, stop: o.stop, target: o.target });
     } else {
       const p = state.view.positions.find((x) => x.id === d.id);
-      if (p) await post(`/api/demo/positions/${p.id}`, { [d.kind]: d.price });
+      if (p) await desk().modify(p.id, { [d.kind]: d.price });
     }
   } finally {
     state.drag = null;
@@ -1234,10 +1356,10 @@ const act = guard(async (hit) => {
     } else if (hit.act === "be") {
       await breakeven(hit.id);
     } else if (hit.act === "cancel") {
-      await del(`/api/demo/orders/${hit.id}`);
+      await desk().cancel(hit.id);
     } else if (hit.act === "clear") {
       const p = state.view.positions.find((x) => x.id === hit.id);
-      if (p) await post(`/api/demo/positions/${p.id}`, { [hit.kind]: 0 });
+      if (p) await desk().modify(p.id, { [hit.kind]: 0 });
     }
   } finally {
     await refresh(); // as in the dock: a 409 means the list on screen is old

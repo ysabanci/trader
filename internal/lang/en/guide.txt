@@ -2197,8 +2197,8 @@ Write the rules before you start and give them a version. Use a Development peri
 
 # 602
 
-Bir setup'ı sonucunu bilmeden yeniden okumak için: grafiğin sağ tarafı gizlenir, barları tek tek açarsın.
-To re-read a setup without knowing how it ended: the right side of the chart is hidden and you open the bars one by one.
+Bir setup'ı sonucunu bilmeden yeniden okumak, istersen o anda işlem denemek için: grafiğin sağ tarafı gizlenir, barları tek tek açarsın.
+To re-read a setup without knowing how it ended and, if you like, to practice trading it at that moment: the right side of the chart is hidden and you open the bars one by one.
 
 # 606
 
@@ -2217,13 +2217,40 @@ Go one bar forward with **→** and one bar back with **←**.
 
 # 609
 
-Girmek istediğin anda **J**'ye bas (ya da **İşlem**): işlem penceresi o barın kapanışı ve zamanıyla açılır.
-When you want to enter, press **J** (or **Trade**): the trade window opens with that bar's close and time.
+Girmek istediğin anda **SAT** ya da **AL**'a bas (Demo hesap açık olmalı): işlem ekrandaki son barın kapanışından açılır. **J** ile (ya da **İşlem**) elle de kaydedebilirsin.
+When you want to enter, press **SELL** or **BUY** (the Demo account must be open): the trade opens at the close of the last bar on screen. You can also record one by hand with **J** (or **Trade**).
 
 # 610
 
-Çıkmak için **Esc** ya da aynı düğme.
-To exit, press **Esc** or the same button.
+Çıkmak için **Esc**, aynı düğme ya da paneldeki **Bitir**. Açtığın işlemler geri oynatma defterine (Journal › Backtest) yazılsın mı diye sorulur.
+To exit, press **Esc**, the same button or **Finish** in the panel. You are asked whether the trades you took go to the replay book (Journal › Backtest).
+
+Geçmişte işlem denemek
+Practicing trades on the past
+
+Hangi fiyattan
+At which price
+
+Piyasa emri ve **Kapat**, ekrandaki son barın kapanışından işler; alış satış farkı yoktur. Komisyon, seçili demonunki kadardır.
+Market orders and **Close** deal at the close of the last bar on screen; there is no spread. The commission is the chosen demo's.
+
+SL, TP ve bekleyen emirler
+SL, TP and pending orders
+
+Her yeni barda denenir. İkisine de değen barda SL sayılır; bar seviyenin ötesinde açıldıysa açılış fiyatından kapanır.
+They are tried on every new bar. A bar that touches both counts as the SL; one that opens beyond a level closes at its open.
+
+Geri gitmek
+Going back
+
+**←** o bardan sonra yaptıklarını geri alır: açtığın işlem kalkar, kapanan yeniden açılır.
+**←** takes back what you did after that bar: a trade you opened goes, one that closed is open again.
+
+Hangi hesapla
+On which account
+
+Seçili demonun bakiyesiyle başlar, demonun kendisi değişmez. Sembolü ya da periyodu değiştirmek denemeyi bitirir; sayfayı yenilersen kaydedilmemiş işlemler kaybolur.
+It starts with the chosen demo's balance; the demo itself does not change. Another symbol or timeframe ends the practice; reloading the page loses trades that were not saved.
 
 # 613
 

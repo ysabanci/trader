@@ -13,7 +13,7 @@ phone_touch navigation news
 phone guest account
 chart_layers sidebar
 tradingview focus backtest
-layouts guide journal_calendar excel_import
+layouts guide journal_calendar excel_import replay
 alerts push prop steps
 legible rules
 trials
