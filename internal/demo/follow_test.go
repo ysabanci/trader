@@ -277,3 +277,22 @@ func TestCandlesAndAFollowingStop(t *testing.T) {
 		}
 	})
 }
+
+// Breakeven covers the nights the position was held over, as it does the commission.
+func TestBreakevenCountsTheNights(t *testing.T) {
+	opened := time.Date(2026, 11, 2, 15, 0, 0, 0, time.UTC) // a Monday
+	p := store.DemoPosition{Symbol: "binance:BTCUSDT", Side: "long", Lots: 0.5, Entry: 75000, Contract: 1, Rate: 1, Fee: 30, Swap: -20, EntryTime: opened}
+	for days, want := range []float64{75030, 75050, 75070} {
+		at := opened.AddDate(0, 0, days)
+		if got := p.EvenPrice(at); got != want {
+			t.Fatalf("%d gece sonra başabaş %v, %v bekleniyordu", days, got, want)
+		}
+		if made := p.PnLAt(p.EvenPrice(at), at); made > 0.005 || made < -0.005 {
+			t.Fatalf("%d gece sonra başabaşta %v kaldı", days, made)
+		}
+	}
+	p.Side = "short"
+	if got := p.EvenPrice(opened.AddDate(0, 0, 1)); got != 74950 {
+		t.Fatalf("short'ta başabaş %v", got)
+	}
+}
