@@ -2871,6 +2871,7 @@ html:not(.guest) .guest-only, html.guest .no-guest { display: none !important; }
 .bk-list td.wide { max-width: 220px; overflow: hidden; text-overflow: ellipsis; }
 .bk-list td.pos { color: var(--up); } .bk-list td.neg { color: var(--down); } .bk-list td.muted { color: var(--text-muted); }
 .bk-list td.bk-alarm { color: var(--down); font-weight: 700; }
+.bk-list tfoot td:first-child { color: var(--text-2); }
 .bk-row { cursor: pointer; }
 .bk-row:hover { background: var(--surface-2); }
 .bk-row:focus-visible { outline: 1px solid var(--accent); outline-offset: -1px; }
@@ -2895,7 +2896,7 @@ html:not(.guest) .guest-only, html.guest .no-guest { display: none !important; }
 
 /* The Journal's accounts as tabs: the total, then each demo and account with how
    it stands. More than fit scroll sideways. */
-.bk-accounts { display: flex; gap: 4px; flex: none; overflow-x: auto; scrollbar-width: none; padding: 10px var(--gutter, 0) 0; }
+.bk-accounts { display: flex; gap: 4px; flex: none; overflow-x: auto; scrollbar-width: none; padding: 10px var(--gutter, 0) 0; scroll-padding-inline: var(--gutter, 0); }
 .bk-accounts::-webkit-scrollbar { display: none; }
 .bk-acct {
   display: grid; gap: 1px; flex: none; padding: 6px 12px 8px; border: 1px solid var(--edge); border-radius: var(--r-m);
@@ -3566,6 +3567,10 @@ input[type="number"]::-webkit-inner-spin-button, input[type="number"]::-webkit-o
   .bk-list tr.bk-row td:is([data-c="pnl"], [data-c="net"]) { display: block; grid-area: pnl; font-size: 15px; font-weight: 600; text-align: right; }
   .bk-list tr.bk-row td[data-c="date"] { display: block; grid-area: date; font-size: 12px; color: var(--text-muted); }
   .bk-list tr.bk-row td[data-c="r"] { display: block; grid-area: r; font-size: 12px; text-align: right; }
+  .bk-list tfoot { display: block; }
+  .bk-list tfoot tr { display: flex; justify-content: space-between; gap: 12px; padding: 12px 0; font-size: 13px; }
+  .bk-list tfoot td { height: auto; padding: 0; border: 0; }
+  .bk-list tfoot td:last-child { display: none; }
 
   /* + İşlem is the screen's floating button, above the bottom bar. */
   #bk-new {

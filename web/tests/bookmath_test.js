@@ -151,7 +151,6 @@ check("gün bazında", by.length === 3 && by.find((g) => g.name === "Sal")?.n ==
   check("limiti ve hedefi olmayan hesap yalnız sürer", none.status === "Devam", none.status);
 }
 
-console.log(failed ? `${failed} hata` : "hepsi geçti");
 // What is over, the last to end first: one held overnight ends the day it closed.
 {
   const at = (d, h) => `2026-12-${d}T${h}:00:00Z`, none = "0001-01-01T00:00:00Z";
@@ -168,4 +167,38 @@ console.log(failed ? `${failed} hata` : "hepsi geçti");
   check("işlem yokken boş", ended(undefined).length === 0);
 }
 
+// A trade moves the balance when it ends and counts on that day; a demo's money with
+// no trade here to show for it (deleted, or a part taken) is in the sums and nowhere else.
+{
+  const at = (day, time) => fromTR(`2026-12-${day}`, time), never = "0001-01-01T00:00:00Z";
+  const t = (id, from, to, pnl, more = {}) => ({ id, account: "D", symbol: "X", side: "long", entryTime: from, exitTime: to, entryPrice: 100, stopPrice: 99, pnl, riskUsd: 100, outcome: "manual", source: "demo", ...more });
+  const list = [
+    t(1, at(28, "09:00"), at(30, "01:00"), -500), // held over two midnights
+    t(2, at(28, "10:00"), at(28, "12:00"), 1000),
+    t(3, at(29, "23:00"), at(29, "23:30"), 200), // put on while the first was open
+    t(4, at(30, "10:00"), never, null, { outcome: "open" }),
+    t(0, at(29, "08:00"), at(29, "09:00"), -50, { gone: "deleted" }),
+    t(0, at(30, "09:00"), at(30, "11:00"), 30, { gone: "part", outcome: "open" }),
+  ];
+  const rs = rows(list, settings, 10000), of = (id) => rs.find((x) => x.t.id === id);
+  check("bakiye bitiş sırasıyla yürür", rs.map((x) => x.balance).join() === "11000,10950,11150,10650,10650,10680", rs.map((x) => x.balance).join());
+  check("işlem kapandığı güne sayılır, girişi yazılı kalır", of(1).on === "2026-12-30" && of(1).date === "2026-12-28" && of(1).day === "Pzt" && of(4).on === "2026-12-30", JSON.stringify([of(1), of(4)].map((x) => [x.on, x.date, x.day])));
+  check("risk %, giriş anında biten işlemlerin bakiyesine göre", near(of(1).riskPct, 100 / 10000) && near(of(2).riskPct, 100 / 10000) && near(of(3).riskPct, 100 / 10950) && near(of(4).riskPct, 100 / 10650), rs.map((x) => x.riskPct).join());
+  const days = dayTotals(rs), d29 = days.get("2026-12-29"), d30 = days.get("2026-12-30");
+  check("silinen ve alınan kısım güne yalnız parasıyla girer", d29.n === 1 && d29.pnl === 150 && d29.balance === 11150 && d30.n === 2 && d30.open === 1 && d30.pnl === -470 && d30.noR === 0, JSON.stringify([d29, d30]));
+  const months = monthTotals("2026-12", days), chart = equityDays(rs), tab = accountBook(list, { D: { state: "open" } })[0];
+  check("günler, ay, grafik ve sekme demonun bakiyesine eşit", [[...days.values()].reduce((n, d) => n + d.pnl, 0), months.pnl, chart.reduce((n, d) => n + d.pnl, 0), tab.pnl].every((v) => v === 680) && chart.at(-1).balance === 10680 && rs.at(-1).balance === 10680, JSON.stringify([months, chart, tab]));
+  check("sayılar yalnız duran işlemlerin", months.n === 4 && tab.n === 4 && chart.map((d) => d.n).join() === "1,1,2" && perf(rs).n === 3 && perf(rs).noR === 0 && perf([]).totalR === null && ended(list).map((x) => x.t.id).join() === "1,3,2", JSON.stringify([months.n, tab.n, perf(rs)]));
+
+  const book = { state: "failed", reason: "daily", maxLimit: 1000, dayLimit: 500, target: 800, floor: 9000 }, ask = (b) => account(rs, settings, 10000, b);
+  check("demonun sonucu demonun kendisinden", ask(book).status === "Günlük limit aşıldı" && ask({ ...book, reason: "max" }).status === "Drawdown limiti aşıldı" && ask({ ...book, state: "passed" }).status === "Kâr hedefi tamam" && ask({ ...book, state: "left" }).status === "Bırakıldı" && ask({ ...book, state: "open" }).status === "Devam");
+  check("limite kalan, demonun tabanından", near(ask(book).toDDLimit, 0.168) && near(ask(book).worstDay, -470), JSON.stringify(ask(book)));
+  check("K/Z'si olmayan gün en kötü gün değildir", account(rows([t(9, at(20, "10:00"), never, null, { outcome: "open" }), t(8, at(21, "10:00"), at(21, "11:00"), 40)], settings, 10000), settings, 10000).worstDay === 40);
+
+  const other = t(7, at(29, "12:00"), at(29, "13:00"), 5, { account: "E" });
+  check("son hesap, işlemi en son biten", latestAccount([...list, other]) === "D" && accountBook([...list, other]).map((a) => a.name).join() === "D,E", accountBook([...list, other]).map((a) => a.name).join());
+  check("istenen demo, Journal'da işlemi kalmasa da sekmesiyle durur", accountBook([other], { Boş: { state: "failed", maxLimit: 1 } }, "Boş").map((a) => `${a.name}:${a.n}`).join() === "Boş:0,E:1" && accountBook([other], { Boş: { state: "failed", maxLimit: 1 } }).length === 1);
+}
+
+console.log(failed ? `${failed} hata` : "hepsi geçti");
 if (failed) Deno.exit(1);

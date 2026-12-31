@@ -2,16 +2,18 @@
 // grey columns (Trade_Journal_v2.xlsx), from the journal's trades. Pure, so
 // it is tested without a page (web/tests/bookmath_test.js).
 //
-// Rows run in date order, as the workbook's did, because the balance, the
-// drawdown and the streaks are running figures.
+// Rows run in the order the trades ended, because the balance, the drawdown and
+// the streaks are running figures and a trade moves them when it ends. That is its
+// day too, on every page. A trade marked gone (journal.Trade.Gone) is a demo's money
+// with no trade here to show for it: the sums take it in, the counts and the R do not.
 
 export const DAYS = ["Pzt", "Sal", "Çar", "Per", "Cum", "Cmt", "Paz"];
 
 // Türkiye keeps UTC+3 all year; the workbook's dates and hours are its.
 const TR_OFFSET = 3 * 3600 * 1000;
 
-export function trParts(iso) {
-  const d = new Date(Date.parse(iso) + TR_OFFSET);
+export function trParts(when) {
+  const d = new Date((typeof when === "number" ? when : Date.parse(when)) + TR_OFFSET);
   const pad = (n) => String(n).padStart(2, "0");
   return {
     date: `${d.getUTCFullYear()}-${pad(d.getUTCMonth() + 1)}-${pad(d.getUTCDate())}`,
@@ -36,6 +38,11 @@ const KILLZONES = ["London KZ", "NY AM KZ", "NY PM", "Killzone dışı"];
 export const sessionOf = (t, list = []) => t.sessionTag || SESSION_NAMES[t.session]?.[list.some((n) => KILLZONES.includes(n)) ? 0 : 1] || t.session || "";
 
 const num = (v) => (typeof v === "number" && isFinite(v) ? v : null);
+
+// endOf is the moment a trade counts at: its exit's, or its entry's while it is open
+// and where no exit was written down.
+const moment = (iso) => Math.max(0, Date.parse(iso) || 0);
+export const endOf = (t) => Math.max(moment(t.exitTime), moment(t.entryTime));
 
 // planRR is the target's distance over the stop's.
 export function planRR(t) {
@@ -86,40 +93,49 @@ export function overnightOf(t) {
   return trParts(t.exitTime).date !== trParts(t.entryTime).date ? "Evet" : "Hayır";
 }
 
-// rows computes the grey columns for trades in date order. start is the
-// balance the account began with.
+// rows computes the grey columns, the trade that ended first at the head. start is
+// the balance the account began with. date, time and day are the entry's, as in the
+// workbook; on is the day the trade counts on.
 export function rows(trades, settings, start = settings.startBalance) {
-  const sorted = [...trades].sort((a, b) => Date.parse(a.entryTime) - Date.parse(b.entryTime) || a.id - b.id);
-  const daily = new Map();
-  for (const t of sorted) {
-    const d = trParts(t.entryTime).date;
-    daily.set(d, (daily.get(d) || 0) + (num(t.pnl) || 0));
+  const sorted = trades.map((t) => ({ t, end: endOf(t) }))
+    .sort((a, b) => a.end - b.end || moment(a.t.entryTime) - moment(b.t.entryTime) || a.t.id - b.t.id);
+  const daily = new Map(), after = [start]; // after[i]: the balance once i of them had ended
+  for (const x of sorted) {
+    x.on = trParts(x.end).date;
+    daily.set(x.on, (daily.get(x.on) || 0) + (num(x.t.pnl) || 0));
+    after.push(after.at(-1) + (num(x.t.pnl) || 0));
   }
-  let cum = 0, peak = start, lossRun = 0, winRun = 0;
-  return sorted.map((t, i) => {
-    const tr = trParts(t.entryTime);
-    const before = start + cum;
-    const risk = num(t.riskUsd);
-    cum += num(t.pnl) || 0;
-    const balance = start + cum;
+  // What the account was worth when the i-th was put on: the ones over by then.
+  const before = (t, i) => {
+    const at = moment(t.entryTime);
+    let lo = 0, hi = i;
+    while (lo < hi) {
+      const mid = (lo + hi) >> 1;
+      if (sorted[mid].end <= at) lo = mid + 1; else hi = mid;
+    }
+    return after[lo];
+  };
+  let peak = start, lossRun = 0, winRun = 0;
+  return sorted.map(({ t, end, on }, i) => {
+    const risk = t.gone ? null : num(t.riskUsd), had = risk === null ? 0 : before(t, i), balance = after[i + 1];
     peak = Math.max(peak, balance);
-    const r = resultR(t);
+    const r = t.gone ? null : resultR(t);
     const result = resultOf(r, settings.breakevenR);
     if (result) {
       lossRun = result === "Loss" ? lossRun + 1 : 0;
       winRun = result === "Win" ? winRun + 1 : 0;
     }
     return {
-      t, no: i + 1, ...tr,
+      t, no: i + 1, ...trParts(t.entryTime), end, on,
       session: sessionOf(t, settings.lists?.session),
       overnight: overnightOf(t),
       planRR: planRR(t),
       r, result,
       mae: moveR(t, t.maePrice),
       mfe: moveR(t, t.mfePrice),
-      riskPct: risk !== null && before > 0 ? risk / before : null,
+      riskPct: had > 0 ? risk / had : null,
       balance,
-      dailyPnl: daily.get(tr.date),
+      dailyPnl: daily.get(on),
       dd: balance / peak - 1,
       lossRun: result ? lossRun : null,
       winRun: result ? winRun : null,
@@ -129,45 +145,43 @@ export function rows(trades, settings, start = settings.startBalance) {
 
 /* ── the balance chart ──────────────────────────────────────────────── */
 
-// equityDays folds computed rows (in date order, as rows() returns them) into
-// the days that had a trade, for the balance chart: the balance the day
-// closed on, what it made (null when none of its trades has a K/Z), its worst
-// drawdown from the peak after any of its trades, and its trade count. Days
-// with no trade are left out: the chart steps from one trading day to the next.
-// ended is the journal's trades that are over, the last one first, each with the moment
-// it ended: its exit's, or its entry's for one written down without that. The backtest
-// book is left out.
+// ended is the journal's trades that are over, the last one first, each with the
+// moment it ended. The backtest book is left out.
 export function ended(trades) {
-  const end = (t) => { const at = Date.parse(t.exitTime); return at > 0 ? at : Date.parse(t.entryTime); };
-  return (trades || []).filter((t) => t.book !== "backtest" && !isOpen(t)).map((t) => ({ t, end: end(t) }))
+  return (trades || []).filter((t) => t.book !== "backtest" && !t.gone && !isOpen(t)).map((t) => ({ t, end: endOf(t) }))
     .sort((a, b) => b.end - a.end || b.t.id - a.t.id);
 }
 
-// latestAccount is the account of the journal trade entered last (the
-// backtest book left out): the one a balance is drawn for when there are
-// several, since balances of different accounts do not add up.
+// latestAccount is the account traded last (the backtest book left out): the one
+// a balance is drawn for when there are several, since balances of different
+// accounts do not add up.
 export function latestAccount(trades) {
   let best = null;
   for (const t of trades || []) {
     if (t.book === "backtest" || !t.account) continue;
-    if (!best || Date.parse(t.entryTime) > Date.parse(best.entryTime)) best = t;
+    if (!best || endOf(t) > endOf(best)) best = t;
   }
   return best ? best.account : null;
 }
 
+// equityDays folds computed rows (as rows() returns them) into the days something
+// ended on, for the balance chart: the balance the day closed on, what it made (null
+// when none of its trades has a K/Z), its worst drawdown from the peak after any of
+// its trades, and its trade count. Days with no trade are left out: the chart steps
+// from one trading day to the next.
 export function equityDays(rs) {
   const days = [];
   for (const x of rs) {
     let d = days.at(-1);
-    if (!d || d.date !== x.date) {
-      d = { date: x.date, balance: x.balance, pnl: null, dd: x.dd, n: 0 };
+    if (!d || d.date !== x.on) {
+      d = { date: x.on, balance: x.balance, pnl: null, dd: x.dd, n: 0 };
       days.push(d);
     }
     const pnl = num(x.t.pnl);
     if (pnl !== null) d.pnl = (d.pnl || 0) + pnl;
     d.balance = x.balance;
     d.dd = Math.min(d.dd, x.dd);
-    d.n++;
+    if (!x.t.gone) d.n++;
   }
   return days;
 }
@@ -186,40 +200,43 @@ export function totalDays(rs, start) {
 
 // accountBook lists the journal's accounts for their tabs: the running demos and
 // every account a trade was filed under, the one traded last first. books are
-// the demos' (/api/demo), by name.
-export function accountBook(trades, books = {}) {
+// the demos' (/api/demo), by name; asked is one of them that has to be there though
+// nothing of it is kept in the Journal.
+export function accountBook(trades, books = {}, asked = "") {
   const by = new Map();
-  const at = (name) => by.get(name) || by.set(name, { name, n: 0, pnl: null, last: "", state: books[name]?.state || "" }).get(name);
-  for (const [name, b] of Object.entries(books)) if (b.state === "open" && b.maxLimit > 0) at(name);
+  const at = (name) => by.get(name) || by.set(name, { name, n: 0, pnl: null, last: 0, state: books[name]?.state || "" }).get(name);
+  for (const [name, b] of Object.entries(books)) if (name === asked || (b.state === "open" && b.maxLimit > 0)) at(name);
   for (const t of trades) {
     if (t.book === "backtest" || !t.account) continue;
     const a = at(t.account), pnl = num(t.pnl);
-    a.n++;
+    if (!t.gone) a.n++;
     if (pnl !== null) a.pnl = (a.pnl || 0) + pnl;
-    if (String(t.entryTime) > a.last) a.last = String(t.entryTime);
+    a.last = Math.max(a.last, endOf(t));
   }
   // One just started has no trade to be dated by, and is what is looked for.
-  return [...by.values()].sort((a, b) => (a.last && b.last ? b.last.localeCompare(a.last) : a.last ? 1 : b.last ? -1 : 0));
+  return [...by.values()].sort((a, b) => (a.last && b.last ? b.last - a.last : a.last ? 1 : b.last ? -1 : 0));
 }
 
 /* ── the calendar ───────────────────────────────────────────────────── */
 
-// dayTotals folds computed rows into their Türkiye days: what each day made
-// in dollars (only trades with a K/Z count; null when none had one) and in
+// dayTotals folds computed rows into the Türkiye days they count on: what each day
+// made in dollars (only trades with a K/Z count; null when none had one) and in
 // R, its trades, wins, losses and breakevens, the open ones and the closed
 // ones without an R, whether a rule was broken or a lesson written, and the
-// balance it closed on.
+// balance it closed on. One opened earlier counts on the day it ended.
 export function dayTotals(rs) {
   const days = new Map();
   for (const x of rs) {
-    let d = days.get(x.date);
+    let d = days.get(x.on);
     if (!d) {
-      d = { date: x.date, pnl: null, r: 0, scored: 0, n: 0, wins: 0, losses: 0, be: 0, open: 0, noR: 0, broke: false, noted: false, balance: null };
-      days.set(x.date, d);
+      d = { date: x.on, pnl: null, r: 0, scored: 0, n: 0, wins: 0, losses: 0, be: 0, open: 0, noR: 0, broke: false, noted: false, balance: null };
+      days.set(x.on, d);
     }
-    d.n++;
     const pnl = num(x.t.pnl);
     if (pnl !== null) d.pnl = (d.pnl || 0) + pnl;
+    d.balance = x.balance;
+    if (x.t.gone) continue;
+    d.n++;
     if (x.r !== null && x.r !== undefined) { d.r += x.r; d.scored++; }
     if (x.result === "Win") d.wins++;
     else if (x.result === "Loss") d.losses++;
@@ -228,7 +245,6 @@ export function dayTotals(rs) {
     else d.noR++;
     if (x.t.rulesOk === "Hayır") d.broke = true;
     if (x.t.lesson || x.t.note) d.noted = true;
-    d.balance = x.balance;
   }
   return days;
 }
@@ -245,7 +261,7 @@ export function monthGrid(month, days) {
   const weeks = [];
   for (let w = 0; w < 6; w++) {
     const cells = [];
-    let pnl = null, r = 0, n = 0;
+    let pnl = null, r = 0, scored = 0, n = 0;
     for (let i = 0; i < 7; i++) {
       const d = new Date(start + (w * 7 + i) * 86400e3);
       const date = `${d.getUTCFullYear()}-${pad(d.getUTCMonth() + 1)}-${pad(d.getUTCDate())}`;
@@ -254,6 +270,7 @@ export function monthGrid(month, days) {
       if (day && inMonth) {
         if (day.pnl !== null) pnl = (pnl || 0) + day.pnl;
         r += day.r;
+        scored += day.scored;
         n += day.n;
       }
       cells.push({ date, dom: d.getUTCDate(), inMonth, weekend: i >= 5, day });
@@ -261,18 +278,18 @@ export function monthGrid(month, days) {
     // A week wholly in the next month is not drawn: a February that
     // starts on a Monday is four weeks.
     if (w >= 4 && !cells.some((c) => c.inMonth)) break;
-    weeks.push({ cells, pnl, r, n });
+    weeks.push({ cells, pnl, r, scored, n });
   }
   return weeks;
 }
 
 // monthTotals sums a month's days for the strip above the calendar.
 export function monthTotals(month, days) {
-  const t = { pnl: null, r: 0, n: 0, wins: 0, losses: 0, be: 0, open: 0, noR: 0, best: null, worst: null, tradingDays: 0 };
+  const t = { pnl: null, r: 0, scored: 0, n: 0, wins: 0, losses: 0, be: 0, open: 0, noR: 0, best: null, worst: null, tradingDays: 0 };
   for (const d of days.values()) {
     if (!d.date.startsWith(month)) continue;
-    t.tradingDays++;
-    t.n += d.n; t.wins += d.wins; t.losses += d.losses; t.be += d.be; t.r += d.r;
+    if (d.n) t.tradingDays++;
+    t.n += d.n; t.wins += d.wins; t.losses += d.losses; t.be += d.be; t.r += d.r; t.scored += d.scored;
     t.open += d.open; t.noR += d.noR;
     if (d.pnl !== null) {
       t.pnl = (t.pnl || 0) + d.pnl;
@@ -304,11 +321,11 @@ export function perf(rs) {
   const ruled = scored.filter((x) => x.t.rulesOk === "Evet"), broke = scored.filter((x) => x.t.rulesOk === "Hayır");
   return {
     n: scored.length,
-    noR: rs.filter((x) => x.r === null && !isOpen(x.t)).length,
+    noR: rs.filter((x) => x.r === null && !x.t.gone && !isOpen(x.t)).length,
     win: wins.length, loss: losses.length, be: scored.filter((x) => x.result === "BE").length,
     winRate: rate(scored),
     avgWin: mean(wins.map((x) => x.r)), avgLoss: mean(losses.map((x) => x.r)),
-    expectancy: mean(R), totalR: sum(R),
+    expectancy: mean(R), totalR: R.length ? sum(R) : null,
     pf: neg > 0 ? pos / neg : null,
     best: R.length ? Math.max(...R) : null, worst: R.length ? Math.min(...R) : null,
     maxLossRun: Math.max(0, ...scored.map((x) => x.lossRun || 0)),
@@ -318,13 +335,21 @@ export function perf(rs) {
   };
 }
 
-// account is the İstatistik sheet's Hesap durumu: the balance against the
-// firm's rules.
-export function account(rs, settings, start = settings.startBalance) {
+// ruled is whether a demo is held to a firm's rules (its book in /api/demo).
+export const ruled = (book) => !!book && (book.maxLimit > 0 || book.dayLimit > 0 || book.target > 0);
+
+// standOf is how such a demo stands, in Hesap durumu's words. The server weighed it at
+// every price, by the firm's own day and floor; its closed trades alone cannot say.
+const standOf = (book) => (book.state === "failed" ? (book.reason === "daily" ? "Günlük limit aşıldı" : "Drawdown limiti aşıldı")
+  : book.state === "passed" ? "Kâr hedefi tamam" : book.state === "left" ? "Bırakıldı" : "Devam");
+
+// account is the İstatistik sheet's Hesap durumu: the balance against the firm's
+// rules. book is the demo's when the rows are all of one, held to a firm's.
+export function account(rs, settings, start = settings.startBalance, book = null) {
   const total = sum(rs.map((x) => num(x.t.pnl) || 0));
   const balance = start + total;
   const maxDD = rs.length ? Math.min(0, ...rs.map((x) => x.dd)) : 0;
-  const days = new Map(rs.map((x) => [x.date, x.dailyPnl]));
+  const days = new Map(rs.filter((x) => num(x.t.pnl) !== null).map((x) => [x.on, x.dailyPnl]));
   const worstDay = days.size ? Math.min(...days.values()) : null;
   const risks = rs.map((x) => x.riskPct).filter((v) => v !== null);
   const target = start * settings.profitTarget;
@@ -339,6 +364,7 @@ export function account(rs, settings, start = settings.startBalance) {
   if (worstDay !== null && dailyLimit > 0 && worstDay <= -dailyLimit) status = "Günlük limit aşıldı";
   if (settings.maxDrawdown > 0 && maxDD <= -settings.maxDrawdown) status = "Drawdown limiti aşıldı";
   else if (target > 0 && total >= target && status === "Devam") status = "Kâr hedefi tamam";
+  if (book) status = standOf(book);
   return {
     start, total, balance, ret: total / start,
     // A balance below zero is no drawdown but a start too small for these
@@ -346,7 +372,7 @@ export function account(rs, settings, start = settings.startBalance) {
     // −113.9%.
     belowZero: rs.some((x) => x.balance < 0),
     target, toTarget: Math.max(0, target - total),
-    maxDD, toDDLimit: settings.maxDrawdown + lastDD,
+    maxDD, toDDLimit: !(settings.maxDrawdown > 0) ? null : book?.floor ? (balance - book.floor) / start : settings.maxDrawdown + lastDD,
     worstDay, dailyLimit,
     avgRisk: mean(risks),
     overRisk: risks.filter((v) => v > settings.riskTarget * 1.05).length,

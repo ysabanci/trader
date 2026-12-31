@@ -405,7 +405,7 @@ function render() {
     el("div", { class: "guard-rows" }, [
       stopsRow(m, cash),
       otherLimit(m, v),
-      row("Bugün kapanan", `${change(st.today)}\u00a0${unitOf(p)}`, cls(st.today),
+      row("Prop gününde kapanan", `${change(st.today)}\u00a0${unitOf(p)}`, cls(st.today),
         `Bu prop gününde (${clock(st.nextReset)} sıfırlamasından beri) kapanan işlemlerin K/Z toplamı`),
       row("Bakiye", cash(st.balance), "", demo
         ? `Bakiye = başlangıç + kapanan işlemler\n= ${money(v.account.balance)} ${plus(st.balance - v.account.balance)}`

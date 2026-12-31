@@ -4,9 +4,9 @@
 // last alerts and the latest news. Each section leads to where the thing lives; what
 // is over lives in the Journal.
 
-import { $, el, amend, paced, api, guard, onLive, quotes, money, signed, ticker, ago, hhmm, extLink, NUM_LOCALE, whoAmI, goTo, pageLang, standRow, facts } from "./core.js";
+import { $, el, amend, paced, api, guard, onLive, quotes, money, signed, minus, ticker, ago, hhmm, extLink, NUM_LOCALE, whoAmI, goTo, pageLang, standRow, facts } from "./core.js";
 import { nextReleases } from "./calendar.js";
-import { rows, account, equityDays, latestAccount, ended } from "./bookmath.js";
+import { rows, account, equityDays, latestAccount, ended, trParts } from "./bookmath.js";
 import { balanceLine } from "./bookcharts.js";
 import { price } from "./chart.js";
 import { setPane, isPhone } from "./sidebar.js";
@@ -127,7 +127,7 @@ function paint(root, { watch, demo, prop, alerts, news, trades, settings }) {
 // sign-out clears every one (account.js).
 const HOME_CACHE = "home.cache:";
 const CACHE_DAYS = 7;
-const CACHE_SHAPE = 3; // raised when the answers kept change shape: a new page cannot draw an old one's
+const CACHE_SHAPE = 4; // raised when the answers kept change shape: a new page cannot draw an old one's
 const SHAPE = `${CACHE_SHAPE}${pageLang}`; // nor one language's page the other's words
 
 async function cacheKey() {
@@ -158,16 +158,19 @@ function inHero(trades, demo) {
   return demo?.account && (!last || demo.starts[last]) ? demo : null;
 }
 
-const dayOf = (t) => new Date(t).toLocaleDateString("sv-SE", { timeZone: "Europe/Istanbul" });
+// heroAccount is the account the page opens on, by its name in the Journal.
+const heroAccount = (trades, demo) => inHero(trades, demo)?.account.name ?? latestAccount(trades);
+
+const dayOf = (t) => trParts(t).date;
 
 // hero opens the page on the one figure looked at first: what the account
 // last traded is worth, how far it has come from its start, and the line that
 // took it there.
 function hero(trades, s, demo) {
-  const fmt = (v, d = 2) => v.toLocaleString(NUM_LOCALE, { minimumFractionDigits: d, maximumFractionDigits: d });
+  const fmt = (v, d = 2) => minus(v.toLocaleString(NUM_LOCALE, { minimumFractionDigits: d, maximumFractionDigits: d }));
   if (!s || trades === undefined) return el("span", { hidden: "" });
   // One account from its own start: balances of different accounts do not add up.
-  const live = inHero(trades, demo), acct = live ? demo.account.name : latestAccount(trades);
+  const live = inHero(trades, demo), acct = heroAccount(trades, demo), running = live?.account.state === "open";
   const start = live?.account.start || s.startBalance;
   const rs = rows((trades || []).filter((t) => t.book !== "backtest" && (!acct || t.account === acct)), s, start);
   const a = account(rs, s, start);
@@ -175,17 +178,15 @@ function hero(trades, s, demo) {
   const worth = (d) => (live ? d.equity : a.balance), made = (d) => worth(d) - start;
   const today = dayOf(Date.now());
   // What a day made opens in the Journal, on this account.
-  const traded = new Set(days.filter((d) => d.n).map((d) => d.date));
+  const traded = new Set(days.filter((d) => d.n || d.pnl !== null).map((d) => d.date));
   const toDay = (date) => { bookAccount(acct); goTo(`/journal/${date}`); };
-  // The Journal files a trade under the day it was opened: today's page has all that
-  // closed today only while nothing came over from a day before. The list has it always.
-  const toToday = () => { if (closed.length && closed.every((x) => dayOf(x.t.entryTime) === today)) toDay(today); else { bookAccount(acct); goTo("/journal/liste"); } };
-  // Today is what closed today, whenever it was opened.
-  const closed = ended(rs.map((x) => x.t)).filter((x) => dayOf(x.end) === today), day = closed.reduce((sum, x) => sum + (x.t.pnl || 0), 0);
+  const toToday = () => { if (traded.has(today)) toDay(today); else { bookAccount(acct); goTo("/journal"); } };
+  // Today is what closed today, whenever it was opened, as on the Journal's page of the day.
+  const day = days.find((d) => d.date === today)?.pnl || 0;
   // A demo has its firm's target, none once it is funded or without a firm. What
   // is left to it goes with the net worth, as the limits do; the firm counts it
-  // once the open trades are closed.
-  const target = live ? live.trial?.progress.target || 0 : a.target, goal = start + target;
+  // once the open trades are closed. One that has ended has nothing left to reach.
+  const target = live ? (running && live.trial?.progress.target) || 0 : a.target, goal = start + target;
   const toGoal = (d) => {
     const left = goal - worth(d), made = left <= 0;
     return stat("Hedefe kalan", !made ? `${fmt(left)} $` : live && d.positions.length ? "kapatınca tamam" : "tamam", made ? "pos" : "",
@@ -217,33 +218,31 @@ function hero(trades, s, demo) {
   const lived = days.filter((d) => d.pnl !== null).length > 1;
   const opened = dayOf(live?.account.created || Date.now() - 7 * 86400e3);
   const began = days[0]?.date < opened ? days[0].date : opened;
-  const path = lived ? days : [
-    { date: began, balance: start, pnl: null, n: 0 },
-    ...days.filter((d) => d.date >= began && d.date < today),
-    { pnl: null, n: 0, ...days.find((d) => d.date === today), date: today, balance: worth(live), now: !!live },
-  ];
+  // It ends where the figure above it stands: a demo that goes on is worth what is open
+  // too, and is not where its last trade left it.
+  const now = { pnl: null, n: 0, ...days.find((d) => d.date === today), date: today, balance: worth(live), now: !!live };
+  const path = !lived ? [{ date: began, balance: start, pnl: null, n: 0 }, ...days.filter((d) => d.date >= began && d.date < today), now]
+    : running ? [...days.filter((d) => d.date < today), now] : days;
   // since is the days a range shows. It opens on the balance it came in with,
   // the last day before it, so a week's line starts where the week did.
   const since = (range) => {
     if (!range) return path;
-    const from = new Date(Date.now() - Number(range) * 86400e3).toISOString().slice(0, 10);
-    const i = days.findIndex((d) => d.date >= from);
-    return i < 0 ? [] : days.slice(Math.max(0, i - 1));
+    const from = new Date(Date.now() - Number(range) * 86400e3).toISOString().slice(0, 10), all = lived ? path : days;
+    const i = all.findIndex((d) => d.date >= from);
+    return i < 0 ? [] : all.slice(Math.max(0, i - 1));
   };
   // today's line runs by the hour. A demo's comes from the server, which weighs what was
   // open by the candles of the time; of any other account only what closed is known.
   const hours = async () => {
-    const now = Date.now();
+    const at = Date.now();
     if (live) {
       const { points } = await api("/api/demo/day");
-      return [...points.map(([t, v]) => ({ date: t, balance: v, worth: true })), { date: now, balance: worth(live), now: true }];
+      return [...points.map(([t, v]) => ({ date: t, balance: v, worth: true })), { date: at, balance: worth(state.last?.demo?.account.id === live.account.id ? atQuotes(state.last.demo) : live), now: true }];
     }
-    const made = rs.map((x) => x.t).filter((t) => t.exitTime && Number.isFinite(t.pnl) && dayOf(t.exitTime) === today)
-      .sort((x, y) => Date.parse(x.exitTime) - Date.parse(y.exitTime));
-    let sum = a.balance - made.reduce((n, t) => n + t.pnl, 0);
+    let sum = a.balance - day;
     const out = [{ date: Date.parse(`${today}T00:00:00+03:00`), balance: sum }];
-    for (const t of made) { const when = Date.parse(t.exitTime); out.push({ date: when, balance: sum }, { date: when, balance: sum += t.pnl }); }
-    return [...out, { date: now, balance: a.balance }];
+    for (const x of rs) if (x.on === today && Number.isFinite(x.t.pnl)) out.push({ date: x.end, balance: sum }, { date: x.end, balance: sum += x.t.pnl });
+    return [...out, { date: at, balance: a.balance }];
   };
   const line = el("div", { class: "hh-line" });
   const drawn = (range) => range === "day" || since(range).length >= 2;
@@ -268,8 +267,10 @@ function hero(trades, s, demo) {
     if (!points || points.length < 2) { line.replaceChildren(balanceLine(since(shown === "day" ? "" : shown), all)); return; }
     const came = points[0].balance;
     line.replaceChildren(balanceLine(points, { ...all, timed: true, start: came, least: start / 400, startText: `Gün başı ${fmt(came, 0)} $`, day: (t) => hhmm(t),
-      door: () => (closed.length ? toToday : null) }));
+      door: () => (traded.has(today) ? toToday : null) }));
   }
+  // The end of the line goes with the price, as the figure does.
+  if (running) moving.push((d) => line.firstChild?.lead?.(worth(d)));
   const kept = rangeKept();
   draw(lived || kept === "day" ? kept : "", false);
   box.append(el("div", { class: "hh-chart" }, [lived || live ? el("div", { class: "hh-ranges", role: "group", "aria-label": "Bakiye çizgisinin süresi" }, buttons) : null, line]));
@@ -358,7 +359,8 @@ function openBody(v, trades) {
 }
 
 // lastBody is the trades that ended last, on every account, each a step from its card
-// in the Journal; then how the demos under a firm's rules came out.
+// in the Journal; then how the demos under a firm's rules came out. Whose they are is
+// said where any is not the account's the page opens on: its figures are not made of them.
 function lastBody(trades, settings, demo) {
   if (trades === undefined) return missing();
   const done = ended(trades).slice(0, 4);
@@ -370,14 +372,17 @@ function lastBody(trades, settings, demo) {
     return el("b", { class: `home-num ${cls(r)}`, text: Number.isFinite(r) ? `${signed(r, (v) => v.toFixed(2))}R` : "—" });
   };
   const tally = demo?.account ? tallyText(demo) : "";
+  const mine = heroAccount(trades, demo), mixed = done.some(({ t }) => t.account && t.account !== mine);
+  const whose = ({ t }, i) => (mixed && t.account !== done[i - 1]?.t.account
+    ? el("p", { class: "home-sub home-who", text: (demo?.starts?.[t.account] ? demoName({ name: t.account }) : t.account) || "Hesapsız" }) : null);
   return el("div", {}, [
     done.length ? null : el("p", { class: "home-empty", text: "Biten işlem yok. Demoda kapattıkların ve elle yazdıkların burada görünür." }),
-    ...done.map(({ t, end }) => el("div", { class: "home-row" }, [
+    ...done.flatMap(({ t, end }, i) => [whose({ t }, i), el("div", { class: "home-row" }, [
       sideOf(t.side),
       el("button", { type: "button", class: "home-link", text: ticker(t.symbol), title: "Journal'daki kartını aç", onclick: () => { bookAccount(t.account); goTo(`/journal/liste/${t.id}`); } }),
       el("span", { class: "home-main", text: dayOf(end) === today ? hhmm(end) : short.format(new Date(end)) }),
       made(t),
-    ])),
+    ])]),
     tally ? el("div", { class: "home-row" }, [
       el("button", { type: "button", class: "home-link", text: "Denemeler", title: "Firma kurallarıyla başlattığın demoların sonuçları", onclick: () => goTo("/journal/denemeler") }),
       el("span", { class: "home-main" }),

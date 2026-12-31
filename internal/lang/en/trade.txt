@@ -148,11 +148,29 @@ abandoned
 Toplam
 Total
 
-`${all.length} işlem`
-`${all.length} trade${all.length === 1 ? "" : "s"}`
+`${all.filter((t) => !t.gone).length} işlem`
+`${all.filter((t) => !t.gone).length} trade${all.filter((t) => !t.gone).length === 1 ? "" : "s"}`
 
 `${a.n} işlem`
 `${a.n} trade${a.n === 1 ? "" : "s"}`
+
+`Journal'dan silinen ${cut.length} işlem`
+`${cut.length} trade${cut.length === 1 ? "" : "s"} deleted from the Journal`
+
+Silmek demonun bakiyesini değiştirmez; bu yüzden toplamlara girer
+Deleting doesn't change the demo's balance, so it counts in the totals
+
+Açık işlemden alınan kısım
+Taken from open trades
+
+Kısmi kapanışların K/Z'si; kalanı kapanınca işlemin kendisine yazılır
+P&L of partial closes; it joins the trade itself once the rest is closed
+
+`Açılış ${dayShort(x.date)} ${x.time}`
+`Opened ${dayShort(x.date)} ${x.time}`
+
+Giriş günü
+Entry day
 
 `${state.rows.length} işlem`
 `${state.rows.length} trade${state.rows.length === 1 ? "" : "s"}`
@@ -201,6 +219,12 @@ Saved once you enter a symbol, side and entry price
 `${what} işlemi silindi`
 `${what} trade deleted`
 
+`${what} silindi; ${nameOf(trade.account)} Journal'dan çıktı`
+`${what} deleted; ${nameOf(trade.account)} has left the Journal`
+
+`${what} Journal'dan silindi; demonun bakiyesi aynı`
+`${what} deleted from the Journal; the demo's balance is the same`
+
 Kazanç
 Win
 
@@ -236,8 +260,8 @@ Today
 Ay K/Z
 Month P&L
 
-Bu ay girilen işlemlerin K/Z toplamı (K/Z'si yazılı olanlar)
-Total P&L of the trades entered this month (those with a P&L)
+Bu ay kapanan işlemlerin K/Z toplamı (K/Z'si yazılı olanlar)
+Total P&L of the trades that closed this month (those with a P&L)
 
 Toplam R
 Total R
@@ -275,8 +299,8 @@ Has a note or lesson
 `${d.open} açık işlem`
 `${d.open} open trade${d.open === 1 ? "" : "s"}`
 
-`${dayShort(c.date)} · ${d.n} işlem${d.pnl !== null ? ` · ${usdText(d.pnl)}` : ""}${d.scored ? ` · ${rText(d.r)}` : ""}`
-`${dayShort(c.date)} · ${d.n} trade${d.n === 1 ? "" : "s"}${d.pnl !== null ? ` · ${usdText(d.pnl)}` : ""}${d.scored ? ` · ${rText(d.r)}` : ""}`
+`${dayShort(c.date)}${d.n ? ` · ${d.n} işlem` : ""}${d.pnl !== null ? ` · ${usdText(d.pnl)}` : ""}${d.scored ? ` · ${rText(d.r)}` : ""}`
+`${dayShort(c.date)}${d.n ? ` · ${d.n} trade${d.n === 1 ? "" : "s"}` : ""}${d.pnl !== null ? ` · ${usdText(d.pnl)}` : ""}${d.scored ? ` · ${rText(d.r)}` : ""}`
 
 açık
 open
@@ -284,8 +308,8 @@ open
 `${d.pnl !== null && d.scored ? rText(d.r) + " · " : ""}${d.n} işlem`
 `${d.pnl !== null && d.scored ? rText(d.r) + " · " : ""}${d.n} trade${d.n === 1 ? "" : "s"}`
 
-`${w.pnl !== null ? rText(w.r) + " · " : ""}${w.n} işlem`
-`${w.pnl !== null ? rText(w.r) + " · " : ""}${w.n} trade${w.n === 1 ? "" : "s"}`
+`${w.pnl !== null && w.scored ? rText(w.r) + " · " : ""}${w.n} işlem`
+`${w.pnl !== null && w.scored ? rText(w.r) + " · " : ""}${w.n} trade${w.n === 1 ? "" : "s"}`
 
 Günlük zarar limiti aşıldı
 The daily loss limit was exceeded
@@ -320,8 +344,8 @@ Screenshot ↗
 Günün K/Z
 Day P&L
 
-Bu gün girilen işlemlerin K/Z toplamı (K/Z'si yazılı olanlar)
-Total P&L of the trades entered on this day (those with a P&L)
+Bu gün kapanan işlemlerin K/Z toplamı (K/Z'si yazılı olanlar)
+Total P&L of the trades that closed on this day (those with a P&L)
 
 `Bu günün işlemlerinin R toplamı\n${TIP.r}\n${TIP.noR}`
 `Total R of this day's trades\n${TIP.r}\n${TIP.noR}`
@@ -338,8 +362,14 @@ pick an account
 `zarar limiti ${fmtN(limit)} $`
 `loss limit $${fmtN(limit)}`
 
-`Kullanılan = günün zararı ÷ günlük zarar limiti\nLimit = başlangıç bakiyesi ${fmtN(startFor())} × %${fmtN(state.settings.dailyLimit * 100)} = ${fmtN(limit)} $`
-`Used = the day's loss ÷ daily loss limit\nLimit = starting balance ${fmtN(startFor())} × ${fmtN(state.settings.dailyLimit * 100)}% = $${fmtN(limit)}`
+aşıldı
+exceeded
+
+Demo bu gün günlük limitten kaldı. Firma kendi gününe ve açık işlemlere de bakar; günün K/Z'si bundan farklı olabilir.
+The demo failed by the daily limit on this day. The firm goes by its own day and counts what is open too, so the day's P&L can differ.
+
+`Kullanılan = günün zararı ÷ günlük zarar limiti\nLimit = başlangıç bakiyesi ${fmtN(startFor())} × %${fmtN(settingsNow().dailyLimit * 100)} = ${fmtN(limit)} $`
+`Used = the day's loss ÷ daily loss limit\nLimit = starting balance ${fmtN(startFor())} × ${fmtN(settingsNow().dailyLimit * 100)}% = $${fmtN(limit)}`
 
 Gün sonu bakiye
 End-of-day balance
@@ -430,8 +460,8 @@ Backtest
 Ayarlar alındı
 Settings imported
 
-`${state.filter} hesabında henüz işlem yok.`
-`No trades in the ${state.filter} account yet.`
+`${nameOf(state.filter)} hesabında henüz işlem yok.`
+`No trades in the ${nameOf(state.filter)} account yet.`
 
 İlk işlemini ekle
 Add your first trade
@@ -505,8 +535,8 @@ Profit target met
 Hesap durumu
 Account status
 
-`Hesap durumu${state.filter ? " · " + state.filter : ""}`
-`Account status${state.filter ? " · " + state.filter : ""}`
+`Hesap durumu${state.filter ? " · " + nameOf(state.filter) : ""}`
+`Account status${state.filter ? " · " + nameOf(state.filter) : ""}`
 
 Başlangıç bakiyesi
 Starting balance
@@ -535,8 +565,8 @@ Profit target / remaining
 Maks. drawdown (zirveden)
 Max drawdown (from peak)
 
-— (başlangıç küçük)
-— (start too small)
+bakiye sıfırın altında
+balance below zero
 
 Her işlemden sonra: bakiye ÷ o ana kadarki en yüksek bakiye − 1\nBunların en kötüsü
 After each trade: balance ÷ highest balance so far − 1\nThe worst of these
@@ -547,8 +577,14 @@ Room to drawdown limit
 `Drawdown limitine kalan = %${fmtN(s.maxDrawdown * 100)} limit − şu anki drawdown`
 `Room to drawdown limit = ${fmtN(s.maxDrawdown * 100)}% limit − current drawdown`
 
+`Limit ${$v(demo.floor)} bakiyede\nKalan = (bakiye − ${$v(demo.floor)}) ÷ başlangıç`
+`The limit is at a balance of ${$v(demo.floor)}\nRoom = (balance − ${$v(demo.floor)}) ÷ starting balance`
+
 En kötü gün / günlük limit
 Worst day / daily limit
+
+Takvim gününe göre. Firma günlük limiti kendi gününde ve açık işlemlerle birlikte sayar.
+By the calendar day. The firm counts the daily limit on its own day and with what is open.
 
 Ortalama risk / işlem
 Average risk / trade
@@ -580,8 +616,8 @@ Avg. R
 `Toplam K/Z · ${accountsShown().size} hesap`
 `Total P&L · ${accountsShown().size} account${accountsShown().size === 1 ? "" : "s"}`
 
-`Bakiye ve drawdown · ${state.filter}`
-`Balance and drawdown · ${state.filter}`
+`Bakiye ve drawdown · ${nameOf(state.filter)}`
+`Balance and drawdown · ${nameOf(state.filter)}`
 
 `R'li ${p.n} / ${p.n + p.noR} işlem`
 `${p.n} of ${p.n + p.noR} trade${p.n + p.noR === 1 ? "" : "s"} with R`
@@ -1031,8 +1067,8 @@ Drawdown limit
 `Gün ${d.pnl === null ? "—" : o.signed(d.pnl)}`
 `Day ${d.pnl === null ? "—" : o.signed(d.pnl)}`
 
-`${DROP} ${o.pct(d.dd)} · ${d.n} işlem`
-`${DROP} ${o.pct(d.dd)} · ${d.n} trade${d.n === 1 ? "" : "s"}`
+`· ${d.n} işlem`
+`· ${d.n} trade${d.n === 1 ? "" : "s"}`
 
 `Bakiye ${n} işlem gününde ${o.money(days[0].balance)} → ${o.money(days.at(-1).balance)}`
 `Balance over ${n} trading day${n === 1 ? "" : "s"}, ${o.money(days[0].balance)} → ${o.money(days.at(-1).balance)}`
@@ -2106,8 +2142,8 @@ Each open position: (live price − entry) × lots × contract size × rate − 
 Bakiye = girdiğin bakiye + o andan sonra Journal'da kapanan lotlu işlemlerin K/Z'si
 Balance = the balance you entered + P&L of trades with lots that closed in the Journal since then
 
-Bugün kapanan
-Closed today
+Prop gününde kapanan
+Closed this prop day
 
 `Bu prop gününde (${clock(st.nextReset)} sıfırlamasından beri) kapanan işlemlerin K/Z toplamı`
 `Total P&L of trades closed in this prop day (since the ${clock(st.nextReset)} reset)`

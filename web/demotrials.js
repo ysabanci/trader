@@ -9,10 +9,10 @@ import { standing } from "./trialmath.js";
 
 const usd = (v) => `${signed(Math.abs(v) < 0.005 ? 0 : v, money)} $`;
 const cash = (v) => `${money(v)}\u00a0$`; // never broken before its sign
-const FREE = "Demo"; // store.DemoName: the one without rules
+const FREE = /^Demo(?= #\d+$|$)/; // store.DemoName: the one without rules, "Demo #2" once it has been started over
 export const ENDED = { passed: "geçti", failed: "kaldı", left: "bırakıldı" };
 
-export const demoName = (d) => (d.name === FREE ? "Serbest demo" : d.name);
+export const demoName = (d) => d.name.replace(FREE, "Serbest demo");
 
 // locked says why the demo takes no trade now, "" when it does.
 export function locked(view) {
@@ -141,7 +141,7 @@ let dlg = null;
 export function openNew(view, after, free) {
   dlg?.remove();
   let picked = null;
-  const old = view?.demos.find((d) => d.name === FREE && d.state === "open" && d.trades > 0);
+  const old = view?.demos.find((d) => FREE.test(d.name) && d.state === "open" && d.trades > 0);
   const tick = el("input", { type: "checkbox", id: "dn-count" });
   const count = old && el("label", { class: "check-line", hidden: "", title: "Sırayla kurallara vurulur: hedefi tutturduğu ya da limiti aştığı yerde o deneme biter, sonraki işlemler yeni denemeye yazılır." }, [tick, el("span", {}, [
     `Serbest demomdaki ${old.trades} işlemi de bu kurallarla say`,
