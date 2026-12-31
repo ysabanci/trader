@@ -164,9 +164,6 @@ Dashboard · ▾ News
 Grafik · ▾ ChartGo ve kayıtlı grafikler
 Chart · ▾ ChartGo and saved charts
 
-Journal · ▾ Günlük ve Araştırma (backtest)
-Journal · ▾ Journal and research (backtest)
-
 Hesap açmadan deniyorsun
 You're trying it without an account
 
@@ -377,8 +374,11 @@ by setup, session and symbol
 
 Backtest
 
-BT Analiz
-Backtest analysis
+Analiz
+Analysis
+
+Journal ayarları
+Journal settings
 
 Liste
 List

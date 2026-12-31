@@ -134,6 +134,15 @@ export function rows(trades, settings, start = settings.startBalance) {
 // closed on, what it made (null when none of its trades has a K/Z), its worst
 // drawdown from the peak after any of its trades, and its trade count. Days
 // with no trade are left out: the chart steps from one trading day to the next.
+// ended is the journal's trades that are over, the last one first, each with the moment
+// it ended: its exit's, or its entry's for one written down without that. The backtest
+// book is left out.
+export function ended(trades) {
+  const end = (t) => { const at = Date.parse(t.exitTime); return at > 0 ? at : Date.parse(t.entryTime); };
+  return (trades || []).filter((t) => t.book !== "backtest" && !isOpen(t)).map((t) => ({ t, end: end(t) }))
+    .sort((a, b) => b.end - a.end || b.t.id - a.t.id);
+}
+
 // latestAccount is the account of the journal trade entered last (the
 // backtest book left out): the one a balance is drawn for when there are
 // several, since balances of different accounts do not add up.

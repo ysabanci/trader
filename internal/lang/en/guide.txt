@@ -137,8 +137,8 @@ Journal ▾
 Journal sekmesi
 Journal tab
 
-**Journal**: takvim, işlem tablosu, backtest, istatistikler ve ayarlar.
-**Journal**: calendar, trade table, backtest, statistics and settings.
+Biten işlemlerin: takvim ve liste, istatistik, denemeler, backtest. Yeniden basmak ilk sayfasına döner.
+What is over: your trades as a calendar and a list, statistics, attempts, backtest. Press it again to go back to its first page.
 
 # 59
 
@@ -1713,8 +1713,8 @@ Ends a running attempt with no result; it doesn't work while a position is open.
 Sonuçları
 Results
 
-Bölmenin altında ve Pano'daki demo kartında; ilk deneme bitene kadar **Denemeler ›** yazar. Basınca açılan **Journal › Denemeler** bütün denemeleri toplar: firma bazında sonuç, geçenlerle kalanların farkı, neden kaldığın ve gerçekte ne ödeyeceğin.
-At the bottom of the pane and on the demo card on the Dashboard; until the first attempt ends it says **Attempts ›**. Press it and the **Journal › Attempts** page that opens collects all your attempts: results per firm, the difference between passes and failures, why you failed and what you would really pay.
+Bölmenin altında ve Pano'daki **Son işlemler** kutusunda; ilk deneme bitene kadar **Denemeler ›** yazar. Basınca açılan **Journal › Denemeler** bütün denemeleri toplar: firma bazında sonuç, geçenlerle kalanların farkı, neden kaldığın ve gerçekte ne ödeyeceğin.
+At the bottom of the pane and in the **Last trades** box on the Dashboard; until the first attempt ends it says **Attempts ›**. Press it and the **Journal › Attempts** page that opens collects all your attempts: results per firm, the difference between passes and failures, why you failed and what you would really pay.
 
 # 466
 
@@ -1901,21 +1901,21 @@ The cost is the chosen firm's commission, its overnight swap and the spread. Bin
 
 # 505
 
-Grafiği açmadan önce bakılanlar tek sayfada. Her bölümün sağ üstündeki bağlantı, konunun asıl yerine götürür. Bir değerin üzerine gelince nasıl hesaplandığı yazar. Sayfa bu cihazda en son gördüğün rakamlarla hemen açılır ve yenileri gelince yerinde güncellenir; çıkış yapınca bu kopya silinir.
-What you check before opening a chart, on one page. The link at the top right of each section takes you to where that topic lives. Hover over a value to see how it is calculated. The page opens right away with the numbers you saw last on this device and updates them in place when fresh ones arrive; signing out deletes this copy.
+Grafiği açmadan önce bakılanlar tek sayfada: şu an ne durumdasın. Biten işlemler Journal'dadır; buradaki her gün ve her işlem oraya açılır. Her bölümün sağ üstündeki bağlantı, konunun asıl yerine götürür. Bir değerin üzerine gelince nasıl hesaplandığı yazar. Sayfa bu cihazda en son gördüğün rakamlarla hemen açılır ve yenileri gelince yerinde güncellenir; çıkış yapınca bu kopya silinir.
+What you check before opening a chart, on one page: how you stand right now. What is over lives in the Journal, and every day and trade here opens there. The link at the top right of each section takes you to where that topic lives. Hover over a value to see how it is calculated. The page opens right away with the numbers you saw last on this device and updates them in place when fresh ones arrive; signing out deletes this copy.
 
 # 509
 
-En son işlem yaptığın hesabın bugünkü değeri; demo hesapta açık pozisyonlar dahildir. Yanında başlangıçtan bu yana kazanç, bugün, açık K/Z ve kâr hedefine kalan (hedef Journal › Ayarlar'da).
-The current value of the account you traded last; for a demo account it includes open positions. Next to it: gain since the start, today, open P&L and what is left to the profit target (you set the target in Journal › Settings).
+En son işlem yaptığın hesabın bugünkü değeri; demo hesapta açık pozisyonlar dahildir. Yanında başlangıçtan bu yana kazanç, bugün, açık K/Z ve kâr hedefine kalan (hedef Journal › Ayarlar'da). **Bugün ›** günün işlemlerini Journal'da açar.
+The current value of the account you traded last; for a demo account it includes open positions. Next to it: gain since the start, today, open P&L and what is left to the profit target (you set the target in Journal › Settings). **Today ›** opens the day's trades in the Journal.
 
 # 510
 
 Bakiye çizgisi
 Balance line
 
-İşlem günlerinin sonundaki bakiye: hafta, ay, 3 ay ya da tümü. Düz çizgi başlangıç, kesik çizgi hedeftir; hedef çizgiyi ezecek kadar uzaksa çizilmez. Üzerine gelince o günün rakamları yazar.
-Your balance at the end of each trading day: week, month, 3 months or all. The solid line is the start and the dashed line is the target; if the target is so far away that it would flatten the curve, it isn't drawn. Hover to see that day's numbers.
+İşlem günlerinin sonundaki bakiye: hafta, ay, 3 ay ya da tümü. Düz çizgi başlangıç, kesik çizgi hedeftir; hedef çizgiyi ezecek kadar uzaksa çizilmez. Üzerine gelince o günün rakamları yazar, basınca o günün işlemleri Journal'da açılır.
+Your balance at the end of each trading day: week, month, 3 months or all. The solid line is the start and the dashed line is the target; if the target is so far away that it would flatten the curve, it isn't drawn. Hover to see that day's numbers, click to open that day's trades in the Journal.
 
 # 511
 
@@ -1924,8 +1924,14 @@ Where the account stands between its floor and its target, live and including op
 
 # 512
 
-Bakiye, net değer, açık kâr/zarar ve açık pozisyonlar. Sembole tıklamak grafiği açar.
-Balance, equity, open profit/loss and open positions. Click a symbol to open its chart.
+Baktığın demoda şu an açık olanlar, canlı kâr/zararıyla. Sembole tıklamak grafiği açar; öteki demoların altında durur.
+What is open right now in the demo you are looking at, with its live profit or loss. Click a symbol to open its chart; your other demos stand under it.
+
+Son biten dört işlem, hangi hesapta olursa olsun. Sembole tıklamak Journal'daki kartını açar; **Journal ›** hepsine götürür. Firma kurallarıyla deneme yaptıysan altında kaçını geçtiğin yazar.
+The last four trades that ended, on whichever account. Click a symbol to open its card in the Journal; **Journal ›** leads to all of them. If you have attempted a firm's rules, how many you passed stands under them.
+
+Backtest › Analiz
+Backtest › Analysis
 
 # 513
 
@@ -1949,8 +1955,8 @@ The latest headlines from your sources. **All news ›** opens the News page.
 
 # 525
 
-Trade journal Excel'inin sayfa hâli: işlemler tablo olarak, koyu başlıklı sütunları sen doldurursun, soluk başlıklılar kendiliğinden hesaplanır. Demo hesapta açtığın işlemler fiyatları ve K/Z'siyle kendiliğinden düşer.
-The Excel trade journal as a page: trades as a table. You fill in the columns with dark headers; the ones with pale headers calculate themselves. Trades you open on a demo account appear on their own, with their prices and P&L.
+Biten işlemlerinin yeri; trade journal Excel'inin sayfa hâli: işlemler tablo olarak, koyu başlıklı sütunları sen doldurursun, soluk başlıklılar kendiliğinden hesaplanır. Demo hesapta açtığın işlemler fiyatları ve K/Z'siyle kendiliğinden düşer.
+Where your finished trades live; the Excel trade journal as a page: trades as a table. You fill in the columns with dark headers; the ones with pale headers calculate themselves. Trades you open on a demo account appear on their own, with their prices and P&L.
 
 # 530
 
@@ -2088,8 +2094,8 @@ At the very top is the **Balance and drawdown** chart: the end-of-day balance of
 
 # 565
 
-Değişiklikler kendiliğinden kaydedilir: sayı alanı kutudan çıkınca, liste ve maliyet değiştiği anda (✓ Kaydedildi). **Hesap ve kurallar**: başlangıç bakiyesi, işlem başı risk hedefi, günlük zarar ve toplam drawdown limitleri, kâr hedefi. Bunlar her hesaba ayrı ayrı uygulanır; Demo hesap yalnız başlangıç bakiyesinde kendi başlangıcını kullanır; **Gelişmiş** altında breakeven eşiği ve fiyatsız işlem maliyeti. **Seçenek listeleri** (hesap, sembol, seans, setup, duygu, giriş TF, kural sürümü) etiket olarak: yazıp Enter ile eklenir, × ile çıkar. **Sembol maliyetleri** bir tablo: sembol ve değer yazıp **Ekle**; satırdaki değeri değiştirmek kaydeder, × siler. **Hazır setler** bir yöntemin adlarını Setup listesine tek dokunuşla ekler: Genel, Destek-direnç, İndikatör, SMC, ICT, Fibonacci. Birkaçı birden açık olabilir; Genel ve ICT seans adlarını da getirir. Kapatınca yalnız o setin kullanılmayan adları çıkar: kendi yazdıkların ve işlemlerinde geçenler kalır.
-Changes are saved automatically: a number field when you leave it, lists and costs the moment they change (✓ Saved). **Account and rules**: starting balance, risk per trade target, daily loss and max drawdown limits, profit target. These apply to each account separately; the Demo account uses its own start only for the starting balance. Under **Advanced**: the breakeven threshold and the cost of a trade without a price. **Dropdown lists** (account, symbol, session, setup, emotion, entry TF, rule version) are tags: type and press Enter to add, × to remove. **Symbol costs** is a table: type a symbol and a value and press **Add**; changing a value in a row saves it, × deletes it. **Ready-made sets** add the names of a way of trading to the Setup list in one press: General, Support/resistance, Indicators, SMC, ICT, Fibonacci. Several can be on at once; General and ICT bring session names too. Turning one off removes only its unused names: what you typed yourself and what your trades use stay.
+Sağ üstteki çark açar. Değişiklikler kendiliğinden kaydedilir: sayı alanı kutudan çıkınca, liste ve maliyet değiştiği anda (✓ Kaydedildi). **Hesap ve kurallar**: başlangıç bakiyesi, işlem başı risk hedefi, günlük zarar ve toplam drawdown limitleri, kâr hedefi. Bunlar her hesaba ayrı ayrı uygulanır; Demo hesap yalnız başlangıç bakiyesinde kendi başlangıcını kullanır; **Gelişmiş** altında breakeven eşiği ve fiyatsız işlem maliyeti. **Seçenek listeleri** (hesap, sembol, seans, setup, duygu, giriş TF, kural sürümü) etiket olarak: yazıp Enter ile eklenir, × ile çıkar. **Sembol maliyetleri** bir tablo: sembol ve değer yazıp **Ekle**; satırdaki değeri değiştirmek kaydeder, × siler. **Hazır setler** bir yöntemin adlarını Setup listesine tek dokunuşla ekler: Genel, Destek-direnç, İndikatör, SMC, ICT, Fibonacci. Birkaçı birden açık olabilir; Genel ve ICT seans adlarını da getirir. Kapatınca yalnız o setin kullanılmayan adları çıkar: kendi yazdıkların ve işlemlerinde geçenler kalır.
+The gear at the top right opens them. Changes are saved automatically: a number field when you leave it, lists and costs the moment they change (✓ Saved). **Account and rules**: starting balance, risk per trade target, daily loss and max drawdown limits, profit target. These apply to each account separately; the Demo account uses its own start only for the starting balance. Under **Advanced**: the breakeven threshold and the cost of a trade without a price. **Dropdown lists** (account, symbol, session, setup, emotion, entry TF, rule version) are tags: type and press Enter to add, × to remove. **Symbol costs** is a table: type a symbol and a value and press **Add**; changing a value in a row saves it, × deletes it. **Ready-made sets** add the names of a way of trading to the Setup list in one press: General, Support/resistance, Indicators, SMC, ICT, Fibonacci. Several can be on at once; General and ICT bring session names too. Turning one off removes only its unused names: what you typed yourself and what your trades use stay.
 
 # 567
 
@@ -2161,8 +2167,8 @@ If you want, **Import the Settings sheet too** replaces balance, rules, lists an
 
 # 586
 
-Önce hüküm: son kural sürümünün kenarı **kanıtlandı mı**. Kör test işlemi varsa ona göre, yoksa bütün işlemlere göre (o zaman daha iyimser olduğu yazılır); 30 işleme kadar "Henüz kanıtlanmadı" ve ilerleme çubuğu. Altında üç bilgi: **En iyi hedef**, **Challenge** (geçen / biten deneme) ve **Maliyetin payı**. Dört tablo **Ayrıntılar** altında:
-First the verdict: is the **edge of the latest rule version proven**? It is based on Blind test trades if you have any, otherwise on all trades (and then it says it is more optimistic). Up to 30 trades it shows “Not proven yet” and a progress bar. Below it, three facts: **Best target**, **Challenge** (passed / finished attempts) and **Cost share**. Four tables sit under **Details**:
+Backtest'in **Analiz** yüzü. Önce hüküm: son kural sürümünün kenarı **kanıtlandı mı**. Kör test işlemi varsa ona göre, yoksa bütün işlemlere göre (o zaman daha iyimser olduğu yazılır); 30 işleme kadar "Henüz kanıtlanmadı" ve ilerleme çubuğu. Altında üç bilgi: **En iyi hedef**, **Challenge** (geçen / biten deneme) ve **Maliyetin payı**. Dört tablo **Ayrıntılar** altında:
+The **Analysis** side of Backtest. First the verdict: is the **edge of the latest rule version proven**? It is based on Blind test trades if you have any, otherwise on all trades (and then it says it is more optimistic). Up to 30 trades it shows “Not proven yet” and a progress bar. Below it, three facts: **Best target**, **Challenge** (passed / finished attempts) and **Cost share**. Four tables sit under **Details**:
 
 # 589
 

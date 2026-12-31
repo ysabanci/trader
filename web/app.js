@@ -260,8 +260,10 @@ $$(".tab").forEach((tab) => tab.addEventListener("click", (ev) => {
   const g = tab.dataset.group;
   if (!g) { show(tab.dataset.view); return; }
   // The caret, or the tab that is already open, shows the pages inside it;
-  // otherwise the tab returns to the page last used in it.
-  if (ev.target.closest(".tab-caret") || groupOf(current) === g) { openGroupMenu(tab); return; }
+  // otherwise the tab returns to the page last used in it. The Journal is one
+  // page: pressed again it goes back to where that begins.
+  if (GROUPS[g].length > 1 && (ev.target.closest(".tab-caret") || groupOf(current) === g)) { openGroupMenu(tab); return; }
+  if (current === "book" && g === "book") { goTo("/journal"); return; }
   show(lastIn[g] || tab.dataset.view);
 }));
 // The phone's bottom bar (index.html #mobile-nav): pages, and nothing else. A
