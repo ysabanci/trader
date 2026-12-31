@@ -179,7 +179,7 @@ try {
   await send("Emulation.clearDeviceMetricsOverride");
   // The Pano names them; the running one can be left without a result.
   await send("Page.navigate", { url: `${process.env.E2E_BASE || "http://127.0.0.1:18750"}/pano` }); await sleep(3500);
-  const pano = await js(`[...document.querySelectorAll('.home-card')].find((c) => /Demo hesap/.test(c.innerText))?.innerText.replace(/\\s+/g, ' ')`);
+  const pano = await js(`['.home-hero', ...['Açık pozisyonlar', 'Son işlemler']].map((x) => (x[0] === '.' ? document.querySelector(x) : [...document.querySelectorAll('.home-card')].find((c) => c.querySelector('h3').textContent === x))?.innerText.replace(/\\s+/g, ' ')).join(' | ')`);
   check("T22 Pano'da öteki demo ve sayılar da var", /Serbest demo/.test(pano || "") && /Maven Trading 3-Step 2K · Faz 2/.test(pano || "") && /Denemeler 1 geçti · 1 kaldı/.test(pano || ""), pano);
   await shot("trials_pano");
   await js(`[...document.querySelectorAll('.home-card .home-link')].find((x) => /Faz 2/.test(x.textContent)).click()`); await sleep(3000);
@@ -219,14 +219,14 @@ try {
   const says = () => js(`(() => {
     const card = (t) => [...document.querySelectorAll('.home-card')].find((c) => c.querySelector('h3').textContent === t);
     const fig = (box, t) => [...box.querySelectorAll('.home-fig')].find((x) => x.querySelector('span').textContent === t).querySelector('b');
-    const at = window.kept ||= { worth: document.querySelector('.hh-value'), open: fig(document.querySelector('.home-hero'), 'Açık K/Z'), card: fig(card('Demo hesap'), 'Net değer'),
+    const at = window.kept ||= { worth: document.querySelector('.hh-value'), open: fig(document.querySelector('.home-hero'), 'Açık K/Z'),
       made: card('Prop hesabı').querySelector('.standing > b'), panel: document.querySelector('#guard-pop .st-worth'), room: document.querySelector('#guard-pop .guard-end > b'),
       left: fig(document.querySelector('.home-hero'), 'Hedefe kalan'), toGo: document.querySelectorAll('#guard-pop .guard-end > b')[1] };
     const num = (n) => parseFloat(n.textContent.replace('−', '-').replace(/[^\\d.-]/g, ''));
-    return { ...Object.fromEntries(Object.entries(at).map(([k, n]) => [k, num(n)])), bar: num(document.querySelector('#guard-pill .gp-val')), standing: Object.values(at).every((n) => n.isConnected), tip: at.room.title };
+    return { ...Object.fromEntries(Object.entries(at).map(([k, n]) => [k, num(n)])), rows: [...card('Açık pozisyonlar').querySelectorAll('.home-row')].filter((r) => r.querySelector('.home-side')).reduce((sum, r) => sum + num(r.querySelector('b.home-num')), 0), bar: num(document.querySelector('#guard-pill .gp-val')), standing: Object.values(at).every((n) => n.isConnected), tip: at.room.title };
   })()`);
   const { trial: { dayFloor: floor, progress: { target } }, account: { start } } = await view(), same2 = (...x) => x.every((n) => Math.abs(n - x[0]) < 0.016), opened = await says();
-  const agree = (x) => x.worth !== opened.worth && same2(x.worth, x.card, x.panel) && same2(x.bar, x.room, x.worth - floor) && same2(x.made, x.worth - start) && same2(x.left, x.toGo, start + target - x.worth);
+  const agree = (x) => x.worth !== opened.worth && same2(x.worth, x.panel) && Math.abs(x.open - x.rows) < 0.03 && same2(x.bar, x.room, x.worth - floor) && same2(x.made, x.worth - start) && same2(x.left, x.toGo, start + target - x.worth);
   let now = opened;
   for (let i = 0; i < 40 && !agree(now); i++) { await sleep(250); now = await says(); }
   check("T27 açık işlemde üst çubuk, panel ve Pano aynı sayıyı söylüyor (hedefe kalan da), fiyatla birlikte ve yerinde", agree(now) && now.standing

@@ -109,7 +109,7 @@ try {
   await shot("book_stats");
 
   // Settings: change the start balance; the balance follows.
-  await js(`document.querySelector('.bk-tab[data-page="settings"]').click()`); await sleep(500);
+  await js(`document.getElementById('bk-settings').click()`); await sleep(500);
   await js(`(() => { const i = document.getElementById('bs-start'); i.value = '25000'; i.dispatchEvent(new Event('change', { bubbles: true })); })()`); await sleep(1000);
   const s = (await api("/api/book/settings")).body;
   check("B11 ayarlar kaydedildi", s.startBalance === 25000 && s.lists.account.includes("Challenge Faz 1"), JSON.stringify(s).slice(0, 120));
@@ -140,7 +140,7 @@ try {
   if (noStop?.id) await api(`/api/journal/${noStop.id}`, { method: "DELETE" });
 
   // Settings save themselves: a chip added and removed, a cost added.
-  await js(`document.querySelector('.bk-tab[data-page="settings"]').click()`); await sleep(500);
+  await js(`document.getElementById('bk-settings').click()`); await sleep(500);
   await js(`(() => { const i = document.querySelector('#bs-list-setup .bk-chip-add'); i.value = 'E2E Setup'; i.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true })); })()`); await sleep(900);
   const added = (await api("/api/book/settings")).body.lists.setup;
   await js(`[...document.querySelectorAll('#bs-list-setup .bk-chip')].find((c) => c.textContent.startsWith('E2E Setup')).querySelector('button').click()`); await sleep(900);
