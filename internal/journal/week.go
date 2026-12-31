@@ -11,10 +11,10 @@ import (
 var istanbul = time.FixedZone("UTC+3", 3*3600)
 
 // Week is an account's trades from a Monday to the next, scored as the Journal
-// page scores them (web/bookmath.js): a trade belongs to the day it was entered
-// on, R is the broker's figures where both are known and the price move over the
-// stop otherwise, and the rate leaves breakevens out. A trade still open is not
-// in it.
+// page scores them (web/bookmath.js): a trade belongs to the day it ended on, R is
+// the broker's figures where both are known and the price move over the stop
+// otherwise, and the rate leaves breakevens out. A trade still open is not in it.
+// What a demo made without a trade to show for it (Trade.Gone) is in the P&L alone.
 type Week struct {
 	Trades       int
 	Wins, Losses int
@@ -23,7 +23,7 @@ type Week struct {
 	PnL          float64
 	Priced       int // trades with a P&L
 	Symbols      []Slice
-	Hours        []Slice // by the hour of entry, "16"
+	Hours        []Slice // by the hour of entry, "16": when it was decided
 }
 
 // Slice is what a part of the week made, the best first: in money when the week
@@ -45,7 +45,7 @@ func WeekStart(t time.Time) time.Time {
 	return time.Date(d.Year(), d.Month(), d.Day()-(int(d.Weekday())+6)%7, 0, 0, 0, 0, istanbul)
 }
 
-// WeekFrom scores the trades entered in the seven days from start. breakeven is
+// WeekFrom scores the trades that ended in the seven days from start. breakeven is
 // the R within which a result is neither a win nor a loss. Backtests are not the
 // account's trading.
 func WeekFrom(trades []Trade, start time.Time, breakeven float64) Week {
@@ -54,7 +54,14 @@ func WeekFrom(trades []Trade, start time.Time, breakeven float64) Week {
 	var w Week
 	for i := range trades {
 		t := &trades[i]
-		if t.Book != "" || t.EntryTime.Before(start) || !t.EntryTime.Before(end) || t.Outcome == OutcomeOpen || t.Outcome == "" && t.PnL == nil {
+		if t.Book != "" || t.End().Before(start) || !t.End().Before(end) {
+			continue
+		}
+		if t.Gone != "" {
+			w.PnL += *t.PnL
+			continue
+		}
+		if t.Outcome == OutcomeOpen || t.Outcome == "" && t.PnL == nil {
 			continue
 		}
 		in = append(in, t)

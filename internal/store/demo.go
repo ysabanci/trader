@@ -77,7 +77,8 @@ CREATE TABLE IF NOT EXISTS demo_positions (
   trail      REAL NOT NULL DEFAULT 0,
   even_at    REAL NOT NULL DEFAULT 0,
   swap       REAL NOT NULL DEFAULT 0,
-  swapped    REAL NOT NULL DEFAULT 0
+  swapped    REAL NOT NULL DEFAULT 0,
+  parted     INTEGER NOT NULL DEFAULT 0
 );
 CREATE INDEX IF NOT EXISTS demo_positions_owner ON demo_positions (owner, outcome);
 `
@@ -172,6 +173,9 @@ type DemoPosition struct {
 	ClosedLots float64    `json:"closedLots,omitempty"`
 	ClosedSum  float64    `json:"-"`
 	Realized   float64    `json:"realized,omitempty"`
+	// Parted is when the last part of it was closed early, which stands for all of
+	// Realized while the rest is open.
+	Parted time.Time `json:"-"`
 	// Swapped is what the nights have made on the lots closed so far: on all of
 	// them once the position is closed.
 	Swapped float64 `json:"swapped,omitempty"`
@@ -328,16 +332,17 @@ func scanDemoOrder(sc scanner) (DemoOrder, error) {
 }
 
 const demoPositionColumns = `id, owner, symbol, side, lots, entry, entry_ts, stop, target, exit, exit_ts,
-	outcome, pnl, contract, rate, journal_id, mae, mfe, closed_lots, closed_sum, realized, fee, changed, demo_id, first_stop, trail, even_at, swap, swapped`
+	outcome, pnl, contract, rate, journal_id, mae, mfe, closed_lots, closed_sum, realized, fee, changed, demo_id, first_stop, trail, even_at, swap, swapped, parted`
 
 func scanDemoPosition(sc scanner) (DemoPosition, error) {
 	var p DemoPosition
-	var entry, exit, changed int64
+	var entry, exit, changed, parted int64
 	err := sc.Scan(&p.ID, &p.Owner, &p.Symbol, &p.Side, &p.Lots, &p.Entry, &entry, &p.Stop, &p.Target,
 		&p.Exit, &exit, &p.Outcome, &p.PnL, &p.Contract, &p.Rate, &p.JournalID,
-		&p.MAE, &p.MFE, &p.ClosedLots, &p.ClosedSum, &p.Realized, &p.Fee, &changed, &p.DemoID, &p.FirstStop, &p.Trail, &p.EvenAt, &p.Swap, &p.Swapped)
+		&p.MAE, &p.MFE, &p.ClosedLots, &p.ClosedSum, &p.Realized, &p.Fee, &changed, &p.DemoID, &p.FirstStop, &p.Trail, &p.EvenAt, &p.Swap, &p.Swapped, &parted)
 	p.EntryTime = time.UnixMilli(entry).UTC()
 	p.Changed = time.UnixMilli(max(entry, changed)).UTC()
+	p.Parted = time.UnixMilli(parted).UTC()
 	if exit > 0 {
 		t := time.UnixMilli(exit).UTC()
 		p.ExitTime = &t
@@ -624,7 +629,8 @@ func (s *Store) CloseDemoPosition(owner string, id int64, price float64, outcome
 
 // PartCloseDemoPosition closes lots of an open position at price, less than
 // all of it, and books what that part made into the balance at once. The
-// journal hears of it when the rest closes.
+// journal hears of it when the rest closes; its sums know of it meanwhile
+// (BookTrades).
 func (s *Store) PartCloseDemoPosition(owner string, id int64, lots, price float64, now time.Time) (DemoPosition, error) {
 	tx, err := s.db.Begin()
 	if err != nil {
@@ -649,8 +655,9 @@ func (s *Store) PartCloseDemoPosition(owner string, id int64, lots, price float6
 	p.ClosedLots += lots
 	p.ClosedSum += lots * price
 	p.Realized = round2(p.Realized + p.Booked)
-	if _, err := tx.Exec(`UPDATE demo_positions SET lots=?, closed_lots=?, closed_sum=?, realized=?, swapped=? WHERE id=?`,
-		p.Lots, p.ClosedLots, p.ClosedSum, p.Realized, p.Swapped, id); err != nil {
+	p.Parted = now.UTC()
+	if _, err := tx.Exec(`UPDATE demo_positions SET lots=?, closed_lots=?, closed_sum=?, realized=?, swapped=?, parted=? WHERE id=?`,
+		p.Lots, p.ClosedLots, p.ClosedSum, p.Realized, p.Swapped, now.UnixMilli(), id); err != nil {
 		return p, err
 	}
 	if _, err := tx.Exec(`UPDATE demos SET balance = balance + ? WHERE id=?`, p.Booked, p.DemoID); err != nil {

@@ -44,7 +44,7 @@ func defaultBookSettings() BookSettings {
 			"symbol":  {"XAUUSD", "EURUSD", "GBPUSD", "BTCUSD", "NAS100", "US30", "DOGEUSD"},
 			"session": {"Asya", "Londra", "New York", "Seans dışı"},
 			"setup":   {"Kırılım", "Geri çekilme", "Trend devamı", "Dönüş", "Yatay piyasa", "Haber", "Diğer"},
-			"account": {"Demo", "Challenge Faz 1", "Challenge Faz 2", "Funded", "Kişisel"},
+			"account": {"Kişisel", "Challenge Faz 1", "Challenge Faz 2", "Funded"}, // a demo's trades come on their own
 			"emotion": {"Sakin", "Odaklı", "FOMO", "İntikam", "Yorgun", "Aşırı güven", "Kararsız"},
 			"tf":      {"1m", "3m", "5m", "15m", "1h", "4h"},
 			"version": {"v1", "v2", "v3"},

@@ -560,7 +560,7 @@ func (s *Server) botTrades(_ context.Context, c bot.Call) (bot.Reply, error) {
 	if len(trades) == 0 {
 		return bot.Reply{Text: "Günlüğünde işlem yok. Panelde Journal'dan ekleyebilir ya da Excel'den içe aktarabilirsin."}, nil
 	}
-	sort.SliceStable(trades, func(i, j int) bool { return trades[i].EntryTime.After(trades[j].EntryTime) })
+	sort.SliceStable(trades, func(i, j int) bool { return trades[i].End().After(trades[j].End()) })
 	closed, wins := 0, 0
 	totalR := 0.0
 	for i := range trades {
@@ -583,7 +583,7 @@ func (s *Server) botTrades(_ context.Context, c bot.Call) (bot.Reply, error) {
 		if t.Side == "short" {
 			side = "short"
 		}
-		fmt.Fprintf(&b, "\n%s · %s %s · ", t.EntryTime.In(botZone).Format("02.01"), botSymbolOf(t.Symbol, "").name, side)
+		fmt.Fprintf(&b, "\n%s · %s %s · ", t.End().In(botZone).Format("02.01"), botSymbolOf(t.Symbol, "").name, side)
 		if t.Closed() {
 			fmt.Fprintf(&b, "%sR (%s)", signedNum(fmt.Sprintf("%.2f", t.R)), outcomeTR(t.Outcome))
 		} else {

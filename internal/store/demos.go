@@ -224,13 +224,13 @@ func startDemo(tx *sql.Tx, a DemoAccount, now time.Time) (DemoAccount, error) {
 			return a, err
 		}
 		rules = string(b)
-		// A free demo is "Demo" however many there were; the trades of an
-		// evaluation are told apart by its name.
-		if a.Name, err = freeName(tx, a.Owner, a.Name); err != nil {
-			return a, err
-		}
 	} else if a.Name == "" {
 		a.Name = DemoName
+	}
+	// The Journal tells one demo's trades from another's by its name.
+	var err error
+	if a.Name, err = freeName(tx, a.Owner, a.Name); err != nil {
+		return a, err
 	}
 	if a.Currency == "" {
 		a.Currency = "USD"
@@ -248,11 +248,12 @@ func startDemo(tx *sql.Tx, a DemoAccount, now time.Time) (DemoAccount, error) {
 	return a, err
 }
 
-// DemoName is a free demo's name, and the account its trades are filed under
-// in the Journal.
+// DemoName is the first free demo's name, and the account its trades are filed
+// under in the Journal. One started over is "Demo #2".
 const DemoName = "Demo"
 
-// freeName is name, or name with the first number none of owner's demos has.
+// freeName is name, or name with the first number that none of owner's demos has,
+// nor an account they keep in the Journal by hand.
 func freeName(tx *sql.Tx, owner, name string) (string, error) {
 	for n := 1; ; n++ {
 		try := name
@@ -260,10 +261,26 @@ func freeName(tx *sql.Tx, owner, name string) (string, error) {
 			try = fmt.Sprintf("%s #%d", name, n)
 		}
 		var taken bool
-		if err := tx.QueryRow(`SELECT EXISTS(SELECT 1 FROM demos WHERE owner=? AND name=?)`, owner, try).Scan(&taken); err != nil || !taken {
+		if err := tx.QueryRow(`SELECT EXISTS(SELECT 1 FROM demos WHERE owner=?1 AND name=?2)
+			OR EXISTS(SELECT 1 FROM journal_trades WHERE owner=?1 AND account=?2 AND source<>?3 AND book='')`, owner, try, SourceDemo).Scan(&taken); err != nil || !taken {
 			return try, err
 		}
 	}
+}
+
+// handAccount is the account a trade written down by hand is filed under: the name
+// it was given, or with " (Journal)" after it where that is one of owner's demos. A
+// demo's own trades alone make its balance.
+func handAccount(q querier, owner, name string) (string, error) {
+	rows, err := q.Query(`SELECT 1 FROM demos WHERE owner=? AND name=? LIMIT 1`, owner, name)
+	if err != nil {
+		return "", err
+	}
+	defer rows.Close()
+	if rows.Next() {
+		name += " (Journal)"
+	}
+	return name, rows.Err()
 }
 
 // PickDemo puts one of owner's demos before them.

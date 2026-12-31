@@ -33,23 +33,29 @@ type demoBrief struct {
 	Trades  int     `json:"trades"` // positions it has had, open or closed
 }
 
-// demoBook is what the Journal holds a demo's own trades to.
+// demoBook is what the Journal holds a demo's own trades to, and how the demo came out:
+// it was weighed at every price and by its firm's own day, which the trades alone are not.
 type demoBook struct {
-	State string `json:"state"`
+	State  string     `json:"state"`
+	Reason string     `json:"reason,omitempty"`
+	Ended  *time.Time `json:"ended,omitempty"`
 	// Target, DayLimit and MaxLimit are the firm's, in money; a free demo has
 	// none.
 	Target   float64 `json:"target,omitempty"`
 	DayLimit float64 `json:"dayLimit,omitempty"`
 	MaxLimit float64 `json:"maxLimit,omitempty"`
-	// Floor is the balance that ends a running demo: it climbs with some firms.
+	// DayPauses is a firm whose daily limit stops the day's trading, and ends nothing.
+	DayPauses bool `json:"dayPauses,omitempty"`
+	// Floor is the balance that ends the demo, or ended it: it climbs with some firms.
 	Floor float64 `json:"floor,omitempty"`
 }
 
 func demoBookOf(a store.DemoAccount) demoBook {
-	out := demoBook{State: a.State}
+	out := demoBook{State: a.State, Reason: a.Reason, Ended: a.Ended}
 	if p := a.Rules; p != nil {
 		out.Target, out.DayLimit, out.MaxLimit = a.Start*p.ProfitTargetPct/100, p.DailyLimit(a.Start), a.Start*p.MaxLossPct/100
-		if a.State == store.DemoRunning && p.MaxLossPct > 0 {
+		out.DayPauses = p.DailyPauses
+		if p.MaxLossPct > 0 {
 			out.Floor = prop.MaxFloor(*p, a.Peak)
 		}
 	}
@@ -92,6 +98,8 @@ func (s *Server) demoTrialOf(a store.DemoAccount, open []demoPosition) (*demoTri
 			for _, t := range trades {
 				if t.ExitTime != nil && t.ExitTime.After(began) {
 					out.Today += t.PnL
+				} else if t.ExitTime == nil && t.Parted.After(began) {
+					out.Today += t.Realized
 				}
 			}
 			out.Today = round2(out.Today)
@@ -436,6 +444,9 @@ func demoRowOf(a store.DemoAccount, trades []store.DemoPosition) demoRow {
 		out.Fees += t.Fee * t.Lots
 		made += t.PnL
 		out.Curve = append(out.Curve, round2(made))
+	}
+	if round2(made) != out.PnL {
+		out.Curve = append(out.Curve, out.PnL) // what was taken of one still open
 	}
 	if stopped > 0 {
 		v := round2(risk / float64(stopped))

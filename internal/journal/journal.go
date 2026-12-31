@@ -24,6 +24,12 @@ const (
 	OutcomeManual = "manual"
 )
 
+// The kinds of Trade.Gone.
+const (
+	GoneDeleted = "deleted" // a demo's trade that was deleted from the Journal
+	GonePart    = "part"    // what was taken of one still open
+)
+
 // Trade is one round trip as the trader recorded it.
 type Trade struct {
 	ID       int64  `json:"id"`
@@ -60,10 +66,14 @@ type Trade struct {
 	// Source is empty for a trade recorded by hand and "demo" for one the
 	// demo account opened and closed; the store sets it, never the page.
 	Source string `json:"source,omitempty"`
+	// Gone marks what moved a demo's balance with no trade in the Journal to show for
+	// it: only its account, its times and its P&L speak. The store makes them up for
+	// the sums (store.BookTrades), and none is ever kept.
+	Gone string `json:"gone,omitempty"`
 
 	// The Journal sheet's columns: what the trader files a trade under and
 	// what they make of it afterwards. All optional.
-	Account    string `json:"account"`    // Demo, Challenge Faz 1, Funded…
+	Account    string `json:"account"`    // a demo's name, or one kept by hand: Challenge Faz 1, Funded…
 	SessionTag string `json:"sessionTag"` // the session it was filed under; empty: Session
 	Bias       string `json:"bias"`       // the higher timeframe's: Bullish, Bearish, Nötr
 	Overnight  string `json:"overnight"`  // Evet / Hayır
@@ -100,6 +110,15 @@ type Trade struct {
 	// unscored trade as 0R would file it as a breakeven and quietly pull the
 	// expectancy of the whole journal towards zero.
 	Scored bool `json:"scored"`
+}
+
+// End is the moment a trade counts at: its exit's, or its entry's while it is open
+// and where no exit was written down. What it made moves the balance then.
+func (t *Trade) End() time.Time {
+	if t.ExitTime.After(t.EntryTime) {
+		return t.ExitTime
+	}
+	return t.EntryTime
 }
 
 // Validate rejects a trade that cannot be scored.

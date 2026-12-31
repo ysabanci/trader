@@ -106,6 +106,42 @@ func (s *Store) JournalTrades(owner string, q JournalQuery) ([]journal.Trade, er
 	return out, rows.Err()
 }
 
+// BookTrades is owner's whole journal and, beside its trades, what moved a demo's
+// balance with none there to show for it (journal.Trade.Gone): a demo trade deleted
+// from the Journal, and what was taken of one still open. The Journal's sums are made
+// of both, so a demo is worth there what it is worth on every other page. An ended
+// demo none of whose trades is kept is out of the Journal altogether.
+func (s *Store) BookTrades(owner string) ([]journal.Trade, error) {
+	out, err := s.JournalTrades(owner, JournalQuery{})
+	if err != nil {
+		return nil, err
+	}
+	rows, err := s.db.Query(`SELECT d.name, p.symbol, p.side, p.entry_ts, p.outcome,
+			CASE WHEN p.outcome=?2 THEN p.parted ELSE p.exit_ts END, CASE WHEN p.outcome=?2 THEN p.realized ELSE p.pnl END
+		FROM demo_positions p JOIN demos d ON d.id=p.demo_id
+		WHERE p.owner=?1 AND (d.state=?3 OR d.name IN (SELECT account FROM journal_trades WHERE owner=?1 AND source=?4))
+			AND CASE WHEN p.outcome=?2 THEN p.realized<>0 ELSE NOT EXISTS (SELECT 1 FROM journal_trades j WHERE j.id=p.journal_id AND j.source=?4) END
+		ORDER BY 6, p.id`, owner, DemoOpen, DemoRunning, SourceDemo)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	for rows.Next() {
+		t := journal.Trade{Source: SourceDemo, Gone: journal.GoneDeleted}
+		var entry, end int64
+		var pnl float64
+		if err := rows.Scan(&t.Account, &t.Symbol, &t.Side, &entry, &t.Outcome, &end, &pnl); err != nil {
+			return nil, err
+		}
+		if t.Outcome == DemoOpen {
+			t.Gone = journal.GonePart
+		}
+		t.EntryTime, t.ExitTime, t.PnL = time.UnixMilli(entry).UTC(), time.UnixMilli(end).UTC(), &pnl
+		out = append(out, t)
+	}
+	return out, rows.Err()
+}
+
 func scanTrade(sc scanner) (journal.Trade, error) {
 	var t journal.Trade
 	var entryTS, exitTS, created int64
@@ -146,6 +182,12 @@ func (s *Store) SaveJournalTrade(owner string, t journal.Trade) (journal.Trade, 
 	}
 	if t.Outcome == "" {
 		t.Outcome = journal.OutcomeOpen
+	}
+	if t.Source != SourceDemo && t.Book == "" {
+		var err error
+		if t.Account, err = handAccount(s.db, owner, t.Account); err != nil {
+			return journal.Trade{}, err
+		}
 	}
 	args := journalArgs(t)
 
@@ -225,12 +267,23 @@ func (s *Store) ImportJournalTrades(owner string, ts []journal.Trade) error {
 	}
 	defer tx.Rollback()
 	now := time.Now().UTC()
+	accounts := map[string]string{}
 	for _, t := range ts {
 		if err := t.Validate(); err != nil {
 			return err
 		}
 		if t.Outcome == "" {
 			t.Outcome = journal.OutcomeOpen
+		}
+		if t.Book == "" {
+			name, ok := accounts[t.Account]
+			if !ok {
+				if name, err = handAccount(tx, owner, t.Account); err != nil {
+					return err
+				}
+				accounts[t.Account] = name
+			}
+			t.Account = name
 		}
 		if _, err := insertJournalTrade(tx, owner, journalArgs(t), now); err != nil {
 			return err
