@@ -127,6 +127,11 @@ try {
   const led = await js(`({ at: location.pathname, filter: document.querySelector('#bk-accounts .on')?.dataset.account, tabs: [...document.querySelectorAll('.bk-acct')].map((b) => [b.dataset.state || '', b.innerText.replace(/\\s+/g, ' ').trim(), b.querySelector('.stand')?.className || ''].join(' ').trim()), rows: document.querySelectorAll('#bk-list-body tr.bk-row').length })`);
   check("T20 İşlemleri, Journal'da o demoyu açtı", /^\/journal\/liste/.test(led.at) && led.filter === "Maven Trading 3-Step 2K · Faz 1" && led.rows === 1, JSON.stringify(led));
   check("T20b her demonun kendi Journal'ı, başta toplam", /^Toplam \d+ işlem/.test(led.tabs[0]) && led.tabs.some((x) => /^passed Maven Trading 3-Step 2K · Faz 1 #2 \+.* stand mini pos$/.test(x)) && led.tabs.some((x) => /^failed Maven Trading 3-Step 2K · Faz 1 −.* stand mini neg$/.test(x)) && led.tabs.some((x) => /^open Maven Trading 3-Step 2K · Faz 2 .*stand mini/.test(x)), JSON.stringify(led.tabs));
+  // Its statistics end where the demo did, by the limit it failed.
+  await click('.bk-tab[data-page="stats"]', 1200);
+  const end = (await api("/api/demo/trials")).body.find((t) => t.state === "failed");
+  const own = await js(`(() => { const kv = (k) => [...document.querySelectorAll('.bk-kv')].find((x) => x.firstChild.textContent === k)?.querySelector('b').textContent || ''; return { balance: kv('Güncel bakiye'), how: kv('Durum'), left: kv('Kâr hedefi / kalan') }; })()`);
+  check("T20c İstatistik'te bakiye ve sonuç demonun kendisinden, kalan yazmıyor", own.balance.replace(/[^\d.]/g, "") === (2000 + end.pnl).toFixed(2) && own.how === "Günlük limit aşıldı" && !own.left, JSON.stringify({ own, pnl: end.pnl }));
 
   // On a phone nothing sticks out, and the page says where the demo stands above
   // its positions.

@@ -105,7 +105,7 @@ try {
   const stats = await js(`[...document.querySelectorAll('.bk-kv')].map((k) => k.textContent)`);
   check("B9 istatistik: 1 işlem, win rate 100%, bakiye", stats.some((s) => /R'li işlem1$/.test(s)) && stats.some((s) => /Kazanma oranı \(BE hariç\)100(\.0)?%/.test(s)) && stats.some((s) => /Güncel bakiye10,009\.40/.test(s)), stats.slice(0, 4).join(" | "));
   const cuts = await js(`[...document.querySelectorAll('.bk-card h3')].map((h) => h.textContent)`);
-  check("B10 kırılımlar", ["Seans bazında", "Sembol bazında", "Setup bazında", "Gün bazında", "Yön bazında"].every((h) => cuts.includes(h)), cuts.join(","));
+  check("B10 kırılımlar", ["Seans bazında", "Sembol bazında", "Setup bazında", "Giriş günü bazında", "Yön bazında"].every((h) => cuts.includes(h)), cuts.join(","));
   await shot("book_stats");
 
   // Settings: change the start balance; the balance follows.

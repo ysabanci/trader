@@ -18,4 +18,4 @@ alerts push prop steps
 legible rules
 trials
 chart_fit look drawing
-english
+figures english
