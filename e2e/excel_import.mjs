@@ -73,7 +73,7 @@ const { check, print } = tally();
 const b = await open({ width: 1600, height: 900 });
 const { js, shot, issues } = b;
 const api = (path, opts = {}) => js(`fetch(${JSON.stringify(path)}, ${JSON.stringify({ headers: { "Content-Type": "application/json" }, ...opts })}).then(async (r) => ({ status: r.status, body: await r.json().catch(() => null) }))`);
-const page = async (p) => { await js(`document.querySelector('.bk-tab[data-page="${p}"]').click()`); await sleep(600); };
+const page = async (p) => { await js(`document.querySelector('#view-book [data-page="${p}"]').click()`); await sleep(600); };
 const choose = async () => {
   await js(`(() => {
     const bytes = Uint8Array.from(atob(${JSON.stringify(workbook)}), (c) => c.charCodeAt(0));

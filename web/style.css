@@ -2885,6 +2885,10 @@ html:not(.guest) .guest-only, html.guest .no-guest { display: none !important; }
 /* ── Journal: the month and a day's page (book.js) ── */
 .bk-mode { display: inline-flex; }
 .bk-mode[hidden] { display: none; }
+.bk-gear { display: grid; place-items: center; width: 28px; height: 28px; padding: 0; background: none; border: 0; border-radius: var(--r); color: var(--text-2); cursor: pointer; }
+.bk-gear svg { width: 17px; height: 17px; }
+.bk-gear:hover { background: var(--surface-2); color: var(--text); }
+.bk-gear.on { background: var(--surface-3); color: var(--text); }
 .bk-mode button { background: none; border: 0; height: 22px; padding: 0 var(--space-4); font: var(--fs-12) var(--sans); color: var(--text-2); cursor: pointer; }
 .bk-mode button.on { background: var(--surface-3); color: var(--text); font-weight: 600; }
 .bk-body.bk-fill { display: flex; flex-direction: column; }
@@ -3330,8 +3334,10 @@ text.bc-ref-t { font: 11px var(--sans); stroke: none; }
 .home-dot.high { background: var(--down); }
 .home-dot.medium { background: var(--warn); }
 .home-side { width: 40px; font-weight: 500; }
-.home-figs { display: grid; grid-template-columns: repeat(3, auto); justify-content: space-between; gap: 12px; padding: 8px 0 12px; border-bottom: 1px solid var(--border); }
 .home-fig { display: flex; flex-direction: column; gap: 4px; font-size: var(--fs-12); color: var(--text-muted); }
+button.home-fig { padding: 0; background: none; border: 0; font-family: var(--sans); text-align: left; cursor: pointer; }
+button.home-fig:hover > span { color: var(--text); }
+.bc-tip .bl-door { margin-top: 2px; color: var(--accent); }
 .home-fig b { font: 500 var(--fs-16) var(--sans); color: var(--text); font-variant-numeric: tabular-nums; }
 .home-sub.home-who { color: var(--text); font-weight: 500; }
 .home-empty, .home-sub { margin: 8px 0; font-size: var(--fs-13); line-height: 1.5; color: var(--text-muted); }

@@ -1636,8 +1636,29 @@ Prop account
 Ayrıntı
 Details
 
-Grafiğe git
-Go to chart
+Açık pozisyonlar
+Open positions
+
+`${more} pozisyon daha`
+`${more} more position${more === 1 ? "" : "s"}`
+
+Son işlemler
+Last trades
+
+Biten işlem yok. Demoda kapattıkların ve elle yazdıkların burada görünür.
+No finished trades yet. The ones you close on the demo and the ones you write down show here.
+
+Journal'daki kartını aç
+Open its card in the Journal
+
+Bugün ›
+Today ›
+
+Bugün kapanan işlemlerin K/Z toplamı; basınca Journal'da açılır
+Total P&L of the trades closed today; press to open them in the Journal
+
+işlemleri aç ›
+open its trades ›
 
 Sıradaki haber
 Next news

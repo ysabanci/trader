@@ -33,7 +33,7 @@
   <nav class="tabs" role="tablist">
     <button class="tab tab-group" role="tab" data-view="home" data-group="home" aria-selected="false" title="Pano · ▾ Haberler"><span class="tab-label">Pano</span><span class="tab-caret" aria-hidden="true">▾</span></button>
     <button class="tab tab-group" role="tab" data-view="chart" data-group="chart" aria-selected="false" title="Grafik · ▾ ChartGo ve kayıtlı grafikler"><span class="tab-label">Grafik</span><span class="tab-caret" aria-hidden="true">▾</span></button>
-    <button class="tab tab-group" role="tab" data-view="book" data-group="book" aria-selected="false" title="Journal · ▾ Günlük ve Araştırma (backtest)"><span class="tab-label">Journal</span><span class="tab-caret" aria-hidden="true">▾</span></button>
+    <button class="tab tab-group" role="tab" data-view="book" data-group="book" aria-selected="false"><span class="tab-label">Journal</span></button>
     <button class="tab" role="tab" data-view="chartgo" aria-selected="false" hidden>ChartGo</button>
     <button class="tab" role="tab" data-view="saved" aria-selected="false" hidden>Kayıtlı grafikler</button>
     <button class="tab" role="tab" data-view="news" aria-selected="false" hidden>Haberler</button>
@@ -366,12 +366,10 @@
 <section id="view-book" class="view" hidden>
   <div class="panel-head bk-head">
     <div class="bk-tabs" role="tablist" aria-label="Journal">
-      <button type="button" class="bk-tab" data-page="journal">Journal</button>
-      <button type="button" class="bk-tab" data-page="backtest">Backtest</button>
+      <button type="button" class="bk-tab" data-page="journal">İşlemler</button>
       <button type="button" class="bk-tab" data-page="stats">İstatistik</button>
       <button type="button" class="bk-tab" data-page="trials">Denemeler</button>
-      <button type="button" class="bk-tab" data-page="analysis">BT Analiz</button>
-      <button type="button" class="bk-tab" data-page="settings">Ayarlar</button>
+      <button type="button" class="bk-tab" data-page="backtest">Backtest</button>
     </div>
     <div class="panel-tools">
       <!-- The Journal page shows a month of days, or the old sheet. -->
@@ -379,11 +377,17 @@
         <button type="button" data-mode="calendar">Takvim</button>
         <button type="button" data-mode="list">Liste</button>
       </div>
+      <!-- The replays' own book, and what its trades say together. -->
+      <div class="bk-mode" id="bk-bt" role="group" aria-label="Backtest">
+        <button type="button" data-page="backtest">İşlemler</button>
+        <button type="button" data-page="analysis">Analiz</button>
+      </div>
       <span class="muted" id="bk-count"></span>
       <!-- One button for the workbook both ways: Excel'den al, Excel'e aktar. -->
       <button class="ghost small" id="bk-excel" type="button" aria-haspopup="menu" title="Trade_Journal Excel dosyası: içe ya da dışa aktar">Excel ▾</button>
       <input type="file" id="bk-import-file" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" hidden>
       <button class="primary small" id="bk-new" type="button">+ İşlem</button>
+      <button type="button" class="bk-gear" id="bk-settings" data-page="settings" title="Journal ayarları" aria-label="Journal ayarları"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M12 15a3 3 0 100-6 3 3 0 000 6z"/><path d="M19.4 15a1.7 1.7 0 00.3 1.8l.1.1a2 2 0 11-2.8 2.8l-.1-.1a1.7 1.7 0 00-1.8-.3 1.7 1.7 0 00-1 1.5V21a2 2 0 11-4 0v-.1a1.7 1.7 0 00-1.1-1.5 1.7 1.7 0 00-1.8.3l-.1.1a2 2 0 11-2.8-2.8l.1-.1a1.7 1.7 0 00.3-1.8 1.7 1.7 0 00-1.5-1H3a2 2 0 110-4h.1a1.7 1.7 0 001.5-1.1 1.7 1.7 0 00-.3-1.8l-.1-.1a2 2 0 112.8-2.8l.1.1a1.7 1.7 0 001.8.3H9a1.7 1.7 0 001-1.5V3a2 2 0 114 0v.1a1.7 1.7 0 001 1.5 1.7 1.7 0 001.8-.3l.1-.1a2 2 0 112.8 2.8l-.1.1a1.7 1.7 0 00-.3 1.8V9a1.7 1.7 0 001.5 1H21a2 2 0 110 4h-.1a1.7 1.7 0 00-1.5 1z"/></svg></button>
     </div>
   </div>
   <!-- A journal of its own for each demo and account, and their total. -->

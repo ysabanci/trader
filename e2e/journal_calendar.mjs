@@ -148,6 +148,37 @@ try {
   check("C16 üzerine gelince son günün kutusu: tarih, bakiye, günün kaybı, DD", /14 Temmuz 2026/.test(tipText) && /Bakiye/.test(tipText) && /Gün −/.test(tipText) && /Drawdown −\d/.test(tipText), tipText);
   await shot("journal_balance_chart");
 
+  // Pano is the way in: the trades that ended last, each to its card, and a day of
+  // the balance line to its page. This account's is the last trade of all, for once.
+  {
+    const now = Date.now(), iso = (ms) => new Date(ms).toISOString(), made = [];
+    const add = async (o) => { const r = await api("/api/journal", { method: "POST", body: JSON.stringify({ symbol: "ETHUSDT", side: "short", entryPrice: 100, stopPrice: 101, account: "E2E", ...o }) }); made.push(r.body.id ?? r.body.trade?.id); };
+    await add({ entryTime: iso(now - 30 * 3600e3), exitTime: iso(now - 60e3), exitPrice: 95, outcome: "manual", pnl: 250 });
+    await add({ entryTime: iso(now - 50 * 60e3), exitTime: iso(now - 40 * 60e3), exitPrice: 101, outcome: "stop", pnl: -40 });
+    await js(`document.querySelector('.tab[data-group="home"]').click()`); await sleep(2500);
+    const pano = await js(`(() => { const c = [...document.querySelectorAll('.home-card')].find((x) => x.querySelector('h3').textContent === 'Son işlemler');
+      return { rows: [...c.querySelectorAll('.home-row')].map((r) => r.innerText.replace(/\\s+/g, ' ')), whose: document.querySelector('.hh-name').textContent,
+        today: [...document.querySelectorAll('.home-fig')].find((x) => x.textContent.startsWith('Bugün')).querySelector('b').textContent }; })()`);
+    await shot("pano_last");
+    const over = new Date(now - 60e3 + 3 * 3600e3).getUTCDate() === new Date(now + 3 * 3600e3).getUTCDate();
+    check("C18 Pano'da son biten önce; Bugün kapanışa göre, dünden kalanı da sayıyor", pano.whose === "E2E" && /^Short ETHUSDT \d\d:\d\d \+250\.00 \$$/.test(pano.rows[0]) && /−40\.00 \$$/.test(pano.rows[1]) && pano.rows.length >= 2 && pano.rows.length <= 5
+      && (!over || /^(\+210|\+250)\.00 \$$/.test(pano.today)), JSON.stringify(pano));
+    await js(`[...document.querySelectorAll('.home-card')].find((x) => x.querySelector('h3').textContent === 'Son işlemler').querySelector('.home-link').click()`); await sleep(1200);
+    const card = await js(`({ path: location.pathname, acct: document.querySelector('#bk-accounts .on')?.dataset.account, sel: document.querySelector('#bk-list-body tr.sel')?.innerText.replace(/\\s+/g, ' ') })`);
+    check("C19 satır Journal'daki kartını açıyor, o hesapta", card.path === `/journal/liste/${made[0]}` && card.acct === "E2E" && /ETHUSDT/.test(card.sel || ""), JSON.stringify(card));
+    await js(`document.querySelector('.tab[data-group="home"]').click()`); await sleep(1500);
+    await js(`document.querySelector('.hh-ranges [data-range=""]').click()`); await sleep(600);
+    const spot = await js(`(() => { const r = document.querySelector('.hh-line .bc-hit').getBoundingClientRect(); return [r.right - 6, r.top + r.height / 2]; })()`);
+    await send("Input.dispatchMouseEvent", { type: "mouseMoved", x: spot[0], y: spot[1] }); await sleep(300);
+    const tip = await js(`({ text: document.querySelector('.hh-line .bc-tip').innerText.replace(/\\s+/g, ' '), hand: document.querySelector('.hh-line .bc-hit').style.cursor })`);
+    for (const [type, buttons] of [["mousePressed", 1], ["mouseReleased", 0]]) await send("Input.dispatchMouseEvent", { type, x: spot[0], y: spot[1], button: "left", buttons, clickCount: 1 });
+    await sleep(1200);
+    const day = await js(`({ path: location.pathname, cards: document.querySelectorAll('.dj-card').length })`);
+    check("C20 çizgide bir güne basmak o günün sayfasını açıyor; ipucu söylüyor", /işlemleri aç ›$/.test(tip.text) && tip.hand === "pointer" && /^\/journal\/\d{4}-\d\d-\d\d$/.test(day.path) && day.cards > 0, JSON.stringify({ tip, day }));
+    for (const id of made) await api(`/api/journal/${id}`, { method: "DELETE" });
+    await js(`document.querySelector('.tab[data-group="book"]').click()`); await sleep(600);
+  }
+
   // A day whose only trade is still open has no result, not a zero one.
   await api("/api/journal", { method: "POST", body: JSON.stringify({ symbol: "BTCUSDT", side: "long", entryTime: at("2026-07-21", "10:00"), entryPrice: 100, stopPrice: 99, outcome: "open", account: "E2E" }) });
   await js(`import('@/book.js').then((m) => m.loadBook())`); await sleep(600);

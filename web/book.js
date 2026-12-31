@@ -166,7 +166,8 @@ const PAGES = ["journal", "backtest", "stats", "trials", "analysis", "settings"]
 export function openBookRoute(r) {
   if (PAGES.includes(r.page)) {
     state.tab = r.page;
-    try { localStorage.setItem(PAGE_KEY, r.page); } catch { /* private window */ }
+    // Settings are looked at and left: the Journal does not open on them.
+    try { if (r.page !== "settings") localStorage.setItem(PAGE_KEY, r.page); } catch { /* private window */ }
   }
   if (r.view) state.view = r.view;
   if (r.month) state.month = r.month;
@@ -189,7 +190,7 @@ function wire() {
     moved("push");
   });
   $("#bk-excel").addEventListener("click", (ev) => openExcelMenu(ev.currentTarget));
-  for (const b of $$(".bk-tab")) b.addEventListener("click", () => {
+  for (const b of $$(".bk-tab, #bk-bt button, #bk-settings")) b.addEventListener("click", () => {
     openBookRoute({ page: b.dataset.page });
     moved("push");
   });
@@ -302,6 +303,12 @@ function computeRows() {
   return isBT() ? btRows(shown(), state.settings) : rows(shown(), settingsNow(), startFor());
 }
 
+// bookAccount has the Journal open on one account's trades, for a page that leads to
+// one of them (Pano); without a name, on all of them.
+export function bookAccount(name = "") {
+  Object.assign(state, { filter: name, filterInit: true });
+}
+
 // showAccount opens the Journal's list on one account's trades.
 function showAccount(name) {
   Object.assign(state, { filter: name, tab: "journal", view: "list", sel: null });
@@ -347,7 +354,11 @@ function dayLimit() {
 // paintHead says which page this is and shows its tools: known before the
 // trades are, so it does not change under the eye when they come.
 function paintHead() {
-  for (const b of $$(".bk-tab")) b.classList.toggle("on", b.dataset.page === state.tab);
+  // The analysis of the replays is a side of their book, not a page beside it.
+  for (const b of $$(".bk-tab")) b.classList.toggle("on", b.dataset.page === (state.tab === "analysis" ? "backtest" : state.tab));
+  for (const b of $$("#bk-bt button")) { b.classList.toggle("on", b.dataset.page === state.tab); b.setAttribute("aria-pressed", String(b.dataset.page === state.tab)); }
+  $("#bk-bt").hidden = !isBT();
+  $("#bk-settings").classList.toggle("on", state.tab === "settings");
   $("#bk-new").hidden = state.tab !== "journal" && state.tab !== "backtest";
   $("#bk-excel").hidden = state.tab === "stats" || state.tab === "trials" || state.tab === "analysis";
   // The count belongs to a sheet; the month and the day carry their own.

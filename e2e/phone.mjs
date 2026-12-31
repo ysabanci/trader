@@ -137,6 +137,8 @@ try {
   const pano = { view: await view(), menu: await js(`!!document.querySelector('.group-menu')`), side: await sideways(), scroll: await js(`(() => { const v = document.getElementById('view-home'); return v.scrollHeight > v.clientHeight; })()`) };
   check("P10 Pano son sayfaya (Haberler) döndü; yeniden basınca Pano'ya, menü çıkmadan; kabuğun içinde kayıyor, yana kayma yok",
     again.view === "view-news" && again.feed && again.feed.t < 400 && pano.view === "view-home" && !pano.menu && pano.side <= 0 && pano.scroll, JSON.stringify({ again, pano }));
+  const boxes = await js(`[...document.querySelectorAll('.home-card h3')].map((h) => h.textContent).join('|')`);
+  check("P10a telefonda kutular önem sırasında", boxes === "Açık pozisyonlar|Prop hesabı|Son işlemler|Sıradaki haber|İzleme listesi|Son çalan alarmlar|Son haberler", boxes);
   await shot("phone_pano");
   // Its alerts open over it, every symbol's, and closing them leaves it there.
   await js(`[...document.querySelectorAll('.home-more')].find((b) => /^Alarmlar/.test(b.textContent)).click()`); await sleep(700);

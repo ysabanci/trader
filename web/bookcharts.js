@@ -216,8 +216,9 @@ export function balanceChart(days, o) {
 // itself: one line in the page's ink, no axis. The start is drawn, since
 // above or below it is what the eye asks, and the goal while it is near
 // enough not to flatten the line; the day under the pointer names its
-// figures. least is the span under which a line is drawn level: two dollars off a
-// start of five thousand are no cliff.
+// figures, and door(day) says where a press on it goes, if anywhere. least is the
+// span under which a line is drawn level: two dollars off a start of five thousand
+// are no cliff.
 export function balanceLine(days, o) {
   const host = el("div", { class: "bl-host" });
   const tip = el("div", { class: "bc-tip", hidden: "" });
@@ -276,11 +277,12 @@ export function balanceLine(days, o) {
     const dot = svg("circle", { r: 4, class: "bl-end", visibility: "hidden" });
     const hit = svg("rect", { x: 0, y: 0, width: W, height: H0, class: "bc-hit" });
     root.append(cross, dot, hit);
+    let at = null; // the day under the pointer
     const show = (ev) => {
       const r = root.getBoundingClientRect();
-      const at = ev.clientX - r.left;
-      let i = Math.max(0, Math.min(n - 1, Math.round(((at - edge) / (W - 2 * edge)) * (n - 1))));
-      if (o.timed) i = days.reduce((best, _, k) => (Math.abs(X(k) - at) <= Math.abs(X(best) - at) ? k : best), 0);
+      const px = ev.clientX - r.left;
+      let i = Math.max(0, Math.min(n - 1, Math.round(((px - edge) / (W - 2 * edge)) * (n - 1))));
+      if (o.timed) i = days.reduce((best, _, k) => (Math.abs(X(k) - px) <= Math.abs(X(best) - px) ? k : best), 0);
       const d = days[i], x = X(i);
       cross.setAttribute("x1", x); cross.setAttribute("x2", x); cross.setAttribute("visibility", "visible");
       dot.setAttribute("cx", x); dot.setAttribute("cy", y(d.balance)); dot.setAttribute("visibility", "visible");
@@ -292,7 +294,10 @@ export function balanceLine(days, o) {
           el("span", { class: d.pnl === null ? "" : `dir ${d.pnl > 0 ? "pos" : d.pnl < 0 ? "neg" : ""}`, text: `Gün ${d.pnl === null ? "—" : o.signed(d.pnl)}` }),
           el("span", { text: `${d.n} işlem` }),
         ] : []),
+        ...(o.door?.(d) ? [el("span", { class: "bl-door", text: "işlemleri aç ›" })] : []),
       );
+      at = d;
+      hit.style.cursor = o.door?.(d) ? "pointer" : "";
       tip.hidden = false;
       const tw = tip.offsetWidth;
       tip.style.left = `${Math.min(Math.max(0, x + 12 + tw > W ? x - 12 - tw : x + 12), W - tw)}px`;
@@ -300,6 +305,8 @@ export function balanceLine(days, o) {
     };
     const hide = () => { cross.setAttribute("visibility", "hidden"); dot.setAttribute("visibility", "hidden"); tip.hidden = true; };
     hit.addEventListener("pointermove", show); hit.addEventListener("pointerdown", show); hit.addEventListener("pointerleave", hide);
+    // A finger that slides along the line reads it; one that lifts where it fell opens.
+    hit.addEventListener("click", () => at && o.door?.(at)?.());
     host.prepend(root);
   }
   return host;

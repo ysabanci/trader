@@ -56,7 +56,7 @@ export const SECTIONS = [
       {
         items: [
           { ui: "Grafik ▾", t: "Grafik sekmesi", d: "**Canlı grafik**: ana çalışma ekranı — izleme listesi, grafik, çizimler, göstergeler, alarmlar ve demo hesap. **ChartGo**: aynı grafik, üstünde makinenin ICT okuması (FVG ve CE, EQH/ITH likiditesi, MSS ve BOS, order block, OTE); senin çizimlerin ayrı tutulur. **Kayıtlı grafikler**: kaydettiğin grafik görünümleri." },
-          { ui: "Journal ▾", t: "Journal sekmesi", d: "**Journal**: takvim, işlem tablosu, backtest, istatistikler ve ayarlar." },
+          { ui: "Journal", t: "Journal sekmesi", d: "Biten işlemlerin: takvim ve liste, istatistik, denemeler, backtest. Yeniden basmak ilk sayfasına döner." },
           { ui: "Pano ▾", t: "Pano sekmesi", d: "**Pano**: net değer ve bakiye çizgisi, prop hesabı, demo hesap, sıradaki haber, son alarmlar, izleme listesi ve son haberler tek sayfada. **Haberler**: piyasa haberleri, kurumların duyuruları ve gündemdeki semboller." },
           { ui: "svg:shield", t: "Prop bekçisi", d: "Kullandığın hesabın en yakın zarar tabanına (günlük ya da toplam) kalan tutarı: firma kurallarıyla süren demon, ya da izlediğin gerçek hesap. Yeşil: limitin yarısından fazlası duruyor; sarı: yarıdan az; kırmızı: beşte birden az ya da **İHLAL**. Tıklayınca hesap paneli açılır; ayrıntılar **Prop bekçisi** bölümünde." },
           { ui: "● USD CPI 2 sa 14 dk", t: "Haber geri sayımı", d: "Seçtiğin para birimlerinin bir sonraki önemli haberine kalan süre. Uyarı süresine girince sarıya, haberin öncesi ve sonrasındaki **yasak penceresinde** kırmızıya döner ve işlem açabileceğin ana kadar geri sayar. Tıklayınca haftanın takvimi açılır: grafik ekranında yan panelin Takvim bölmesinde, diğer sayfalarda açılır pencerede; ayrıntılar **Ekonomik takvim** bölümünde." },
@@ -441,7 +441,7 @@ export const SECTIONS = [
           { ui: "Kaldı", t: "Limit aşılınca", d: "Açık pozisyonlar o fiyattan kapanır, bekleyen emirler iptal edilir ve demo **kilitlenir**: yeni işlem almaz. Sayfa kapalıyken de olur; tek sembolde işlemin varken iki fiyat arasındaki bir iğne de sayılır. **Baştan başla** aynı firma, program ve boyutu ilk aşamadan açar. Günlük limiti yalnız o günü durduran firmalarda demo bitmez; ertesi firma gününde yeniden işlem alır." },
           { ui: "Geçti", t: "Hedef tamamlanınca", d: "Hedef kapanan işlemlerle tutunca, istenen günler dolunca ve açık pozisyon kalmayınca demo geçer ve kilitlenir. **Faz 2 aşamasını başlat** aynı firma ve boyutla sıradaki aşamayı temiz bakiyeyle açar." },
           { ui: "Bırak", t: "Yarıda kesmek", d: "Süren denemeyi sonuçsuz bitirir; açık pozisyon varken çalışmaz. İşlemleri Journal'da kalır; hiç işlem açılmamışsa deneme silinir." },
-          { ui: "1 geçti · 2 kaldı ›", t: "Sonuçları", d: "Bölmenin altında ve Pano'daki demo kartında; ilk deneme bitene kadar **Denemeler ›** yazar. Basınca açılan **Journal › Denemeler** bütün denemeleri toplar: firma bazında sonuç, geçenlerle kalanların farkı, neden kaldığın ve gerçekte ne ödeyeceğin." },
+          { ui: "1 geçti · 2 kaldı ›", t: "Sonuçları", d: "Bölmenin altında ve Pano'daki **Son işlemler** kutusunda; ilk deneme bitene kadar **Denemeler ›** yazar. Basınca açılan **Journal › Denemeler** bütün denemeleri toplar: firma bazında sonuç, geçenlerle kalanların farkı, neden kaldığın ve gerçekte ne ödeyeceğin." },
         ],
       },
       { h: "Emir bileti" },
@@ -488,16 +488,17 @@ export const SECTIONS = [
   {
     id: "pano",
     title: "Pano",
-    lead: "Grafiği açmadan önce bakılanlar tek sayfada. Her bölümün sağ üstündeki bağlantı, konunun asıl yerine götürür. Bir değerin üzerine gelince nasıl hesaplandığı yazar. Sayfa bu cihazda en son gördüğün rakamlarla hemen açılır ve yenileri gelince yerinde güncellenir; çıkış yapınca bu kopya silinir.",
+    lead: "Grafiği açmadan önce bakılanlar tek sayfada: şu an ne durumdasın. Biten işlemler Journal'dadır; buradaki her gün ve her işlem oraya açılır. Her bölümün sağ üstündeki bağlantı, konunun asıl yerine götürür. Bir değerin üzerine gelince nasıl hesaplandığı yazar. Sayfa bu cihazda en son gördüğün rakamlarla hemen açılır ve yenileri gelince yerinde güncellenir; çıkış yapınca bu kopya silinir.",
     blocks: [
       {
         items: [
-          { t: "Net değer", d: "En son işlem yaptığın hesabın bugünkü değeri; demo hesapta açık pozisyonlar dahildir. Yanında başlangıçtan bu yana kazanç, bugün, açık K/Z ve kâr hedefine kalan (hedef Journal › Ayarlar'da)." },
-          { t: "Bakiye çizgisi", d: "İşlem günlerinin sonundaki bakiye: hafta, ay, 3 ay ya da tümü. Düz çizgi başlangıç, kesik çizgi hedeftir; hedef çizgiyi ezecek kadar uzaksa çizilmez. Üzerine gelince o günün rakamları yazar." },
+          { t: "Net değer", d: "En son işlem yaptığın hesabın bugünkü değeri; demo hesapta açık pozisyonlar dahildir. Yanında başlangıçtan bu yana kazanç, bugün, açık K/Z ve kâr hedefine kalan (hedef Journal › Ayarlar'da). **Bugün ›** günün işlemlerini Journal'da açar." },
+          { t: "Bakiye çizgisi", d: "İşlem günlerinin sonundaki bakiye: hafta, ay, 3 ay ya da tümü. Düz çizgi başlangıç, kesik çizgi hedeftir; hedef çizgiyi ezecek kadar uzaksa çizilmez. Üzerine gelince o günün rakamları yazar, basınca o günün işlemleri Journal'da açılır." },
+          { t: "Açık pozisyonlar", d: "Baktığın demoda şu an açık olanlar, canlı kâr/zararıyla. Sembole tıklamak grafiği açar; öteki demoların altında durur." },
           { t: "Prop hesabı", d: "Hesabın tabanla hedef arasında nerede durduğu, açık işlemler dahil canlı: sol uç hesabı bitiren bakiye, sağ uç hedef, çizgi başlangıç. Zarar çizginin soluna kırmızı, kâr sağına yeşil dolar; sarı işaret bugünkü limittir. Demonu mu gerçek hesabını mı gösterdiği ilk satırda yazar; kalan tutarlar **Ayrıntı**dadır. Prop hesabı tanımlı değilse üst çubuktaki **Prop** düğmesinden girilir." },
-          { t: "Demo hesap", d: "Bakiye, net değer, açık kâr/zarar ve açık pozisyonlar. Sembole tıklamak grafiği açar." },
-          { t: "Sıradaki haber", d: "Takip ettiğin para birimlerinin ilk önemli haberi: geri sayımı, saati, beklenti ve önceki değer; altında sonrakiler. Kırmızı nokta yüksek, turuncu orta etkili. **Takvim ›** haftanın takvimini açar." },
           { t: "Son çalan alarmlar", d: "Son çalan beş alarm; üstte kaç alarmın kurulu olduğu." },
+          { t: "Son işlemler", d: "Son biten dört işlem, hangi hesapta olursa olsun. Sembole tıklamak Journal'daki kartını açar; **Journal ›** hepsine götürür. Firma kurallarıyla deneme yaptıysan altında kaçını geçtiğin yazar." },
+          { t: "Sıradaki haber", d: "Takip ettiğin para birimlerinin ilk önemli haberi: geri sayımı, saati, beklenti ve önceki değer; altında sonrakiler. Kırmızı nokta yüksek, turuncu orta etkili. **Takvim ›** haftanın takvimini açar." },
           { t: "İzleme listesi", d: "Listedeki ilk on sembolün canlı fiyatı ve günlük değişimi." },
           { t: "Son haberler", d: "Kaynaklarından gelen son başlıklar; **Tüm haberler ›** Haberler sayfasını açar." },
         ],
@@ -508,7 +509,7 @@ export const SECTIONS = [
   {
     id: "journal",
     title: "Journal",
-    lead: "Trade journal Excel'inin sayfa hâli: işlemler tablo olarak, koyu başlıklı sütunları sen doldurursun, soluk başlıklılar kendiliğinden hesaplanır. Demo hesapta açtığın işlemler fiyatları ve K/Z'siyle kendiliğinden düşer.",
+    lead: "Biten işlemlerinin yeri; trade journal Excel'inin sayfa hâli: işlemler tablo olarak, koyu başlıklı sütunları sen doldurursun, soluk başlıklılar kendiliğinden hesaplanır. Demo hesapta açtığın işlemler fiyatları ve K/Z'siyle kendiliğinden düşer.",
     blocks: [
       { h: "Takvim" },
       {
@@ -548,7 +549,7 @@ export const SECTIONS = [
       { p: "En üstte **Bakiye ve drawdown** grafiği: işlem günlerinin gün sonu bakiyesi (başlangıç ve kâr hedefi çizgileriyle), her günün K/Z'si (günlük zarar limiti çizgisiyle) ve zirveden drawdown (drawdown limiti çizgisiyle), aynı zaman ekseninde. Üzerine gelince o günün tarihi, bakiyesi, K/Z'si, drawdown'ı ve işlem sayısı çıkar. Yalnız K/Z'si girilmiş işlemler bakiyeyi değiştirir; grafik için en az iki böyle gün gerekir." },
       { p: "**Ayrıntılar** (tıklayınca açılır, açık kaldığını hatırlar): seçili hesap için performans (kazanma oranı, ortalama kazanç/zarar, beklenti, toplam R, kâr faktörü, seriler, kurallara uyunca ve bozunca kazanma oranı), hesap durumu (bakiye, getiri, kâr hedefine kalan, maks. drawdown, drawdown limitine kalan, en kötü gün, ortalama risk, durum) ve seans, sembol, setup, gün ve yön bazında kırılımlar." },
       { h: "Ayarlar" },
-      { p: "Değişiklikler kendiliğinden kaydedilir: sayı alanı kutudan çıkınca, liste ve maliyet değiştiği anda (✓ Kaydedildi). **Hesap ve kurallar**: başlangıç bakiyesi, işlem başı risk hedefi, günlük zarar ve toplam drawdown limitleri, kâr hedefi. Bunlar her hesaba ayrı ayrı uygulanır; Demo hesap yalnız başlangıç bakiyesinde kendi başlangıcını kullanır; **Gelişmiş** altında breakeven eşiği ve fiyatsız işlem maliyeti. **Seçenek listeleri** (hesap, sembol, seans, setup, duygu, giriş TF, kural sürümü) etiket olarak: yazıp Enter ile eklenir, × ile çıkar. **Sembol maliyetleri** bir tablo: sembol ve değer yazıp **Ekle**; satırdaki değeri değiştirmek kaydeder, × siler. **Hazır setler** bir yöntemin adlarını Setup listesine tek dokunuşla ekler: Genel, Destek-direnç, İndikatör, SMC, ICT, Fibonacci. Birkaçı birden açık olabilir; Genel ve ICT seans adlarını da getirir. Kapatınca yalnız o setin kullanılmayan adları çıkar: kendi yazdıkların ve işlemlerinde geçenler kalır." },
+      { p: "Sağ üstteki çark açar. Değişiklikler kendiliğinden kaydedilir: sayı alanı kutudan çıkınca, liste ve maliyet değiştiği anda (✓ Kaydedildi). **Hesap ve kurallar**: başlangıç bakiyesi, işlem başı risk hedefi, günlük zarar ve toplam drawdown limitleri, kâr hedefi. Bunlar her hesaba ayrı ayrı uygulanır; Demo hesap yalnız başlangıç bakiyesinde kendi başlangıcını kullanır; **Gelişmiş** altında breakeven eşiği ve fiyatsız işlem maliyeti. **Seçenek listeleri** (hesap, sembol, seans, setup, duygu, giriş TF, kural sürümü) etiket olarak: yazıp Enter ile eklenir, × ile çıkar. **Sembol maliyetleri** bir tablo: sembol ve değer yazıp **Ekle**; satırdaki değeri değiştirmek kaydeder, × siler. **Hazır setler** bir yöntemin adlarını Setup listesine tek dokunuşla ekler: Genel, Destek-direnç, İndikatör, SMC, ICT, Fibonacci. Birkaçı birden açık olabilir; Genel ve ICT seans adlarını da getirir. Kapatınca yalnız o setin kullanılmayan adları çıkar: kendi yazdıkların ve işlemlerinde geçenler kalır." },
       { h: "Backtest" },
       { p: "Replay (geri oynatma) işlemlerin, Journal'dan ayrı bir defterde. Liste en yenisi üstte: tarih, sembol, setup, seans, **kural sürümü**, **örneklem**, **net R** ve **MFE**; satırda **!** varsa o işlemde bir sorun vardır. Satıra tıklamak kartını açar. Grafikte geri oynatma açıkken **İşlem kaydet** ile kaydettiğin işlem buraya düşer; **+ İşlem** ile elle de eklenir. Fiyat girmeden yalnız **Manuel R** ile de kaydedilebilir." },
       {
@@ -568,8 +569,8 @@ export const SECTIONS = [
           { t: "Ayarlar", d: "İstersen **Ayarlar sayfasını da al** ile bakiye, kurallar, listeler ve sembol maliyetleri dosyadakilerle değişir; işaretlemezsen ayarlara dokunulmaz." },
         ],
       },
-      { h: "BT Analiz" },
-      { p: "Önce hüküm: son kural sürümünün kenarı **kanıtlandı mı**. Kör test işlemi varsa ona göre, yoksa bütün işlemlere göre (o zaman daha iyimser olduğu yazılır); 30 işleme kadar \"Henüz kanıtlanmadı\" ve ilerleme çubuğu. Altında üç bilgi: **En iyi hedef**, **Challenge** (geçen / biten deneme) ve **Maliyetin payı**. Dört tablo **Ayrıntılar** altında:" },
+      { h: "Backtest › Analiz" },
+      { p: "Backtest'in **Analiz** yüzü. Önce hüküm: son kural sürümünün kenarı **kanıtlandı mı**. Kör test işlemi varsa ona göre, yoksa bütün işlemlere göre (o zaman daha iyimser olduğu yazılır); 30 işleme kadar \"Henüz kanıtlanmadı\" ve ilerleme çubuğu. Altında üç bilgi: **En iyi hedef**, **Challenge** (geçen / biten deneme) ve **Maliyetin payı**. Dört tablo **Ayrıntılar** altında:" },
       {
         items: [
           { t: "1) Güvenilirlik", d: "Tümü, Geliştirme, Kör test, kurallara uyulan ve uyulmayan işlemler ve her kural sürümü için: işlem sayısı, kazanma oranı, ortalama ve toplam net R, kâr faktörü, standart sapma, **t** ve **%95 alt sınır**. **Karar**: 30 işlemden azsa \"Az örnek\"; alt sınır 0'ın üstündeyse \"Anlamlı pozitif kenar\"; ortalama pozitif ama alt sınır değilse \"Pozitif ama şans olabilir\"; değilse \"Kenar yok\". Asıl karar **Kör test** satırına göre verilir." },

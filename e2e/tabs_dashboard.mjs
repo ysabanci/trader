@@ -8,7 +8,7 @@ const { js, shot, issues } = b;
 const tabLabels = () => js(`[...document.querySelectorAll('.tab')].filter((t) => !t.hidden).map((t) => t.querySelector('.tab-label')?.textContent || t.textContent)`);
 const selected = () => js(`[...document.querySelectorAll('.tab')].filter((t) => t.getAttribute('aria-selected') === 'true' && !t.hidden).map((t) => t.querySelector('.tab-label')?.textContent)`);
 const view = () => js(`[...document.querySelectorAll('main > .view, .view')].filter((v) => !v.hidden).map((v) => v.id).join()`);
-const DEMO = `[...document.querySelectorAll('#home-root .home-card')].find((c) => c.querySelector('h3').textContent === 'Demo hesap')`;
+const DEMO = `[...document.querySelectorAll('#home-root .home-card')].find((c) => c.querySelector('h3').textContent === 'Açık pozisyonlar')`;
 const menuPick = async (text) => { await js(`[...document.querySelectorAll('.group-menu button')].find((b) => b.textContent === ${JSON.stringify(text)}).click()`); await sleep(1200); };
 
 try {
@@ -31,7 +31,7 @@ try {
   await js(`document.querySelector('.tab[data-group="home"]').click()`); await sleep(300);
   await js(`document.querySelector('.group-menu')?.remove()`); await sleep(2200);
   const cards = await js(`[...document.querySelectorAll('#home-root .home-card h3')].map((h) => h.textContent)`);
-  check("T2 Pano 6 bölüm", (await view()) === "view-home" && cards.join("|") === "Prop hesabı|Demo hesap|Sıradaki haber|Son çalan alarmlar|İzleme listesi|Son haberler", `${await view()} ${cards.join("|")}`);
+  check("T2 Pano: açık olan, limit, alarmlar; biten, haber; liste", (await view()) === "view-home" && cards.join("|") === "Açık pozisyonlar|Prop hesabı|Son çalan alarmlar|Son işlemler|Sıradaki haber|İzleme listesi|Son haberler", `${await view()} ${cards.join("|")}`);
   const top = await js(`(() => { const r = document.getElementById('home-root'); const first = r.firstElementChild;
     return { hero: !!first?.classList.contains('home-hero'), worth: first?.querySelector('.hh-value')?.textContent || '', wide: first ? Math.round(first.getBoundingClientRect().width) : 0, all: Math.round(r.getBoundingClientRect().width),
       ctas: [...r.querySelectorAll('.home-cta')].map((b) => b.textContent) }; })()`);
@@ -39,7 +39,7 @@ try {
   await shot("home_dashboard");
   const demo = await js(`${DEMO}.textContent`);
   const watch = await js(`document.querySelectorAll('#home-watch .home-row').length`);
-  check("T3 demo kartı ve izleme listesi dolu", /Bakiye/.test(demo) && watch > 0, `${demo.slice(0, 60)} · ${watch} satır`);
+  check("T3 demo kartı ve izleme listesi dolu", /Açık pozisyon yok|Long|Short/.test(demo) && !/Bakiye|Net değer/.test(demo) && watch > 0, `${demo.slice(0, 60)} · ${watch} satır`);
   // The chart's list gets its prices with the chart, which opens when it is shown.
   await js(`document.querySelector('.tab[data-group="chart"]').click()`); await sleep(3500);
   await js(`document.querySelector('.tab[data-group="home"]').click()`); await sleep(1500);
@@ -72,11 +72,11 @@ try {
     await js(failing(["/api/demo", "/api/prop/account"], 99));
     await reload();
     const kept = await demoCard();
-    check("T3c demo yanıtı gelmeyince Pano son rakamları koruyor, 'hesap aç' demiyor", /Bakiye/.test(kept) && !/hesabı aç/.test(kept), kept.slice(0, 90));
+    check("T3c demo yanıtı gelmeyince Pano son rakamları koruyor, 'hesap aç' demiyor", /Açık pozisyon yok|Long|Short/.test(kept) && !/hesabı aç/.test(kept), kept.slice(0, 90));
     await js(failing(["/api/demo"], 1));
     await reload();
     const second = await js(`({ tries: window.__tries['/api/demo'], text: ${DEMO}.textContent.slice(0, 90) })`);
-    check("T3d bir kez düşen okuma kendiliğinden yeniden soruluyor", second.tries === 1 && /Bakiye/.test(second.text), JSON.stringify(second));
+    check("T3d bir kez düşen okuma kendiliğinden yeniden soruluyor", second.tries === 1 && /Açık pozisyon yok|Long|Short/.test(second.text), JSON.stringify(second));
     // Never seen on this device: the card says so and asks again on a press.
     await js(`Object.keys(localStorage).filter((k) => k.startsWith('home.cache:')).forEach((k) => localStorage.removeItem(k))`);
     const early = (await b.send("Page.addScriptToEvaluateOnNewDocument", { source: failing(["/api/demo"], 99) })).result.identifier;
@@ -86,7 +86,7 @@ try {
     await js(`window.fetch = window.__fetch`);
     await js(`${DEMO}.querySelector('button.home-cta').click()`); await sleep(1500);
     const back = await demoCard();
-    check("T3e hiç görülmemişse 'yüklenemedi', Yeniden dene getiriyor", /yüklenemedi.*Yeniden dene/.test(none) && /Bakiye/.test(back), JSON.stringify({ none, back: back.slice(0, 40) }));
+    check("T3e hiç görülmemişse 'yüklenemedi', Yeniden dene getiriyor", /yüklenemedi.*Yeniden dene/.test(none) && /Açık pozisyon yok|Long|Short/.test(back), JSON.stringify({ none, back: back.slice(0, 40) }));
   }
 
   await js(`[...document.querySelectorAll('.home-card header button')].find((b) => b.textContent.startsWith('Tüm haberler')).click()`); await sleep(1500);
@@ -120,10 +120,19 @@ try {
   check("T7 Journal → Journal sayfası", (await view()) === "view-book", await view());
   // The old Günlük and Araştırma pages left the menu: the Journal is the one
   // place trades live.
-  await js(`document.querySelector('.tab[data-group="book"]').click()`); await sleep(300); // the open tab shows its menu
-  const bookMenu = await js(`[...document.querySelectorAll('.group-menu button')].map((b) => b.textContent)`);
-  await menuPick("Journal");
-  check("T8 Journal menüsünde yalnız Journal; Günlük ve Araştırma yok", bookMenu.join() === "Journal" && (await view()) === "view-book", `${JSON.stringify(bookMenu)} ${await view()}`);
+  // It has four pages and its settings behind the gear, and no menu: pressed again,
+  // the tab goes back to the first of them.
+  const pages = await js(`[...document.querySelectorAll('.bk-tab')].map((b) => b.textContent)`);
+  await js(`document.getElementById('bk-settings').click()`); await sleep(700);
+  const gear = await js(`({ path: location.pathname, on: document.getElementById('bk-settings').classList.contains('on'), tab: document.querySelector('.bk-tab.on')?.textContent || '' })`);
+  await js(`document.querySelector('.bk-tab[data-page="backtest"]').click()`); await sleep(700);
+  await js(`document.querySelector('#bk-bt [data-page="analysis"]').click()`); await sleep(700);
+  const side = await js(`({ path: location.pathname, tab: document.querySelector('.bk-tab.on')?.textContent, on: document.querySelector('#bk-bt .on')?.textContent })`);
+  await js(`document.querySelector('.tab[data-group="book"]').click()`); await sleep(900);
+  const again = { path: await js("location.pathname"), menu: await js(`!!document.querySelector('.group-menu')`), sides: await js(`!document.getElementById('bk-bt').hidden`) };
+  check("T8 Journal dört sayfa, Ayarlar çarkta, Analiz Backtest'in içinde; sekmeye yeniden basmak ilk sayfaya döner",
+    pages.join("|") === "İşlemler|İstatistik|Denemeler|Backtest" && gear.path === "/journal/ayarlar" && gear.on && !gear.tab && side.path === "/journal/bt-analiz" && side.tab === "Backtest" && side.on === "Analiz"
+      && again.path === "/journal" && !again.menu && !again.sides, JSON.stringify({ pages, gear, side, again }));
 
   await js(`document.getElementById('account-btn')?.click() ?? document.querySelector('.account button').click()`); await sleep(300);
   const acct = await js(`[...document.querySelectorAll('#account-menu button')].map((b) => b.textContent.trim())`);

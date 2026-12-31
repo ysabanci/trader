@@ -1,16 +1,18 @@
 // The dashboard (Pano): what a trader checks before opening the chart, on
-// one quiet page — what the account is worth, the prop account's room to its
-// floors, the next release, the watchlist, the demo account, the last alerts
-// and the latest news. Each section leads to where the thing lives.
+// one quiet page — what the account is worth, what is open, the prop account's room
+// to its floors, the trades that ended last, the next release, the watchlist, the
+// last alerts and the latest news. Each section leads to where the thing lives; what
+// is over lives in the Journal.
 
-import { $, el, amend, paced, api, guard, onLive, quotes, money, signed, ticker, ago, hhmm, extLink, NUM_LOCALE, markChange, whoAmI, goTo, pageLang, standRow, facts } from "./core.js";
+import { $, el, amend, paced, api, guard, onLive, quotes, money, signed, ticker, ago, hhmm, extLink, NUM_LOCALE, whoAmI, goTo, pageLang, standRow, facts } from "./core.js";
 import { nextReleases } from "./calendar.js";
-import { rows, account, equityDays, latestAccount } from "./bookmath.js";
+import { rows, account, equityDays, latestAccount, ended } from "./bookmath.js";
 import { balanceLine } from "./bookcharts.js";
 import { price } from "./chart.js";
 import { setPane, isPhone } from "./sidebar.js";
 import { demoName, locked, tallyText } from "./demotrials.js";
-import { openDemo, showDemo, tradeOnChart, atQuotes } from "./demo.js";
+import { bookAccount } from "./book.js";
+import { openDemo, showDemo, tradeOnChart, atQuotes, lotsText } from "./demo.js";
 import { openPosition } from "./positions.js";
 import { openAlertTab } from "./alerts.js";
 import { fromDemo, inUse, measure, holds } from "./propguard.js";
@@ -101,18 +103,20 @@ function paint(root, { watch, demo, prop, alerts, news, trades, settings }) {
   state.watch = (watch?.items || watch || []).map((w) => w.symbol || w).filter(Boolean);
   moving = [];
   demo = atQuotes(demo);
+  const phone = isPhone();
+  const open = phone ? card("Açık pozisyonlar", "Pozisyonlar", openDemo, openBody(demo, trades)) : card("Açık pozisyonlar", "Grafik", () => state.go("chart"), openBody(demo, trades));
+  const limits = card("Prop hesabı", "Ayrıntı", () => $("#guard-pill")?.click(), propBody(prop === undefined ? undefined : inUse(prop, fromDemo(demo))));
+  const last = card("Son işlemler", "Journal", () => { bookAccount(); goTo("/journal"); }, lastBody(trades, settings, demo));
+  const release = card("Sıradaki haber", "Takvim", () => $("#cal-pill")?.click(), releasesBody());
+  const list = card("İzleme listesi", "Grafik", () => state.go("chart"), el("div", { id: "home-watch" }));
+  // A phone's list opens over this page, and closing it leaves it here.
+  const rung = card("Son çalan alarmlar", "Alarmlar", () => { if (phone) openAlertTab("list", true); else { state.go("chart"); setTimeout(() => $("#btn-alerts")?.click(), 50); } }, alertsBody(alerts));
   root.replaceChildren(
     hero(trades, settings, demo),
-    // Three columns, each its own stack: a long watchlist leaves no hole
-    // beside it.
-    el("div", { class: "home-cols" }, [
-      [card("Prop hesabı", "Ayrıntı", () => $("#guard-pill")?.click(), propBody(prop === undefined ? undefined : inUse(prop, fromDemo(demo)))),
-        isPhone() ? card("Demo hesap", "Pozisyonlar", openDemo, demoBody(demo)) : card("Demo hesap", "Grafiğe git", () => state.go("chart"), demoBody(demo))],
-      [card("Sıradaki haber", "Takvim", () => $("#cal-pill")?.click(), releasesBody()),
-        // A phone's list opens over this page, and closing it leaves it here.
-        card("Son çalan alarmlar", "Alarmlar", () => { if (isPhone()) openAlertTab("list", true); else { state.go("chart"); setTimeout(() => $("#btn-alerts")?.click(), 50); } }, alertsBody(alerts))],
-      [card("İzleme listesi", "Grafik", () => state.go("chart"), el("div", { id: "home-watch" }))],
-    ].map((cards) => el("div", { class: "home-col" }, cards))),
+    // Three columns, each its own stack: a long watchlist leaves no hole beside
+    // it. A phone has one, in the order the boxes matter.
+    el("div", { class: "home-cols" }, (phone ? [[open, limits, last, release, list, rung]] : [[open, limits, rung], [last, release], [list]])
+      .map((cards) => el("div", { class: "home-col" }, cards))),
     card("Son haberler", "Tüm haberler", () => state.go("news"), newsBody(news)),
   );
   paintWatch();
@@ -146,25 +150,38 @@ function writeCache(key, data) {
 const RANGES = [["day", "Gün"], ["7", "Hafta"], ["30", "Ay"], ["90", "3 Ay"], ["", "Tümü"]];
 const rangeKept = () => { try { return localStorage.getItem("home.range") || ""; } catch { return ""; } };
 
+// inHero is the demo the page opens on, null where it opens on another account: the
+// one last traded. Of the demos it is the one looked at, since the one last traded may
+// have been passed or lost.
+function inHero(trades, demo) {
+  const last = latestAccount(trades || []);
+  return demo?.account && (!last || demo.starts[last]) ? demo : null;
+}
+
+const dayOf = (t) => new Date(t).toLocaleDateString("sv-SE", { timeZone: "Europe/Istanbul" });
+
 // hero opens the page on the one figure looked at first: what the account
 // last traded is worth, how far it has come from its start, and the line that
 // took it there.
 function hero(trades, s, demo) {
   const fmt = (v, d = 2) => v.toLocaleString(NUM_LOCALE, { minimumFractionDigits: d, maximumFractionDigits: d });
   if (!s || trades === undefined) return el("span", { hidden: "" });
-  // One account, the one last traded, from its own start: balances of
-  // different accounts do not add up. Of the demos it is the one looked at:
-  // the one last traded may have been passed or lost since.
-  const last = latestAccount(trades);
-  const live = demo?.account && (!last || demo.starts[last]) ? demo : null;
-  const acct = live ? demo.account.name : last;
+  // One account from its own start: balances of different accounts do not add up.
+  const live = inHero(trades, demo), acct = live ? demo.account.name : latestAccount(trades);
   const start = live?.account.start || s.startBalance;
   const rs = rows((trades || []).filter((t) => t.book !== "backtest" && (!acct || t.account === acct)), s, start);
   const a = account(rs, s, start);
   const days = equityDays(rs);
   const worth = (d) => (live ? d.equity : a.balance), made = (d) => worth(d) - start;
-  const dayOf = (t) => new Date(t).toLocaleDateString("sv-SE", { timeZone: "Europe/Istanbul" }), today = dayOf(Date.now());
-  const day = days.find((d) => d.date === today)?.pnl ?? 0;
+  const today = dayOf(Date.now());
+  // What a day made opens in the Journal, on this account.
+  const traded = new Set(days.filter((d) => d.n).map((d) => d.date));
+  const toDay = (date) => { bookAccount(acct); goTo(`/journal/${date}`); };
+  // The Journal files a trade under the day it was opened: today's page has all that
+  // closed today only while nothing came over from a day before. The list has it always.
+  const toToday = () => { if (closed.length && closed.every((x) => dayOf(x.t.entryTime) === today)) toDay(today); else { bookAccount(acct); goTo("/journal/liste"); } };
+  // Today is what closed today, whenever it was opened.
+  const closed = ended(rs.map((x) => x.t)).filter((x) => dayOf(x.end) === today), day = closed.reduce((sum, x) => sum + (x.t.pnl || 0), 0);
   // A demo has its firm's target, none once it is funded or without a firm. What
   // is left to it goes with the net worth, as the limits do; the firm counts it
   // once the open trades are closed.
@@ -177,7 +194,8 @@ function hero(trades, s, demo) {
   const at = (d) => new Date(`${d}T00:00:00Z`);
   const date = (o) => new Intl.DateTimeFormat("tr-TR", { timeZone: "UTC", ...o });
   const dayShort = date({ day: "numeric", month: "short" }), dayLong = date({ weekday: "short", day: "numeric", month: "long", year: "numeric" });
-  const stat = (label, value, c = "", tip = "") => el("div", { class: "home-fig" }, [el("span", { text: label }), el("b", { class: c, text: value, title: tip || null })]);
+  const stat = (label, value, c = "", tip = "", open = null) => el(open ? "button" : "div", { class: "home-fig", ...(open ? { type: "button", onclick: open } : {}) },
+    [el("span", { text: label }), el("b", { class: c, text: value, title: tip || null })]);
   const box = el("section", { class: "home-hero" }, [
     el("div", { class: "hh-worth" }, [
       el("span", { class: "hh-name", text: live ? demoName(live.account) : acct || "Net değer" }),
@@ -188,7 +206,7 @@ function hero(trades, s, demo) {
       ]),
     ]),
     el("div", { class: "hh-stats" }, [
-      stat("Bugün", usd(day), cls(day), "Bugün kapanan işlemlerin K/Z toplamı"),
+      stat("Bugün ›", usd(day), cls(day), "Bugün kapanan işlemlerin K/Z toplamı; basınca Journal'da açılır", toToday),
       live ? moves(live, (d) => stat("Açık K/Z", usd(d.float), cls(d.float), "Açık pozisyonların canlı fiyatla K/Z'si; net değere dahildir")) : null,
       target > 0 ? moves(live, toGoal) : null,
     ]),
@@ -243,12 +261,14 @@ function hero(trades, s, demo) {
       money: (v) => `${fmt(v)} $`,
       signed: (v) => `${v > 0 ? "+" : v < 0 ? "−" : ""}${fmt(Math.abs(v))} $`,
       day: (d, long) => (long ? dayLong : dayShort).format(at(d)),
+      door: (d) => (traded.has(d.date) ? () => toDay(d.date) : null),
     };
     const points = shown === "day" ? await hours().catch(() => null) : null;
     if (mine !== asked) return;
     if (!points || points.length < 2) { line.replaceChildren(balanceLine(since(shown === "day" ? "" : shown), all)); return; }
     const came = points[0].balance;
-    line.replaceChildren(balanceLine(points, { ...all, timed: true, start: came, least: start / 400, startText: `Gün başı ${fmt(came, 0)} $`, day: (t) => hhmm(t) }));
+    line.replaceChildren(balanceLine(points, { ...all, timed: true, start: came, least: start / 400, startText: `Gün başı ${fmt(came, 0)} $`, day: (t) => hhmm(t),
+      door: () => (closed.length ? toToday : null) }));
   }
   const kept = rangeKept();
   draw(lived || kept === "day" ? kept : "", false);
@@ -303,25 +323,28 @@ const missing = () => el("div", {}, [
   el("button", { type: "button", class: "ghost small home-cta", text: "Yeniden dene", onclick: () => loadHome() }),
 ]);
 
-function demoBody(v) {
+const sideOf = (side) => el("span", { class: `home-side ${side === "short" ? "neg" : "pos"}`, text: side === "short" ? "Short" : "Long" });
+
+// openBody is what is open in the demo looked at, and the others to go to. What it is
+// worth stands at the top of the page.
+const OPEN_SHOWN = 4;
+function openBody(v, trades) {
   if (v === undefined) return missing();
   if (!v?.account) return el("div", {}, [
     el("p", { class: "home-empty", text: "Sanal parayla canlı fiyattan işlem dene; gerçek para gerekmez." }),
     cta("Demo hesabı aç", openDemo),
   ]);
-  const a = v.account, others = v.demos.filter((d) => d.id !== a.id);
+  const a = v.account, others = v.demos.filter((d) => d.id !== a.id), more = (v.positions?.length || 0) - OPEN_SHOWN;
   return el("div", {}, [
-    others.length || a.rules ? el("p", { class: "home-sub home-who", text: demoName(a) }) : null,
-    el("div", { class: "home-figs" }, [
-      markFig(fig("Bakiye", `${money(a.balance)} $`, "", "Bakiye = başlangıç + kapanan işlemlerin K/Z'si"), "home.demo.balance", a.balance),
-      moves(v, (d) => fig("Net değer", `${money(d.equity)} $`, "", `Net değer = bakiye + açık K/Z\n= ${money(a.balance)} ${usd(d.float)}`)),
-      moves(v, (d) => fig("Açık K/Z", usd(d.float), cls(d.float), "Açık pozisyonların canlı fiyatla K/Z'si; long bid'le, short ask'le")),
-    ]),
-    ...(v.positions || []).slice(0, 3).map((p, i) => el("div", { class: "home-row" }, [
-      el("span", { class: `home-side ${p.side === "short" ? "neg" : "pos"}`, text: p.side === "short" ? "Short" : "Long" }),
+    // The page opens on this demo's name, unless another account was traded last.
+    inHero(trades, v) ? null : el("p", { class: "home-sub home-who", text: demoName(a) }),
+    ...(v.positions || []).slice(0, OPEN_SHOWN).map((p, i) => el("div", { class: "home-row" }, [
+      sideOf(p.side),
       el("button", { type: "button", class: "home-link", text: ticker(p.symbol), onclick: () => (isPhone() ? openPosition(p.id) : state.openSymbol(p.symbol)) }),
+      el("span", { class: "home-main", text: `${lotsText(p.lots)} lot` }),
       moves(v, (d) => el("b", { class: `home-num ${cls(d.positions[i].float)}`, text: usd(d.positions[i].float) })),
     ])),
+    more > 0 ? el("div", { class: "home-row" }, [el("button", { type: "button", class: "home-link", text: `${more} pozisyon daha`, onclick: openDemo })]) : null,
     v.positions?.length ? null : el("div", { class: "home-line" }, [
       el("p", { class: "home-empty", text: locked(v) || "Açık pozisyon yok." }),
       locked(v) ? cta("Demoya git", openDemo) : cta("Grafikte işlem aç", () => (isPhone() ? tradeOnChart() : openDemo())),
@@ -331,10 +354,34 @@ function demoBody(v) {
       el("span", { class: "home-main" }),
       el("b", { class: "home-num", "data-money": "", text: `${money(d.equity)} $` }),
     ])),
-    tallyText(v) ? el("div", { class: "home-row" }, [
+  ]);
+}
+
+// lastBody is the trades that ended last, on every account, each a step from its card
+// in the Journal; then how the demos under a firm's rules came out.
+function lastBody(trades, settings, demo) {
+  if (trades === undefined) return missing();
+  const done = ended(trades).slice(0, 4);
+  const today = dayOf(Date.now()), short = new Intl.DateTimeFormat("tr-TR", { timeZone: "Europe/Istanbul", day: "numeric", month: "short" });
+  // A trade written without a size has no amount; its R says how it went.
+  const made = (t) => {
+    if (Number.isFinite(t.pnl)) return el("b", { class: `home-num ${cls(t.pnl)}`, "data-money": "", text: usd(t.pnl) });
+    const r = settings ? rows([t], settings)[0].r : null;
+    return el("b", { class: `home-num ${cls(r)}`, text: Number.isFinite(r) ? `${signed(r, (v) => v.toFixed(2))}R` : "—" });
+  };
+  const tally = demo?.account ? tallyText(demo) : "";
+  return el("div", {}, [
+    done.length ? null : el("p", { class: "home-empty", text: "Biten işlem yok. Demoda kapattıkların ve elle yazdıkların burada görünür." }),
+    ...done.map(({ t, end }) => el("div", { class: "home-row" }, [
+      sideOf(t.side),
+      el("button", { type: "button", class: "home-link", text: ticker(t.symbol), title: "Journal'daki kartını aç", onclick: () => { bookAccount(t.account); goTo(`/journal/liste/${t.id}`); } }),
+      el("span", { class: "home-main", text: dayOf(end) === today ? hhmm(end) : short.format(new Date(end)) }),
+      made(t),
+    ])),
+    tally ? el("div", { class: "home-row" }, [
       el("button", { type: "button", class: "home-link", text: "Denemeler", title: "Firma kurallarıyla başlattığın demoların sonuçları", onclick: () => goTo("/journal/denemeler") }),
       el("span", { class: "home-main" }),
-      el("span", { class: "home-num muted", text: tallyText(v) }),
+      el("span", { class: "home-num muted", text: tally }),
     ]) : null,
   ]);
 }
@@ -387,17 +434,6 @@ function newsBody(items) {
     box.append(el("div", { class: "hn-item" }, [extLink(n.url, n.title), el("span", { text: `${n.source} · ${ago(n.published)}` })]));
   }
   return box;
-}
-
-// fig is a labelled figure; tip, when given, is how it is worked out.
-// markFig tints a figure's value when it changed since the last visit.
-function markFig(node, key, value) {
-  markChange(node.querySelector("b"), key, value);
-  return node;
-}
-
-function fig(label, value, c = "", tip = "") {
-  return el("div", { class: "home-fig" }, [el("span", { text: label }), el("b", { class: c, text: value, title: tip || null })]);
 }
 
 // paintWatch writes the watchlist from the live quotes, as they arrive.

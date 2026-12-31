@@ -3,7 +3,7 @@
 // The Journal page's grey columns against the trader's workbook: its sample
 // row (XAUUSD short, risk 10 $, K/Z 9.4 $ → 0.94R, Win) and a short series
 // for the running figures.
-import { rows, perf, account, breakdown, trParts, fromTR, planRR, resultR, moveR, overnightOf, dayTotals, monthGrid, monthTotals, equityDays, totalDays, accountBook, latestAccount } from "../bookmath.js";
+import { rows, perf, account, breakdown, trParts, fromTR, planRR, resultR, moveR, overnightOf, dayTotals, monthGrid, monthTotals, equityDays, totalDays, accountBook, latestAccount, ended } from "../bookmath.js";
 
 let failed = 0;
 const check = (name, ok, detail = "") => {
@@ -152,4 +152,20 @@ check("gün bazında", by.length === 3 && by.find((g) => g.name === "Sal")?.n ==
 }
 
 console.log(failed ? `${failed} hata` : "hepsi geçti");
+// What is over, the last to end first: one held overnight ends the day it closed.
+{
+  const at = (d, h) => `2026-12-${d}T${h}:00:00Z`, none = "0001-01-01T00:00:00Z";
+  const list = [
+    { id: 1, entryTime: at(30, 18), exitTime: at(30, 22), outcome: "manual", pnl: 256 },
+    { id: 2, entryTime: at(29, 9), exitTime: at(29, 10), outcome: "stop", pnl: -5 },
+    { id: 3, entryTime: at(30, 20), exitTime: at(30, 21), outcome: "manual", pnl: -14 },
+    { id: 4, entryTime: at(30, 23), exitTime: none, outcome: "open", pnl: 0 },
+    { id: 5, entryTime: at(30, 12), exitTime: none, outcome: "", pnl: 20 },
+    { id: 6, entryTime: at(31, 1), exitTime: at(31, 2), outcome: "stop", pnl: 1, book: "backtest" },
+  ];
+  check("bitenler: son kapanan önce, açık ve backtest dışarıda", ended(list).map((x) => x.t.id).join() === "1,3,5,2", ended(list).map((x) => x.t.id).join());
+  check("çıkış saati yazılmamış işlem girişinde durur", ended(list)[2].end === Date.parse(at(30, 12)));
+  check("işlem yokken boş", ended(undefined).length === 0);
+}
+
 if (failed) Deno.exit(1);
