@@ -2335,8 +2335,14 @@ Last %d trade(s)
 açık
 open
 
-Son %d işlemde %d kapalı · kazanma %%%d · toplam %sR
-Last %d trade(s): %d closed · win rate %d%% · total %sR
+Son %d işlemde %d kapalı
+Last %d trade(s): %d closed
+
+toplam %sR
+total %sR
+
+%d işlem R'siz
+%d trade(s) without R
 
 hedef
 target
@@ -2646,6 +2652,10 @@ points to text that isn't in the text table
 💥 %s entered the %s liquidation zone: %s–%s
 
 %sR (%s)
+
+%s$ (%s)
+
+— (%s)
 
 # cmd/trader
 

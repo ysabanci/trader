@@ -61,7 +61,7 @@ func WeekFrom(trades []Trade, start time.Time, breakeven float64) Week {
 			w.PnL += *t.PnL
 			continue
 		}
-		if t.Outcome == OutcomeOpen || t.Outcome == "" && t.PnL == nil {
+		if t.Open() {
 			continue
 		}
 		in = append(in, t)
@@ -70,7 +70,7 @@ func WeekFrom(trades []Trade, start time.Time, breakeven float64) Week {
 			w.PnL += *t.PnL
 			w.Priced++
 		}
-		if r, ok := t.result(); ok {
+		if r, ok := t.Result(); ok {
 			w.R += r
 			w.Scored++
 			switch {
@@ -88,23 +88,12 @@ func WeekFrom(trades []Trade, start time.Time, breakeven float64) Week {
 			}
 			return *t.PnL
 		}
-		r, _ := t.result()
+		r, _ := t.Result()
 		return r
 	}
 	w.Symbols = slicesOf(in, made, func(t *Trade) string { return t.Symbol })
 	w.Hours = slicesOf(in, made, func(t *Trade) string { return t.EntryTime.In(istanbul).Format("15") })
 	return w
-}
-
-// result is the trade's R as the Journal page has it.
-func (t *Trade) result() (float64, bool) {
-	if t.PnL != nil && t.RiskUSD != nil {
-		return *t.PnL / *t.RiskUSD, *t.RiskUSD != 0
-	}
-	if !(t.EntryPrice > 0) || !(t.StopPrice > 0) || !(t.ExitPrice > 0) || t.EntryPrice == t.StopPrice {
-		return 0, false
-	}
-	return (t.ExitPrice - t.EntryPrice) / (t.EntryPrice - t.StopPrice), true
 }
 
 func slicesOf(trades []*Trade, made func(*Trade) float64, key func(*Trade) string) []Slice {

@@ -21,3 +21,7 @@
   last trades name the account they are from when it is another one.
 - The Journal opens on the account Pano leads to, also when that demo has only
   just been started. It used to show the total instead.
+- The bot's list of trades is scored as the Journal is. A trade closed without a
+  stop says what it made instead of "+0.00R" and no longer lowers the win rate,
+  and backtests are left out. The arrows on the chart say the Journal's R too,
+  with the commission in.

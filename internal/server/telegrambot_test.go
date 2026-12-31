@@ -158,6 +158,51 @@ func TestBotAccountCommands(t *testing.T) {
 	}
 }
 
+// The list says of a trade what the Journal says: the R its money makes, commission in,
+// its K/Z where it has no R, and nothing of the backtests.
+func TestBotTradesAsTheJournalHasThem(t *testing.T) {
+	srv, st := newBotEnv(t)
+	if err := st.LinkTelegram("user:9", "5", "@kisi", time.Now()); err != nil {
+		t.Fatal(err)
+	}
+	usd := func(v float64) *float64 { return &v }
+	day := time.Date(2026, 12, 29, 9, 0, 0, 0, time.UTC)
+	for i, tr := range []journal.Trade{
+		{StopPrice: 95, ExitPrice: 110, Outcome: "target", PnL: usd(198), RiskUSD: usd(100)}, // 2R by the price, two dollars of commission
+		{StopPrice: 95, ExitPrice: 95, Outcome: "stop", PnL: usd(-102), RiskUSD: usd(100)},
+		{StopPrice: 95, ExitPrice: 100, Outcome: "manual", PnL: usd(-2), RiskUSD: usd(100)}, // within the breakeven
+		{ExitPrice: 98, Outcome: "manual", PnL: usd(-12.4)},                                 // no stop, so no R
+		{StopPrice: 95, Outcome: "open"},
+		{StopPrice: 95, ExitPrice: 130, Outcome: "target", Book: journal.BookBacktest},
+		{Symbol: "XAUUSD", Side: "short", ExitPrice: 99, Outcome: "manual"}, // by hand: no venue, no stop and no K/Z
+	} {
+		if tr.EntryPrice = 100; tr.Symbol == "" {
+			tr.Symbol, tr.Side = "binance:BTCUSDT", "long"
+		}
+		if tr.EntryTime = day.Add(time.Duration(i) * time.Hour); tr.Outcome != "open" {
+			tr.ExitTime = tr.EntryTime.Add(24 * time.Hour)
+		}
+		if _, err := st.SaveJournalTrade("user:9", tr); err != nil {
+			t.Fatal(i, err)
+		}
+	}
+	want := "Son 6 işlem" +
+		"\n30.12 · XAUUSD short · — (elle)" +
+		"\n30.12 · BTCUSDT long · −12.40$ (elle)" +
+		"\n30.12 · BTCUSDT long · −0.02R (elle)" +
+		"\n30.12 · BTCUSDT long · −1.02R (stop)" +
+		"\n30.12 · BTCUSDT long · +1.98R (hedef)" +
+		"\n29.12 · BTCUSDT long · açık" +
+		"\n\nSon 6 işlemde 5 kapalı · kazanma oranı 50% · toplam +0.94R · 2 işlem R'siz"
+	if got := botSay(srv, "5", "islemler").Text; got != want {
+		t.Errorf("işlemler:\n%s\n\nbeklenen:\n%s", got, want)
+	}
+	srv.setAccountLang("user:9", lang.English)
+	if got := botSay(srv, "5", "trades").Text; !strings.Contains(got, "Last 6 trades: 5 closed · win rate 50% · total +0.94R · 2 trades without R") || !strings.Contains(got, "−12.40$ (manual)") || !strings.Contains(got, "— (manual)") {
+		t.Errorf("İngilizce:\n%s", got)
+	}
+}
+
 func TestBotHelpAndStart(t *testing.T) {
 	srv, _ := newBotEnv(t)
 	h := botSay(srv, "5", "/start").Text

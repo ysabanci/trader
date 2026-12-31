@@ -335,8 +335,7 @@ func (s *Server) journalMarkers(w http.ResponseWriter, r *http.Request) {
 		// leaves the trade open there, and so here.
 		if t.Closed() && !t.ExitTime.IsZero() {
 			m.ExitTime, m.ExitPrice = t.ExitTime, t.ExitPrice
-			if t.Scored {
-				r := t.R
+			if r, ok := t.Result(); ok {
 				m.R = &r
 			}
 		}

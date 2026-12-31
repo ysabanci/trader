@@ -121,6 +121,25 @@ func (t *Trade) End() time.Time {
 	return t.EntryTime
 }
 
+// Open is a trade that has not ended: filed open, or written down with neither an
+// outcome nor a P&L.
+func (t *Trade) Open() bool {
+	return t.Outcome == OutcomeOpen || t.Outcome == "" && t.PnL == nil
+}
+
+// Result is the trade's R as the Journal page has it (web/bookmath.js resultR): what it
+// made over what it risked where both are known, commission and swap in, and the price
+// move over the stop otherwise. false is a trade with neither.
+func (t *Trade) Result() (float64, bool) {
+	if t.PnL != nil && t.RiskUSD != nil {
+		return *t.PnL / *t.RiskUSD, *t.RiskUSD != 0
+	}
+	if !(t.EntryPrice > 0) || !(t.StopPrice > 0) || !(t.ExitPrice > 0) || t.EntryPrice == t.StopPrice {
+		return 0, false
+	}
+	return (t.ExitPrice - t.EntryPrice) / (t.EntryPrice - t.StopPrice), true
+}
+
 // Validate rejects a trade that cannot be scored.
 func (t *Trade) Validate() error {
 	if strings.TrimSpace(t.Symbol) == "" {
