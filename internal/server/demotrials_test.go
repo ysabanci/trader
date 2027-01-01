@@ -153,6 +153,28 @@ func TestDemoTrialsAndTheNextPhase(t *testing.T) {
 		num(t, f, "riskPct") != 1 || num(t, f, "price") <= 0 || num(t, f, "loss", "pnl") >= -5000 || num(t, f, "dayLimit") != 5000 || num(t, f, "maxLimit") != 10000 || num(t, f, "target") != 10000 || len(f["curve"].([]any)) != 3 {
 		t.Fatalf("kalan deneme: %v", f)
 	}
+
+	// The failed one can be deleted, and is gone from everywhere; the running one cannot.
+	if w, _ := do(t, h, "DELETE", fmt.Sprintf("/api/demo/trials/%v", next["id"]), ""); w.Code != http.StatusBadRequest {
+		t.Fatalf("süren deneme: %d", w.Code)
+	}
+	w, _ = do(t, h, "DELETE", fmt.Sprintf("/api/demo/trials/%v", f["id"]), "")
+	wantStatus(t, w, http.StatusNoContent)
+	if _, rows = doList(t, h, "GET", "/api/demo/trials"); len(rows) != 2 || rows[1]["state"] != "passed" {
+		t.Fatalf("silmeden sonra: %v", rows)
+	}
+	if _, v = do(t, h, "GET", "/api/demo", ""); num(t, v, "passed") != 1 || num(t, v, "failed") != 0 {
+		t.Fatalf("sayılar: %v geçti, %v kaldı", v["passed"], v["failed"])
+	}
+	_, book := doList(t, h, "GET", "/api/journal")
+	for _, x := range book {
+		if x["account"] == f["name"] {
+			t.Fatalf("Journal'da kaldı: %v", x)
+		}
+	}
+	if len(book) != 1 {
+		t.Fatalf("Journal: %v", book)
+	}
 }
 
 // A saved profile starts a demo with the rules as they were left, and is still

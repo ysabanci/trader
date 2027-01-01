@@ -5,6 +5,8 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"strconv"
+	"strings"
 	"time"
 
 	"trader/internal/prop"
@@ -252,20 +254,34 @@ func startDemo(tx *sql.Tx, a DemoAccount, now time.Time) (DemoAccount, error) {
 // under in the Journal. One started over is "Demo #2".
 const DemoName = "Demo"
 
-// freeName is name, or name with the first number that none of owner's demos has,
-// nor an account they keep in the Journal by hand.
+// freeName is name, or name with the number after the last that one of owner's demos
+// has, or an account they keep in the Journal by hand. The numbers of deleted ones
+// are not handed out again while a later one is there: it would look older than it is.
 func freeName(tx *sql.Tx, owner, name string) (string, error) {
-	for n := 1; ; n++ {
-		try := name
-		if n > 1 {
-			try = fmt.Sprintf("%s #%d", name, n)
+	rows, err := tx.Query(`SELECT name FROM demos WHERE owner=?1
+		UNION SELECT account FROM journal_trades WHERE owner=?1 AND source<>?2 AND book=''`, owner, SourceDemo)
+	if err != nil {
+		return "", err
+	}
+	defer rows.Close()
+	last := 0
+	for rows.Next() {
+		var taken string
+		if err := rows.Scan(&taken); err != nil {
+			return "", err
 		}
-		var taken bool
-		if err := tx.QueryRow(`SELECT EXISTS(SELECT 1 FROM demos WHERE owner=?1 AND name=?2)
-			OR EXISTS(SELECT 1 FROM journal_trades WHERE owner=?1 AND account=?2 AND source<>?3 AND book='')`, owner, try, SourceDemo).Scan(&taken); err != nil || !taken {
-			return try, err
+		if taken == name {
+			last = max(last, 1)
+		} else if no, ok := strings.CutPrefix(taken, name+" #"); ok {
+			if n, err := strconv.Atoi(no); err == nil {
+				last = max(last, n)
+			}
 		}
 	}
+	if last > 0 {
+		name = fmt.Sprintf("%s #%d", name, last+1)
+	}
+	return name, rows.Err()
 }
 
 // handAccount is the account a trade written down by hand is filed under: the name
@@ -349,6 +365,34 @@ func endDemo(tx *sql.Tx, id int64, state, reason string, now time.Time) error {
 		return err
 	}
 	return changedOne(tx.Exec(`UPDATE demos SET state=?, reason=?, ended=? WHERE id=? AND state=?`, state, reason, now.UnixMilli(), id, DemoRunning))
+}
+
+// DropDemo deletes one of owner's demos that has ended, and its trades with it, in the
+// Journal too: nothing counts it any more.
+func (s *Store) DropDemo(owner string, id int64) error {
+	tx, err := s.db.Begin()
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	a, err := oneDemo(queryDemos(tx, `owner=? AND id=?`, owner, id))
+	if err != nil {
+		return err
+	}
+	if a.State == DemoRunning {
+		return errors.New("süren deneme silinmez; önce bırak")
+	}
+	for _, stmt := range []string{
+		`DELETE FROM journal_trades WHERE owner=?1 AND source='demo' AND id IN (SELECT journal_id FROM demo_positions WHERE demo_id=?2)`,
+		`DELETE FROM demo_positions WHERE owner=?1 AND demo_id=?2`,
+		`DELETE FROM demo_orders WHERE owner=?1 AND demo_id=?2`,
+		`DELETE FROM demos WHERE owner=?1 AND id=?2`,
+	} {
+		if _, err := tx.Exec(stmt, owner, id); err != nil {
+			return err
+		}
+	}
+	return tx.Commit()
 }
 
 // DemoPart is one of the demos a free one is divided into: how it is to stand,

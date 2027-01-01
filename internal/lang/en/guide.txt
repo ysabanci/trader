@@ -2064,8 +2064,8 @@ Which limit was hit, how many trades each took half the limit on their own, and 
 
 # 555
 
-Her satırdaki çizgi kârın gidişidir: üst kenar hedef, alt kenar toplam zarar limiti, kesik çizgi başlangıç. **İşlemleri** o denemeyi Journal'da, **Grafikte aç** süren demoyu grafikte açar.
-The line in each row shows how profit moved: the top edge is the target, the bottom edge is the max loss limit, and the dashed line is the start. **Trades** opens that attempt in the Journal, and **Open on chart** opens a running demo on the chart.
+Her satırdaki çizgi kârın gidişidir: üst kenar hedef, alt kenar toplam zarar limiti, kesik çizgi başlangıç. **İşlemleri** o denemeyi Journal'da, **Grafikte aç** süren demoyu grafikte açar. **Sil** biten bir denemeyi bütün işlemleriyle siler: Denemeler'den, Journal'dan ve Pano'dan kalkar, hiçbir toplama girmez; geri alınamaz.
+The line in each row shows how profit moved: the top edge is the target, the bottom edge is the max loss limit, and the dashed line is the start. **Trades** opens that attempt in the Journal, and **Open on chart** opens a running demo on the chart. **Delete** removes an ended attempt with all its trades: it leaves Attempts, the Journal and the Dashboard and counts in no total; it can't be undone.
 
 # 559
 

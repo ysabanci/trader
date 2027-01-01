@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"net/http"
 	"slices"
+	"strconv"
 	"time"
 
 	"trader/internal/demo"
@@ -19,6 +20,7 @@ func (s *Server) routeDemoTrials(mux *http.ServeMux) {
 	mux.HandleFunc("POST /api/demo/next", s.demoNext)
 	mux.HandleFunc("POST /api/demo/leave", s.demoLeave)
 	mux.HandleFunc("GET /api/demo/trials", s.demoTrials)
+	mux.HandleFunc("DELETE /api/demo/trials/{id}", s.demoDrop)
 }
 
 // demoBrief is one demo as the list to choose from shows it.
@@ -323,6 +325,25 @@ func (s *Server) demoLeave(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, http.StatusOK, a)
+}
+
+// demoDrop deletes a demo that has ended, with its trades: from the statistics, the
+// Journal and Pano alike.
+func (s *Server) demoDrop(w http.ResponseWriter, r *http.Request) {
+	if !s.demoReady(w) {
+		return
+	}
+	id, err := strconv.ParseInt(r.PathValue("id"), 10, 64)
+	if err != nil {
+		writeErr(w, http.StatusBadRequest, errors.New("geçersiz id"))
+		return
+	}
+	if err := s.demo.Drop(owner(r), id); err != nil {
+		writeErr(w, http.StatusBadRequest, err)
+		return
+	}
+	s.journalChanged(owner(r))
+	w.WriteHeader(http.StatusNoContent)
 }
 
 /* ── the statistics ─────────────────────────────────────────────────────── */

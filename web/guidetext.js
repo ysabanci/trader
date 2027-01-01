@@ -539,7 +539,7 @@ export const SECTIONS = [
           { t: "Firma bazında", d: "Hangi firmada kaç aşama geçtiğin ve kaldığın, toplam K/Z ve ücretleri." },
           { t: "Geçenler ve kalanlar", d: "İşlem başına risk, günde işlem, kazanma oranı ve stopsuz işlem payı yan yana. İki taraftan da en az üç biten deneme olunca aradaki belirgin farkı cümleyle söyler; daha azında fark şans olabilir." },
           { t: "Neden kaldın", d: "Hangi limitin dolduğu, limitin yarısını tek başına götüren işlemlerin sayısı ve en ağır zararın sembolü." },
-          { t: "Bütün denemeler", d: "Her satırdaki çizgi kârın gidişidir: üst kenar hedef, alt kenar toplam zarar limiti, kesik çizgi başlangıç. **İşlemleri** o denemeyi Journal'da, **Grafikte aç** süren demoyu grafikte açar." },
+          { t: "Bütün denemeler", d: "Her satırdaki çizgi kârın gidişidir: üst kenar hedef, alt kenar toplam zarar limiti, kesik çizgi başlangıç. **İşlemleri** o denemeyi Journal'da, **Grafikte aç** süren demoyu grafikte açar. **Sil** biten bir denemeyi bütün işlemleriyle siler: Denemeler'den, Journal'dan ve Pano'dan kalkar, hiçbir toplama girmez; geri alınamaz." },
         ],
       },
       { h: "İstatistik" },

@@ -2508,6 +2508,9 @@ at most %d demo(s) can be open at the same time; leave one
 önce açık pozisyonları kapat
 close the open positions first
 
+süren deneme silinmez; önce bırak
+a running attempt can't be deleted; leave it first
+
 serbest demo bu sırada değişti; yeniden dene
 the practice demo changed in the meantime; try again
 

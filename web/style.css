@@ -3171,6 +3171,7 @@ text.bc-ref-t { font: 11px var(--sans); stroke: none; }
 .tr-line polyline { fill: none; stroke: var(--text-2); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
 .tr-line circle { fill: var(--text); stroke: var(--surface-1); stroke-width: 2; }
 .tr-end { display: grid; gap: 6px; justify-items: end; }
+.tr-acts { display: flex; gap: 6px; }
 .tr-end b { font: 600 var(--fs-14) var(--mono); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .tr-end .pos { color: var(--up); }
 .tr-end .neg { color: var(--down); }

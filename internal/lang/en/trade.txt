@@ -2728,6 +2728,21 @@ Trades
 Bu denemenin işlemlerini Journal'da göster
 Show this attempt's trades in the Journal
 
+Denemeyi işlemleriyle birlikte sil
+Delete the attempt with its trades
+
+`${t.name} silinsin mi?`
+`Delete ${t.name}?`
+
+`${t.trades} işlemi ve notlarıyla birlikte Denemeler'den, Journal'dan ve Pano'dan kalkar. Geri alınamaz.`
+`It leaves Attempts, the Journal and the Dashboard with its ${t.trades} trade${t.trades === 1 ? "" : "s"} and the notes on ${t.trades === 1 ? "it" : "them"}. This can't be undone.`
+
+Denemeler'den ve Pano'dan kalkar. Geri alınamaz.
+It leaves Attempts and the Dashboard. This can't be undone.
+
+`${t.name} silindi`
+`${t.name} deleted`
+
 .xlsx indir
 download .xlsx
 
