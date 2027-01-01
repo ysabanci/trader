@@ -196,7 +196,7 @@ export function balanceChart(days, o) {
         el("b", { text: o.day(d.date, true) }),
         el("span", { text: `${NAME} ${o.money(d.balance)}` }),
         el("span", { class: d.pnl === null ? "" : `dir ${d.pnl > 0 ? "pos" : d.pnl < 0 ? "neg" : ""}`, text: `Gün ${d.pnl === null ? "—" : o.signed(d.pnl)}` }),
-        el("span", { text: `${DROP} ${o.pct(d.dd)} · ${d.n} işlem` }),
+        el("span", { text: `${DROP} ${o.pct(d.dd)}${d.n ? ` · ${d.n} işlem` : ""}` }),
       );
       tip.hidden = false;
       const tw = tip.offsetWidth;
@@ -218,7 +218,7 @@ export function balanceChart(days, o) {
 // enough not to flatten the line; the day under the pointer names its
 // figures, and door(day) says where a press on it goes, if anywhere. least is the
 // span under which a line is drawn level: two dollars off a start of five thousand
-// are no cliff.
+// are no cliff. lead(v) moves its last point to v, for a line that ends on now.
 export function balanceLine(days, o) {
   const host = el("div", { class: "bl-host" });
   const tip = el("div", { class: "bc-tip", hidden: "" });
@@ -233,6 +233,12 @@ export function balanceLine(days, o) {
     });
   });
   ro.observe(host);
+  host.lead = (v) => {
+    const end = days.at(-1), [w, h] = last.split("x").map(Number);
+    if (!end.now || Math.abs(end.balance - v) < 0.005) return;
+    end.balance = v;
+    if (w && tip.hidden) draw(w, h); // one being read stays as it is
+  };
 
   function draw(W, H0) {
     host.querySelector("svg")?.remove();
@@ -290,10 +296,8 @@ export function balanceLine(days, o) {
         el("b", { text: o.day(d.date, true) }),
         el("span", { text: d.now || d.worth ? `Net değer ${o.money(d.balance)}` : `Bakiye ${o.money(d.balance)}` }),
         // A point no trade made: where the account began, or where it is now.
-        ...(d.n ? [
-          el("span", { class: d.pnl === null ? "" : `dir ${d.pnl > 0 ? "pos" : d.pnl < 0 ? "neg" : ""}`, text: `Gün ${d.pnl === null ? "—" : o.signed(d.pnl)}` }),
-          el("span", { text: `${d.n} işlem` }),
-        ] : []),
+        ...(d.n || Number.isFinite(d.pnl) ? [el("span", { class: d.pnl === null ? "" : `dir ${d.pnl > 0 ? "pos" : d.pnl < 0 ? "neg" : ""}`, text: `Gün ${d.pnl === null ? "—" : o.signed(d.pnl)}` })] : []),
+        ...(d.n ? [el("span", { text: `${d.n} işlem` })] : []),
         ...(o.door?.(d) ? [el("span", { class: "bl-door", text: "işlemleri aç ›" })] : []),
       );
       at = d;

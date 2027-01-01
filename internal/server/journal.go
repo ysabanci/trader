@@ -135,14 +135,19 @@ func (s *Server) journalList(w http.ResponseWriter, r *http.Request) {
 		Symbol:  strings.TrimSpace(q.Get("symbol")),
 		Setup:   strings.TrimSpace(q.Get("setup")),
 		Outcome: strings.TrimSpace(q.Get("outcome")),
-		Limit:   500,
 	}
 	if v := q.Get("limit"); v != "" {
 		if n, err := strconv.Atoi(v); err == nil && n > 0 {
 			query.Limit = n
 		}
 	}
-	trades, err := s.store.JournalTrades(owner(r), query)
+	var trades []journal.Trade
+	var err error
+	if query == (store.JournalQuery{}) {
+		trades, err = s.store.BookTrades(owner(r)) // all of them: balances are made of it
+	} else {
+		trades, err = s.store.JournalTrades(owner(r), query)
+	}
 	if err != nil {
 		writeErr(w, http.StatusInternalServerError, err)
 		return
@@ -158,6 +163,7 @@ func (s *Server) journalSave(w http.ResponseWriter, r *http.Request) {
 	}
 	t.Symbol = strings.TrimSpace(t.Symbol)
 	t.Setup = strings.TrimSpace(t.Setup)
+	t.Source, t.Gone = "", "" // the store's to say
 	if t.ID != 0 {
 		// A demo trade's prices and times are what the demo account dealt
 		// at, and its balance was booked from them: only the notes are the
@@ -329,8 +335,7 @@ func (s *Server) journalMarkers(w http.ResponseWriter, r *http.Request) {
 		// leaves the trade open there, and so here.
 		if t.Closed() && !t.ExitTime.IsZero() {
 			m.ExitTime, m.ExitPrice = t.ExitTime, t.ExitPrice
-			if t.Scored {
-				r := t.R
+			if r, ok := t.Result(); ok {
 				m.R = &r
 			}
 		}

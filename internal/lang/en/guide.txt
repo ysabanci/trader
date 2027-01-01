@@ -1713,8 +1713,8 @@ Ends a running attempt with no result; it doesn't work while a position is open.
 Sonuçları
 Results
 
-Bölmenin altında ve Pano'daki **Son işlemler** kutusunda; ilk deneme bitene kadar **Denemeler ›** yazar. Basınca açılan **Journal › Denemeler** bütün denemeleri toplar: firma bazında sonuç, geçenlerle kalanların farkı, neden kaldığın ve gerçekte ne ödeyeceğin.
-At the bottom of the pane and in the **Last trades** box on the Dashboard; until the first attempt ends it says **Attempts ›**. Press it and the **Journal › Attempts** page that opens collects all your attempts: results per firm, the difference between passes and failures, why you failed and what you would really pay.
+Bölmenin altında ve Pano'daki **Son işlemler** kutusunda; ilk deneme bitene kadar **Denemeler ›** yazar. Basınca açılan **Journal › Denemeler** bütün denemeleri toplar: firma bazında sonuç, geçenlerle kalanların farkı, neden kaldığın ve gerçekte ne ödeyeceğin. Bir işlemi Journal'dan silmek denemenin sonucunu değiştirmez.
+At the bottom of the pane and in the **Last trades** box on the Dashboard; until the first attempt ends it says **Attempts ›**. Press it and the **Journal › Attempts** page that opens collects all your attempts: results per firm, the difference between passes and failures, why you failed and what you would really pay. Deleting a trade from the Journal doesn't change how an attempt came out.
 
 # 466
 
@@ -1878,8 +1878,8 @@ Closed trades: how each one closed (SL, TP, Manual; **partial** and the average 
 Serbest demoyu baştan başlatmak
 Restarting a practice demo
 
-Serbest demoyu istediğin bakiyeyle yeniden başlatır; bekleyen emirleri iptal edilir, işlemleri Journal'da kalır. Açık pozisyon varken çalışmaz. Denemelere dokunmaz.
-Restarts the practice demo with the balance you choose. Pending orders are canceled and its trades stay in the Journal. It doesn't work while a position is open, and it doesn't touch your attempts.
+Serbest demoyu istediğin bakiyeyle yeniden başlatır; bekleyen emirleri iptal edilir, işlemleri Journal'da kalır. Yenisi kendi adıyla ayrı durur (ör. **Serbest demo #2**); eskisinin K/Z'si ona karışmaz. Açık pozisyon varken çalışmaz. Denemelere dokunmaz.
+Restarts the practice demo with the balance you choose. Pending orders are canceled and its trades stay in the Journal. The new one goes by a name of its own (e.g. **Practice demo #2**), and the old one's P&L doesn't mix with it. It doesn't work while a position is open, and it doesn't touch your attempts.
 
 # 496
 
@@ -1927,8 +1927,8 @@ Where the account stands between its floor and its target, live and including op
 Baktığın demoda şu an açık olanlar, canlı kâr/zararıyla. Sembole tıklamak grafiği açar; öteki demoların altında durur.
 What is open right now in the demo you are looking at, with its live profit or loss. Click a symbol to open its chart; your other demos stand under it.
 
-Son biten dört işlem, hangi hesapta olursa olsun. Sembole tıklamak Journal'daki kartını açar; **Journal ›** hepsine götürür. Firma kurallarıyla deneme yaptıysan altında kaçını geçtiğin yazar.
-The last four trades that ended, on whichever account. Click a symbol to open its card in the Journal; **Journal ›** leads to all of them. If you have attempted a firm's rules, how many you passed stands under them.
+Son biten dört işlem, hangi hesapta olursa olsun; üstteki rakamların hesabından değilse hesabın adı da yazar. Sembole tıklamak Journal'daki kartını açar; **Journal ›** hepsine götürür. Firma kurallarıyla deneme yaptıysan altında kaçını geçtiğin yazar.
+The last four trades that ended, on whichever account; the account is named when it isn't the one the figures above are about. Click a symbol to open its card in the Journal; **Journal ›** leads to all of them. If you have attempted a firm's rules, how many you passed stands under them.
 
 Backtest › Analiz
 Backtest › Analysis
@@ -1971,8 +1971,8 @@ The Journal opens as a month calendar. **List** shows the old table (the Journal
 Gün hücresi
 Day cell
 
-Günün K/Z'si (K/Z girilmemişse R), R'si ve işlem sayısı. Yeşil kazanç, kırmızı zarar; renk koyuluğu ayın en büyük gününe göre. **!** bir kural bozuldu, **✎** not ya da ders var, **●** açık işlem. Günlük zarar limitini aşan gün kırmızı çerçevelidir, bugün mavi.
-The day's P&L (or R if no P&L was entered), its R and its number of trades. Green is profit and red is loss; the shade is relative to the biggest day of the month. **!** means a rule was broken, **✎** means there is a note or lesson, **●** means an open trade. A day that went over the daily loss limit has a red border, and today is blue.
+O gün kapanan işlemlerin K/Z'si (K/Z girilmemişse R), R'si ve sayısı. Geceye taşınan işlem açıldığı güne değil kapandığı güne yazılır; Pano'daki **Bugün** de böyle sayar. Yeşil kazanç, kırmızı zarar; renk koyuluğu ayın en büyük gününe göre. **!** bir kural bozuldu, **✎** not ya da ders var, **●** açık işlem. Günlük zarar limitini aşan gün, demoda da limitten kaldığın gün kırmızı çerçevelidir; bugün mavi.
+The P&L of the trades that closed on that day (or their R if no P&L was entered), their R and their number. A trade held overnight counts on the day it closed, not the day it was opened, and **Today** on the Dashboard counts the same way. Green is profit and red is loss; the shade is relative to the biggest day of the month. **!** means a rule was broken, **✎** means there is a note or lesson, **●** means an open trade. A day that went over the daily loss limit has a red border, on a demo the day it failed by that limit; today is blue.
 
 # 532
 
@@ -2000,8 +2000,8 @@ Opens when you click a day and fits on one screen: the day's P&L, R, trades, how
 
 # 540
 
-İşlemler en yenisi üstte, okumak için bir tablo: tarih, (bütün hesaplar seçiliyken) hesap, sembol, yön, setup, seans, **R**, **K/Z** ve kurallara uyup uymadığın. Bir satıra tıklamak o işlemin kartını sağda açar; düzenleme kartta yapılır ve her alan değişince kaydedilir (alanın yanında kısa bir **✓ kaydedildi** belirir). Klavyeyle: **↑ ↓** satır seçer, **Enter** kartın ilk alanına geçer, kartta **Esc** tabloya döner.
-Trades, newest first, as a table for reading: date, account (when all accounts are selected), symbol, side, setup, session, **R**, **P&L** and whether you followed your rules. Click a row to open that trade's card on the right. You edit in the card, and each field is saved as it changes (a short **✓ saved** appears next to it). With the keyboard: **↑ ↓** pick a row, **Enter** moves to the card's first field, and **Esc** in the card goes back to the table.
+Açık işlemler en üstte, altında en son kapanandan geriye doğru, okumak için bir tablo: tarih (kapandığı an), (bütün hesaplar seçiliyken) hesap, sembol, yön, setup, seans, **R**, **K/Z** ve kurallara uyup uymadığın. Bir satıra tıklamak o işlemin kartını sağda açar; düzenleme kartta yapılır ve her alan değişince kaydedilir (alanın yanında kısa bir **✓ kaydedildi** belirir). Klavyeyle: **↑ ↓** satır seçer, **Enter** kartın ilk alanına geçer, kartta **Esc** tabloya döner.
+Trades as a table for reading, the open ones first and then the last to close: date (when it closed), account (when all accounts are selected), symbol, side, setup, session, **R**, **P&L** and whether you followed your rules. Click a row to open that trade's card on the right. You edit in the card, and each field is saved as it changes (a short **✓ saved** appears next to it). With the keyboard: **↑ ↓** pick a row, **Enter** moves to the card's first field, and **Esc** in the card goes back to the table.
 
 # 541
 
@@ -2032,8 +2032,8 @@ All the fields of a trade: date, time, account, symbol, session/killzone, side, 
 Demo işlemleri
 Demo trades
 
-Solunda bir çizgiyle görünür. Fiyat, lot, K/Z ve tarih demo hesaptan gelir ve kilitlidir; seans, setup, üst zaman yönü, duygu, ders ve not senin.
-Shown with a line on their left. Price, lots, P&L and date come from the demo account and are locked. Session, setup, higher-timeframe direction, emotion, lesson and note are yours.
+Solunda bir çizgiyle görünür. Fiyat, lot, K/Z ve tarih demo hesaptan gelir ve kilitlidir; seans, setup, üst zaman yönü, duygu, ders ve not senin. **✕** işlemi yalnız Journal'dan siler: demonun bakiyesi değişmez, silinenlerin K/Z'si listenin altında tek satırda durur ve toplamlara girer. Biten bir demonun bütün işlemlerini silersen demo Journal'dan çıkar.
+Shown with a line on their left. Price, lots, P&L and date come from the demo account and are locked. Session, setup, higher-timeframe direction, emotion, lesson and note are yours. **✕** deletes the trade from the Journal only: the demo's balance stays the same, and the P&L of the deleted ones stands in one line under the list and counts in the totals. Delete every trade of a demo that has ended and the demo leaves the Journal.
 
 # 545
 
@@ -2064,8 +2064,8 @@ Which limit was hit, how many trades each took half the limit on their own, and 
 
 # 555
 
-Her satırdaki çizgi kârın gidişidir: üst kenar hedef, alt kenar toplam zarar limiti, kesik çizgi başlangıç. **İşlemleri** o denemeyi Journal'da, **Grafikte aç** süren demoyu grafikte açar.
-The line in each row shows how profit moved: the top edge is the target, the bottom edge is the max loss limit, and the dashed line is the start. **Trades** opens that attempt in the Journal, and **Open on chart** opens a running demo on the chart.
+Her satırdaki çizgi kârın gidişidir: üst kenar hedef, alt kenar toplam zarar limiti, kesik çizgi başlangıç. **İşlemleri** o denemeyi Journal'da, **Grafikte aç** süren demoyu grafikte açar. **Sil** biten bir denemeyi bütün işlemleriyle siler: Denemeler'den, Journal'dan ve Pano'dan kalkar, hiçbir toplama girmez; geri alınamaz.
+The line in each row shows how profit moved: the top edge is the target, the bottom edge is the max loss limit, and the dashed line is the start. **Trades** opens that attempt in the Journal, and **Open on chart** opens a running demo on the chart. **Delete** removes an ended attempt with all its trades: it leaves Attempts, the Journal and the Dashboard and counts in no total; it can't be undone.
 
 # 559
 
@@ -2084,8 +2084,8 @@ Win rate, profit factor and expectancy are calculated from R, so they need a sto
 
 # 562
 
-En üstte **Bakiye ve drawdown** grafiği: işlem günlerinin gün sonu bakiyesi (başlangıç ve kâr hedefi çizgileriyle), her günün K/Z'si (günlük zarar limiti çizgisiyle) ve zirveden drawdown (drawdown limiti çizgisiyle), aynı zaman ekseninde. Üzerine gelince o günün tarihi, bakiyesi, K/Z'si, drawdown'ı ve işlem sayısı çıkar. Yalnız K/Z'si girilmiş işlemler bakiyeyi değiştirir; grafik için en az iki böyle gün gerekir.
-At the very top is the **Balance and drawdown** chart: the end-of-day balance of your trading days (with lines for the starting balance and the profit target), each day's P&L (with the daily loss limit line) and the drawdown from peak (with the drawdown limit line), all on the same time axis. Hover to see that day's date, balance, P&L, drawdown and number of trades. Only trades with a P&L entered change the balance, and the chart needs at least two such days.
+En üstte **Bakiye ve drawdown** grafiği: işlem günlerinin gün sonu bakiyesi (başlangıç ve kâr hedefi çizgileriyle), her günün K/Z'si (günlük zarar limiti çizgisiyle) ve zirveden drawdown (drawdown limiti çizgisiyle), aynı zaman ekseninde. Üzerine gelince o günün tarihi, bakiyesi, K/Z'si, drawdown'ı ve işlem sayısı çıkar. Bir işlem bakiyeye kapandığı gün girer ve yalnız K/Z'si yazılıysa değiştirir; grafik için en az iki böyle gün gerekir.
+At the very top is the **Balance and drawdown** chart: the end-of-day balance of your trading days (with lines for the starting balance and the profit target), each day's P&L (with the daily loss limit line) and the drawdown from peak (with the drawdown limit line), all on the same time axis. Hover to see that day's date, balance, P&L, drawdown and number of trades. A trade reaches the balance on the day it closed, and changes it only if it has a P&L; the chart needs at least two such days.
 
 # 563
 
@@ -2713,8 +2713,8 @@ What is left to the target; it moves with an open trade. In a demo the target co
 Açık pozisyonların hepsi stop olsa yakın limite ne kalır. Stopsuz pozisyon varsa uyarır: zararı sınırsızdır.
 What would be left to the nearer limit if all your open positions were stopped out. It warns you of a position without a stop: its loss is unlimited.
 
-Uzak limit · Bugün kapanan · Bakiye
-The further limit · Closed today · Balance
+Uzak limit · Prop gününde kapanan · Bakiye
+The further limit · Closed this prop day · Balance
 
 İki limitten uzak olana kalan, firmanın gününde kapanan işlemlerin toplamı ve kapanmış işlemlerle bakiyen. Bir sayının üstüne gelince nasıl hesaplandığı çıkar.
 What is left to the limit that is further off, the total of the trades that closed in the firm's day, and your balance with closed trades only. Point at a figure to see how it is worked out.

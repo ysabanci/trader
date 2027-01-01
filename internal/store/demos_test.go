@@ -6,6 +6,7 @@ import (
 	"testing"
 	"time"
 
+	"trader/internal/journal"
 	"trader/internal/prop"
 )
 
@@ -127,8 +128,90 @@ func TestDemosSideBySide(t *testing.T) {
 	if _, err := s.EndDemo(again.ID, DemoLeft, "", now); err != nil { // #2, never traded in
 		t.Fatal(err)
 	}
-	if next, err := s.StartDemo(DemoAccount{Owner: "user:1", Name: ftmo().Name, Start: 100000, Rules: ftmo()}, now); err != nil || next.Name != ftmo().Name+" #2" {
-		t.Fatalf("boşalan numara: %q (%v)", next.Name, err)
+	// Nor is one that came free, while a later one is there: the newest has the highest.
+	if next, err := s.StartDemo(DemoAccount{Owner: "user:1", Name: ftmo().Name, Start: 100000, Rules: ftmo()}, now); err != nil || next.Name != ftmo().Name+" #4" {
+		t.Fatalf("boşalan numaradan sonra: %q (%v)", next.Name, err)
+	}
+}
+
+// A demo that has ended can be deleted, and then nothing has it any more: not the
+// statistics, not the Journal, and no sum. What is not its stays.
+func TestAnEndedDemoCanBeDeleted(t *testing.T) {
+	s := open(t)
+	const own = "user:1"
+	now := time.Date(2027, 1, 2, 9, 0, 0, 0, time.UTC)
+	start := func(owner string) DemoAccount {
+		t.Helper()
+		a, err := s.StartDemo(DemoAccount{Owner: owner, Name: "FTMO", Start: 100000, Rules: ftmo()}, now)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return a
+	}
+	trade := func(a DemoAccount, price float64) DemoPosition {
+		t.Helper()
+		p, err := s.OpenDemoPosition(DemoPosition{Owner: a.Owner, DemoID: a.ID, Symbol: "X", Side: "long", Lots: 1, Entry: 100, EntryTime: now, Contract: 1, Rate: 1}, 0)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if p, err = s.CloseDemoPosition(a.Owner, p.ID, price, DemoClosed, now.Add(time.Hour), 0, 0); err != nil {
+			t.Fatal(err)
+		}
+		return p
+	}
+	junk, kept, other := start(own), start(own), start("user:2")
+	lost := trade(junk, 1)
+	trade(junk, 90)
+	trade(kept, 130)
+	trade(other, 120)
+	if _, err := s.SaveJournalTrade(own, journal.Trade{Symbol: "Y", Side: "long", EntryTime: now, EntryPrice: 5, Account: "Kişisel"}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.AddDemoOrder(DemoOrder{Owner: own, DemoID: junk.ID, Symbol: "X", Side: "long", Type: "limit", Lots: 1, Price: 50, Created: now}); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.DropDemo(own, junk.ID); err == nil {
+		t.Fatal("süren demo silindi")
+	}
+	if _, err := s.EndDemo(junk.ID, DemoFailed, DemoMaxLoss, now); err != nil {
+		t.Fatal(err)
+	}
+	// Its worst trade is out of the Journal already; its money goes with the demo.
+	if err := s.DeleteJournalTrade(own, lost.JournalID); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.DropDemo("user:2", junk.ID); !errors.Is(err, ErrNoDemo) {
+		t.Fatalf("başkasının demosu: %v", err)
+	}
+	if err := s.DropDemo(own, junk.ID); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.Demo(own, junk.ID); !errors.Is(err, ErrNoDemo) {
+		t.Fatalf("silinen demo duruyor: %v", err)
+	}
+	counts, err := s.DemoTradeCounts(own)
+	if err != nil || len(counts) != 1 || counts[kept.ID] != 1 {
+		t.Fatalf("kalan işlemler: %v (%v)", counts, err)
+	}
+	var orders int
+	if err := s.db.QueryRow(`SELECT COUNT(*) FROM demo_orders WHERE demo_id=?`, junk.ID).Scan(&orders); err != nil || orders != 0 {
+		t.Fatalf("emirleri: %d (%v)", orders, err)
+	}
+	all, err := s.BookTrades(own)
+	made := map[string]float64{}
+	for _, x := range all {
+		if made[x.Account] += 0; x.PnL != nil {
+			made[x.Account] += *x.PnL
+		}
+	}
+	if err != nil || len(all) != 2 || len(made) != 2 || made["FTMO #2"] != 30 {
+		t.Fatalf("Journal: %v (%v)", made, err)
+	}
+	if theirs, err := s.BookTrades("user:2"); err != nil || len(theirs) != 1 {
+		t.Fatalf("başkasının Journal'ı: %+v (%v)", theirs, err)
+	}
+	if a := start(own); a.Name != "FTMO #3" {
+		t.Fatalf("silmeden sonra başlayan: %q", a.Name)
 	}
 }
 

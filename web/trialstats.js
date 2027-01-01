@@ -4,7 +4,7 @@
 // A demo is one phase, so one row here is one phase tried. The sums are
 // trialmath.js's; the free demo is held to nothing and is not here.
 
-import { $, el, refill, api, money, num0, signed, day, ticker, meterBar, nearness } from "./core.js";
+import { $, el, refill, api, del, ask, guard, toast, money, num0, signed, day, ticker, meterBar, nearness } from "./core.js";
 import { openDemo, showDemo } from "./demo.js";
 import { isPhone } from "./sidebar.js";
 import { costOfAll, byFirm, habits, apart, whyFailed, linePoints, ENOUGH } from "./trialmath.js";
@@ -16,11 +16,12 @@ const SIGN = { EUR: "€", USD: "$", GBP: "£" };
 const whole = (v) => money(v).replace(/\.00$/, "");
 const costText = (sums) => (sums.length ? sums.map(([cur, v]) => `${whole(v)} ${SIGN[cur] || cur}`).join(" + ") : "—");
 
-let rows = null;
+let rows = null, again = null; // again reads the page that is open once more
 // renderTrials draws the page into body from what was last read, then reads it
 // again. stays says whether the page is still the one open by then; toJournal
 // opens the Journal on one demo's trades.
 export async function renderTrials(body, stays, toJournal) {
+  again = () => (stays() ? renderTrials(body, stays, toJournal) : null);
   if (rows) paint(body, toJournal);
   else refill(body, el("div", { class: "skel-list" }, [el("div", { class: "skel head" }), ...Array.from({ length: 5 }, () => el("div", { class: "skel row" }))]));
   rows = await api("/api/demo/trials");
@@ -110,6 +111,22 @@ function whyCard(why) {
   ]);
 }
 
+// drop deletes a trial that has ended, once asked: its trades go with it, so that
+// nothing adds them up any more.
+async function drop(t) {
+  const yes = await ask({
+    title: `${t.name} silinsin mi?`,
+    text: t.trades ? `${t.trades} işlemi ve notlarıyla birlikte Denemeler'den, Journal'dan ve Pano'dan kalkar. Geri alınamaz.` : "Denemeler'den ve Pano'dan kalkar. Geri alınamaz.",
+    ok: "Sil", danger: true,
+  });
+  if (!yes) return;
+  await del(`/api/demo/trials/${t.id}`);
+  rows = rows.filter((x) => x.id !== t.id);
+  document.dispatchEvent(new Event("journal-changed")); // the chart's trade arrows
+  toast(`${t.name} silindi`);
+  await again();
+}
+
 /* ── one trial ──────────────────────────────────────────────────────── */
 
 const NS = "http://www.w3.org/2000/svg";
@@ -155,8 +172,10 @@ function rowOf(t, why, toJournal) {
     lineOf(t),
     el("div", { class: "tr-end" }, [
       el("b", { class: `dir ${tone(t.pnl)}`, "data-money": "", text: usd(t.pnl) }),
-      t.state === "open" ? el("button", { type: "button", class: "ghost small", text: isPhone() ? "Pozisyonlar" : "Grafikte aç", onclick: async () => { await showDemo(t.id); openDemo(); } })
-        : t.trades ? el("button", { type: "button", class: "ghost small", text: "İşlemleri", title: "Bu denemenin işlemlerini Journal'da göster", onclick: () => toJournal(t.name) }) : null,
+      el("div", { class: "tr-acts" }, t.state === "open"
+        ? [el("button", { type: "button", class: "ghost small", text: isPhone() ? "Pozisyonlar" : "Grafikte aç", onclick: async () => { await showDemo(t.id); openDemo(); } })]
+        : [t.trades ? el("button", { type: "button", class: "ghost small", text: "İşlemleri", title: "Bu denemenin işlemlerini Journal'da göster", onclick: () => toJournal(t.name) }) : null,
+          el("button", { type: "button", class: "ghost small danger tr-del", text: "Sil", title: "Denemeyi işlemleriyle birlikte sil", onclick: guard(() => drop(t)) })]),
     ]),
   ]);
 }

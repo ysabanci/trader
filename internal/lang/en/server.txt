@@ -2335,8 +2335,14 @@ Last %d trade(s)
 açık
 open
 
-Son %d işlemde %d kapalı · kazanma %%%d · toplam %sR
-Last %d trade(s): %d closed · win rate %d%% · total %sR
+Son %d işlemde %d kapalı
+Last %d trade(s): %d closed
+
+toplam %sR
+total %sR
+
+%d işlem R'siz
+%d trade(s) without R
 
 hedef
 target
@@ -2502,6 +2508,9 @@ at most %d demo(s) can be open at the same time; leave one
 önce açık pozisyonları kapat
 close the open positions first
 
+süren deneme silinmez; önce bırak
+a running attempt can't be deleted; leave it first
+
 serbest demo bu sırada değişti; yeniden dene
 the practice demo changed in the meantime; try again
 
@@ -2646,6 +2655,10 @@ points to text that isn't in the text table
 💥 %s entered the %s liquidation zone: %s–%s
 
 %sR (%s)
+
+%s$ (%s)
+
+— (%s)
 
 # cmd/trader
 

@@ -442,6 +442,17 @@ func (e *Engine) Leave(owner string, id int64) (store.DemoAccount, error) {
 	return a, nil
 }
 
+// Drop deletes a demo that has ended, with its trades (store.DropDemo).
+func (e *Engine) Drop(owner string, id int64) error {
+	e.deal.Lock()
+	defer e.deal.Unlock()
+	if err := e.store.DropDemo(owner, id); err != nil {
+		return err
+	}
+	e.tellPages(owner, map[string]any{"event": "deleted", "demo": id})
+	return nil
+}
+
 func (e *Engine) tellPages(owner string, data map[string]any) {
 	if e.publish != nil {
 		e.publish(owner, data)

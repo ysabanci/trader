@@ -41,9 +41,14 @@ func TestWeekIsScoredAsTheJournalPageScoresIt(t *testing.T) {
 		{Symbol: "x", Outcome: "target", Book: "backtest", EntryTime: at(1, 1), PnL: ptr(999)},
 		{Symbol: "x", Outcome: "target", EntryTime: at(-1, 23), PnL: ptr(999)},
 		{Symbol: "x", Outcome: "target", EntryTime: at(7, 0), PnL: ptr(999)},
+		// a trade is of the week it ended in: held over the Sunday into this one, and out of it
+		{Symbol: "yahoo:EURUSD=X", Outcome: "stop", EntryTime: at(-1, 23), ExitTime: at(0, 2), PnL: ptr(-10)},
+		{Symbol: "x", Outcome: "target", EntryTime: at(6, 22), ExitTime: at(7, 1), PnL: ptr(999)},
+		// a demo's trade deleted from the Journal: its money, and nothing else of it
+		{Symbol: "x", Gone: GoneDeleted, Outcome: "stop", EntryTime: at(2, 3), ExitTime: at(2, 4), PnL: ptr(-5)},
 	}
 	w := WeekFrom(trades, monday, 0.1)
-	if w.Trades != 5 || w.Wins != 1 || w.Losses != 2 || w.Priced != 5 || w.Scored != 4 || math.Abs(w.PnL-95) > 1e-9 || math.Abs(w.R-0.05) > 1e-9 {
+	if w.Trades != 6 || w.Wins != 1 || w.Losses != 2 || w.Priced != 6 || w.Scored != 4 || math.Abs(w.PnL-80) > 1e-9 || math.Abs(w.R-0.05) > 1e-9 {
 		t.Fatalf("%+v", w)
 	}
 	if rate, ok := w.Rate(); !ok || math.Abs(rate-1.0/3) > 1e-9 {

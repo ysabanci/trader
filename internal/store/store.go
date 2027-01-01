@@ -176,6 +176,8 @@ func migrate(db *sql.DB) error {
 		// the lots closed so far, and the demos held on an account free of swap.
 		{"demo_positions", "swap", "REAL NOT NULL DEFAULT 0"},
 		{"demo_positions", "swapped", "REAL NOT NULL DEFAULT 0"},
+		// When the last part of it was closed (DemoPosition.Parted).
+		{"demo_positions", "parted", "INTEGER NOT NULL DEFAULT 0"},
 		{"demos", "swap_free", "INTEGER NOT NULL DEFAULT 0"},
 		{"demo_accounts", "fees", "TEXT NOT NULL DEFAULT ''"},
 		// The address a headline came from, which decides who sees it.
@@ -399,6 +401,21 @@ var onceMigrations = []struct {
 		// were filed under.
 		name: "journal-lists-kept",
 		run:  keepJournalLists,
+	},
+	{
+		// A demo and an account kept by hand could share a name, and so could one
+		// free demo and the next: the Journal added their trades up into a balance
+		// that was neither's. Each has a name of its own now (freeName, handAccount).
+		name: "demo-names",
+		stmts: []string{
+			`UPDATE demo_positions SET parted=MAX(changed, entry_ts) WHERE realized<>0 AND parted=0`,
+			`WITH nth AS (SELECT id, ROW_NUMBER() OVER (PARTITION BY owner, name ORDER BY id) AS n FROM demos)
+			 UPDATE demos SET name=name || ' #' || (SELECT n FROM nth WHERE nth.id=demos.id) WHERE id IN (SELECT id FROM nth WHERE n>1)`,
+			`UPDATE journal_trades SET account=(SELECT d.name FROM demo_positions p JOIN demos d ON d.id=p.demo_id WHERE p.journal_id=journal_trades.id)
+			 WHERE source='demo' AND id IN (SELECT p.journal_id FROM demo_positions p JOIN demos d ON d.id=p.demo_id)`,
+			`UPDATE journal_trades SET account=account || ' (Journal)'
+			 WHERE source<>'demo' AND book='' AND EXISTS (SELECT 1 FROM demos d WHERE d.owner=journal_trades.owner AND d.name=journal_trades.account)`,
+		},
 	},
 }
 

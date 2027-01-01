@@ -1,7 +1,7 @@
 // e2e_trials: demos under a firm's rules, end to end — one started from the
 // chart, lost to the day's limit and locked, started again, passed, carried to
-// its next phase and left; the chooser between it and the free demo; and what
-// the Denemeler page and the Pano make of them.
+// its next phase and left; the chooser between it and the free demo; what the
+// Denemeler page and the Pano make of them; and one deleted from there.
 import { open, tally, sleep, syntheticPrice } from "./lib.mjs";
 
 const { check, print } = tally();
@@ -127,6 +127,11 @@ try {
   const led = await js(`({ at: location.pathname, filter: document.querySelector('#bk-accounts .on')?.dataset.account, tabs: [...document.querySelectorAll('.bk-acct')].map((b) => [b.dataset.state || '', b.innerText.replace(/\\s+/g, ' ').trim(), b.querySelector('.stand')?.className || ''].join(' ').trim()), rows: document.querySelectorAll('#bk-list-body tr.bk-row').length })`);
   check("T20 İşlemleri, Journal'da o demoyu açtı", /^\/journal\/liste/.test(led.at) && led.filter === "Maven Trading 3-Step 2K · Faz 1" && led.rows === 1, JSON.stringify(led));
   check("T20b her demonun kendi Journal'ı, başta toplam", /^Toplam \d+ işlem/.test(led.tabs[0]) && led.tabs.some((x) => /^passed Maven Trading 3-Step 2K · Faz 1 #2 \+.* stand mini pos$/.test(x)) && led.tabs.some((x) => /^failed Maven Trading 3-Step 2K · Faz 1 −.* stand mini neg$/.test(x)) && led.tabs.some((x) => /^open Maven Trading 3-Step 2K · Faz 2 .*stand mini/.test(x)), JSON.stringify(led.tabs));
+  // Its statistics end where the demo did, by the limit it failed.
+  await click('.bk-tab[data-page="stats"]', 1200);
+  const end = (await api("/api/demo/trials")).body.find((t) => t.state === "failed");
+  const own = await js(`(() => { const kv = (k) => [...document.querySelectorAll('.bk-kv')].find((x) => x.firstChild.textContent === k)?.querySelector('b').textContent || ''; return { balance: kv('Güncel bakiye'), how: kv('Durum'), left: kv('Kâr hedefi / kalan') }; })()`);
+  check("T20c İstatistik'te bakiye ve sonuç demonun kendisinden, kalan yazmıyor", own.balance.replace(/[^\d.]/g, "") === (2000 + end.pnl).toFixed(2) && own.how === "Günlük limit aşıldı" && !own.left, JSON.stringify({ own, pnl: end.pnl }));
 
   // On a phone nothing sticks out, and the page says where the demo stands above
   // its positions.
@@ -270,6 +275,26 @@ try {
   check("T28 Breakout demosunda forex açılmıyor, nedeni düğmede; kripto açılıyor; firmanın notu piyasalarını yazıyor",
     firm === "Breakout" && /forex yokmetal XAUUSD, XAGUSD, COPPERenerji USOIL, UKOIL, NATGASendeks NAS100, US500kripto \d+/.test(picked.note) && euro.off && euro.why === "Breakout hesabında forex yok"
     && refusedOrder.status === 400 && /Breakout hesabında forex yok/.test(JSON.stringify(refusedOrder.body)) && !coin.off, JSON.stringify({ firm, picked, euro, refusedOrder, coin }));
+  // A failed one is deleted from its row, once asked, and nothing counts it any more;
+  // the one still running has no such button.
+  await send("Page.navigate", { url: `${process.env.E2E_BASE || "http://127.0.0.1:18750"}/journal/denemeler` }); await sleep(3000);
+  const row = (name) => `[...document.querySelectorAll('.tr-row')].find((r) => r.querySelector('.tr-name b').textContent === ${JSON.stringify(name)})`;
+  const junk = "Maven Trading 3-Step 2K · Faz 1", was = await view(), list = (await api("/api/demo/trials")).body, running = list.find((t) => t.state === "open").name;
+  const before = { rows: await js(`document.querySelectorAll('.tr-row').length`), sil: await js(`!!${row(junk)}.querySelector('.tr-del')`), open: await js(`!!${row(running)}.querySelector('.tr-del')`) };
+  await js(`${row(junk)}.querySelector('.tr-del').click()`); await sleep(500);
+  const q = await text(".ask-dlg[open]");
+  await shot("trials_delete");
+  await js(`document.querySelector('.ask-dlg button[value="cancel"]').click()`); await sleep(500);
+  const stayed = await js(`!!${row(junk)}`) && (await api("/api/demo/trials")).body.length === list.length;
+  await js(`${row(junk)}.querySelector('.tr-del').click()`); await sleep(400);
+  await js(`document.querySelector('.ask-dlg button[value="ok"]').click()`); await sleep(1800);
+  v = await view();
+  const left = { rows: await js(`document.querySelectorAll('.tr-row').length`), there: await js(`!!${row(junk)}`), book: (await api("/api/journal")).body.filter((t) => t.account === junk).length };
+  await js(`import('@/core.js').then((m) => m.goTo('/journal'))`); await sleep(1500);
+  const sums = await js(`(() => { const num = (n) => Number((n?.textContent || '0').replace('−', '-').replace(/[^\\d.-]/g, '')); const tabs = [...document.querySelectorAll('.bk-acct')]; return { names: tabs.map((b) => b.dataset.account), total: num(tabs[0].querySelector('[data-money]')), rest: tabs.slice(1).reduce((s, b) => s + num(b.querySelector('[data-money]')), 0) }; })()`);
+  check("T29 kalan deneme sorulup silindi: Denemeler, Journal ve sayılarda yok, toplam kalanların toplamı; sürende Sil yok",
+    before.sil && !before.open && /silinsin mi/.test(q) && /1 işlemi ve notlarıyla/.test(q) && /Geri alınamaz/.test(q) && stayed && left.rows === before.rows - 1 && !left.there && left.book === 0
+    && v.failed === was.failed - 1 && v.passed === was.passed && !sums.names.includes(junk) && Math.abs(sums.total - sums.rest) < 0.02, JSON.stringify({ before, q, stayed, left, sums, failed: [was.failed, v.failed] }));
   // The suites after this one find a free demo, as it did.
   for (const p of (await view()).positions) await postJSON(`/api/demo/positions/${p.id}/close`, {});
   await postJSON("/api/demo/leave", { id: (await view()).account.id }); await postJSON("/api/demo/reset", { balance: 100000 });

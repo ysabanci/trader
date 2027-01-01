@@ -2,6 +2,7 @@ package server
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"log"
 	"math"
@@ -13,6 +14,7 @@ import (
 	"trader/internal/bot"
 	"trader/internal/chartimg"
 	"trader/internal/instrument"
+	"trader/internal/journal"
 	"trader/internal/lang"
 	"trader/internal/market"
 	"trader/internal/notify"
@@ -212,7 +214,10 @@ type botSymbol struct {
 var sourceNames = map[string]string{"binance": "Binance", "binancef": "Binance vadeli", "hl": "Hyperliquid", "yahoo": "Yahoo"}
 
 func botSymbolOf(ref, name string) botSymbol {
-	prov, bare, _ := strings.Cut(ref, ":")
+	prov, bare, ok := strings.Cut(ref, ":")
+	if !ok { // one written down by hand, or imported
+		prov, bare = "", ref
+	}
 	if name == "" {
 		name = bare
 	}
@@ -552,24 +557,38 @@ func trimNum(v float64) string {
 	return s
 }
 
+// botTrades is the Journal's last trades, scored as its page scores them: R as it has
+// it, what a trade made where it has none, and a rate without those and the
+// breakevens. Backtests are no trades of the account.
 func (s *Server) botTrades(_ context.Context, c bot.Call) (bot.Reply, error) {
-	trades, err := s.store.JournalTrades(c.Owner, store.JournalQuery{Limit: 50})
+	trades, err := s.store.JournalTrades(c.Owner, store.JournalQuery{})
 	if err != nil {
 		return bot.Reply{}, err
 	}
+	set := defaultBookSettings()
+	if err := s.store.Pref(c.Owner, bookSettingsKey, &set); err != nil && !errors.Is(err, store.ErrNoPref) {
+		return bot.Reply{}, err
+	}
+	trades = slices.DeleteFunc(trades, func(t journal.Trade) bool { return t.Book != "" })
 	if len(trades) == 0 {
 		return bot.Reply{Text: "Günlüğünde işlem yok. Panelde Journal'dan ekleyebilir ya da Excel'den içe aktarabilirsin."}, nil
 	}
-	sort.SliceStable(trades, func(i, j int) bool { return trades[i].EntryTime.After(trades[j].EntryTime) })
-	closed, wins := 0, 0
-	totalR := 0.0
+	sort.SliceStable(trades, func(i, j int) bool { return trades[i].End().After(trades[j].End()) })
+	trades = trades[:min(len(trades), 50)]
+	closed, scored, wins, losses, totalR := 0, 0, 0, 0, 0.0
 	for i := range trades {
-		trades[i].Enrich()
-		if trades[i].Closed() {
-			closed++
-			totalR += trades[i].R
-			if trades[i].R > 0 {
+		if trades[i].Open() {
+			continue
+		}
+		closed++
+		if r, ok := trades[i].Result(); ok {
+			scored++
+			totalR += r
+			switch {
+			case r > set.BreakevenR:
 				wins++
+			case r < -set.BreakevenR:
+				losses++
 			}
 		}
 	}
@@ -583,15 +602,30 @@ func (s *Server) botTrades(_ context.Context, c bot.Call) (bot.Reply, error) {
 		if t.Side == "short" {
 			side = "short"
 		}
-		fmt.Fprintf(&b, "\n%s · %s %s · ", t.EntryTime.In(botZone).Format("02.01"), botSymbolOf(t.Symbol, "").name, side)
-		if t.Closed() {
-			fmt.Fprintf(&b, "%sR (%s)", signedNum(fmt.Sprintf("%.2f", t.R)), outcomeTR(t.Outcome))
-		} else {
+		fmt.Fprintf(&b, "\n%s · %s %s · ", t.End().In(botZone).Format("02.01"), botSymbolOf(t.Symbol, "").name, side)
+		r, ok := t.Result()
+		switch {
+		case t.Open():
 			b.WriteString("açık")
+		case ok:
+			fmt.Fprintf(&b, "%sR (%s)", plusMinus(r, ""), outcomeTR(t.Outcome))
+		case t.PnL != nil:
+			fmt.Fprintf(&b, "%s$ (%s)", plusMinus(*t.PnL, ""), outcomeTR(t.Outcome))
+		default:
+			fmt.Fprintf(&b, "— (%s)", outcomeTR(t.Outcome))
 		}
 	}
 	if closed > 0 {
-		fmt.Fprintf(&b, "\n\nSon %d işlemde %d kapalı · kazanma %%%d · toplam %sR", len(trades), closed, wins*100/closed, signedNum(fmt.Sprintf("%.2f", totalR)))
+		fmt.Fprintf(&b, "\n\nSon %d işlemde %d kapalı", len(trades), closed)
+		if n := wins + losses; n > 0 {
+			fmt.Fprintf(&b, " · kazanma oranı %d%%", int(math.Round(float64(wins)*100/float64(n))))
+		}
+		if scored > 0 {
+			fmt.Fprintf(&b, " · toplam %sR", plusMinus(totalR, ""))
+		}
+		if n := closed - scored; n > 0 {
+			fmt.Fprintf(&b, " · %d işlem R'siz", n)
+		}
 	}
 	return bot.Reply{Text: b.String()}, nil
 }

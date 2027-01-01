@@ -1651,6 +1651,9 @@ No finished trades yet. The ones you close on the demo and the ones you write do
 Journal'daki kartını aç
 Open its card in the Journal
 
+Hesapsız
+No account
+
 Bugün ›
 Today ›
 

@@ -44,6 +44,16 @@ func TestJournalMarkersByChartSymbol(t *testing.T) {
 		t.Fatalf("sonuç: R %v K/Z %v hesap %q, açık R %v", closed.R, closed.PnL, closed.Account, open.R)
 	}
 
+	// Where the money is known the arrow says the R the Journal does, commission in.
+	w, _ = do(t, h, "POST", "/api/journal", `{"symbol":"binance:SOLUSDT","side":"long","entryTime":"2026-12-03T10:00:00Z","entryPrice":100,"stopPrice":95,"exitTime":"2026-12-03T14:00:00Z","exitPrice":110,"outcome":"target","pnl":198,"riskUsd":100}`)
+	wantStatus(t, w, http.StatusOK)
+	w, _ = do(t, h, "GET", "/api/journal/markers?symbol=binance:SOLUSDT", "")
+	wantStatus(t, w, http.StatusOK)
+	got = nil
+	if err := json.Unmarshal(w.Body.Bytes(), &got); err != nil || len(got) != 1 || got[0].R == nil || *got[0].R != 1.98 {
+		t.Fatalf("parayla R: %+v %v", got, err)
+	}
+
 	w, _ = do(t, h, "GET", "/api/journal/markers", "")
 	wantStatus(t, w, http.StatusBadRequest)
 }

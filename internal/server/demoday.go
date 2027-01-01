@@ -72,9 +72,9 @@ func (s *Server) demoDay(w http.ResponseWriter, r *http.Request) {
 // as they closed, and what they stood at while they were open, at the close of the last
 // bar before each moment. trades are those that were open at from or since.
 func dayWorth(balance float64, trades []store.DemoPosition, bars map[string][]market.Candle, from, now time.Time) [][2]float64 {
-	// part is what a trade has booked by closing some of its lots; when is not kept
-	// beyond its last change, which stands for all of it.
-	part := func(p store.DemoPosition) (float64, time.Time) { return p.Realized, p.Changed }
+	// part is what a trade has booked by closing some of its lots, all of it at the
+	// last one's moment.
+	part := func(p store.DemoPosition) (float64, time.Time) { return p.Realized, p.Parted }
 	came := balance
 	for _, p := range trades {
 		if p.ExitTime != nil {

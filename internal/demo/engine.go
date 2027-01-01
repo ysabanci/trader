@@ -818,7 +818,7 @@ func (e *Engine) closePart(p store.DemoPosition, lots, price float64) (store.Dem
 	for i, x := range e.open[p.Symbol] {
 		if x.ID == p.ID {
 			x.Lots, x.ClosedLots, x.ClosedSum, x.Realized = left.Lots, left.ClosedLots, left.ClosedSum, left.Realized
-			x.Swapped = left.Swapped
+			x.Swapped, x.Parted = left.Swapped, left.Parted
 			e.open[p.Symbol][i] = x
 			left.MAE, left.MFE = x.MAE, x.MFE
 		}

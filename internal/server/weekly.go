@@ -85,7 +85,7 @@ func (s *Server) tellWeeks(now time.Time) {
 // weekText is an account's message for the week from monday, "" when it closed
 // no trade in it.
 func (s *Server) weekText(own string, monday time.Time) (string, error) {
-	trades, err := s.store.JournalTrades(own, store.JournalQuery{})
+	trades, err := s.store.BookTrades(own)
 	if err != nil {
 		return "", err
 	}
