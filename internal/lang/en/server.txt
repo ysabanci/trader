@@ -1181,6 +1181,53 @@ The firm doesn't state its share or how often payouts are taken.
 Hesap büyüdükçe pay da büyür; burada hesap büyümez.
 The share grows as the account does; the account doesn't grow here.
 
+# prop/facts.go
+
+Ücretini yalnız ödeme sayfasında gösteriyor.
+It shows its fee at the checkout alone.
+
+Bazı boyutların ücretini yalnız ödeme sayfasında gösteriyor.
+It shows the fee of some sizes at the checkout alone.
+
+Günün ne zaman döndüğünü yazmıyor; bu saat varsayılıyor.
+It doesn't say when the day turns; this hour is assumed.
+
+Neyle işlem yapılabildiğini yazmıyor; demoda hiçbir piyasa geri çevrilmiyor.
+It doesn't say what can be traded; the demo refuses no market.
+
+Yazmadığı piyasa: %s. Demoda geri çevrilmiyor.
+Market it says nothing of: %s. The demo doesn't refuse it.
+
+Komisyonunu yazmıyor; demoda kesilmiyor.
+It doesn't state its commission; the demo takes none.
+
+Okunduğu sayfa artık yok; eski rakam duruyor.
+The page it was read on is gone; the old figure stands.
+
+Kaldıraç değil, kontrat sınırı var; demoda sayılmıyor.
+It limits contracts, not leverage; the demo doesn't count them.
+
+Kaldıracını yazmıyor; demoda piyasanın alışıldık kaldıracı geçerli.
+It doesn't state its leverage; the demo goes by the market's usual one.
+
+Gecelik ücretini yazmıyor; demoda kesilmiyor.
+It doesn't state its overnight charge; the demo takes none.
+
+Aldığını yazıyor, oranını yazmıyor; FTMO'nun oranları sayılıyor.
+It says it charges, not how much; FTMO's rates stand in.
+
+Kâr payını yazmıyor; çoğu firmanınki olan %80 sayılıyor.
+It doesn't state its profit split; most firms' 80% is assumed.
+
+Kendi sayfasında bulunamadı; firmayı inceleyen sitelerden.
+Not found on its own pages; from sites that review the firm.
+
+Sayfası değişti, yenisine henüz bakılmadı.
+Its page has changed and nobody has looked at the new one yet.
+
+Sitesi otomatik okumaya kapalı; rakamlar arama motorundaki kopyasından.
+Its site is closed to automatic reading; the figures are from a search engine's copy.
+
 # prop/presets.go
 
 Günlük limit gün başındaki bakiyenin ya da net değerin yükseğinden ölçülür; gece açık kârla girdiysen gerçek taban daha yukarıdadır.
@@ -1464,6 +1511,15 @@ commission
 
 program bulunamadı: %s %s
 program not found: %s %s
+
+bu bilgi sen bakarken değişti; paneli kapatıp yeniden aç
+this changed while you were looking at it; close the panel and open it again
+
+not en çok %d karakter olabilir
+a note can be %d characters at most
+
+bilgi bulunamadı: %s %s
+not known of: %s %s
 
 Prop firma kuralları
 Prop firm rules

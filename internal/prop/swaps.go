@@ -57,19 +57,24 @@ const SwapsRead = "2026-12-29"
 //go:embed swaps.txt
 var swapsText string
 
-var swapTables = parseSwaps(swapsText)
+var swapTables, swapTablePages = parseSwaps(swapsText)
 
 // parseSwaps reads swaps.txt: a firm, its page, and a line to an instrument or class.
-func parseSwaps(text string) map[string]map[string]SwapRate {
-	out, table := map[string]map[string]SwapRate{}, map[string]SwapRate(nil)
+func parseSwaps(text string) (out map[string]map[string]SwapRate, pages map[string]string) {
+	out, pages = map[string]map[string]SwapRate{}, map[string]string{}
+	table, firm := map[string]SwapRate(nil), ""
 	for line := range strings.Lines(text) {
 		line = strings.TrimSpace(line)
-		if firm, titled := strings.CutPrefix(line, "## "); titled {
-			table = map[string]SwapRate{}
+		if name, titled := strings.CutPrefix(line, "## "); titled {
+			firm, table = name, map[string]SwapRate{}
 			out[firm] = table
 			continue
 		}
-		if line == "" || strings.HasPrefix(line, "#") || strings.HasPrefix(line, "https://") {
+		if strings.HasPrefix(line, "https://") {
+			pages[firm] = line
+			continue
+		}
+		if line == "" || strings.HasPrefix(line, "#") {
 			continue
 		}
 		f := strings.Fields(line)
@@ -86,7 +91,7 @@ func parseSwaps(text string) map[string]map[string]SwapRate {
 		}
 		table[f[0]] = SwapRate{Long: swapNumber(line, f[2]) * point, Short: swapNumber(line, f[3]) * point, Pct: pct}
 	}
-	return out
+	return out, pages
 }
 
 func swapNumber(line, s string) float64 {

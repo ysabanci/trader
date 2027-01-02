@@ -369,3 +369,91 @@ func TestCorrectRefusesWhatCannotBeOffered(t *testing.T) {
 		t.Fatalf("düzeltme firmayı değiştirdi: %+v", got)
 	}
 }
+
+// looked is one thing known of a firm as the administrator sees it.
+func (r *rig) looked(t *testing.T, firm, kind string) Fact {
+	t.Helper()
+	for _, f := range r.state(t, firm).Facts {
+		if f.Kind == kind {
+			return f
+		}
+	}
+	t.Fatalf("bilgi yok: %s %s", firm, kind)
+	return Fact{}
+}
+
+func (r *rig) mark(t *testing.T, firm, kind, note string) {
+	t.Helper()
+	if _, err := r.Mark(firm, kind, r.looked(t, firm, kind).Print, note); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// A mark made by hand is on the value that was looked at: it outlives a restart, and goes
+// when the value does.
+func TestAMarkLastsAsLongAsItsValue(t *testing.T) {
+	r := newRig(t)
+	r.mark(t, "FTMO", "fees", "")
+	r.mark(t, "FTMO", "costs", " Lot başına 6 $ ")
+	if f := r.looked(t, "FTMO", "fees"); f.Mark == nil || f.Mark.Note != "" || !f.Mark.At.Equal(r.clock) {
+		t.Fatalf("işaret: %+v", f.Mark)
+	}
+	r.start(t, r.Mirror)
+	if f := r.looked(t, "FTMO", "costs"); f.Mark == nil || f.Mark.Note != "Lot başına 6 $" {
+		t.Fatalf("yeniden başlayınca: %+v", f.Mark)
+	}
+	p := r.offer(t, "FTMO", "2-Step")
+	p.Sizes = slices.Clone(p.Sizes)
+	p.Sizes[0].Fee++
+	if err := r.Correct(p); err != nil {
+		t.Fatal(err)
+	}
+	if r.looked(t, "FTMO", "fees").Mark != nil || r.looked(t, "FTMO", "costs").Mark == nil {
+		t.Fatal("düzeltilen ücretin işareti durdu ya da komisyonunki gitti")
+	}
+	if err := r.Restore("FTMO", "2-Step"); err != nil {
+		t.Fatal(err)
+	}
+	if r.looked(t, "FTMO", "fees").Mark == nil {
+		t.Fatal("ilk haline dönen ücretin işareti dönmedi")
+	}
+	if err := r.Unmark("FTMO", "fees"); err != nil || r.looked(t, "FTMO", "fees").Mark != nil {
+		t.Fatalf("geri alınan işaret: %v", err)
+	}
+}
+
+// An hour the firm does not state is assumed until somebody puts one in.
+func TestAnHourPutInByHandIsNotAssumed(t *testing.T) {
+	r := newRig(t)
+	if f := r.looked(t, "TradeDay", "reset"); f.State != prop.Missing {
+		t.Fatalf("yazmadığı saat: %+v", f)
+	}
+	for _, own := range r.state(t, "TradeDay").Programs {
+		p := own.Preset
+		p.Rules.ResetHour = 18
+		if err := r.Correct(p); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if f := r.looked(t, "TradeDay", "reset"); f.State != prop.Found {
+		t.Fatalf("elle yazılan saat: %+v", f)
+	}
+}
+
+// Rules and fees marked right on the list are the monthly look at a firm no program reads.
+func TestMarkingRulesAndFeesIsALook(t *testing.T) {
+	r := newRig(t)
+	r.clock = readOn(prop.Presets(), "Breakout").Add(33 * 24 * time.Hour)
+	r.mark(t, "Breakout", "rules", "")
+	if s := r.state(t, "Breakout"); s.State != Due {
+		t.Fatalf("yalnız kurallara bakılınca: %s", s.State)
+	}
+	r.mark(t, "Breakout", "fees", "100K 500 $ olmuş")
+	if s := r.state(t, "Breakout"); s.State != Due {
+		t.Fatalf("ücreti yanlış bulununca: %s", s.State)
+	}
+	r.mark(t, "Breakout", "fees", "")
+	if s := r.state(t, "Breakout"); s.State != Manual || !s.Confirmed.Equal(r.clock) {
+		t.Fatalf("ikisine de bakılınca: %s %s", s.State, s.Confirmed)
+	}
+}

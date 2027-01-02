@@ -3,6 +3,7 @@ package server
 import (
 	"encoding/json"
 	"net/http"
+	"net/http/httptest"
 	"strings"
 	"testing"
 
@@ -49,6 +50,8 @@ func TestPropRulesAreTheAdministratorsAlone(t *testing.T) {
 		{"POST", "/api/admin/prop-rules/confirm", `{"firm":"Breakout"}`},
 		{"PUT", "/api/admin/prop-rules/program", string(body)},
 		{"DELETE", "/api/admin/prop-rules/program?firm=FTMO&program=2-Step", ""},
+		{"POST", "/api/admin/prop-rules/mark", `{"firm":"FTMO","kind":"rules","print":"x"}`},
+		{"DELETE", "/api/admin/prop-rules/mark?firm=FTMO&kind=rules", ""},
 	} {
 		for who, cookie := range map[string]*http.Cookie{"üye": member, "misafir": guest, "kimse": nil} {
 			got := e.do(c.method, c.path, reqOpts{cookie: cookie, https: true, site: "same-origin", body: c.body}).Code
@@ -64,7 +67,7 @@ func TestPropRulesAreTheAdministratorsAlone(t *testing.T) {
 	// The administrator sees every firm and puts a programme right; members
 	// are offered it at once, without the administrator's side of it.
 	list := e.do("GET", "/api/admin/prop-rules", reqOpts{cookie: e.admin, https: true})
-	if list.Code != 200 || strings.Count(list.Body.String(), `"state":`) != len(prop.Firms()) {
+	if list.Code != 200 || strings.Count(list.Body.String(), `"programs":`) != len(prop.Firms()) {
 		t.Fatalf("yönetici listesi: %d %.200s", list.Code, list.Body)
 	}
 	if got := e.do("PUT", "/api/admin/prop-rules/program", reqOpts{cookie: e.admin, https: true, site: "same-origin", body: string(body)}); got.Code != http.StatusBadRequest && got.Code != 200 {
@@ -82,12 +85,68 @@ func TestPropRulesAreTheAdministratorsAlone(t *testing.T) {
 	if fee := presets[0]["sizes"].([]any)[0].(map[string]any)["fee"]; fee != 95.0 {
 		t.Fatalf("üyeye eski ücret geldi: %v", fee)
 	}
-	for _, private := range []string{"edited", "report", "error", "pages"} {
+	for _, private := range []string{"edited", "report", "error", "pages", "facts", "mark"} {
 		if _, ok := presets[0][private]; ok {
 			t.Errorf("üyeye yönetici alanı gidiyor: %s", private)
 		}
 	}
 	if s := e.do("GET", "/api/admin/health", reqOpts{cookie: e.admin, https: true}).Body.String(); !strings.Contains(s, `"key":"prop-rules"`) {
 		t.Error("Sistem sayfasında satır yok")
+	}
+}
+
+// What the administrator finds by hand is kept beside the value it was found of.
+func TestTheAdministratorMarksWhatTheyLookedAt(t *testing.T) {
+	e := newSignupEnv(t)
+	w, err := propwatch.New(e.st)
+	if err != nil {
+		t.Fatal(err)
+	}
+	e.srv.SetPropWatch(w)
+	fact := func() (f propwatch.Fact) {
+		t.Helper()
+		var got struct{ Firms []propwatch.Status }
+		if err := json.Unmarshal(e.do("GET", "/api/admin/prop-rules", reqOpts{cookie: e.admin, https: true}).Body.Bytes(), &got); err != nil {
+			t.Fatal(err)
+		}
+		for _, s := range got.Firms {
+			for _, x := range s.Facts {
+				if s.Firm == "Atlas Funded" && x.Kind == "costs" {
+					f = x
+				}
+			}
+		}
+		return f
+	}
+	mark := func(firm, kind, seen, note string) int {
+		body, _ := json.Marshal(map[string]string{"firm": firm, "kind": kind, "print": seen, "note": note})
+		return e.do("POST", "/api/admin/prop-rules/mark", reqOpts{cookie: e.admin, https: true, site: "same-origin", body: string(body)}).Code
+	}
+	f := fact()
+	if f.State != prop.Partly || f.Mark != nil || f.Why == "" || len(f.Pages) == 0 {
+		t.Fatalf("ilk hali: %+v", f)
+	}
+	for _, c := range []struct {
+		firm, kind, seen, note string
+		want                   int
+	}{
+		{"Atlas Funded", "costs", "eski", "", http.StatusConflict},
+		{"Atlas Funded", "yok", f.Print, "", http.StatusBadRequest},
+		{"Yok", "costs", f.Print, "", http.StatusBadRequest},
+		{"Atlas Funded", "costs", f.Print, strings.Repeat("ü", 501), http.StatusBadRequest},
+	} {
+		if got := mark(c.firm, c.kind, c.seen, c.note); got != c.want {
+			t.Errorf("%s %s %q: %d, istenen %d", c.firm, c.kind, c.seen, got, c.want)
+		}
+	}
+	if fact().Mark != nil {
+		t.Fatal("geri çevrilen işaret kondu")
+	}
+	wantStatus(t, &httptest.ResponseRecorder{Code: mark("Atlas Funded", "costs", f.Print, " Lot başına 7 $ ")}, 200)
+	if m := fact().Mark; m == nil || m.Note != "Lot başına 7 $" || m.At.IsZero() {
+		t.Fatalf("not: %+v", m)
+	}
+	if got := e.do("DELETE", "/api/admin/prop-rules/mark?firm=Atlas+Funded&kind=costs", reqOpts{cookie: e.admin, https: true, site: "same-origin"}); got.Code != http.StatusNoContent || fact().Mark != nil {
+		t.Fatalf("geri alma: %d %+v", got.Code, fact().Mark)
 	}
 }

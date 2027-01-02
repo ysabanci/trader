@@ -204,6 +204,16 @@ CREATE TABLE IF NOT EXISTS prop_programs (
   updated INTEGER NOT NULL,
   PRIMARY KEY (firm, program)
 );
+-- What the administrator found looking at one kind of what is known of a firm by hand.
+-- seen is the value they looked at (prop.Fact): for another one it says nothing.
+CREATE TABLE IF NOT EXISTS prop_marks (
+  firm   TEXT NOT NULL,
+  kind   TEXT NOT NULL,
+  seen   TEXT NOT NULL,
+  note   TEXT NOT NULL DEFAULT '',
+  marked INTEGER NOT NULL,
+  PRIMARY KEY (firm, kind)
+);
 `
 
 // PropFirm is one firm's pages against its programmes. The digests are the
@@ -285,6 +295,47 @@ func (s *Store) SavePropProgram(p PropProgram) error {
 // DeletePropProgram takes a correction back.
 func (s *Store) DeletePropProgram(firm, program string) error {
 	_, err := s.db.Exec(`DELETE FROM prop_programs WHERE firm=? AND program=?`, firm, program)
+	return err
+}
+
+// PropMark is what the administrator found looking at one thing known of a firm by hand:
+// that it is right, or Note, which says what is right instead.
+type PropMark struct {
+	Firm, Kind, Seen string
+	Note             string
+	Marked           time.Time
+}
+
+// PropMarks returns the marks made so far.
+func (s *Store) PropMarks() ([]PropMark, error) {
+	rows, err := s.db.Query(`SELECT firm, kind, seen, note, marked FROM prop_marks ORDER BY firm, kind`)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []PropMark
+	for rows.Next() {
+		var m PropMark
+		var marked int64
+		if err := rows.Scan(&m.Firm, &m.Kind, &m.Seen, &m.Note, &marked); err != nil {
+			return nil, err
+		}
+		m.Marked = milli(marked)
+		out = append(out, m)
+	}
+	return out, rows.Err()
+}
+
+// SavePropMark stores a mark in place of an earlier one.
+func (s *Store) SavePropMark(m PropMark) error {
+	_, err := s.db.Exec(`INSERT OR REPLACE INTO prop_marks (firm, kind, seen, note, marked) VALUES (?,?,?,?,?)`,
+		m.Firm, m.Kind, m.Seen, m.Note, unmilli(m.Marked))
+	return err
+}
+
+// DeletePropMark takes a mark back.
+func (s *Store) DeletePropMark(firm, kind string) error {
+	_, err := s.db.Exec(`DELETE FROM prop_marks WHERE firm=? AND kind=?`, firm, kind)
 	return err
 }
 
