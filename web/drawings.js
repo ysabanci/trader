@@ -55,6 +55,7 @@ export class DrawingLayer {
     //   locked   selectable, so it can be unlocked, but never dragged
     //   z        paint order; bring-to-front / send-to-back move it
     this.items = [];
+    this.asked = null;           // the stored set on its way; no other answer is taken
     this.saveTimers = new Map(); // id -> pending debounced save
     this.times = [];        // sorted bar times, for logical<->time mapping
     this.barSeconds = 60;
@@ -136,21 +137,25 @@ export class DrawingLayer {
       this.changed();
       return;
     }
-    // Gone before the answer, not with it: an answer that never came left the
-    // last symbol's objects on this one's chart.
-    this.items = [];
-    this.undoStack = [];
-    this.redoStack = [];
     await this.load();
   }
 
   async load() {
     if (!this.symbol) return;
+    // Gone before the answer, not with it: an answer that never came left the
+    // last symbol's objects on this one's chart, and one of them changed in the
+    // meantime would be saved among this one's.
     this.snapshot = null;
-    const rows = await api(`/api/drawings?${this.query()}`);
-    this.items = sortByZ((rows || []).map(fromRow));
+    this.items = [];
     this.undoStack = [];
     this.redoStack = [];
+    const asked = this.asked = {};
+    const rows = await api(`/api/drawings?${this.query()}`);
+    if (this.asked !== asked) return; // another set has been asked for since
+    // What was drawn while the answer was on its way is here as it is now; the
+    // answer has it as it was, or has one that is gone again.
+    const since = new Set([...this.undoStack, ...this.redoStack].flatMap(touched));
+    this.items = sortByZ([...(rows || []).map(fromRow).filter((i) => !since.has(i.id)), ...this.items]);
     this.fillCache.clear();
     this.changed();
   }
@@ -1358,6 +1363,7 @@ export class DrawingLayer {
   // only read here, and the owner calls this again after each change.
   mirror(from) {
     this.symbol = from.symbol;
+    this.asked = null;
     this.items = from.items;
     this.snapshot = from.snapshot;
     this.hidden = from.hidden;
@@ -1380,6 +1386,7 @@ export class DrawingLayer {
   // is refused until load() brings the live objects back.
   showSnapshot(items, info) {
     this.cancel();
+    this.asked = null;
     this.snapshot = info || {};
     this.selected = null;
     this.items = (items || []).filter((it) => it && TOOLS[it.tool]).map((it, i) => ({
@@ -1412,6 +1419,9 @@ export class DrawingLayer {
 function isBox(tool) {
   return ["rectangle", "fvg", "orderBlock", "breaker", "measure", "dataRange", "priceRange", "dateRange", "flatChannel", "gannBox", "gannSquare"].includes(tool);
 }
+
+// touched names the objects a recorded edit is about.
+const touched = (op) => (op.op === "batch" ? op.ops.flatMap(touched) : [op.id ?? op.item.id]);
 
 // fromRow reads a stored object. Fields added later are absent on objects
 // saved before them, and absent means the old behaviour: shown everywhere,
