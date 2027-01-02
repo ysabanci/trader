@@ -3,7 +3,7 @@
 // another firm's can be charged instead, or nobody's.
 
 import { $, el, refill, figures, post, guard, placeMenu } from "./core.js";
-import { loadPresets, costText, costList, swapText } from "./proppick.js";
+import { loadPresets, costText, costList, swapText, leverList, SECONDHAND } from "./proppick.js";
 
 const NONE = "none"; // store.DemoNoFees
 const MARKETS = [["forex", "Forex ve CFD"], ["crypto", "Kripto"]];
@@ -28,8 +28,9 @@ function choices(presets, market) {
   return out;
 }
 
-// about says what is taken and what the number leaves out.
-function about(f, setting) {
+// about says what is taken and what the number leaves out, then what is lent.
+const about = (f, setting) => [...taken(f, setting), ...lent(f.leverage)];
+function taken(f, setting) {
   if (setting === NONE) return ["Demo işlemlerinden komisyon ve swap kesilmiyor."];
   if (!f.firm) return ["Prop panelinde hesabını seçersen firmanın komisyonu buradan da kesilir. Şimdilik komisyon yok."];
   if (!f.costs) return [`${f.firm} komisyonunu açık bir sayfada yazmıyor; bu yüzden kesilmiyor.`, ...nights(f)];
@@ -43,6 +44,13 @@ function about(f, setting) {
     ...nights(f),
   ].filter(Boolean);
 }
+
+// lent says what a position may be worth: no more opens than the leverage carries.
+const lent = (l) => [
+  el("p", {}, figures(l ? `Kaldıraç (${l.firm}): ${leverList(l.of).map((x) => x.join(" ")).join(", ")}. Demo, bunun yetmediği lotu açmaz.`
+    : "Kaldıraç kriptoda 1:10, endekste 1:200, diğerlerinde 1:100. Demo, bunun yetmediği lotu açmaz.")),
+  l?.note, l?.secondhand ? SECONDHAND : null,
+].filter(Boolean);
 
 // nights says what a position held overnight pays.
 function nights(f) {
@@ -63,16 +71,16 @@ export async function openFees(anchor, view, got) {
   const freeRow = el("label", { class: "df-free" }, [el("span", { text: "Swapsız hesap" }), free]);
   const close = () => { node.remove(); document.removeEventListener("pointerdown", outside, true); };
   const outside = (ev) => { if (!node.contains(ev.target) && !anchor.contains(ev.target)) close(); };
-  const node = el("div", { class: "popover demo-fees", id: "demo-fees", role: "dialog", "aria-label": "Demo komisyonu", onkeydown: (ev) => { if (ev.key === "Escape") { close(); anchor.focus(); } } }, [
-    el("div", { class: "pop-head" }, [el("span", { text: "Demo komisyonu" }), el("button", { type: "button", class: "ghost small", title: "Kapat", "aria-label": "Kapat", text: "✕", onclick: close })]),
-    el("div", { class: "df-body" }, [el("label", {}, ["Kimin komisyonu kesilsin", pick]), text, freeRow]),
+  const node = el("div", { class: "popover demo-fees", id: "demo-fees", role: "dialog", "aria-label": "Komisyon ve kaldıraç", onkeydown: (ev) => { if (ev.key === "Escape") { close(); anchor.focus(); } } }, [
+    el("div", { class: "pop-head" }, [el("span", { text: "Komisyon ve kaldıraç" }), el("button", { type: "button", class: "ghost small", title: "Kapat", "aria-label": "Kapat", text: "✕", onclick: close })]),
+    el("div", { class: "df-body" }, [el("label", {}, [view.account.rules ? "Kimin komisyonu kesilsin" : "Kimin komisyonu ve kaldıracı", pick]), text, freeRow]),
   ]);
   const own = view.account.fees === "" ? view.fees.firm : "";
   refill(pick,
     el("option", { value: "", text: own ? `Prop hesabımın firması (${own})` : "Prop hesabımın firması" }),
     el("option", { value: NONE, text: "Komisyonsuz" }),
     ...MARKETS.map(([id, label]) => el("optgroup", { label }, choices(presets, id).map((o) => el("option", { value: o.value, text: o.name })))));
-  const show = (fees, setting) => { freeRow.hidden = !fees.swap?.sellsFree; free.checked = !!fees.swapFree; refill(text, ...about(fees, setting).map((t) => (typeof t === "string" ? el("p", { text: t })
+  const show = (fees, setting) => { freeRow.hidden = !fees.swap?.sellsFree; free.checked = !!fees.swapFree; refill(text, ...about(fees, setting).map((t) => (typeof t === "string" ? el("p", { text: t }) : !Array.isArray(t) ? t
     : el("div", { class: "df-costs" }, t.map(([name, cost]) => el("div", {}, [el("span", { text: name }), " ", el("span", {}, figures(cost))])))))); };
   // A programme priced like another of its firm is chosen by that one's name.
   const all = MARKETS.flatMap(([id]) => choices(presets, id)), [firm, program] = view.account.fees.split("|");

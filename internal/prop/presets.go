@@ -54,6 +54,9 @@ type Preset struct {
 	Swap *SwapPolicy `json:"swap,omitempty"`
 	// Markets is what its accounts can deal in, nil where the firm does not say.
 	Markets *Markets `json:"markets,omitempty"`
+	// Leverage is how many times its margin a position may be worth, nil where the firm
+	// does not say.
+	Leverage *Leverage `json:"leverage,omitempty"`
 	// Payout is how its funded account pays, in the money of its first size; a demo's
 	// is made for its own (PayoutOf).
 	Payout *Payout `json:"payout,omitempty"`
@@ -196,7 +199,7 @@ func (b *book) add(firm string, list ...Preset) {
 			p.FeeCurrency = "USD"
 		}
 		p.Costs, p.DayHigher = costsOf(firm, p.Program), strings.Contains(p.Rules.Note, higher)
-		p.Markets, p.Swap = markets[firm], SwapPolicyOf(firm)
+		p.Markets, p.Swap, p.Leverage = markets[firm], SwapPolicyOf(firm), LeverageOf(firm, p.Program)
 		p.Phases = Funded(p.Phases, Phase{Name: FundedPhase})
 		// What a day may make of the profit holds up a payout there, not a pass.
 		pays := PayoutOf(firm, p.Program, p.Sizes[0].InitialBalance)

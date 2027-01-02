@@ -1414,9 +1414,6 @@ charged, at its own rates
 swapsız hesabı da var
 it sells a swap-free account too
 
-`${dayText(p.swap.read)}'da okundu`
-`read on ${dayText(p.swap.read)}`
-
 Prop panelinde hesabını seçersen firmanın komisyonu buradan da kesilir. Şimdilik komisyon yok.
 If you pick your account in the Prop panel, the firm's commission is charged here too. No commission for now.
 
@@ -1432,11 +1429,14 @@ It charges this only on a funded account; you're in an evaluation, so it isn't c
 Bu sayı firmayı inceleyen sitelerden; kendi panelinle karşılaştır.
 This figure comes from sites that review the firm; compare it with your own panel.
 
-Demo komisyonu
-Demo commission
+Komisyon ve kaldıraç
+Commission and leverage
 
 Kimin komisyonu kesilsin
 Whose commission to charge
+
+Kimin komisyonu ve kaldıracı
+Whose commission and leverage
 
 `Prop hesabımın firması (${own})`
 `My prop account's firm (${own})`
@@ -2058,6 +2058,27 @@ enter a stop to size by risk
 
 `en küçük lot (${lotsText(least)}) bile bu riski aşar`
 `even the smallest lot (${lotsText(least)}) risks more than that`
+
+`teminat en çok ${lotsText(most)} lota yetiyor, risk ${(most * lost / bal * 100).toFixed(2)}% olur`
+`the margin is enough for ${lotsText(most)} at most, which risks ${(most * lost / bal * 100).toFixed(2)}%`
+
+`en çok ${n < 1e4 ? lotsText(n) : compact(Math.floor(n / unit) * unit)}`
+`at most ${n < 1e4 ? lotsText(n) : compact(Math.floor(n / unit) * unit)}`
+
+`teminat yetmiyor: ${mostText(can, has)} lot açılabilir`
+`not enough margin: you can open ${mostText(can, has)}`
+
+`1 lot ${money(can.lot)} $ teminat ister, boşta ${money(Math.max(0, can.free))} $ var\nKaldıraç 1:${can.lever}${can.firm ? ` (${can.firm})` : ""}`
+`1 lot needs $${money(can.lot)} of margin, $${money(Math.max(0, can.free))} is free\nLeverage 1:${can.lever}${can.firm ? ` (${can.firm})` : ""}`
+
+`boştaki teminat şimdi ${lotsText(mostLots(can.free, can.lot))} lota yetiyor; dolarken de yetmezse emir iptal olur`
+`the free margin is now enough for ${lotsText(mostLots(can.free, can.lot))}; if it still isn't when the order fills, the order is canceled`
+
+`teminat yetmiyor: en çok ${mostLots(has, takes)} lot açılabilir`
+`not enough margin: you can open at most ${mostLots(has, takes)}`
+
+`${orderName(p)} emri iptal: teminat yetmedi`
+`${orderName(p)} order canceled: not enough margin`
 
 Emir ver
 Order
@@ -3277,8 +3298,29 @@ Commission (once funded)
 piyasa listesi
 list of markets
 
-`${dayText(p.checked || p.read)}'da okundu`
-`read on ${dayText(p.checked || p.read)}`
+`okundu: ${dayText(iso)}`
+`read on ${dayText(iso)}`
 
-Demo bu listede olmayanı açtırmaz, komisyonu da keser. Geçerli olan her zaman firmanın kendi panelidir.
-The demo opens nothing that is not listed here and charges the commission too. The firm's own dashboard always has the last word.
+`Demo ${p.markets ? "bu listede olmayanı ve " : ""}kaldıracın yetmediği lotu açtırmaz${costText(p.costs) ? ", komisyonu da keser" : ""}. Geçerli olan her zaman firmanın kendi panelidir.`
+`The demo opens ${p.markets ? "nothing that is not listed here and " : ""}no more lots than the leverage allows${costText(p.costs) ? ", and charges the commission too" : ""}. The firm's own dashboard always has the last word.`
+
+bu listede olmayanı ve
+nothing that is not listed here and
+
+, komisyonu da keser
+, and charges the commission too
+
+Kaldıraç
+Leverage
+
+kaldıraç
+leverage
+
+`Kaldıraç (${l.firm}): ${leverList(l.of).map((x) => x.join(" ")).join(", ")}. Demo, bunun yetmediği lotu açmaz.`
+`Leverage (${l.firm}): ${leverList(l.of).map((x) => x.join(" ")).join(", ")}. The demo opens no more lots than that allows.`
+
+Kaldıraç kriptoda 1:10, endekste 1:200, diğerlerinde 1:100. Demo, bunun yetmediği lotu açmaz.
+Leverage is 1:10 on crypto, 1:200 on indices and 1:100 on the rest. The demo opens no more lots than that allows.
+
+Kaldıraç firmayı inceleyen sitelerden; kendi panelinle karşılaştır.
+The leverage comes from sites that review the firm; compare it with your own panel.

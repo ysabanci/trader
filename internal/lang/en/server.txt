@@ -375,6 +375,9 @@ the price feed has stopped; you can't trade until a live price arrives
 📈 %s %s %s %s @ %s (%s doldu)%s
 📈 %s %s %s %s @ %s (%s filled)%s
 
+%s mumunda
+%s candle
+
 sembol gerekli
 symbol is required
 
@@ -440,6 +443,23 @@ price must be greater than zero; SL and TP must not be negative
 
 lot negatif olamaz
 lots can't be negative
+
+# demo/margin.go
+
+teminat yetmiyor
+not enough margin
+
+%w: %s lot 1:%s kaldıraçla %s $ ister, %s %s $ var; en çok %s lot açılabilir
+%[1]w: a size of %[2]s at 1:%[3]s leverage needs $%[4]s, with $%[6]s %[5]s; the most you can open is %[7]s
+
+boşta
+free
+
+hesapta
+in the account
+
+⚠️ %s %s %s %s %s emri iptal: teminat yetmedi%s
+⚠️ %s %s %s %s %s order canceled: not enough margin%s
 
 # demo/trial.go
 
@@ -1084,6 +1104,44 @@ could not read the share
 
 bilinmeyen koşul
 unknown condition
+
+# prop/leverage.txt
+
+Hesabın boyutuna göre açık lotun toplamını da sınırlıyor; o burada sayılmıyor.
+It also caps the total open lots by account size; that isn't counted here.
+
+Yalnız “1:100'e kadar” diyor, piyasa piyasa yazmıyor.
+It only says "up to 1:100", not market by market.
+
+Match-Trader ve MT5 hesabının oranları; CFT Terminal ve Bybit'te boyuta bakmadan 1:100'e kadar.
+These are for Match-Trader and MT5 accounts; on CFT Terminal and Bybit it is up to 1:100 at any size.
+
+Hesap ve piyasa için ayrı oran yazıyor, düşüğü sayılıyor; petrolde metalinki. Açık işlemlerin toplam değeri de bakiyenin 12.5 katını geçemez, o burada sayılmıyor.
+It states one ratio for the account and one for the market, and the lower is used; for oil, the metals' one. The total value of open trades can't exceed 12.5 times the balance either; that isn't counted here.
+
+Swing hesabınınki daha düşük: forex 1:30, altın ve endeks 1:15.
+A Swing account has less: forex 1:30, gold and indices 1:15.
+
+Fonlanmış hesapta metal, enerji ve endekste lot büyüdükçe oranı düşürdüğü de yazılıyor.
+On the funded account it is also said to lower the ratio on metals, energy and indices as the size grows.
+
+Ek ücretle forex ve altında 1:50'ye çıkıyor.
+For an extra fee it goes up to 1:50 on forex and gold.
+
+Kaldıracı sen seçiyorsun; çoğu paritede 1:50 ile 1:100 arası açık.
+You choose the leverage yourself; on most pairs it can be 1:50 to 1:100.
+
+Fonlanmış hesapta metal, petrol ve endeksteki 1:5'in geçici olduğunu yazıyor.
+It says the 1:5 on metals, oil and indices on the funded account is temporary.
+
+Petrolünkini yazmıyor, metalinki sayılıyor.
+It doesn't state the one for oil; the metals' one is used.
+
+Pro Growth'unkini yazmıyor, Hyper Growth'unki sayılıyor.
+It doesn't state the one for Pro Growth; Hyper Growth's is used.
+
+Lot büyüdükçe oranı düşürüyor, altında yarım lottan sonra; burada en yükseği sayılıyor, gerçekte daha az lot açılır.
+It lowers the ratio as the size grows, on gold past half a lot; the highest is used here, so in reality fewer lots can be opened.
 
 # prop/payouts.txt
 

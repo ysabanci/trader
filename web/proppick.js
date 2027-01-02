@@ -105,9 +105,28 @@ export const swapText = (p) => (!p ? [] : [
   p.sellsFree ? "swapsız hesabı da var" : null,
 ].filter(Boolean));
 
+// leverageAt is a programme's leverage on one of its accounts (prop.Leverage.At).
+export const leverageAt = (l, funded, size) => (l.where || []).reduce((of, w) => ((funded || !w.funded) && size >= (w.from || 0) ? { ...of, ...w.of } : of), l.of);
+
+// leverList says it class by class, from the least to the most where single instruments
+// have their own.
+const KIND = [["metals", /^X[A-Z]{2}USD$|^COPPER$/], ["energy", /OIL$|^NATGAS$/], ["indices", /^[A-Z]+\d+$|^DXY$/], ["forex", /^[A-Z]{6}$/], ["crypto", /./]];
+const kindOf = (name) => (name in CALLED ? name : KIND.find(([, re]) => re.test(name))[0]);
+export function leverList(of) {
+  return Object.entries(CALLED).flatMap(([k, name]) => {
+    const has = Object.keys(of).filter((n) => kindOf(n) === k).map((n) => of[n]);
+    if (!has.length) return [];
+    const least = Math.min(...has), most = Math.max(...has);
+    return [[name, least === most ? `1:${most}` : `1:${least}–1:${most}`]];
+  });
+}
+
+export const SECONDHAND = "Kaldıraç firmayı inceleyen sitelerden; kendi panelinle karşılaştır.";
+
 const sizeName = (s) => `${s.initialBalance / 1000}K`;
 const feeText = (p, fee) => `${money(fee).replace(/\.00$/, "")} ${{ USD: "$", EUR: "€" }[p.feeCurrency] || p.feeCurrency}`;
 const dayText = (iso) => new Date(iso).toLocaleDateString("tr-TR", { day: "numeric", month: "long", year: "numeric" });
+const readOn = (iso) => `okundu: ${dayText(iso)}`;
 
 // testsOf is how many tests a programme has before its funded account.
 const testsOf = (p) => p.phases.filter((x) => x.profitTargetPct > 0).length;
@@ -129,23 +148,25 @@ function aims(p) {
 
 // sourceNote is what to know before a programme is chosen, a line to each: the
 // price, what can be dealt in, what dealing costs, and where the numbers are from.
-function sourceNote(p, size) {
+function sourceNote(p, size, funded) {
   const line = (name, ...said) => el("div", { class: "pp-fact" }, [el("span", { text: name }), el("div", {}, said)]);
   const said = (text, cls = "") => el("p", { class: cls, text });
   return [
     line("Ücret", ...figures(size.fee ? `${feeText(p, size.fee)}${p.monthly ? ", her ay" : ", tek sefer"}; indirimler hariç` : "yalnız ödeme sayfasında gösteriyor")),
     p.markets ? line("Piyasalar", ...marketNodes(p.markets)) : null,
     costText(p.costs) ? line(p.costs.fundedOnly ? "Komisyon (fonlanınca)" : "Komisyon", ...costList(p.costs).map((x) => el("span", {}, figures(x.join(" "))))) : null,
+    p.leverage ? el("div", { class: "pp-fact", title: p.leverage.note || null }, [el("span", { text: "Kaldıraç" }), el("div", {},
+      leverList(leverageAt(p.leverage, funded, size.initialBalance)).map((x) => el("span", {}, figures(x.join(" ")))))]) : null,
     p.payout ? line("Kâr payı", ...payText(p.payout).map((x) => el("span", {}, figures(x)))) : null,
     p.swap ? el("div", { class: "pp-fact", title: p.swap.note || null }, [el("span", { text: "Gecelik swap" }), el("div", {}, [
-      ...swapText(p.swap).map((text) => el("span", { text })), el("small", { text: `${dayText(p.swap.read)}'da okundu` })])]) : null,
-    line("Kaynak", extLink(p.source, new URL(p.source).hostname.replace(/^www\./, "")), p.markets ? ", " : null, p.markets ? extLink(p.markets.page, "piyasa listesi") : null,
-      " · ", `${dayText(p.checked || p.read)}'da okundu`),
+      ...swapText(p.swap).map((text) => el("span", { text })), el("small", { text: readOn(p.swap.read) })])]) : null,
+    line("Kaynak", extLink(p.source, new URL(p.source).hostname.replace(/^www\./, "")), " · ", readOn(p.checked || p.read),
+      ...[p.markets && extLink(p.markets.page, "piyasa listesi"), p.leverage && extLink(p.leverage.source, "kaldıraç")].filter(Boolean).flatMap((a) => [" · ", a])),
     p.changed ? said("Firma sayfasını o günden sonra değiştirdi, bu sayılar eskimiş olabilir.", "warn") : null,
     p.assumedReset ? said("Sıfırlama saatini yazmıyor; sunucunun gece yarısı varsayıldı, panelinden kontrol et.") : null,
+    p.leverage?.secondhand ? said(SECONDHAND) : null,
     p.copied ? said("Bu site otomatik okumaya kapalı, sayılar arama motorundaki kopyasından; satın almadan önce karşılaştır.") : null,
-    said(p.markets && costText(p.costs) ? "Demo bu listede olmayanı açtırmaz, komisyonu da keser. Geçerli olan her zaman firmanın kendi panelidir."
-      : "Geçerli olan her zaman firmanın kendi panelidir."),
+    said(`Demo ${p.markets ? "bu listede olmayanı ve " : ""}kaldıracın yetmediği lotu açtırmaz${costText(p.costs) ? ", komisyonu da keser" : ""}. Geçerli olan her zaman firmanın kendi panelidir.`),
   ];
 }
 
@@ -216,7 +237,7 @@ export function propPicker({ onPick = () => {}, onOwn = null } = {}) {
     ] : []));
     const p = profile();
     note.hidden = !p;
-    refill(note, ...(p ? sourceNote(program, program.sizes[size]) : []));
+    refill(note, ...(p ? sourceNote(program, program.sizes[size], phase === program.phases.length - 1) : []));
     onPick(p);
   }
 

@@ -47,6 +47,20 @@ try {
     return { ...out, back: t.querySelector('#dt-risk').value, left: localStorage.getItem('demo.risk') }; })()`);
   check("D6b risk yazınca lot stop'tan: %1 bakiyenin yüzde birini aşmıyor; lot yazınca risk ona göre", /^0\.0[5-7]$/.test(sized.own) && sized.lots > 1.4 && sized.lots < 1.9
     && /SL'de −(9[789]\d|1,000)[.\d]* \$ \((0\.9[789]|1\.00)%\)/.test(sized.read) && sized.kept === "1" && /^0\.0[5-7]$/.test(sized.back) && sized.left === null, JSON.stringify(sized));
+  // At 1:10 a bitcoin takes a tenth of its price: the ticket says how many 100,000 $
+  // carries, sizes a risk no larger than that, and does not send more.
+  const carried = 100000 / (ask / 10), near = (n) => Math.abs(n - carried) < carried * 0.02;
+  const held = await js(`(async () => { const t = document.getElementById('demo-ticket'), $ = (id) => t.querySelector(id), wait = () => new Promise((r) => setTimeout(r, 300)), out = {};
+    const set = (id, v) => { $(id).value = v; $(id).dispatchEvent(new Event('input', { bubbles: true })); };
+    const now = () => ({ lots: Number($('#dt-lots').value), most: $('#dt-most').textContent, tip: $('#dt-most').title, read: $('#dt-read').textContent, off: $('#dt-go').disabled });
+    set('#dt-lots', '100'); await wait(); out.typed = now();
+    set('#dt-risk', '50'); await wait(); out.sized = now();
+    set('#dt-risk', ''); set('#dt-lots', '0.1'); await wait(); out.back = now(); return out; })()`);
+  const top = (x) => parseFloat(x.most.replace("en çok ", ""));
+  check("D6c kaldıracın yetmediği lot gönderilmiyor; riskten gelen lot teminatta duruyor; fiş en çoğunu yazıyor",
+    held.typed.off && near(top(held.typed)) && /teminat yetmiyor: en çok [\d.]+ lot açılabilir/.test(held.typed.read) && /Kaldıraç 1:10$/.test(held.typed.tip)
+      && !held.sized.off && near(held.sized.lots) && /teminat en çok [\d.]+ lota yetiyor, risk \d+\.\d\d% olur/.test(held.sized.read) && !held.back.off && !/teminat yet/.test(held.back.read),
+    JSON.stringify({ carried, held }));
   await shot("demo_ticket");
   await js(`document.getElementById('dt-go').click()`); await sleep(1500);
   v = (await api("/api/demo")).body;
@@ -221,16 +235,19 @@ try {
   await js(`document.getElementById('dq-oneclick').click()`); await sleep(300);
   await js(`document.querySelector('.ask-dlg button[value="ok"]').click()`); await sleep(300);
   const armed = await js(`({ on: document.getElementById('dq-oneclick').classList.contains('on'), armed: document.getElementById('demo-quick').classList.contains('armed') })`);
-  // Armed, the lots' worth shows under the box, in the warning colour past the balance.
+  // Armed, the lots' worth shows under the box; past the margin, the most there can be,
+  // and a click is refused.
   const setLots = (v) => js(`(() => { const i = document.getElementById('dq-lots'); i.value = '${v}'; i.dispatchEvent(new Event('input', { bubbles: true })); })()`);
   const worth = () => js(`(() => { const v = document.getElementById('dq-value'); return { shown: !v.hidden, text: v.textContent, over: v.classList.contains('over'), title: v.title }; })()`);
   await setLots(100); await sleep(1200);
   const big = await worth();
+  await js(`document.getElementById('dq-sell').click()`); await sleep(900);
+  const no = { toast: await js(`document.getElementById('toast').textContent`), open: (await api("/api/demo")).body.positions.length };
   await setLots(0.2); await sleep(300);
   const small = await worth();
-  check("D20a tek tık açıkken lotun $ değeri: 100 lot bakiyeyi aşıp sarı, 0.2 lot normal",
-    big.shown && /^≈[\d.,]+[KM]? \$$/.test(big.text) && big.over && small.shown && /^≈[\d.,]+[KM]? \$$/.test(small.text) && !small.over && /bakiyeye oranı %\d+/.test(small.title),
-    JSON.stringify({ big, small }));
+  check("D20a tek tık açıkken lotun $ değeri: 100 lotta yerine en çok kaç lot, tıklayınca açılmıyor; 0.2 lot normal",
+    big.shown && /^en çok 1\d\.\d+$/.test(big.text) && big.over && !no.open && /teminat yetmiyor: 100 lot 1:10 kaldıraçla/.test(no.toast) && small.shown && /^≈[\d.,]+[KM]? \$$/.test(small.text) && !small.over && /bakiyeye oranı %\d+/.test(small.title),
+    JSON.stringify({ big, no, small }));
   await js(`document.getElementById('dq-sell').click()`); await sleep(1500);
   v = (await api("/api/demo")).body;
   const qp = v.positions[0];
@@ -267,7 +284,8 @@ try {
     const said = await js(`({ button: document.getElementById('dd-fees').textContent, about: document.querySelector('.df-about').innerText })`);
     await shot("demo_fees");
     check("D22 komisyon seçilene kadar yok; firmalar ada göre sıralı; seçince düğme ve açıklama firmayı söylüyor",
-      unset === "Komisyon yok" && offered.length === 2 && offered[0].length > 30 && sorted && said.button === "Komisyon: FTMO" && /forex\s+lot başına 5 \$[^]*kripto\s+%0\.065/.test(said.about),
+      unset === "Komisyon yok" && offered.length === 2 && offered[0].length > 30 && sorted && said.button === "Komisyon: FTMO" && /forex\s+lot başına 5 \$[^]*kripto\s+%0\.065/.test(said.about)
+        && /Kaldıraç \(FTMO\): forex 1:66\.67–1:100, metal 1:50, [^]*kripto 1:3\.33\./.test(said.about),
       JSON.stringify({ unset, n: offered.map((g) => g.length), sorted, said }));
     await js(`document.querySelector('#demo-fees .pop-head button').click()`);
     await js(`document.getElementById('dq-buy').click()`); await sleep(500);

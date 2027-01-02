@@ -93,6 +93,8 @@ type Engine struct {
 	// swap is what a night takes from one lot of a position, below 0, or gives
 	// it; nil, or 0, is free of swap.
 	swap func(p store.DemoPosition) float64
+	// lever is how many times its margin a position may be worth (Lend).
+	lever func(a store.DemoAccount) func(symbol string) float64
 	// tell sends owner a one-line message (Telegram), publish tells owner's
 	// pages something changed. Either may be nil.
 	tell    func(owner, text string)
@@ -446,6 +448,10 @@ func (e *Engine) fill(o store.DemoOrder, q Quote, when string) {
 	p.Stretch(q.closeAt(p.Side))
 	e.deal.Lock()
 	defer e.deal.Unlock()
+	if errors.Is(e.covers(p, false), errMargin) {
+		e.turnDown(o, when)
+		return
+	}
 	p, err = e.store.OpenDemoPosition(p, o.ID)
 	if err != nil {
 		if !errors.Is(err, store.ErrDemoGone) && !errors.Is(err, store.ErrDemoOver) {
@@ -579,6 +585,9 @@ func (e *Engine) Place(ctx context.Context, owner string, r OrderRequest) (any, 
 		if err := e.takes(a.ID); err != nil {
 			return nil, err
 		}
+		if err := e.covers(p, false); err != nil {
+			return nil, err
+		}
 		p, err = e.store.OpenDemoPosition(p, 0)
 		if err != nil {
 			return nil, err
@@ -603,10 +612,16 @@ func (e *Engine) Place(ctx context.Context, owner string, r OrderRequest) (any, 
 		if err := checkLevels(r.Side, r.Price, r.Stop, r.Target); err != nil {
 			return nil, err
 		}
+		contract, rate, unvalued := e.value(ctx, r.Symbol)
 		e.deal.Lock()
 		defer e.deal.Unlock()
 		if err := e.takes(a.ID); err != nil {
 			return nil, err
+		}
+		if unvalued == nil { // else it is asked as it fills, which waits for a value
+			if err := e.covers(store.DemoPosition{Owner: owner, DemoID: a.ID, Symbol: r.Symbol, Lots: r.Lots, Entry: r.Price, Contract: contract, Rate: rate}, true); err != nil {
+				return nil, err
+			}
 		}
 		o, err := e.store.AddDemoOrder(o)
 		if err != nil {

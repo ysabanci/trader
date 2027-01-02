@@ -87,7 +87,7 @@ func TestThePassedDemoIsFundedAndPays(t *testing.T) {
 
 	// Ended, it is no test that was failed, and keeps what it paid.
 	btcAt(e, 75000)
-	do(t, h, "POST", "/api/demo/orders", `{"symbol":"binance:BTCUSDT","side":"long","type":"market","lots":1}`)
+	do(t, h, "POST", "/api/demo/orders", `{"symbol":"binance:BTCUSDT","side":"long","type":"market","lots":0.05}`)
 	btcAt(e, 70000)
 	_, v = do(t, h, "GET", "/api/demo", "")
 	due = v["books"].(map[string]any)[name].(map[string]any)["pays"].(map[string]any)

@@ -268,22 +268,25 @@ func TestNamesInTheCodeAreLeftAlone(t *testing.T) {
 	}
 }
 
-// The notes of the payout rules are data, not strings of the source.
-func TestEveryPayoutNoteHasAnEnglish(t *testing.T) {
-	b, err := os.ReadFile("../prop/payouts.txt")
-	if err != nil {
-		t.Fatal(err)
-	}
-	have, n := serverEntries(), 0
-	for _, l := range strings.Split(string(b), "\n") {
-		if note, ok := strings.CutPrefix(l, "> "); ok {
-			if n++; have[note] == "" {
-				t.Errorf("prop/payouts.txt: %q", note)
+// The notes of the payout rules and the leverages are data, not strings of the source.
+func TestEveryNoteOfAFirmHasAnEnglish(t *testing.T) {
+	have := serverEntries()
+	for _, file := range []string{"payouts.txt", "leverage.txt"} {
+		b, err := os.ReadFile("../prop/" + file)
+		if err != nil {
+			t.Fatal(err)
+		}
+		n := 0
+		for _, l := range strings.Split(string(b), "\n") {
+			if note, ok := strings.CutPrefix(l, "> "); ok {
+				if n++; have[note] == "" {
+					t.Errorf("prop/%s: %q", file, note)
+				}
 			}
 		}
-	}
-	if n == 0 {
-		t.Fatal("ödeme notları okunamadı")
+		if n == 0 {
+			t.Errorf("prop/%s: not okunamadı", file)
+		}
 	}
 }
 

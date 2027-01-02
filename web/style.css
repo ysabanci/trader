@@ -2686,6 +2686,7 @@ html:not(.guest) .guest-only, html.guest .no-guest { display: none !important; }
 .dt-read { font-size: var(--fs-12); line-height: 1.6; min-height: 20px; }
 .dt-read .pos { color: var(--up); }
 .dt-read .neg { color: var(--down); }
+.dt-read .warn { color: var(--warn); }
 .dt-go { width: 100%; padding: 8px; font-weight: 600; background: var(--buy); border-color: var(--buy); color: var(--on-buy); }
 .dt-go.sell { background: var(--sell); border-color: var(--sell); color: var(--on-sell); }
 /* whose commission the demo pays (demofees.js) */

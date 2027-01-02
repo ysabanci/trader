@@ -1630,8 +1630,17 @@ SELL shows the current **bid**, BUY the current **ask**; the box between them is
 
 # 449
 
-AL'ın yanındaki şimşek. Açıkken **SAT** ve **AL** bilet açmadan, aradaki kutudaki lot kadar **piyasadan** anında işlem açar; SL ve TP olmadan (sonra pozisyon çizgisini sürükleyerek koyarsın). Çubuk açıkken sarı çerçevelidir ve lot kutusunun altında o lotun dolar değeri yazar (örneğin **≈88.4K $**); değer bakiyeyi aşarsa sarıya döner. Başlangıçta kapalıdır; bir cihazda ilk açılışta onay sorar. Yalnız demo hesapta vardır.
-The lightning bolt next to BUY. When it's on, **SELL** and **BUY** open a trade instantly at **market**, without opening a ticket, for the lots in the box between them; with no SL and TP (you set them afterward by dragging the position line). While it's on, the bar has a yellow outline, and under the lot box is the dollar value of those lots (for example **≈$88.4K**); the value turns yellow if it exceeds your balance. It's off by default; on a device, it asks for confirmation the first time you turn it on. Available only on the demo account.
+en çok 4.43
+at most 4.43
+
+Kaldıraç ve teminat
+Leverage and margin
+
+Açık pozisyon, değerinin kaldıraca bölümü kadar teminat bağlar: FTMO'da 1:3.33 kaldıraçla 75.000 $'lık 1 BTC, 22.522 $ ister. Demo, net değerden açık pozisyonların teminatı düşünce kalandan fazlasını isteyen lotu açmaz; emir fişinde **Lot**'un yanında en çok kaç lot açılabileceği yazar. Kaldıraç firmanın sayfasındakidir; aşamaya ve hesabın boyutuna göre değişebilir, programı seçerken ve **Komisyon** penceresinde yazar. Firması olmayan demonunki kriptoda 1:10, endekste 1:200, diğerlerinde 1:100'dür. Bekleyen emir net değerin tamamına göre alınır, dolarken yeniden bakılır: teminat yetmezse iptal olur ve haber verilir. Zarar teminatı yese de pozisyon kendiliğinden kapanmaz.
+An open position ties up margin: its value divided by the leverage. At FTMO's 1:3.33, 1 BTC worth $75,000 takes $22,522. The demo doesn't open lots that need more than what is left once the margin of the open positions is taken off equity; in the order ticket, the most lots you can open is written beside **Lot**. The leverage is the one on the firm's page; it can change with the stage and the account size, and is shown where you choose the program and in the **Commission** window. A demo without a firm has 1:10 on crypto, 1:200 on indices and 1:100 on the rest. A pending order is taken against the whole equity and checked again when it fills: if there isn't enough margin then, it is canceled and you are told. A position isn't closed on its own when a loss eats into the margin.
+
+AL'ın yanındaki şimşek. Açıkken **SAT** ve **AL** bilet açmadan, aradaki kutudaki lot kadar **piyasadan** anında işlem açar; SL ve TP olmadan (sonra pozisyon çizgisini sürükleyerek koyarsın). Çubuk açıkken sarı çerçevelidir ve lot kutusunun altında o lotun dolar değeri yazar (örneğin **≈88.4K $**); teminat yetmiyorsa yerine en çok kaç lot açılabileceği yazar. Başlangıçta kapalıdır; bir cihazda ilk açılışta onay sorar. Yalnız demo hesapta vardır.
+The lightning bolt next to BUY. When it's on, **SELL** and **BUY** open a trade instantly at **market**, without opening a ticket, for the lots in the box between them; with no SL and TP (you set them afterward by dragging the position line). While it's on, the bar has a yellow outline, and under the lot box is the dollar value of those lots (for example **≈$88.4K**); when there isn't enough margin, it says the most lots you can open instead. It's off by default; on a device, it asks for confirmation the first time you turn it on. Available only on the demo account.
 
 # 452
 
@@ -2252,8 +2261,8 @@ Practicing trades on the past
 Hangi fiyattan
 At which price
 
-Piyasa emri ve **Kapat**, ekrandaki son barın kapanışından işler; alış satış farkı yoktur. Komisyon, seçili demonunki kadardır.
-Market orders and **Close** deal at the close of the last bar on screen; there is no spread. The commission is the chosen demo's.
+Piyasa emri ve **Kapat**, ekrandaki son barın kapanışından işler; alış satış farkı yoktur. Komisyon ve kaldıraç, seçili demonunki kadardır.
+Market orders and **Close** deal at the close of the last bar on screen; there is no spread. The commission and the leverage are the chosen demo's.
 
 SL, TP ve bekleyen emirler
 SL, TP and pending orders

@@ -59,6 +59,9 @@ func newForm(tr, en string) form {
 		case strings.HasSuffix(v, "d"):
 			re.WriteString(`([-+−]?[\d.,]+)`)
 			n++
+		case m[1] == len(tr): // a remark at the end, which there may be none of
+			re.WriteString(`(.*?)`)
+			n++
 		default:
 			re.WriteString(`(.+?)`)
 			n++
