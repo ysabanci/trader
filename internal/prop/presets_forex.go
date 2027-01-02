@@ -55,7 +55,7 @@ func forexFirms(b *book) {
 	const growth = "https://the5ers.com/hyper-growth/"
 	b.add("The5ers",
 		highStakes("High Stakes", 10, []float64{2.5, 19, 5, 35, 10, 69, 25, 176}, []float64{50, 249, 100, 405}),
-		highStakes("High Stakes Classic", 8, []float64{2.5, 22, 5, 39, 10, 78, 25, 195}, []float64{50, 279, 100, 455}),
+		highStakes("High Stakes Classic", 8, []float64{2.5, 22, 5, 39, 10, 78, 25, 195}, []float64{50, 279, 100, 495}),
 		with(Preset{
 			Program: "Pro Growth", Source: growth, Phases: one(10, 0, 3),
 			Rules: server(Profile{DailyLossPct: 3, DailyOfDayStart: true, MaxLossPct: 6, ProfitableDayPct: 0.5, Note: higher}),
@@ -144,27 +144,27 @@ func forexFirms(b *book) {
 
 	b.add("Goat Funded Trader",
 		with(Preset{
-			Program: "1 Step", Source: "https://help.goatfundedtrader.com/1-step.html", AssumedReset: true, Phases: one(10, 0, 3),
-			Rules: server(Profile{DailyLossPct: 3, MaxLossPct: 6, ProfitableDayPct: 0.5, Note: "Ödeme sayfasında %2 günlük limit seçtiysen aşağıdan değiştir."}),
+			Program: "1 Step", Source: "https://help.goatfundedtrader.com/1-step.html", Phases: one(10, 0, 3),
+			Rules: server(Profile{DailyLossPct: 3, DailyOfDayStart: true, MaxLossPct: 6, ProfitableDayPct: 0.5, Note: "Ödeme sayfasında %2 günlük limit seçtiysen aşağıdan değiştir. " + higher}),
 		}, fees, 5, 57, 10, 90, 25, 163, 50, 247, 100, 413, 200, 747),
 		with(Preset{
-			Program: "2 Step GOAT", Source: "https://help.goatfundedtrader.com/2-step-goat.html", AssumedReset: true, Phases: steps(8, 6, 0, 3),
-			Rules: server(Profile{DailyLossPct: 4, MaxLossPct: 10, ProfitableDayPct: 0.5}),
+			Program: "2 Step GOAT", Source: "https://help.goatfundedtrader.com/2-step-goat.html", Phases: steps(8, 6, 0, 3),
+			Rules: server(Profile{DailyLossPct: 4, DailyOfDayStart: true, MaxLossPct: 10, ProfitableDayPct: 0.5, Note: higher}),
 		}, fees, 5, 37, 10, 78, 25, 176, 50, 346, 100, 521, 150, 842),
 	)
 
 	const blueberry = "https://blueberryfunded.com/"
 	b.add("Blueberry Funded",
 		with(Preset{
-			Program: "Prime 2-Step", Source: blueberry, AssumedReset: true, Phases: steps(8, 6, 3, 0),
+			Program: "Prime 2-Step", Source: blueberry, Phases: steps(8, 6, 3, 0),
 			Rules: server(Profile{DailyLossPct: 4, MaxLossPct: 10, Note: higher}),
 		}, fees, 5, 69, 10, 112, 25, 206, 50, 434, 100, 893),
 		with(Preset{
-			Program: "1-Step", Source: blueberry, AssumedReset: true, Phases: one(10, 3, 0),
-			Rules: server(Profile{DailyLossPct: 4, MaxLossPct: 6}),
+			Program: "1-Step", Source: blueberry, Phases: one(10, 3, 0),
+			Rules: server(Profile{DailyLossPct: 4, MaxLossPct: 6, Note: higher}),
 		}, fees, 5, 44, 10, 82.5, 25, 202, 50, 340, 100, 605, 200, 1210),
 		with(Preset{
-			Program: "Flex 1 Step", Source: blueberry, AssumedReset: true, Phases: one(12, 0, 0),
+			Program: "Flex 1 Step", Source: blueberry, Phases: one(12, 0, 0),
 			Rules: server(Profile{DailyLossPct: 3, MaxLossPct: 12, Note: "Tek fikirde en çok %1 risk kuralı var; bu profil onu izlemez. " + higher}),
 		}, fees, 5, 105, 10, 155, 25, 330, 50, 490, 100, 835),
 	)
@@ -209,11 +209,11 @@ func forexFirms(b *book) {
 	const cti = "https://citytradersimperium.com/"
 	b.add("City Traders Imperium",
 		with(Preset{
-			Program: "1-Step", Source: cti + "1-step-challenge/", AssumedReset: true, Phases: one(8, 0, 3),
+			Program: "1-Step", Source: cti + "1-step-challenge/", Phases: one(8, 0, 3),
 			Rules: server(Profile{MaxLossPct: 5, MaxLossMode: TrailingBalance, Note: "Günlük limit yok. Ödeme alınca taban da çekilen tutar kadar iner."}),
 		}, fees, 2.5, 29, 5, 49, 10, 79, 25, 159, 50, 299, 100, 449),
 		with(Preset{
-			Program: "2-Step", Source: cti + "2-step-challenge/", AssumedReset: true, Phases: steps(10, 5, 0, 3),
+			Program: "2-Step", Source: cti + "2-step-challenge/", Phases: steps(10, 5, 0, 3),
 			Rules: server(Profile{DailyLossPct: 5, MaxLossPct: 10}),
 		}, fees, 2.5, 39, 5, 59, 10, 99, 25, 199, 50, 329, 100, 549),
 	)
@@ -221,15 +221,15 @@ func forexFirms(b *book) {
 	const think = "https://www.thinkcapital.com/"
 	b.add("ThinkCapital",
 		with(Preset{
-			Program: "One Step", Source: think + "lightning/", AssumedReset: true, Phases: one(10, 3, 0),
+			Program: "One Step", Source: think + "lightning/", Phases: one(10, 3, 0),
 			Rules: server(Profile{DailyLossPct: 3, MaxLossPct: 6, MaxLossMode: TrailingBalance, TrailStopsAtInitial: true}),
 		}, fees, 5, 59, 10, 99, 25, 199, 50, 299, 100, 499),
 		with(Preset{
-			Program: "Two Step", Source: think + "dual-step/", AssumedReset: true, Phases: Funded(steps(9, 5, 3, 0), Phase{Name: FundedPhase, MaxLossPct: 8}),
-			Rules: server(Profile{DailyLossPct: 4, MaxLossPct: 7, Note: "Fonlanınca toplam limit %8 olur."}),
+			Program: "Two Step", Source: think + "dual-step/", Phases: Funded(steps(9, 5, 3, 0), Phase{Name: FundedPhase, MaxLossPct: 8}),
+			Rules: server(Profile{DailyLossPct: 4, MaxLossPct: 7, Note: "Fonlanınca toplam limit %8 olur. Intraday seçeneğinde günlük limit gün sonu net değerinden, Swing'de bakiyeden ölçülür."}),
 		}, fees, 5, 59, 10, 99, 25, 199, 50, 299, 100, 499),
 		with(Preset{
-			Program: "Three Step", Source: think + "nexus/", AssumedReset: true, Phases: three(7, 6, 5, 3),
+			Program: "Three Step", Source: think + "nexus/", Phases: three(7, 6, 5, 3),
 			Rules: server(Profile{DailyLossPct: 4, MaxLossPct: 8}),
 		}, fees, 5, 39, 10, 79, 25, 139, 50, 199, 100, 349),
 	)

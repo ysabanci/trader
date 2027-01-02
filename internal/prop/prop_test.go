@@ -588,7 +588,7 @@ func TestTrailingMaxLossObjectiveTracksThePeak(t *testing.T) {
 // The firms stand by name, each one's programmes together, and every one says
 // what it takes for dealing or is known not to be known.
 func TestPresetsByFirm(t *testing.T) {
-	unknown := map[string]bool{"Ment Funding": true, "Mubite": true}
+	unknown := map[string]bool{}
 	last, seen := "", map[string]bool{}
 	for _, p := range Presets() {
 		if p.Firm != last {

@@ -35,10 +35,10 @@ func moreForexFirms(b *book) {
 	ability := steps(10, 5, 4, 0)
 	ability[0].DailyLossPct, ability[0].MaxLossPct = 7.5, 15
 	b.add("Audacity Capital",
-		with(Preset{Program: "Ability Challenge", Source: "https://audacity.capital/ability-challenge/", AssumedReset: true, Phases: ability,
-			Rules: server(Profile{DailyLossPct: 5, MaxLossPct: 10})}, fees, 5, 49, 10, 79, 25, 195, 50, 329, 100, 549, 200, 1049),
-		with(Preset{Program: "Ability One", Source: "https://audacity.capital/ability-one/", AssumedReset: true, Phases: one(10, 0, 0),
-			Rules: server(Profile{DailyLossPct: 3, MaxLossPct: 6, Note: "Fonlanınca en iyi gün toplam kârın %50'sini geçemez."})}, fees, 5, 69, 10, 99, 25, 249, 50, 399, 100, 699),
+		with(Preset{Program: "Ability Challenge", Source: "https://audacity.capital/ability-challenge/", Phases: ability,
+			Rules: server(Profile{DailyLossPct: 5, DailyOfDayStart: true, MaxLossPct: 10, Note: higher})}, fees, 5, 49, 10, 79, 25, 195, 50, 329, 100, 549, 200, 1049),
+		with(Preset{Program: "Ability One", Source: "https://audacity.capital/ability-one/", Phases: one(10, 0, 0),
+			Rules: server(Profile{DailyLossPct: 3, DailyOfDayStart: true, MaxLossPct: 6, Note: "Fonlanınca en iyi gün toplam kârın %50'sini geçemez. " + higher})}, fees, 5, 69, 10, 99, 25, 249, 50, 399, 100, 699),
 	)
 
 	const bem = "https://bemfunding.com/"
@@ -145,31 +145,31 @@ func moreForexFirms(b *book) {
 
 	b.add("IC Funded",
 		with(Preset{Program: "2 Steps", Source: "https://icfunded.com/", Phases: steps(10, 5, 3, 0),
-			Rules: server(Profile{DailyLossPct: 5, DailyOfDayStart: true, MaxLossPct: 10, Note: "Günlük limit gün sonu net değerinden ölçülür."})},
+			Rules: server(Profile{DailyLossPct: 5, DailyOfDayStart: true, MaxLossPct: 10, Note: dayEquity})},
 			fees, 5, 74, 10, 125, 25, 249, 50, 449, 100, 689, 200, 1275),
 		with(Preset{Program: "Instant Funding", Source: "https://icfunded.com/", Phases: []Phase{{Name: FundedPhase}},
-			Rules: server(Profile{DailyLossPct: 3, DailyOfDayStart: true, MaxLossPct: 5, MaxLossMode: TrailingEOD, Note: "Günlük limit gün sonu net değerinden ölçülür."})},
+			Rules: server(Profile{DailyLossPct: 3, DailyOfDayStart: true, MaxLossPct: 5, MaxLossMode: TrailingEOD, Note: dayEquity})},
 			fees, 5, 109, 10, 164, 25, 339, 50, 519, 100, 879),
 	)
 
 	const phase = "https://instantfunding.com/one-phase-challenge/"
 	b.add("Instant Funding",
-		with(Preset{Program: "Two-Phase", Source: "https://instantfunding.com/", AssumedReset: true, Phases: steps(8, 5, 0, 0),
-			Rules: server(Profile{DailyLossPct: 5, MaxLossPct: 10})}, fees, 5, 48, 10, 89, 25, 163, 50, 296, 100, 539, 200, 1078),
-		with(Preset{Program: "One-Phase Pro", Source: phase, AssumedReset: true, Phases: one(10, 0, 0),
-			Rules: server(Profile{DailyLossPct: 3, MaxLossPct: 8})}, fees, 5, 44, 10, 159, 25, 256, 50, 530, 100, 933, 200, 1379),
-		with(Preset{Program: "One-Phase Lite", Source: phase, AssumedReset: true, Phases: one(9, 0, 0),
-			Rules: server(Profile{DailyLossPct: 4, MaxLossPct: 6, MaxLossMode: TrailingBalance, TrailStopsAtInitial: true, Note: "Açık zarar %2'yi geçemez; bu profil onu izlemez."})},
+		with(Preset{Program: "Two-Phase", Source: "https://instantfunding.com/", Phases: steps(8, 5, 0, 0),
+			Rules: server(Profile{DailyLossPct: 5, DailyOfDayStart: true, MaxLossPct: 10, Note: higher})}, fees, 5, 48, 10, 89, 25, 163, 50, 296, 100, 539, 200, 1078),
+		with(Preset{Program: "One-Phase Pro", Source: phase, Phases: one(10, 0, 0),
+			Rules: server(Profile{DailyLossPct: 3, DailyOfDayStart: true, MaxLossPct: 8, Note: higher})}, fees, 5, 44, 10, 159, 25, 256, 50, 530, 100, 933, 200, 1379),
+		with(Preset{Program: "One-Phase Lite", Source: phase, Phases: one(9, 0, 0),
+			Rules: server(Profile{DailyLossPct: 4, DailyOfDayStart: true, MaxLossPct: 6, MaxLossMode: TrailingBalance, TrailStopsAtInitial: true, Note: "Açık zarar %2'yi geçemez; bu profil onu izlemez. " + higher})},
 			fees, 5, 57, 10, 100, 25, 185, 50, 284, 100, 500),
 	)
 
 	const lark = "https://larkfunding.com/"
 	b.add("Lark Funding",
-		with(Preset{Program: "1-Step", Source: lark, AssumedReset: true, Phases: one(10, 0, 0),
+		with(Preset{Program: "1-Step", Source: lark, Phases: one(10, 0, 0),
 			Rules: server(Profile{DailyLossPct: 5, MaxLossPct: 7})}, fees, 10, 200, 25, 300, 50, 500, 100, 800),
-		with(Preset{Program: "1-Step Max", Source: lark, AssumedReset: true, Phases: one(12, 0, 0),
+		with(Preset{Program: "1-Step Max", Source: lark, Phases: one(12, 0, 0),
 			Rules: server(Profile{DailyLossPct: 5, MaxLossPct: 12, Note: "Tek sembolde açık zarar %1'i geçemez; bu profil onu izlemez."})}, fees, 10, 99, 25, 249, 50, 389, 100, 599),
-		with(Preset{Program: "3-Step", Source: lark, AssumedReset: true, Phases: three(5, 4, 3, 0),
+		with(Preset{Program: "3-Step", Source: lark, Phases: three(5, 4, 3, 0),
 			Rules: server(Profile{MaxLossPct: 5, Note: "Günlük limit yok."})}, fees, 10, 105, 25, 175, 50, 280, 100, 370),
 	)
 
@@ -235,32 +235,32 @@ func moreForexFirms(b *book) {
 	// The Trading Pit's one phase widens its floor from 100K up, and hangs it
 	// from the day's close.
 	const pit = "https://www.thetradingpit.com/cfds-prop-trading"
-	pitDay := func(p Profile) Profile { p.ProfitableDayPct = 0.5; return server(p) }
+	pitDay := func(p Profile) Profile { p.ProfitableDayPct = 0.5; return reset(p, 16, 15, "America/Chicago") }
 	b.add("The Trading Pit",
-		with(Preset{Program: "Prime 1-Phase", Source: pit, AssumedReset: true, Phases: one(10, 0, 3),
+		with(Preset{Program: "Prime 1-Phase", Source: pit, Phases: one(10, 0, 3),
 			Rules: pitDay(Profile{DailyLossPct: 3, MaxLossPct: 6})}, fees, 5, 32, 10, 75, 25, 189, 50, 303),
-		with(Preset{Program: "Prime 1-Phase 100K+", Source: pit, AssumedReset: true, Phases: one(10, 0, 3),
+		with(Preset{Program: "Prime 1-Phase 100K+", Source: pit, Phases: one(10, 0, 3),
 			Rules: pitDay(Profile{DailyLossPct: 3, MaxLossPct: 10, MaxLossMode: TrailingEOD, BestDaySharePct: 50})}, fees, 100, 474, 200, 949),
-		with(Preset{Program: "Prime 2-Phase", Source: pit, AssumedReset: true, Phases: steps(10, 5, 0, 3),
+		with(Preset{Program: "Prime 2-Phase", Source: pit, Phases: steps(10, 5, 0, 3),
 			Rules: pitDay(Profile{DailyLossPct: 5, MaxLossPct: 10})}, fees, 5, 36, 10, 85, 25, 238, 50, 328, 100, 513),
 	)
 
 	const top = "https://www.toponetrader.com/"
 	b.add("Top One Trader",
-		with(Preset{Program: "One-Step", Source: top, AssumedReset: true, Phases: one(10, 0, 3),
-			Rules: server(Profile{DailyLossPct: 4, MaxLossPct: 7, MaxLossMode: TrailingBalance, TrailStopsAtInitial: true, ProfitableDayPct: 0.5})},
+		with(Preset{Program: "One-Step", Source: top, Phases: one(10, 0, 3),
+			Rules: server(Profile{DailyLossPct: 4, MaxLossPct: 7, MaxLossMode: TrailingBalance, TrailStopsAtInitial: true, ProfitableDayPct: 0.5, Note: higher})},
 			fees, 5, 64, 10, 107, 25, 215, 50, 286, 100, 575, 200, 1079),
-		with(Preset{Program: "Two-Step", Source: top, AssumedReset: true, Phases: steps(8, 5, 0, 0),
-			Rules: server(Profile{DailyLossPct: 4, MaxLossPct: 9})}, fees, 5, 69, 10, 162, 25, 209, 50, 435, 100, 541),
+		with(Preset{Program: "Two-Step", Source: top, Phases: steps(8, 5, 0, 0),
+			Rules: server(Profile{DailyLossPct: 4, MaxLossPct: 9, Note: higher})}, fees, 5, 69, 10, 162, 25, 209, 50, 435, 100, 541),
 	)
 
 	const wsf = "https://wsfunded.com/en"
 	b.add("WSFunded",
-		with(Preset{Program: "1 Step Rapid", Source: wsf, AssumedReset: true, Phases: one(10, 4, 0),
-			Rules: server(Profile{DailyLossPct: 4, MaxLossPct: 6})}, fees, 2.5, 25, 5, 57, 10, 95, 25, 199, 50, 299, 100, 529),
-		with(Preset{Program: "2 Step Classic", Source: wsf, AssumedReset: true, Phases: steps(8, 5, 4, 0),
-			Rules: server(Profile{DailyLossPct: 5, MaxLossPct: 8})}, fees, 2.5, 27, 5, 55, 10, 87, 25, 193, 50, 319, 100, 563),
-		with(Preset{Program: "2 Step Ultra", Source: wsf, AssumedReset: true, Phases: steps(10, 5, 4, 0),
-			Rules: server(Profile{DailyLossPct: 5, MaxLossPct: 10})}, fees, 2.5, 23, 5, 49, 10, 79, 25, 189, 50, 299, 100, 529),
+		with(Preset{Program: "1 Step Rapid", Source: wsf, Phases: one(10, 4, 0),
+			Rules: server(Profile{DailyLossPct: 4, DailyOfDayStart: true, MaxLossPct: 6, Note: dayEquity})}, fees, 2.5, 25, 5, 57, 10, 95, 25, 199, 50, 299, 100, 529),
+		with(Preset{Program: "2 Step Classic", Source: wsf, Phases: steps(8, 5, 4, 0),
+			Rules: server(Profile{DailyLossPct: 5, DailyOfDayStart: true, MaxLossPct: 8, Note: dayEquity})}, fees, 2.5, 27, 5, 55, 10, 87, 25, 193, 50, 319, 100, 563),
+		with(Preset{Program: "2 Step Ultra", Source: wsf, Phases: steps(10, 5, 4, 0),
+			Rules: server(Profile{DailyLossPct: 5, DailyOfDayStart: true, MaxLossPct: 10, Note: dayEquity})}, fees, 2.5, 23, 5, 49, 10, 79, 25, 189, 50, 299, 100, 529),
 	)
 }

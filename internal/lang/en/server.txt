@@ -1022,6 +1022,9 @@ On MT5 and Match-Trader; on Bybit and its own terminal the exchange's funding ap
 Bybit hesabında borsanın funding'i işler.
 On a Bybit account the exchange's funding applies.
 
+Yalnız kriptonunkini yazıyor (günde %0.083); gerisinde FTMO'nun oranları.
+It states crypto's alone (0.083% a day); FTMO's rates stand for the rest.
+
 Classic Swing hesabı baştan swapsız. Kesin tutar platformda sembolün özelliklerinde yazar.
 The Classic Swing account is swap-free from the start. The exact amount is in the symbol's specification on the platform.
 
@@ -1052,8 +1055,17 @@ Simulates Bybit's market-order commission (each way, 0.055%).
 RAW hesabın komisyonu; komisyonsuz hesapta yok. Endekste lot başına 2 $ alıyor; lotunun büyüklüğünü yazmadığı için burada sayılmaz.
 Commission of the RAW account; the no-commission account has none. It charges $2 per lot on indices; its lot size isn't published, so it isn't counted here.
 
-Endeks ve kriptoda da lot başına 4 $ alıyor; lotunun büyüklüğünü yazmadığı için burada sayılmaz.
-It also charges $4 per lot on indices and crypto; its lot size isn't published, so it isn't counted here.
+Endeks ve kriptoda da lot başına 6 $ alıyor; lotunun büyüklüğünü yazmadığı için burada sayılmaz.
+It also charges $6 per lot on indices and crypto; its lot size isn't published, so it isn't counted here.
+
+Petrolde lot başına 0,05 $ alıyor; lotunun büyüklüğünü yazmadığı için burada sayılmaz.
+It charges $0.05 per lot on oil; its lot size isn't published, so it isn't counted here.
+
+MetaTrader 5 hesabının oranları; TradeLocker'da kriptodan komisyon yok. Endekste de lot başına 4 $ alıyor; lotunun büyüklüğünü yazmadığı için burada sayılmaz.
+The rates of its MetaTrader 5 account; on TradeLocker there is none on crypto. It also charges $4 per lot on indices; its lot size isn't published, so it isn't counted here.
+
+Cleo'nun piyasa emri komisyonu (her yönde %0.05); Bybit hesabında Bybit'in komisyonu geçerli.
+Cleo's market-order commission (0.05% each way); on a Bybit account Bybit's applies.
 
 ThinkTrader'da komisyon almıyor, payını spread'den alıyor.
 No commission on ThinkTrader; it takes its share from the spread.
@@ -1122,8 +1134,8 @@ It states one ratio for the account and one for the market, and the lower is use
 Swing hesabınınki daha düşük: forex 1:30, altın ve endeks 1:15.
 A Swing account has less: forex 1:30, gold and indices 1:15.
 
-Fonlanmış hesapta metal, enerji ve endekste lot büyüdükçe oranı düşürdüğü de yazılıyor.
-On the funded account it is also said to lower the ratio on metals, energy and indices as the size grows.
+Başka siteler, fonlanmış hesapta metal, enerji ve endekste lot büyüdükçe oranı düşürdüğünü yazıyor.
+Other sites write that on a funded account it lowers the ratio of metals, energy and indices as the lot grows.
 
 Ek ücretle forex ve altında 1:50'ye çıkıyor.
 For an extra fee it goes up to 1:50 on forex and gold.
@@ -1212,8 +1224,8 @@ This is the preset. If you changed the max loss limit when buying, the daily lim
 Günlük limitsiz seçeneği de var (daha pahalı); onu aldıysan günlük limiti 0 yap. Günlük limit gün başındaki bakiyenin ya da net değerin yükseğinden ölçülür; gece açık kârla girdiysen gerçek taban daha yukarıdadır.
 There is also a no-daily-limit option (more expensive); if you bought it, set the daily limit to 0. The daily limit is measured from the higher of the start-of-day balance and equity; if you held open profit overnight, the real floor is higher.
 
-Ödeme sayfasında %2 günlük limit seçtiysen aşağıdan değiştir.
-If the daily limit you chose at checkout is 2%, change it below.
+Ödeme sayfasında %2 günlük limit seçtiysen aşağıdan değiştir. Günlük limit gün başındaki bakiyenin ya da net değerin yükseğinden ölçülür; gece açık kârla girdiysen gerçek taban daha yukarıdadır.
+If the daily limit you chose at checkout is 2%, change it below. The daily limit is measured from the higher of the start-of-day balance and equity; if you held open profit overnight, the real floor is higher.
 
 Tek fikirde en çok %1 risk kuralı var; bu profil onu izlemez. Günlük limit gün başındaki bakiyenin ya da net değerin yükseğinden ölçülür; gece açık kârla girdiysen gerçek taban daha yukarıdadır.
 Risk per idea is capped at 1%; this profile doesn't track it. The daily limit is measured from the higher of the start-of-day balance and equity; if you held open profit overnight, the real floor is higher.
@@ -1221,8 +1233,8 @@ Risk per idea is capped at 1%; this profile doesn't track it. The daily limit is
 Günlük limit yok. Ödeme alınca taban da çekilen tutar kadar iner.
 No daily limit. When a payout is taken, the floor also drops by the amount withdrawn.
 
-Fonlanınca toplam limit %8 olur.
-Once funded, the max loss limit becomes 8%.
+Fonlanınca toplam limit %8 olur. Intraday seçeneğinde günlük limit gün sonu net değerinden, Swing'de bakiyeden ölçülür.
+Once funded, the max loss limit becomes 8%. On the Intraday option the daily limit is measured from the end-of-day equity, on Swing from the balance.
 
 Her sembolde açık zarar ayrıca sınırlıdır (%2, Instant'ta %1.5); bu profil onu izlemez.
 Open loss is also capped per symbol (2%; Instant: 1.5%); this profile doesn't track it.
@@ -1232,8 +1244,8 @@ Open loss is also capped per symbol (2%; Instant: 1.5%); this profile doesn't tr
 Günlük limit gece yarısındaki net değerden ölçülür; gece açık kârla girdiysen gerçek taban daha yukarıdadır.
 The daily limit is measured from the midnight equity; if you held open profit overnight, the real floor is higher.
 
-Fonlanınca en iyi gün toplam kârın %50'sini geçemez.
-Once funded, the best day can't be more than half of total profit.
+Fonlanınca en iyi gün toplam kârın %50'sini geçemez. Günlük limit gün başındaki bakiyenin ya da net değerin yükseğinden ölçülür; gece açık kârla girdiysen gerçek taban daha yukarıdadır.
+Once funded, the best day can't be more than half of total profit. The daily limit is measured from the higher of the start-of-day balance and equity; if you held open profit overnight, the real floor is higher.
 
 Açık pozisyonların toplam riski %3'ü geçemez; bu profil onu izlemez.
 Total risk of open positions can't exceed 3%; this profile doesn't track it.
@@ -1253,8 +1265,8 @@ The daily limit is measured from the start-of-day equity. Risk per trade is capp
 Günlük limit gün sonu net değerinden ölçülür.
 The daily limit is measured from the end-of-day equity.
 
-Açık zarar %2'yi geçemez; bu profil onu izlemez.
-Open loss can't exceed 2%; this profile doesn't track it.
+Açık zarar %2'yi geçemez; bu profil onu izlemez. Günlük limit gün başındaki bakiyenin ya da net değerin yükseğinden ölçülür; gece açık kârla girdiysen gerçek taban daha yukarıdadır.
+Open loss can't exceed 2%; this profile doesn't track it. The daily limit is measured from the higher of the start-of-day balance and equity; if you held open profit overnight, the real floor is higher.
 
 Tek sembolde açık zarar %1'i geçemez; bu profil onu izlemez.
 Open loss on a single symbol can't exceed 1%; this profile doesn't track it.
@@ -1267,8 +1279,8 @@ After the first payout, the floor rises to the starting balance.
 
 # prop/presets_other.go
 
-Tek bir gün, kâr hedefinin en çok %40'ı kadar sayılır.
-A single day's contribution is capped at 40% (of the profit target).
+Günlük limit gece yarısındaki net değerden ölçülür. Tek bir gün, kâr hedefinin en çok %40'ı kadar sayılır.
+The daily limit is measured from the midnight equity. A single day's contribution is capped at 40% (of the profit target).
 
 Günlük limit gece yarısındaki net değerden ölçülür.
 The daily limit is measured from the midnight equity.

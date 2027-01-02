@@ -1,6 +1,7 @@
 package prop
 
 import (
+	"cmp"
 	_ "embed"
 	"fmt"
 	"slices"
@@ -15,22 +16,24 @@ import (
 // the firm says nothing of.
 type Markets struct {
 	Has map[string][]string `json:"has"`
-	// Page is where the firm says so, read on MarketsRead.
+	// Page is where the firm says so, and Read when it did.
 	Page string `json:"page"`
+	Read string `json:"-"`
 }
 
 // Every stands for all of a class.
 const Every = "*"
 
-// MarketsRead is the day the firms' pages were read.
-const MarketsRead = "2026-12-28"
+// marketsRead is the day the pages that have no day of their own were read.
+const marketsRead = "2026-12-28"
 
 //go:embed markets.txt
 var marketsText string
 
 var markets = parseMarkets(marketsText)
 
-// parseMarkets reads markets.txt: a firm, its page, and a line to a class.
+// parseMarkets reads markets.txt: a firm, its page with the day it was read on, and a
+// line to a class.
 func parseMarkets(text string) map[string]*Markets {
 	out, firm := map[string]*Markets{}, (*Markets)(nil)
 	for line := range strings.Lines(text) {
@@ -43,7 +46,7 @@ func parseMarkets(text string) map[string]*Markets {
 			out[name] = firm
 		case line == "" || strings.HasPrefix(line, "#"):
 		case strings.HasPrefix(line, "https://"):
-			firm.Page = line
+			firm.Page, firm.Read = class, cmp.Or(what, marketsRead)
 		case marketNames[class] == "":
 			panic(fmt.Sprintf("prop: markets.txt: %q", line)) // a release that cannot be read; markets_test reads it
 		case what == "-":

@@ -1,6 +1,7 @@
 package prop
 
 import (
+	"cmp"
 	"errors"
 	"fmt"
 	"slices"
@@ -10,6 +11,14 @@ import (
 
 // PresetsRead is the day the firms' pages were read.
 const PresetsRead = "2026-12-23"
+
+// readAgain is the day a firm's pages were held to its programmes once more, for a
+// change the daily reading had told of.
+var readAgain = map[string]string{
+	"Audacity Capital": "2027-01-02", "Blue Guardian": "2027-01-02", "City Traders Imperium": "2027-01-02", "FundedNext": "2027-01-02",
+	"Goat Funded Trader": "2027-01-02", "MyFundedFutures": "2027-01-02", "The5ers": "2027-01-02", "ThinkCapital": "2027-01-02",
+	"TradeDay": "2027-01-02", "WSFunded": "2027-01-02",
+}
 
 // Preset is one programme of a firm as its own site sold it on PresetsRead:
 // the rules every account of it shares, its phases, and the sizes it comes in
@@ -180,8 +189,12 @@ func Funded(phases []Phase, own Phase) []Phase {
 	return append(slices.Clip(phases), own)
 }
 
-// higher is said where the day's limit hangs from the better of two numbers.
-const higher = "Günlük limit gün başındaki bakiyenin ya da net değerin yükseğinden ölçülür; gece açık kârla girdiysen gerçek taban daha yukarıdadır."
+// higher is said where the day's limit hangs from the better of two numbers, and
+// dayEquity where it hangs from what the account was worth with its open positions.
+const (
+	higher    = "Günlük limit gün başındaki bakiyenin ya da net değerin yükseğinden ölçülür; gece açık kârla girdiysen gerçek taban daha yukarıdadır."
+	dayEquity = "Günlük limit gün sonu net değerinden ölçülür."
+)
 
 // book collects the programmes; market is what the firms being added trade.
 type book struct {
@@ -191,7 +204,7 @@ type book struct {
 
 func (b *book) add(firm string, list ...Preset) {
 	for _, p := range list {
-		p.Firm, p.Read, p.Market, p.Rules.Firm, p.Rules.Program, p.Rules.Currency = firm, PresetsRead, b.market, firm, p.Program, "USD"
+		p.Firm, p.Read, p.Market, p.Rules.Firm, p.Rules.Program, p.Rules.Currency = firm, cmp.Or(readAgain[firm], PresetsRead), b.market, firm, p.Program, "USD"
 		if p.Rules.MaxLossMode == "" {
 			p.Rules.MaxLossMode = Static
 		}

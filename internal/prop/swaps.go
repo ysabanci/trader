@@ -115,6 +115,7 @@ var swapPolicies = map[string]SwapPolicy{
 	"FTMO":         {Takes: true},
 	"FundedNext":   {Takes: true, SellsFree: true, Note: "Endeks, enerji ve küçük coin'lerde lotunun büyüklüğünü yazmadığı için FTMO'nun oranları."},
 	"For Traders":  {Takes: true, Note: "24/7 hesabının oranları; MT5 ve TradeLocker hesabında broker'ınki geçerli, onu yazmıyor."},
+	"Ment Funding": {Takes: true, Note: "Yalnız kriptonunkini yazıyor (günde %0.083); gerisinde FTMO'nun oranları."},
 
 	"Alpha Capital":         brokerFree,
 	"AquaFunded":            brokerFree,
@@ -136,7 +137,6 @@ var swapPolicies = map[string]SwapPolicy{
 	"Goat Funded Trader":    broker,
 	"IC Funded":             broker,
 	"Instant Funding":       broker,
-	"Ment Funding":          broker,
 	"Nordic Funder":         broker,
 	"OneFunded":             broker,
 	"QT Funded":             broker,

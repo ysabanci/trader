@@ -91,11 +91,23 @@ func newRig(t *testing.T) *rig {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { st.Close() })
-	r := &rig{site: &site{rule: "5%", fees: map[string]string{}, commission: "none yet"}, store: st, clock: time.Date(2026, 12, 24, 6, 0, 0, 0, time.UTC)}
+	r := &rig{site: &site{rule: "5%", fees: map[string]string{}, commission: "none yet"}, store: st, clock: dayAfterReading()}
 	srv := httptest.NewServer(r.site)
 	t.Cleanup(srv.Close)
 	r.start(t, srv.URL)
 	return r
+}
+
+// dayAfterReading is the morning after the last of the built-in numbers was read: what
+// happens then is newer than all of them, as it is on a server.
+func dayAfterReading() time.Time {
+	var last time.Time
+	for _, f := range prop.Firms() {
+		if read := readOn(prop.Presets(), f.Name); read.After(last) {
+			last = read
+		}
+	}
+	return last.Add(30 * time.Hour)
 }
 
 func (r *rig) start(t *testing.T, mirror string) {
@@ -146,7 +158,7 @@ func TestAChangedFeeIsFoundToldOnceAndPutRight(t *testing.T) {
 	if c := r.Health(r.clock); c.State != health.OK || !strings.Contains(c.Detail, "firma aynı") {
 		t.Fatalf("ilk okuma: %+v", c)
 	}
-	if p := r.offer(t, "FTMO", "2-Step"); p.Changed || p.Checked != "2026-12-24" {
+	if p := r.offer(t, "FTMO", "2-Step"); p.Changed || p.Checked != r.clock.Format(time.DateOnly) {
 		t.Fatalf("aynı kalan program: değişti %v, bakıldı %q", p.Changed, p.Checked)
 	}
 
@@ -310,7 +322,7 @@ func TestHandReadFirmsComeDueAfterAMonth(t *testing.T) {
 			t.Fatalf("geri çeviren site yine de okundu: %s", u)
 		}
 	}
-	r.clock = time.Date(2027, 1, 25, 6, 0, 0, 0, time.UTC)
+	r.clock = readOn(prop.Presets(), "Breakout").Add(33 * 24 * time.Hour)
 	r.CheckAll(context.Background(), readEvery)
 	if s := r.state(t, "Breakout"); s.State != Due {
 		t.Fatalf("33 gün sonra: %s", s.State)
