@@ -51,35 +51,38 @@ const fnv = (...parts) => {
 };
 const unit = (h) => Number(h >> 11n) / 2 ** 53 * 2 - 1;
 const WAVES = [[0.08, 29 * 86400], [0.03, 127 * 3600], [0.012, 19 * 3600], [0.005, 187 * 60], [0.002, 37 * 60], [0.0006, 4 * 60], [0.0002, 47]];
-export function syntheticPrice(symbol, base, ms) {
+export function syntheticPrice(symbol, base, ms, wild = 1) {
   const sec = Math.floor(ms / 1000);
-  const waves = WAVES.reduce((move, [amp, period], i) => move + amp * Math.sin(2 * Math.PI * sec / period + (unit(fnv("phase", symbol, String(i))) + 1) * Math.PI), 0);
+  const waves = WAVES.reduce((move, [amp, period], i) => move + amp * (period < 300 ? wild : 1) * Math.sin(2 * Math.PI * sec / period + (unit(fnv("phase", symbol, String(i))) + 1) * Math.PI), 0);
   return base * (1 + waves + 0.0001 * unit(fnv("noise", symbol, String(Math.floor(sec / 60)))));
 }
 
-export const bitcoinAt = (ms) => syntheticPrice("BTCUSDT", 90000, ms);
+// WILD is the coin whose minutes are the liveliest (syntheticWild in internal/market).
+export const WILD = "binance:AVAXUSDT";
+export const wildAt = (ms) => syntheticPrice("AVAXUSDT", 40, ms, 60);
 
-// dealThat waits for the moment from which bitcoin goes one way by enough, and deals in
-// the demo in front so that it makes (or, against the market, loses) amount: the lots
-// come from the move, and the way there never gives back half of what the limit allows.
+// dealThat waits for the moment from which the wild coin, which the chart has to be on,
+// goes one way by enough, and deals in the demo in front so that it makes (or, against the
+// market, loses) amount: the lots come from the move, no more than the demo has margin for,
+// and the way there never gives back half of what the limit allows.
 export async function dealThat(postJSON, view, wins, amount, room) {
+  const { account, equity, fees } = await view(), of = fees.leverage?.of, most = equity * (of ? of.AVAX || of.crypto : 10) * 0.95;
   let best = null;
-  const now = Date.now() + 2000;
-  for (let from = now; from < now + 60e3; from += 1000) {
+  const now = Date.now() + 2000, at = Array.from({ length: 151 }, (_, i) => wildAt(now + i * 1000));
+  for (let from = 0; from < 60; from++) {
     for (const up of [1, -1]) {
       let back = 0;
       for (let t = 3; t <= 90; t++) {
-        const move = up * (bitcoinAt(from + t * 1000) - bitcoinAt(from));
+        const move = up * (at[from + t] - at[from]), lots = amount / (move * 0.6);
         back = Math.min(back, move);
-        const lots = amount / (move * 0.8);
-        if (move >= 25 && -back * lots < room / 2) { if (!best || from + t * 1000 < best.end) best = { from, end: from + t * 1000, up, lots, move }; break; }
+        if (move > 0 && lots * at[from] < most && -back * lots < room / 2) { if (!best || from + t < best.end) best = { from, end: from + t, up, lots }; break; }
       }
     }
   }
   if (!best) throw new Error("önümüzdeki dakikada yeterli hareket yok");
-  await sleep(Math.max(0, best.from - Date.now()));
-  const long = (best.up > 0) === wins, v = await view(), lots = Number(best.lots.toFixed(2));
-  const o = await postJSON("/api/demo/orders", { demo: v.account.id, symbol: "binance:BTCUSDT", side: long ? "long" : "short", type: "market", lots });
+  await sleep(Math.max(0, now + best.from * 1000 - Date.now()));
+  const long = (best.up > 0) === wins, lots = Number(best.lots.toFixed(2));
+  const o = await postJSON("/api/demo/orders", { demo: account.id, symbol: WILD, side: long ? "long" : "short", type: "market", lots });
   if (wins && o.status === 200) {
     const px = o.body.entry + (long ? 1 : -1) * amount / lots;
     await postJSON(`/api/demo/positions/${o.body.id}`, { stop: 0, target: +px.toFixed(2) });

@@ -50,7 +50,7 @@ var syntheticBase = map[string]float64{
 	"BTCUSDT": 90000, "ETHUSDT": 3000, "SOLUSDT": 150, "BNBUSDT": 600,
 	"XAUUSDT": 2650, "XAGUSDT": 31, "CLUSDT": 70, "PAXGUSDT": 2640,
 	"EURUSD=X": 1.08, "GBPUSD=X": 1.27, "USDJPY=X": 150, "AUDUSD=X": 0.66,
-	"USDCAD=X": 1.39, "USDCHF=X": 0.88, "USDTRY=X": 34.5,
+	"USDCAD=X": 1.39, "USDCHF=X": 0.88, "USDTRY=X": 34.5, syntheticWild: 40,
 	"SP500": 6000, "XYZ100": 21000,
 }
 
@@ -68,6 +68,11 @@ var syntheticWaves = []struct {
 	{0.0006, 4 * time.Minute},
 	{0.0002, 47 * time.Second},
 }
+
+// syntheticWild is a coin whose waves of minutes are this many times as high, so that a
+// demo held to a firm's rules is won or lost on it within a minute, at the leverage the
+// firm gives.
+const syntheticWild, syntheticWildness = "AVAXUSDT", 60
 
 func syntheticHash(parts ...string) uint64 {
 	h := fnv.New64a()
@@ -95,6 +100,9 @@ func (s *Synthetic) price(symbol string, t time.Time) float64 {
 	move := 0.0
 	for i, w := range syntheticWaves {
 		phase := (unit(syntheticHash("phase", symbol, fmt.Sprint(i))) + 1) * math.Pi
+		if symbol == syntheticWild && w.period < 5*time.Minute {
+			w.amp *= syntheticWildness
+		}
 		move += w.amp * math.Sin(2*math.Pi*sec/w.period.Seconds()+phase)
 	}
 	move += 0.0001 * unit(syntheticHash("noise", symbol, fmt.Sprint(t.Unix()/60)))

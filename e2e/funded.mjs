@@ -1,7 +1,7 @@
 // e2e_funded: what comes after a demo has passed, end to end — its funded account opened
 // once, what the first payout waits for, one taken, the same figures on every page after
 // it, in both languages, and the account closed by its limit with what was paid kept.
-import { open, tally, sleep, dealThat, BASE } from "./lib.mjs";
+import { open, tally, sleep, dealThat, WILD, BASE } from "./lib.mjs";
 
 const { check, print } = tally();
 const b = await open({ width: 1440, height: 900 });
@@ -52,7 +52,7 @@ const everywhere = async (want) => {
 };
 
 try {
-  await load("binance:BTCUSDT", "15m", 3000);
+  await load(WILD, "15m", 3000);
   await js(`localStorage.setItem('demo.on','0')`);
   let v = await view();
   for (const p of v.positions) await postJSON(`/api/demo/positions/${p.id}/close`);
@@ -64,10 +64,11 @@ try {
   const note = await js(`(async () => { const root = document.querySelector('#demo-new'), wait = (ms) => new Promise((r) => setTimeout(r, ms));
     for (const [cls, v] of [['pp-firm', 'Breakout'], ['pp-program', '1-Step Turbo']]) { const n = root.querySelector('.' + cls); n.value = v; n.dispatchEvent(new Event('change', { bubbles: true })); await wait(150); }
     [...root.querySelectorAll('[aria-label="Boyut"] button')].find((x) => /^5K/.test(x.textContent)).click(); await wait(150);
-    const fact = [...root.querySelectorAll('.pp-fact')].find((x) => x.firstChild.textContent === 'Kâr payı')?.innerText.replace(/\\s+/g, ' ');
-    root.querySelector('button.primary').click(); return fact; })()`);
+    const fact = (name) => [...root.querySelectorAll('.pp-fact')].find((x) => x.firstChild.textContent === name)?.innerText.replace(/\\s+/g, ' ');
+    const out = { pays: fact('Kâr payı'), lends: fact('Kaldıraç') };
+    root.querySelector('button.primary').click(); return out; })()`);
   v = await until(view, (x) => x.account.name === TEST);
-  check("F1 program nasıl ödediğini baştan yazıyor, demo başladı", /^Kâr payı %80 ?istediğin zaman$/.test(note) && v.account.name === TEST && v.account.balance === START, JSON.stringify({ note, name: v.account.name }));
+  check("F1 program nasıl ödediğini ve kaldıracını baştan yazıyor, demo başladı", /^Kâr payı %80 ?istediğin zaman$/.test(note.pays) && /^Kaldıraç .*kripto 1:[\d.]+–1:10$/.test(note.lends) && v.account.name === TEST && v.account.balance === START, JSON.stringify({ note, name: v.account.name }));
   await postJSON("/api/demo/fees", { fees: "none" });
   const won = await dealThat(postJSON, view, true, 455, 145);
   v = await until(view, (x) => x.account.state !== "open", 150e3, 700);
@@ -94,7 +95,7 @@ try {
   check("F5 kâr gelince payı ve Ödeme al", made > 150 && near(v.books[FUNDED].pays.due.pays, share) && strip === `Kazancın ${cash(v.books[FUNDED].pays.due.pays)} Ödeme al`, JSON.stringify({ made, strip, pays: v.books[FUNDED].pays }));
 
   // Not over an open position; then the window follows the amount typed.
-  const held = await postJSON("/api/demo/orders", { symbol: "binance:BTCUSDT", side: "long", type: "market", lots: 0.001 });
+  const held = await postJSON("/api/demo/orders", { symbol: WILD, side: "long", type: "market", lots: 1 });
   await press("#dd-trial", "Ödeme al");
   const first = await until(() => text("#toast"), (x) => /pozisyon/.test(x));
   const firm = await postJSON("/api/demo/payout", { id: v.account.id, amount: 100 });

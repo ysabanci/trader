@@ -165,8 +165,9 @@ sayfalarından okunmuş hedef, limit ve ücretlerdir; işlem komisyonları
 `internal/prop/costs.go` içindedir ve demo hesap onları keser: bir firmanın
 kurallarıyla süren demo o firmanınkini, serbest demo izlenen prop hesabının
 firmasınınkini (Demo hesap → Komisyon'dan değişir). Fonlanmış hesabın kâr payı,
-ödeme aralığı ve koşulları `internal/prop/payouts.txt` içindedir; onlar elle
-okunur, aşağıdaki günlük okumaya girmez. `internal/propwatch` hedef ve ücret
+ödeme aralığı ve koşulları `internal/prop/payouts.txt`, firmaların kaldıraçları
+`internal/prop/leverage.txt` içindedir; demo, kaldıracın yetmediği lotu açmaz.
+Bu ikisi elle okunur, aşağıdaki günlük okumaya girmez. `internal/propwatch` hedef ve ücret
 sayfalarını günde bir kez yeniden okur (sayfa başına bir istek, robots.txt'ye
 uyarak) ve bizdeki sayılarla karşılaştırır. Firma başına okuyucu yoktur: her
 sayfa fiyatlarına ve kural satırlarına indirgenir, ücretlerimizin durduğu yer

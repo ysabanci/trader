@@ -98,8 +98,11 @@ func (s *Server) demoFirm(a store.DemoAccount) (*prop.Preset, prop.Profile) {
 
 // demoFeesOf resolves what a demo's trades pay, and what they may be worth.
 func (s *Server) demoFeesOf(a store.DemoAccount) demoFees {
-	lends := s.demoLeverageOf(a)
 	found, rules := s.demoFirm(a)
+	lends := leverageOn(found, rules)
+	if a.Rules != nil && a.Fees != "" {
+		lends = s.demoLeverageOf(a)
+	}
 	if found == nil {
 		return demoFees{Leverage: lends}
 	}
@@ -118,12 +121,16 @@ func (s *Server) demoLeverageOf(a store.DemoAccount) *demoLeverage {
 	if a.Rules != nil {
 		a.Fees = ""
 	}
-	found, rules := s.demoFirm(a)
-	if found == nil || found.Leverage == nil {
+	return leverageOn(s.demoFirm(a))
+}
+
+// leverageOn is the leverage of a firm's account by its rules, nil where nobody says.
+func leverageOn(firm *prop.Preset, rules prop.Profile) *demoLeverage {
+	if firm == nil || firm.Leverage == nil {
 		return nil
 	}
-	l := found.Leverage
-	return &demoLeverage{Firm: found.Firm, Of: l.At(rules.Phase == prop.FundedPhase, rules.InitialBalance), Note: l.Note, Secondhand: l.Secondhand}
+	l := firm.Leverage
+	return &demoLeverage{Firm: firm.Firm, Of: l.At(rules.Phase == prop.FundedPhase, rules.InitialBalance), Note: l.Note, Secondhand: l.Secondhand}
 }
 
 // demoLends is the demo engine's: how many times its margin a's position in a symbol may

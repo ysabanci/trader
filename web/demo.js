@@ -452,9 +452,14 @@ async function specOf(symbol) {
 // demo has of it: free now, and all, which is what an order that waits is held to.
 function carries(s, entry) {
   const lends = state.view?.fees?.leverage, lever = leverOf(lends?.of, s), v = atQuotes(state.view);
-  return { lever, firm: lends?.firm, lot: marginOf(s, lever, entry, 1), all: v?.equity || 0, free: (v?.equity || 0) - (v?.margin || 0) };
+  if (!v?.account) return { lot: 0 }; // not read yet
+  return { lever, firm: lends?.firm, lot: marginOf(s, lever, entry, 1), all: v.equity, free: v.equity - (v.margin || 0) };
 }
-const mostText = (can, has) => `en çok ${lotsText(mostLots(has, can.lot))}`;
+// mostText is how many lots that is, of a cheap coin in thousands, cut and not rounded.
+function mostText(can, has) {
+  const n = mostLots(has, can.lot), unit = n >= 1e6 ? 1e5 : 100;
+  return `en çok ${n < 1e4 ? lotsText(n) : compact(Math.floor(n / unit) * unit)}`;
+}
 const shortText = (can, has) => `teminat yetmiyor: ${mostText(can, has)} lot açılabilir`;
 const marginTip = (can) => `1 lot ${money(can.lot)} $ teminat ister, boşta ${money(Math.max(0, can.free))} $ var\nKaldıraç 1:${can.lever}${can.firm ? ` (${can.firm})` : ""}`;
 
@@ -641,8 +646,8 @@ function sizeTicket(t, entry, stop, most) {
     if (riskIn !== document.activeElement) riskIn.value = +(Number(lotsIn.value) * lost / bal * 100).toFixed(2) || "";
     return "";
   }
-  const { lotStep, lotMin, lotMax } = s.spec, step = lotStep > 0 ? lotStep : 0.01, least = lotMin > 0 ? lotMin : step;
-  const lots = Math.min(lotMax > 0 ? lotMax : Infinity, Math.floor(bal * t.risk / 100 / lost / step + 1e-9) * step);
+  const { lotStep, lotMin } = s.spec, step = lotStep > 0 ? lotStep : 0.01, least = lotMin > 0 ? lotMin : step;
+  const lots = Math.floor(bal * t.risk / 100 / lost / step + 1e-9) * step;
   lotsIn.value = +Math.max(Math.min(lots, most), least).toFixed(8);
   if (lots < least) return `en küçük lot (${lotsText(least)}) bile bu riski aşar`;
   return lots > most && most >= least ? `teminat en çok ${lotsText(most)} lota yetiyor, risk ${(most * lost / bal * 100).toFixed(2)}% olur` : "";

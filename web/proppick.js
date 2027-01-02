@@ -121,9 +121,12 @@ export function leverList(of) {
   });
 }
 
+export const SECONDHAND = "Kaldıraç firmayı inceleyen sitelerden; kendi panelinle karşılaştır.";
+
 const sizeName = (s) => `${s.initialBalance / 1000}K`;
 const feeText = (p, fee) => `${money(fee).replace(/\.00$/, "")} ${{ USD: "$", EUR: "€" }[p.feeCurrency] || p.feeCurrency}`;
 const dayText = (iso) => new Date(iso).toLocaleDateString("tr-TR", { day: "numeric", month: "long", year: "numeric" });
+const readOn = (iso) => `okundu: ${dayText(iso)}`;
 
 // testsOf is how many tests a programme has before its funded account.
 const testsOf = (p) => p.phases.filter((x) => x.profitTargetPct > 0).length;
@@ -156,12 +159,12 @@ function sourceNote(p, size, funded) {
       leverList(leverageAt(p.leverage, funded, size.initialBalance)).map((x) => el("span", {}, figures(x.join(" ")))))]) : null,
     p.payout ? line("Kâr payı", ...payText(p.payout).map((x) => el("span", {}, figures(x)))) : null,
     p.swap ? el("div", { class: "pp-fact", title: p.swap.note || null }, [el("span", { text: "Gecelik swap" }), el("div", {}, [
-      ...swapText(p.swap).map((text) => el("span", { text })), el("small", { text: `${dayText(p.swap.read)}'da okundu` })])]) : null,
-    line("Kaynak", extLink(p.source, new URL(p.source).hostname.replace(/^www\./, "")), p.markets ? ", " : null, p.markets ? extLink(p.markets.page, "piyasa listesi") : null,
-      p.leverage ? ", " : null, p.leverage ? extLink(p.leverage.source, "kaldıraç") : null,
-      " · ", `${dayText(p.checked || p.read)}'da okundu`),
+      ...swapText(p.swap).map((text) => el("span", { text })), el("small", { text: readOn(p.swap.read) })])]) : null,
+    line("Kaynak", extLink(p.source, new URL(p.source).hostname.replace(/^www\./, "")), " · ", readOn(p.checked || p.read),
+      ...[p.markets && extLink(p.markets.page, "piyasa listesi"), p.leverage && extLink(p.leverage.source, "kaldıraç")].filter(Boolean).flatMap((a) => [" · ", a])),
     p.changed ? said("Firma sayfasını o günden sonra değiştirdi, bu sayılar eskimiş olabilir.", "warn") : null,
     p.assumedReset ? said("Sıfırlama saatini yazmıyor; sunucunun gece yarısı varsayıldı, panelinden kontrol et.") : null,
+    p.leverage?.secondhand ? said(SECONDHAND) : null,
     p.copied ? said("Bu site otomatik okumaya kapalı, sayılar arama motorundaki kopyasından; satın almadan önce karşılaştır.") : null,
     said(`Demo ${p.markets ? "bu listede olmayanı ve " : ""}kaldıracın yetmediği lotu açtırmaz${costText(p.costs) ? ", komisyonu da keser" : ""}. Geçerli olan her zaman firmanın kendi panelidir.`),
   ];
