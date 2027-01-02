@@ -119,6 +119,28 @@ try {
   check("D9 ⌥S grafiğin resmini açıyor; başlığı var, iniyor ve kopyalanıyor", pic && pic.head >= 30 && pic.h > pic.head + 300 && !pic.more && /^BTCUSDT-15m-.+\.png$/.test(got[0]) && got[1] === "image/png", JSON.stringify({ ...pic, src: undefined, got }));
   await js(`document.getElementById('save-cancel').click()`);
 
+  /* a slow line: what is drawn before the chart's own objects have come */
+  const BTC = "binance:BTCUSDT", own = (await js(`fetch('/api/drawings?space=&symbol=${BTC}').then((r) => r.json())`)).map((r) => r.id);
+  await js(`(() => { const real = window.fetch; window.__held = [];
+    window.fetch = async (path, o) => { const r = await real(path, o); if (!o?.method && String(path).startsWith('/api/drawings?')) await new Promise((go) => __held.push({ path, go })); return r; }; })()`);
+  for (const [n, symbol] of [[1, "binance:ETHUSDT"], [2, BTC]]) {
+    js(`${MOD("chart.js")}.then((m) => { m.loadSymbol('${symbol}', '15m'); })`);
+    for (let i = 0; i < 60 && await js(`__held.length`) < n; i++) await sleep(150);
+  }
+  const answer = async (symbol) => { await js(`__held.find((x) => x.path.includes(encodeURIComponent('${symbol}'))).go()`); await sleep(250); };
+  await S(`S.main.priceScale().applyOptions({ autoScale: false });`);
+  await tool("horizontal"); await click(X, Y);
+  const line = await last();
+  await press(X, Y);
+  await mouse("mouseMoved", X, Y - 30, { buttons: 1 });
+  await answer(BTC);
+  await mouse("mouseMoved", X, Y - 60, { buttons: 1 }); await drop(X, Y - 60); await sleep(200);
+  await answer("binance:ETHUSDT");
+  const both = await S(`return { ids: L.items.map((i) => i.id), price: L.items.find((i) => i.id === '${line.id}')?.points[0].price, want: S.main.coordinateToPrice(${Y - 60 - area.y}), one: S.main.coordinateToPrice(0) - S.main.coordinateToPrice(1), symbol: L.symbol };`);
+  await S(`return L.undo().then(() => L.undo());`);
+  const undone = await S(`return L.items.map((i) => i.id);`);
+  check("D9b çizimler gelirken çizilen ve taşınan kalıyor, kayıtlılar da yerinde; başka sembolün geç kalan cevabı karışmıyor", line.n === 1 && own.length > 0 && both.symbol === BTC && both.ids.length === own.length + 1 && own.every((id) => both.ids.includes(id)) && near(both.price, both.want, both.one * 1.5) && undone.length === own.length && !undone.includes(line.id), JSON.stringify({ own, line, both, undone }));
+
   /* a finger */
   await send("Emulation.setDeviceMetricsOverride", { width: 390, height: 844, deviceScaleFactor: 2, mobile: true });
   await send("Emulation.setTouchEmulationEnabled", { enabled: true, maxTouchPoints: 5 });
