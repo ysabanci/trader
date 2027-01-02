@@ -26,7 +26,8 @@ func TestTheDayIsWeighedByItsCandles(t *testing.T) {
 		// Short from 50 at 00:12, closed at 00:32 for 7 $, commission and all.
 		{Symbol: "flat", Side: "short", Lots: 2, Contract: 1, Rate: 1, Entry: 50, Fee: 0.5, EntryTime: at(12), ExitTime: &shut, PnL: 7},
 	}
-	got := dayWorth(1007, trades, map[string][]market.Candle{"up": up, "flat": flat}, from, at(41))
+	bars := map[string][]market.Candle{"up": up, "flat": flat}
+	got := dayWorth(1007, trades, nil, bars, from, at(41))
 	want := []float64{
 		1010, 1011, 1012, // 00:00, 00:05, 00:10: the balance without the short's 7, and the long
 		1012, 1013, 1014, 1015, // the short is open: its commission counts at once
@@ -40,7 +41,12 @@ func TestTheDayIsWeighedByItsCandles(t *testing.T) {
 			t.Errorf("%d. dakika: %v, %v bekleniyordu", i*5, got[i], w)
 		}
 	}
-	if got := dayWorth(500, nil, nil, from, at(7)); len(got) != 2 || got[1][1] != 500 {
+	if got := dayWorth(500, nil, nil, nil, from, at(7)); len(got) != 2 || got[1][1] != 500 {
 		t.Errorf("işlemsiz gün: %v", got)
+	}
+	// 400 $ paid out at 00:37: it was there until then, and the balance now is without it.
+	got = dayWorth(607, trades, []store.DemoPayout{{At: at(37), Amount: 400}}, bars, from, at(41))
+	if got[0][1] != 1010 || got[7][1] != 1024 || got[8][1] != 625 {
+		t.Errorf("ödeme alınan gün: %v", got)
 	}
 }

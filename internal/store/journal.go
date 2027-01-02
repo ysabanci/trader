@@ -108,20 +108,22 @@ func (s *Store) JournalTrades(owner string, q JournalQuery) ([]journal.Trade, er
 
 // BookTrades is owner's whole journal and, beside its trades, what moved a demo's
 // balance with none there to show for it (journal.Trade.Gone): a demo trade deleted
-// from the Journal, and what was taken of one still open. The Journal's sums are made
-// of both, so a demo is worth there what it is worth on every other page. An ended
-// demo none of whose trades is kept is out of the Journal altogether.
+// from the Journal, what was taken of one still open, and a funded account's payouts.
+// The Journal's sums are made of all of it, so a demo is worth there what it is worth
+// on every other page. An ended demo none of whose trades is kept is out of the Journal
+// altogether.
 func (s *Store) BookTrades(owner string) ([]journal.Trade, error) {
 	out, err := s.JournalTrades(owner, JournalQuery{})
 	if err != nil {
 		return nil, err
 	}
+	const kept = `(d.state=?2 OR d.name IN (SELECT account FROM journal_trades WHERE owner=?1 AND source=?3))`
 	rows, err := s.db.Query(`SELECT d.name, p.symbol, p.side, p.entry_ts, p.outcome,
-			CASE WHEN p.outcome=?2 THEN p.parted ELSE p.exit_ts END, CASE WHEN p.outcome=?2 THEN p.realized ELSE p.pnl END
+			CASE WHEN p.outcome=?4 THEN p.parted ELSE p.exit_ts END, CASE WHEN p.outcome=?4 THEN p.realized ELSE p.pnl END
 		FROM demo_positions p JOIN demos d ON d.id=p.demo_id
-		WHERE p.owner=?1 AND (d.state=?3 OR d.name IN (SELECT account FROM journal_trades WHERE owner=?1 AND source=?4))
-			AND CASE WHEN p.outcome=?2 THEN p.realized<>0 ELSE NOT EXISTS (SELECT 1 FROM journal_trades j WHERE j.id=p.journal_id AND j.source=?4) END
-		ORDER BY 6, p.id`, owner, DemoOpen, DemoRunning, SourceDemo)
+		WHERE p.owner=?1 AND `+kept+`
+			AND CASE WHEN p.outcome=?4 THEN p.realized<>0 ELSE NOT EXISTS (SELECT 1 FROM journal_trades j WHERE j.id=p.journal_id AND j.source=?3) END
+		ORDER BY 6, p.id`, owner, DemoRunning, SourceDemo, DemoOpen)
 	if err != nil {
 		return nil, err
 	}
@@ -139,7 +141,26 @@ func (s *Store) BookTrades(owner string) ([]journal.Trade, error) {
 		t.EntryTime, t.ExitTime, t.PnL = time.UnixMilli(entry).UTC(), time.UnixMilli(end).UTC(), &pnl
 		out = append(out, t)
 	}
-	return out, rows.Err()
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	paid, err := s.db.Query(`SELECT d.name, o.at, o.amount FROM demo_payouts o JOIN demos d ON d.id=o.demo_id
+		WHERE o.owner=?1 AND `+kept+` ORDER BY o.at, o.id`, owner, DemoRunning, SourceDemo)
+	if err != nil {
+		return nil, err
+	}
+	defer paid.Close()
+	for paid.Next() {
+		t := journal.Trade{Source: SourceDemo, Gone: journal.GonePayout, Outcome: journal.OutcomeManual}
+		var at int64
+		if err := paid.Scan(&t.Account, &at, &t.Taken); err != nil {
+			return nil, err
+		}
+		t.EntryTime = time.UnixMilli(at).UTC()
+		t.ExitTime = t.EntryTime
+		out = append(out, t)
+	}
+	return out, paid.Err()
 }
 
 func scanTrade(sc scanner) (journal.Trade, error) {

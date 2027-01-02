@@ -130,7 +130,7 @@ func TestDemoTrialsAndTheNextPhase(t *testing.T) {
 	w, _ = do(t, h, "POST", fmt.Sprintf("/api/demo/positions/%v/close", p["id"]), "")
 	wantStatus(t, w, http.StatusOK)
 	_, v := do(t, h, "GET", "/api/demo", "")
-	if v["account"].(map[string]any)["state"] != "passed" || v["trial"].(map[string]any)["next"] != phase2 {
+	if v["account"].(map[string]any)["state"] != "passed" || v["books"].(map[string]any)[won["name"].(string)].(map[string]any)["next"] != phase2 {
 		t.Fatalf("geçen demo: %v %v", v["account"], v["trial"])
 	}
 	w, next := do(t, h, "POST", "/api/demo/next", fmt.Sprintf(`{"id":%v}`, won["id"]))

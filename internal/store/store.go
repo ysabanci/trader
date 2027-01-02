@@ -179,6 +179,13 @@ func migrate(db *sql.DB) error {
 		// When the last part of it was closed (DemoPosition.Parted).
 		{"demo_positions", "parted", "INTEGER NOT NULL DEFAULT 0"},
 		{"demos", "swap_free", "INTEGER NOT NULL DEFAULT 0"},
+		// The passed demo one goes on from, how a funded one pays, and what its payouts
+		// have taken and left behind (DemoAccount).
+		{"demos", "after", "INTEGER NOT NULL DEFAULT 0"},
+		{"demos", "payout", "TEXT NOT NULL DEFAULT ''"},
+		{"demos", "taken", "REAL NOT NULL DEFAULT 0"},
+		{"demos", "day_taken", "REAL NOT NULL DEFAULT 0"},
+		{"demos", "floor_at", "REAL NOT NULL DEFAULT 0"},
 		{"demo_accounts", "fees", "TEXT NOT NULL DEFAULT ''"},
 		// The address a headline came from, which decides who sees it.
 		{"news", "feed", "TEXT NOT NULL DEFAULT ''"},

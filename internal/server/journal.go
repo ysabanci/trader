@@ -163,7 +163,7 @@ func (s *Server) journalSave(w http.ResponseWriter, r *http.Request) {
 	}
 	t.Symbol = strings.TrimSpace(t.Symbol)
 	t.Setup = strings.TrimSpace(t.Setup)
-	t.Source, t.Gone = "", "" // the store's to say
+	t.Source, t.Gone, t.Taken = "", "", 0 // the store's to say
 	if t.ID != 0 {
 		// A demo trade's prices and times are what the demo account dealt
 		// at, and its balance was booked from them: only the notes are the

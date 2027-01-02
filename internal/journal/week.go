@@ -58,7 +58,9 @@ func WeekFrom(trades []Trade, start time.Time, breakeven float64) Week {
 			continue
 		}
 		if t.Gone != "" {
-			w.PnL += *t.PnL
+			if t.PnL != nil {
+				w.PnL += *t.PnL
+			}
 			continue
 		}
 		if t.Open() {

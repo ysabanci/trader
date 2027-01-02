@@ -44,9 +44,26 @@ CREATE TABLE IF NOT EXISTS demos (
   paused         TEXT NOT NULL DEFAULT '',
   worst_day      REAL NOT NULL DEFAULT 0,
   worst_max      REAL NOT NULL DEFAULT 0,
-  swap_free      INTEGER NOT NULL DEFAULT 0
+  swap_free      INTEGER NOT NULL DEFAULT 0,
+  after          INTEGER NOT NULL DEFAULT 0,
+  payout         TEXT NOT NULL DEFAULT '',
+  taken          REAL NOT NULL DEFAULT 0,
+  day_taken      REAL NOT NULL DEFAULT 0,
+  floor_at       REAL NOT NULL DEFAULT 0
 );
 CREATE INDEX IF NOT EXISTS demos_owner ON demos (owner, picked);
+CREATE TABLE IF NOT EXISTS demo_payouts (
+  id              INTEGER PRIMARY KEY AUTOINCREMENT,
+  owner           TEXT NOT NULL,
+  demo_id         INTEGER NOT NULL,
+  at              INTEGER NOT NULL,
+  amount          REAL NOT NULL,
+  paid            REAL NOT NULL,
+  cost            REAL NOT NULL DEFAULT 0,
+  refund          REAL NOT NULL DEFAULT 0,
+  refund_currency TEXT NOT NULL DEFAULT ''
+);
+CREATE INDEX IF NOT EXISTS demo_payouts_demo ON demo_payouts (owner, demo_id, at);
 `
 
 // The states of a demo. Open takes trades; the others do not.
@@ -97,13 +114,23 @@ type DemoAccount struct {
 	State         string     `json:"state"`
 	Reason        string     `json:"reason,omitempty"`
 	Ended         *time.Time `json:"ended,omitempty"`
+	// After is the passed demo this one goes on from, 0 for none.
+	After int64 `json:"after,omitempty"`
+	// Payout is how a funded account pays, as it was when it was opened, nil for any
+	// other demo. Taken is what the payouts have taken out of the balance.
+	Payout *prop.Payout `json:"payout,omitempty"`
+	Taken  float64      `json:"taken,omitempty"`
 
 	// DayKey and DayStart are the firm's day and what it opened with, Peak
 	// what a trailing floor hangs from (prop.Account's); Paused is the day a
-	// firm that only stops the day has stopped.
+	// firm that only stops the day has stopped. DayTaken is what was paid out in
+	// that day, which is no loss of it, and FloorAt where a payout has put the
+	// overall floor for good, 0 while the rules say where it is.
 	DayKey   string  `json:"-"`
 	DayStart float64 `json:"-"`
+	DayTaken float64 `json:"-"`
 	Peak     float64 `json:"-"`
+	FloorAt  float64 `json:"-"`
 	Paused   string  `json:"-"`
 	// WorstDay and WorstMax are the most of the daily and the total limit it
 	// ever had used up, 1 being all of it.
@@ -111,15 +138,29 @@ type DemoAccount struct {
 	WorstMax float64 `json:"worstMax,omitempty"`
 }
 
+// Made is what the demo's trades have made, whatever of it has been paid out since.
+func (a *DemoAccount) Made() float64 { return round2(a.Balance + a.Taken - a.Start) }
+
+// Floor is the equity below which the overall limit is broken, 0 for a demo with none.
+func (a *DemoAccount) Floor() float64 {
+	if a.Rules == nil || a.Rules.MaxLossPct <= 0 {
+		return 0
+	}
+	if a.FloorAt > 0 {
+		return a.FloorAt
+	}
+	return prop.MaxFloor(*a.Rules, a.Peak)
+}
+
 const demoColumns = `id, owner, name, currency, start_balance, balance, created, picked, fees, rules, day_higher, price, price_currency, price_monthly,
-	state, reason, ended, day_key, day_start, peak, paused, worst_day, worst_max, swap_free`
+	state, reason, ended, day_key, day_start, peak, paused, worst_day, worst_max, swap_free, after, payout, taken, day_taken, floor_at`
 
 func scanDemo(sc scanner) (DemoAccount, error) {
 	var a DemoAccount
 	var created, picked, ended int64
-	var rules string
+	var rules, payout string
 	err := sc.Scan(&a.ID, &a.Owner, &a.Name, &a.Currency, &a.Start, &a.Balance, &created, &picked, &a.Fees, &rules, &a.DayHigher, &a.Price, &a.PriceCurrency, &a.PriceMonthly,
-		&a.State, &a.Reason, &ended, &a.DayKey, &a.DayStart, &a.Peak, &a.Paused, &a.WorstDay, &a.WorstMax, &a.SwapFree)
+		&a.State, &a.Reason, &ended, &a.DayKey, &a.DayStart, &a.Peak, &a.Paused, &a.WorstDay, &a.WorstMax, &a.SwapFree, &a.After, &payout, &a.Taken, &a.DayTaken, &a.FloorAt)
 	if err != nil {
 		return a, err
 	}
@@ -134,7 +175,22 @@ func scanDemo(sc scanner) (DemoAccount, error) {
 			return a, fmt.Errorf("demo %d kuralları okunamadı: %w", a.ID, err)
 		}
 	}
+	if payout != "" {
+		a.Payout = new(prop.Payout)
+		if err := json.Unmarshal([]byte(payout), a.Payout); err != nil {
+			return a, fmt.Errorf("demo %d ödeme kuralları okunamadı: %w", a.ID, err)
+		}
+	}
 	return a, nil
+}
+
+// payoutText is a demo's payout rule as its row keeps it.
+func payoutText(p *prop.Payout) (string, error) {
+	if p == nil {
+		return "", nil
+	}
+	b, err := json.Marshal(p)
+	return string(b), err
 }
 
 // querier is the database or a transaction on it.
@@ -229,8 +285,19 @@ func startDemo(tx *sql.Tx, a DemoAccount, now time.Time) (DemoAccount, error) {
 	} else if a.Name == "" {
 		a.Name = DemoName
 	}
+	payout, err := payoutText(a.Payout)
+	if err != nil {
+		return a, err
+	}
+	if a.After != 0 {
+		was, err := oneDemo(queryDemos(tx, `owner=? AND after=?`, a.Owner, a.After))
+		if err == nil {
+			return a, fmt.Errorf("sıradaki hesap zaten açıldı: %s", was.Name)
+		} else if !errors.Is(err, ErrNoDemo) {
+			return a, err
+		}
+	}
 	// The Journal tells one demo's trades from another's by its name.
-	var err error
 	if a.Name, err = freeName(tx, a.Owner, a.Name); err != nil {
 		return a, err
 	}
@@ -239,10 +306,11 @@ func startDemo(tx *sql.Tx, a DemoAccount, now time.Time) (DemoAccount, error) {
 	}
 	a.Balance, a.State, a.Reason, a.Ended, a.Peak = a.Start, DemoRunning, "", nil, a.Start
 	a.DayKey, a.DayStart, a.Paused, a.WorstDay, a.WorstMax = "", a.Start, "", 0, 0
+	a.Taken, a.DayTaken, a.FloorAt = 0, 0, 0
 	a.Created = now.UTC()
-	res, err := tx.Exec(`INSERT INTO demos (owner, name, currency, start_balance, balance, created, picked, fees, rules, day_higher, price, price_currency, price_monthly, day_start, peak, swap_free)
-		VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`, a.Owner, a.Name, a.Currency, a.Start, a.Balance, now.UnixMilli(), now.UnixMilli(), a.Fees, rules, a.DayHigher,
-		a.Price, a.PriceCurrency, a.PriceMonthly, a.DayStart, a.Peak, a.SwapFree)
+	res, err := tx.Exec(`INSERT INTO demos (owner, name, currency, start_balance, balance, created, picked, fees, rules, day_higher, price, price_currency, price_monthly, day_start, peak, swap_free, after, payout)
+		VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`, a.Owner, a.Name, a.Currency, a.Start, a.Balance, now.UnixMilli(), now.UnixMilli(), a.Fees, rules, a.DayHigher,
+		a.Price, a.PriceCurrency, a.PriceMonthly, a.DayStart, a.Peak, a.SwapFree, a.After, payout)
 	if err != nil {
 		return a, err
 	}
@@ -386,6 +454,7 @@ func (s *Store) DropDemo(owner string, id int64) error {
 		`DELETE FROM journal_trades WHERE owner=?1 AND source='demo' AND id IN (SELECT journal_id FROM demo_positions WHERE demo_id=?2)`,
 		`DELETE FROM demo_positions WHERE owner=?1 AND demo_id=?2`,
 		`DELETE FROM demo_orders WHERE owner=?1 AND demo_id=?2`,
+		`DELETE FROM demo_payouts WHERE owner=?1 AND demo_id=?2`,
 		`DELETE FROM demos WHERE owner=?1 AND id=?2`,
 	} {
 		if _, err := tx.Exec(stmt, owner, id); err != nil {
@@ -448,14 +517,18 @@ func (s *Store) DivideDemo(free DemoAccount, parts []DemoPart, now time.Time) ([
 		if err != nil {
 			return nil, err
 		}
+		payout, err := payoutText(a.Payout)
+		if err != nil {
+			return nil, err
+		}
 		var ended int64
 		if a.Ended != nil {
 			ended = a.Ended.UnixMilli()
 		}
 		if _, err := tx.Exec(`UPDATE demos SET name=?, currency=?, balance=?, picked=?, fees='', rules=?, day_higher=?, price=?, price_currency=?, price_monthly=?,
-			state=?, reason=?, ended=?, day_key=?, day_start=?, peak=?, worst_day=?, worst_max=? WHERE id=?`,
+			state=?, reason=?, ended=?, day_key=?, day_start=?, peak=?, worst_day=?, worst_max=?, payout=? WHERE id=?`,
 			a.Name, a.Currency, a.Balance, now.UnixMilli()+int64(i), string(rules), a.DayHigher, a.Price, a.PriceCurrency, a.PriceMonthly,
-			a.State, a.Reason, ended, a.DayKey, a.DayStart, a.Peak, a.WorstDay, a.WorstMax, a.ID); err != nil {
+			a.State, a.Reason, ended, a.DayKey, a.DayStart, a.Peak, a.WorstDay, a.WorstMax, payout, a.ID); err != nil {
 			return nil, err
 		}
 		for _, id := range part.Positions {
@@ -484,9 +557,70 @@ func (s *Store) DivideDemo(free DemoAccount, parts []DemoPart, now time.Time) ([
 // The worst ones only ever grow, so that a write overtaken by a later one takes
 // nothing back.
 func (s *Store) SaveDemoDay(a DemoAccount) error {
-	_, err := s.db.Exec(`UPDATE demos SET day_key=?, day_start=?, peak=?, paused=?, worst_day=MAX(worst_day, ?), worst_max=MAX(worst_max, ?) WHERE id=?`,
-		a.DayKey, a.DayStart, a.Peak, a.Paused, a.WorstDay, a.WorstMax, a.ID)
+	_, err := s.db.Exec(`UPDATE demos SET day_key=?, day_start=?, day_taken=?, peak=?, paused=?, worst_day=MAX(worst_day, ?), worst_max=MAX(worst_max, ?) WHERE id=?`,
+		a.DayKey, a.DayStart, a.DayTaken, a.Peak, a.Paused, a.WorstDay, a.WorstMax, a.ID)
 	return err
+}
+
+/* ── payouts ────────────────────────────────────────────────────────────── */
+
+// DemoPayout is a payout a funded demo made: what left the account, and what of it
+// reached its trader once the firm had its share and sending it was paid for.
+type DemoPayout struct {
+	ID     int64     `json:"id"`
+	DemoID int64     `json:"-"`
+	At     time.Time `json:"at"`
+	Amount float64   `json:"amount"`
+	Paid   float64   `json:"paid"`
+	Cost   float64   `json:"cost,omitempty"`
+	// Refund is the evaluation's fee, where the firm gives it back with this payout.
+	Refund         float64 `json:"refund,omitempty"`
+	RefundCurrency string  `json:"refundCurrency,omitempty"`
+}
+
+// PayDemo takes p out of a, a running demo whose day and floor are as it leaves them,
+// and returns both as they stand then.
+func (s *Store) PayDemo(a DemoAccount, p DemoPayout) (DemoAccount, DemoPayout, error) {
+	tx, err := s.db.Begin()
+	if err != nil {
+		return a, p, err
+	}
+	defer tx.Rollback()
+	a.Balance, a.Taken, a.DayTaken = round2(a.Balance-p.Amount), round2(a.Taken+p.Amount), round2(a.DayTaken+p.Amount)
+	if err := changedOne(tx.Exec(`UPDATE demos SET balance=balance-?, taken=taken+?, day_key=?, day_start=?, day_taken=?, peak=?, floor_at=? WHERE id=? AND owner=? AND state=?`,
+		p.Amount, p.Amount, a.DayKey, a.DayStart, a.DayTaken, a.Peak, a.FloorAt, a.ID, a.Owner, DemoRunning)); err != nil {
+		return a, p, err
+	}
+	res, err := tx.Exec(`INSERT INTO demo_payouts (owner, demo_id, at, amount, paid, cost, refund, refund_currency) VALUES (?,?,?,?,?,?,?,?)`,
+		a.Owner, a.ID, p.At.UnixMilli(), p.Amount, p.Paid, p.Cost, p.Refund, p.RefundCurrency)
+	if err != nil {
+		return a, p, err
+	}
+	p.DemoID = a.ID
+	if p.ID, err = res.LastInsertId(); err != nil {
+		return a, p, err
+	}
+	return a, p, tx.Commit()
+}
+
+// DemoPayouts returns the payouts of owner's demos by demo, each demo's oldest first.
+func (s *Store) DemoPayouts(owner string) (map[int64][]DemoPayout, error) {
+	rows, err := s.db.Query(`SELECT id, demo_id, at, amount, paid, cost, refund, refund_currency FROM demo_payouts WHERE owner=? ORDER BY at, id`, owner)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := map[int64][]DemoPayout{}
+	for rows.Next() {
+		var p DemoPayout
+		var at int64
+		if err := rows.Scan(&p.ID, &p.DemoID, &at, &p.Amount, &p.Paid, &p.Cost, &p.Refund, &p.RefundCurrency); err != nil {
+			return nil, err
+		}
+		p.At = time.UnixMilli(at).UTC()
+		out[p.DemoID] = append(out[p.DemoID], p)
+	}
+	return out, rows.Err()
 }
 
 // FreeDemo returns owner's running free demo, ErrNoDemo if there is none.
