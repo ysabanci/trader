@@ -5,19 +5,29 @@
 
 import { $, el, refill, amend, api, post, guard, ask, toast, money, signed, stamp, hhmm, goTo, standRow } from "./core.js";
 import { propPicker } from "./proppick.js";
-import { standing } from "./trialmath.js";
+import { standing, earned } from "./trialmath.js";
+import { payStrip } from "./payout.js";
 
 const usd = (v) => `${signed(Math.abs(v) < 0.005 ? 0 : v, money)} $`;
 const cash = (v) => `${money(v)}\u00a0$`; // never broken before its sign
 const FREE = /^Demo(?= #\d+$|$)/; // store.DemoName: the one without rules, "Demo #2" once it has been started over
-export const ENDED = { passed: "geçti", failed: "kaldı", left: "bırakıldı" };
+const ENDED = { passed: "geçti", failed: "kaldı", left: "bırakıldı" };
 
 export const demoName = (d) => d.name.replace(FREE, "Serbest demo");
+
+// paysOf is what a demo has paid its trader, nothing for one that is not funded, and
+// nextOf the phase a passed one can go on with.
+export const paysOf = (view, d = view.account) => view.books?.[d.name]?.pays;
+const nextOf = (view) => view.books?.[view.account.name]?.next || "";
+
+// endedAs is how a demo ended, in a word, "" while it runs. A funded one has no test to
+// fail: it is closed.
+export const endedAs = (view, d = view.account) => (d.state === "failed" && paysOf(view, d) ? "kapandı" : ENDED[d.state] || "");
 
 // locked says why the demo takes no trade now, "" when it does.
 export function locked(view) {
   if (!view) return "";
-  if (view.account.state !== "open") return `Bu demo ${ENDED[view.account.state]}; yeni işlem için yeni demo başlat`;
+  if (view.account.state !== "open") return nextOf(view) ? "Bu demo geçti; işlem için sıradaki hesabını aç" : `Bu demo ${endedAs(view)}; yeni işlem için yeni demo başlat`;
   return view.trial?.paused ? "Günlük zarar limiti doldu; bugün yeni işlem yok" : "";
 }
 
@@ -30,13 +40,13 @@ export function paintDemos(view) {
   const pick = $("#dd-demo");
   pick.hidden = view.demos.length < 2 && !view.account.rules;
   refill(pick, ...view.demos.map((d) => el("option", {
-    value: String(d.id), text: [demoName(d), d.open ? `${d.open} açık` : "", ENDED[d.state]].filter(Boolean).join(" · "),
+    value: String(d.id), text: [demoName(d), d.open ? `${d.open} açık` : "", endedAs(view, d)].filter(Boolean).join(" · "),
   })));
   pick.value = String(view.account.id);
   const end = $("#dd-reset"), ruled = !!view.account.rules;
   end.hidden = view.account.state !== "open";
   end.textContent = ruled ? "Bırak" : "Sıfırla";
-  end.title = ruled ? "Bu denemeyi sonuçsuz bitir" : "Bakiyeyi baştan başlat";
+  end.title = paysOf(view) ? "Bu hesabı kapat" : ruled ? "Bu denemeyi sonuçsuz bitir" : "Bakiyeyi baştan başlat";
   $("#dd-trials").textContent = `${tallyText(view) || "Denemeler"} ›`;
 }
 
@@ -53,10 +63,12 @@ export function asks(view) {
 }
 
 // highest is the best net worth of the demo since the page began to watch it: a
-// limit that trails it live has gone up with it (trialmath.js).
-let high = { id: 0, equity: 0 };
+// limit that trails it live has gone up with it (trialmath.js). What was paid out is
+// gone from it.
+let high = { of: "", equity: 0 };
 function highest(view, equity) {
-  if (high.id !== view.account.id) high = { id: view.account.id, equity };
+  const of = `${view.account.id}|${view.account.taken || 0}`;
+  if (high.of !== of) high = { of, equity };
   high.equity = Math.max(high.equity, equity);
   return high.equity;
 }
@@ -73,13 +85,15 @@ export function measures(view, equity) {
   return out;
 }
 
-// standingOf is where the demo stands, drawn: the pane's and the page's.
-export function standingOf(view, equity) {
-  const m = measures(view, equity), start = view.account.start, t = view.trial;
+// standingOf is where the demo stands, drawn: the pane's and the page's. after rereads
+// the account.
+export function standingOf(view, equity, after) {
+  const m = measures(view, equity), { name, start, taken } = view.account, t = view.trial, pays = paysOf(view);
   return el("div", {}, [
     t.paused ? el("p", { class: "dd-paused", text: `Günlük zarar limiti doldu. ${stamp(t.nextReset)} itibarıyla yeniden işlem açılabilir.` }) : null,
-    standRow({ floor: m.most?.floor, start, target: m.goal && start + m.goal.target, now: equity, day: m.day?.floor },
+    standRow({ floor: m.most?.floor, start, target: m.goal && start + m.goal.target, now: equity, taken, day: m.day?.floor },
       [m.day?.tip, m.most?.tip, m.goal?.tip].filter(Boolean).join("\n"), m.goal?.waits ? ["açık pozisyon kapanınca geçer"] : m.goal?.notes),
+    pays?.due ? payStrip(name, pays, after) : null,
   ]);
 }
 
@@ -90,11 +104,11 @@ let built = ""; // which demo's box it is
 export function paintTrial(view, equity, after) {
   const box = $("#dd-trial"), a = view.account, t = view.trial;
   box.hidden = a.state === "open" && !t;
-  const key = [a.id, a.state, t?.paused, t?.next, a.rules?.phase].join("|"), fresh = built !== key;
+  const key = [a.id, a.state, t?.paused, nextOf(view), a.rules?.phase].join("|"), fresh = built !== key;
   built = key;
   if (box.hidden) { if (fresh) box.replaceChildren(); return; }
   if (a.state !== "open") { if (fresh) refill(box, result(view, after)); return; }
-  const now = standingOf(view, equity);
+  const now = standingOf(view, equity, after);
   if (fresh || !box.firstChild || !amend(box.firstChild, now)) refill(box, now);
 }
 
@@ -103,7 +117,7 @@ let starting = false; // two presses in a row start one demo
 // result is what stands in the place of the limits once the demo has ended:
 // how, and the step that follows.
 export function result(view, after) {
-  const a = view.account, r = a.rules, next = view.trial?.next;
+  const a = view.account, r = a.rules, next = nextOf(view), pays = paysOf(view);
   const run = (path, body) => guard(async () => {
     if (starting) return;
     starting = true;
@@ -116,20 +130,24 @@ export function result(view, after) {
   });
   const why = a.state === "failed" ? `${a.reason === "daily" ? "Günlük" : "Toplam"} zarar limiti doldu.`
     : a.state === "left" ? "Sonuçsuz bitirildi."
-    : next ? `${r.phase} tamam.` : "Son aşaması da tamam.";
+    : next ? `${r.phase} tamam.` : `${r.phase} tamam, sıradaki hesabı açıldı.`;
   return el("div", { class: `dd-over ${a.state}` }, [
     el("div", { class: "dd-over-head" }, [
-      el("b", { text: { passed: "Geçti", failed: "Kaldı", left: "Bırakıldı" }[a.state] }),
-      el("span", { "data-money": "", text: usd(a.balance - a.start) }),
+      el("b", { text: pays ? "Kapandı" : { passed: "Geçti", failed: "Kaldı", left: "Bırakıldı" }[a.state] }),
+      el("span", { "data-money": "", text: usd(a.balance + (a.taken || 0) - a.start) }),
     ]),
     el("p", { text: `${why} ${stamp(a.ended)} itibarıyla bu demo yeni işlem almıyor.` }),
+    pays ? el("p", {}, ["Kazancın", " ", el("b", { "data-money": "", text: cash(earned(pays)) })]) : null,
     el("div", { class: "dd-over-acts" }, [
-      a.state === "passed" && next ? el("button", { type: "button", class: "primary small", text: `${next} aşamasını başlat`, onclick: run("/api/demo/next", { id: a.id }) }) : null,
+      next ? el("button", { type: "button", class: "primary small", text: nextText(next), onclick: run("/api/demo/next", { id: a.id }) }) : null,
       a.state === "failed" ? el("button", { type: "button", class: "primary small", title: "Aynı firma, program ve boyut; ilk aşamadan", text: "Baştan başla",
         onclick: run("/api/demo/start", { firm: r.firm, program: r.program, size: a.start }) }) : null,
     ]),
   ]);
 }
+
+// nextText names the step from a passed demo to the one after it.
+export const nextText = (next) => (next === "Fonlanmış" ? "Fonlanmış hesabı aç" : `${next} aşamasını başlat`);
 
 /* ── starting and leaving ───────────────────────────────────────────── */
 
@@ -159,7 +177,7 @@ export function openNew(view, after, free) {
   Promise.all([api("/api/prop/account"), picker.ready]).then(([v]) => { if (v.profile && picker.untouched()) picker.set(v.profile); }).catch(() => {});
   const form = el("form", {}, [
     el("h3", { text: "Yeni demo" }),
-    el("p", { class: "dlg-note", text: "Demo o firmanın limitleri, hedefi ve komisyonuyla başlar: limit aşılınca kalır, hedef tamamlanınca geçer." }),
+    el("p", { class: "dlg-note", text: "Demo o firmanın limitleri, hedefi ve komisyonuyla başlar: limit aşılınca kalır, hedef tamamlanınca geçer. Son aşamadan sonra fonlanmış hesabını açarsın." }),
     picker.node, picker.note, count,
     el("div", { class: "dlg-actions" }, [
       el("button", { type: "button", class: "linkish", text: "Kuralsız, serbest demo", onclick: () => { dlg.close(); free(); } }),
@@ -192,10 +210,11 @@ export function openNew(view, after, free) {
 // has traded and drops one that never did.
 export async function leave(view, after) {
   if (view.positions.length) throw new Error("Önce açık pozisyonları kapat.");
+  const left = paysOf(view)?.due?.pays;
   const yes = await ask({
-    title: "Bu deneme bırakılsın mı?",
-    text: view.history.length ? `${view.account.name} biter ve yeniden açılmaz. İşlemleri Journal'da, kendisi Denemeler'de "bırakıldı" diye kalır.`
-      : `${view.account.name} hiç işlem açılmadığı için silinir.`,
+    title: paysOf(view) ? "Bu hesap bırakılsın mı?" : "Bu deneme bırakılsın mı?",
+    text: (view.history.length ? `${view.account.name} biter ve yeniden açılmaz. İşlemleri Journal'da, kendisi Denemeler'de "bırakıldı" diye kalır.`
+      : `${view.account.name} hiç işlem açılmadığı için silinir.`) + (left > 0 ? ` İçinde bekleyen ${cash(left)} payın ödenmez.` : ""),
     ok: "Bırak", danger: true,
   });
   if (!yes) return;

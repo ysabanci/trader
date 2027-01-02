@@ -119,7 +119,7 @@ export function fromDemo(v) {
   if (!t || a.state !== "open") return null;
   const made = (x, price) => ((x.side === "short" ? x.entry - price : price - x.entry) * x.contract * x.rate - lotCost(x)) * x.lots;
   return {
-    trial: v, equity: v.equity, profile: { ...p, name: a.name }, account: { balance: a.start }, picked: a.picked,
+    trial: v, equity: v.equity, profile: { ...p, name: a.name }, account: { balance: a.start }, taken: a.taken || 0, funded: !!v.books?.[a.name]?.pays, picked: a.picked,
     standing: {
       dayKey: `${a.id}|${t.nextReset}`, nextReset: t.nextReset, balance: a.balance, dayStart: t.dayStart, today: t.today,
       dailyFloor: t.dayFloor, dailyLimit: t.dayFloor === null ? 0 : t.dayStart - t.dayFloor,
@@ -397,7 +397,7 @@ function render() {
     // Between losing and passing on one bar, as on Pano and in the demo's pane;
     // under its two ends what is left on either side, in words.
     el("div", { class: "guard-stand" }, [
-      standRow({ floor: m.overall?.floor, start: p.initialBalance, target: m.target?.level, now: m.equity, day: m.daily?.floor, unit: unitOf(p) }, "", [],
+      standRow({ floor: m.overall?.floor, start: p.initialBalance, target: m.target?.level, now: m.equity, taken: v.taken, day: m.daily?.floor, unit: unitOf(p) }, "", [],
         el("span", { class: "st-worth", "data-money": "", text: `net değer ${cash(m.equity)}`, title: `Net değer = bakiye + açık K/Z\n= ${money(st.balance)} ${plus(m.open)}` })),
       m.binding || m.target ? el("div", { class: "guard-ends" }, [toLose(m, v) || el("div"), toPass(m, v)]) : null,
       !demo && m.target?.left <= 0 && nextPhase(state.presets, p) ? el("button", { type: "button", class: "primary small guard-next", text: passed(nextPhase(state.presets, p)), onclick: () => advance(p, nextPhase(state.presets, p)) }) : null,
@@ -408,8 +408,9 @@ function render() {
       row("Prop gününde kapanan", `${change(st.today)}\u00a0${unitOf(p)}`, cls(st.today),
         `Bu prop gününde (${clock(st.nextReset)} sıfırlamasından beri) kapanan işlemlerin K/Z toplamı`),
       row("Bakiye", cash(st.balance), "", demo
-        ? `Bakiye = başlangıç + kapanan işlemler\n= ${money(v.account.balance)} ${plus(st.balance - v.account.balance)}`
+        ? `Bakiye = başlangıç + kapanan işlemler${v.taken ? " − çekilen" : ""}\n= ${money(v.account.balance)} ${plus(st.balance + v.taken - v.account.balance)}${v.taken ? ` ${plus(-v.taken)}` : ""}`
         : "Bakiye = girdiğin bakiye + o andan sonra Journal'da kapanan lotlu işlemlerin K/Z'si" + `\n= ${money(v.account.balance)} (${stamp(v.account.balanceAt)}) ${plus(st.sinceAnchor || 0)}`),
+      v.taken ? row("Çekilen ödeme", cash(v.taken), "", "Fonlanmış hesaptan alınan ödeme: bakiyeden düşer, zarar sayılmaz") : null,
       m.unpriced ? el("div", { class: "gr warn", text: `${m.unpriced} pozisyonun fiyatı yok` }) : null,
     ]),
     positions(v.positions, m, unitOf(p)),
@@ -474,7 +475,7 @@ function toLose(m, v) {
   const day = x === m.daily, over = x.left <= 0, stops = day && !!p.dailyPauses;
   return side(over ? "breach" : nearness(x.left / x.limit),
     !over ? cash(x.left) : stops ? "BUGÜN DUR" : "İHLAL",
-    over ? `limit ${cash(-x.left)} aşıldı` : stops ? "kaybedersen bugünlük durursun" : v.trial ? "kaybedersen kalırsın" : "kaybedersen hesap kapanır",
+    over ? `limit ${cash(-x.left)} aşıldı` : stops ? "kaybedersen bugünlük durursun" : v.trial && !v.funded ? "kaybedersen kalırsın" : "kaybedersen hesap kapanır",
     day ? `günlük limit, yenilenme ${clock(v.standing.nextReset)}` : trails(p) ? "toplam limit, kârla yükselir" : "toplam limit",
     limitTip(m, v, x));
 }

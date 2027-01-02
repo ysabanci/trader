@@ -6,6 +6,7 @@
 // the streaks are running figures and a trade moves them when it ends. That is its
 // day too, on every page. A trade marked gone (journal.Trade.Gone) is a demo's money
 // with no trade here to show for it: the sums take it in, the counts and the R do not.
+// A funded account's payout is one of them: it lowers the balance and is no loss.
 
 export const DAYS = ["Pzt", "Sal", "Çar", "Per", "Cum", "Cmt", "Paz"];
 
@@ -38,6 +39,7 @@ const KILLZONES = ["London KZ", "NY AM KZ", "NY PM", "Killzone dışı"];
 export const sessionOf = (t, list = []) => t.sessionTag || SESSION_NAMES[t.session]?.[list.some((n) => KILLZONES.includes(n)) ? 0 : 1] || t.session || "";
 
 const num = (v) => (typeof v === "number" && isFinite(v) ? v : null);
+const pnlOf = (t) => num(t.pnl) || 0, takenOf = (t) => num(t.taken) || 0;
 
 // endOf is the moment a trade counts at: its exit's, or its entry's while it is open
 // and where no exit was written down.
@@ -102,8 +104,8 @@ export function rows(trades, settings, start = settings.startBalance) {
   const daily = new Map(), after = [start]; // after[i]: the balance once i of them had ended
   for (const x of sorted) {
     x.on = trParts(x.end).date;
-    daily.set(x.on, (daily.get(x.on) || 0) + (num(x.t.pnl) || 0));
-    after.push(after.at(-1) + (num(x.t.pnl) || 0));
+    daily.set(x.on, (daily.get(x.on) || 0) + pnlOf(x.t));
+    after.push(after.at(-1) + pnlOf(x.t) - takenOf(x.t));
   }
   // What the account was worth when the i-th was put on: the ones over by then.
   const before = (t, i) => {
@@ -115,10 +117,11 @@ export function rows(trades, settings, start = settings.startBalance) {
     }
     return after[lo];
   };
-  let peak = start, lossRun = 0, winRun = 0;
+  let peak = start, made = 0, lossRun = 0, winRun = 0;
   return sorted.map(({ t, end, on }, i) => {
     const risk = t.gone ? null : num(t.riskUsd), had = risk === null ? 0 : before(t, i), balance = after[i + 1];
-    peak = Math.max(peak, balance);
+    peak = Math.max(peak - takenOf(t), balance); // what was paid out has not been lost
+    made += pnlOf(t);
     const r = t.gone ? null : resultR(t);
     const result = resultOf(r, settings.breakevenR);
     if (result) {
@@ -134,7 +137,7 @@ export function rows(trades, settings, start = settings.startBalance) {
       mae: moveR(t, t.maePrice),
       mfe: moveR(t, t.mfePrice),
       riskPct: had > 0 ? risk / had : null,
-      balance,
+      balance, made,
       dailyPnl: daily.get(on),
       dd: balance / peak - 1,
       lossRun: result ? lossRun : null,
@@ -166,20 +169,22 @@ export function latestAccount(trades) {
 
 // equityDays folds computed rows (as rows() returns them) into the days something
 // ended on, for the balance chart: the balance the day closed on, what it made (null
-// when none of its trades has a K/Z), its worst drawdown from the peak after any of
-// its trades, and its trade count. Days with no trade are left out: the chart steps
-// from one trading day to the next.
+// when none of its trades has a K/Z), what was paid out of it, its worst drawdown from
+// the peak after any of its trades, and its trade count. Days nothing happened on are
+// left out: the chart steps from one trading day to the next.
 export function equityDays(rs) {
   const days = [];
   for (const x of rs) {
     let d = days.at(-1);
     if (!d || d.date !== x.on) {
-      d = { date: x.on, balance: x.balance, pnl: null, dd: x.dd, n: 0 };
+      d = { date: x.on, balance: x.balance, made: x.made, pnl: null, taken: 0, dd: x.dd, n: 0 };
       days.push(d);
     }
     const pnl = num(x.t.pnl);
     if (pnl !== null) d.pnl = (d.pnl || 0) + pnl;
+    d.taken += takenOf(x.t);
     d.balance = x.balance;
+    d.made = x.made;
     d.dd = Math.min(d.dd, x.dd);
     if (!x.t.gone) d.n++;
   }
@@ -188,13 +193,12 @@ export function equityDays(rs) {
 
 // totalDays is equityDays for several accounts together. Their balances do not
 // add up but what they made does, so the days run from nothing, and dd is how far
-// in money the sum had fallen from its best.
-export function totalDays(rs, start) {
+// in money the sum had fallen from its best. A payout is no part of it.
+export function totalDays(rs) {
   let best = 0;
-  return equityDays(rs).map((d) => {
-    const made = d.balance - start;
-    best = Math.max(best, made);
-    return { ...d, balance: made, dd: made - best };
+  return equityDays(rs.filter((x) => x.t.gone !== "payout")).map((d) => {
+    best = Math.max(best, d.made);
+    return { ...d, balance: d.made, dd: d.made - best };
   });
 }
 
@@ -204,13 +208,14 @@ export function totalDays(rs, start) {
 // nothing of it is kept in the Journal.
 export function accountBook(trades, books = {}, asked = "") {
   const by = new Map();
-  const at = (name) => by.get(name) || by.set(name, { name, n: 0, pnl: null, last: 0, state: books[name]?.state || "" }).get(name);
+  const at = (name) => by.get(name) || by.set(name, { name, n: 0, pnl: null, taken: 0, last: 0, state: books[name]?.state || "" }).get(name);
   for (const [name, b] of Object.entries(books)) if (name === asked || (b.state === "open" && b.maxLimit > 0)) at(name);
   for (const t of trades) {
     if (t.book === "backtest" || !t.account) continue;
     const a = at(t.account), pnl = num(t.pnl);
     if (!t.gone) a.n++;
     if (pnl !== null) a.pnl = (a.pnl || 0) + pnl;
+    a.taken += takenOf(t);
     a.last = Math.max(a.last, endOf(t));
   }
   // One just started has no trade to be dated by, and is what is looked for.
@@ -223,11 +228,16 @@ export function accountBook(trades, books = {}, asked = "") {
 // made in dollars (only trades with a K/Z count; null when none had one) and in
 // R, its trades, wins, losses and breakevens, the open ones and the closed
 // ones without an R, whether a rule was broken or a lesson written, and the
-// balance it closed on. One opened earlier counts on the day it ended.
+// balance it closed on. One opened earlier counts on the day it ended, and a payout
+// is in the balance alone: it makes no day of its own.
 export function dayTotals(rs) {
   const days = new Map();
   for (const x of rs) {
     let d = days.get(x.on);
+    if (x.t.gone === "payout") {
+      if (d) d.balance = x.balance;
+      continue;
+    }
     if (!d) {
       d = { date: x.on, pnl: null, r: 0, scored: 0, n: 0, wins: 0, losses: 0, be: 0, open: 0, noR: 0, broke: false, noted: false, balance: null };
       days.set(x.on, d);
@@ -346,8 +356,8 @@ const standOf = (book) => (book.state === "failed" ? (book.reason === "daily" ? 
 // account is the İstatistik sheet's Hesap durumu: the balance against the firm's
 // rules. book is the demo's when the rows are all of one, held to a firm's.
 export function account(rs, settings, start = settings.startBalance, book = null) {
-  const total = sum(rs.map((x) => num(x.t.pnl) || 0));
-  const balance = start + total;
+  const total = sum(rs.map((x) => pnlOf(x.t))), taken = sum(rs.map((x) => takenOf(x.t)));
+  const balance = start + total - taken;
   const maxDD = rs.length ? Math.min(0, ...rs.map((x) => x.dd)) : 0;
   const days = new Map(rs.filter((x) => num(x.t.pnl) !== null).map((x) => [x.on, x.dailyPnl]));
   const worstDay = days.size ? Math.min(...days.values()) : null;
@@ -366,7 +376,7 @@ export function account(rs, settings, start = settings.startBalance, book = null
   else if (target > 0 && total >= target && status === "Devam") status = "Kâr hedefi tamam";
   if (book) status = standOf(book);
   return {
-    start, total, balance, ret: total / start,
+    start, total, taken, balance, ret: total / start,
     // A balance below zero is no drawdown but a start too small for these
     // trades: a 10,000 $ start under a 100,000 $ account's trades drew
     // −113.9%.

@@ -11,7 +11,7 @@ import {
   demoView, refresh, showDemo, atQuotes, closePrice, pnl, usd, tone, sideName, orderName, lotsText, fmtFor, nameOf,
   nightsTip, closeWhole, closeHalf, closeAll, asksClose, setAsksClose, breakeven, inProfit, evenPrice, canEven, setFollow, trails, evens, isOn, setOn, tradeOnChart, openDemo, newDemo, endDemo, pickFees,
 } from "./demo.js";
-import { demoName, locked, measures, result, standingOf, tallyText, ENDED } from "./demotrials.js";
+import { demoName, locked, measures, paysOf, result, standingOf, tallyText, endedAs } from "./demotrials.js";
 import { feeLabel } from "./demofees.js";
 import { setPane, sidePane, onPane, isPhone } from "./sidebar.js";
 
@@ -83,7 +83,7 @@ function page(v) {
       el("b", { "data-money": "", text: dollars(v.equity) }),
       v.positions.length ? el("span", {}, ["açık", " ", el("b", { "data-money": "", class: tone(v.float), text: usd(v.float) })]) : null,
     ]),
-    v.account.state !== "open" ? result(v, refresh) : v.trial ? el("div", { class: "pz-limits" }, [standingOf(v, v.equity)]) : null,
+    v.account.state !== "open" ? result(v, refresh) : v.trial ? el("div", { class: "pz-limits" }, [standingOf(v, v.equity, refresh)]) : null,
     el("div", { class: "pz-tabs", role: "tablist", "aria-label": "Demo hesap" }, TABS.map(([id, name, count]) => el("button", {
       type: "button", role: "tab", "aria-selected": String(state.tab === id), onclick: () => { state.tab = id; paintPage(); },
       text: name + (count(v) ? ` ${count(v)}` : ""),
@@ -252,17 +252,18 @@ function orderSheet(v) {
 function accountSheet(v) {
   const a = v.account, open = a.state === "open", m = open && v.trial ? measures(v, v.equity) : {};
   const row = (name, value, onclick, attrs = {}) => el("button", { type: "button", class: "pz-row", onclick, ...attrs }, [el("span", { text: name }), value ? el("span", { text: value }) : null]);
-  const total = v.equity - a.start;
+  const total = v.equity + (a.taken || 0) - a.start;
   return el("div", { class: "pz-sheet" }, [
     el("div", { class: "pz-head" }, [el("h2", { text: "Demo hesaplar" })]),
     ...v.demos.map((d) => el("button", {
       type: "button", class: "pz-row pz-demo", "aria-pressed": String(d.id === a.id),
       onclick: guard(async () => { setPane(""); if (d.id !== a.id) await showDemo(d.id); }),
     }, [
-      el("span", {}, [demoName(d), el("small", { text: [ENDED[d.state], d.open ? `${d.open} açık` : ""].filter(Boolean).join(" · ") })]),
+      el("span", {}, [demoName(d), el("small", { text: [endedAs(v, d), d.open ? `${d.open} açık` : ""].filter(Boolean).join(" · ") })]),
       el("span", { "data-money": "", text: dollars(d.id === a.id ? v.equity : d.equity) }),
     ])),
     facts([["Başlangıç", money(a.start), { "data-money": "" }], ["Bakiye", money(a.balance), { "data-money": "" }], ["Toplam", usd(total), { "data-money": "", class: tone(total) }]]),
+    a.taken ? facts([["Çekilen", money(a.taken), { "data-money": "" }]]) : null,
     m.day || m.most ? facts([
       m.day && ["Günlük taban", money(m.day.floor), { "data-money": "" }],
       m.most && ["Toplam taban", money(m.most.floor), { "data-money": "" }],
@@ -273,7 +274,7 @@ function accountSheet(v) {
     row("Denemeler", tallyText(v), () => goTo("/journal/denemeler")),
     row("Grafikte SAT / AL", isOn() ? "görünüyor" : "gizli", () => { setOn(!isOn()); paintSheet(); }, { role: "switch", "aria-checked": String(!!isOn()) }),
     row("Kapatmadan önce", asksClose() ? "soruyor" : "sormuyor", () => { setAsksClose(!asksClose()); paintSheet(); }, { role: "switch", "aria-checked": String(asksClose()) }),
-    open ? row(a.rules ? "Denemeyi bırak" : "Demoyu sıfırla", "", endDemo, { class: "pz-row danger" }) : null,
+    open ? row(paysOf(v) ? "Hesabı bırak" : a.rules ? "Denemeyi bırak" : "Demoyu sıfırla", "", endDemo, { class: "pz-row danger" }) : null,
   ]);
 }
 

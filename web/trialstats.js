@@ -1,16 +1,19 @@
 // The Journal's Denemeler page: every evaluation run on the demo, and what
 // they say together — which firm's were passed, what was done differently in
-// the ones that failed, which limit they broke and what they would have cost.
-// A demo is one phase, so one row here is one phase tried. The sums are
-// trialmath.js's; the free demo is held to nothing and is not here.
+// the ones that failed, which limit they broke, what they would have cost and
+// what the funded ones paid. A demo is one phase, so one row here is one phase
+// tried. The sums are trialmath.js's; the free demo is held to nothing and is not
+// here.
 
-import { $, el, refill, api, del, ask, guard, toast, money, num0, signed, day, ticker, meterBar, nearness } from "./core.js";
+import { $, el, refill, api, post, del, ask, guard, toast, money, num0, signed, day, ticker, meterBar, nearness } from "./core.js";
 import { openDemo, showDemo } from "./demo.js";
+import { nextText } from "./demotrials.js";
 import { isPhone } from "./sidebar.js";
-import { costOfAll, byFirm, habits, apart, whyFailed, linePoints, ENOUGH } from "./trialmath.js";
+import { costOfAll, byFirm, habits, apart, whyFailed, linePoints, passedOf, failedOf, earned, ENOUGH } from "./trialmath.js";
 const usd = (v) => `${signed(Math.abs(v) < 0.005 ? 0 : v, money)} $`;
 const tone = (v) => (v > 0.005 ? "pos" : v < -0.005 ? "neg" : "");
 const share = (v, digits = 0) => (v === null ? "—" : `${(v * 100).toFixed(digits)}%`);
+const cash = (v) => `${money(v)} $`;
 const STATE = { open: ["", "sürüyor"], passed: ["pos", "geçti"], failed: ["bad", "kaldı"], left: ["", "bırakıldı"] };
 const SIGN = { EUR: "€", USD: "$", GBP: "£" };
 const whole = (v) => money(v).replace(/\.00$/, "");
@@ -37,7 +40,8 @@ function paint(body, toJournal) {
     return;
   }
   const of = (state) => rows.filter((t) => t.state === state);
-  const passed = of("passed"), failed = of("failed"), open = of("open"), over = passed.length + failed.length;
+  const passed = passedOf(rows), failed = failedOf(rows), open = of("open"), over = passed.length + failed.length;
+  const funded = rows.filter((t) => t.pays), paid = funded.reduce((n, t) => n + t.pays.paid, 0);
   const why = whyFailed(rows), cost = costOfAll(rows);
   refill(body,
     el("div", { class: "bk-kpis", id: "tr-kpis" }, [
@@ -46,7 +50,9 @@ function paint(body, toJournal) {
       tile("Süren", String(open.length), of("left").length ? `${of("left").length} bırakıldı` : ""),
       tile("Gerçekte ödeyeceğin", costText(cost.sums), `liste fiyatı${cost.unknown ? ` · ${cost.unknown} denemenin fiyatı bilinmiyor` : ""}`,
         "Bu denemeleri firmalardan alsaydın ödeyeceğin toplam; indirimler hariç. Aylık ücret alan firmada başlayan her ay ayrı sayılır. Sıradaki aşamalar için ayrıca ücret alınmaz."),
-    ]),
+      funded.length ? tile("Fonlanmıştan kazancın", cash(funded.reduce((n, t) => n + earned(t.pays), 0)), `eline geçen ${cash(paid)}`,
+        "Fonlanmış hesapların kârından firma kurallarıyla sana düşen: alınan ödemeler ve hesapta bekleyen payın. Journal › İstatistik'te hesap hesap yazar.") : null,
+    ].filter(Boolean)),
     el("div", { class: "bk-stats" }, [firmCard(), over ? sidesCard(habits(passed), habits(failed)) : null, why.n ? whyCard(why) : null].filter(Boolean)),
     el("section", { class: "bk-card tr-all" }, [el("h3", { text: "Bütün denemeler" }), el("div", { class: "tr-list" }, rows.map((t) => rowOf(t, why, toJournal)))]),
   );
@@ -127,6 +133,19 @@ async function drop(t) {
   await again();
 }
 
+// goOn opens what a passed one goes on with: its next phase, or the funded account.
+let opening = false; // two presses in a row open one
+const goOn = (t) => guard(async () => {
+  if (opening) return;
+  opening = true;
+  try {
+    toast(`${(await post("/api/demo/next", { id: t.id })).name} başladı`);
+    await again();
+  } finally {
+    opening = false;
+  }
+});
+
 /* ── one trial ──────────────────────────────────────────────────────── */
 
 const NS = "http://www.w3.org/2000/svg";
@@ -151,7 +170,7 @@ function lineOf(t) {
 }
 
 function rowOf(t, why, toJournal) {
-  const [chip, word] = STATE[t.state], from = day(t.created), to = t.ended ? day(t.ended) : "";
+  const [chip, word] = t.pays && t.state === "failed" ? ["", "kapandı"] : STATE[t.state], from = day(t.created), to = t.ended ? day(t.ended) : "";
   const fact = (said) => el("span", {}, [el("b", { text: said.split(" ", 1)[0] }), said.slice(said.indexOf(" "))]); // "4 işlem", the figure first
   // used is how much of a limit was gone at the hardest moment.
   const used = (name, share, full) => {
@@ -164,7 +183,8 @@ function rowOf(t, why, toJournal) {
     el("div", { class: "tr-what" }, [
       el("div", { class: "tr-name" }, [el("b", { text: t.name }), el("span", { class: `bk-flag ${chip}`, text: word }), el("small", { text: `${from}${to && to !== from ? ` – ${to}` : ""}` })]),
       el("div", { class: "tr-facts" }, t.trades ? [
-        fact(`${t.trades} işlem`), fact(`${t.tradingDays} işlem günü`),
+        fact(`${t.trades} işlem`), fact(`${t.tradingDays} işlem günü`), t.pays?.list.length ? fact(`${t.pays.list.length} ödeme`) : null,
+        t.pays ? el("span", { "data-money": "" }, ["kazancın", " ", el("b", { text: cash(earned(t.pays)) })]) : null,
         loss ? el("span", { "data-money": "", title: `Dolan limitin ${Math.round((why.share(t) || 0) * 100)}% kadarı` }, ["en ağır zarar", " ", el("b", { text: `${ticker(loss.symbol)} ${usd(loss.pnl)}` })]) : null,
       ] : [el("span", { text: "işlem yok" })]),
       t.trades ? el("div", { class: "tr-used" }, [used("Günlük limit", t.worstDay, failed && t.reason === "daily"), used("Toplam limit", t.worstMax, failed && t.reason !== "daily")]) : null,
@@ -174,7 +194,8 @@ function rowOf(t, why, toJournal) {
       el("b", { class: `dir ${tone(t.pnl)}`, "data-money": "", text: usd(t.pnl) }),
       el("div", { class: "tr-acts" }, t.state === "open"
         ? [el("button", { type: "button", class: "ghost small", text: isPhone() ? "Pozisyonlar" : "Grafikte aç", onclick: async () => { await showDemo(t.id); openDemo(); } })]
-        : [t.trades ? el("button", { type: "button", class: "ghost small", text: "İşlemleri", title: "Bu denemenin işlemlerini Journal'da göster", onclick: () => toJournal(t.name) }) : null,
+        : [t.next ? el("button", { type: "button", class: "primary small tr-next", text: nextText(t.next), onclick: goOn(t) }) : null,
+          t.trades ? el("button", { type: "button", class: "ghost small", text: "İşlemleri", title: "Bu denemenin işlemlerini Journal'da göster", onclick: () => toJournal(t.name) }) : null,
           el("button", { type: "button", class: "ghost small danger tr-del", text: "Sil", title: "Denemeyi işlemleriyle birlikte sil", onclick: guard(() => drop(t)) })]),
     ]),
   ]);

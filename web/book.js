@@ -13,6 +13,7 @@ import { openDialog as openTradeDialog } from "./journal.js";
 import { btRows, btGroup, edge, btTargets, btChallenges, btCosts } from "./btmath.js";
 import { PHONE } from "./sidebar.js";
 import { demoName } from "./demotrials.js";
+import { earningsCard } from "./payout.js";
 import { renderTrials } from "./trialstats.js";
 
 const state = {
@@ -262,7 +263,9 @@ function softReload() {
 // one account needs none.
 const DEMO_STATE = { open: "sürüyor", passed: "geçti", failed: "kaldı", left: "bırakıldı" };
 const MARK = { open: '<circle cx="8" cy="8" r="2.6"/>', passed: '<path d="m5 8.3 2.1 2.1L11 6"/>', failed: '<path d="m5.7 5.7 4.6 4.6m0-4.6-4.6 4.6"/>', left: '<path d="M5.4 8h5.2"/>' };
-const mark = (kind) => el("span", { class: `bk-mark ${kind}`, role: "img", "aria-label": DEMO_STATE[kind], html: `<svg viewBox="0 0 16 16" aria-hidden="true">${MARK[kind]}</svg>` });
+// stateWord is that in a word: a funded account has no test to fail, it is closed.
+const stateWord = (name, kind) => (kind === "failed" && state.demoBooks[name]?.pays ? "kapandı" : DEMO_STATE[kind]);
+const mark = (kind, word) => el("span", { class: `bk-mark ${kind}`, role: "img", "aria-label": word, html: `<svg viewBox="0 0 16 16" aria-hidden="true">${MARK[kind]}</svg>` });
 
 // placeOf is that place, null for an account nothing holds to a rule. One that
 // ended stands at the end it reached, whatever its last trade made of it.
@@ -270,7 +273,7 @@ function placeOf(a) {
   const b = state.demoBooks[a.name], start = state.demoStarts[a.name];
   if (!start || !ruled(b)) return null;
   const floor = b.floor || start - (b.maxLimit || b.dayLimit || 0), target = b.target > 0 ? start + b.target : 0;
-  const now = a.state === "failed" ? floor : a.state === "passed" && target ? target : start + (a.pnl || 0);
+  const now = a.state === "failed" ? floor : a.state === "passed" && target ? target : start + (a.pnl || 0) - a.taken;
   return standBar({ floor, start, target, now }, true);
 }
 
@@ -289,8 +292,8 @@ function renderFilter() {
   const all = state.trades.filter((t) => t.book !== "backtest"), made = all.filter((t) => typeof t.pnl === "number");
   const tab = (name, text, parts, kind = "", place = null) => el("button", {
     type: "button", class: "bk-acct" + (name === state.filter ? " on" : ""), "data-account": name, "data-state": kind || null, "aria-pressed": String(name === state.filter),
-    title: kind ? `${text} · ${DEMO_STATE[kind]}` : null, onclick: () => { state.filter = name; render(); },
-  }, [el("b", {}, [kind ? mark(kind) : null, text]), el("small", {}, parts.filter(Boolean)), place]);
+    title: kind ? `${text} · ${stateWord(name, kind)}` : null, onclick: () => { state.filter = name; render(); },
+  }, [el("b", {}, [kind ? mark(kind, stateWord(name, kind)) : null, text]), el("small", {}, parts.filter(Boolean)), place]);
   const sum = (v) => (v === null ? null : el("span", { class: sign(cents(v)), "data-money": "", text: usdText(v) }));
   state.tabs = list.length > 1;
   refill($("#bk-accounts"),
@@ -337,6 +340,22 @@ function goneSums(all) {
 }
 const goneLines = (all) => goneSums(all).map(({ text, tip, made }) => el("div", { class: "bk-kv bk-gone" },
   [el("span", { text }), el("b", { class: sign(cents(made)), text: usdText(made), title: tip, "data-money": "" })]));
+
+// takenLine is what the payouts took out of the account shown: no loss, but why its
+// balance is lower than what it made.
+function takenLine(all) {
+  const paid = all.filter((x) => x.t.gone === "payout"), sum = paid.reduce((n, x) => n + x.t.taken, 0);
+  return paid.length ? el("div", { class: "bk-kv" }, [el("span", { text: "Çekilen ödeme" }),
+    el("b", { text: `${fmtN(sum)} $`, title: "Fonlanmış hesaptan alınan ödeme: bakiyeden düşer, zarar sayılmaz", "data-money": "" })]) : null;
+}
+
+// fundedShown is the funded demos among the accounts shown, with what they have paid: a
+// running one is there before its first trade.
+function fundedShown() {
+  const names = new Set(accountsShown());
+  if (!state.filter) for (const [name, b] of Object.entries(state.demoBooks)) if (b.state === "open") names.add(name);
+  return [...names].filter((name) => state.demoBooks[name]?.pays).map((name) => ({ name, text: nameOf(name), book: state.demoBooks[name] }));
+}
 
 // bookAccount has the Journal open on one account's trades, for a page that leads to
 // one of them (Pano); without a name, on all of them.
@@ -972,7 +991,7 @@ function renderDay(body) {
   if (editingDay !== state.day) { editingCards.clear(); editingDay = state.day; }
   for (const x of rs) list.append(dayCard(x));
   for (const d of drafts) list.append(cardNode(draftRow(d), d));
-  const gone = goneLines(state.all.filter((x) => x.on === state.day));
+  const today = state.all.filter((x) => x.on === state.day), gone = [...goneLines(today), takenLine(today)].filter(Boolean);
   if (gone.length) list.append(el("section", { class: "bk-card" }, gone));
   else if (!rs.length && !drafts.length) list.append(el("p", { class: "bk-empty", text: "Bu gün işlem yok." }));
   for (const name of ["symbol", "setup"]) {
@@ -1056,7 +1075,7 @@ function fillDayKpis(box) {
     many
       ? kpi("Gün sonu bakiye", "—", "", "hesap seç", TIP.mixed)
       : kpi("Gün sonu bakiye", d && d.balance !== null ? fmtN(d.balance) : "—", "", "",
-        `Başlangıç bakiyesi ${fmtN(startFor())} + o günün son işlemine kadar bütün K/Z`),
+        `Başlangıç bakiyesi ${fmtN(startFor())} + o günün son işlemine kadar bütün K/Z${demoShown()?.pays?.taken ? " − çekilen ödemeler" : ""}`),
   );
 }
 
@@ -1272,11 +1291,12 @@ function fold(key, label, inside, kids) {
 }
 
 function renderStats(body) {
-  const rs = state.all, demo = demoShown();
+  const rs = state.all, demo = demoShown(), funded = fundedShown();
+  const earnings = funded.length ? earningsCard(funded, state.filter ? null : (name) => { state.filter = name; render(); }, loadBook) : null;
   // With no trade there is nothing to measure: one line and the step that
   // starts it, rather than cards of dashes.
   if (!rs.length) {
-    body.replaceChildren(el("div", { class: "bk-blank" }, [
+    body.replaceChildren(earnings || "", el("div", { class: "bk-blank" }, [
       el("p", { text: state.filter ? `${nameOf(state.filter)} hesabında henüz işlem yok.` : "Henüz işlem yok." }),
       state.demoBooks[state.filter] ? "" : el("button", { type: "button", class: "primary small", text: "İlk işlemini ekle", onclick: () => {
         document.querySelector('.bk-tab[data-page="journal"]')?.click();
@@ -1324,9 +1344,10 @@ function renderStats(body) {
     line("Başlangıç bakiyesi", $v(a.start)),
     line("Toplam K/Z", usdText(a.total), sign(a.total), "Bütün işlemlerin K/Z toplamı"),
     ...goneLines(rs),
-    line("Güncel bakiye", $v(a.balance), "", "Güncel bakiye = başlangıç + toplam K/Z"),
+    takenLine(rs),
+    line("Güncel bakiye", $v(a.balance), "", `Güncel bakiye = başlangıç + toplam K/Z${a.taken ? " − çekilen ödeme" : ""}`),
     line("Getiri", P(a.ret), sign(a.ret), "Getiri = toplam K/Z ÷ başlangıç bakiyesi"),
-    over ? line("Kâr hedefi", $v(a.target)) : line("Kâr hedefi / kalan", `${$v(a.target)} / ${$v(a.toTarget)}`, "", `Hedef = başlangıç × %${fmtN(s.profitTarget * 100)}\nKalan = hedef − toplam K/Z (en az 0)`),
+    !a.target ? null : over ? line("Kâr hedefi", $v(a.target)) : line("Kâr hedefi / kalan", `${$v(a.target)} / ${$v(a.toTarget)}`, "", `Hedef = başlangıç × %${fmtN(s.profitTarget * 100)}\nKalan = hedef − toplam K/Z (en az 0)`),
     line("Maks. drawdown (zirveden)", under ? `— (${under})` : P(a.maxDD), !under && a.maxDD < 0 ? "neg" : "", "Her işlemden sonra: bakiye ÷ o ana kadarki en yüksek bakiye − 1\nBunların en kötüsü"),
     over ? null : line("Drawdown limitine kalan", P(a.toDDLimit), "", demo ? `Limit ${$v(demo.floor)} bakiyede\nKalan = (bakiye − ${$v(demo.floor)}) ÷ başlangıç` : `Drawdown limitine kalan = %${fmtN(s.maxDrawdown * 100)} limit − şu anki drawdown`),
     demo ? line("En kötü gün", $v(a.worstDay), "", "Takvim gününe göre. Firma günlük limiti kendi gününde ve açık işlemlerle birlikte sayar.")
@@ -1361,7 +1382,7 @@ function renderStats(body) {
     compact: (v) => fmtN(v, 0),
     day: (d, long) => (long ? dayLong : dayFmt).format(utcDay(d)),
   };
-  const days = many ? totalDays(rs, startFor()) : equityDays(rs);
+  const days = many ? totalDays(rs) : equityDays(rs);
   const chart = many
     ? balanceChart(days, { ...paper, sum: true, title: `Toplam K/Z · ${accountsShown().size} hesap`, start: 0, pct: (v) => `${fmtN(v, 0)} $` })
     : balanceChart(days, {
@@ -1402,6 +1423,7 @@ function renderStats(body) {
   body.append(
     hero ? el("div", { class: "bk-edge" }, [hero, kpis]) : kpis,
     flags.length ? el("div", { class: "bk-flags" }, flags.map(([t, c]) => el("span", { class: `bk-flag ${c}`, text: t }))) : "",
+    earnings || "",
     el("div", { class: "bk-stats bk-charts" }, [chart, rsR.length > 4 ? spreadCard(rsR) : null].filter(Boolean)),
     fold("stats", "Ayrıntılar", "Performans, hesap, seans, sembol, setup, gün ve yön kırılımı", [
       perfBox, acctBox,

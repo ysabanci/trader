@@ -5,6 +5,7 @@
 // it, so there is one way of saying it.
 
 import { el, refill, api, money, num0, extLink, figures } from "./core.js";
+import { payText } from "./payout.js";
 
 const MARKETS = [["forex", "Forex ve CFD"], ["crypto", "Kripto"], ["futures", "Vadeli (futures)"]];
 const MODE_LABEL = {
@@ -108,6 +109,9 @@ const sizeName = (s) => `${s.initialBalance / 1000}K`;
 const feeText = (p, fee) => `${money(fee).replace(/\.00$/, "")} ${{ USD: "$", EUR: "€" }[p.feeCurrency] || p.feeCurrency}`;
 const dayText = (iso) => new Date(iso).toLocaleDateString("tr-TR", { day: "numeric", month: "long", year: "numeric" });
 
+// testsOf is how many tests a programme has before its funded account.
+const testsOf = (p) => p.phases.filter((x) => x.profitTargetPct > 0).length;
+
 // nextPhase is the stage that follows a profile's own in its programme, null
 // at the last one or for rules typed by hand.
 export function nextPhase(list, profile) {
@@ -132,6 +136,7 @@ function sourceNote(p, size) {
     line("Ücret", ...figures(size.fee ? `${feeText(p, size.fee)}${p.monthly ? ", her ay" : ", tek sefer"}; indirimler hariç` : "yalnız ödeme sayfasında gösteriyor")),
     p.markets ? line("Piyasalar", ...marketNodes(p.markets)) : null,
     costText(p.costs) ? line(p.costs.fundedOnly ? "Komisyon (fonlanınca)" : "Komisyon", ...costList(p.costs).map((x) => el("span", {}, figures(x.join(" "))))) : null,
+    p.payout ? line("Kâr payı", ...payText(p.payout).map((x) => el("span", {}, figures(x)))) : null,
     p.swap ? el("div", { class: "pp-fact", title: p.swap.note || null }, [el("span", { text: "Gecelik swap" }), el("div", {}, [
       ...swapText(p.swap).map((text) => el("span", { text })), el("small", { text: `${dayText(p.swap.read)}'da okundu` })])]) : null,
     line("Kaynak", extLink(p.source, new URL(p.source).hostname.replace(/^www\./, "")), p.markets ? ", " : null, p.markets ? extLink(p.markets.page, "piyasa listesi") : null,
@@ -166,10 +171,12 @@ export function propPicker({ onPick = () => {}, onOwn = null } = {}) {
   function profile() {
     if (!program || size < 0) return null;
     const ph = program.phases[phase], s = program.sizes[size];
-    // The server lays the three over one another the same way (prop.Preset.At):
-    // a phase's own limits, where it has them, go over the size's.
+    // The server lays the three over one another the same way and names them so
+    // (prop.Preset.At): a phase's own limits, where it has them, go over the size's,
+    // and the one test there is goes by the programme's name.
     const own = Object.fromEntries(["dailyLossPct", "maxLossPct"].filter((k) => ph[k]).map((k) => [k, ph[k]]));
-    return { ...program.rules, ...ph, ...s, ...own, id: 0, name: `${program.firm} ${program.program} ${sizeName(s)}${program.phases.length > 1 ? ` · ${ph.phase}` : ""}` };
+    const tests = testsOf(program), named = tests > 1 || (tests === 1 && phase === tests);
+    return { ...program.rules, ...ph, ...s, ...own, id: 0, name: `${program.firm} ${program.program} ${sizeName(s)}${named ? ` · ${ph.phase}` : ""}` };
   }
 
   function choose(p) {

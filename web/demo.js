@@ -716,7 +716,7 @@ export function atQuotes(v) {
 function figures() {
   if (!state.view) return null;
   const { account: a, float, equity } = atQuotes(state.view);
-  return { bal: a.balance, float, equity, total: equity - a.start, start: a.start };
+  return { bal: a.balance, float, equity, taken: a.taken || 0, total: equity + (a.taken || 0) - a.start, start: a.start };
 }
 
 function renderFigures() {
@@ -729,7 +729,7 @@ function renderFigures() {
   // a figure that just changed keeps its tint instead of being replaced.
   if (!box.querySelector("[data-f]")) {
     box.innerHTML = `
-    <span>Bakiye <b data-f="bal" title="Bakiye = başlangıç + kapanan işlemlerin K/Z'si"></b></span>
+    <span>Bakiye <b data-f="bal"></b></span>
     <span>Net değer <b data-f="equity" title="Net değer = bakiye + açık K/Z"></b></span>
     <span>Açık K/Z <b data-f="float" title="Açık pozisyonların canlı fiyatla K/Z'si; long bid'le, short ask'le, komisyon düşülmüş"></b></span>
     <span>Toplam <b data-f="total"></b> <i data-f="share"></i></span>`;
@@ -740,10 +740,12 @@ function renderFigures() {
     if (toneOf !== undefined) n.classList.toggle("pos", tone(toneOf) === "pos"), n.classList.toggle("neg", tone(toneOf) === "neg");
     return n;
   };
+  const out = f.taken ? `${money(f.taken)} $` : ""; // what a funded one has paid out
   markChange(put("bal", money(f.bal)), "demo.balance", Math.round(f.bal * 100) / 100);
+  box.querySelector('[data-f="bal"]').title = `Bakiye = başlangıç + kapanan işlemlerin K/Z'si${out ? ` − çekilen ${out}` : ""}`;
   put("equity", money(f.equity));
   put("float", usd(f.float), f.float);
-  put("total", usd(f.total), f.total).title = `Toplam = net değer − başlangıç (${money(f.start)} $)\nYüzde: toplam ÷ başlangıç`;
+  put("total", usd(f.total), f.total).title = `Toplam = net değer ${out ? `+ çekilen ${out} ` : ""}− başlangıç (${money(f.start)} $)\nYüzde: toplam ÷ başlangıç`;
   put("share", `${shareText}%`);
   const fees = $("#dd-fees");
   if (fees) {

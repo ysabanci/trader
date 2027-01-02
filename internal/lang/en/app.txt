@@ -1654,6 +1654,9 @@ Open its card in the Journal
 Hesapsız
 No account
 
+Kazancın ›
+Your earnings ›
+
 Bugün ›
 Today ›
 

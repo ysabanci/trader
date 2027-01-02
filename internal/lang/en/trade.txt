@@ -374,8 +374,14 @@ The demo failed by the daily limit on this day. The firm goes by its own day and
 Gün sonu bakiye
 End-of-day balance
 
-`Başlangıç bakiyesi ${fmtN(startFor())} + o günün son işlemine kadar bütün K/Z`
-`Starting balance ${fmtN(startFor())} + all P&L up to the day's last trade`
+`Başlangıç bakiyesi ${fmtN(startFor())} + o günün son işlemine kadar bütün K/Z${demoShown()?.pays?.taken ? " − çekilen ödemeler" : ""}`
+`Starting balance ${fmtN(startFor())} + all P&L up to the day's last trade${demoShown()?.pays?.taken ? " − payouts taken" : ""}`
+
+Çekilen ödeme
+Payouts taken
+
+Fonlanmış hesaptan alınan ödeme: bakiyeden düşer, zarar sayılmaz
+Payouts taken from a funded account: they come off the balance and are no loss
 
 `plan ${fmtN(x.planRR)}R`
 
@@ -550,8 +556,8 @@ Total P&L of all trades
 Güncel bakiye
 Current balance
 
-Güncel bakiye = başlangıç + toplam K/Z
-Current balance = starting balance + total P&L
+`Güncel bakiye = başlangıç + toplam K/Z${a.taken ? " − çekilen ödeme" : ""}`
+`Current balance = starting balance + total P&L${a.taken ? " − payouts taken" : ""}`
 
 Getiri = toplam K/Z ÷ başlangıç bakiyesi
 Return = total P&L ÷ starting balance
@@ -1044,6 +1050,9 @@ No costs yet.
 
 # bookcharts.js
 
+`Çekilen ${o.money(d.taken)}`
+`Taken out ${o.money(d.taken)}`
+
 Drawdown
 
 Bakiye ve drawdown
@@ -1195,11 +1204,14 @@ Demo order
 `${verb} ${lotsText(o.lots || 0)} · piyasa`
 `${verb} ${lotsText(o.lots || 0)} · market`
 
-`\n    <span>Bakiye <b data-f="bal" title="Bakiye = başlangıç + kapanan işlemlerin K/Z'si"></b></span>\n    <span>Net değer <b data-f="equity" title="Net değer = bakiye + açık K/Z"></b></span>\n    <span>Açık K/Z <b data-f="float" title="Açık pozisyonların canlı fiyatla K/Z'si; long bid'le, short ask'le, komisyon düşülmüş"></b></span>\n    <span>Toplam <b data-f="total"></b> <i data-f="share"></i></span>`
-`\n    <span>Balance <b data-f="bal" title="Balance = starting balance + P&L of closed trades"></b></span>\n    <span>Equity <b data-f="equity" title="Equity = balance + open P&L"></b></span>\n    <span>Open P&L <b data-f="float" title="P&L of open positions at the live price; long at bid, short at ask, commission deducted"></b></span>\n    <span>Total <b data-f="total"></b> <i data-f="share"></i></span>`
+`\n    <span>Bakiye <b data-f="bal"></b></span>\n    <span>Net değer <b data-f="equity" title="Net değer = bakiye + açık K/Z"></b></span>\n    <span>Açık K/Z <b data-f="float" title="Açık pozisyonların canlı fiyatla K/Z'si; long bid'le, short ask'le, komisyon düşülmüş"></b></span>\n    <span>Toplam <b data-f="total"></b> <i data-f="share"></i></span>`
+`\n    <span>Balance <b data-f="bal"></b></span>\n    <span>Equity <b data-f="equity" title="Equity = balance + open P&L"></b></span>\n    <span>Open P&L <b data-f="float" title="P&L of open positions at the live price; long at bid, short at ask, commission deducted"></b></span>\n    <span>Total <b data-f="total"></b> <i data-f="share"></i></span>`
 
-`Toplam = net değer − başlangıç (${money(f.start)} $)\nYüzde: toplam ÷ başlangıç`
-`Total = equity − starting balance ($${money(f.start)})\nPercent: total ÷ starting balance`
+`Toplam = net değer ${out ? `+ çekilen ${out} ` : ""}− başlangıç (${money(f.start)} $)\nYüzde: toplam ÷ başlangıç`
+`Total = equity ${out ? `+ taken out ${out} ` : ""}− starting balance ($${money(f.start)})\nPercent: total ÷ starting balance`
+
+`Bakiye = başlangıç + kapanan işlemlerin K/Z'si${out ? ` − çekilen ${out}` : ""}`
+`Balance = starting balance + P&L of closed trades${out ? ` − taken out ${out}` : ""}`
 
 `<p class="dd-empty">Açık pozisyon yok.</p>`
 `<p class="dd-empty">No open positions.</p>`
@@ -1440,8 +1452,35 @@ No commission
 Serbest demo
 Practice demo
 
-`Bu demo ${ENDED[view.account.state]}; yeni işlem için yeni demo başlat`
-`This demo ${ENDED[view.account.state]}; start a new demo to trade`
+`Bu demo ${endedAs(view)}; yeni işlem için yeni demo başlat`
+`This demo ${endedAs(view)}; start a new demo to trade`
+
+Bu demo geçti; işlem için sıradaki hesabını aç
+This demo passed; open its next account to trade
+
+kapandı
+closed
+
+Kapandı
+Closed
+
+Bu hesabı kapat
+Close this account
+
+`${r.phase} tamam, sıradaki hesabı açıldı.`
+`${r.phase} done, its next account is open.`
+
+Kazancın
+Your earnings
+
+Fonlanmış hesabı aç
+Open the funded account
+
+Bu hesap bırakılsın mı?
+Abandon this account?
+
+`İçinde bekleyen ${cash(left)} payın ödenmez.`
+`Your ${cash(left)} share still in it isn't paid.`
 
 Günlük zarar limiti doldu; bugün yeni işlem yok
 Daily loss limit reached; no new trades today
@@ -1506,9 +1545,6 @@ passes once the open position closes
 Sonuçsuz bitirildi.
 Ended with no result.
 
-Son aşaması da tamam.
-All phases complete.
-
 Bırakıldı
 Abandoned
 
@@ -1533,8 +1569,8 @@ They're run through the rules in order: the attempt ends where it hits the targe
 Serbest demonun yerini bunlar alır.
 These replace the practice demo.
 
-Demo o firmanın limitleri, hedefi ve komisyonuyla başlar: limit aşılınca kalır, hedef tamamlanınca geçer.
-The demo starts with that firm's limits, target and commission: it fails when a limit is breached and passes when the target is reached.
+Demo o firmanın limitleri, hedefi ve komisyonuyla başlar: limit aşılınca kalır, hedef tamamlanınca geçer. Son aşamadan sonra fonlanmış hesabını açarsın.
+The demo starts with that firm's limits, target and commission: it fails when a limit is breached and passes when the target is reached. After the last phase you open its funded account.
 
 Kuralsız, serbest demo
 Practice demo, no rules
@@ -1674,7 +1710,246 @@ Trade updated
 değerlendirme yok
 no evaluation
 
+# payout.js
+
+`%${+Number(v).toFixed(1)}`
+`${+Number(v).toFixed(1)}%`
+
+`${money(v)}\u00a0${SIGN[currency] || currency || "$"}`
+`${SIGN[currency] || currency || "$"}${money(v)}`
+
+`${ask.days} iş günü`
+`${ask.days} business day${ask.days === 1 ? "" : "s"}`
+
+`${ask.days} gün`
+`${ask.days} day${ask.days === 1 ? "" : "s"}`
+
+`bugün ${hhmm(due.from)}`
+`today ${hhmm(due.from)}`
+
+her gün
+every day
+
+`${ask.days} iş gününde bir`
+`every ${ask.days} business days`
+
+`${ask.days} günde bir`
+`every ${ask.days} days`
+
+`${ask.traded} işlem gününde bir`
+`every ${ask.traded} trading days`
+
+`${ask.won} kârlı günde bir`
+`every ${ask.won} profitable days`
+
+istediğin zaman
+any time
+
+`${daysText(ask)} sonra`
+`after ${daysText(ask)}`
+
+`${ask.traded} işlem gününden sonra`
+`after ${ask.traded} trading days`
+
+`${ask.won} kârlı günden sonra`
+`after ${ask.won} profitable days`
+
+`ilk ${cash(rule.until)} için ${pct(rule.untilPct)}, sonra ${pct(rule.sharePct)}`
+`${pct(rule.untilPct)} of the first ${cash(rule.until)}, then ${pct(rule.sharePct)}`
+
+, sonra
+, then
+
+`ilk ödeme ${after(rule.first)}`
+`first payout ${after(rule.first)}`
+
+`${pct(rule.costPct)} kesinti`
+`${pct(rule.costPct)} transfer cost`
+
+`${cash(rule.cost)} kesinti`
+`${cash(rule.cost)} transfer cost`
+
+ücretin ilk ödemede geri
+fee refunded with the first payout
+
+`ücretin ${rule.refundOn}. ödemede geri`
+`fee refunded with payout ${rule.refundOn}`
+
+En erken
+Earliest
+
+`ilk işlemden ${daysText(due)} sonra`
+`${daysText(due)} after the first trade`
+
+İşlem yapılan gün
+Days traded
+
+`En az ${cash(due.wonMin)} kârlı gün`
+`Days up at least ${cash(due.wonMin)}`
+
+Hesaptaki kâr
+Profit in the account
+
+`${cash(due.made)}, en az ${cash(due.need)}`
+`${cash(due.made)}, at least ${cash(due.need)}`
+
+En iyi günün payı
+Best day's share
+
+`${pct(due.bestDayPct)}, en çok ${pct(due.bestPct)}`
+`${pct(due.bestDayPct)}, at most ${pct(due.bestPct)}`
+
+Limite uzaklık
+Room to the limit
+
+bakiye toplam limite fazla yakın
+the balance is too close to the overall limit
+
+`en erken ${fromText(due)}`
+`${fromText(due)} at the earliest`
+
+`${due.traded - due.daysTraded} işlem günü daha`
+`${due.traded - due.daysTraded} more trading day${due.traded - due.daysTraded === 1 ? "" : "s"}`
+
+`${due.won - due.daysWon} kârlı gün daha`
+`${due.won - due.daysWon} more profitable day${due.won - due.daysWon === 1 ? "" : "s"}`
+
+`kâr en az ${cash(due.need)} olunca`
+`once the profit is at least ${cash(due.need)}`
+
+hesap kâra geçince
+once the account is in profit
+
+`en iyi günün payı ${pct(due.bestPct)} olunca`
+`once the best day is no more than ${pct(due.bestPct)} of it`
+
+bakiye toplam limitten uzaklaşınca
+once the balance is further from the overall limit
+
+`Kârdan firmanın kurallarıyla sana düşen:\neline geçen ${cash(pays.paid)}${pays.due ? `\n+ hesapta bekleyen payın ${cash(pays.due.pays)}` : ""}`
+`Your part of the profit by the firm's rules:\npaid to you ${cash(pays.paid)}${pays.due ? `\n+ your share still in the account ${cash(pays.due.pays)}` : ""}`
+
+Ödeme al
+Take a payout
+
+Sıradaki ödeme
+Next payout
+
+`Firma bir ödemede en çok ${cash(due.max)} veriyor.`
+`The firm pays at most ${cash(due.max)} at a time.`
+
+`Bir ödemede kârın en çok ${pct(due.partPct)} kadarı çekilebilir.`
+`Up to ${pct(due.partPct)} of the profit can be taken at a time.`
+
+`Kârın ${cash(due.buffer)} kadarı tampon olarak hesapta kalır.`
+`${cash(due.buffer)} of the profit stays in the account as a buffer.`
+
+Kalanı çekilseydi bakiye toplam limite inerdi.
+Taking the rest would bring the balance down to the overall limit.
+
+Ödeme şu an alınamıyor.
+No payout can be taken right now.
+
+Firmanın payı
+The firm's share
+
+Gönderim kesintisi
+Transfer cost
+
+Eline geçen
+Paid to you
+
+Ücret iadesi
+Fee refund
+
+Ödemeden sonra bakiye
+Balance after the payout
+
+Zarara az yer kalıyor; bir kısmını hesapta bırakabilirsin.
+This leaves little room to lose; you can leave some of it in the account.
+
+Zarara yer kalmıyor: ilk zararda hesap kapanır.
+This leaves no room to lose: the first loss closes the account.
+
+Hesaptan çekilecek tutar ($)
+Amount to take out ($)
+
+`En az ${cash(due.least)}, en çok ${cash(due.most)}.`
+`At least ${cash(due.least)}, at most ${cash(due.most)}.`
+
+`En çok ${cash(due.most)}.`
+`At most ${cash(due.most)}.`
+
+Demo hesap: gerçek bir ödeme yapılmaz, tutar bakiyeden düşer.
+Demo account: no real money is paid; the amount comes off the balance.
+
+`Ödeme alındı: ${cash(paid.paid)} eline geçti`
+`Payout taken: ${cash(paid.paid)} paid to you`
+
+Fonlanmış hesap kazancı
+Funded account earnings
+
+kârdan sana düşen
+of profit before the firm's share
+
+Ödeme alınmadan kapandı.
+Closed before any payout.
+
+Hesap kâra geçince payın burada birikir.
+Your share adds up here once the account is in profit.
+
+`Eline geçen (${times} ödeme)`
+`Paid to you (${times} payout${times === 1 ? "" : "s"})`
+
+Hesapta bekleyen payın
+Your share still in the account
+
+Hesaptaki kâr bugün çekilseydi eline geçecek olan. Hesap limitten kapanırsa ödenmez.
+What would reach you if the profit in the account were taken out today. It isn't paid if a limit closes the account.
+
+Kâr payın
+Your profit share
+
+Hesaplar
+Accounts
+
+Hesap kapandı
+Account closed
+
+`İçinde kalan ${cash(pays.made - pays.taken)} kâr ödenmez.`
+`The ${cash(pays.made - pays.taken)} of profit left in it isn't paid.`
+
+Yeni ödeme alınamaz.
+No more payouts can be taken.
+
+alınabilir
+available
+
+`en çok ${cash(due.most)}`
+`up to ${cash(due.most)}`
+
+Ödeme
+Payout
+
+Çekilen
+Taken out
+
+Bu hesabın ödeme kuralı yazılı değil; en yaygın olan %80 pay sayıldı.
+This account has no payout rule of its own; the most common share, 80%, is used.
+
+Ödeme kuralları:
+Payout rules:
+
+Firmanın kendi sayfası okunamadı, kurallar başka sitelerden.
+The firm's own page couldn't be read; the rules are from other sites.
+
+Payı yazmıyor; en yaygın olan %80 sayıldı.
+It doesn't state the share; the most common one, 80%, is used.
+
 # positions.js
+
+Hesabı bırak
+Abandon the account
 
 `${lotsText(n)} lot`
 `${lotsText(n)} lot${n === 1 ? "" : "s"}`
@@ -2136,8 +2411,8 @@ Each open position: (live price − entry) × lots × contract size × rate − 
 `Net değer = bakiye + açık K/Z\n= ${money(st.balance)} ${plus(m.open)}`
 `Equity = balance + open P&L\n= ${money(st.balance)} ${plus(m.open)}`
 
-`Bakiye = başlangıç + kapanan işlemler\n= ${money(v.account.balance)} ${plus(st.balance - v.account.balance)}`
-`Balance = starting balance + closed trades\n= ${money(v.account.balance)} ${plus(st.balance - v.account.balance)}`
+`Bakiye = başlangıç + kapanan işlemler${v.taken ? " − çekilen" : ""}\n= ${money(v.account.balance)} ${plus(st.balance + v.taken - v.account.balance)}${v.taken ? ` ${plus(-v.taken)}` : ""}`
+`Balance = starting balance + closed trades${v.taken ? " − taken out" : ""}\n= ${money(v.account.balance)} ${plus(st.balance + v.taken - v.account.balance)}${v.taken ? ` ${plus(-v.taken)}` : ""}`
 
 Bakiye = girdiğin bakiye + o andan sonra Journal'da kapanan lotlu işlemlerin K/Z'si
 Balance = the balance you entered + P&L of trades with lots that closed in the Journal since then
@@ -2284,6 +2559,9 @@ I'm funded
 `I moved up to ${next}`
 
 # proppick.js
+
+Kâr payı
+Profit share
 
 Vadeli (futures)
 Futures
@@ -2580,6 +2858,24 @@ same currency
 `Rate source: ${rateSource} = ${rate.toPrecision(6)}`
 
 # trialstats.js
+
+Fonlanmıştan kazancın
+Earned on funded accounts
+
+`eline geçen ${cash(paid)}`
+`paid to you ${cash(paid)}`
+
+Fonlanmış hesapların kârından firma kurallarıyla sana düşen: alınan ödemeler ve hesapta bekleyen payın. Journal › İstatistik'te hesap hesap yazar.
+Your part of the funded accounts' profit by the firms' rules: the payouts taken and your share still in the accounts. Journal › Statistics has it account by account.
+
+`${(await post("/api/demo/next", { id: t.id })).name} başladı`
+`${(await post("/api/demo/next", { id: t.id })).name} started`
+
+`${t.pays.list.length} ödeme`
+`${t.pays.list.length} payout${t.pays.list.length === 1 ? "" : "s"}`
+
+kazancın
+your earnings
 
 Henüz deneme yok.
 No attempts yet.
@@ -2900,6 +3196,12 @@ P&L ($)
 `${sideName(here[0].side)} ${lotsText(here[0].lots)} lot${here[0].lots === 1 ? "" : "s"}`
 
 # where an account stands (demotrials.js, home.js)
+`${money(taken)} $ çekildi`
+`$${money(taken)} taken out`
+
+`${fmt(taken)} $ çekildi`
+`$${fmt(taken)} taken out`
+
 `Günlük limite kalan: ${cash(Math.max(0, s.day.left))} (yenilenme ${hhmm(t.nextReset)})`
 `Left to the daily limit: ${cash(Math.max(0, s.day.left))} (resets ${hhmm(t.nextReset)})`
 

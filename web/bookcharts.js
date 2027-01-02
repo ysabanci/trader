@@ -71,6 +71,10 @@ function refLine(g, x0, x1, y, cls, text, taken = []) {
 // clean drops float dust and negative zero, so an axis never reads "−0".
 const clean = (v) => (Math.abs(v) < 1e-9 ? 0 : v);
 
+// paidOut is what a funded account paid out on a day, for its tip: the balance fell by
+// it and nothing was lost.
+const paidOut = (d, o) => (d.taken > 0 ? [el("span", { text: `Çekilen ${o.money(d.taken)}` })] : []);
+
 // balanceChart returns the card. days come from equityDays(); o carries the
 // account's start balance, its limits in dollars and fractions, and the
 // page's formatters. With o.sum they come from totalDays(): several accounts,
@@ -143,6 +147,8 @@ export function balanceChart(days, o) {
     const floor = y0eq + H.eq;
     marks.append(svg("path", { d: `M${X(0)},${floor}L${pts.join("L")}L${X(n - 1)},${floor}Z`, class: "bc-eq-area" }));
     marks.append(svg("polyline", { points: pts.join(" "), class: "bc-eq-line" }));
+    // A payout is marked where it lowered the line: a fall with no loss under it.
+    days.forEach((d, i) => { if (d.taken > 0) marks.append(svg("circle", { cx: X(i), cy: ye(d.balance), r: 3.5, class: "bc-paid" })); });
 
     // 2. What each day made, against the daily loss limit.
     const pnls = priced.map((d) => d.pnl);
@@ -197,6 +203,7 @@ export function balanceChart(days, o) {
         el("span", { text: `${NAME} ${o.money(d.balance)}` }),
         el("span", { class: d.pnl === null ? "" : `dir ${d.pnl > 0 ? "pos" : d.pnl < 0 ? "neg" : ""}`, text: `Gün ${d.pnl === null ? "—" : o.signed(d.pnl)}` }),
         el("span", { text: `${DROP} ${o.pct(d.dd)}${d.n ? ` · ${d.n} işlem` : ""}` }),
+        ...paidOut(d, o),
       );
       tip.hidden = false;
       const tw = tip.offsetWidth;
@@ -275,6 +282,7 @@ export function balanceLine(days, o) {
     root.append(
       ...levels.map((l) => l.rule),
       svg("polyline", { points: pts.join(" "), class: "bl-line" }),
+      ...days.flatMap((d, i) => (d.taken > 0 ? [svg("circle", { cx: X(i), cy: y(d.balance), r: 3.5, class: "bc-paid" })] : [])),
       ...levels.map((l) => l.label),
       svg("circle", { cx: X(n - 1), cy: y(bals.at(-1)), r: 3.5, class: "bl-end" }),
       ...(days[0].date === days.at(-1).date ? [] : [text(0, H0 - 5, o.day(days[0].date), "start")]), text(W, H0 - 5, o.day(days.at(-1).date), "end"),
@@ -298,6 +306,7 @@ export function balanceLine(days, o) {
         // A point no trade made: where the account began, or where it is now.
         ...(d.n || Number.isFinite(d.pnl) ? [el("span", { class: d.pnl === null ? "" : `dir ${d.pnl > 0 ? "pos" : d.pnl < 0 ? "neg" : ""}`, text: `Gün ${d.pnl === null ? "—" : o.signed(d.pnl)}` })] : []),
         ...(d.n ? [el("span", { text: `${d.n} işlem` })] : []),
+        ...paidOut(d, o),
         ...(o.door?.(d) ? [el("span", { class: "bl-door", text: "işlemleri aç ›" })] : []),
       );
       at = d;
