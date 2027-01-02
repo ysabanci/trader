@@ -146,7 +146,7 @@ try {
   const pick = async (firm, program, size, phase) => { await choose(DIALOG, "pp-firm", firm); await choose(DIALOG, "pp-program", program); if (phase) await chip(DIALOG, "Aşama", phase); await chip(DIALOG, "Boyut", size); return rules(); };
   let f = await pick("FundedNext", "Stellar 2-Step", "100K");
   s = await state();
-  check("P2 program seçilince ad ve kurallar dolar, alanlar katlanır, özet ve kaynak görünür", f.name === "FundedNext Stellar 2-Step 100K · Faz 1" && !s.more && s.sum.some((t) => t.startsWith("Hedef")) && /549\.99 \$, tek sefer/.test(f.note) && /23 Aralık 2026/.test(f.note), JSON.stringify({ ...s, ...f }));
+  check("P2 program seçilince ad ve kurallar dolar, alanlar katlanır, özet ve kaynak görünür", f.name === "FundedNext Stellar 2-Step 100K · Faz 1" && !s.more && s.sum.some((t) => t.startsWith("Hedef")) && /549\.99 \$, tek sefer/.test(f.note) && /fundednext\.com · okundu: \d+ \p{L}+ 20\d\d/u.test(f.note), JSON.stringify({ ...s, ...f }));
   f = await pick("FundedNext", "Stellar 2-Step", "25K", "Faz 2");
   check("P2b aşama ve boyut hedefi, bakiyeyi ve adı değiştirir", f.name === "FundedNext Stellar 2-Step 25K · Faz 2" && f.target === "5" && f.balance === "25000", JSON.stringify(f));
   // Rules that differ by size, a day that turns at half past, a limit that

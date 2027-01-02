@@ -57,21 +57,38 @@ const SwapsRead = "2026-12-29"
 //go:embed swaps.txt
 var swapsText string
 
-var swapTables, swapTablePages = parseSwaps(swapsText)
+var swapTables = parseSwaps(swapsText)
+
+// swapTable is a firm's own rates: the page they stand on, each in the firm's figures,
+// and what it comes to.
+type swapTable struct {
+	page  string
+	lines []SwapLine
+	rates map[string]SwapRate
+}
+
+// SwapLine is a rate in the firm's own figures, to be held to its page: points, or with a
+// Unit a percentage of the price by the year ("year%") or the night ("day%").
+type SwapLine struct {
+	Name  string  `json:"name"`
+	Unit  string  `json:"unit,omitempty"`
+	Long  float64 `json:"long"`
+	Short float64 `json:"short"`
+}
 
 // parseSwaps reads swaps.txt: a firm, its page, and a line to an instrument or class.
-func parseSwaps(text string) (out map[string]map[string]SwapRate, pages map[string]string) {
-	out, pages = map[string]map[string]SwapRate{}, map[string]string{}
-	table, firm := map[string]SwapRate(nil), ""
+func parseSwaps(text string) map[string]*swapTable {
+	out := map[string]*swapTable{}
+	var table *swapTable
 	for line := range strings.Lines(text) {
 		line = strings.TrimSpace(line)
 		if name, titled := strings.CutPrefix(line, "## "); titled {
-			firm, table = name, map[string]SwapRate{}
-			out[firm] = table
+			table = &swapTable{rates: map[string]SwapRate{}}
+			out[name] = table
 			continue
 		}
 		if strings.HasPrefix(line, "https://") {
-			pages[firm] = line
+			table.page = line
 			continue
 		}
 		if line == "" || strings.HasPrefix(line, "#") {
@@ -81,17 +98,19 @@ func parseSwaps(text string) (out map[string]map[string]SwapRate, pages map[stri
 		if len(f) != 4 || table == nil {
 			panic(fmt.Sprintf("prop: swaps.txt: %q", line)) // a release that cannot be read; swaps_test reads it
 		}
+		said := SwapLine{Name: f[0], Unit: f[1], Long: swapNumber(line, f[2]), Short: swapNumber(line, f[3])}
 		point, pct := 1.0, true
 		switch f[1] {
 		case "day%":
 		case "year%":
 			point = 1.0 / 360
 		default:
-			point, pct = swapNumber(line, f[1]), false
+			point, pct, said.Unit = swapNumber(line, f[1]), false, ""
 		}
-		table[f[0]] = SwapRate{Long: swapNumber(line, f[2]) * point, Short: swapNumber(line, f[3]) * point, Pct: pct}
+		table.lines = append(table.lines, said)
+		table.rates[f[0]] = SwapRate{Long: said.Long * point, Short: said.Short * point, Pct: pct}
 	}
-	return out, pages
+	return out
 }
 
 func swapNumber(line, s string) float64 {
@@ -179,14 +198,17 @@ func SwapRates(firm string) map[string]SwapRate {
 	if !ok || !p.Takes {
 		return nil
 	}
-	own := swapTables[firm]
-	out := make(map[string]SwapRate, len(swapTables[ftmo]))
+	own, theirs := map[string]SwapRate(nil), swapTables[ftmo].rates
+	if t := swapTables[firm]; t != nil {
+		own = t.rates
+	}
+	out := make(map[string]SwapRate, len(theirs))
 	// A class of the firm's own covers all of it.
 	covered := func(name string) bool {
 		_, whole := own[classOfListed(name)]
 		return whole
 	}
-	for name, r := range swapTables[ftmo] {
+	for name, r := range theirs {
 		if firm != ftmo && covered(name) {
 			continue
 		}

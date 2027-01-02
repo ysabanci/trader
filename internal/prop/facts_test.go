@@ -81,7 +81,7 @@ func TestEveryKindIsLookedFor(t *testing.T) {
 		}
 	}
 	for firm := range swapPages {
-		if swapTablePages[firm] != "" {
+		if swapTables[firm] != nil {
 			t.Errorf("%s: gecelik sayfası iki yerde", firm)
 		}
 	}

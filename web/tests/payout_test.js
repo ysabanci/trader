@@ -1,7 +1,7 @@
 // deno run --allow-read web/tests/payout_test.js
 //
 // How a funded account pays and what its next payout waits for, in words.
-import { payText, conditions } from "../payout.js";
+import { payText, payTerms, conditions } from "../payout.js";
 
 let failed = 0;
 const check = (name, ok, detail = "") => {
@@ -20,6 +20,13 @@ same("yalnız ilkinin koşulu var", payText({ sharePct: 80, first: { won: 7, pro
 same("ilki de ötekiler gibi bekler", payText({ sharePct: 80, days: 1, first: { days: 1, buffer: 100 } }), ["%80", "her gün"]);
 same("ilk kâr başka payla, güne bağlı", payText({ sharePct: 80, until: 4000, untilPct: 50, won: 5 }), ["ilk 4,000.00 $ için %50, sonra %80", "5 kârlı günde bir"]);
 same("işlem gününe bağlı", payText({ sharePct: 90, traded: 5 }), ["%90", "5 işlem gününde bir"]);
+
+same("koşulsuz ödemenin geri kalanı yok", payTerms({ sharePct: 80, days: 14 }), []);
+same("her ödemenin şartları, ilklerininki başka, taban yukarı", payTerms({ sharePct: 90, days: 14, fromTrade: true, won: 3, wonMin: 50, bestPct: 50, min: 100, max: 2000, first: { days: 14, min: 50 }, firsts: 2, floor: "start", floorAt: 10100 }),
+  ["süre ödemeden sonraki ilk işlemden · 3 kârlı gün (en az 50.00 $) · en iyi gün kârın en çok %50 kadarı · ödeme en az 100.00 $ · ödeme en çok 2,000.00 $", "ilk 2 ödeme: ödeme en az 50.00 $", "ödemeden sonra toplam limitin tabanı 10,100.00 $"]);
+same("ilk ödeme şartsız", payTerms({ sharePct: 80, traded: 5, profit: 100, partPct: 50, first: {}, floor: "down" }), ["kâr en az 100.00 $ · kârın en çok %50 kadarı çekilir", "ilk ödeme: koşulsuz", "ödemeden sonra toplam limitin tabanı alınan kadar iner"]);
+same("ilki ötekiler gibiyse söylenmez", payTerms({ sharePct: 80, days: 1, buffer: 50, first: { buffer: 50 }, floor: "reset" }), ["50.00 $ tampon hesapta kalır", "ödemeden sonra toplam limit kalandan yeniden ölçülür"]);
+same("gönderim için eline geçen en az", payTerms({ sharePct: 80, fromStart: true, days: 30, traded: 4, won: 2, bestPct: 40, bestOfWins: true, minNet: 50 }), ["süre hesabın açılışından · 4 işlem günü · 2 kârlı gün · en iyi gün kârlı günlerin en çok %40 kadarı · eline geçen en az 50.00 $"]);
 
 const due = { days: 14, traded: 5, daysTraded: 3, won: 3, wonMin: 50, daysWon: 3, bestPct: 40, bestDayPct: 62.44, made: 21.1, need: 50, from: "2027-01-16T10:00:00Z", missing: ["wait", "traded", "profit", "best"] };
 same("koşullar, nerede olduğu ve yetip yetmediği", conditions(due), [

@@ -40,6 +40,7 @@ export function initAccount() {
     if (me.role === "admin") {
       initRegistrations(me.pendingRegistrations || 0, close);
       initReturns(close);
+      initFirms(close);
       initSystem(close);
     }
   }).catch(() => { /* api() already sends a missing session to /login */ });
@@ -196,6 +197,17 @@ async function renderReturns() {
   ]));
   $("#ret-list").replaceChildren(el("table", { class: "ret-table" }, [
     el("thead", {}, [el("tr", {}, head.map((h) => el("th", { text: h })))]), el("tbody", {}, rows)]));
+}
+
+/* ── admin: Firma bilgileri ─────────────────────────────────────────── */
+
+function initFirms(closeMenu) {
+  const item = $("#firms-btn");
+  item.hidden = false;
+  item.addEventListener("click", guard(async () => {
+    closeMenu();
+    await (await import("./firmfacts.js")).openFirmFacts();
+  }));
 }
 
 /* ── admin: Sistem ──────────────────────────────────────────────────── */

@@ -8,7 +8,7 @@ import { el, refill, api, money, num0, extLink, figures } from "./core.js";
 import { payText } from "./payout.js";
 
 const MARKETS = [["forex", "Forex ve CFD"], ["crypto", "Kripto"], ["futures", "Vadeli (futures)"]];
-const MODE_LABEL = {
+export const MODE_LABEL = {
   static: "statik",
   trailing_eod: "gün sonu takipli",
   trailing_balance: "bakiye takipli",
@@ -23,13 +23,14 @@ const ZONES = {
 
 const two = (v) => String(v || 0).padStart(2, "0");
 export const resetTime = (p) => `${two(p.resetHour)}:${two(p.resetMinute)}`;
+export const resetText = (p) => `${resetTime(p)} ${ZONES[p.resetZone] || p.resetZone || "UTC"}`;
 
 // rulesOf says a profile's rules the way the card, the dialog and the panel
 // all show them: only the ones that are set.
 export function rulesOf(p) {
-  const out = [], zone = ZONES[p.resetZone] || p.resetZone || "UTC";
+  const out = [];
   if (p.profitTargetPct > 0) out.push(["Hedef", `${p.profitTargetPct}%`]);
-  if (p.dailyLossPct > 0) out.push(["Günlük", `${p.dailyLossPct}%${p.dailyPauses ? " (günü durdurur)" : ""} · ${resetTime(p)} ${zone}`]);
+  if (p.dailyLossPct > 0) out.push(["Günlük", `${p.dailyLossPct}%${p.dailyPauses ? " (günü durdurur)" : ""} · ${resetText(p)}`]);
   if (p.maxLossPct > 0) out.push(["Toplam", `${p.maxLossPct}% · ${MODE_LABEL[p.maxLossMode] || p.maxLossMode}`]);
   if (p.minTradingDays > 0) out.push(["Asgari gün", num0(p.minTradingDays)]);
   if (p.minProfitableDays > 0) out.push(["Kârlı gün", `${num0(p.minProfitableDays)} × ${p.profitableDayPct}%`]);
@@ -68,7 +69,7 @@ export function costOf(costs, cls, value) {
 // /api/instrument's words: its market and the name it is listed under): the class where
 // the firm has none of it, else the instrument; "" for one that can be dealt in and for
 // one nothing is known of. The server refuses the same (prop.Markets.Lacks).
-const CALLED = { forex: "forex", metals: "metal", energy: "enerji", indices: "endeks", crypto: "kripto" };
+export const CALLED = { forex: "forex", metals: "metal", energy: "enerji", indices: "endeks", crypto: "kripto" };
 export function lacks(markets, { market, listed } = {}) {
   const has = markets?.has[market];
   if (!has || has[0] === "*") return "";
@@ -87,6 +88,14 @@ export function marketNodes(markets) {
     if (has.length > 6) return [el("span", { class: "pp-many", title: has.join(", ") }, [`${name} `, el("b", { text: String(has.length) })])];
     return [el("span", {}, [`${name} `, el("b", { text: has.join(", ") })])];
   });
+}
+
+// marketList says the same in lines: the classes it has all or none of, then each with
+// the instruments the firm names.
+export function marketList(markets) {
+  const classes = Object.entries(CALLED).filter(([k]) => markets.has[k]).map(([k, name]) => [name, markets.has[k]]);
+  const named = ([, has]) => has.length && has[0] !== "*";
+  return [classes.filter((x) => !named(x)).map(([name, has]) => (has.length ? name : `${name} yok`)).join(" · "), ...classes.filter(named).map(([name, has]) => `${name}: ${has.join(", ")}`)].filter(Boolean);
 }
 
 // costList is a firm's commission by what is dealt in, none when it takes none.
@@ -141,7 +150,7 @@ export function nextPhase(list, profile) {
 
 // aims says what a programme asks, beside its name in the list: two of a
 // firm's programmes are often told apart by nothing else.
-function aims(p) {
+export function aims(p) {
   const targets = p.phases.map((x) => x.profitTargetPct).filter(Boolean);
   return targets.length ? `hedef ${targets.map((t) => `${t}%`).join(" + ")}` : "doğrudan fonlanmış";
 }

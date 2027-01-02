@@ -34,6 +34,8 @@ type Fact struct {
 	// the day it was looked at.
 	Pages []string `json:"pages,omitempty"`
 	Read  string   `json:"read,omitempty"`
+	// Rates is the firm's own overnight rates, which no programme carries.
+	Rates []SwapLine `json:"rates,omitempty"`
 	// Print tells the value from another: what was looked at by hand was this one.
 	Print string `json:"print"`
 }
@@ -59,7 +61,7 @@ func Facts(list []Preset) []Fact {
 					whole.Pages = append(whole.Pages, page)
 				}
 			}
-			whole.Read = max(whole.Read, f.Read)
+			whole.Read, whole.Rates = max(whole.Read, f.Read), f.Rates
 			said = append(said, p.Program, f.State, value)
 		}
 		if whole.State == Missing && len(without) < len(list) {
@@ -131,7 +133,7 @@ func (p Preset) fact(kind string) (f Fact, value any) {
 			}
 		}
 		if len(unsaid) > 0 {
-			say(Partly, fmt.Sprintf("Yazmadığı piyasa: %s. Demoda geri çevrilmiyor.", strings.Join(unsaid, ", ")))
+			say(Partly, fmt.Sprintf("Yazmadığı piyasa: %s. Demoda geri çevrilmiyor.", strings.Join(unsaid, " · ")))
 		}
 		return f, p.Markets.Has
 
@@ -177,7 +179,10 @@ func (p Preset) fact(kind string) (f Fact, value any) {
 		return f, []any{l.Of, l.Where}
 
 	case "swap":
-		s, page := *p.Swap, cmp.Or(swapPages[p.Firm], swapTablePages[p.Firm])
+		s, page, rates := *p.Swap, swapPages[p.Firm], map[string]SwapRate(nil)
+		if t := swapTables[p.Firm]; t != nil {
+			page, rates, f.Rates = cmp.Or(page, t.page), t.rates, t.lines
+		}
 		at(page, s.Read)
 		switch {
 		case futures:
@@ -192,7 +197,7 @@ func (p Preset) fact(kind string) (f Fact, value any) {
 			say(Partly, "")
 		}
 		s.Note, s.Read = "", ""
-		return f, []any{s, swapTables[p.Firm]}
+		return f, []any{s, rates}
 	}
 
 	// "payout"

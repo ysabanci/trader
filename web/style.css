@@ -97,13 +97,13 @@
 [hidden] { display: none !important; }
 
 /* What folds open says so wherever it is: the text's own ink and an arrow that
-   turns. Two stand as something else, a page's card and a firm's row, and draw
-   their own (.bk-more, .rl-firm). */
+   turns. Three stand as something else, a page's card and a firm's row, and draw
+   their own (.bk-more, .rl-firm, .ff-firm). */
 summary { cursor: pointer; list-style: none; font-size: var(--fs-13); font-weight: 500; color: var(--text); }
 summary::-webkit-details-marker { display: none; }
 summary::before { content: ""; display: inline-block; flex: none; width: 6px; height: 6px; margin: 0 10px 1px 2px; border: solid var(--text-2); border-width: 0 1.5px 1.5px 0; transform: rotate(-45deg); transition: transform var(--dur-1) ease; }
 details[open] > summary::before { transform: translateY(-2px) rotate(45deg); }
-.bk-more > summary::before, .rl-firm > summary::before { display: none; }
+.bk-more > summary::before, .rl-firm > summary::before, .ff-firm > summary::before { display: none; }
 
 /* A line of facts (core.js facts): its pieces stand apart by room, its numbers
    are in the text's own ink. The dots between them are read and copied, not seen. */
@@ -2349,6 +2349,7 @@ html:not(.guest) .guest-only, html.guest .no-guest { display: none !important; }
 .rl-act { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; }
 .rl-pages { display: flex; flex-wrap: wrap; gap: 2px 12px; font-size: 12px; min-width: 0; }
 .rl-pages a { overflow-wrap: anywhere; }
+.rl-pages a, .ff-from a { color: var(--accent); text-decoration: var(--link-line); text-underline-offset: 3px; }
 .rl-program { display: flex; justify-content: space-between; gap: 12px; padding: 7px 0; border-top: 1px solid var(--border); }
 .rl-program .muted { font-size: 12px; line-height: 1.5; }
 .rl-tools { display: flex; flex-direction: column; align-items: flex-end; gap: 4px; }
@@ -2377,6 +2378,71 @@ html:not(.guest) .guest-only, html.guest .no-guest { display: none !important; }
   #rules-summary { order: 1; flex-basis: 100%; }
   .rl-program { flex-direction: column; gap: 6px; }
   .rl-tools { flex-direction: row; }
+}
+/* what is known of each firm (firmfacts.js): a line to a firm and a mark to a kind. What
+   was found is quiet, what was not stands out, and a dot says it was looked at by hand. */
+#firms-dialog { --ff-cols: minmax(0, 1fr) repeat(8, 78px); width: min(920px, 100vw - 24px); }
+.ff-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 20px; padding: 10px 14px 6px; }
+.ff-head .tf-chip { min-height: 28px; padding: 0 10px; }
+.ff-key { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 12px; color: var(--text-2); }
+.ff-key > span { display: inline-flex; align-items: center; gap: 4px; }
+.ff-key b { font-weight: 600; color: var(--text); font-variant-numeric: tabular-nums; }
+.ff-list { max-height: 74vh; overflow: auto; padding: 0 14px 14px; font-size: 13px; }
+.ff-cols, .ff-firm > summary { display: grid; grid-template-columns: var(--ff-cols); align-items: center; }
+.ff-cols { position: sticky; top: 0; z-index: 1; padding: 8px 0 6px; background: var(--surface-1); font-size: var(--fs-11); color: var(--text-muted); text-align: center; }
+.ff-cols i { font-style: normal; }
+.ff-firm { border-top: 1px solid var(--border); }
+.ff-firm > summary { min-height: 36px; }
+.ff-firm > summary:hover { background: color-mix(in srgb, var(--text) 4%, transparent); }
+.ff-firm > summary > b { font-weight: 500; overflow-wrap: anywhere; }
+.ff-firm > summary > b::before { content: ""; display: inline-block; width: 6px; height: 6px; margin: 0 10px 1px 2px; border: solid var(--text-muted); border-width: 0 1.5px 1.5px 0; transform: rotate(-45deg); transition: transform var(--dur-1) ease; }
+.ff-firm[open] > summary > b::before { transform: translateY(-2px) rotate(45deg); }
+.ff-firm > summary > span { display: grid; place-items: center; }
+.ff-mark { position: relative; display: inline-grid; place-items: center; width: 18px; height: 18px; border-radius: 50%; font-size: 12px; font-style: normal; line-height: 1; }
+.ff-mark.found { color: var(--up); }
+.ff-mark.partly::before { content: ""; width: 10px; height: 10px; border: 1.5px solid var(--warn); border-radius: 50%; background: linear-gradient(90deg, var(--warn) 50%, transparent 50%); }
+.ff-mark.missing { color: var(--down); background: color-mix(in srgb, var(--down) 16%, transparent); font-weight: 700; }
+.ff-mark.none { color: var(--text-muted); }
+.ff-mark.noted { color: var(--accent); background: var(--accent-dim); }
+.ff-mark.noted::before { content: none; }
+.ff-mark.seen::after { content: ""; position: absolute; right: -4px; bottom: -1px; }
+.ff-mark.seen::after, .ff-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--accent); }
+.ff-body { margin: 0 0 12px; padding: 2px 14px; background: var(--surface-2); border: 1px solid var(--edge); border-radius: var(--r-m); }
+.ff-fact { display: grid; grid-template-columns: 18px minmax(0, 1fr) auto; gap: 8px 12px; padding: 12px 0; }
+.ff-fact + .ff-fact { border-top: 1px solid var(--border); }
+.ff-fact h4 { margin: 0; font-size: 13px; font-weight: 600; line-height: 18px; }
+.ff-fact h4 small { margin-left: 8px; font-size: 11px; font-weight: 500; color: var(--text-muted); }
+.ff-fact h4 .partly { color: var(--warn); }
+.ff-fact h4 .missing { color: var(--down); }
+.ff-said, .ff-of { display: grid; grid-template-columns: minmax(0, 1fr); gap: 4px; }
+.ff-of { gap: 1px; }
+.ff-said p { margin: 0; line-height: 1.5; overflow-wrap: anywhere; }
+.ff-names { font-size: 12px; font-weight: 500; }
+.ff-of + .ff-of { margin-top: 4px; }
+.ff-left { font-size: 12px; color: var(--text-muted); }
+.ff-rates > summary { padding: 2px 0; font-size: 12px; color: var(--text-2); }
+.ff-rates > summary b { color: var(--text); font-weight: 600; }
+.ff-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(165px, 1fr)); gap: 2px 14px; margin-bottom: 6px; font-size: 12px; color: var(--text-2); font-variant-numeric: tabular-nums; }
+.ff-grid b { font-weight: 500; color: var(--text); }
+.ff-from { display: flex; flex-wrap: wrap; gap: 0 14px; font-size: 12px; color: var(--text-muted); }
+.ff-note { padding: 6px 10px; border-radius: var(--r); background: var(--accent-dim); }
+.ff-note b { margin-right: 8px; font-weight: 600; }
+.ff-acts { display: flex; align-items: center; align-self: start; gap: 6px 10px; }
+.ff-when { font-size: 12px; color: var(--text-2); }
+.ff-form { display: grid; gap: 6px; margin-top: 4px; }
+@media (max-width: 720px) {
+  #firms-dialog { --ff-cols: minmax(0, 1fr) repeat(8, clamp(22px, 6.4vw, 25px)); }
+  .ff-head { padding-inline: 12px; }
+  .ff-list { padding-inline: 12px; }
+  .ff-cols { align-items: end; }
+  .ff-cols > span { display: grid; justify-items: center; }
+  .ff-cols i { writing-mode: vertical-rl; transform: rotate(180deg); }
+  .ff-firm > summary { min-height: 42px; }
+  .ff-firm > summary > b::before { margin-right: 7px; }
+  .ff-body { padding: 2px 10px; }
+  .ff-fact { grid-template-columns: 18px minmax(0, 1fr); gap: 8px 10px; }
+  .ff-acts { grid-column: 2; }
+  .ff-acts > button { min-height: 34px; }
 }
 .dlg-note .warn { color: var(--warn); font-weight: 600; }
 .sys-dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--text-muted); }

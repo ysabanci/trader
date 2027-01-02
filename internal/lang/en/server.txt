@@ -1198,6 +1198,15 @@ It doesn't say what can be traded; the demo refuses no market.
 Yazmadığı piyasa: %s. Demoda geri çevrilmiyor.
 Market it says nothing of: %s. The demo doesn't refuse it.
 
+enerji
+energy
+
+endeks
+indices
+
+kripto
+crypto
+
 Komisyonunu yazmıyor; demoda kesilmiyor.
 It doesn't state its commission; the demo takes none.
 
