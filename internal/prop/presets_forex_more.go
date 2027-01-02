@@ -9,12 +9,15 @@ func moreForexFirms(b *book) {
 	aq := func(daily, most float64) Profile {
 		return utc(Profile{DailyLossPct: daily, DailyOfDayStart: true, MaxLossPct: most, ProfitableDayPct: 0.5, Note: higher})
 	}
+	// The sales page does not say which floors trail; the help page of each programme does:
+	// help.aquafunded.com/en/articles/15281183-1-step-standard and 15281229-2-step-pro.
+	trails := func(p Profile) Profile { p.MaxLossMode = TrailingLive; return p }
 	b.add("AquaFunded",
-		with(Preset{Program: "One Step Standard", Source: aqua, Phases: one(9, 0, 3), Rules: aq(3, 6)}, fees, 5, 57, 10, 96, 25, 194, 50, 281, 100, 453, 200, 875),
+		with(Preset{Program: "One Step Standard", Source: aqua, Phases: one(9, 0, 3), Rules: trails(aq(3, 6))}, fees, 5, 57, 10, 96, 25, 194, 50, 281, 100, 453, 200, 875),
 		with(Preset{Program: "One Step Flex", Source: aqua, Phases: one(10, 0, 0), Rules: aq(3, 12)}, fees, 5, 64, 10, 107, 25, 205, 50, 300, 100, 481),
 		with(Preset{Program: "Two Step Standard", Source: aqua, Phases: steps(8, 5, 3, 0), Rules: aq(5, 8)}, fees, 5, 30, 10, 76, 25, 142, 50, 300, 100, 472, 200, 860),
 		with(Preset{Program: "Two Step Elite", Source: aqua, Phases: steps(8, 5, 3, 0), Rules: aq(4, 12)}, fees, 5, 28, 10, 53, 25, 110, 50, 238, 100, 393),
-		with(Preset{Program: "Two Step Pro", Source: aqua, Phases: steps(10, 5, 0, 0), Rules: aq(5, 10)}, fees, 5, 23, 10, 39, 25, 71, 50, 143, 100, 279, 200, 559),
+		with(Preset{Program: "Two Step Pro", Source: aqua, Phases: steps(10, 5, 0, 0), Rules: trails(aq(5, 10))}, fees, 5, 23, 10, 39, 25, 71, 50, 143, 100, 279, 200, 559),
 	)
 
 	const atlas = "https://www.atlasfunded.com/forex"
