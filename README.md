@@ -31,7 +31,8 @@ opens an empty trial account, no sign-up.
 - **Demo hesap:** sanal parayla canlı fiyattan işlem; emirler, SL ve TP sunucuda
   (`internal/demo`) dolar. Birkaç demo yan yana sürer; bir prop firmasının
   kurallarıyla başlatılan, limit dolunca kalır, hedef tamamlanınca geçer ve
-  sonucu Journal › Denemeler'de birikir.
+  sonucu Journal › Denemeler'de birikir. Geçilen demo fonlanmış hesapla sürer:
+  kârdan sana düşen ve ödemeler firmanın kurallarıyla hesaplanır.
 - **Journal ve prop:** işlemlerin R cinsinden istatistiği, prop firması
   kurallarına uzaklık.
 - **Backtest:** stratejileri maliyetleriyle sınar.
@@ -163,8 +164,10 @@ Hazır prop profilleri (`internal/prop/presets*.go`) 44 firmanın kendi
 sayfalarından okunmuş hedef, limit ve ücretlerdir; işlem komisyonları
 `internal/prop/costs.go` içindedir ve demo hesap onları keser: bir firmanın
 kurallarıyla süren demo o firmanınkini, serbest demo izlenen prop hesabının
-firmasınınkini (Demo hesap → Komisyon'dan değişir). `internal/propwatch` bu
-sayfaları günde bir kez yeniden okur (sayfa başına bir istek, robots.txt'ye
+firmasınınkini (Demo hesap → Komisyon'dan değişir). Fonlanmış hesabın kâr payı,
+ödeme aralığı ve koşulları `internal/prop/payouts.txt` içindedir; onlar elle
+okunur, aşağıdaki günlük okumaya girmez. `internal/propwatch` hedef ve ücret
+sayfalarını günde bir kez yeniden okur (sayfa başına bir istek, robots.txt'ye
 uyarak) ve bizdeki sayılarla karşılaştırır. Firma başına okuyucu yoktur: her
 sayfa fiyatlarına ve kural satırlarına indirgenir, ücretlerimizin durduğu yer
 ilk okumada öğrenilir. **Sistem → Prop firma kuralları → Aç**:

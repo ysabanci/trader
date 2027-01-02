@@ -110,12 +110,14 @@ func TestEntriesAreReadAsWritten(t *testing.T) {
 func TestSentencesInTheRealDictionary(t *testing.T) {
 	d := Load(English)
 	for tr, en := range map[string]string{
-		"Topstep Trading Combine 50K: toplam zarar yüzdesi 0 ile 100 arasında olmalı": "Topstep Trading Combine 50K: max loss percentage must be between 0 and 100",
-		"31 firma henüz okunamadı · 13 firma elle izleniyor":                          "31 firms not read yet · 13 firms watched by hand",
-		"31 firma aynı · 13 firma elle izleniyor":                                     "31 firms unchanged · 13 firms watched by hand",
-		"son 24 saatte 3 · en son 12 dk önce":                                         "3 in the last 24 hours · latest: 12m ago",
-		"veritabanı 600 MB (sınır 500 MB), disk %90 dolu (sınır %80)":                 "database 600 MB (limit 500 MB), disk 90% full (limit 80%)",
-		"📅 1 dk sonra haber · 15:30 (TR)":                                             "📅 News in 1 min · 15:30 (UTC+3)",
+		"Topstep Trading Combine 50K: toplam zarar yüzdesi 0 ile 100 arasında olmalı":  "Topstep Trading Combine 50K: max loss percentage must be between 0 and 100",
+		"31 firma henüz okunamadı · 13 firma elle izleniyor":                           "31 firms not read yet · 13 firms watched by hand",
+		"31 firma aynı · 13 firma elle izleniyor":                                      "31 firms unchanged · 13 firms watched by hand",
+		"son 24 saatte 3 · en son 12 dk önce":                                          "3 in the last 24 hours · latest: 12m ago",
+		"veritabanı 600 MB (sınır 500 MB), disk %90 dolu (sınır %80)":                  "database 600 MB (limit 500 MB), disk 90% full (limit 80%)",
+		"📅 1 dk sonra haber · 15:30 (TR)":                                              "📅 News in 1 min · 15:30 (UTC+3)",
+		"⛔ FTMO 2-Step 100K · Fonlanmış kapandı: günlük zarar limiti doldu · −5,000 $": "⛔ FTMO 2-Step 100K · Funded closed: daily loss limit reached · −5,000 $",
+		"en çok 130.00 $ alınabilir":                                                   "at most $130.00 can be taken",
 	} {
 		if got := d.Say(tr); got != en {
 			t.Errorf("%q: %q, beklenen %q", tr, got, en)

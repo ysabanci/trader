@@ -46,6 +46,7 @@ func TestWeekIsScoredAsTheJournalPageScoresIt(t *testing.T) {
 		{Symbol: "x", Outcome: "target", EntryTime: at(6, 22), ExitTime: at(7, 1), PnL: ptr(999)},
 		// a demo's trade deleted from the Journal: its money, and nothing else of it
 		{Symbol: "x", Gone: GoneDeleted, Outcome: "stop", EntryTime: at(2, 3), ExitTime: at(2, 4), PnL: ptr(-5)},
+		{Gone: GonePayout, Outcome: "manual", EntryTime: at(2, 5), ExitTime: at(2, 5), Taken: 400},
 	}
 	w := WeekFrom(trades, monday, 0.1)
 	if w.Trades != 6 || w.Wins != 1 || w.Losses != 2 || w.Priced != 6 || w.Scored != 4 || math.Abs(w.PnL-80) > 1e-9 || math.Abs(w.R-0.05) > 1e-9 {

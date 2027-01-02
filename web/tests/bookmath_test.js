@@ -143,7 +143,7 @@ check("gün bazında", by.length === 3 && by.find((g) => g.name === "Sal")?.n ==
 {
   const t = (id, account, day, pnl, more = {}) => ({ id, account, symbol: "X", side: "long", entryTime: fromTR(day, "10:00"), exitTime: fromTR(day, "11:00"), entryPrice: 100, pnl, ...more });
   const list = [t(1, "A", "2026-12-01", 100), t(2, "B", "2026-12-02", -300), t(3, "A", "2026-12-03", 50), t(4, "", "2026-12-04", 10), t(5, "C", "2026-12-05", 5, { book: "backtest" })];
-  const days = totalDays(rows(list.filter((x) => x.book !== "backtest"), settings, 10000), 10000);
+  const days = totalDays(rows(list.filter((x) => x.book !== "backtest"), settings, 10000));
   check("toplam sıfırdan başlar, düşüş para cinsinden", days.map((d) => d.balance).join() === "100,-200,-150,-140" && days.map((d) => d.dd).join() === "0,-300,-250,-240", JSON.stringify(days));
   const tabs = accountBook(list, { "Yeni": { state: "open", maxLimit: 150 }, Demo: { state: "open" }, B: { state: "failed", maxLimit: 150 } });
   check("her hesabın sekmesi, son işlem yapılan önde", tabs.map((a) => `${a.name}:${a.n}:${a.pnl}:${a.state}`).join(" ") === "Yeni:0:null:open A:2:150: B:1:-300:failed", JSON.stringify(tabs));
@@ -198,6 +198,24 @@ check("gün bazında", by.length === 3 && by.find((g) => g.name === "Sal")?.n ==
   const other = t(7, at(29, "12:00"), at(29, "13:00"), 5, { account: "E" });
   check("son hesap, işlemi en son biten", latestAccount([...list, other]) === "D" && accountBook([...list, other]).map((a) => a.name).join() === "D,E", accountBook([...list, other]).map((a) => a.name).join());
   check("istenen demo, Journal'da işlemi kalmasa da sekmesiyle durur", accountBook([other], { Boş: { state: "failed", maxLimit: 1 } }, "Boş").map((a) => `${a.name}:${a.n}`).join() === "Boş:0,E:1" && accountBook([other], { Boş: { state: "failed", maxLimit: 1 } }).length === 1);
+}
+
+// A funded account's payout lowers the balance and is no loss: it makes no day, no result
+// and no drawdown of its own, and what was made stays made.
+{
+  const at = (day, time) => fromTR(`2026-12-${day}`, time);
+  const t = (id, when, pnl) => ({ id, account: "F", symbol: "X", side: "long", entryTime: when, exitTime: when, entryPrice: 100, stopPrice: 99, pnl, riskUsd: 100, outcome: "manual", source: "demo" });
+  const paid = (when, taken) => ({ id: 0, account: "F", gone: "payout", taken, entryTime: when, exitTime: when, outcome: "manual", source: "demo" });
+  const list = [t(1, at(28, "12:00"), 1000), paid(at(29, "09:00"), 800), t(2, at(30, "12:00"), -102), paid(at(30, "15:00"), 48)];
+  const rs = rows(list, settings, 10000);
+  check("ödeme bakiyeyi düşürür, yapılanı düşürmez", rs.map((x) => x.balance).join() === "11000,10200,10098,10050" && rs.map((x) => x.made).join() === "1000,1000,898,898", rs.map((x) => [x.balance, x.made]).join(" "));
+  check("ödeme drawdown değildir", rs[1].dd === 0 && near(rs[2].dd, -0.01) && near(rs[3].dd, 10050 / 10152 - 1), rs.map((x) => x.dd).join());
+  const days = dayTotals(rs), chart = equityDays(rs), both = totalDays(rs), a = account(rs, settings, 10000), tab = accountBook(list, { F: { state: "open" } })[0];
+  check("ödemenin kendi günü yok, günün sonundaki bakiye ondan sonraki", [...days.keys()].join() === "2026-12-28,2026-12-30" && days.get("2026-12-30").balance === 10050 && days.get("2026-12-30").pnl === -102 && days.get("2026-12-30").n === 1, JSON.stringify([...days.values()]));
+  check("grafikte ödeme günü: bakiye iner, gün K/Z'siz", chart.map((d) => `${d.date.slice(8)}:${d.balance}:${d.pnl}:${d.taken}`).join() === "28:11000:1000:0,29:10200:null:800,30:10050:-102:48", JSON.stringify(chart));
+  check("hesaplar birlikte: yalnız yapılan", both.map((d) => `${d.date.slice(8)}:${d.balance}:${d.dd}`).join() === "28:1000:0,30:898:-102", JSON.stringify(both));
+  check("hesap durumu: bakiye = başlangıç + K/Z − çekilen", a.total === 898 && a.taken === 848 && a.balance === 10050 && a.worstDay === -102 && near(a.maxDD, rs[3].dd), JSON.stringify(a));
+  check("sekme: K/Z ödemesiz, çekilen ayrı", tab.pnl === 898 && tab.taken === 848 && tab.n === 2, JSON.stringify(tab));
 }
 
 console.log(failed ? `${failed} hata` : "hepsi geçti");

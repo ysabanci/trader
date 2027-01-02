@@ -57,6 +57,36 @@ export function syntheticPrice(symbol, base, ms) {
   return base * (1 + waves + 0.0001 * unit(fnv("noise", symbol, String(Math.floor(sec / 60)))));
 }
 
+export const bitcoinAt = (ms) => syntheticPrice("BTCUSDT", 90000, ms);
+
+// dealThat waits for the moment from which bitcoin goes one way by enough, and deals in
+// the demo in front so that it makes (or, against the market, loses) amount: the lots
+// come from the move, and the way there never gives back half of what the limit allows.
+export async function dealThat(postJSON, view, wins, amount, room) {
+  let best = null;
+  const now = Date.now() + 2000;
+  for (let from = now; from < now + 60e3; from += 1000) {
+    for (const up of [1, -1]) {
+      let back = 0;
+      for (let t = 3; t <= 90; t++) {
+        const move = up * (bitcoinAt(from + t * 1000) - bitcoinAt(from));
+        back = Math.min(back, move);
+        const lots = amount / (move * 0.8);
+        if (move >= 25 && -back * lots < room / 2) { if (!best || from + t * 1000 < best.end) best = { from, end: from + t * 1000, up, lots, move }; break; }
+      }
+    }
+  }
+  if (!best) throw new Error("önümüzdeki dakikada yeterli hareket yok");
+  await sleep(Math.max(0, best.from - Date.now()));
+  const long = (best.up > 0) === wins, v = await view(), lots = Number(best.lots.toFixed(2));
+  const o = await postJSON("/api/demo/orders", { demo: v.account.id, symbol: "binance:BTCUSDT", side: long ? "long" : "short", type: "market", lots });
+  if (wins && o.status === 200) {
+    const px = o.body.entry + (long ? 1 : -1) * amount / lots;
+    await postJSON(`/api/demo/positions/${o.body.id}`, { stop: 0, target: +px.toFixed(2) });
+  }
+  return o;
+}
+
 // ownPort moves a suite's debugging port with its server's (E2E_PORT): two runs
 // at once would otherwise share a browser, each driving the other's page.
 export const ownPort = (port) => port + (Number(new URL(BASE).port) || 18750) - 18750;

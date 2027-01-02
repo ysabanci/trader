@@ -54,6 +54,9 @@ type Preset struct {
 	Swap *SwapPolicy `json:"swap,omitempty"`
 	// Markets is what its accounts can deal in, nil where the firm does not say.
 	Markets *Markets `json:"markets,omitempty"`
+	// Payout is how its funded account pays, in the money of its first size; a demo's
+	// is made for its own (PayoutOf).
+	Payout *Payout `json:"payout,omitempty"`
 
 	Rules  Profile `json:"rules"`
 	Phases []Phase `json:"phases"`
@@ -66,10 +69,13 @@ type Phase struct {
 	ProfitTargetPct   float64 `json:"profitTargetPct"`
 	MinTradingDays    int     `json:"minTradingDays"`
 	MinProfitableDays int     `json:"minProfitableDays"`
-	// DailyLossPct and MaxLossPct are the phase's own limits, where the firm
-	// sets others for it than for the rest; 0 leaves the size's.
-	DailyLossPct float64 `json:"dailyLossPct,omitempty"`
-	MaxLossPct   float64 `json:"maxLossPct,omitempty"`
+	// What follows is the phase's own where the firm sets something else for it than
+	// for the rest; left empty, the size's or the programme's holds.
+	DailyLossPct    float64      `json:"dailyLossPct,omitempty"`
+	DailyPauses     bool         `json:"dailyPauses,omitempty"`
+	MaxLossPct      float64      `json:"maxLossPct,omitempty"`
+	MaxLossMode     DrawdownMode `json:"maxLossMode,omitempty"`
+	BestDaySharePct *float64     `json:"bestDaySharePct,omitempty"`
 }
 
 // Size is one account size. Its limits are the programme's unless the firm
@@ -97,8 +103,16 @@ func (p Preset) At(phase int, balance float64) Profile {
 	if ph.MaxLossPct > 0 {
 		out.MaxLossPct = ph.MaxLossPct
 	}
+	if ph.MaxLossMode != "" {
+		out.MaxLossMode = ph.MaxLossMode
+	}
+	if ph.BestDaySharePct != nil {
+		out.BestDaySharePct = *ph.BestDaySharePct
+	}
+	out.DailyPauses = out.DailyPauses || ph.DailyPauses
 	out.Name = fmt.Sprintf("%s %s %s", p.Firm, p.Program, sizeLabel(balance))
-	if len(p.Phases) > 1 {
+	// The one test there is goes by the programme's name; so does an account with none.
+	if tests := len(p.Phases) - 1; tests > 1 || tests == 1 && phase == tests {
 		out.Name += " · " + ph.Name
 	}
 	return out
@@ -135,8 +149,7 @@ func unpriced(r Profile, sizes ...float64) []Size {
 	return fees(r, pairs...)
 }
 
-// steps is a two-phase evaluation; funded adds the account that follows it,
-// where the limits stay and the target goes.
+// steps is a two-phase evaluation.
 func steps(first, second float64, days, profitable int) []Phase {
 	return []Phase{
 		{Name: "Faz 1", ProfitTargetPct: first, MinTradingDays: days, MinProfitableDays: profitable},
@@ -152,10 +165,17 @@ func one(target float64, days, profitable int) []Phase {
 	return []Phase{{Name: "Değerlendirme", ProfitTargetPct: target, MinTradingDays: days, MinProfitableDays: profitable}}
 }
 
-func funded(p []Phase) []Phase { return append(p, Phase{Name: FundedPhase}) }
-
-// FundedPhase names the stage after a firm's last test.
+// FundedPhase names the stage after a firm's last test, and every programme ends in it:
+// the limits stay and the target goes.
 const FundedPhase = "Fonlanmış"
+
+// Funded is phases with the account that follows the tests, own where they have none.
+func Funded(phases []Phase, own Phase) []Phase {
+	if n := len(phases); n > 0 && phases[n-1].Name == FundedPhase {
+		return phases
+	}
+	return append(slices.Clip(phases), own)
+}
 
 // higher is said where the day's limit hangs from the better of two numbers.
 const higher = "Günlük limit gün başındaki bakiyenin ya da net değerin yükseğinden ölçülür; gece açık kârla girdiysen gerçek taban daha yukarıdadır."
@@ -177,6 +197,10 @@ func (b *book) add(firm string, list ...Preset) {
 		}
 		p.Costs, p.DayHigher = costsOf(firm, p.Program), strings.Contains(p.Rules.Note, higher)
 		p.Markets, p.Swap = markets[firm], SwapPolicyOf(firm)
+		p.Phases = Funded(p.Phases, Phase{Name: FundedPhase})
+		// What a day may make of the profit holds up a payout there, not a pass.
+		pays := PayoutOf(firm, p.Program, p.Sizes[0].InitialBalance)
+		p.Payout, p.Phases[len(p.Phases)-1].BestDaySharePct = &pays, &pays.BestPct
 		b.out = append(b.out, p)
 	}
 }

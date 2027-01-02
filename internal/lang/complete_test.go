@@ -268,6 +268,25 @@ func TestNamesInTheCodeAreLeftAlone(t *testing.T) {
 	}
 }
 
+// The notes of the payout rules are data, not strings of the source.
+func TestEveryPayoutNoteHasAnEnglish(t *testing.T) {
+	b, err := os.ReadFile("../prop/payouts.txt")
+	if err != nil {
+		t.Fatal(err)
+	}
+	have, n := serverEntries(), 0
+	for _, l := range strings.Split(string(b), "\n") {
+		if note, ok := strings.CutPrefix(l, "> "); ok {
+			if n++; have[note] == "" {
+				t.Errorf("prop/payouts.txt: %q", note)
+			}
+		}
+	}
+	if n == 0 {
+		t.Fatal("ödeme notları okunamadı")
+	}
+}
+
 // An entry is written once: of two that differ, the order of the files' names
 // would decide.
 func TestEntriesAreWrittenOnce(t *testing.T) {

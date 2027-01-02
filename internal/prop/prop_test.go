@@ -383,7 +383,7 @@ func TestPresetsAreAllValid(t *testing.T) {
 				}
 				seen[q.Name] = true
 				// A size without its limits would read as an account with none.
-				if q.MaxLossPct == 0 || (p.Rules.DailyLossPct > 0) != (q.DailyLossPct > 0) {
+				if q.MaxLossPct == 0 || (p.Rules.DailyLossPct+p.Phases[i].DailyLossPct > 0) != (q.DailyLossPct > 0) {
 					t.Fatalf("%s: limitler eksik: günlük %v, toplam %v", q.Name, q.DailyLossPct, q.MaxLossPct)
 				}
 			}

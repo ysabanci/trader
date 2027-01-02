@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"trader/internal/journal"
+	"trader/internal/prop"
 )
 
 // The Journal's sums and the demo's balance are the same money, whatever has been done
@@ -243,5 +244,47 @@ func TestSharedNamesAreParted(t *testing.T) {
 	}
 	if part := all[len(all)-1]; part.Gone != journal.GonePart || part.Account != "Demo #2" || !part.End().Equal(now) {
 		t.Errorf("eskiden alınmış kısım: %+v", part)
+	}
+}
+
+// A payout is in the Journal's book as money that left the account, under its demo's
+// name, and goes with the demo when that is deleted.
+func TestAPayoutIsInTheBook(t *testing.T) {
+	s := open(t)
+	const own = "user:1"
+	now := time.Date(2027, 1, 2, 9, 0, 0, 0, time.UTC)
+	a, err := s.StartDemo(DemoAccount{Owner: own, Name: "FTMO", Start: 100000, Rules: ftmo(), Payout: &prop.Payout{SharePct: 80, Ask: prop.Ask{Days: 14}, Note: "not"}}, now)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, err := s.Demo(own, a.ID); err != nil || got.Payout == nil || got.Payout.SharePct != 80 || got.Payout.Days != 14 || got.Payout.Note != "not" {
+		t.Fatalf("ödeme kuralı: %+v (%v)", got.Payout, err)
+	}
+	a.FloorAt, a.Peak = 100100, 104000
+	after, p, err := s.PayDemo(a, DemoPayout{At: now.Add(time.Hour), Amount: 250.5, Paid: 200.4, Refund: 99, RefundCurrency: "EUR"})
+	if err != nil || p.ID == 0 || after.Balance != 99749.5 || after.Taken != 250.5 || after.DayTaken != 250.5 {
+		t.Fatalf("ödeme: %+v %+v (%v)", after, p, err)
+	}
+	if got, _ := s.Demo(own, a.ID); got.Balance != 99749.5 || got.Taken != 250.5 || got.Made() != 0 || got.Floor() != 100100 || got.Peak != 104000 {
+		t.Fatalf("ödemeden sonra: %+v", got)
+	}
+	if list, err := s.DemoPayouts(own); err != nil || len(list[a.ID]) != 1 || list[a.ID][0] != p {
+		t.Fatalf("ödemeler: %+v (%v)", list, err)
+	}
+	all, err := s.BookTrades(own)
+	if err != nil || len(all) != 1 || all[0].Gone != journal.GonePayout || all[0].Account != "FTMO" || all[0].PnL != nil || all[0].Taken != 250.5 || all[0].Open() || !all[0].End().Equal(p.At) {
+		t.Fatalf("Journal: %+v (%v)", all, err)
+	}
+	if _, err := s.EndDemo(a.ID, DemoFailed, DemoMaxLoss, now); err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err := s.PayDemo(a, DemoPayout{At: now, Amount: 1}); err == nil {
+		t.Fatal("biten hesaptan ödeme alındı")
+	}
+	if err := s.DropDemo(own, a.ID); err != nil {
+		t.Fatal(err)
+	}
+	if list, _ := s.DemoPayouts(own); len(list) != 0 {
+		t.Fatalf("silinen hesabın ödemeleri kaldı: %+v", list)
 	}
 }

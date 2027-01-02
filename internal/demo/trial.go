@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"log"
+	"math"
 	"slices"
 	"time"
 
@@ -54,7 +55,7 @@ func (e *Engine) turnLocked(t *trial, at time.Time) {
 	if t.a.Rules.MaxLossMode == prop.TrailingEOD {
 		t.a.Peak = max(t.a.Peak, t.a.Balance)
 	}
-	t.a.DayKey, t.a.DayStart, t.a.Paused, t.moved = key, open, "", true
+	t.a.DayKey, t.a.DayStart, t.a.DayTaken, t.a.Paused, t.moved = key, open, 0, "", true
 }
 
 // floors are the equity below which the day's and the overall limit are
@@ -62,11 +63,11 @@ func (e *Engine) turnLocked(t *trial, at time.Time) {
 func (t *trial) floors() (day, most *float64) {
 	p := t.a.Rules
 	if p.DailyLossPct > 0 {
-		v := t.a.DayStart - p.DailyLimit(t.a.DayStart)
+		v := t.a.DayStart - t.a.DayTaken - p.DailyLimit(t.a.DayStart)
 		day = &v
 	}
 	if p.MaxLossPct > 0 {
-		v := prop.MaxFloor(*p, t.a.Peak)
+		v := t.a.Floor()
 		most = &v
 	}
 	return day, most
@@ -102,7 +103,8 @@ func (t *trial) broken(equity float64, today bool) string {
 		}
 	}
 	if day != nil && today && t.a.Paused == "" {
-		t.worst(&t.a.WorstDay, (t.a.DayStart-equity)/(t.a.DayStart-*day))
+		start := t.a.DayStart - t.a.DayTaken
+		t.worst(&t.a.WorstDay, (start-equity)/(start-*day))
 		// With both broken, the one that stood higher went first.
 		if equity < *day && (rule == "" || *day > at) {
 			rule = store.DemoDailyLoss
@@ -284,7 +286,11 @@ func (e *Engine) breach(v verdict, when string) {
 		if v.rule == store.DemoDailyLoss {
 			limit = "günlük"
 		}
-		e.say(owner, fmt.Sprintf("⛔ %s kaldı: %s zarar limiti doldu · %s%s", a.Name, limit, money(a.Balance-a.Start), also(when)),
+		over := "kaldı"
+		if a.Payout != nil {
+			over = "kapandı" // a funded account is no test to fail
+		}
+		e.say(owner, fmt.Sprintf("⛔ %s %s: %s zarar limiti doldu · %s%s", a.Name, over, limit, money(a.Made()), also(when)),
 			map[string]any{"event": "failed", "demo": id})
 	}
 }
@@ -360,7 +366,7 @@ func (e *Engine) settle(id int64, when string) {
 		return
 	}
 	if a, ok := e.end(t, store.DemoPassed, "", now); ok {
-		e.say(a.Owner, fmt.Sprintf("🏁 %s geçti: %s · %d işlem günü", a.Name, money(a.Balance-a.Start), got.TradingDays),
+		e.say(a.Owner, fmt.Sprintf("🏁 %s geçti: %s · %d işlem günü", a.Name, money(a.Made()), got.TradingDays),
 			map[string]any{"event": "passed", "demo": id})
 	}
 }
@@ -386,15 +392,33 @@ func (e *Engine) review() {
 
 // Progress is how far a demo's closed trades have brought it.
 func Progress(p *prop.Profile, balance float64, trades []store.DemoPosition) (prop.Progress, error) {
-	booked := make([]prop.Booked, 0, len(trades))
-	entries := make([]time.Time, 0, len(trades))
+	booked, entries := dealt(trades)
+	return p.Progress(balance, booked, entries)
+}
+
+func dealt(trades []store.DemoPosition) (booked []prop.Booked, entries []time.Time) {
 	for _, t := range trades {
 		entries = append(entries, t.EntryTime)
 		if t.ExitTime != nil {
 			booked = append(booked, prop.Booked{Exit: *t.ExitTime, PnL: t.PnL})
 		}
 	}
-	return p.Progress(balance, booked, entries)
+	return booked, entries
+}
+
+// Due is where a funded demo stands for its next payout, by its trades and the payouts
+// it has made, oldest first; nil for a demo that pays nothing.
+func Due(a store.DemoAccount, trades []store.DemoPosition, made []store.DemoPayout, now time.Time) (*prop.Due, error) {
+	if a.Payout == nil || a.Rules == nil {
+		return nil, nil
+	}
+	booked, entries := dealt(trades)
+	paid := make([]prop.Paid, len(made))
+	for i, p := range made {
+		paid[i] = prop.Paid{At: p.At, Amount: p.Amount}
+	}
+	due, err := a.Payout.Due(a.Rules, a.Balance, a.Floor(), booked, entries, paid, a.Created, now)
+	return &due, err
 }
 
 /* ── what a page asks for ───────────────────────────────────────────────── */
@@ -442,6 +466,81 @@ func (e *Engine) Leave(owner string, id int64) (store.DemoAccount, error) {
 	return a, nil
 }
 
+// Payout takes amount of a funded demo's profit out of it, if its firm's rules let it
+// go now. Nothing may be open: the balance is what the account is worth then.
+func (e *Engine) Payout(owner string, id int64, amount float64) (store.DemoPayout, error) {
+	e.deal.Lock()
+	defer e.deal.Unlock()
+	now, none := e.now(), store.DemoPayout{}
+	a, err := e.store.Demo(owner, id)
+	if err != nil {
+		return none, err
+	}
+	if a.Payout == nil || a.State != store.DemoRunning {
+		return none, errors.New("ödeme yalnız süren bir fonlanmış hesaptan alınır")
+	}
+	e.mu.Lock()
+	t := e.trials[id]
+	if t == nil {
+		e.mu.Unlock()
+		return none, store.ErrNoDemo
+	}
+	e.turnLocked(t, now)
+	a = t.a
+	held := len(e.positionsLocked(id))
+	e.mu.Unlock()
+	if held > 0 {
+		return none, errors.New("ödeme almadan önce açık pozisyonları kapat")
+	}
+	trades, err := e.store.DemoTradesOf(id)
+	if err != nil {
+		return none, err
+	}
+	all, err := e.store.DemoPayouts(owner)
+	if err != nil {
+		return none, err
+	}
+	due, err := Due(a, trades, all[id], now)
+	if err != nil {
+		return none, err
+	}
+	amount = math.Round(amount*100) / 100
+	switch {
+	case len(due.Missing) > 0:
+		return none, errors.New("firmanın ödeme için istediği koşullar daha tamamlanmadı")
+	case !(amount > 0) || amount > due.Most:
+		return none, fmt.Errorf("en çok %.2f $ alınabilir", due.Most)
+	case amount < due.Least:
+		return none, fmt.Errorf("en az %.2f $ alınabilir", due.Least)
+	}
+	p := store.DemoPayout{At: now, Amount: amount}
+	p.Paid, p.Cost = a.Payout.Split(amount, a.Taken, due.Nth)
+	if due.Nth == a.Payout.RefundOn {
+		p.Refund, p.RefundCurrency = a.Payout.Refund, a.Payout.RefundCurrency
+	}
+	moveFloor(&a, amount)
+	if a, p, err = e.store.PayDemo(a, p); err != nil {
+		return none, err
+	}
+	e.mu.Lock()
+	t.a, t.since = a, now
+	e.mu.Unlock()
+	e.tellPages(owner, map[string]any{"event": "payout", "demo": id})
+	return p, nil
+}
+
+// moveFloor puts a's overall floor where its firm has it once amount is paid out.
+func moveFloor(a *store.DemoAccount, amount float64) {
+	switch a.Payout.Floor {
+	case prop.FloorStart:
+		a.FloorAt = a.Payout.FloorAt
+	case prop.FloorDown:
+		a.Peak -= amount
+	case prop.FloorReset:
+		a.Peak = a.Balance - amount
+	}
+}
+
 // Drop deletes a demo that has ended, with its trades (store.DropDemo).
 func (e *Engine) Drop(owner string, id int64) error {
 	e.deal.Lock()
@@ -479,7 +578,7 @@ func (e *Engine) Standing(id int64) (a store.DemoAccount, day, most *float64, ok
 func ended(a store.DemoAccount) error {
 	switch a.State {
 	case store.DemoPassed:
-		return errors.New("bu demo hedefini geçti; yeni işlem için yeni demo başlat")
+		return errors.New("bu demo hedefini geçti; sıradaki hesabını aç ya da yeni demo başlat")
 	case store.DemoFailed:
 		return errors.New("bu demo zarar limitini doldurdu; yeni işlem için yeni demo başlat")
 	case store.DemoLeft:

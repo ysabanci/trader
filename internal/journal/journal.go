@@ -28,6 +28,7 @@ const (
 const (
 	GoneDeleted = "deleted" // a demo's trade that was deleted from the Journal
 	GonePart    = "part"    // what was taken of one still open
+	GonePayout  = "payout"  // a funded account's payout, which no trade made or lost
 )
 
 // Trade is one round trip as the trader recorded it.
@@ -67,9 +68,11 @@ type Trade struct {
 	// demo account opened and closed; the store sets it, never the page.
 	Source string `json:"source,omitempty"`
 	// Gone marks what moved a demo's balance with no trade in the Journal to show for
-	// it: only its account, its times and its P&L speak. The store makes them up for
-	// the sums (store.BookTrades), and none is ever kept.
-	Gone string `json:"gone,omitempty"`
+	// it: only its account, its times and its P&L speak, or for a payout Taken, which
+	// left the balance and is no loss. The store makes them up for the sums
+	// (store.BookTrades), and none is ever kept.
+	Gone  string  `json:"gone,omitempty"`
+	Taken float64 `json:"taken,omitempty"`
 
 	// The Journal sheet's columns: what the trader files a trade under and
 	// what they make of it afterwards. All optional.

@@ -1,7 +1,7 @@
 // deno run --allow-read web/tests/trialmath_test.js
 //
 // The sums over the demos run under a firm's rules, worked out by hand.
-import { standing, priceOf, costOfAll, byFirm, habits, apart, whyFailed, linePoints } from "../trialmath.js";
+import { standing, priceOf, costOfAll, byFirm, habits, apart, whyFailed, linePoints, passedOf, failedOf, earned, sharedOf, splitOf, roomAfter } from "../trialmath.js";
 
 let failed = 0;
 const check = (name, ok, detail = "") => {
@@ -29,6 +29,8 @@ const live = (more) => ({ ...view, account: { ...view.account, rules: { ...view.
 check("anlık izleyen taban sayfada da yükselir", near(standing(live(), 104000, 106000).most.floor, 96000) && near(standing(live(), 104000, 106000).most.left, 8000));
 check("başlangıçta duran taban orada kalır", near(standing(live({ trailStopsAtInitial: true }), 114000, 115000).most.floor, 100000));
 check("taban inmez", near(standing(live(), 95000).most.floor, 90000));
+const locked = { ...live(), account: { ...live().account, taken: 2000, payout: { floor: "start" } }, trial: { ...view.trial, maxFloor: 100100 } };
+check("ödemenin sabitlediği taban artık izlemez", near(standing(locked, 114000, 115000).most.floor, 100100));
 
 const at = (d) => `2026-12-${String(d).padStart(2, "0")}T10:00:00Z`;
 const row = (o) => ({ firm: "FTMO", state: "failed", reason: "daily", pnl: 0, trades: 0, wins: 0, tradingDays: 0, noStop: 0, created: at(1), ended: at(3), dayLimit: 5000, maxLimit: 10000, target: 10000, curve: [0], ...o });
@@ -66,6 +68,31 @@ check("ölçülemeyen fark sayılmaz", apart(side(3, null, 3, null), side(3, 2, 
 const why = whyFailed(rows);
 check("neden kaldı", why.n === 2 && why.daily === 1 && why.max === 1 && why.single === 1 && JSON.stringify(why.symbols) === '[["X",2]]', JSON.stringify(why));
 check("tek işlemin payı", near(why.share(rows[1]), 0.52) && near(why.share(rows[2]), 0.15));
+
+// A funded account is no test: it ends, and what it paid is its trader's.
+const pays = { made: 900, taken: 500, paid: 400, list: [{ amount: 500, paid: 400 }], due: { pays: 320 } };
+const funded = [row({ state: "open", reason: "", ended: null, pays, pnl: 900 }), row({ state: "failed", reason: "max", pnl: -200, pays: { ...pays, due: null } })];
+const all = [...rows, ...funded], ftmo = byFirm(all)[0];
+check("fonlanmış hesap ne geçer ne kalır", passedOf(all).length === 1 && failedOf(all).length === 2 && whyFailed(all).n === 2 && ftmo.failed === 2 && ftmo.open === 1 && ftmo.rows.length === 5 && near(ftmo.pnl, -4450), JSON.stringify({ ...ftmo, rows: 0 }));
+check("kazanç: eline geçen ve bekleyen payı, kapanınca yalnız eline geçen", earned(pays) === 720 && earned(funded[1].pays) === 400);
+check("hangi kârın payı: çekilen ve hesapta duran; ödemeden sonraki zarar geri almaz, kapananda duran ödenmez", sharedOf(pays) === 900 && sharedOf({ ...pays, made: 300 }) === 500 && sharedOf({ ...pays, due: null }) === 500 && sharedOf({ made: -40, taken: 0, due: {} }) === 0);
+
+// The server splits them so too (TestSplit in internal/prop/payouts_test.go).
+for (const [name, rule, amount, taken, nth, want] of [
+  ["düz pay", { sharePct: 80 }, 450, 0, 1, [360, 0, 90]],
+  ["ilk kâr başka payla", { sharePct: 80, until: 4000, untilPct: 50 }, 5000, 0, 1, [2800, 0, 2200]],
+  ["ilk kârın sonu", { sharePct: 80, until: 4000, untilPct: 50 }, 1000, 3500, 2, [650, 0, 350]],
+  ["basamaklı payın ilki", { sharePct: 90, steps: [70, 80] }, 1000, 0, 1, [700, 0, 300]],
+  ["basamaklar bitince", { sharePct: 90, steps: [70, 80] }, 1000, 3000, 4, [900, 0, 100]],
+  ["yüzdeyle kesinti", { sharePct: 90, costPct: 3 }, 1000, 0, 1, [873, 27, 100]],
+  ["kesinti hepsini alır", { sharePct: 80, cost: 50 }, 30, 0, 1, [0, 24, 6]],
+]) {
+  const s = splitOf(rule, amount, taken, nth);
+  check(`paylaşım: ${name}`, near(s.pays, want[0]) && near(s.cost, want[1]) && near(s.firm, want[2]), JSON.stringify(s));
+}
+const acct = { balance: 10600, floor: 9800, limit: 500 };
+check("ödemeden sonra limite kalan", roomAfter({}, acct, 300) === 500 && roomAfter({ floor: "start", floorAt: 10100 }, acct, 300) === 200 && roomAfter({ floor: "down" }, acct, 300) === 800
+  && roomAfter({ floor: "reset" }, { ...acct, floor: 10100 }, 300) === 500 && roomAfter({ floor: "reset" }, acct, 300) === 500 && roomAfter({}, { ...acct, floor: 0 }, 300) === null);
 
 const l = linePoints(rows[0], 100, 40);
 check("çizginin üstü hedef, altı limit", l.points.length === 3 && near(l.points[2][1], 0) && near(l.zero, 10100 / 20100 * 40) && l.points[1][0] === 50, JSON.stringify(l));

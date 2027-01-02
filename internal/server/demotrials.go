@@ -19,6 +19,7 @@ func (s *Server) routeDemoTrials(mux *http.ServeMux) {
 	mux.HandleFunc("POST /api/demo/pick", s.demoPick)
 	mux.HandleFunc("POST /api/demo/next", s.demoNext)
 	mux.HandleFunc("POST /api/demo/leave", s.demoLeave)
+	mux.HandleFunc("POST /api/demo/payout", s.demoPayout)
 	mux.HandleFunc("GET /api/demo/trials", s.demoTrials)
 	mux.HandleFunc("DELETE /api/demo/trials/{id}", s.demoDrop)
 }
@@ -38,6 +39,7 @@ type demoBrief struct {
 // demoBook is what the Journal holds a demo's own trades to, and how the demo came out:
 // it was weighed at every price and by its firm's own day, which the trades alone are not.
 type demoBook struct {
+	ID     int64      `json:"id"`
 	State  string     `json:"state"`
 	Reason string     `json:"reason,omitempty"`
 	Ended  *time.Time `json:"ended,omitempty"`
@@ -50,18 +52,55 @@ type demoBook struct {
 	DayPauses bool `json:"dayPauses,omitempty"`
 	// Floor is the balance that ends the demo, or ended it: it climbs with some firms.
 	Floor float64 `json:"floor,omitempty"`
+	// Pays is what a funded account has paid its trader, nil for any other demo, and Next
+	// the phase a passed one can go on with, "" once it has.
+	Pays *demoPays `json:"pays,omitempty"`
+	Next string    `json:"next,omitempty"`
 }
 
 func demoBookOf(a store.DemoAccount) demoBook {
-	out := demoBook{State: a.State, Reason: a.Reason, Ended: a.Ended}
+	out := demoBook{ID: a.ID, State: a.State, Reason: a.Reason, Ended: a.Ended}
 	if p := a.Rules; p != nil {
 		out.Target, out.DayLimit, out.MaxLimit = a.Start*p.ProfitTargetPct/100, p.DailyLimit(a.Start), a.Start*p.MaxLossPct/100
-		out.DayPauses = p.DailyPauses
-		if p.MaxLossPct > 0 {
-			out.Floor = prop.MaxFloor(*p, a.Peak)
-		}
+		out.DayPauses, out.Floor = p.DailyPauses, a.Floor()
 	}
 	return out
+}
+
+// demoPays is what a funded account has paid its trader, by the firm's Rule, and where
+// it stands for the next payout.
+type demoPays struct {
+	Rule *prop.Payout       `json:"rule"`
+	List []store.DemoPayout `json:"list"`
+	// Made is what the account's trades made, Taken what the payouts took out of it,
+	// Paid what of that reached the trader and Refund the evaluation's fee that came
+	// back with one.
+	Made   float64 `json:"made"`
+	Taken  float64 `json:"taken"`
+	Paid   float64 `json:"paid"`
+	Refund float64 `json:"refund,omitempty"`
+	// Due is nil once the account has ended.
+	Due *prop.Due `json:"due,omitempty"`
+}
+
+// paysOf is a's payouts, list its own, oldest first; nil for a demo that pays nothing.
+// trades are its positions, which only a running one is asked about.
+func paysOf(a store.DemoAccount, list []store.DemoPayout, trades func() ([]store.DemoPosition, error)) (*demoPays, error) {
+	if a.Payout == nil {
+		return nil, nil
+	}
+	out := &demoPays{Rule: a.Payout, List: append([]store.DemoPayout{}, list...), Made: a.Made(), Taken: a.Taken}
+	for _, p := range list {
+		out.Paid, out.Refund = round2(out.Paid+p.Paid), out.Refund+p.Refund
+	}
+	if a.State != store.DemoRunning {
+		return out, nil
+	}
+	held, err := trades()
+	if err == nil {
+		out.Due, err = demo.Due(a, held, list, time.Now())
+	}
+	return out, err
 }
 
 // demoTrial is where the demo being looked at stands against its firm's rules.
@@ -73,8 +112,6 @@ type demoTrial struct {
 	Today     float64       `json:"today"` // what closed since the firm's day began
 	Paused    bool          `json:"paused,omitempty"`
 	Progress  prop.Progress `json:"progress"`
-	// Next is the phase that follows a passed one, "" after the last.
-	Next string `json:"next,omitempty"`
 }
 
 // demoTrialOf is a's standing with open still open, nil for a free demo.
@@ -90,11 +127,12 @@ func (s *Server) demoTrialOf(a store.DemoAccount, open []demoPosition) (*demoTri
 		trades = append(trades, p.DemoPosition) // its day is traded already
 	}
 	out := &demoTrial{DayStart: a.DayStart}
-	if out.Progress, err = demo.Progress(a.Rules, a.Balance, trades); err != nil {
+	if out.Progress, err = demo.Progress(a.Rules, a.Balance+a.Taken, trades); err != nil {
 		return nil, err
 	}
 	if live, day, most, ok := s.demo.Standing(a.ID); ok {
-		out.DayStart, out.DayFloor, out.MaxFloor, out.Paused = live.DayStart, day, most, live.Paused != ""
+		// What was paid out today is no loss of the day's.
+		out.DayStart, out.DayFloor, out.MaxFloor, out.Paused = live.DayStart-live.DayTaken, day, most, live.Paused != ""
 		if _, began, next, err := a.Rules.DayOf(time.Now()); err == nil {
 			out.NextReset = next
 			for _, t := range trades {
@@ -105,11 +143,6 @@ func (s *Server) demoTrialOf(a store.DemoAccount, open []demoPosition) (*demoTri
 				}
 			}
 			out.Today = round2(out.Today)
-		}
-	}
-	if a.State == store.DemoPassed {
-		if _, next := s.phaseAfter(a.Rules); next != "" {
-			out.Next = next
 		}
 	}
 	return out, nil
@@ -126,18 +159,55 @@ func (s *Server) presetOf(firm, program string) *prop.Preset {
 	return nil
 }
 
-// phaseAfter is the programme rules came from and the phase that follows
-// theirs, "" after the last or for rules typed by hand.
-func (s *Server) phaseAfter(rules *prop.Profile) (*prop.Preset, string) {
-	p := s.presetOf(rules.Firm, rules.Program)
-	if p == nil {
-		return nil, ""
+// phaseAfter is the phase that follows the one rules are for: their programme's next, and
+// the funded account after the last test, as after rules typed by hand.
+func (s *Server) phaseAfter(rules *prop.Profile) string {
+	if rules.ProfitTargetPct == 0 {
+		return ""
 	}
-	i := slices.IndexFunc(p.Phases, func(x prop.Phase) bool { return x.Name == rules.Phase })
-	if i < 0 || i+1 >= len(p.Phases) {
-		return p, ""
+	if p := s.presetOf(rules.Firm, rules.Program); p != nil {
+		if i := slices.IndexFunc(p.Phases, func(x prop.Phase) bool { return x.Name == rules.Phase }); i >= 0 && i+1 < len(p.Phases) {
+			return p.Phases[i+1].Name
+		}
 	}
-	return p, p.Phases[i+1].Name
+	return prop.FundedPhase
+}
+
+// nextOf says of each of an owner's demos which phase it can go on with: a passed one's
+// next, once.
+func (s *Server) nextOf(demos []store.DemoAccount) func(store.DemoAccount) string {
+	went := map[int64]bool{}
+	for _, a := range demos {
+		went[a.After] = true
+	}
+	return func(a store.DemoAccount) string {
+		if a.State != store.DemoPassed || a.Rules == nil || went[a.ID] {
+			return ""
+		}
+		return s.phaseAfter(a.Rules)
+	}
+}
+
+// demoAfter is the demo that goes on from was, a passed one: the next phase of its
+// programme at the same size. Where the programme has no such account, for rules typed by
+// hand or a size no longer sold, the funded one keeps the rules that were passed.
+func (s *Server) demoAfter(was store.DemoAccount) (store.DemoAccount, error) {
+	phase := s.phaseAfter(was.Rules)
+	if phase == "" {
+		return store.DemoAccount{}, errors.New("bu programın sıradaki aşaması yok")
+	}
+	rules := was.Rules.Funded()
+	pays := prop.PayoutOf(rules.Firm, rules.Program, was.Start)
+	a := store.DemoAccount{Owner: was.Owner, Name: rules.Name, Currency: was.Currency, Start: was.Start, Rules: &rules, DayHigher: was.DayHigher, Payout: &pays}
+	if p := s.presetOf(rules.Firm, rules.Program); p != nil {
+		if next, err := evaluation(was.Owner, p, phase, was.Start); err == nil {
+			a = next
+		} else if phase != prop.FundedPhase {
+			return a, err
+		}
+	}
+	a.Fees, a.SwapFree, a.After = was.Fees, was.SwapFree, was.ID
+	return a, nil
 }
 
 // evaluation is a demo under one phase of a programme at one size. What the
@@ -157,6 +227,13 @@ func evaluation(ownerKey string, p *prop.Preset, phase string, size float64) (st
 	a := store.DemoAccount{Owner: ownerKey, Name: rules.Name, Currency: rules.Currency, Start: size, Rules: &rules, DayHigher: p.DayHigher}
 	if i == 0 {
 		a.Price, a.PriceCurrency, a.PriceMonthly = p.Sizes[j].Fee, p.FeeCurrency, p.Monthly
+	}
+	if rules.Phase == prop.FundedPhase {
+		pays := prop.PayoutOf(p.Firm, p.Program, size)
+		if pays.RefundOn > 0 {
+			pays.Refund, pays.RefundCurrency = p.Sizes[j].Fee, p.FeeCurrency
+		}
+		a.Payout = &pays
 	}
 	return a, nil
 }
@@ -247,6 +324,13 @@ func (s *Server) ownEvaluation(ownerKey string, profile int64) (store.DemoAccoun
 		}
 	}
 	a.Rules = &rules
+	// With no profit to reach there is nothing to pass, and what is made is paid out.
+	if rules.ProfitTargetPct > 0 {
+		a.Payout = nil
+	} else if a.Payout == nil {
+		pays := prop.PayoutOf(rules.Firm, rules.Program, rules.InitialBalance)
+		a.Payout = &pays
+	}
 	return a, nil
 }
 
@@ -276,8 +360,8 @@ func (s *Server) demoPick(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, map[string]any{"ok": true})
 }
 
-// demoNext starts the phase that follows a passed one: the same programme and
-// size, a clean balance and the new phase's target.
+// demoNext opens what a passed demo goes on with, on a clean balance: the next test, or
+// the funded account.
 func (s *Server) demoNext(w http.ResponseWriter, r *http.Request) {
 	if !s.demoReady(w) {
 		return
@@ -296,18 +380,34 @@ func (s *Server) demoNext(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, http.StatusBadRequest, errors.New("sıradaki aşama ancak geçilen demodan sonra başlar"))
 		return
 	}
-	p, phase := s.phaseAfter(was.Rules)
-	if phase == "" {
-		writeErr(w, http.StatusBadRequest, errors.New("bu programın sıradaki aşaması yok"))
-		return
-	}
-	a, err := evaluation(was.Owner, p, phase, was.Start)
+	a, err := s.demoAfter(was)
 	if err != nil {
 		writeErr(w, http.StatusBadRequest, err)
 		return
 	}
-	a.Fees, a.SwapFree = was.Fees, was.SwapFree
 	s.startDemo(w, a)
+}
+
+// demoPayout takes some of a funded demo's profit out of it.
+func (s *Server) demoPayout(w http.ResponseWriter, r *http.Request) {
+	if !s.demoReady(w) {
+		return
+	}
+	var req struct {
+		ID     int64   `json:"id"`
+		Amount float64 `json:"amount"`
+	}
+	if err := decode(w, r, &req, 1<<10); err != nil {
+		writeErr(w, http.StatusBadRequest, err)
+		return
+	}
+	p, err := s.demo.Payout(owner(r), req.ID, req.Amount)
+	if err != nil {
+		writeErr(w, http.StatusBadRequest, err)
+		return
+	}
+	s.journalChanged(owner(r))
+	writeJSON(w, http.StatusOK, p)
 }
 
 func (s *Server) demoLeave(w http.ResponseWriter, r *http.Request) {
@@ -366,6 +466,10 @@ type demoRow struct {
 	// Unpriced is a first phase whose firm shows its price only at the till. A
 	// later one has none because it comes with the first.
 	Unpriced bool `json:"unpriced,omitempty"`
+	// Pays is what a funded account has paid, nil for a test, and Next the phase a
+	// passed test can go on with.
+	Pays *demoPays `json:"pays,omitempty"`
+	Next string    `json:"next,omitempty"`
 
 	PnL         float64 `json:"pnl"`
 	Trades      int     `json:"trades"`
@@ -415,16 +519,27 @@ func (s *Server) demoTrials(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, http.StatusInternalServerError, err)
 		return
 	}
+	paid, err := s.store.DemoPayouts(owner(r))
+	if err != nil {
+		writeErr(w, http.StatusInternalServerError, err)
+		return
+	}
 	by := map[int64][]store.DemoPosition{}
 	for _, t := range trades {
 		by[t.DemoID] = append(by[t.DemoID], t)
 	}
+	next := s.nextOf(demos)
 	out := []demoRow{}
 	for _, a := range demos {
 		if a.Rules == nil {
 			continue
 		}
 		row := demoRowOf(a, by[a.ID])
+		if row.Pays, err = paysOf(a, paid[a.ID], func() ([]store.DemoPosition, error) { return by[a.ID], nil }); err != nil {
+			writeErr(w, http.StatusInternalServerError, err)
+			return
+		}
+		row.Next = next(a)
 		if p := s.presetOf(row.Firm, row.Program); p != nil && row.Price == 0 {
 			row.Unpriced = p.Phases[0].Name == row.Phase
 		}
@@ -436,9 +551,9 @@ func (s *Server) demoTrials(w http.ResponseWriter, r *http.Request) {
 func demoRowOf(a store.DemoAccount, trades []store.DemoPosition) demoRow {
 	out := demoRow{ID: a.ID, Name: a.Name, Firm: a.Rules.Firm, Program: a.Rules.Program, Phase: a.Rules.Phase, Size: a.Start,
 		State: a.State, Reason: a.Reason, Created: a.Created, Ended: a.Ended, Price: a.Price, PriceCurrency: a.PriceCurrency, PriceMonthly: a.PriceMonthly,
-		PnL: round2(a.Balance - a.Start), Trades: len(trades), WorstDay: a.WorstDay, WorstMax: a.WorstMax,
+		PnL: a.Made(), Trades: len(trades), WorstDay: a.WorstDay, WorstMax: a.WorstMax,
 		DayLimit: a.Rules.DailyLimit(a.DayStart), MaxLimit: a.Start * a.Rules.MaxLossPct / 100, Curve: []float64{0}}
-	if got, err := demo.Progress(a.Rules, a.Balance, trades); err == nil {
+	if got, err := demo.Progress(a.Rules, a.Balance+a.Taken, trades); err == nil {
 		out.TradingDays, out.Target = got.TradingDays, got.Target
 	}
 	var since time.Time // of the losses that count against the limit it broke

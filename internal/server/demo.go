@@ -85,7 +85,7 @@ type demoView struct {
 	Account store.DemoAccount `json:"account"`
 	Demos   []demoBrief       `json:"demos"`
 	Trial   *demoTrial        `json:"trial,omitempty"`
-	// Passed and Failed count the evaluations that have ended either way.
+	// Passed and Failed count the tests that have ended either way.
 	Passed int `json:"passed"`
 	Failed int `json:"failed"`
 	// Starts is what each demo there ever was began with, and Books how it
@@ -136,24 +136,45 @@ func (s *Server) demoGet(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, http.StatusInternalServerError, err)
 		return
 	}
+	open, err := s.store.DemoOpen(ownerKey)
+	if err != nil {
+		writeErr(w, http.StatusInternalServerError, err)
+		return
+	}
+	paid, err := s.store.DemoPayouts(ownerKey)
+	if err != nil {
+		writeErr(w, http.StatusInternalServerError, err)
+		return
+	}
+	next := s.nextOf(demos)
 	for _, a := range demos {
 		if _, ok := view.Starts[a.Name]; !ok { // the newest of a name
-			view.Starts[a.Name], view.Books[a.Name] = a.Start, demoBookOf(a)
+			book := demoBookOf(a)
+			book.Next = next(a)
+			if book.Pays, err = paysOf(a, paid[a.ID], func() ([]store.DemoPosition, error) {
+				closed, err := s.store.DemoTradesOf(a.ID)
+				for _, p := range open {
+					if p.DemoID == a.ID {
+						closed = append(closed, p)
+					}
+				}
+				return closed, err
+			}); err != nil {
+				writeErr(w, http.StatusInternalServerError, err)
+				return
+			}
+			view.Starts[a.Name], view.Books[a.Name] = a.Start, book
 		}
-		switch a.State {
-		case store.DemoPassed:
+		switch {
+		case a.Payout != nil: // a funded account is no test to pass or fail
+		case a.State == store.DemoPassed:
 			view.Passed++
-		case store.DemoFailed:
+		case a.State == store.DemoFailed:
 			view.Failed++
 		}
 		if a.State == store.DemoRunning || a.ID == acct.ID {
 			view.Demos = append(view.Demos, demoBrief{ID: a.ID, Name: a.Name, State: a.State, Start: a.Start, Balance: a.Balance, Equity: a.Balance, Trades: counts[a.ID]})
 		}
-	}
-	open, err := s.store.DemoOpen(ownerKey)
-	if err != nil {
-		writeErr(w, http.StatusInternalServerError, err)
-		return
 	}
 	now := time.Now()
 	view.Night = nextNight(now)

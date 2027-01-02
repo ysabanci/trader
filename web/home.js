@@ -10,7 +10,9 @@ import { rows, account, equityDays, latestAccount, ended, trParts } from "./book
 import { balanceLine } from "./bookcharts.js";
 import { price } from "./chart.js";
 import { setPane, isPhone } from "./sidebar.js";
-import { demoName, locked, tallyText } from "./demotrials.js";
+import { demoName, locked, paysOf, tallyText } from "./demotrials.js";
+import { earned } from "./trialmath.js";
+import { earnedTip } from "./payout.js";
 import { bookAccount } from "./book.js";
 import { openDemo, showDemo, tradeOnChart, atQuotes, lotsText } from "./demo.js";
 import { openPosition } from "./positions.js";
@@ -175,7 +177,8 @@ function hero(trades, s, demo) {
   const rs = rows((trades || []).filter((t) => t.book !== "backtest" && (!acct || t.account === acct)), s, start);
   const a = account(rs, s, start);
   const days = equityDays(rs);
-  const worth = (d) => (live ? d.equity : a.balance), made = (d) => worth(d) - start;
+  const worth = (d) => (live ? d.equity : a.balance), taken = live ? live.account.taken || 0 : 0;
+  const made = (d) => worth(d) + taken - start; // what was paid out was made too
   const today = dayOf(Date.now());
   // What a day made opens in the Journal, on this account.
   const traded = new Set(days.filter((d) => d.n || d.pnl !== null).map((d) => d.date));
@@ -195,6 +198,8 @@ function hero(trades, s, demo) {
   const at = (d) => new Date(`${d}T00:00:00Z`);
   const date = (o) => new Intl.DateTimeFormat("tr-TR", { timeZone: "UTC", ...o });
   const dayShort = date({ day: "numeric", month: "short" }), dayLong = date({ weekday: "short", day: "numeric", month: "long", year: "numeric" });
+  // A funded demo has nothing to reach: what it has earned stands there instead.
+  const pays = live && paysOf(live);
   const stat = (label, value, c = "", tip = "", open = null) => el(open ? "button" : "div", { class: "home-fig", ...(open ? { type: "button", onclick: open } : {}) },
     [el("span", { text: label }), el("b", { class: c, text: value, title: tip || null })]);
   const box = el("section", { class: "home-hero" }, [
@@ -203,6 +208,7 @@ function hero(trades, s, demo) {
       moves(live, (d) => el("b", { class: "hh-value", "data-money": "", text: `${fmt(worth(d))} $` })),
       el("span", { class: "hh-made" }, [
         moves(live, (d) => el("span", { class: `dir ${cls(made(d))}`, "data-money": "", text: `${usd(made(d))} (${pct(made(d) / start * 100)})` })),
+        taken ? el("span", { class: "muted", "data-money": "", text: ` ${fmt(taken)} $ çekildi` }) : null,
         days.length ? el("span", { class: "muted", text: ` başlangıç ${date({ day: "numeric", month: "long" }).format(at(days[0].date))}` }) : null,
       ]),
     ]),
@@ -210,6 +216,7 @@ function hero(trades, s, demo) {
       stat("Bugün ›", usd(day), cls(day), "Bugün kapanan işlemlerin K/Z toplamı; basınca Journal'da açılır", toToday),
       live ? moves(live, (d) => stat("Açık K/Z", usd(d.float), cls(d.float), "Açık pozisyonların canlı fiyatla K/Z'si; net değere dahildir")) : null,
       target > 0 ? moves(live, toGoal) : null,
+      pays ? stat("Kazancın ›", `${fmt(earned(pays))} $`, "", earnedTip(pays), () => { bookAccount(acct); goTo("/journal/istatistik"); }) : null,
     ]),
   ]);
   // The line is there from the first day on. Until two days have a result it runs
@@ -405,7 +412,7 @@ function propBody(v) {
     el("p", { class: "home-sub home-who", text: `${v.trial ? "Demo" : "Gerçek hesap"} · ${v.profile.name}` }),
     moves(null, () => {
       const m = measure(v);
-      return standRow({ floor: m.overall?.floor, start, target: m.target?.level, now: m.equity, day: m.daily?.floor }, [
+      return standRow({ floor: m.overall?.floor, start, target: m.target?.level, now: m.equity, taken: v.taken, day: m.daily?.floor }, [
         m.daily ? `Günlük limite kalan: ${money(m.daily.left)} $ (yenilenme ${hhmm(st.nextReset)})` : "",
         m.overall ? `Toplam limite kalan: ${money(m.overall.left)} $` : "",
         m.target ? `Hedefe kalan: ${money(Math.max(0, m.target.left))} $` : "",

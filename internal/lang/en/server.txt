@@ -452,11 +452,29 @@ max
 ⛔ %s kaldı: %s zarar limiti doldu · %s%s
 ⛔ %s failed: %s loss limit reached · %s%s
 
+⛔ %s kapandı: %s zarar limiti doldu · %s%s
+⛔ %s closed: %s loss limit reached · %s%s
+
 🏁 %s geçti: %s · %d işlem günü
 🏁 %s passed: %s · %d trading day(s)
 
-bu demo hedefini geçti; yeni işlem için yeni demo başlat
-this demo reached its target; start a new demo to trade again
+bu demo hedefini geçti; sıradaki hesabını aç ya da yeni demo başlat
+this demo reached its target; open its next account or start a new demo
+
+ödeme yalnız süren bir fonlanmış hesaptan alınır
+a payout is only taken from a funded account that is still open
+
+ödeme almadan önce açık pozisyonları kapat
+close the open positions before taking a payout
+
+firmanın ödeme için istediği koşullar daha tamamlanmadı
+what the firm asks for before a payout isn't complete yet
+
+en çok %.2f $ alınabilir
+at most $%.2f can be taken
+
+en az %.2f $ alınabilir
+at least $%.2f can be taken
 
 bu demo zarar limitini doldurdu; yeni işlem için yeni demo başlat
 this demo hit its loss limit; start a new demo to trade again
@@ -1058,6 +1076,40 @@ $4 per lot on FX; 0.0008% per lot on metals; none on indices; 0.03% per lot on e
 $2 per lot per side
 
 $3 per lot on FX, metals and energy; no commission on indices and crypto
+
+# prop/payouts.go
+
+pay okunamadı
+could not read the share
+
+bilinmeyen koşul
+unknown condition
+
+# prop/payouts.txt
+
+Bir hesaptan en çok altı ödeme alınır.
+At most six payouts can be taken from one account.
+
+Kâr %10'u geçince pay %85'e çıkar; burada %75 sayılır.
+The share rises to 85% once the profit is over 10%; 75% is used here.
+
+Ödeme, %1 tamponun üstündeki kârın tamamını alır.
+A payout takes all of the profit above a 1% buffer.
+
+Kripto ile ödemede kesinti %5'tir; burada Rise'ın %2'si sayılır.
+A payout in crypto costs 5%; Rise's 2% is used here.
+
+Satın alırken günlük ödemeyi seçtiysen pay %60'tır; burada haftalık ödeme sayılır.
+If you chose daily payouts when buying, the share is 60%; weekly payouts are used here.
+
+Fonlanmış hesapta bir günün 4.000 $'ı aşan kârı silinir; burada silinmez.
+On the funded account, a day's profit above $4,000 is removed; it isn't removed here.
+
+Firma payını ve ödemenin ne sıklıkta alındığını yazmıyor.
+The firm doesn't state its share or how often payouts are taken.
+
+Hesap büyüdükçe pay da büyür; burada hesap büyümez.
+The share grows as the account does; the account doesn't grow here.
 
 # prop/presets.go
 
@@ -2498,6 +2550,12 @@ partial close must be between 0 and %s lots
 
 demo %d kuralları okunamadı: %w
 could not read the rules of demo %d: %w
+
+demo %d ödeme kuralları okunamadı: %w
+could not read the payout rules of demo %d: %w
+
+sıradaki hesap zaten açıldı: %s
+its next account is already open: %s
 
 bakiye 0 ile 1 milyar arasında olmalı
 balance must be between 0 and 1 billion

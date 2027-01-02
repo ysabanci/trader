@@ -1,7 +1,8 @@
 // The sums over the demos run under a firm's rules: where the running one
-// stands against its limits, and what the ended ones add up to — by firm, the
-// passed against the failed, why they failed and what they would have cost.
-// Nothing here touches the page (demotrials.js and trialstats.js draw it).
+// stands against its limits, what the ended ones add up to — by firm, the
+// passed against the failed, why they failed and what they would have cost —
+// and what a funded one pays. Nothing here touches the page (demotrials.js,
+// trialstats.js and payout.js draw it).
 
 const DAY = 86400e3;
 const clamp = (v) => Math.max(0, Math.min(1, v));
@@ -10,7 +11,7 @@ const clamp = (v) => Math.max(0, Math.min(1, v));
 // the phase does not have. The target counts what has been closed: a profit
 // still open passes nothing. best is the highest equity the page has seen since
 // the server last said where the floors are: one that trails it live has gone up
-// with it (prop.MaxFloor).
+// with it (prop.MaxFloor), unless a payout has put it where it stays.
 export function standing(view, equity, best = equity) {
   const a = view.account, t = view.trial, limits = a.rules;
   const room = (floor, limit) => (floor === null || floor === undefined ? null
@@ -19,9 +20,10 @@ export function standing(view, equity, best = equity) {
   // goes with an open trade. The firm counts it once the trade is closed.
   const target = t.progress.target, made = equity - a.start, limit = limits.initialBalance * limits.maxLossPct / 100;
   const climbed = limits.trailStopsAtInitial ? Math.min(best - limit, limits.initialBalance) : best - limit;
+  const trails = limits.maxLossMode === "trailing_live" && t.maxFloor !== null && !(a.taken > 0 && a.payout?.floor === "start");
   return {
     day: room(t.dayFloor, t.dayStart - t.dayFloor),
-    most: room(limits.maxLossMode === "trailing_live" && t.maxFloor !== null ? Math.max(t.maxFloor, climbed) : t.maxFloor, limit),
+    most: room(trails ? Math.max(t.maxFloor, climbed) : t.maxFloor, limit),
     goal: target > 0 ? { target, made, left: Math.max(0, target - made), done: clamp(made / target) } : null,
   };
 }
@@ -48,13 +50,17 @@ export function costOfAll(rows, now = Date.now()) {
   return { sums: Object.entries(by).sort((a, b) => b[1] - a[1]), unknown };
 }
 
+// A funded account (pays) is no test: it is neither passed nor failed, it ends.
+const tested = (state) => (t) => t.state === state && !t.pays;
+export const passedOf = (rows) => rows.filter(tested("passed")), failedOf = (rows) => rows.filter(tested("failed"));
+
 // byFirm groups the trials, the firm tried most first.
 export function byFirm(rows) {
   const out = new Map();
   for (const t of rows) {
     if (!out.has(t.firm)) out.set(t.firm, { firm: t.firm, passed: 0, failed: 0, open: 0, left: 0, pnl: 0, rows: [] });
     const f = out.get(t.firm);
-    f[t.state]++;
+    if (!t.pays || t.state !== "failed") f[t.state]++;
     f.pnl += t.pnl;
     f.rows.push(t);
   }
@@ -94,7 +100,7 @@ export function apart(passed, failed) {
 // whyFailed counts the limits the failed ones broke, how often one trade alone
 // took half of it or more, and the symbols those trades were in.
 export function whyFailed(rows) {
-  const failed = rows.filter((t) => t.state === "failed");
+  const failed = failedOf(rows);
   const share = (t) => { const limit = t.reason === "daily" ? t.dayLimit : t.maxLimit; return t.loss && limit > 0 ? -t.loss.pnl / limit : 0; };
   const symbols = new Map();
   for (const t of failed) if (t.loss) symbols.set(t.loss.symbol, (symbols.get(t.loss.symbol) || 0) + 1);
@@ -106,6 +112,38 @@ export function whyFailed(rows) {
     symbols: [...symbols].sort((a, b) => b[1] - a[1]),
     share,
   };
+}
+
+/* ── what a funded one pays ─────────────────────────────────────────── */
+
+const cents = (v) => Math.round(v * 100) / 100;
+
+// earned is what a funded account has made its trader by the firm's rules: what was
+// paid out to them, and their part of the profit still in it. One that has ended pays
+// no more. pays is the server's (demoPays in internal/server/demotrials.go).
+export const earned = (pays) => cents(pays.paid + (pays.due?.pays || 0));
+
+// sharedOf is the profit those earnings are a part of: all that was taken out and, while
+// the account runs, what is in it. A loss after a payout takes nothing back.
+export const sharedOf = (pays) => (pays.due ? Math.max(pays.made, pays.taken) : pays.taken);
+
+// splitOf is who gets what of a payout of amount, the nth of an account that has paid
+// taken out before it. The server shares it out the same way (prop.Payout.Split).
+export function splitOf(rule, amount, taken, nth) {
+  const early = Math.min(Math.max((rule.until || 0) - taken, 0), amount), pct = rule.steps?.[nth - 1] ?? rule.sharePct;
+  const part = (early * (rule.untilPct || 0) + (amount - early) * pct) / 100;
+  const cost = Math.min(part * (rule.costPct || 0) / 100 + (rule.cost || 0), part);
+  return { pays: cents(part - cost), cost: cents(cost), firm: cents(amount - part) };
+}
+
+// roomAfter is how far above the floor that ends the account such a payout leaves it,
+// null where it has none. limit is its overall one, in money (moveFloor in
+// internal/demo/trial.go).
+export function roomAfter(rule, { balance, floor, limit }, amount) {
+  const left = balance - amount;
+  const at = rule.floor === "start" ? rule.floorAt : !(floor > 0) ? null
+    : rule.floor === "down" ? floor - amount : rule.floor === "reset" ? Math.min(floor, left - limit) : floor;
+  return at === null ? null : cents(left - at);
 }
 
 // linePoints places a trial's profit curve in a w × h box whose top edge is the

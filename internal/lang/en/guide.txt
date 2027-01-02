@@ -1694,8 +1694,23 @@ Open positions close at that price, pending orders are canceled, and the demo is
 Hedef tamamlanınca
 When the target is met
 
-Hedef kapanan işlemlerle tutunca, istenen günler dolunca ve açık pozisyon kalmayınca demo geçer ve kilitlenir. **Faz 2 aşamasını başlat** aynı firma ve boyutla sıradaki aşamayı temiz bakiyeyle açar.
-When the target is reached with closed trades, the required days are done and no position is left open, the demo passes and is locked. **Start Phase 2** opens the next phase with the same firm and size, at a clean balance.
+Hedef kapanan işlemlerle tutunca, istenen günler dolunca ve açık pozisyon kalmayınca demo geçer ve kilitlenir. **Faz 2 aşamasını başlat** aynı firma ve boyutla sıradaki aşamayı temiz bakiyeyle açar. Son aşamadan sonra düğme **Fonlanmış hesabı aç** olur.
+When the target is reached with closed trades, the required days are done and no position is left open, the demo passes and is locked. **Start Phase 2** opens the next phase with the same firm and size, at a clean balance. After the last phase the button becomes **Open the funded account**.
+
+Geçtikten sonra
+After you pass
+
+Fonlanmış hesapta hedef ve süre yoktur, firmanın fonlanmış hesaba koyduğu zarar limitleri ve kurallar geçerlidir; limit aşılınca hesap **kapanır**. Geçtiğin her değerlendirme bir hesap açar. **Yeni demo** penceresinde aşama olarak doğrudan **Fonlanmış** da seçilebilir.
+A funded account has no target and no end date, and the loss limits and rules the firm sets for funded accounts apply; when a limit is breached the account is **closed**. Every evaluation you pass opens one account. In the **New demo** window you can also pick **Funded** directly as the phase.
+
+Kârını çekmek
+Taking out your profit
+
+Firmanın ödeme için istediği koşullar (bekleme süresi, işlem günü ya da kârlı gün, en az kâr) dolunca çıkar; o zamana kadar yerinde **Sıradaki ödeme** ve neyin beklendiği yazar. Çekeceğin tutarı seçersin: firmanın payı ve gönderim kesintisi düşer, kalanı eline geçer, tutar bakiyeden iner. Bazı firmalarda ödemeden sonra toplam limit yukarı kilitlenir; pencere, zarara ne kadar yer kalacağını önceden yazar. Demo hesaptır: gerçek para ödenmez.
+Appears once what the firm asks for before a payout is complete (a waiting time, days traded or profitable days, a minimum profit); until then **Next payout** stands in its place with what it is waiting for. You choose how much to take out: the firm's share and the transfer cost come off, the rest is paid to you, and the amount leaves the balance. At some firms the max loss limit locks higher after a payout; the window tells you beforehand how much room to lose is left. It's a demo account: no real money is paid.
+
+**Fonlanmış hesap kazancı**, fonlanmış hesabın varsa grafiklerin üstünde durur: kârından firmanın kurallarıyla sana düşen, yani alınan ödemeler ve hesapta bekleyen payın. Yanında sıradaki ödemenin koşulları, altında alınan ödemeler. **Toplam** sekmesinde bütün fonlanmış hesapların kazancı birlikte yazar. Kapanan hesapta bekleyen pay ödenmez, alınan ödemeler sende kalır.
+**Funded account earnings** stands above the charts if you have a funded account: your part of its profit by the firm's rules, that is, the payouts taken and your share still in the account. Beside it is what the next payout waits for, and below it the payouts taken. On the **Total** tab the earnings of all your funded accounts stand together. The share still in an account isn't paid once it is closed; the payouts taken stay yours.
 
 # 462
 
@@ -1830,8 +1845,8 @@ Account panel
 Bakiye · Net değer · Açık K/Z · Toplam
 Balance · Equity · Open P&L · Total
 
-Bakiye yalnız kapanan işlemlerle değişir; net değer açık pozisyonların canlı değeriyle birlikte; toplam başlangıca göre.
-Balance changes only when a trade closes. Equity also includes the live value of your open positions. Total is measured against your starting balance.
+Bakiye kapanan işlemlerle değişir, fonlanmış hesapta ödeme alınca da iner; net değer açık pozisyonların canlı değeriyle birlikte; toplam başlangıca göre, alınan ödemeler dahil.
+Balance changes when a trade closes, and on a funded account it also drops when you take a payout. Equity also includes the live value of your open positions. Total is measured against your starting balance, payouts included.
 
 # 489
 
@@ -2044,8 +2059,8 @@ Every column of the Excel Journal sheet (MAE/MFE, balance, streaks…) is kept a
 
 # 549
 
-Demo hesapta bir prop firmasının kurallarıyla başlattığın her aşama burada bir satırdır. Üstte kaçını geçtiğin, kaçında kaldığın, sürenler ve bu denemeleri gerçekten alsaydın ödeyeceğin liste fiyatı durur.
-Each phase you start on a demo account with a prop firm's rules is one row here. At the top: how many you passed, how many you failed, how many are in progress, and the list price you would have paid if you had bought these attempts for real.
+Demo hesapta bir prop firmasının kurallarıyla başlattığın her aşama burada bir satırdır. Üstte kaçını geçtiğin, kaçında kaldığın, sürenler ve bu denemeleri gerçekten alsaydın ödeyeceğin liste fiyatı durur. Fonlanmış hesaplar geçen ve kalan sayısına girmez; onların kârından sana düşen **Fonlanmıştan kazancın**'dır.
+Each phase you start on a demo account with a prop firm's rules is one row here. At the top: how many you passed, how many you failed, how many are in progress, and the list price you would have paid if you had bought these attempts for real. Funded accounts count as neither passed nor failed; your part of their profit is **Earned on funded accounts**.
 
 # 552
 
