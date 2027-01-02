@@ -60,7 +60,7 @@ try {
   const top = await steps(PANEL);
   await choose(PANEL, "pp-firm", "FundedNext");
   const again = await steps(PANEL);
-  check("P0d firma değişince eski seçimler kalkar; tek programlı firmada program seçili gelir", top.program === "Trading Combine" && top.balance === null && top.rows.join() === "Boyut" && again.program === "" && !again.rows.length && again.balance === null, JSON.stringify({ top, again }));
+  check("P0d firma değişince eski seçimler kalkar; tek programlı firmada program seçili gelir", top.program === "Trading Combine" && top.balance === null && top.rows.join() === "Aşama,Boyut" && top.on.join() === "Değerlendirme" && again.program === "" && !again.rows.length && again.balance === null, JSON.stringify({ top, again }));
 
   await choose(PANEL, "pp-program", "Stellar 2-Step"); await chip(PANEL, "Boyut", "25K"); await press(PANEL, "Gerçek hesabımı izle");
   await js(`document.getElementById('guard-start').click()`); await sleep(1200);
