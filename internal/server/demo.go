@@ -28,6 +28,7 @@ func (s *Server) SetDemo(e *demo.Engine) {
 	s.demo = e
 	e.Charge(s.demoFee)
 	e.Overnight(s.demoSwap)
+	e.Lend(s.demoLends)
 	e.Tell(func(ownerKey, text string) {
 		s.Tell(ownerKey, notify.KindDemo, text)
 	}, func(ownerKey string, data map[string]any) {
@@ -96,9 +97,11 @@ type demoView struct {
 	// Night is when the next one is charged for.
 	Night demoNight `json:"night"`
 	// Markets is what the firm it is held to has, nil where nobody says.
-	Markets   *prop.Markets        `json:"markets,omitempty"`
-	Equity    float64              `json:"equity"`
-	Float     float64              `json:"float"`
+	Markets *prop.Markets `json:"markets,omitempty"`
+	Equity  float64       `json:"equity"`
+	Float   float64       `json:"float"`
+	// Margin is what the open positions tie up of the equity.
+	Margin    float64              `json:"margin"`
 	Positions []demoPosition       `json:"positions"`
 	Orders    []store.DemoOrder    `json:"orders"`
 	History   []store.DemoPosition `json:"history"`
@@ -176,7 +179,7 @@ func (s *Server) demoGet(w http.ResponseWriter, r *http.Request) {
 			view.Demos = append(view.Demos, demoBrief{ID: a.ID, Name: a.Name, State: a.State, Start: a.Start, Balance: a.Balance, Equity: a.Balance, Trades: counts[a.ID]})
 		}
 	}
-	now := time.Now()
+	now, lever := time.Now(), s.lends(view.Fees.Leverage)
 	view.Night = nextNight(now)
 	for _, p := range open {
 		dp := demoPosition{DemoPosition: p, Nights: p.Nights(now)}
@@ -194,10 +197,11 @@ func (s *Server) demoGet(w http.ResponseWriter, r *http.Request) {
 		}
 		if p.DemoID == acct.ID {
 			view.Float += dp.Float
+			view.Margin += demo.MarginOf(p, lever(p.Symbol))
 			view.Positions = append(view.Positions, dp)
 		}
 	}
-	view.Float = round2(view.Float)
+	view.Float, view.Margin = round2(view.Float), round2(view.Margin)
 	view.Equity = round2(acct.Balance + view.Float)
 	pending, err := s.store.DemoPending(ownerKey)
 	if err != nil {

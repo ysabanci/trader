@@ -13,6 +13,7 @@
 // not there for (internal/demo/bars.go).
 
 import { follow } from "./follow.js";
+import { marginOf, enough, mostLots } from "./margin.js";
 
 const up = (p) => p.side !== "short";
 const round2 = (v) => Math.round(v * 100) / 100;
@@ -100,6 +101,10 @@ function close(s, p, lots, price, bar, outcome) {
   return done;
 }
 
+// tied is the margin that what is open ties up, of the equity there is at price.
+const tied = (s, lot) => s.positions.reduce((sum, p) => sum + marginOf(lot, lot.lever, p.entry, p.lots), 0);
+const equity = (s, price) => s.positions.reduce((sum, p) => sum + worth(p, price, p.lots), s.balance);
+
 // tell keeps what the bars did on their own, for the page to say.
 const tell = (s, bar, what, p) => s.told.push({ time: bar.time, what, p });
 
@@ -114,6 +119,7 @@ function onBar(s, bar, lot) {
   for (const o of waiting) {
     const at = filledAt(o, bar);
     if (at === null) { s.orders.push(o); continue; }
+    if (!enough(equity(s, at) - tied(s, lot), marginOf(lot, lot.lever, at, 1), o.lots)) { tell(s, bar, "short", o); continue; }
     const p = open(s, o, at, bar, lot);
     tell(s, bar, "fill", { ...p, type: o.type });
     const end = endedAfterFill(p, o.type, bar);
@@ -177,7 +183,7 @@ const WRONG = {
 // practiceDesk is the account while the chart is played back, answering to the
 // calls the demo's own desk does (demo.js). candles gives the chart's bars, at is
 // the one under the cursor when it opens; lot is what a lot of the symbol is, its
-// contract, rate and commission; say writes a price in a message.
+// contract, rate, leverage and commission; say writes a price in a message.
 export function practiceDesk({ balance, candles, at, lot, fees = null, say = String }) {
   const log = [];
   let from = candles()[at].time, cursor = from, ids = 0, now = null;
@@ -210,6 +216,11 @@ export function practiceDesk({ balance, candles, at, lot, fees = null, say = Str
       if (!(lots > 0) || lots > 1e6) throw new Error("lot sıfırdan büyük olmalı");
       if (type === "market") levels(side, bar().close, stop, target);
       else waits(side, type, price, stop, target);
+      // An order that waits is held to all the equity: what is open now may be closed by
+      // the time it fills, which is when it is asked again.
+      const px = bar().close, atOnce = type === "market", has = equity(now, px) - (atOnce ? tied(now, lot) : 0);
+      const takes = marginOf(lot, lot.lever, atOnce ? px : price, 1);
+      if (!enough(has, takes, lots)) throw new Error(`teminat yetmiyor: en çok ${mostLots(has, takes)} lot açılabilir`);
       const id = ++ids;
       add("place", { id, side, type, lots, price, stop, target });
       return now.positions.find((p) => p.id === id) || now.orders.find((o) => o.id === id);
@@ -256,7 +267,7 @@ export function practiceDesk({ balance, candles, at, lot, fees = null, say = Str
     price: () => bar().close,
     view: () => ({
       account: { id: 0, name: "Geri oynatma", state: "open", start: balance, balance: now.balance, rules: null },
-      positions: now.positions, orders: now.orders, history: now.history,
+      positions: now.positions, orders: now.orders, history: now.history, margin: tied(now, lot),
       demos: [], starts: {}, books: {}, fees, passed: 0, failed: 0,
     }),
     // finish closes what is open at the cursor's price and gives back the trades of

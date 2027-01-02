@@ -1,0 +1,225 @@
+# How many times its margin a position may be worth on a firm's accounts, read on
+# 2 January 2027 on the pages named above the rows. A row is a firm's programmes (* is all
+# of them) and its numbers: a class of markets.txt, or a broker's name of one instrument,
+# which goes before its class. Under it,
+#
+#   funded: …              what is else once the account is funded
+#   from 50000: …          on accounts of this size and above
+#   funded from 200000: …  on both
+#   > …                    what the numbers leave out
+#
+# Before a firm's rows, > is said of them all, and "secondhand" that the page is not the
+# firm's own.
+#
+# A class a page says nothing of is not here, and the instrument's usual leverage stands
+# for it (instrument.Infer); nor are the futures firms, which count contracts instead.
+
+## Alpha Capital
+https://help.alphacapitalgroup.uk/en/articles/6934203-what-is-leverage-and-what-leverage-is-offered-during-the-evaluation-and-for-qualified-analyst-accounts
+> Hesabın boyutuna göre açık lotun toplamını da sınırlıyor; o burada sayılmıyor.
+Pro 6%, Pro 8%, Pro 10%: forex 100, metals 30, energy 10, indices 20
+Swing, One 6%, One 10%, One 12%: forex 30, metals 9, energy 10, indices 10
+
+## AquaFunded
+https://help.aquafunded.com/en/articles/10476451-1-step-flex
+*: forex 100, metals energy indices 20, crypto 2
+funded: forex 50, metals energy indices 10
+
+## Atlas Funded
+https://help.atlasfunded.com/two-step
+*: forex metals energy indices 100
+> Yalnız “1:100'e kadar” diyor, piyasa piyasa yazmıyor.
+
+## Audacity Capital
+https://audacity.capital/knowledge-center/trading-guidelines/
+*: forex 100, metals 50, energy 25, indices 100, crypto 2
+
+## BEM Funding
+https://bemfunding.com/faq/bem-one/available-instruments-leverage
+One: forex 30, metals energy indices 15, BTC ETH 2, crypto 1.5
+https://bemfunding.com/terms-of-use/bem-classic-normal
+Classic: forex 100, metals energy 30, indices 50, BTC ETH 2, crypto 1.5
+
+## Blue Guardian
+https://blueguardian.com/faq/articles/18426741-cfd-trading-conditions-markets-commissions-and-leverage
+1 Step Standard, 1 Step Nano: forex 50, metals energy indices 20, crypto 2
+funded: metals energy indices 10
+2 Step Standard, 2 Step Nano: forex 50, metals energy indices 10, crypto 2
+
+## Blueberry Funded
+https://help.blueberryfunded.com/en/articles/9550888-what-leverage-does-blueberry-funded-offer
+*: forex 30, metals energy indices 10, crypto 2
+
+## Breakout
+https://intercom.help/breakoutprop/en/articles/11644138-what-is-the-available-leverage
+*: indices 10, metals energy 5, COPPER 10, NATGAS 3, BTC 10, AAVE ADA APT ARB ASTER AVAX BCH CRV DOGE DOT ETC ETH FIL HBAR INJ LDO LINK LTC OP SUI TAO TRUMP TRX UNI 5, ENA HYPE NEAR ONDO PENGU PEPE PUMP SHIB WLD XPL ZEC 3, crypto 2
+
+## BrightFunded
+https://help.brightfunded.com/en/articles/9268380-what-is-the-leverage-in-brightfunded-s-simulated-trading-environment
+*: forex 100, metals energy 40, indices 20, crypto 5
+
+## City Traders Imperium
+https://citytradersimperium.com/symbols-specifications-trading-hours/
+*: forex 30, metals energy indices 10, crypto 2
+
+## Crypto Fund Trader
+https://cryptofundtrader.com/faq/
+*: forex metals energy 30, indices 20, crypto 5
+from 50000: forex metals energy indices crypto 100
+> Match-Trader ve MT5 hesabının oranları; CFT Terminal ve Bybit'te boyuta bakmadan 1:100'e kadar.
+
+## E8 Markets
+https://help.e8markets.com/en/articles/5514982-how-much-leverage-do-you-offer
+One, Pro: forex 30, metals energy indices 15, crypto 1
+Classic: forex 25, metals 20, energy 10, indices 30, crypto 3
+
+## Finotive Funding
+https://finotivefunding.com/accounts
+> Hesap ve piyasa için ayrı oran yazıyor, düşüğü sayılıyor; petrolde metalinki. Açık işlemlerin toplam değeri de bakiyenin 12.5 katını geçemez, o burada sayılmıyor.
+Challenge 1-Step, Pro 1-Step: forex 50, metals energy 20, indices 40, crypto 10
+Challenge 2-Step, Pro 2-Step: forex 100, metals energy 20, indices 40, crypto 10
+Instant Standard: forex 33, metals energy 15, indices 30, crypto 10
+Instant Lite: forex 25, metals energy 15, indices 25, crypto 10
+
+## Fintokei
+https://support.fintokei.com/en/articles/6538847-what-leverage-do-you-offer
+ProTrader: forex 100, XAUUSD XAGUSD 100, metals energy 20, indices 50, BTC 2, crypto 1
+SwiftTrader: forex 25, XAUUSD XAGUSD 25, metals energy 10, indices 20, BTC 2, crypto 1
+
+## For Traders
+https://help.fortraders.com/en/articles/15392485-what-are-the-leverages
+*: forex 125, metals energy 40, indices 20
+funded: forex 30, metals energy indices 10
+
+## FTMO
+https://ftmo.com/en/symbols/
+*: forex 100, EURCZK EURHUF EURNOK EURPLN USDCNH USDCZK USDHKD USDHUF USDILS USDMXN USDNOK USDPLN USDSGD USDZAR 66.67, metals energy indices 50, NATGAS US2000 HK50 ES35 30, DXY 16.67, crypto 3.33
+> Swing hesabınınki daha düşük: forex 1:30, altın ve endeks 1:15.
+
+## Funded Trader Markets
+https://intercom.help/fundedtradermarkets/en/articles/9999573-what-is-the-available-leverage-in-all-programs
+1-Step Nitro, 2-Step Plus: forex 100, metals energy indices 30, BTC ETH 5, crypto 2
+funded: metals energy indices 20
+funded from 200000: forex 50, metals energy indices 10
+Instant Standard, Instant Pro, Instant Plus: forex 100, metals energy indices 20, BTC ETH 5, crypto 2
+
+## FundedNext
+https://fundednext.com/general-rules/cfds/trading-objectives
+Stellar 1-Step: forex 30, metals energy 15, indices 10, crypto 1
+funded: metals energy indices 10
+Stellar 2-Step, Stellar Lite: forex 100, metals energy indices 25, crypto 1
+funded: metals energy indices 15
+
+## FunderPro
+https://support.funderpro.com/en/articles/422676-leverage-on-funderpro-challenges
+Classic, Pro: forex 100, metals energy indices 30, crypto 2
+One Phase: forex 50, metals energy indices 10, crypto 2
+
+## Funding Traders
+https://fundingtraders.com/help/en/articles/13399206-2-step-pro
+*: EURUSD GBPUSD USDJPY USDCHF USDCAD AUDUSD NZDUSD 50, forex 30, XAUUSD XAGUSD 20, metals 1, USOIL UKOIL 10, energy 1, US30 JP225 40, NAS100 GER40 30, US500 25, UK100 20, indices 15, BTC 10, ETH SOL XRP 5, crypto 1
+
+## FundingPips
+https://www.fxempire.com/prop-firms/fundingpips/rules
+secondhand
+*: forex 100, metals 30, energy 10, indices 20, crypto 2
+> Fonlanmış hesapta metal, enerji ve endekste lot büyüdükçe oranı düşürdüğü de yazılıyor.
+
+## FXIFY
+https://fxify.com/faqs/all-faqs/what-is-the-leverage/
+*: forex 30, EURMXN EURTRY USDCNH USDCZK USDDKK USDHKD USDHUF USDILS USDMXN USDNOK USDPLN USDSEK USDSGD USDTRY USDZAR 6, XAUUSD 30, metals 10, USOIL UKOIL 5, energy indices 10
+> Ek ücretle forex ve altında 1:50'ye çıkıyor.
+
+## Goat Funded Trader
+https://help.goatfundedtrader.com/1-step.html
+*: forex 100, metals energy indices 20, crypto 2
+funded: forex 50, metals energy indices 10
+
+## HyroTrader
+https://www.hyrotrader.com/faq/platform/what-leverage-can-i-use/
+*: metals energy indices crypto 100
+> Kaldıracı sen seçiyorsun; çoğu paritede 1:50 ile 1:100 arası açık.
+
+## IC Funded
+https://www.icfunded.com/en/rules
+2 Steps: forex 50, metals energy indices 20, crypto 2
+Instant Funding: forex 30, metals energy indices 10, crypto 1
+
+## Instant Funding
+https://instantfunding.com/help/whats-your-leverage/
+*: forex 100, metals energy indices 20, crypto 2
+funded: metals energy indices 5
+> Fonlanmış hesapta metal, petrol ve endeksteki 1:5'in geçici olduğunu yazıyor.
+
+## Lark Funding
+https://helpdesk.larkfunding.com/en/articles/12853883-1-step-career-evaluation-details
+1-Step, 1-Step Max: forex 30, XAUUSD 10, metals energy 5, indices 10, crypto 2
+https://helpdesk.larkfunding.com/en/articles/8251071-3-step-evaluation-details
+3-Step: forex 50, XAUUSD 10, metals energy 5, indices 20, crypto 2
+
+## Leveraged
+https://getleveraged.com/faq/leverage/
+*: forex 30, metals 10, energy 3, indices 8, crypto 1
+
+## Maven Trading
+https://www.fxempire.com/prop-firms/maven/rules
+secondhand
+1-Step, 2-Step, 3-Step: forex 75, metals energy indices 20, crypto 2
+Omo 2-Step: forex 75, XAUUSD 100, metals energy indices 20, crypto 2
+
+## Ment Funding
+https://mentfunding.com/rules
+*: forex metals 20, XAUUSD 10, energy 5, indices 10, BTC ETH 5, crypto 2
+
+## Mubite
+https://mubite.com/en/challengeRules
+*: metals energy crypto 100
+
+## Nordic Funder
+https://www.nordicfunder.com/programs/fx-cfd/
+*: forex metals 20, energy 5, indices 10, crypto 2
+
+## OneFunded
+https://tradelocker.com/hub/prop-firms/onefunded
+secondhand
+*: forex 100, metals energy indices 30, crypto 2
+
+## QT Funded
+https://qtfunded.quanttekel.com/faq.html
+*: forex 30, metals energy indices 15, crypto 1
+> Petrolünkini yazmıyor, metalinki sayılıyor.
+
+## SFX Funded
+https://sfxfunded.com/help/leverage
+*: forex 30, metals energy indices 10, crypto 2
+
+## The Trading Pit
+https://support.thetradingpit.com/en/articles/835334-cfd-prime-swing-platforms-trading-conditions
+*: forex 50, metals energy 10, indices 15, crypto 2
+
+## The5ers
+https://the5ers.com/faqs/what-is-the-leverage-in-the-high-stakes-program/
+High Stakes, High Stakes Classic: forex 100, metals indices 25, energy 5, crypto 2
+https://the5ers.com/faqs/what-is-the-leverage-in-the-hyper-growth-program/
+Hyper Growth, Bootcamp 20K, Bootcamp 100K, Bootcamp 250K: forex 30, metals indices 7.5, energy 1.5, crypto 0.6
+Pro Growth: forex 30, metals indices 7.5, energy 1.5, crypto 0.6
+> Pro Growth'unkini yazmıyor, Hyper Growth'unki sayılıyor.
+
+## ThinkCapital
+https://www.thinkcapital.com/tc-faqs/general-faqs/leverage-commission-and-swap-charges-structure
+One Step: forex 30, metals energy 10, indices 5, crypto 1
+Two Step, Three Step: forex 100, metals 30, energy indices 20, crypto 2
+> Lot büyüdükçe oranı düşürüyor, altında yarım lottan sonra; burada en yükseği sayılıyor, gerçekte daha az lot açılır.
+
+## Top One Trader
+https://help.toponetrader.com/en/articles/16567764-1-step-flash-leverage-levels
+One-Step: forex metals energy indices 10, crypto 2
+funded: metals energy indices 5, crypto 0.3
+https://help.toponetrader.com/en/articles/15165054-2-step-pro-v2-leverage-levels
+Two-Step: forex 100, metals energy indices 20, crypto 2
+funded: forex 50, metals energy indices 5, crypto 1
+
+## WSFunded
+https://wsfunded.com/en/faq
+1 Step Rapid: forex 30, metals energy indices 10, crypto 1
+2 Step Classic, 2 Step Ultra: forex 100, metals energy 10, indices 20, crypto 2

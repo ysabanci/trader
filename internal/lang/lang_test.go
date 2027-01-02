@@ -110,14 +110,20 @@ func TestEntriesAreReadAsWritten(t *testing.T) {
 func TestSentencesInTheRealDictionary(t *testing.T) {
 	d := Load(English)
 	for tr, en := range map[string]string{
-		"Topstep Trading Combine 50K: toplam zarar yüzdesi 0 ile 100 arasında olmalı":  "Topstep Trading Combine 50K: max loss percentage must be between 0 and 100",
-		"31 firma henüz okunamadı · 13 firma elle izleniyor":                           "31 firms not read yet · 13 firms watched by hand",
-		"31 firma aynı · 13 firma elle izleniyor":                                      "31 firms unchanged · 13 firms watched by hand",
-		"son 24 saatte 3 · en son 12 dk önce":                                          "3 in the last 24 hours · latest: 12m ago",
-		"veritabanı 600 MB (sınır 500 MB), disk %90 dolu (sınır %80)":                  "database 600 MB (limit 500 MB), disk 90% full (limit 80%)",
-		"📅 1 dk sonra haber · 15:30 (TR)":                                              "📅 News in 1 min · 15:30 (UTC+3)",
-		"⛔ FTMO 2-Step 100K · Fonlanmış kapandı: günlük zarar limiti doldu · −5,000 $": "⛔ FTMO 2-Step 100K · Funded closed: daily loss limit reached · −5,000 $",
-		"en çok 130.00 $ alınabilir":                                                   "at most $130.00 can be taken",
+		"Topstep Trading Combine 50K: toplam zarar yüzdesi 0 ile 100 arasında olmalı":                               "Topstep Trading Combine 50K: max loss percentage must be between 0 and 100",
+		"31 firma henüz okunamadı · 13 firma elle izleniyor":                                                        "31 firms not read yet · 13 firms watched by hand",
+		"31 firma aynı · 13 firma elle izleniyor":                                                                   "31 firms unchanged · 13 firms watched by hand",
+		"son 24 saatte 3 · en son 12 dk önce":                                                                       "3 in the last 24 hours · latest: 12m ago",
+		"veritabanı 600 MB (sınır 500 MB), disk %90 dolu (sınır %80)":                                               "database 600 MB (limit 500 MB), disk 90% full (limit 80%)",
+		"📅 1 dk sonra haber · 15:30 (TR)":                                                                           "📅 News in 1 min · 15:30 (UTC+3)",
+		"⛔ FTMO 2-Step 100K · Fonlanmış kapandı: günlük zarar limiti doldu · −5,000 $":                              "⛔ FTMO 2-Step 100K · Funded closed: daily loss limit reached · −5,000 $",
+		"en çok 130.00 $ alınabilir":                                                                                "at most $130.00 can be taken",
+		"teminat yetmiyor: 50 lot 1:10 kaldıraçla 375,025 $ ister, boşta 10,000 $ var; en çok 1.33 lot açılabilir":  "not enough margin: a size of 50 at 1:10 leverage needs $375,025, with $10,000 free; the most you can open is 1.33",
+		"teminat yetmiyor: 2 lot 1:3.33 kaldıraçla 45,046 $ ister, hesapta 9,800 $ var; en çok 0.43 lot açılabilir": "not enough margin: a size of 2 at 1:3.33 leverage needs $45,046, with $9,800 in the account; the most you can open is 0.43",
+		"⚠️ Demo BTC long 2 limit emri iptal: teminat yetmedi":                                                      "⚠️ Demo BTC long 2 limit order canceled: not enough margin",
+		"📈 Demo BTC long 0.1 @ 75,010 (limit doldu)":                                                                "📈 Demo BTC long 0.1 @ 75,010 (limit filled)",
+		"📈 Demo BTC long 0.1 @ 75,010 (limit doldu) · 14:05 mumunda":                                                "📈 Demo BTC long 0.1 @ 75,010 (limit filled) · 14:05 candle",
+		"⏸ FTMO 2-Step 100K · Faz 1 bugünlük durdu: günlük zarar limiti doldu":                                      "⏸ FTMO 2-Step 100K · Phase 1 paused for today: daily loss limit reached",
 	} {
 		if got := d.Say(tr); got != en {
 			t.Errorf("%q: %q, beklenen %q", tr, got, en)

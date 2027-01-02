@@ -211,12 +211,7 @@ func classOfListed(name string) string {
 
 // SwapRateIn finds the rate of the instrument symbol refers to in a firm's rates.
 func SwapRateIn(rates map[string]SwapRate, symbol string) (SwapRate, bool) {
-	class, name := Listed(symbol)
-	if r, ok := rates[name]; ok && name != "" {
-		return r, true
-	}
-	r, ok := rates[class]
-	return r, ok && class != ""
+	return listedIn(rates, symbol)
 }
 
 /* ── the nights ─────────────────────────────────────────────────────────── */

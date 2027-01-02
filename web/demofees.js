@@ -3,7 +3,7 @@
 // another firm's can be charged instead, or nobody's.
 
 import { $, el, refill, figures, post, guard, placeMenu } from "./core.js";
-import { loadPresets, costText, costList, swapText } from "./proppick.js";
+import { loadPresets, costText, costList, swapText, leverList } from "./proppick.js";
 
 const NONE = "none"; // store.DemoNoFees
 const MARKETS = [["forex", "Forex ve CFD"], ["crypto", "Kripto"]];
@@ -28,8 +28,9 @@ function choices(presets, market) {
   return out;
 }
 
-// about says what is taken and what the number leaves out.
-function about(f, setting) {
+// about says what is taken and what the number leaves out, then what is lent.
+const about = (f, setting) => [...taken(f, setting), ...lent(f.leverage)];
+function taken(f, setting) {
   if (setting === NONE) return ["Demo işlemlerinden komisyon ve swap kesilmiyor."];
   if (!f.firm) return ["Prop panelinde hesabını seçersen firmanın komisyonu buradan da kesilir. Şimdilik komisyon yok."];
   if (!f.costs) return [`${f.firm} komisyonunu açık bir sayfada yazmıyor; bu yüzden kesilmiyor.`, ...nights(f)];
@@ -43,6 +44,12 @@ function about(f, setting) {
     ...nights(f),
   ].filter(Boolean);
 }
+
+// lent says what a position may be worth: no more opens than the leverage carries.
+const lent = (l) => (!l ? ["Kaldıraç kriptoda 1:10, endekste 1:200, diğerlerinde 1:100. Demo, bunun yetmediği lotu açmaz."] : [
+  `Kaldıraç (${l.firm}): ${leverList(l.of).map((x) => x.join(" ")).join(", ")}. Demo, bunun yetmediği lotu açmaz.`, l.note || null,
+  l.secondhand ? "Kaldıraç firmayı inceleyen sitelerden; kendi panelinle karşılaştır." : null,
+].filter(Boolean));
 
 // nights says what a position held overnight pays.
 function nights(f) {

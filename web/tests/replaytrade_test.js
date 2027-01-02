@@ -149,4 +149,23 @@ console.log(failed ? `${failed} hata` : "hepsi geçti");
   check("bar kendi taşıdığı stop'un ötesinde kapanınca orada kapanır", d.view().history[0]?.exit === 103.5 && d.view().history[0].mfe === 104, JSON.stringify(d.view().history[0] || d.view().positions));
 }
 
+// With leverage, no more opens than there is margin for: at 1:2 a lot bought at 100 ties up 50.
+{
+  const d = desk({ lot: { ...lot, lever: 2 } });
+  check("teminattan fazlası reddedilir", refuses(() => d.place({ side: "long", type: "market", lots: 20.1 })) === "teminat yetmiyor: en çok 20 lot açılabilir");
+  const p = d.place({ side: "long", type: "market", lots: 18 });
+  check("açık pozisyonun teminatı", d.view().margin === 900 && /en çok 2 lot/.test(refuses(() => d.place({ side: "short", type: "market", lots: 3 }))), JSON.stringify(d.view().margin));
+  d.go(at(1)); // 103: 54 ahead, 154 free, and a lot takes 51.50
+  check("kâr da teminattır", /en çok 2.99 lot/.test(refuses(() => d.place({ side: "long", type: "market", lots: 3 }))));
+  check("bekleyen emir bütün hesaba göre", /en çok 21.08 lot/.test(refuses(() => d.place({ side: "long", type: "limit", lots: 21.1, price: 100 }))));
+  d.place({ side: "long", type: "limit", lots: 10, price: 98 });
+  const out = d.go(at(3)); // 98 is reached with 64 free: 490 is asked for
+  check("dolarken yetmezse emir iptal", out.told.at(-1)?.what === "short" && !d.view().orders.length && d.view().positions.length === 1, JSON.stringify(out.told));
+  d.go(at(2));
+  check("geri gidince emir yine bekler", d.view().orders.length === 1);
+  d.close(p.id);
+  d.go(at(3));
+  check("yer açılınca dolar", d.view().positions[0]?.entry === 98 && d.view().margin === 490, JSON.stringify(d.view().positions));
+}
+
 if (failed) Deno.exit(1);

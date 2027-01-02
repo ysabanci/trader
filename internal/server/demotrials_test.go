@@ -102,8 +102,8 @@ func TestDemoTrialsAndTheNextPhase(t *testing.T) {
 	if _, v := do(t, h, "GET", "/api/demo", ""); num(t, v, "trial", "today") >= 0 || num(t, v, "trial", "today") != round2(num(t, v, "account", "balance")-100000) {
 		t.Fatalf("bugün kapanan: %v, bakiye %v", v["trial"], v["account"])
 	}
-	order("long", 10, 0)
-	btcAt(e, 74500) // −5,100 more
+	order("long", 4, 0)
+	btcAt(e, 73700) // −5,240 more
 	w, _ := do(t, h, "POST", "/api/demo/orders", `{"symbol":"binance:BTCUSDT","side":"long","type":"market","lots":1}`)
 	wantStatus(t, w, http.StatusBadRequest)
 	w, _ = do(t, h, "POST", "/api/demo/next", fmt.Sprintf(`{"id":%v}`, lost["id"]))
@@ -125,8 +125,8 @@ func TestDemoTrialsAndTheNextPhase(t *testing.T) {
 	}
 	_, won := do(t, h, "POST", "/api/demo/start", fmt.Sprintf(`{"firm":%q,"program":%q,"size":100000}`, firm, program))
 	btcAt(e, 75000)
-	p := order("long", 2, 70000)
-	btcAt(e, 85000)
+	p := order("long", 1, 70000)
+	btcAt(e, 95000)
 	w, _ = do(t, h, "POST", fmt.Sprintf("/api/demo/positions/%v/close", p["id"]), "")
 	wantStatus(t, w, http.StatusOK)
 	_, v := do(t, h, "GET", "/api/demo", "")

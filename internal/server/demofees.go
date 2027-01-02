@@ -29,6 +29,18 @@ type demoFees struct {
 	Swap     *prop.SwapPolicy         `json:"swap,omitempty"`
 	SwapFree bool                     `json:"swapFree,omitempty"`
 	Rates    map[string]prop.SwapRate `json:"rates,omitempty"`
+	// Leverage is what its positions may be worth, nil where nobody says and each
+	// instrument has its usual one.
+	Leverage *demoLeverage `json:"leverage,omitempty"`
+}
+
+// demoLeverage is how many times its margin a demo's position may be worth on a firm's
+// account of its size and stage (prop.Leverage).
+type demoLeverage struct {
+	Firm       string             `json:"firm"`
+	Of         map[string]float64 `json:"of"`
+	Note       string             `json:"note,omitempty"`
+	Secondhand bool               `json:"secondhand,omitempty"`
 }
 
 // charged is the cost of a class of instrument, nothing when none is taken.
@@ -46,50 +58,92 @@ func (s *Server) presets() []prop.Preset {
 	return prop.Presets()
 }
 
-// demoFeesOf resolves a demo's Fees setting. One held to a firm's rules pays
-// that firm's commission, and a free one the prop account's, unless it was
-// told otherwise: practising then costs what the evaluation will.
-func (s *Server) demoFeesOf(a store.DemoAccount) demoFees {
-	var firm, program, phase string
+// demoFirm is the programme whose account a demo stands for, by its Fees setting, and the
+// rules of that account; nil for none. One held to a firm's rules is that firm's, and a
+// free one the prop account's, unless it was told otherwise: practising is then as the
+// evaluation will be.
+func (s *Server) demoFirm(a store.DemoAccount) (*prop.Preset, prop.Profile) {
+	rules := prop.Profile{InitialBalance: a.Start}
 	switch {
 	case a.Fees == store.DemoNoFees:
-		return demoFees{}
+		return nil, rules
 	case a.Fees == "" && a.Rules != nil:
-		firm, program, phase = a.Rules.Firm, a.Rules.Program, a.Rules.Phase
+		rules = *a.Rules
 	case a.Fees == "":
 		var acct prop.Account
 		if err := s.store.Pref(a.Owner, propAccountKey, &acct); err != nil {
-			return demoFees{}
+			return nil, rules
 		}
 		p, err := s.store.PropProfile(a.Owner, acct.ProfileID)
 		if err != nil {
-			return demoFees{}
+			return nil, rules
 		}
-		firm, program, phase = p.Firm, p.Program, p.Phase
+		rules = p
 	default:
-		firm, program, _ = strings.Cut(a.Fees, "|")
+		rules.Firm, rules.Program, _ = strings.Cut(a.Fees, "|")
 	}
 	var found *prop.Preset
 	for _, p := range s.presets() {
 		// Rules typed by hand name a firm at most; its first programme's costs
 		// stand for it.
-		if strings.EqualFold(p.Firm, firm) && (found == nil || p.Program == program) {
+		if strings.EqualFold(p.Firm, rules.Firm) && (found == nil || p.Program == rules.Program) {
 			found = &p
-			if p.Program == program {
+			if p.Program == rules.Program {
 				break
 			}
 		}
 	}
+	return found, rules
+}
+
+// demoFeesOf resolves what a demo's trades pay, and what they may be worth.
+func (s *Server) demoFeesOf(a store.DemoAccount) demoFees {
+	lends := s.demoLeverageOf(a)
+	found, rules := s.demoFirm(a)
 	if found == nil {
-		return demoFees{}
+		return demoFees{Leverage: lends}
 	}
-	f := demoFees{Firm: found.Firm, Program: found.Program, Costs: found.Costs,
-		Free: found.Costs != nil && found.Costs.FundedOnly && phase != prop.FundedPhase, Swap: found.Swap}
+	f := demoFees{Firm: found.Firm, Program: found.Program, Costs: found.Costs, Leverage: lends,
+		Free: found.Costs != nil && found.Costs.FundedOnly && rules.Phase != prop.FundedPhase, Swap: found.Swap}
 	f.SwapFree = a.SwapFree && f.Swap != nil && f.Swap.SellsFree
 	if !f.SwapFree {
 		f.Rates = prop.SwapRates(found.Firm)
 	}
 	return f
+}
+
+// demoLeverageOf is the leverage of the account a demo stands for. One held to a firm's
+// rules is on that firm's account whoever's commission it was told to pay.
+func (s *Server) demoLeverageOf(a store.DemoAccount) *demoLeverage {
+	if a.Rules != nil {
+		a.Fees = ""
+	}
+	found, rules := s.demoFirm(a)
+	if found == nil || found.Leverage == nil {
+		return nil
+	}
+	l := found.Leverage
+	return &demoLeverage{Firm: found.Firm, Of: l.At(rules.Phase == prop.FundedPhase, rules.InitialBalance), Note: l.Note, Secondhand: l.Secondhand}
+}
+
+// demoLends is the demo engine's: how many times its margin a's position in a symbol may
+// be worth, by its firm or else as the instrument usually may.
+func (s *Server) demoLends(a store.DemoAccount) func(symbol string) float64 {
+	return s.lends(s.demoLeverageOf(a))
+}
+
+func (s *Server) lends(l *demoLeverage) func(symbol string) float64 {
+	return func(symbol string) float64 {
+		if canon, err := s.feed.Canonical(symbol); err == nil {
+			symbol = canon
+		}
+		if l != nil {
+			if x, ok := prop.LeverageIn(l.Of, symbol); ok {
+				return x
+			}
+		}
+		return instrument.Infer(symbol).Leverage
+	}
 }
 
 // demoSwap is the demo engine's: what a night takes from one lot of p, below 0,

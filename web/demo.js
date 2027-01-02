@@ -16,6 +16,7 @@ import { feeLabel, openFees } from "./demofees.js";
 import { locked, paintDemos, paintTrial, openNew, leave } from "./demotrials.js";
 import { evenPrice, follow, canEven } from "./follow.js";
 import { practiceDesk, asTrade } from "./replaytrade.js";
+import { leverOf, marginOf, enough, mostLots } from "./margin.js";
 
 const KEY = "demo.on";
 const TAB_KEY = "demo.tab";
@@ -126,6 +127,7 @@ export const pickFees = guard((anchor) => state.view && openFees(anchor, state.v
   state.view.fees = fees;
   renderFigures();
   syncTicket();
+  refresh(); // what is open ties up another margin
 }));
 
 function apply() {
@@ -219,8 +221,8 @@ const desk = () => practice?.calls || SERVER;
 // the commission of the demo looked at. What a lot of the symbol is comes from
 // the server: a call made before it is known waits for it.
 export function startPractice({ symbol, interval, candles, at, leave: away }) {
-  const lot = { symbol, contract: 1, rate: 1, fee: () => 0 }, own = state.live?.account;
-  const known = specOf(symbol).then((s) => { lot.contract = s.contract; lot.rate = s.rate || 1; lot.fee = (entry) => feeAt(s, entry); });
+  const lot = { symbol, contract: 1, rate: 1, lever: 0, fee: () => 0 }, own = state.live?.account;
+  const known = specOf(symbol).then((s) => Object.assign(lot, { contract: s.contract, rate: s.rate || 1, lever: leverOf(state.live?.fees?.leverage?.of, s), fee: (entry) => feeAt(s, entry) }));
   known.catch(() => {}); // said to whoever trades
   const account = practiceDesk({ balance: own?.balance > 0 ? own.balance : 100000, candles, at, lot, fees: state.live?.fees ? { ...state.live.fees, rates: null } : null, say: fmt }); // no nights here
   const calls = Object.fromEntries(Object.keys(SERVER).map((k) => [k, async (...args) => { await known; return account[k](...args); }]));
@@ -237,6 +239,7 @@ export function stepPractice(to) {
   if (state.ticket) syncTicket();
   const last = told.at(-1), p = last?.p;
   if (undone) toast("Bu bardan sonra yaptıkların geri alındı");
+  else if (last?.what === "short") toast(`${orderName(p)} emri iptal: teminat yetmedi`);
   else if (last?.what === "fill") toast(`${sideName(p.side)} ${lotsText(p.lots)} lot ${p.type} emri doldu: ${fmt(p.entry)}`);
   else if (last) toast(`${last.what === "stop" ? "SL" : "TP"}: ${usd(p.pnl)}`);
 }
@@ -408,8 +411,8 @@ function refused(sym) {
 const asked = new Set();
 
 // paintValue writes, while one-click is on, what the lots in the box are
-// worth: a click there deals them at once, and 1 lot is a whole bitcoin. It
-// turns to the warning colour past the balance.
+// worth: a click there deals them at once, and 1 lot is a whole bitcoin. Past what
+// the margin is enough for, it says how many that is instead.
 let specAsked = "";
 function paintValue(sym, ba) {
   const v = $("#dq-value");
@@ -418,7 +421,7 @@ function paintValue(sym, ba) {
   if (v.hidden) return;
   const lots = Number($("#dq-lots").value);
   const s = sym ? state.specs.get(sym) : null;
-  if (sym && !(s?.contract > 0) && specAsked !== sym) {
+  if (sym && !s?.spec && specAsked !== sym) {
     specAsked = sym;
     specOf(sym).then(() => paintQuick()).catch(() => {});
   }
@@ -427,11 +430,12 @@ function paintValue(sym, ba) {
     v.title = "";
     return;
   }
-  const value = ((ba.bid + ba.ask) / 2) * lots * s.contract * s.rate;
-  const bal = state.view?.account?.balance || 0;
-  v.textContent = `≈${compact(value)} $`;
-  v.classList.toggle("over", bal > 0 && value > bal);
-  const fee = feeAt(s, (ba.bid + ba.ask) / 2) * lots;
+  const mid = (ba.bid + ba.ask) / 2, value = mid * lots * s.contract * s.rate;
+  const bal = state.view?.account?.balance || 0, can = carries(s, mid), over = !enough(can.free, can.lot, lots);
+  v.textContent = over ? mostText(can, can.free) : `≈${compact(value)} $`;
+  v.classList.toggle("over", over);
+  if (over) { v.title = `${shortText(can, can.free)}\n${marginTip(can)}`; return; }
+  const fee = feeAt(s, mid) * lots;
   v.title = `${lotsText(lots)} lot ≈ ${money(value)} $ değerinde` + (bal > 0 ? ` · bakiyeye oranı %${Math.round((value / bal) * 100)}` : "")
     + (fee > 0 ? ` · komisyon ${money(fee)} $` : "");
 }
@@ -443,6 +447,16 @@ async function specOf(symbol) {
   state.specs.set(symbol, v);
   return v;
 }
+
+// carries is the margin a lot of a symbol opened at entry takes (s: specOf's), and what the
+// demo has of it: free now, and all, which is what an order that waits is held to.
+function carries(s, entry) {
+  const lends = state.view?.fees?.leverage, lever = leverOf(lends?.of, s), v = atQuotes(state.view);
+  return { lever, firm: lends?.firm, lot: marginOf(s, lever, entry, 1), all: v?.equity || 0, free: (v?.equity || 0) - (v?.margin || 0) };
+}
+const mostText = (can, has) => `en çok ${lotsText(mostLots(has, can.lot))}`;
+const shortText = (can, has) => `teminat yetmiyor: ${mostText(can, has)} lot açılabilir`;
+const marginTip = (can) => `1 lot ${money(can.lot)} $ teminat ister, boşta ${money(Math.max(0, can.free))} $ var\nKaldıraç 1:${can.lever}${can.firm ? ` (${can.firm})` : ""}`;
 
 /* ── one-click trading ───────────────────────────────────────────────── */
 
@@ -527,7 +541,7 @@ function openTicket(side, anchor, at = {}) {
         <button type="button" data-type="stop">Stop</button>
       </div>
       <label class="dt-row dt-price">Fiyat<input type="number" step="any" id="dt-price"></label>
-      <label class="dt-row">Lot<input type="number" step="any" min="0" id="dt-lots"></label>
+      <label class="dt-row"><span>Lot <small id="dt-most"></small></span><input type="number" step="any" min="0" id="dt-lots"></label>
       <label class="dt-row">Risk %<input type="number" step="any" min="0" id="dt-risk" placeholder="SL gir" title="Stop vurursa bakiyenin yüzde kaçı gitsin: yazınca lotu stop'a göre hesaplar"></label>
       <label class="dt-row">Stop loss<input type="number" step="any" min="0" id="dt-stop" placeholder="yok"></label>
       <label class="dt-row">Take profit<input type="number" step="any" min="0" id="dt-target" placeholder="yok"></label>
@@ -612,9 +626,10 @@ function keepRisk(t, percent) {
 }
 
 // sizeTicket keeps the ticket's lots and risk in step: the one typed last holds,
-// and the other follows from what a lot loses at the stop, the commission in it.
-// It says what is in the way: no stop to measure by, or a lot too large for it.
-function sizeTicket(t, entry, stop) {
+// and the other follows from what a lot loses at the stop, the commission in it, up to
+// the most the margin is enough for. It says what is in the way: no stop to measure by,
+// a lot too large for it, or the margin.
+function sizeTicket(t, entry, stop, most) {
   const lotsIn = $("#dt-lots", t.node), riskIn = $("#dt-risk", t.node), bal = state.view?.account?.balance || 0, s = t.spec;
   const lost = s && s.rate > 0 && entry > 0 && stop > 0
     ? -pnl({ side: t.side, entry, lots: 1, contract: s.contract, rate: s.rate, fee: feeAt(s, entry) }, stop) : 0;
@@ -628,8 +643,9 @@ function sizeTicket(t, entry, stop) {
   }
   const { lotStep, lotMin, lotMax } = s.spec, step = lotStep > 0 ? lotStep : 0.01, least = lotMin > 0 ? lotMin : step;
   const lots = Math.min(lotMax > 0 ? lotMax : Infinity, Math.floor(bal * t.risk / 100 / lost / step + 1e-9) * step);
-  lotsIn.value = +Math.max(lots, least).toFixed(8);
-  return lots < least ? `en küçük lot (${lotsText(least)}) bile bu riski aşar` : "";
+  lotsIn.value = +Math.max(Math.min(lots, most), least).toFixed(8);
+  if (lots < least) return `en küçük lot (${lotsText(least)}) bile bu riski aşar`;
+  return lots > most && most >= least ? `teminat en çok ${lotsText(most)} lota yetiyor, risk ${(most * lost / bal * 100).toFixed(2)}% olur` : "";
 }
 
 // syncTicket redraws the ticket from its inputs: the side and type chosen,
@@ -650,13 +666,19 @@ function syncTicket() {
   $(".dt-price", n).hidden = t.type === "market";
   let o = ticketOrder();
   const entry = o.type === "market" ? (ba ? (o.side === "short" ? ba.bid : ba.ask) : 0) : o.price;
-  const sizing = sizeTicket(t, entry, o.stop);
+  const can = t.spec?.rate > 0 && entry > 0 ? carries(t.spec, entry) : { lot: 0 }, has = o.type === "market" ? can.free : can.all;
+  const sizing = sizeTicket(t, entry, o.stop, mostLots(has, can.lot));
   o = ticketOrder();
+  const over = can.lot > 0 && !enough(has, can.lot, o.lots), label = $("#dt-most", n);
+  label.textContent = can.lot > 0 ? mostText(can, has) : "";
+  label.title = can.lot > 0 ? marginTip(can) : "";
   const no = refused(t.symbol);
   const parts = [], say = (text, cls = "", tip = null) => parts.push(el("span", { class: cls, title: tip }, inked(text)));
   if (no) say(no, "warn");
   else if (shut) say(`${shut}; limit ve stop emri açılışı bekler.`, "warn");
   if (sizing) say(sizing, "warn");
+  if (over) say(shortText(can, has), "warn");
+  else if (can.lot > 0 && !enough(can.free, can.lot, o.lots)) say(`boştaki teminat şimdi ${lotsText(mostLots(can.free, can.lot))} lota yetiyor; dolarken de yetmezse emir iptal olur`, "warn");
   if (t.spec && entry > 0 && o.lots > 0 && t.spec.rate > 0) {
     const pos = { side: o.side, entry, lots: o.lots, contract: t.spec.contract, rate: t.spec.rate, fee: feeAt(t.spec, entry) };
     const bal = state.view?.account?.balance || 0;
@@ -674,7 +696,7 @@ function syncTicket() {
   }
   refill($("#dt-read", n), ...parts);
   const go = $("#dt-go", n);
-  if (!t.sending) go.disabled = !!no;
+  if (!t.sending) go.disabled = !!no || over;
   const verb = o.side === "short" ? "SAT" : "AL";
   go.textContent = o.type === "market"
     ? `${verb} ${lotsText(o.lots || 0)} · piyasa`

@@ -95,7 +95,7 @@ func TestDemoSwap(t *testing.T) {
 	buy := func() (swap float64) {
 		t.Helper()
 		e.OnQuote("binance:BTCUSDT", demo.Quote{Bid: 100000, Ask: 100000, At: time.Now()})
-		w, got := do(t, h, "POST", "/api/demo/orders", `{"symbol":"binance:BTCUSDT","side":"long","type":"market","lots":0.5}`)
+		w, got := do(t, h, "POST", "/api/demo/orders", `{"symbol":"binance:BTCUSDT","side":"long","type":"market","lots":0.01}`)
 		wantStatus(t, w, http.StatusOK)
 		swap, _ = got["swap"].(float64)
 		return swap
