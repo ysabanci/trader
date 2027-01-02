@@ -29,12 +29,12 @@ func moreForexFirms(b *book) {
 	)
 
 	// The first phase of the Ability Challenge is let lose more than the rest.
-	ability := funded(steps(10, 5, 4, 0))
+	ability := steps(10, 5, 4, 0)
 	ability[0].DailyLossPct, ability[0].MaxLossPct = 7.5, 15
 	b.add("Audacity Capital",
 		with(Preset{Program: "Ability Challenge", Source: "https://audacity.capital/ability-challenge/", AssumedReset: true, Phases: ability,
 			Rules: server(Profile{DailyLossPct: 5, MaxLossPct: 10})}, fees, 5, 49, 10, 79, 25, 195, 50, 329, 100, 549, 200, 1049),
-		with(Preset{Program: "Ability One", Source: "https://audacity.capital/ability-one/", AssumedReset: true, Phases: funded(one(10, 0, 0)),
+		with(Preset{Program: "Ability One", Source: "https://audacity.capital/ability-one/", AssumedReset: true, Phases: one(10, 0, 0),
 			Rules: server(Profile{DailyLossPct: 3, MaxLossPct: 6, Note: "Fonlanınca en iyi gün toplam kârın %50'sini geçemez."})}, fees, 5, 69, 10, 99, 25, 249, 50, 399, 100, 699),
 	)
 
@@ -68,10 +68,10 @@ func moreForexFirms(b *book) {
 	const bright = "https://brightfunded.com/cfds/"
 	rollover := func(p Profile) Profile { p.Note = higher; return reset(p, 23, 30, "Europe/Berlin") }
 	b.add("BrightFunded",
-		with(Preset{Program: "1-Step Daily", Source: bright + "1-step-daily", Phases: funded(one(10, 0, 0)),
+		with(Preset{Program: "1-Step Daily", Source: bright + "1-step-daily", Phases: one(10, 0, 0),
 			Rules: rollover(Profile{DailyLossPct: 3, MaxLossPct: 6, MaxLossMode: TrailingLive, TrailStopsAtInitial: true})},
 			fees, 5, 53, 10, 104, 25, 211, 50, 319, 100, 533, 200, 1070),
-		with(Preset{Program: "2-Step Bright", Source: bright + "2-step-bright", Phases: funded(steps(8, 5, 0, 3)),
+		with(Preset{Program: "2-Step Bright", Source: bright + "2-step-bright", Phases: steps(8, 5, 0, 3),
 			Rules: rollover(Profile{DailyLossPct: 4, MaxLossPct: 8, ProfitableDayPct: 0.5})},
 			fees, 5, 50, 10, 93, 25, 201, 50, 297, 100, 512, 200, 1016),
 	)
@@ -102,7 +102,7 @@ func moreForexFirms(b *book) {
 		fees, 5, 80, 10, 116, 25, 236, 50, 480, 100, 622, 200, 1096)
 	nitro.Sizes = append(nitro.Sizes, Size{InitialBalance: 300000, Fee: 1622, DailyLossPct: 3, MaxLossPct: 6})
 	instant := func(name string, most float64, locks bool, pairs ...float64) Preset {
-		return with(Preset{Program: name, Source: ftm, Phases: []Phase{{Name: FundedPhase, MinTradingDays: 5}},
+		return with(Preset{Program: name, Source: ftm, Phases: []Phase{{Name: FundedPhase}},
 			Rules: server(Profile{DailyLossPct: 3, MaxLossPct: most, MaxLossMode: TrailingBalance, TrailStopsAtInitial: locks, BestDaySharePct: 15, Note: offer + higher})}, fees, pairs...)
 	}
 	b.add("Funded Trader Markets",
@@ -117,24 +117,24 @@ func moreForexFirms(b *book) {
 
 	const pro = "https://funderpro.com/checkout/"
 	b.add("FunderPro",
-		with(Preset{Program: "Classic", Source: pro, Phases: funded(steps(10, 5, 4, 0)),
+		with(Preset{Program: "Classic", Source: pro, Phases: steps(10, 5, 4, 0),
 			Rules: server(Profile{DailyLossPct: 5, DailyOfDayStart: true, MaxLossPct: 10})}, fees, 1, 29, 5, 69, 10, 109, 25, 219, 50, 319, 100, 539, 150, 799, 200, 989),
-		with(Preset{Program: "Pro", Source: pro, Phases: funded(steps(10, 8, 4, 0)),
+		with(Preset{Program: "Pro", Source: pro, Phases: steps(10, 8, 4, 0),
 			Rules: server(Profile{DailyLossPct: 5, DailyOfDayStart: true, MaxLossPct: 10})}, fees, 5, 75, 10, 129, 25, 239, 50, 419, 100, 659, 150, 979, 200, 1319),
-		with(Preset{Program: "One Phase", Source: pro, Phases: funded(one(10, 0, 0)),
+		with(Preset{Program: "One Phase", Source: pro, Phases: one(10, 0, 0),
 			Rules: server(Profile{DailyLossPct: 3, DailyOfDayStart: true, MaxLossPct: 6, BestDaySharePct: 40})}, fees, 5, 69, 10, 109, 25, 219, 50, 319, 100, 539, 150, 799, 200, 989),
 	)
 
 	const traderFund = "https://fundingtraders.com/"
 	twoStep := func(name string, days int, pairs ...float64) Preset {
-		return with(Preset{Program: name, Source: traderFund, AssumedReset: true, Phases: funded(steps(10, 5, days, 0)),
+		return with(Preset{Program: name, Source: traderFund, AssumedReset: true, Phases: steps(10, 5, days, 0),
 			Rules: server(Profile{DailyLossPct: 5, MaxLossPct: 10, Note: "Fonlanınca tek işlemde en çok %2 risk alınabilir; bu profil onu izlemez."})}, fees, pairs...)
 	}
 	b.add("Funding Traders",
 		twoStep("2-Step Pro10", 4, 5, 90, 10, 150, 25, 290, 50, 430, 100, 750, 200, 1250),
 		twoStep("2-Step Day", 0, 5, 79, 10, 129, 25, 259, 50, 379, 100, 669, 200, 1099, 500, 3297),
 		twoStep("2-Step Swing", 4, 5, 108, 10, 180, 25, 348, 50, 516, 100, 900, 200, 1500, 500, 4497),
-		with(Preset{Program: "1-Step", Source: traderFund, AssumedReset: true, Phases: funded(one(10, 4, 0)),
+		with(Preset{Program: "1-Step", Source: traderFund, AssumedReset: true, Phases: one(10, 4, 0),
 			Rules: server(Profile{DailyLossPct: 3, MaxLossPct: 10, MaxLossMode: TrailingBalance, BestDaySharePct: 50,
 				Note: "Günlük limit gün başındaki net değerden ölçülür. Tek işlemde en çok %2 risk alınabilir; bu profil onu izlemez."})},
 			fees, 5, 59, 10, 109, 25, 229, 50, 329, 100, 589, 200, 999, 500, 2997),
@@ -183,7 +183,7 @@ func moreForexFirms(b *book) {
 			Rules: eleven(Profile{DailyLossPct: 3, MaxLossPct: 6})}, fees, 250, 749, 500, 1499, 1000, 2999),
 	)
 
-	b.add("Ment Funding", with(Preset{Program: "One Step", Source: "https://mentfunding.com/", Phases: funded(one(10, 0, 0)),
+	b.add("Ment Funding", with(Preset{Program: "One Step", Source: "https://mentfunding.com/", Phases: one(10, 0, 0),
 		Rules: server(Profile{DailyLossPct: 5, DailyOfDayStart: true, MaxLossPct: 6, Note: "İlk ödemeden sonra taban başlangıç bakiyesine çıkar."})},
 		fees, 25, 250, 50, 450, 100, 750, 200, 1500, 400, 3000))
 

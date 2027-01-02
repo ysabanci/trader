@@ -1,0 +1,277 @@
+# What a funded account pays its trader and when, read on 2 January 2027 on the pages
+# named above the rows. A row is a firm's programmes (* is all of them) and its terms; a
+# line under it that begins with > is what the page says of it.
+#
+#   share 80                          the trader's part of the profit, in percent
+#   share 70 80 90                    of the first payout, of the second, of the rest
+#   share 90 until 10000 then 80      of the account's first dollars, of the rest
+#   every 14 days | every 5 weekdays  since the last payout, the first time since the first
+#                                     trade; "from start" since the account was opened,
+#                                     "from trade" since the first trade after a payout
+#   traded 5 | won 3 at 0.5%          days dealt on, days that made as much, since the last
+#   profit 2%                         what the account must stand above its deposit
+#   best 40% | best 50% of wins       the most one day may have made of the net profit, or
+#                                     of what the winning days made
+#   buffer 1% | part 50%              profit that stays, and the share of the rest paid out
+#   min 100 | net 50 | max 10000      a payout's least before and after the split, its most
+#   first: … , … | first 2: … , …     the first payout's terms, or the first two's, in place
+#                                     of the others
+#   cost 3% | cost 40                 taken off the trader's part for sending it
+#   refund 3                          the payout the evaluation's fee comes back with
+#   floor start | start+100 | down | reset
+#                                     a payout moves the overall floor up to the deposit, or
+#                                     so far above it; takes it down by as much; or starts it
+#                                     again from what is left
+#   secondhand | assumed              read on other people's pages; the share is stated
+#                                     nowhere, and the usual one stands for it
+#
+# An amount is in dollars, in percent of the account's size, or the size's own (50K:2000).
+
+## Alpha Capital
+https://help.alphacapitalgroup.uk/en/articles/10570531-bi-weekly-performance-fee
+Pro 6%, Pro 8%, Pro 10%: share 80; every 14 days; min 100; first: every 14 days, traded 5, min 100
+https://help.alphacapitalgroup.uk/en/articles/10102634-on-demand-performance-fee
+Swing, One 6%, One 10%, One 12%: share 80; profit 2%; best 40%; min 100
+
+## Apex
+https://pipback.com/blog/apex-trader-funding-2026-review
+*: share 100; won 5; best 50%; min 500; secondhand
+> Bir hesaptan en çok altı ödeme alınır.
+
+## AquaFunded
+https://help.aquafunded.com/en/articles/9250906-how-do-rewards-work
+One Step Standard, Two Step Standard, Two Step Elite: share 90; every 14 days from trade; min 100; cost 3%; refund 4; first 2: every 14 days from trade, min 100, max 100K:10000 200K:10000
+One Step Flex: share 90; every 14 days from trade; min 100; cost 3%; refund 4; first 2: every 14 days from trade, won 3 at 0.5%, min 100, max 100K:10000
+Two Step Pro: share 90; every 14 days from trade; best 50%; min 100; cost 3%; refund 4; first 2: every 14 days from trade, won 3 at 0.5%, best 50%, min 100, max 100K:10000 200K:10000
+
+## Atlas Funded
+https://www.atlasfunded.com/forex
+1-Step, 1-Step Pro, 2-Step Pro: share 80; every 14 days
+2-Step: share 80; every 14 days; refund 3
+
+## Audacity Capital
+https://audacity.capital/knowledge-center/ability-challenge/
+Ability Challenge: share 75; every 14 days; min 20; refund 1
+> Kâr %10'u geçince pay %85'e çıkar; burada %75 sayılır.
+https://audacity.capital/knowledge-center/ability-one/
+Ability One: share 75; every 14 days; best 50%; min 20
+> Kâr %10'u geçince pay %85'e çıkar; burada %75 sayılır.
+
+## BEM Funding
+https://bemfunding.com/faq/rewards/are-there-any-fees-or-limits-on-rewards
+One: share 80; net 150; cost 2%
+Classic: share 80; every 14 days; net 150; cost 2%
+
+## Blue Guardian
+https://blueguardian.com/faq/articles/18426605-how-payouts-work
+1 Step Standard, 2 Step Standard: share 85; every 14 days; min 100; cost 3%; refund 4
+1 Step Nano: share 85; every 7 days; won 5 at 0.5%; best 50%; min 100; cost 3%; refund 4
+2 Step Nano: share 80; every 14 days; best 50%; min 100; max 2%; cost 3%; refund 4
+
+## Blueberry Funded
+https://help.blueberryfunded.com/en/articles/12136624-prime-reward-structure
+Prime 2-Step: share 80; every 14 days from start; won 3 at 0.5%; min 100
+https://help.blueberryfunded.com/en/articles/14070623-1-step-challenge-complete-guide
+1-Step: share 80; every 14 days from start; won 3 at 0.5%; min 100
+https://help.blueberryfunded.com/en/articles/16387798-how-do-payouts-work-on-a-flex-1-step-account
+Flex 1 Step: share 85; every 14 days from start; profit 1%
+
+## Breakout
+https://intercom.help/breakoutprop/en/articles/11647224-when-can-i-request-a-payout-from-my-funded-account
+*: share 80; net 50
+
+## BrightFunded
+https://help.brightfunded.com/en/articles/18450309-how-do-payouts-work-on-1-step-daily
+1-Step Daily: share 80; every 1 days; buffer 1%; floor reset; first: buffer 1%
+> Ödeme, %1 tamponun üstündeki kârın tamamını alır.
+https://help.brightfunded.com/en/articles/18450312-how-do-payouts-work-on-2-step-bright
+2-Step Bright: share 80; every 14 days from trade
+
+## City Traders Imperium
+https://citytradersimperium.com/helpcenter/articles/12879000-how-do-i-request-a-payout/
+1-Step: share 80; min 100; floor down; first: won 7, profit 2%, min 100
+2-Step: share 80; min 100; first: won 7, profit 2%, min 100
+
+## Crypto Fund Trader
+https://cryptofundtrader.com/faqs/
+*: share 80
+
+## E8 Markets
+https://help.e8markets.com/en/articles/9323884-payout-request-on-e8-one
+One: share 80; best 40%; net 100
+https://help.e8markets.com/en/articles/18310577-e8-classic-v-2
+Classic: share 80; every 1 days; profit 100; first: profit 100
+https://help.e8markets.com/en/articles/13653464-payout-request-from-e8-pro
+Pro: share 80; every 1 days; profit 1%; part 50%; floor start; first: profit 1%, part 50%
+
+## Finotive Funding
+https://help.finotivefunding.com/en/articles/981-how-often-can-i-request-reward-payments-after-the-first-one
+Challenge 1-Step, Pro 1-Step: share 80; every 7 days; won 3 at 0.5%; profit 1%; first: won 3 at 0.5%, profit 1%
+Challenge 2-Step, Pro 2-Step: share 80; every 7 days; won 2 at 0.5%; profit 1%; first: won 2 at 0.5%, profit 1%
+Instant Standard: share 75; every 7 days; profit 1%
+Instant Lite: share 70; every 14 days; won 5 at 0.5%
+
+## Fintokei
+https://support.fintokei.com/en/articles/6538884-how-and-how-often-can-i-withdraw-my-performance-rewards-and-what-is-the-minimum-amount
+ProTrader: share 80; every 14 days; min 100
+SwiftTrader: share 90; every 14 days; profit 3%
+
+## For Traders
+https://help.fortraders.com/en/articles/11087568-how-does-the-14-day-reward-cycle-work
+*: share 80; every 14 days from start; won 3 at 0.5%; min 100; max 10000
+
+## FTMO
+https://ftmo.com/en/faq/how-do-i-withdraw-my-profits/
+2-Step: share 80; every 14 days; net 20; refund 1
+1-Step: share 90; every 14 days; best 50% of wins; net 20; floor reset
+
+## Funded Trader Markets
+https://fundedtradermarkets.com/faq/when-am-i-eligible-to-request-my-withdrawal-of-simulated-profits
+1-Step Nitro: share 90 until 10000 then 80; traded 5; best 45%; profit 1%; cost 2%; refund 3; floor start
+> Kripto ile ödemede kesinti %5'tir; burada Rise'ın %2'si sayılır.
+2-Step Plus: share 70; traded 5; profit 1%; cost 2%; refund 3
+> Kripto ile ödemede kesinti %5'tir; burada Rise'ın %2'si sayılır.
+Instant Standard, Instant Pro, Instant Plus: share 80; traded 5; best 15%; profit 1%; cost 2%; assumed
+> Kripto ile ödemede kesinti %5'tir; burada Rise'ın %2'si sayılır.
+
+## FundedNext
+https://help.fundednext.com/en/articles/10701585-how-often-will-i-receive-my-performance-reward
+Stellar 2-Step: share 80; every 14 days; net 20; refund 1; first: every 21 days, net 20
+Stellar 1-Step: share 80; every 5 weekdays; net 20; refund 3
+Stellar Lite: share 80; every 10 weekdays; net 20; refund 3
+
+## FunderPro
+https://support.funderpro.com/en/articles/419844-how-does-reward-frequency-and-eligibility-work-for-funderpro-challenges
+Classic: share 80; every 14 days; profit 100; refund 1
+One Phase: share 80; every 14 days; profit 100; best 40%; refund 1
+Pro: share 90; every 7 days; profit 1%
+> Satın alırken günlük ödemeyi seçtiysen pay %60'tır; burada haftalık ödeme sayılır.
+
+## Funding Traders
+https://fundingtraders.com/help/en/articles/13399206-2-step-pro
+2-Step Pro10: share 80; every 21 days; traded 2; min 50; refund 2
+https://fundingtraders.com/help/en/articles/17589312-2-step-day-swing
+2-Step Day: share 80; every 21 days; traded 4; min 50; refund 2
+2-Step Swing: share 70 80 90; every 21 days; traded 2; min 50; refund 2
+https://fundingtraders.com/help/en/articles/13615032-1-step-pro
+1-Step: share 80; every 21 days; traded 2; best 50%; min 50; refund 2
+
+## FundingPips
+https://proptradingvibes.com/blog/fundingpips-payout-rules
+*: share 80; every 14 days; profit 1%; secondhand
+
+## FXIFY
+https://fxify.com/fast-payouts/
+*: share 80; every 14 days; min 50; assumed; first: traded 1, min 50
+
+## Goat Funded Trader
+https://help.goatfundedtrader.com/rewards.html
+*: share 80; every 14 days; won 4 at 0.5%; min 100; first 2: every 14 days, won 4 at 0.5%, min 100, max 6% 10000
+> Fonlanmış hesapta bir günün 4.000 $'ı aşan kârı silinir; burada silinmez.
+
+## HyroTrader
+https://www.hyrotrader.com/faq/hyrotrader-account/how-can-i-withdraw-my-profits/
+*: share 80; refund 1
+
+## IC Funded
+https://icfunded.com/
+2 Steps: share 80; refund 3; assumed
+> Firma payını ve ödemenin ne sıklıkta alındığını yazmıyor.
+Instant Funding: share 80; assumed
+> Firma payını ve ödemenin ne sıklıkta alındığını yazmıyor.
+
+## Instant Funding
+https://instantfunding.com/help/payouts/
+One-Phase Lite: share 80; every 7 days; profit 1.5%; first: profit 1.5%
+https://instantfunding.com/help/payout-on-demand/
+One-Phase Pro, Two-Phase: share 80; profit 1.5%; best 40%
+
+## Lark Funding
+https://helpdesk.larkfunding.com/en/articles/8117403-how-do-payouts-work
+*: share 80; every 14 days; min 100; cost 40
+
+## Leveraged
+https://getleveraged.com/faq/payouts-and-profit-split/
+Leveraged ONE, Turbo: share 80; every 14 days; won 3 at 0.5%; best 20%; refund 3
+Sprint: share 80; every 14 days; refund 3; first:
+Executive: share 80; every 14 days; won 3 at 0.5%; refund 3
+
+## Maven Trading
+https://maventrading.com/challenges/2-step
+*: share 80; every 10 weekdays; min 20
+
+## Ment Funding
+https://mentfunding.com/
+*: share 75; every 30 days; floor start; first:
+
+## Mubite
+https://mubite.com/en/how-it-works
+One-Step Pro: share 80; every 14 days; won 3 at 0.5%; first: won 3 at 0.5%, max 2.5%
+One-Step Lite, Two-Step Pro: share 80; every 14 days; won 3 at 0.5%; refund 1; first: won 3 at 0.5%, max 2.5%
+
+## MyFundedFutures
+https://help.myfundedfutures.com/en/articles/13745661-payout-policy-overview-best-and-fastest-prop-firm-payouts
+Builder: share 80; best 50%; buffer 25K:1100 50K:2100 100K:3100 150K:4600; min 25K:250 50K:500 100K:500 150K:500; max 25K:1000 50K:2000; floor start+100
+Rapid, Rapid EOD: share 90; every 1 days; buffer 25K:1100 50K:2100 100K:3100 150K:4600; min 500
+https://help.myfundedfutures.com/en/articles/17573707-comprehensive-look-into-redesigned-pro-plan
+Pro: share 80; every 14 days; buffer 50K:2100 100K:3100 150K:4600; min 1000; floor start+100
+https://help.myfundedfutures.com/en/articles/18543937-signature-plans-a-comprehensive-guide
+Signature: share 80; min 5K:100 10K:250 20K:250
+
+## Nordic Funder
+https://www.nordicfunder.com/programs/fx-cfd/
+*: share 80; every 14 days; floor start; first:
+
+## OneFunded
+https://help.onefunded.com/your-first-payout/
+Flash (1-step): share 80; every 14 days; best 50%; net 100; max 10000; refund 3
+Core (2-step): share 80; every 14 days; net 100; max 10000; refund 3
+Value (2-step): share 80; every 14 days; best 15%; net 100; max 10000
+
+## QT Funded
+https://qtfunded.quanttekel.com/payouts.html
+QT One: share 70; traded 4
+QT Two, QT Power: share 80; every 14 days
+
+## SFX Funded
+https://sfxfunded.com/help/partial-withdrawal
+1-Step Pro, 2-Step Pro: share 85; every 14 weekdays; profit 2%; refund 5
+1-Step Flex, 2-Step Flex: share 85; every 14 weekdays; profit 2%; best 50%; refund 5
+
+## The Trading Pit
+https://support.thetradingpit.com/en/articles/835093-cfd-prime-swing-rewards
+Prime 1-Phase, Prime 2-Phase: share 80; every 14 days; won 3 at 0.5%; min 100; cost 1%; refund 3
+Prime 1-Phase 100K+: share 80; every 14 days; won 3 at 0.5%; best 50%; min 100; cost 1%; refund 3
+
+## The5ers
+https://the5ers.com/high-stakes/
+High Stakes, High Stakes Classic: share 80; every 14 days; min 50K:300 100K:500; max 50K:3000 100K:4000; refund 1
+https://the5ers.com/hyper-growth/
+Pro Growth: share 75; every 14 days
+Hyper Growth: share 50; every 14 days
+> Hesap büyüdükçe pay da büyür; burada hesap büyümez.
+https://the5ers.com/bootcamp/
+Bootcamp 20K, Bootcamp 100K, Bootcamp 250K: share 50; every 14 days
+> Hesap büyüdükçe pay da büyür; burada hesap büyümez.
+
+## ThinkCapital
+https://www.thinkcapital.com/lightning/
+*: share 80; every 14 days
+
+## Top One Trader
+https://help.toponetrader.com/en/articles/15146735-when-can-i-request-a-payout-1-step-flash
+One-Step: share 80; every 14 days from start; won 3 at 0.5%; profit 2%; floor start
+https://help.toponetrader.com/en/articles/15164961-2-step-pro-v2-when-can-i-request-a-payout
+Two-Step: share 85; every 14 days; won 3 at 0.5%; profit 3%; max 6%; refund 4
+
+## Topstep
+https://help.topstep.com/en/articles/8284233-topstep-payout-policy
+*: share 90; won 5 at 150; part 50%; min 125; max 50K:2000 100K:3000 150K:5000; floor start
+
+## TradeDay
+https://www.tradeday.com/rules-and-fees
+*: share 50 until 4000 then 80; min 250
+
+## WSFunded
+https://wsfunded.com/en
+*: share 80; every 10 days; won 4; first: every 15 days, won 4

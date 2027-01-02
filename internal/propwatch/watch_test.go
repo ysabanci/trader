@@ -345,12 +345,15 @@ func TestCorrectRefusesWhatCannotBeOffered(t *testing.T) {
 			t.Errorf("%s kabul edildi", name)
 		}
 	}
-	// The firm, its page and its name stay the program's.
+	// The firm, its page and its name stay the program's, and so does the account the
+	// tests lead to where a correction leaves it out.
 	p.Source, p.Rules.Firm, p.Rules.Name = "https://kotu.example", "Başka", "x"
+	p.Phases = slices.DeleteFunc(slices.Clone(p.Phases), func(x prop.Phase) bool { return x.Name == prop.FundedPhase })
 	if err := r.Correct(p); err != nil {
 		t.Fatal(err)
 	}
-	if got := r.offer(t, "Topstep", "Trading Combine"); got.Source == "https://kotu.example" || got.Rules.Firm != "Topstep" || got.Rules.Name != "" {
+	if got := r.offer(t, "Topstep", "Trading Combine"); got.Source == "https://kotu.example" || got.Rules.Firm != "Topstep" || got.Rules.Name != "" ||
+		len(got.Phases) != 2 || got.Phases[1].Name != prop.FundedPhase {
 		t.Fatalf("düzeltme firmayı değiştirdi: %+v", got)
 	}
 }

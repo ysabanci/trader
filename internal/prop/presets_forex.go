@@ -5,12 +5,12 @@ func forexFirms(b *book) {
 	const ftmo = "https://ftmo.com/en/trading-objectives/"
 	b.add("FTMO",
 		with(Preset{
-			Program: "2-Step", Source: ftmo, FeeCurrency: "EUR", Phases: funded(steps(10, 5, 4, 0)),
+			Program: "2-Step", Source: ftmo, FeeCurrency: "EUR", Phases: steps(10, 5, 4, 0),
 			Rules: reset(Profile{DailyLossPct: 5, MaxLossPct: 10,
 				Note: "Swing hesabında (17 Aralık 2026'dan sonra, bazı ülkelerde) günlük limit %3, Faz 2 hedefi %6."}, 0, 0, "Europe/Prague"),
 		}, fees, 10, 89, 25, 250, 50, 345, 100, 540, 200, 1080),
 		with(Preset{
-			Program: "1-Step", Source: ftmo, FeeCurrency: "EUR", Phases: funded(one(10, 0, 0)),
+			Program: "1-Step", Source: ftmo, FeeCurrency: "EUR", Phases: one(10, 0, 0),
 			Rules: reset(Profile{DailyLossPct: 3, MaxLossPct: 10, MaxLossMode: TrailingEOD, BestDaySharePct: 50,
 				Note: "Taban en yüksek gün sonu bakiyesini izler ve başlangıçta durmaz. En iyi gün, toplam kârın %50'sini geçemez (12 Ekim 2026'dan sonraki hesaplar)."}, 0, 0, "Europe/Prague"),
 		}, fees, 10, 79, 25, 199, 50, 319, 100, 499, 200, 999),
@@ -19,15 +19,15 @@ func forexFirms(b *book) {
 	const fnext = "https://fundednext.com/cfds/"
 	b.add("FundedNext",
 		with(Preset{
-			Program: "Stellar 2-Step", Source: fnext + "stellar-2-step", Phases: funded(steps(8, 5, 5, 0)),
+			Program: "Stellar 2-Step", Source: fnext + "stellar-2-step", Phases: steps(8, 5, 5, 0),
 			Rules: server(Profile{DailyLossPct: 5, MaxLossPct: 10}),
 		}, fees, 6, 59.99, 15, 119.99, 25, 199.99, 50, 299.99, 100, 549.99, 200, 1099.99),
 		with(Preset{
-			Program: "Stellar 1-Step", Source: fnext + "stellar-1-step", Phases: funded(one(10, 2, 0)),
+			Program: "Stellar 1-Step", Source: fnext + "stellar-1-step", Phases: one(10, 2, 0),
 			Rules: server(Profile{DailyLossPct: 3, MaxLossPct: 6}),
 		}, fees, 6, 65.99, 15, 129.99, 25, 219.99, 50, 329.99, 100, 569.99, 200, 1099.99),
 		with(Preset{
-			Program: "Stellar Lite", Source: fnext + "stellar-lite", Phases: funded(steps(8, 4, 2, 0)),
+			Program: "Stellar Lite", Source: fnext + "stellar-lite", Phases: steps(8, 4, 2, 0),
 			Rules: server(Profile{DailyLossPct: 4, MaxLossPct: 8}),
 		}, fees, 5, 32.99, 10, 59.99, 25, 139.99, 50, 229.99, 100, 399.99, 200, 798.99),
 	)
@@ -40,12 +40,13 @@ func forexFirms(b *book) {
 		tight.DailyLossPct, tight.MaxLossPct = 4, 8
 		return Preset{
 			Program: name, Source: "https://the5ers.com/high-stakes/", Rules: r,
-			Phases: funded(steps(target, 5, 0, 3)), Sizes: append(fees(r, small...), fees(tight, large...)...),
+			Phases: steps(target, 5, 0, 3), Sizes: append(fees(r, small...), fees(tight, large...)...),
 		}
 	}
 	bootcamp := func(name string, fee float64, sizes ...float64) Preset {
 		r := server(Profile{MaxLossPct: 5, Note: "Üç adım, her adımda hesap büyür; hedef ve limit aynıdır. Ücret ilk adımda bir kez ödenir. Fonlanınca toplam limit %4'e iner ve %3 günlük durdurma gelir."})
-		p := Preset{Program: name, Source: "https://the5ers.com/bootcamp/", Rules: r, Phases: one(6, 0, 0)}
+		p := Preset{Program: name, Source: "https://the5ers.com/bootcamp/", Rules: r,
+			Phases: Funded(one(6, 0, 0), Phase{Name: FundedPhase, DailyLossPct: 3, DailyPauses: true, MaxLossPct: 4})}
 		for _, s := range sizes {
 			p.Sizes = append(p.Sizes, fees(r, s, fee)...)
 		}
@@ -99,6 +100,8 @@ func forexFirms(b *book) {
 			Rules: server(Profile{DailyLossPct: daily, DailyOfDayStart: true, MaxLossPct: most, MaxLossMode: TrailingBalance, TrailStopsAtInitial: true, Note: higher}),
 		}, fees, pairs...)
 	}
+	six := alphaOne("One 6%", 6, 3, 4, 5, 37, 10, 67, 25, 157, 50, 237, 100, 397, 200, 647)
+	six.Phases = Funded(six.Phases, Phase{Name: FundedPhase, DailyLossPct: 4})
 	b.add("Alpha Capital",
 		with(Preset{
 			Program: "Pro 6%", Source: alpha, Phases: steps(6, 6, 3, 0),
@@ -116,7 +119,7 @@ func forexFirms(b *book) {
 			Program: "Swing", Source: alpha, Phases: steps(10, 5, 3, 0),
 			Rules: server(Profile{DailyLossPct: 5, DailyOfDayStart: true, MaxLossPct: 10}),
 		}, fees, 5, 70, 10, 147, 25, 247, 50, 357, 100, 577, 200, 1097),
-		alphaOne("One 6%", 6, 3, 4, 5, 37, 10, 67, 25, 157, 50, 237, 100, 397, 200, 647),
+		six,
 		alphaOne("One 10%", 10, 4, 6, 5, 47, 10, 87, 25, 187, 50, 277, 100, 477, 200, 947),
 		alphaOne("One 12%", 12, 5, 8, 5, 57, 10, 107, 25, 217, 50, 347, 100, 587),
 	)
@@ -222,7 +225,7 @@ func forexFirms(b *book) {
 			Rules: server(Profile{DailyLossPct: 3, MaxLossPct: 6, MaxLossMode: TrailingBalance, TrailStopsAtInitial: true}),
 		}, fees, 5, 59, 10, 99, 25, 199, 50, 299, 100, 499),
 		with(Preset{
-			Program: "Two Step", Source: think + "dual-step/", AssumedReset: true, Phases: steps(9, 5, 3, 0),
+			Program: "Two Step", Source: think + "dual-step/", AssumedReset: true, Phases: Funded(steps(9, 5, 3, 0), Phase{Name: FundedPhase, MaxLossPct: 8}),
 			Rules: server(Profile{DailyLossPct: 4, MaxLossPct: 7, Note: "Fonlanınca toplam limit %8 olur."}),
 		}, fees, 5, 59, 10, 99, 25, 199, 50, 299, 100, 499),
 		with(Preset{
@@ -247,7 +250,7 @@ func forexFirms(b *book) {
 			fees, 50, 469, 100, 744, 200, 1484),
 		with(Preset{Program: "Instant Standard", Source: finotive + "instant-standard", Phases: []Phase{{Name: FundedPhase}}, Rules: fin(3.5, 7)},
 			fees, 2.5, 150, 5, 275, 10, 500, 25, 1100, 50, 1900, 100, 3275),
-		with(Preset{Program: "Instant Lite", Source: finotive + "instant-lite", Phases: []Phase{{Name: FundedPhase, MinProfitableDays: 5}}, Rules: fin(3, 6)},
+		with(Preset{Program: "Instant Lite", Source: finotive + "instant-lite", Phases: []Phase{{Name: FundedPhase}}, Rules: fin(3, 6)},
 			fees, 2.5, 75, 5, 139, 10, 250, 25, 550, 50, 950, 100, 1639),
 	)
 }

@@ -105,7 +105,8 @@ func (w *Watcher) presets() []prop.Preset {
 		// A correction outlives an update of the program only while it is the
 		// newer reading of the two.
 		if e, ok := w.edits[key(p.Firm, p.Program)]; ok && e.Read >= p.Read {
-			p.Rules, p.Phases, p.Sizes, p.Read = e.Rules, e.Phases, e.Sizes, e.Read
+			funded := p.Phases[len(p.Phases)-1]
+			p.Rules, p.Phases, p.Sizes, p.Read = e.Rules, prop.Funded(e.Phases, funded), e.Sizes, e.Read
 			list[i] = p
 		}
 	}

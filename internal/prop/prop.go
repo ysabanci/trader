@@ -359,6 +359,15 @@ func checkFloors(p Profile, pt Point, cur *Day, maxLimit, peak float64) *Breach 
 	return nil
 }
 
+// Funded is the account that follows the test p is, where its programme does not say:
+// the same limits with nothing left to reach.
+func (p Profile) Funded() Profile {
+	p.Name += " · " + FundedPhase
+	p.Phase, p.ID = FundedPhase, 0
+	p.ProfitTargetPct, p.MinTradingDays, p.MinProfitableDays, p.BestDaySharePct = 0, 0, 0, 0
+	return p
+}
+
 // MaxFloor is the equity below which the overall limit closes the account,
 // given the highest balance (or equity, for a live trail) the account reached.
 //

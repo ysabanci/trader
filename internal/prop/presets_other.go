@@ -84,12 +84,16 @@ func futuresFirms(b *book) {
 			Rules: server(Profile{MaxLossPct: 4, MaxLossMode: TrailingEOD, BestDaySharePct: share, Note: note}),
 		}
 	}
+	// The floor these two hang from the day's close follows the open profit too, once funded.
+	live := func(tests []Phase) []Phase {
+		return Funded(tests, Phase{Name: FundedPhase, MaxLossMode: TrailingLive})
+	}
 	signature := mffu("Signature", "signature", one(10, 1, 0), 0, "Tek ücret.", future(5, 125, 0, 250), future(10, 233, 0, 500), future(20, 467, 0, 1000))
 	signature.Rules.MaxLossMode = Static
 	b.add("MyFundedFutures",
 		mffu("Builder", "builder", one(6, 1, 0), 0, "Günlük limit (50K'da $1,000) hesabı kapatmaz, yalnız günü durdurur; istersen aşağıya ekle. 50K'da $1,500 düşüşlü seçenek de var.",
 			future(25, 105, 0, 1000), future(50, 153, 0, 2000), future(100, 282, 0, 3000), future(150, 398, 0, 4500)),
-		mffu("Rapid", "rapid", one(6, 2, 0), 50, "Fonlanınca düşüş gün içi takibe döner.",
+		mffu("Rapid", "rapid", live(one(6, 2, 0)), 50, "Fonlanınca düşüş gün içi takibe döner.",
 			future(25, 145, 0, 1000), future(50, 209, 0, 2000), future(100, 356, 0, 3000), future(150, 463, 0, 4500)),
 		mffu("Rapid EOD", "rapid-eod", one(6, 4, 0), 30, "", future(25, 162, 0, 1000), future(50, 275, 0, 2000)),
 		mffu("Pro", "pro", one(6, 2, 0), 50, "", future(50, 265, 0, 2000), future(100, 401, 0, 3000), future(150, 557, 0, 4500)),
@@ -98,7 +102,7 @@ func futuresFirms(b *book) {
 
 	day := func(name string, mode DrawdownMode, sizes ...Size) Preset {
 		return Preset{
-			Program: name, Source: "https://www.tradeday.com/rules-and-fees", AssumedReset: true, Phases: one(6, 5, 0), Sizes: sizes,
+			Program: name, Source: "https://www.tradeday.com/rules-and-fees", AssumedReset: true, Phases: live(one(6, 5, 0)), Sizes: sizes,
 			Rules: server(Profile{MaxLossPct: 4, MaxLossMode: mode, TrailStopsAtInitial: true, BestDaySharePct: 30,
 				Note: "Günlük limit yok. Daha pahalı Fast Pass'te 3 gün yeter ve en iyi gün payı %45'tir."}),
 		}
