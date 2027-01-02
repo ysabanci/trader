@@ -2,7 +2,7 @@
 // chart, lost to the day's limit and locked, started again, passed, carried to
 // its next phase and left; the chooser between it and the free demo; what the
 // Denemeler page and the Pano make of them; and one deleted from there.
-import { open, tally, sleep, syntheticPrice } from "./lib.mjs";
+import { open, tally, sleep, bitcoinAt, dealThat } from "./lib.mjs";
 
 const { check, print } = tally();
 const b = await open({ width: 1440, height: 900 });
@@ -15,35 +15,7 @@ const text = (sel) => js(`(document.querySelector(${JSON.stringify(sel)})?.inner
 const click = async (sel, wait = 900) => { await js(`document.querySelector(${JSON.stringify(sel)}).click()`); await sleep(wait); };
 
 const SYM = "binance:BTCUSDT";
-const ahead = (ms) => syntheticPrice("BTCUSDT", 90000, ms);
-
-// tradeThat waits for the moment from which the market goes one way by enough,
-// and deals so that it makes (or, against it, loses) amount: the lots come from
-// the move, and the way there never gives back half of what the limit allows.
-async function tradeThat(wins, amount, room) {
-  let best = null;
-  const now = Date.now() + 2000;
-  for (let from = now; from < now + 60e3; from += 1000) {
-    for (const up of [1, -1]) {
-      let back = 0;
-      for (let t = 3; t <= 90; t++) {
-        const move = up * (ahead(from + t * 1000) - ahead(from));
-        back = Math.min(back, move);
-        const lots = amount / (move * 0.8);
-        if (move >= 25 && -back * lots < room / 2) { if (!best || from + t * 1000 < best.end) best = { from, end: from + t * 1000, up, lots, move }; break; }
-      }
-    }
-  }
-  if (!best) throw new Error("önümüzdeki dakikada yeterli hareket yok");
-  await sleep(Math.max(0, best.from - Date.now()));
-  const long = (best.up > 0) === wins, v = await view(), lots = Number(best.lots.toFixed(2));
-  const o = await postJSON("/api/demo/orders", { demo: v.account.id, symbol: SYM, side: long ? "long" : "short", type: "market", lots });
-  if (wins && o.status === 200) {
-    const px = o.body.entry + (long ? 1 : -1) * amount / lots;
-    await postJSON(`/api/demo/positions/${o.body.id}`, { stop: 0, target: +px.toFixed(2) });
-  }
-  return o;
-}
+const tradeThat = (...how) => dealThat(postJSON, view, ...how);
 
 try {
   await load(SYM, "15m", 5000);
@@ -53,8 +25,8 @@ try {
   await postJSON("/api/demo/reset", { balance: 100000 });
   if (await js(`document.getElementById('demo-quick').hidden`)) await click("#btn-demo", 1500);
   const near = await js(`fetch('/api/quote?symbol=${SYM}').then((r) => r.json()).then((q) => q.price)`).catch(() => 0);
-  const told = Math.abs((near || 0) - ahead(Date.now()));
-  check("T0 yapay fiyat testin hesabıyla aynı", near > 0 ? told < 60 : true, `${near} / ${ahead(Date.now()).toFixed(2)}`);
+  const told = Math.abs((near || 0) - bitcoinAt(Date.now()));
+  check("T0 yapay fiyat testin hesabıyla aynı", near > 0 ? told < 60 : true, `${near} / ${bitcoinAt(Date.now()).toFixed(2)}`);
   check("T1 serbest demo: seçici ve limit yok, Sıfırla var", await js(`document.getElementById('dd-demo').hidden && document.getElementById('dd-trial').hidden && document.getElementById('dd-reset').textContent === 'Sıfırla'`));
 
   // A new demo, by firm, programme and size.
@@ -98,7 +70,7 @@ try {
   await postJSON("/api/demo/fees", { fees: "none" });
   const won = await tradeThat(true, 61, 38);
   v = await until((x) => x.account.state !== "open", 150e3); await sleep(1500);
-  check("T12 hedef tamamlanınca geçti", won.status === 200 && v.account.state === "passed" && v.account.balance >= 2060 && v.trial?.next === "Faz 2", JSON.stringify(v.account).slice(0, 260));
+  check("T12 hedef tamamlanınca geçti", won.status === 200 && v.account.state === "passed" && v.account.balance >= 2060 && v.books[v.account.name].next === "Faz 2", JSON.stringify(v.account).slice(0, 260));
   const good = await text("#dd-trial");
   const tally = await text("#dd-trials");
   check("T13 bölmede Geçti ve sıradaki aşama, altında sayılar", /^Geçti \+\d/.test(good) && /Faz 2 aşamasını başlat/.test(good) && tally === "1 geçti · 1 kaldı ›", `${good} | ${tally}`);
