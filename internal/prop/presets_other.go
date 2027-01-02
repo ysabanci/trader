@@ -31,12 +31,12 @@ func cryptoFirms(b *book) {
 	const hyro = "https://www.hyrotrader.com/trading-rules/"
 	b.add("HyroTrader",
 		with(Preset{
-			Program: "One-Step", Source: hyro, AssumedReset: true, Phases: one(10, 3, 0),
-			Rules: reset(Profile{DailyLossPct: 4, MaxLossPct: 8, Note: "Tek bir gün, kâr hedefinin en çok %40'ı kadar sayılır."}, 0, 0, "UTC"),
+			Program: "One-Step", Source: hyro, Phases: one(10, 3, 0),
+			Rules: reset(Profile{DailyLossPct: 4, MaxLossPct: 8, Note: "Günlük limit gece yarısındaki net değerden ölçülür. Tek bir gün, kâr hedefinin en çok %40'ı kadar sayılır."}, 0, 0, "UTC"),
 		}, unpriced, 100),
 		with(Preset{
-			Program: "Two-Step", Source: hyro, AssumedReset: true, Phases: steps(10, 5, 4, 0),
-			Rules: reset(Profile{DailyLossPct: 5, MaxLossPct: 10, Note: "Tek bir gün, kâr hedefinin en çok %40'ı kadar sayılır."}, 0, 0, "UTC"),
+			Program: "Two-Step", Source: hyro, Phases: steps(10, 5, 4, 0),
+			Rules: reset(Profile{DailyLossPct: 5, MaxLossPct: 10, Note: "Günlük limit gece yarısındaki net değerden ölçülür. Tek bir gün, kâr hedefinin en çok %40'ı kadar sayılır."}, 0, 0, "UTC"),
 		}, unpriced, 100),
 	)
 
@@ -80,8 +80,8 @@ func futuresFirms(b *book) {
 	const mff = "https://myfundedfutures.com/plans/"
 	mffu := func(name, page string, phases []Phase, share float64, note string, sizes ...Size) Preset {
 		return Preset{
-			Program: name, Source: mff + page, AssumedReset: true, Phases: phases, Sizes: sizes,
-			Rules: server(Profile{MaxLossPct: 4, MaxLossMode: TrailingEOD, BestDaySharePct: share, Note: note}),
+			Program: name, Source: mff + page, Phases: phases, Sizes: sizes,
+			Rules: reset(Profile{MaxLossPct: 4, MaxLossMode: TrailingEOD, BestDaySharePct: share, Note: note}, 18, 0, "America/New_York"),
 		}
 	}
 	// The floor these two hang from the day's close follows the open profit too, once funded.

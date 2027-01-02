@@ -124,6 +124,8 @@ func TestSentencesInTheRealDictionary(t *testing.T) {
 		"📈 Demo BTC long 0.1 @ 75,010 (limit doldu)":                                                                "📈 Demo BTC long 0.1 @ 75,010 (limit filled)",
 		"📈 Demo BTC long 0.1 @ 75,010 (limit doldu) · 14:05 mumunda":                                                "📈 Demo BTC long 0.1 @ 75,010 (limit filled) · 14:05 candle",
 		"⏸ FTMO 2-Step 100K · Faz 1 bugünlük durdu: günlük zarar limiti doldu":                                      "⏸ FTMO 2-Step 100K · Phase 1 paused for today: daily loss limit reached",
+		"Breakout hesabında kripto yok":                                                                             "Breakout accounts have no crypto",
+		"Yazmadığı piyasa: enerji · endeks. Demoda geri çevrilmiyor.":                                               "Market it says nothing of: energy · indices. The demo doesn't refuse it.",
 	} {
 		if got := d.Say(tr); got != en {
 			t.Errorf("%q: %q, beklenen %q", tr, got, en)

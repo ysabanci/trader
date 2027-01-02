@@ -1784,6 +1784,63 @@ Earliest
 İşlem yapılan gün
 Days traded
 
+süre hesabın açılışından
+counted from the account's opening
+
+süre ödemeden sonraki ilk işlemden
+counted from the first trade after a payout
+
+`${ask.traded} işlem günü`
+`${ask.traded} trading day${ask.traded === 1 ? "" : "s"}`
+
+`${ask.won} kârlı gün (en az ${cash(ask.wonMin)})`
+`${ask.won} profitable day${ask.won === 1 ? "" : "s"} (at least ${cash(ask.wonMin)})`
+
+`${ask.won} kârlı gün`
+`${ask.won} profitable day${ask.won === 1 ? "" : "s"}`
+
+`kâr en az ${cash(ask.profit)}`
+`profit of at least ${cash(ask.profit)}`
+
+`en iyi gün kârlı günlerin en çok ${pct(ask.bestPct)} kadarı`
+`best day no more than ${pct(ask.bestPct)} of the profitable days`
+
+`en iyi gün kârın en çok ${pct(ask.bestPct)} kadarı`
+`best day no more than ${pct(ask.bestPct)} of the profit`
+
+`${cash(ask.buffer)} tampon hesapta kalır`
+`${cash(ask.buffer)} stays in the account as a buffer`
+
+`kârın en çok ${pct(ask.partPct)} kadarı çekilir`
+`no more than ${pct(ask.partPct)} of the profit at a time`
+
+`ödeme en az ${cash(ask.min)}`
+`payout of at least ${cash(ask.min)}`
+
+`eline geçen en az ${cash(ask.minNet)}`
+`at least ${cash(ask.minNet)} reaching you`
+
+`ödeme en çok ${cash(ask.max)}`
+`payout of at most ${cash(ask.max)}`
+
+`ilk ${rule.firsts} ödeme`
+`first ${rule.firsts} payouts`
+
+ilk ödeme
+first payout
+
+koşulsuz
+no conditions
+
+`ödemeden sonra toplam limitin tabanı ${cash(rule.floorAt || 0)}`
+`after a payout the max loss floor is ${cash(rule.floorAt || 0)}`
+
+ödemeden sonra toplam limitin tabanı alınan kadar iner
+after a payout the max loss floor falls by as much
+
+ödemeden sonra toplam limit kalandan yeniden ölçülür
+after a payout the max loss is measured anew from what is left
+
 `En az ${cash(due.wonMin)} kârlı gün`
 `Days up at least ${cash(due.wonMin)}`
 
@@ -2592,8 +2649,8 @@ Istanbul
 
 New York
 
-`${p.dailyLossPct}%${p.dailyPauses ? " (günü durdurur)" : ""} · ${resetTime(p)} ${zone}`
-`${p.dailyLossPct}%${p.dailyPauses ? " (pauses the day)" : ""} · ${resetTime(p)} ${zone}`
+`${p.dailyLossPct}%${p.dailyPauses ? " (günü durdurur)" : ""} · ${resetText(p)}`
+`${p.dailyLossPct}%${p.dailyPauses ? " (pauses the day)" : ""} · ${resetText(p)}`
 
 Asgari gün
 Min. days
@@ -2644,6 +2701,143 @@ Phase
 
 Boyut
 Size
+
+# firmfacts.js
+
+Firma bilgileri
+Firm information
+
+Firmalar
+Firms
+
+Kurallar
+Rules
+
+Sıfırlama
+Day reset
+
+komisyon almıyor
+takes no commission
+
+yalnız fonlanınca
+only once funded
+
+fonlanınca
+once funded
+
+`${inK(w.from)} ve üstü`
+`${inK(w.from)} and up`
+
+`günlük ${x.dailyLossPct}%`
+`daily ${x.dailyLossPct}%`
+
+`toplam ${x.maxLossPct}% ${MODE_LABEL[x.maxLossMode] || ""}`
+`max loss ${x.maxLossPct}% ${MODE_LABEL[x.maxLossMode] || ""}`
+
+`toplam ${MODE_LABEL[x.maxLossMode]}`
+`max loss ${MODE_LABEL[x.maxLossMode]}`
+
+`en az ${x.minTradingDays} işlem günü`
+`at least ${x.minTradingDays} trading day${x.minTradingDays === 1 ? "" : "s"}`
+
+`en az ${x.minProfitableDays} kârlı gün (${r.profitableDayPct}%)`
+`at least ${x.minProfitableDays} profitable day${x.minProfitableDays === 1 ? "" : "s"} (${r.profitableDayPct}%)`
+
+`en iyi gün ≤ ${x.bestDaySharePct}%`
+`best day ≤ ${x.bestDaySharePct}%`
+
+en iyi gün sınırı yok
+no limit on the best day
+
+günlük limit yalnız günü durdurur
+the daily limit only stops the day
+
+günlük limit o günün açılış bakiyesinden
+daily limit from that day's opening balance
+
+takip başlangıç bakiyesinde durur
+stops trailing at the starting balance
+
+`tutarlar ${inK(p.sizes[0].initialBalance)} hesap için`
+`amounts for a ${inK(p.sizes[0].initialBalance)} account`
+
+her ay
+every month
+
+tek sefer
+once
+
+puan
+points
+
+yılda %
+% a year
+
+gecede %
+% a night
+
+Kendi oranları 
+Its own rates 
+
+`${UNIT[unit]}, uzun / kısa`
+`${UNIT[unit]}, long / short`
+
+bulundu
+found
+
+kısmen
+in part
+
+bulunamadı
+not found
+
+gerekmiyor
+not needed
+
+Bulunamayan
+Not found
+
+, elle baktın
+, checked by you
+
+, notun var
+, has your note
+
+`bakıldı: ${dayOf(f.read)}`
+`looked at: ${dayOf(f.read)}`
+
+Google'da ara
+Search Google
+
+Notun
+Your note
+
+Değişene bak
+See what changed
+
+Ben de bulamadım
+I didn't find it either
+
+Doğru
+Correct
+
+Not yaz
+Write a note
+
+not yazdın
+you wrote a note
+
+elle baktın
+checked by you
+
+Değiştir
+Edit
+
+Doğrusu ne?
+What is right?
+
+Doğrusu ne? Gördüğün sayfayı da yaz.
+What is right? Write the page you saw it on too.
 
 # proprules.js
 

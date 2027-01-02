@@ -37,11 +37,12 @@ async function walker(port) {
   // left lists the Turkish on the page: the text that is drawn, and what a
   // pointer or a screen reader would be told. What is somebody else's — a
   // headline, a note — is not the page's to translate.
-  const THEIRS = ".news-item, .hn-item, .ptitle, .lang-pick, #lang-btn, .lk-seg [data-value=tr], .source-row .nm";
+  const THEIRS = ".news-item, .hn-item, .ptitle, .lang-pick, #lang-btn, .lk-seg [data-value=tr], .source-row .nm, .ff-grid b";
   const left = () => js(`(() => {
     const list = new Set(${JSON.stringify(turkish)}), out = new Set();
     const isTurkish = (s) => /[çğıöşüÇĞİÖŞÜ]|K\\/Z/.test(s) || (s.match(/\\p{L}{2,}/gu) || []).some((w) => list.has(w.toLowerCase()));
-    const look = (s, e, how) => { s = s.replace(/\\s+/g, ' ').trim(); if (s && isTurkish(s) && !e.closest(${JSON.stringify(THEIRS)})) out.add((e.id || e.className || e.tagName) + how + ' «' + s.slice(0, 70) + '»'); };
+    const look = (s, e, how) => { s = s.replace(/\\s+/g, ' ').replace(/\\b[A-Z0-9]{2,}(, [A-Z0-9]{2,})+/g, '').trim(); // a list of symbols is nobody's language
+      if (s && isTurkish(s) && !e.closest(${JSON.stringify(THEIRS)})) out.add((e.id || e.className || e.tagName) + how + ' «' + s.slice(0, 70) + '»'); };
     const walk = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
     for (let n; (n = walk.nextNode());) if (n.parentElement && !n.parentElement.closest('script, style')) look(n.textContent, n.parentElement, '');
     for (const e of document.body.querySelectorAll('[title], [aria-label], [placeholder], [alt]')) for (const a of ['title', 'aria-label', 'placeholder', 'alt']) if (e.getAttribute(a)) look(e.getAttribute(a), e, '@' + a);
@@ -180,6 +181,7 @@ async function account({ js, send, nav, go, click, pane, escape, width, post, ge
     "#registrations-btn", "#returns-btn", "#system-btn"]) {
     if (await click(sel, 900)) { await look(sel); await escape(); }
   }
+  if (await click("#firms-btn", 1200)) { await js(`document.querySelectorAll('.ff-firm').forEach((d) => { d.open = true; })`); await sleep(600); await look("firma bilgileri"); await escape(); }
   for (let i = 0, n = await js(`document.querySelectorAll('.ind-row [title=Settings]').length`); i < n; i++) { await js(`document.querySelectorAll('.ind-row [title=Settings]')[${i}]?.click()`); await sleep(400); await look("gösterge ayarı"); await escape(); }
   await js(`dispatchEvent(new KeyboardEvent('keydown', { key: 'k', metaKey: true, bubbles: true })); document.dispatchEvent(new KeyboardEvent('keydown', { key: 'k', metaKey: true, bubbles: true }))`); await sleep(700);
   await look("komut çubuğu"); await escape();

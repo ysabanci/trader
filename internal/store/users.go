@@ -577,6 +577,7 @@ func (s *Store) SchemaCheck() error {
 		`SELECT COUNT(*) FROM demo_orders WHERE changed = 0 AND demo_id = 0`,
 		`SELECT COUNT(*) FROM prop_firms WHERE told = 0`,
 		`SELECT COUNT(*) FROM prop_programs WHERE updated = 0`,
+		`SELECT COUNT(*) FROM prop_marks WHERE marked = 0`,
 	} {
 		var n int
 		if err := s.db.QueryRow(q).Scan(&n); err != nil {

@@ -3,6 +3,7 @@ package server
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"log"
 	"net/http"
@@ -26,6 +27,8 @@ func (s *Server) routePropRules(mux *http.ServeMux) {
 	mux.HandleFunc("POST /api/admin/prop-rules/confirm", s.adminPropConfirm)
 	mux.HandleFunc("PUT /api/admin/prop-rules/program", s.adminPropCorrect)
 	mux.HandleFunc("DELETE /api/admin/prop-rules/program", s.adminPropRestore)
+	mux.HandleFunc("POST /api/admin/prop-rules/mark", s.adminPropMark)
+	mux.HandleFunc("DELETE /api/admin/prop-rules/mark", s.adminPropUnmark)
 }
 
 // propAdmin lets an administrator through, and answers everybody else.
@@ -118,6 +121,41 @@ func (s *Server) adminPropRestore(w http.ResponseWriter, r *http.Request) {
 	}
 	log.Printf("prop kuralları: %s %s ilk haline döndü", firm, program)
 	s.writePropRules(w)
+}
+
+// adminPropMark keeps what the administrator found looking at one thing known of a firm
+// by hand. It answers with the mark alone: the list is long, and is gone through line by
+// line.
+func (s *Server) adminPropMark(w http.ResponseWriter, r *http.Request) {
+	var req struct {
+		Firm  string `json:"firm"`
+		Kind  string `json:"kind"`
+		Print string `json:"print"`
+		Note  string `json:"note"`
+	}
+	if !s.propAdmin(w, r) || !readSmall(w, r, &req) {
+		return
+	}
+	mark, err := s.propWatch.Mark(req.Firm, req.Kind, req.Print, req.Note)
+	switch {
+	case errors.Is(err, propwatch.ErrStale):
+		writeErr(w, http.StatusConflict, err)
+	case err != nil:
+		writeErr(w, http.StatusBadRequest, err)
+	default:
+		writeJSON(w, http.StatusOK, mark)
+	}
+}
+
+func (s *Server) adminPropUnmark(w http.ResponseWriter, r *http.Request) {
+	if !s.propAdmin(w, r) {
+		return
+	}
+	if err := s.propWatch.Unmark(r.URL.Query().Get("firm"), r.URL.Query().Get("kind")); err != nil {
+		writeErr(w, http.StatusInternalServerError, err)
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
 }
 
 // readSmall decodes a small JSON body, answering 400 when it cannot.

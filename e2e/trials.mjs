@@ -168,9 +168,10 @@ try {
   check("T24 işlemsiz deneme sorulup silindi, serbest demo önde", /bırakılsın mı/.test(asked) && /silinir/.test(asked) && v.account.id === free && v.demos.length === 1
     && await js(`document.getElementById('dd-demo').hidden && document.getElementById('dd-trial').hidden`), `${asked} | ${v.account.name}`);
   // Trades made in the free demo are counted into a firm's evaluation: the one
-  // that makes the target passes it, and what is open after goes on in the next.
+  // that makes the target passes it, never down by the day's limit on its way, and
+  // what is open after goes on in the next.
   await postJSON("/api/demo/reset", { balance: 2000 }); await postJSON("/api/demo/fees", { fees: "none" }); await js(`location.reload()`); await sleep(5000);
-  const plain = await tradeThat(true, 62, 1000);
+  const plain = await tradeThat(true, 62, 38);
   v = await until((x) => x.positions.length === 0 && x.history.length === 1, 150e3);
   const after = await postJSON("/api/demo/orders", { symbol: SYM, side: "long", type: "market", lots: 2 }); await sleep(1500);
   await click("#dd-new", 1500);

@@ -13,6 +13,7 @@ import (
 	"strings"
 	"sync"
 	"time"
+	"unicode/utf8"
 
 	"trader/internal/health"
 	"trader/internal/news"
@@ -56,7 +57,8 @@ type Watcher struct {
 
 	mu      sync.Mutex // guards what follows
 	firms   map[string]store.PropFirm
-	edits   map[string]prop.Preset // by key
+	edits   map[string]prop.Preset    // by key
+	marks   map[string]store.PropMark // by key, of a firm and a kind
 	running bool
 
 	kick chan struct{}
@@ -67,7 +69,7 @@ func key(firm, program string) string { return firm + "\x00" + program }
 // New returns a watcher that starts from what was stored.
 func New(st *store.Store) (*Watcher, error) {
 	w := &Watcher{store: st, hc: news.GuardedClient(30 * time.Second), now: time.Now, Pause: 5 * time.Second,
-		robots: map[string]robots{}, edits: map[string]prop.Preset{}, kick: make(chan struct{}, 1)}
+		robots: map[string]robots{}, edits: map[string]prop.Preset{}, marks: map[string]store.PropMark{}, kick: make(chan struct{}, 1)}
 	var err error
 	if w.firms, err = st.PropFirms(); err != nil {
 		return nil, err
@@ -83,6 +85,13 @@ func New(st *store.Store) (*Watcher, error) {
 			continue
 		}
 		w.edits[key(s.Firm, s.Program)] = p
+	}
+	marks, err := st.PropMarks()
+	if err != nil {
+		return nil, err
+	}
+	for _, m := range marks {
+		w.marks[key(m.Firm, m.Kind)] = m
 	}
 	return w, nil
 }
@@ -106,6 +115,10 @@ func (w *Watcher) presets() []prop.Preset {
 		// newer reading of the two.
 		if e, ok := w.edits[key(p.Firm, p.Program)]; ok && e.Read >= p.Read {
 			funded := p.Phases[len(p.Phases)-1]
+			// An hour put in by hand is not assumed any more.
+			if r := e.Rules; r.ResetHour != p.Rules.ResetHour || r.ResetMinute != p.Rules.ResetMinute || r.ResetZone != p.Rules.ResetZone {
+				p.AssumedReset = false
+			}
 			p.Rules, p.Phases, p.Sizes, p.Read = e.Rules, prop.Funded(e.Phases, funded), e.Sizes, e.Read
 			list[i] = p
 		}
@@ -496,6 +509,21 @@ type Status struct {
 	Err       string    `json:"error,omitempty"`
 	Report    Report    `json:"report"`
 	Programs  []Program `json:"programs"`
+	// Facts is what is known of the firm, kind by kind.
+	Facts []Fact `json:"facts"`
+}
+
+// Fact is one of them with what the administrator found looking at it by hand, nil for
+// one not looked at since it has this value.
+type Fact struct {
+	prop.Fact
+	Mark *Mark `json:"mark,omitempty"`
+}
+
+// Mark says a value was looked at by hand: it is right, or Note is.
+type Mark struct {
+	Note string    `json:"note,omitempty"`
+	At   time.Time `json:"at"`
 }
 
 // Program is a programme on offer, and whether it is the administrator's
@@ -518,17 +546,98 @@ func (w *Watcher) List() (firms []Status, running bool) {
 				s.Programs = append(s.Programs, Program{p, ok && e.Read == p.Read})
 			}
 		}
+		s.Facts = w.facts(list, f.Name)
 		firms = append(firms, s)
 	}
 	return firms, w.running
+}
+
+// facts is what is known of a firm, with the marks that are on it as it is now. w.mu is
+// held.
+func (w *Watcher) facts(list []prop.Preset, firm string) []Fact {
+	own := slices.DeleteFunc(slices.Clone(list), func(p prop.Preset) bool { return p.Firm != firm })
+	var out []Fact
+	for _, f := range prop.Facts(own) {
+		fact := Fact{Fact: f}
+		if m, ok := w.marks[key(firm, f.Kind)]; ok && m.Seen == f.Print {
+			fact.Mark = &Mark{m.Note, m.Marked}
+		}
+		out = append(out, fact)
+	}
+	return out
+}
+
+// ErrStale says the value has changed since the page that asks was drawn.
+var ErrStale = errors.New("bu bilgi sen bakarken değişti; paneli kapatıp yeniden aç")
+
+// maxNote bounds what is written beside a value, in characters.
+const maxNote = 500
+
+// Mark keeps what the administrator found looking at a firm's value by hand: with no
+// note it is right, or is not to be found by them either. seen is the value's print.
+func (w *Watcher) Mark(firm, kind, seen, note string) (Mark, error) {
+	if _, err := find(firm); err != nil {
+		return Mark{}, err
+	}
+	note = strings.TrimSpace(note)
+	if utf8.RuneCountInString(note) > maxNote {
+		return Mark{}, fmt.Errorf("not en çok %d karakter olabilir", maxNote)
+	}
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	facts := w.facts(w.presets(), firm)
+	i := slices.IndexFunc(facts, func(f Fact) bool { return f.Kind == kind })
+	if i < 0 {
+		return Mark{}, fmt.Errorf("bilgi bulunamadı: %s %s", firm, kind)
+	}
+	if facts[i].Print != seen {
+		return Mark{}, ErrStale
+	}
+	m := store.PropMark{Firm: firm, Kind: kind, Seen: seen, Note: note, Marked: w.now().UTC().Truncate(time.Millisecond)}
+	if err := w.store.SavePropMark(m); err != nil {
+		return Mark{}, err
+	}
+	w.marks[key(firm, kind)] = m
+	return Mark{m.Note, m.Marked}, nil
+}
+
+// looked is when a firm's rules and fees were last both found right by hand, zero where
+// they were not since they are as they are. w.mu is held.
+func (w *Watcher) looked(list []prop.Preset, firm string) time.Time {
+	var at time.Time
+	if w.marks[key(firm, "rules")].Seen == "" || w.marks[key(firm, "fees")].Seen == "" {
+		return at
+	}
+	for _, f := range w.facts(list, firm)[:2] {
+		if f.Mark == nil || f.Mark.Note != "" {
+			return time.Time{}
+		}
+		if at.IsZero() || f.Mark.At.Before(at) {
+			at = f.Mark.At
+		}
+	}
+	return at
+}
+
+// Unmark takes a mark back.
+func (w *Watcher) Unmark(firm, kind string) error {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	if err := w.store.DeletePropMark(firm, kind); err != nil {
+		return err
+	}
+	delete(w.marks, key(firm, kind))
+	return nil
 }
 
 func (w *Watcher) status(f prop.Firm, list []prop.Preset, now time.Time) Status {
 	st := w.firms[f.Name]
 	s := Status{Firm: f.Name, State: Same, Pages: f.Pages, CostPage: f.CostPage, Manual: f.Manual,
 		Confirmed: st.Confirmed, Checked: st.Checked, Failing: st.Failing, Err: st.Err}
-	if read := readOn(prop.Presets(), f.Name); read.After(s.Confirmed) {
-		s.Confirmed = read
+	for _, day := range []time.Time{readOn(prop.Presets(), f.Name), w.looked(list, f.Name)} {
+		if day.After(s.Confirmed) {
+			s.Confirmed = day
+		}
 	}
 	due := now.Sub(s.Confirmed) > confirmEvery
 	if f.Manual == "" && !st.Checked.IsZero() {

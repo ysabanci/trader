@@ -5,14 +5,13 @@
 // Loaded when it is first opened; the server answers only an administrator.
 
 import { el, refill, api, post, put, del, toast, guard, ask, money, extLink, facts, figures } from "./core.js";
-import { costText } from "./proppick.js";
+import { aims, costText, MODE_LABEL as MODE } from "./proppick.js";
 
 const ORDER = ["changed", "failing", "due", "unread", "same", "manual"];
 const STATE = {
   changed: ["warn", "değişti"], failing: ["fail", "okunamıyor"], due: ["warn", "elle bakılacak"],
   unread: ["unknown", "henüz okunmadı"], same: ["ok", "sayfasıyla aynı"], manual: ["off", "elle izleniyor"],
 };
-const MODE = { static: "statik", trailing_eod: "gün sonu takipli", trailing_balance: "bakiye takipli", trailing_live: "anlık takipli" };
 
 let dlg = null, list = null, head = null, data = null, zones = [];
 let editing = "", poll = 0, closed = null;
@@ -29,16 +28,18 @@ function since(iso) {
   return days < 1 ? "bugün" : `${days} gün önce`;
 }
 
-// openPropRules shows the dialog; onClose is told when it goes, so the page
-// under it can read its line again.
-export const openPropRules = guard(async (onClose) => {
+// openPropRules shows the dialog, unfolded at a firm if one is named; onClose is told
+// when it goes, so the page under it can read its line again.
+export const openPropRules = guard(async (onClose, firm) => {
   closed = onClose || null;
   if (!dlg) build();
   [data, zones] = await Promise.all([api("/api/admin/prop-rules"), api("/api/prop/zones")]);
   editing = "";
   open.clear();
+  if (firm) open.add(firm);
   render();
   dlg.showModal();
+  if (firm) list.querySelector(`.rl-firm[data-firm="${CSS.escape(firm)}"]`)?.scrollIntoView({ block: "start" });
 });
 
 function build() {
@@ -163,8 +164,8 @@ function programs(f) {
     el("div", {}, [
       el("b", { text: p.program }),
       p.edited ? el("span", { class: "rl-edited", text: `düzeltildi ${since(p.read)}` }) : null,
-      el("div", { class: "muted facts" }, facts(said(p))),
-      el("div", { class: "muted facts" }, facts(p.sizes.map((s) => `${sizeName(s.initialBalance)} ${s.fee ? fee(p, s.fee) : "?"}`).join(" · "))),
+      el("div", { class: "muted facts" }, facts(rulesLine(p))),
+      el("div", { class: "muted facts" }, priced(sizesLine(p))),
       p.costs ? el("div", { class: "muted facts" }, figures(`Komisyon: ${costText(p.costs) || "yok"}`)) : null,
     ]),
     el("div", { class: "rl-tools" }, [
@@ -177,12 +178,21 @@ function programs(f) {
   ]))));
 }
 
-// said is a programme's rules in a line; limits that change with the size say
+// sizesLine is a programme's sizes with their fees, "?" for one the firm keeps to its
+// checkout.
+export const sizesLine = (p) => p.sizes.map((s) => `${sizeName(s.initialBalance)} ${s.fee ? fee(p, s.fee) : "?"}`).join(" · ");
+
+// priced takes that line apart like facts, with the price alone in ink.
+export const priced = (line) => line.split(" · ").flatMap((x, i) => {
+  const at = x.indexOf("K ") + 2;
+  return [i ? el("i", { text: " · " }) : null, el("span", {}, at > 1 ? [x.slice(0, at), el("b", { text: x.slice(at) })] : [x])];
+}).filter(Boolean);
+
+// rulesLine is a programme's rules in a line; limits that change with the size say
 // both ends.
-function said(p) {
+export function rulesLine(p) {
   const span = (k) => { const v = [...new Set(p.sizes.map((s) => s[k]))]; return v.length > 1 ? `${plain(Math.min(...v))}–${plain(Math.max(...v))}%` : v[0] ? `${plain(v[0])}%` : "yok"; };
-  return [p.phases.map((x) => (x.profitTargetPct ? `${x.phase} ${plain(x.profitTargetPct)}%` : x.phase)).join(", "),
-    `günlük ${span("dailyLossPct")}`, `toplam ${span("maxLossPct")} ${MODE[p.rules.maxLossMode] || ""}`].join(" · ");
+  return [aims(p), `günlük ${span("dailyLossPct")}`, `toplam ${span("maxLossPct")} ${MODE[p.rules.maxLossMode] || ""}`].join(" · ");
 }
 
 /* ── correcting a programme ─────────────────────────────────────────── */

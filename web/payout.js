@@ -27,6 +27,29 @@ export function payText(rule) {
   ].filter(Boolean);
 }
 
+// payTerms is the rest of a rule: what every payout is held to, what the first ones are
+// held to instead, and what a payout does to the floor of the overall limit.
+export function payTerms(rule) {
+  const held = (ask, also) => [
+    ask.days && ask.fromStart ? "süre hesabın açılışından" : ask.days && ask.fromTrade ? "süre ödemeden sonraki ilk işlemden" : "",
+    ask.traded && (ask.days || also) ? `${ask.traded} işlem günü` : "",
+    ask.won && (ask.days || ask.traded || ask.wonMin || also) ? (ask.wonMin ? `${ask.won} kârlı gün (en az ${cash(ask.wonMin)})` : `${ask.won} kârlı gün`) : "",
+    ask.profit ? `kâr en az ${cash(ask.profit)}` : "",
+    ask.bestPct ? (ask.bestOfWins ? `en iyi gün kârlı günlerin en çok ${pct(ask.bestPct)} kadarı` : `en iyi gün kârın en çok ${pct(ask.bestPct)} kadarı`) : "",
+    ask.buffer ? `${cash(ask.buffer)} tampon hesapta kalır` : "",
+    ask.partPct ? `kârın en çok ${pct(ask.partPct)} kadarı çekilir` : "",
+    ask.min ? `ödeme en az ${cash(ask.min)}` : "",
+    ask.minNet ? `eline geçen en az ${cash(ask.minNet)}` : "",
+    ask.max ? `ödeme en çok ${cash(ask.max)}` : "",
+  ].filter(Boolean);
+  const first = rule.first ? held(rule.first, true).join(", ") : "", name = rule.firsts > 1 ? `ilk ${rule.firsts} ödeme` : "ilk ödeme";
+  return [
+    held(rule).join(" · "),
+    rule.first && first !== held(rule, true).join(", ") ? `${name}: ${first || "koşulsuz"}` : "",
+    { start: `ödemeden sonra toplam limitin tabanı ${cash(rule.floorAt || 0)}`, down: "ödemeden sonra toplam limitin tabanı alınan kadar iner", reset: "ödemeden sonra toplam limit kalandan yeniden ölçülür" }[rule.floor] || "",
+  ].filter(Boolean);
+}
+
 // conditions is what the next payout asks for: each by its name, where the account
 // stands, and whether that will do.
 export function conditions(due) {

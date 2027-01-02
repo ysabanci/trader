@@ -120,10 +120,9 @@ https://fundingtraders.com/help/en/articles/13399206-2-step-pro
 *: EURUSD GBPUSD USDJPY USDCHF USDCAD AUDUSD NZDUSD 50, forex 30, XAUUSD XAGUSD 20, metals 1, USOIL UKOIL 10, energy 1, US30 JP225 40, NAS100 GER40 30, US500 25, UK100 20, indices 15, BTC 10, ETH SOL XRP 5, crypto 1
 
 ## FundingPips
-https://www.fxempire.com/prop-firms/fundingpips/rules
-secondhand
+https://ctrader.com/prop-firms/fundingpips
 *: forex 100, metals 30, energy 10, indices 20, crypto 2
-> Fonlanmış hesapta metal, enerji ve endekste lot büyüdükçe oranı düşürdüğü de yazılıyor.
+> Başka siteler, fonlanmış hesapta metal, enerji ve endekste lot büyüdükçe oranı düşürdüğünü yazıyor.
 
 ## FXIFY
 https://fxify.com/faqs/all-faqs/what-is-the-leverage/
@@ -180,8 +179,7 @@ https://www.nordicfunder.com/programs/fx-cfd/
 *: forex metals 20, energy 5, indices 10, crypto 2
 
 ## OneFunded
-https://tradelocker.com/hub/prop-firms/onefunded
-secondhand
+https://help.onefunded.com/leverage/
 *: forex 100, metals energy indices 30, crypto 2
 
 ## QT Funded

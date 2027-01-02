@@ -1,13 +1,13 @@
 # What each firm's accounts can deal in, read on the page under its name on 28 December
-# 2026 and written by the names a broker uses. A class with * has instruments the page
-# does not list one by one, one with - has none, and a class that is missing is one the
-# page says nothing of: of those nothing is refused.
+# 2026, or on the day beside it, and written by the names a broker uses. A class with *
+# has instruments the page does not list one by one, one with - has none, and a class that
+# is missing is one the page says nothing of: of those nothing is refused.
 #
 # Futures firms stand by their contracts: 6E for EURUSD, GC for XAUUSD, ES for US500.
 # MyFundedFutures has silver, copper, platinum and gas closed "temporarily" since February.
 # FXIFY sells coins on accounts of their own: "Crypto trading is not available on the FOREX
-# plans". Apex and Maven Trading turn automated readers away, and Audacity Capital and
-# TradeDay do not list what they have: they are not here.
+# plans". Apex and Maven Trading turn automated readers away, and TradeDay does not list
+# what it has: they are not here. Audacity Capital's are the classes of its leverage.
 
 ## Alpha Capital
 https://help.alphacapitalgroup.uk/en/articles/8786240-tradeable-assets
@@ -32,6 +32,14 @@ metals *
 energy *
 indices *
 crypto -
+
+## Audacity Capital
+https://audacity.capital/knowledge-center/trading-guidelines/ 2027-01-02
+forex *
+metals *
+energy *
+indices *
+crypto *
 
 ## BEM Funding
 https://bemfunding.com/symbols

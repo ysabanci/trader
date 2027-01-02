@@ -187,6 +187,14 @@ Değişiklik Telegram'a bir kez yazılır, o firmayı seçen kullanıcıya da fo
 sayıların eskimiş olabileceği söylenir. Uçlar `/api/admin/prop-rules` altında
 ve yalnız yöneticiye açıktır.
 
+Hesap menüsündeki **Firma bilgileri** (yalnız yönetici) firmaları alfabetik
+sıralar ve her birinin kural, ücret, sıfırlama saati, piyasa, komisyon, kaldıraç,
+swap ve ödeme bilgisini işaretler: bulundu, kısmen, bulunamadı
+(`internal/prop/facts.go`). Firma açılınca değerler sayfaları ve okundukları
+günle görünür; bakılan değer **Doğru** diye işaretlenir ya da yanına not düşülür.
+İşaret, değer değişince kendiliğinden kalkar. Kural, ücret ve saat buradan da
+düzeltilir; gerisi kodla gelen tablolardadır, notlar oraya yeni sürümle işlenir.
+
 ## Canlı akış
 
 Sayfalar fiyatları, alarmları ve demo dolumlarını `/api/live` olay

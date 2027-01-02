@@ -223,3 +223,8 @@ metals day% -0.015 -0.015
 energy day% -0.015 -0.015
 indices day% -0.015 -0.015
 crypto day% -0.03 -0.03
+
+# Ment Funding writes the one of crypto alone, whatever the side.
+## Ment Funding
+https://mentfunding.com/rules/
+crypto day% -0.083 -0.083

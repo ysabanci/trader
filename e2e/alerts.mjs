@@ -248,7 +248,7 @@ const armed = (await alerts()).filter((a) => a.active).length;
 check("zil listesi açıldı, rozet aktif alarm sayısını gösteriyor", rows === 2 && (badge || "0") === String(armed),
   `${rows} satır, rozet ${badge}, etkin ${armed}`);
 // The armed ones first, the rest folded under Geçmiş; each says its state in
-// words and how far its level is from the price.
+// words and how far its level is from the price. None is armed once the line's rang.
 const view = await js(`(() => { const p = document.querySelector('#sp-alerts .alert-past'); return {
   heads: [...document.querySelectorAll('#sp-alerts .alert-group-head')].map((h) => h.textContent),
   pastOpen: p ? p.open : null,
@@ -256,7 +256,7 @@ const view = await js(`(() => { const p = document.querySelector('#sp-alerts .al
   dists: [...document.querySelectorAll('#sp-alerts .alert-dist')].map((d) => d.textContent) }; })()`);
 check("liste: Aktif üstte, Geçmiş kapalı ve durumu yazılı, fiyata uzaklık ▲/▼ %",
   /^Aktif \(\d+\)$/.test(view.heads[0] || "") && view.pastOpen !== true && view.metas.length === 2 &&
-  /^bir kez/.test(view.metas[0]) && /^çaldı · /.test(view.metas[1]) && view.dists.some((d) => /^[▲▼] \d+\.\d+%$/.test(d)), JSON.stringify(view));
+  (view.heads[0].endsWith("(0)") ? /^çaldı · / : /^bir kez/).test(view.metas[0]) && /^çaldı · /.test(view.metas[1]) && view.dists.some((d) => /^[▲▼] \d+\.\d+%$/.test(d)), JSON.stringify(view));
 // From the list, + Fiyat alarmı opens the form atop the list, not over it.
 await js(`document.querySelector('#sp-alerts .alert-add').click()`); await sleep(300);
 const inl = await js(`({ inline: !!document.querySelector('#sp-alerts .alert-inline .alert-price'), pop: !!document.getElementById('alert-pop') && !document.getElementById('alert-pop').hidden,
